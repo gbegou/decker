@@ -110,7 +110,19 @@ take: boolean, } } | { "type": "ShowAll", "value": {
 /**
  * The session.
  */
-session: SessionId, } } | { "type": "Now", "value": { 
+session: SessionId, } } | { "type": "Look", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The first page shown.
+ */
+first: number, 
+/**
+ * The last.
+ */
+last: number, } } | { "type": "Now", "value": { 
 /**
  * The session.
  */

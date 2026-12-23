@@ -111,6 +111,10 @@ host::diagnosis::watch: event Delta: revision 8, 1 of 1 pages changed, 0 remarks
 window::pushes: s1 Delta (34 kB)
 ```
 
+In a document of more than three pages a key is shown by `event Echo` and `s1 Echo`, from
+`session::worker: echo shown: revision 8, 1 patches, 14.2 ms`; the `Delta` comes when the typing stops,
+after `session::typesetting: typeset whole, apart: 310.0 ms`.
+
 The first line that is missing is where it stops. No `keys` line at all: the page has not the keyboard
 (look for `window main: lost the keyboard`, `the keyboard left …`). `nobody handled it`: the key came
 to a place that does nothing with it; `in …` says which. `composing` for ever: an input method.
@@ -118,7 +122,8 @@ No `calls` line after `typed`: the field was read-only or composing. A `Delta` a
 window's side.
 
 **It is slow.** `was slow` in `decker.log` (calls over 1 s); "from an edit to its page" in the
-diagnostics; `typst: typeset in` for Typst's share.
+diagnostics; `typst: typeset in` for Typst's share (`laid out 2 times`: the numbers changed). What
+is expected, and how to measure it: [speed](speed.md).
 
 **It stopped.** `did not end properly` at the start of the next run; `crash-….txt`; then the last lines
 of that run (`grep write#2b70`). A run that ends with neither `ended` nor a panic was ended from outside.

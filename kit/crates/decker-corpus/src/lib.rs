@@ -4,7 +4,8 @@
 //! formula, this document is written as that file. Such cases live under `tests/corpus/`,
 //! one per file, so that adding a case needs no Rust, and so that a failing case is named by
 //! its file. This crate reads those files ([`Case`]) and runs a check over a folder of them
-//! ([`check_folder`]). Only tests use it.
+//! ([`check_folder`]). Tests use it, and the speed benchmark, for which it also makes long
+//! documents ([`long`]) and long talks ([`talk`]).
 //!
 //! # The format of a case
 //!
@@ -42,7 +43,9 @@
 //! ```
 
 mod case;
+pub mod long;
 mod run;
+pub mod talk;
 
 pub use case::{Case, CaseError, Part};
 pub use run::{check_folder, corpus_root, read_folder, Outcome};

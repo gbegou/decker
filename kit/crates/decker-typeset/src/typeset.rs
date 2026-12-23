@@ -79,6 +79,22 @@ pub fn typeset(
     files: &Files,
     options: &Options,
 ) -> Result<Typeset, CompileError> {
+    typeset_after(engine, document, files, options, None)
+}
+
+/// Typesets a document as [`typeset()`] does, starting from its pages of a moment ago, which
+/// makes it much quicker (see [`Engine::compile_after`]).
+///
+/// # Errors
+///
+/// As [`typeset()`].
+pub fn typeset_after(
+    engine: &Engine,
+    document: &Document,
+    files: &Files,
+    options: &Options,
+    before: Option<&Typeset>,
+) -> Result<Typeset, CompileError> {
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
     let mut notations_problem = None;
@@ -89,7 +105,9 @@ pub fn typeset(
     let mut round = 0;
     loop {
         let written = write(document, &options);
-        let errors = match engine.compile_with(&written.source, files, &crate::write::modules(&options)) {
+        let modules = crate::write::modules(&options);
+        let from = before.map(|before| &before.compiled);
+        let errors = match engine.compile_after(&written.source, files, &modules, from) {
             Ok(compiled) => {
                 return Ok(Typeset {
                     compiled,
@@ -151,7 +169,7 @@ fn pictures<'a>(document: &'a Document, written: &'a Written) -> impl Iterator<I
 
 /// Notes in the options what Typst refused, each at its place: a formula alone, else the
 /// block around it.
-fn set_aside(errors: &CompileError, written: &Written, options: &mut Options) {
+pub(crate) fn set_aside(errors: &CompileError, written: &Written, options: &mut Options) {
     // A block that refers to a block Typst refused fails too, only because the
     // label is not on the page: it is set aside only when nothing else is wrong.
     // Once the refused block is set aside, its references are written as missing.

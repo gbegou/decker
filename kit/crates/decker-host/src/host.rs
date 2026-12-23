@@ -255,6 +255,10 @@ impl Host {
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),
             Call::ShowAll { session } => self.send(session, Request::ShowAll),
+            Call::Look { session, first, last } => {
+                self.send(session, Request::Look { first, last });
+                Reply::Done
+            }
             Call::SetSource { session, text } => self.send(session, Request::SetSource(text)),
             Call::Recover { session, take } => self.recover(session, take),
             Call::SaveVersion { session, note, signer } => {
@@ -491,7 +495,11 @@ impl Host {
             Call::AddPictureData { session, name, data } => {
                 (session, Box::new(move |open| picture_from(open.folder(), &name, &data)))
             }
-            Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),
+            Call::ExportPdf { session, path } => {
+                // The pages shown may be an echo: what is exported is typeset whole.
+                self.settle_for(session);
+                (session, Box::new(move |open| export_pdf(open, &path)))
+            }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {
                 let engine = Arc::clone(&self.engine);

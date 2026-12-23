@@ -17,6 +17,13 @@ schemars.workspace = true
 thiserror = "2"
 # Typst itself, and what turns its pages into pictures and PDF.
 typst = "0.14"
+# The two halves of a run of Typst, called one after the other by `compile.rs` so that a run
+# can start from the numbers of the one before.
+typst-eval = "0.14"
+typst-layout = "0.14"
+# The thread of the echo (`echo/apart.rs`): Typst shares its work with this crate, and an echo
+# must not wait for threads that are busy with the whole document.
+rayon = "1"
 typst-pdf = "0.14"
 typst-svg = "0.14"
 # Pages painted in pixels: a drawing for a Word file, which takes no vector picture.
@@ -45,6 +52,8 @@ decker-layout.workspace = true
 log.workspace = true
 
 [dev-dependencies]
+# Long documents to echo keys in.
+decker-corpus.workspace = true
 # Folders for the tests that read fonts from disk.
 tempfile = "3"
 

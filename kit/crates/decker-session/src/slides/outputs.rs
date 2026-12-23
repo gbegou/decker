@@ -52,13 +52,8 @@ impl OpenPresentation {
     /// Typesets an output of the presentation, or lends its pages when they are kept.
     fn output(&mut self, engine: &Engine, of: SlidesPdf) -> Result<Cow<'_, Typeset>, String> {
         let (files, options) = self.typesetting();
-        let asked = Asked {
-            engine,
-            presentation: &self.presentation,
-            files: &files,
-            options: &options,
-            revision: self.revision,
-        };
+        let asked =
+            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
         self.view.output(asked, of)
     }
 
@@ -70,8 +65,8 @@ impl OpenPresentation {
         (files, Options { pages, output, ..options })
     }
 
-    /// The presentation as a PDF: the talk, the handout, every slide as the editor has them
-    /// (as last typeset, so call [`OpenPresentation::refresh`] first), or the notes.
+    /// The presentation as a PDF: the talk, the handout, every slide as the editor has
+    /// them, or the notes.
     ///
     /// # Errors
     ///

@@ -1,0 +1,265 @@
+//! A few blocks written alone, for the echo of a key (`crate::echo`).
+//!
+//! What the rest of the document decides cannot be asked of Typst here, since the rest is not
+//! there. It is told instead:
+//!
+//! - the **numbers** the blocks start from (the second section, the fifth formula) are counted
+//!   on the document and set at the start ([`Counted`]);
+//! - what a **reference** or a **citation** prints is not made again: an empty box of the same
+//!   size stands in its place, and what the page showed is put back in it afterwards
+//!   ([`Printed`]). One that is new prints `…` until the whole document is typeset;
+//! - a **note** prints its mark only: its text is at the foot of the page and stays there.
+//!
+//! Before and after the blocks, a word stands for the neighbours ([`Neighbour`]): whether a
+//! paragraph starts with an indent depends on the one before it, and where the second word
+//! lands says how far what follows moves.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use decker_doc::{Block, BlockKind, Document};
+use decker_layout::ResolvedLayout;
+use typst::layout::Frame;
+
+use super::{imports, math, setup, Content, Options, Piece, Writer, Written, NOTATIONS_MODULE};
+use crate::source::{Call, Value};
+
+/// How tall the page of the blocks is: none is cut at its end.
+const TALL: f64 = 100_000.0;
+
+/// Something an atom printed on the pages: a reference, a citation, an acronym.
+#[derive(Debug, Clone)]
+pub(crate) struct Printed {
+    /// The text it is in, by its name in the labels, and its place there.
+    pub(crate) at: (String, usize),
+    /// What was drawn.
+    pub(crate) frame: Frame,
+    /// Whether Typst says of the letters drawn that they come from the atom: so it is for a
+    /// citation, not for a reference. The place of the atom is then as tall as its letters.
+    pub(crate) traced: bool,
+}
+
+/// What was printed, by the source it was printed from.
+pub(crate) type AllPrinted = HashMap<String, Vec<Printed>>;
+
+/// What stands next to the blocks: a word of the same kind as what is there, since the space
+/// between two things depends on what both are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Neighbour(String);
+
+impl Neighbour {
+    /// What stands for a block; nothing for `None`, the start of the document.
+    pub(crate) fn of(block: Option<&Block>, layout: &ResolvedLayout) -> Neighbour {
+        let Some(block) = block else { return Neighbour(String::new()) };
+        let markup = match &block.kind {
+            BlockKind::Paragraph(_) => "x",
+            // The title of a chapter starts a page.
+            BlockKind::Heading(heading) if heading.level > 1 || !layout.headings.chapters => {
+                let level = heading.level.max(1);
+                return Neighbour(format!("#heading(level: {level}, numbering: none)[x]\n\n"));
+            }
+            BlockKind::Equation(_) => "#decker.equation(numbered: false, $ x $)",
+            BlockKind::Figure(_) => "#figure(kind: image, supplement: none, numbering: none)[x]",
+            BlockKind::Table(_) => "#figure(kind: table, supplement: none, numbering: none)[x]",
+            BlockKind::Quote(_) => "#decker.quote-block[x]",
+            BlockKind::ListItem(_) => "#list[x]",
+            _ => "#block[x]",
+        };
+        Neighbour(format!("{markup}\n\n"))
+    }
+
+    /// What stands after the blocks when they are the last of the document.
+    pub(crate) fn end() -> Neighbour {
+        Neighbour(String::from("#block[x]\n\n"))
+    }
+}
+
+/// How many of each numbered thing come before the blocks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Counted {
+    /// The number of the last section, a rank for each level.
+    headings: Vec<usize>,
+    /// The formulas (since the last section, when they are counted by section).
+    equations: usize,
+    /// The figures, tables and listings, and the theorems, by their Typst kind.
+    figures: BTreeMap<String, usize>,
+    /// The notes.
+    notes: usize,
+    /// Whether the appendices have started.
+    appendices: bool,
+}
+
+impl Counted {
+    /// Counts what is before the block of rank `end`.
+    pub(crate) fn before(document: &Document, end: usize, layout: &ResolvedLayout) -> Counted {
+        let mut counted = Counted::default();
+        for block in document.blocks().iter().take(end) {
+            counted.count(block, layout);
+        }
+        counted
+    }
+
+    /// Counts a block.
+    fn count(&mut self, block: &Block, layout: &ResolvedLayout) {
+        self.notes += block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(notes_in).sum::<usize>();
+        let mut figure = |kind: &str| *self.figures.entry(kind.to_string()).or_default() += 1;
+        match &block.kind {
+            BlockKind::Heading(heading) => {
+                if heading.appendix && !self.appendices {
+                    self.appendices = true;
+                    self.headings.clear();
+                }
+                let level = usize::from(heading.level.max(1));
+                if heading.numbered {
+                    self.headings.resize(level, 0);
+                    self.headings[level - 1] += 1;
+                }
+                if level == 1 && layout.numbering.equations_by_section {
+                    self.equations = 0;
+                }
+                if level == 1 && layout.numbering.figures_by_section {
+                    self.figures.remove("image");
+                    self.figures.remove("table");
+                }
+            }
+            BlockKind::Equation(equation) if equation.numbered && math::is_sound(&equation.source) => {
+                self.equations += 1;
+            }
+            BlockKind::Figure(_) => figure("image"),
+            BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => figure("table"),
+            BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => figure("raw"),
+            BlockKind::Theorem(theorem) if !matches!(theorem.kind.as_str(), "proof" | "remark" | "example") => {
+                figure(&format!("decker-{}", theorem.kind));
+            }
+            _ => {}
+        }
+    }
+
+    /// The Typst that sets the counters.
+    fn markup(&self) -> String {
+        let mut out = String::new();
+        if !self.headings.is_empty() {
+            let numbers: Vec<String> = self.headings.iter().map(ToString::to_string).collect();
+            out.push_str(&format!("#counter(heading).update(({},))\n", numbers.join(",")));
+        }
+        if self.equations > 0 {
+            out.push_str(&format!("#counter(math.equation).update({})\n", self.equations));
+        }
+        for (kind, count) in &self.figures {
+            // The kinds that are Typst's own are functions, not strings.
+            let kind = match kind.as_str() {
+                "image" | "table" | "raw" => kind.clone(),
+                own => format!("{own:?}"),
+            };
+            out.push_str(&format!("#counter(figure.where(kind: {kind})).update({count})\n"));
+        }
+        out
+    }
+}
+
+/// How many notes a text has, those inside notes included.
+fn notes_in(text: &decker_text::Text) -> usize {
+    let notes = text.inlines().iter().filter_map(|inline| match &inline.kind {
+        decker_text::InlineKind::Note(note) => Some(1 + notes_in(&note.content)),
+        _ => None,
+    });
+    notes.sum()
+}
+
+/// What the writer keeps while it writes blocks alone.
+pub(super) struct Alone<'a> {
+    /// What the pages show.
+    printed: &'a AllPrinted,
+    /// The number of the last note written.
+    notes: usize,
+    /// What is to be put back, by the label of its box.
+    boxes: HashMap<String, Printed>,
+}
+
+impl Alone<'_> {
+    /// The box that stands for an atom, given what the atom would have written and the label
+    /// of its box.
+    pub(super) fn stand_in(&mut self, content: Content, at: (&str, usize), label: String) -> Content {
+        let source = content.inside("box").render().text;
+        let same = self.printed.get(&source).map_or(&[][..], Vec::as_slice);
+        // The one of the same text nearest to the place, else any: the same reference prints
+        // the same thing nearly everywhere.
+        let near = same.iter().filter(|one| one.at.0 == at.0).min_by_key(|one| one.at.1.abs_diff(at.1));
+        let mut out = Content::new();
+        if let Some(one) = near.or(same.first()) {
+            let (size, baseline) = (one.frame.size(), one.frame.baseline());
+            let call = Call::new("box")
+                .named("width", Value::Pt(size.x.to_pt()))
+                .named("height", Value::Pt(size.y.to_pt()))
+                .named("baseline", Value::Pt((size.y - baseline).to_pt()));
+            out.value(call);
+            self.boxes.insert(label.clone(), one.clone());
+        } else {
+            out.value(Call::new("box").arg("…"));
+        }
+        out.label(&label);
+        out
+    }
+
+    /// The number of the next note.
+    pub(super) fn next_note(&mut self) -> usize {
+        self.notes += 1;
+        self.notes
+    }
+}
+
+/// Blocks written alone.
+pub(crate) struct WrittenAlone {
+    /// Their source and the way back from it.
+    pub(crate) written: Written,
+    /// What is to be put in the empty boxes, by their labels.
+    pub(crate) boxes: HashMap<String, Printed>,
+}
+
+/// Writes the blocks of `document`, an excerpt of another, alone on a page as wide as a column
+/// and very tall. `labels` are those the whole document has, `beside` is what stands before and
+/// after the blocks.
+pub(crate) fn write_alone(
+    document: &Document,
+    options: &Options,
+    printed: &AllPrinted,
+    labels: &BTreeSet<String>,
+    counted: &Counted,
+    beside: (Neighbour, Neighbour),
+) -> WrittenAlone {
+    let mut writer = Writer::new(document, options);
+    writer.labels.clone_from(labels);
+    writer.alone = Some(Alone { printed, notes: counted.notes, boxes: HashMap::new() });
+    writer.appendices = counted.appendices;
+    let page = &mut writer.layout.page;
+    page.height = TALL;
+    page.width = page.left + page.column_width + page.right;
+    page.columns = 1;
+    page.title_page = false;
+    page.watermark.clear();
+    for heads in [&mut writer.layout.header, &mut writer.layout.footer] {
+        *heads = decker_layout::ResolvedHeads::default();
+    }
+    let mut content = Content::new();
+    content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n")));
+    if options.notations.is_some() {
+        content.pieces.push(Piece::Markup(format!("#import \"{NOTATIONS_MODULE}\": *\n")));
+    }
+    content.pieces.push(Piece::Markup(imports(options)));
+    content.rule(setup::document_call(&mut writer));
+    if counted.appendices {
+        content.rule(Call::new("decker.appendices"));
+    }
+    content.pieces.push(Piece::Markup(counted.markup() + &beside.0 .0));
+    writer.write_blocks(document.blocks(), &mut content);
+    // Where the word after lands tells how tall the blocks are.
+    content.pieces.push(Piece::Markup(beside.1 .0));
+    let rendered = content.render();
+    let boxes = writer.alone.take().map(|alone| alone.boxes).unwrap_or_default();
+    let written = Written {
+        source: rendered.text,
+        blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
+        texts: writer.texts,
+        placed: rendered.placed,
+    };
+    WrittenAlone { written, boxes }
+}

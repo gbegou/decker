@@ -1167,6 +1167,7 @@ dependencies = [
 name = "decker-session"
 version = "0.1.0"
 dependencies = [
+ "decker-corpus",
  "decker-doc",
  "decker-history",
  "decker-layout",
@@ -1271,6 +1272,7 @@ version = "0.1.0"
 dependencies = [
  "biblatex",
  "comemo",
+ "decker-corpus",
  "decker-doc",
  "decker-layout",
  "decker-science",
@@ -1282,6 +1284,7 @@ dependencies = [
  "hayro-syntax",
  "kurbo 0.12.0",
  "log",
+ "rayon",
  "schemars 1.2.3",
  "serde",
  "tempfile",
@@ -1289,6 +1292,8 @@ dependencies = [
  "ts-rs",
  "typst",
  "typst-assets",
+ "typst-eval",
+ "typst-layout",
  "typst-pdf",
  "typst-render",
  "typst-svg",

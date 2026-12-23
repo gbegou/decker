@@ -39,13 +39,16 @@ mod notations;
 mod open;
 pub mod pdf_notes;
 mod project;
+mod requests;
 mod room;
 mod settings;
 mod slides;
 mod spelling;
 mod spelling_document;
 mod spelling_text;
+mod typesetting;
 mod view;
+mod whole;
 mod window;
 mod worker;
 mod works;
@@ -67,8 +70,8 @@ pub use notations::{
     MacroReview, NotationChange, NotationRow, Notations, ReviewStatus, Spelled, Words,
 };
 pub use open::{
-    BibChange, BibliographyError, Copied, Delta, Done, Input, Key, NotationsChanged, NotationsError, OpenDocument,
-    Outside, Selection, Shown, SourceError, Squiggle, WorkChanged,
+    BibChange, BibliographyError, Copied, Delta, Done, EchoDelta, Input, Key, NotationsChanged, NotationsError,
+    OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, WorkChanged,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{MasterKind, Settings, SettingsError, SETTINGS_FILE};
@@ -81,11 +84,12 @@ pub use slides::{
 // Slides and layouts that go from one presentation to another (see `slides/reuse.rs`).
 pub use slides::{create_with_layouts, Carried, OverviewSlide, ReuseError, SlidesOverview};
 // What decker Talk presents: the moment, the covers, the ink (see `slides/presenting.rs`).
+pub use requests::{Event, Request, Settled, Typeset};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
 pub use slides::{MadePdf, PictureFormat};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};
-pub use view::{PageView, View};
+pub use view::{BlankPage, PageView, View};
 pub use window::WindowRequest;
-pub use worker::{Event, Request, Session, Settled};
+pub use worker::Session;
 pub use works::{works, works_with, Work, WorkEdit, WorkField, Works};

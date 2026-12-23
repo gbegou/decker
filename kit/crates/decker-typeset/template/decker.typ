@@ -118,6 +118,13 @@
   [#metadata(body)<decker-endnote>]
 }
 
+// The mark of a note alone, given its number: what is printed while a paragraph is typed in,
+// before the document is typeset again.
+#let note-mark(number) = {
+  h(0pt, weak: true)
+  context super(numbering(setup.get().layout.notes.numeral, number))
+}
+
 // The notes kept for the end, printed where this is called.
 #let endnotes() = context {
   let notes = query(<decker-endnote>)

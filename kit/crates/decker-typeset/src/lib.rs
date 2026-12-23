@@ -13,14 +13,18 @@
 //! 5. `geometry`: where every character is on the pages;
 //! 6. `output`: pages as pictures, the document as PDF.
 //!
+//! While a person types, `echo` shows each key on the pages before all this is done again.
+//!
 //! A presentation goes the same way, through the module [`slides`]: its own writer and
 //! template (`template/slides.typ`), the same engine, setting aside and output.
 //!
 //! A drawing in a document (a figure whose picture is a presentation of one slide) is
 //! typeset as a presentation and put on the page as an SVG picture (`drawing.rs`).
 
+mod compile;
 mod damaged;
 mod drawing;
+mod echo;
 mod engine;
 mod files;
 mod fonts;
@@ -38,6 +42,7 @@ mod typeset;
 mod write;
 
 pub use drawing::{typeset_drawing, DrawingTypeset};
+pub use echo::{Echo, EchoPage, Ground, PagePiece, PageStrip};
 pub use engine::{
     slides_template, template, CompileError, Compiled, Diagnostic, Engine, FileProblem, MAIN_FILE, TEMPLATE_FILE,
 };
@@ -49,7 +54,7 @@ pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError};
 pub use packages::bundled as bundled_packages;
 pub use timing::{timings, typst_version, Timings};
-pub use typeset::{typeset, Typeset};
+pub use typeset::{typeset, typeset_after, Typeset};
 pub use write::{
     write, AcronymForms, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
     TITLE_BLOCK,

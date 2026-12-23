@@ -15,6 +15,7 @@
 //! - `inline.rs`: a text, element by element.
 //! - `setup.rs`: the layout and the title block as Typst values.
 
+mod alone;
 mod blocks;
 mod inline;
 mod lists;
@@ -22,7 +23,7 @@ mod math;
 mod setup;
 mod tables;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
 use decker_doc::{Block, BlockId, BlockKind, Document, Part};
@@ -32,7 +33,8 @@ use decker_science::NotationSet;
 
 use crate::source::{Call, Content, Piece, Placed, Value};
 
-pub(crate) use blocks::BLOCK_LABEL;
+pub(crate) use alone::{write_alone, AllPrinted, Counted, Neighbour, Printed, WrittenAlone};
+pub(crate) use blocks::{referable_labels, BLOCK_LABEL};
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
 pub(crate) use setup::{language, language_call, region};
@@ -172,6 +174,11 @@ pub struct WrittenText {
     pub block: BlockId,
     /// Which text of the block.
     pub part: Part,
+    /// The name it has in the labels of the source: the number of its block, and its rank
+    /// among the texts of that block (`12-0`). A name that counted the texts of the whole
+    /// document would change after each block added before it, and Typst would then lay out
+    /// again all that bears it.
+    pub name: String,
     /// How many places it has.
     pub len: usize,
     /// The formulas in it that are printed as their source because Typst cannot read
@@ -213,6 +220,8 @@ struct Writer<'a> {
     labelled: BTreeSet<String>,
     /// The texts written so far.
     texts: Vec<WrittenText>,
+    /// How many texts of each block were written so far (see [`WrittenText::name`]).
+    named: HashMap<BlockId, usize>,
     /// The blocks written so far: the tag of a region is a rank in this list.
     blocks: Vec<BlockId>,
     /// Whether a work of the bibliography was cited.
@@ -227,13 +236,19 @@ struct Writer<'a> {
     front: bool,
     /// Whether the appendices have started: the sections written now are lettered.
     appendices: bool,
+    /// What stands for the rest of the document when a few of its blocks are written alone
+    /// (`alone.rs`); `None` when the document is written whole.
+    alone: Option<alone::Alone<'a>>,
 }
 
 impl Writer<'_> {
     /// Gives a number to a text about to be written. Its length is noted when it is
     /// ([`Writer::text`]).
     fn text_number(&mut self, block: BlockId, part: Part) -> usize {
-        self.texts.push(WrittenText { block, part, len: 0, wrong: Vec::new() });
+        let rank = self.named.entry(block).or_default();
+        let name = format!("{}-{rank}", block.0);
+        *rank += 1;
+        self.texts.push(WrittenText { block, part, name, len: 0, wrong: Vec::new() });
         self.texts.len() - 1
     }
 }
@@ -332,12 +347,14 @@ impl<'a> Writer<'a> {
             labels,
             labelled,
             texts,
+            named: HashMap::new(),
             blocks,
             cited: false,
             listed: false,
             front: false,
             appendices: false,
             notes: None,
+            alone: None,
         }
     }
 }

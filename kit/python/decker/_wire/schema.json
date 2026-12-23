@@ -441,6 +441,35 @@
         }
       ]
     },
+    "BlankPage": {
+      "properties": {
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
     "Block": {
       "properties": {
         "attrs": {
@@ -1008,6 +1037,42 @@
               },
               "required": [
                 "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Look",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "first": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "last": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "first",
+                "last"
               ],
               "type": "object"
             }
@@ -5574,6 +5639,12 @@
     },
     "Delta": {
       "properties": {
+        "blank": {
+          "items": {
+            "$ref": "#/$defs/BlankPage"
+          },
+          "type": "array"
+        },
         "counts": {
           "$ref": "#/$defs/Counts"
         },
@@ -5629,6 +5700,7 @@
         "revision",
         "page_count",
         "pages",
+        "blank",
         "diagnostics",
         "counts",
         "modified"
@@ -6017,6 +6089,89 @@
           "type": "string"
         }
       ]
+    },
+    "EchoDelta": {
+      "properties": {
+        "blank": {
+          "items": {
+            "$ref": "#/$defs/BlankPage"
+          },
+          "type": "array"
+        },
+        "modified": {
+          "type": "boolean"
+        },
+        "page_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pages": {
+          "items": {
+            "$ref": "#/$defs/PageView"
+          },
+          "type": "array"
+        },
+        "patches": {
+          "items": {
+            "$ref": "#/$defs/EchoPage"
+          },
+          "type": "array"
+        },
+        "redo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "undo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "revision",
+        "page_count",
+        "pages",
+        "blank",
+        "patches",
+        "modified"
+      ],
+      "type": "object"
+    },
+    "EchoPage": {
+      "properties": {
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pieces": {
+          "items": {
+            "$ref": "#/$defs/PagePiece"
+          },
+          "type": "array"
+        },
+        "strips": {
+          "items": {
+            "$ref": "#/$defs/PageStrip"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "pieces",
+        "strips"
+      ],
+      "type": "object"
     },
     "Effect": {
       "oneOf": [
@@ -6453,6 +6608,41 @@
             },
             "value": {
               "$ref": "#/$defs/Delta"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Echo",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/EchoDelta"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Pages",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/PageView"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -10296,6 +10486,69 @@
           "type": "string"
         }
       ]
+    },
+    "PagePiece": {
+      "properties": {
+        "bottom": {
+          "format": "double",
+          "type": "number"
+        },
+        "down": {
+          "format": "double",
+          "type": "number"
+        },
+        "left": {
+          "format": "double",
+          "type": "number"
+        },
+        "right": {
+          "format": "double",
+          "type": "number"
+        },
+        "top": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "left",
+        "top",
+        "right",
+        "bottom",
+        "down"
+      ],
+      "type": "object"
+    },
+    "PageStrip": {
+      "properties": {
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "left": {
+          "format": "double",
+          "type": "number"
+        },
+        "svg": {
+          "type": "string"
+        },
+        "top": {
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "left",
+        "top",
+        "width",
+        "height",
+        "svg"
+      ],
+      "type": "object"
     },
     "PageView": {
       "properties": {

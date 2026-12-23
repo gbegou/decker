@@ -116,6 +116,12 @@ impl Checker<BlockId, Part> {
         self.complete(items(document), &document.meta.language);
     }
 
+    /// Checks the texts that changed since the last time, without telling (see
+    /// [`Checker::check_again`]).
+    pub(crate) fn look_again(&mut self, document: &Document) {
+        self.check_again(items(document), &document.meta.language);
+    }
+
     /// Checks the texts of the document that changed since the last time, and says what
     /// differs from what the window was told. `None` when nothing differs.
     pub fn report(&mut self, document: &Document, companions: &Companions) -> Option<Misspellings> {

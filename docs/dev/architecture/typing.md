@@ -15,9 +15,10 @@ What happens when a letter is typed in decker Write, with the file to open at ea
 | 4 | The session's thread takes it from its queue | `decker-session/src/worker.rs` |
 | 5 | It becomes a command, at the selection | `decker-session/src/open/input.rs` |
 | 6 | The command makes operations and applies them | `decker-doc/src/edit/typing.rs`, `operation.rs` |
-| 7 | The document is typeset again | `decker-typeset/src/typeset.rs` |
-| 8 | The pages that changed go back to the window | `decker-session/src/view.rs`, `Event::Delta` |
-| 9 | The window draws them, then the caret | `ui/src/parts/Pages.svelte` |
+| 7 | A short document is typeset again; in a long one, only the paragraph, put on the page it was on | `decker-typeset/src/typeset.rs`; `echo/` |
+| 8 | What changed goes to the window | `decker-session/src/view.rs`, `Event::Delta`; `Event::Echo` |
+| 9 | The window draws it, then the caret | `ui/src/document/sheet.ts`, `ui/src/parts/Pages.svelte` |
+| 10 | After a pause, a long document is typeset whole on another thread, and its pages sent | `decker-session/src/typesetting.rs`, `whole.rs` |
 
 To see it happen, switch on the [debug mode](../diagnosing.md): the log has a line for each of these steps.
 
@@ -32,14 +33,55 @@ In more detail:
    builds **operations** and applies them; what undoes them goes on the undo stack
    (letters typed in a row share one step). The revision number of the document goes up
    by one, and the caret moves after the letter.
-4. When its queue is empty, the session typesets (`decker-typeset`, next section) and
-   runs the checks. Three keys pressed while it was busy are typeset once.
+4. When its queue is empty, the session shows what changed. Three keys pressed while it was
+   busy are shown once. A document of up to three pages is typeset (`decker-typeset`, below)
+   and checked; a longer one is [shown in two steps](#a-long-document-in-two-steps).
 5. The session sends an `Event::Delta`: the pages that changed, the diagnostics, the
    word count, whether the document is modified, with the revision number they belong
    to; then an `Event::Shown`: where to draw the caret and the selection on those
    pages.
 6. The window draws the delta. If it carries an older revision than one already shown,
    it is ignored.
+
+## A long document, in two steps
+
+Typesetting a hundred pages takes longer than the time between two keys, and nearly all of it is about
+what the key does not change. So the work is split in two:
+
+1. **The echo**, a few hundredths of a second whatever the length (`decker-typeset/src/echo/`). The
+   blocks that changed are typeset alone, exactly as in the document (same width, same fonts, the
+   numbers they had), and put on the pages last typeset, where they were; what is under them on the page
+   moves. The session sends an `Event::Echo`: for each page touched, how to cut the picture the window
+   already has (**pieces**) and what to draw over it (**strips**, small pictures). The caret comes from
+   the same calculation. The window changes nothing on the screen until every strip is ready, then
+   everything at once (`ui/src/document/sheet.ts`).
+2. **The whole**, 250 ms after the last key, or 2 s after the first when the keys keep coming
+   (`decker-session/src/typesetting.rs`). It runs on a thread of its own, on a copy of the document
+   (`whole.rs`), while the session goes on answering. It settles what an echo leaves: a line that must go
+   to the next page, the numbers of the formulas after a new one, the table of contents. If the document
+   changed meanwhile, the echo is made again on the new pages and one more whole follows: work is never
+   piled up. When the pages show the document as it is, an `Event::Delta` carries them with the remarks,
+   the counts and the misspelt words.
+
+An echo is always made from pages typeset whole and the document as it is, never from another echo, so
+mistakes do not add up. What it cannot show (the layout, a page break, the text of a note, a document with
+line numbers or a template of its own) has none: the whole starts at once.
+
+**What reads the pages waits for the whole.** `Session::settle` typesets the document as it is on
+the spot; the export to PDF and the scripts go through it. An echo is only ever a drawing on the screen.
+
+**The whole starts from the pages before** (`typeset_after`): the source keeps the numbers Typst knows its
+parts by, the labels do not depend on what comes before them, and the layout starts from the numbers of
+the last one (`compile.rs`), so that Typst finds again what it did. The result is that of a typesetting
+from nothing: `tests/after.rs` compares the pages and the PDF byte for byte.
+
+**Opening** works the same way: the first pages (some 9000 letters) are typeset alone and shown, and can be
+typed in, while the whole is being typeset (`OpenDocument::preview`).
+
+**Only the pages on the screen have a picture.** The window says which it shows (`Call::Look`); the size of
+the others is told (`Delta::blank`), and their picture comes when they are looked at (`Event::Pages`).
+
+How long all this takes, and how to measure it: [speed](../speed.md).
 
 ## Between a window and a session
 
@@ -81,10 +123,13 @@ holds every call after it. Nothing may fail in silence, then:
 | `companions.rs` | The notations and bibliography files of the document |
 | `history.rs` | Undo and redo |
 | `view.rs` | The pages, and which of them changed |
+| `whole.rs`, `typesetting.rs` | Typesetting the whole away from the thread; when |
 | `check.rs` | The checks of the document |
 | `count.rs`, `complete.rs` | Word counts; completion after `@` and in formulas |
 | `open/mod.rs` | `OpenDocument`: all of the above put together, as plain calls |
+| `open/pages.rs` | The pages of an `OpenDocument`: whole, echoed, looked at |
 | `open/input.rs`, `input/keys.rs`, `input/mouse.rs` | The selection, and what each key and click does |
+| `requests.rs` | What goes between an app and the thread: `Request`, `Event` |
 | `worker.rs` | `Session`: the thread, which only carries messages to an `OpenDocument` |
 | `project.rs` | A Typst project ([files](files.md#typst-projects)) |
 | `slides/` | A presentation: `OpenPresentation` and `SlideSession` ([slides](stage.md#the-session-of-a-presentation)) |
@@ -116,9 +161,10 @@ What `decker-typeset` does, in the order of its modules:
    `typeset` leaves the file out and reports it (`Typeset::file_problems`).
 4. `typeset`: if Typst refuses a block, that block is set aside, shown as a red box, and
    the rest is compiled again.
-5. `geometry`: the compiled pages are read back to know where each character of each
+5. `echo`: one block alone, on the pages of before ([above](#a-long-document-in-two-steps)).
+6. `geometry`: the compiled pages are read back to know where each character of each
    text is: that is how the caret is drawn and how a click finds its place.
-6. `output`: pages as SVG for the window, PDF for export.
+7. `output`: pages as SVG for the window, PDF for export.
 
 ## The two views of a document
 

@@ -74,6 +74,23 @@ pub fn typeset(
     files: &Files,
     options: &Options,
 ) -> Result<Typeset, CompileError> {
+    typeset_after(engine, presentation, files, options, None)
+}
+
+/// Typesets a presentation as [`typeset()`] does, starting from its pages of a moment ago,
+/// which makes it much quicker (see [`Engine::compile_after`]). `before` must have been
+/// typeset with the same [`Options::pages`].
+///
+/// # Errors
+///
+/// As [`typeset()`].
+pub fn typeset_after(
+    engine: &Engine,
+    presentation: &Presentation,
+    files: &Files,
+    options: &Options,
+    before: Option<&Typeset>,
+) -> Result<Typeset, CompileError> {
     // A copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
     let (mut notations_problem, mut preamble_problem) = (None, None);
@@ -81,7 +98,9 @@ pub fn typeset(
     let mut round = 0;
     loop {
         let written = write(presentation, &options);
-        let errors = match engine.compile_with(&written.source, files, &crate::write::modules(&options.texts)) {
+        let modules = crate::write::modules(&options.texts);
+        let from = before.map(|before| &before.compiled);
+        let errors = match engine.compile_after(&written.source, files, &modules, from) {
             Ok(compiled) => {
                 let failed = options.failed;
                 return Ok(Typeset { compiled, written, failed, notations_problem, preamble_problem, file_problems });

@@ -30,7 +30,7 @@ use crate::write::{Written, ATOM_LABEL, BLOCK_LABEL, TEXT_LABEL};
 
 /// The label of what copies a text printed elsewhere (an entry of the table of
 /// contents, a running head): it is not read.
-const COPY_LABEL: &str = "decker-copy";
+pub(crate) const COPY_LABEL: &str = "decker-copy";
 
 /// The start of the label of the box that holds what an element of a slide is:
 /// `decker-e-7` is element 7. What is inside is read as if the element were not turned.
@@ -44,9 +44,23 @@ pub(crate) struct Traces<'a> {
     /// For each text, by its number: how many places it has, and the block it is in
     /// (`None` for a text that is in no block, as those of a slide).
     pub(crate) texts: Vec<(usize, Option<BlockId>)>,
+    /// The number of each text, by the name it has in the labels.
+    pub(crate) names: HashMap<&'a str, usize>,
     /// Where each block went in the source, in the order of the source (empty for a
     /// presentation).
     pub(crate) blocks: &'a [(Range<usize>, BlockId)],
+}
+
+impl Traces<'_> {
+    /// Those of a document.
+    pub(crate) fn of(written: &Written) -> Traces<'_> {
+        Traces {
+            placed: &written.placed,
+            texts: written.texts.iter().map(|text| (text.len, Some(text.block))).collect(),
+            names: written.texts.iter().enumerate().map(|(rank, text)| (text.name.as_str(), rank)).collect(),
+            blocks: &written.blocks,
+        }
+    }
 }
 
 /// What the reading found, by text and by block.
@@ -83,17 +97,17 @@ struct Reader<'a> {
     outer: Vec<Option<usize>>,
     /// Where each node of the source starts, by the number of its span, sorted: see
     /// [`span_starts`].
-    starts: Vec<(u64, usize)>,
+    starts: &'a [(u64, usize)],
 }
 
 /// Reads the pages of a document.
-pub(super) fn read(compiled: &Compiled, written: &Written) -> (Vec<TextGeometry>, Vec<BlockGeometry>) {
-    let traces = Traces {
-        placed: &written.placed,
-        texts: written.texts.iter().map(|text| (text.len, Some(text.block))).collect(),
-        blocks: &written.blocks,
-    };
-    let found = read_pages(compiled, &traces, 0..compiled.document.pages.len());
+pub(super) fn read(
+    compiled: &Compiled,
+    written: &Written,
+    starts: &[(u64, usize)],
+) -> (Vec<TextGeometry>, Vec<BlockGeometry>) {
+    let traces = Traces::of(written);
+    let found = read_pages(compiled, &traces, 0..compiled.document.pages.len(), starts);
     let texts = written.texts.iter().zip(found.spots).zip(found.anchors);
     let texts =
         texts.map(|((text, spots), anchor)| TextGeometry { block: text.block, part: text.part.clone(), spots, anchor });
@@ -104,7 +118,14 @@ pub(super) fn read(compiled: &Compiled, written: &Written) -> (Vec<TextGeometry>
 
 /// Reads some pages (`pages`, by rank): where the places of the texts are on them.
 /// What is on other pages is not looked at.
-pub(crate) fn read_pages(compiled: &Compiled, written: &Traces<'_>, pages: Range<usize>) -> Found {
+///
+/// `starts` are the starts of the nodes of the source ([`span_starts`]).
+pub(crate) fn read_pages(
+    compiled: &Compiled,
+    written: &Traces<'_>,
+    pages: Range<usize>,
+    starts: &[(u64, usize)],
+) -> Found {
     let mut reader = Reader {
         source: &compiled.source,
         written,
@@ -115,7 +136,7 @@ pub(crate) fn read_pages(compiled: &Compiled, written: &Traces<'_>, pages: Range
         boxes: vec![Vec::new(); written.blocks.len()],
         by_id: written.blocks.iter().enumerate().map(|(rank, (_, id))| (*id, rank)).collect(),
         outer: outer_blocks(written.blocks),
-        starts: span_starts(&compiled.source),
+        starts,
     };
     for (page, sheet) in compiled.document.pages.iter().enumerate().filter(|(page, _)| pages.contains(page)) {
         reader.frame(&sheet.frame, Transform::identity(), page);
@@ -191,13 +212,16 @@ impl Reader<'_> {
             if let Some(rank) = self.by_id.get(&BlockId(id)).copied() {
                 extend(&mut self.boxes[rank], found);
             }
-        } else if let Some(text) = label.strip_prefix(TEXT_LABEL).and_then(|text| text.parse::<usize>().ok()) {
+        } else if let Some(text) = label.strip_prefix(TEXT_LABEL).and_then(|name| self.written.names.get(name).copied())
+        {
             if let Some(slot) = self.anchors.get_mut(text) {
                 *slot = Some(found);
             }
             self.in_block_of_text(text, found);
-        } else if let Some((text, place)) = label.strip_prefix(ATOM_LABEL).and_then(|rest| rest.split_once('-')) {
-            let (Ok(text), Ok(place)) = (text.parse::<usize>(), place.parse::<usize>()) else { return };
+        } else if let Some((text, place)) = label.strip_prefix(ATOM_LABEL).and_then(|rest| rest.rsplit_once('-')) {
+            let (Some(text), Ok(place)) = (self.written.names.get(text).copied(), place.parse::<usize>()) else {
+                return;
+            };
             if let Some(slot) = self.spots.get_mut(text).and_then(|spots| spots.get_mut(place)) {
                 *slot = Some(found);
             }
@@ -297,7 +321,7 @@ impl Reader<'_> {
 ///
 /// *Typst 0.14: a span is a number (`Span::into_raw`) that holds its file and its rank
 /// in the file; two nodes of the main source never share one.*
-fn span_starts(source: &Source) -> Vec<(u64, usize)> {
+pub(crate) fn span_starts(source: &Source) -> Vec<(u64, usize)> {
     let mut starts = Vec::new();
     // The nodes still to visit. A list used as a stack, in the place of a function
     // that calls itself: the tree can be deep.

@@ -34,6 +34,10 @@ release). On 22 December all four pass:
 The crate `interprocess` 2.4 (0BSD or Apache-2.0; with `recvmsg` and `widestring` on Windows)
 is the local connection of `decker mcp` with the apps; it brings no network code.
 
+`decker-typeset` names three crates that Typst already brought: `typst-eval` and `typst-layout`
+(Apache-2.0), to run the layout from the numbers of the run before, and `rayon` (MIT or Apache-2.0),
+to typeset one paragraph while the whole document takes the other threads.
+
 Linked C code that is not a crate's own: libgit2 (`libgit2-sys`, built from its sources,
 GPL-2.0 with the linking exception, which allows linking it into a program under any
 licence; its `COPYING` is in the notices) and zlib (zlib licence). On Linux git's HTTPS goes

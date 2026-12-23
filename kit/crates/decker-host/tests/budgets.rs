@@ -1,8 +1,10 @@
 //! What must stay fast as a document grows: a key in a paper of a hundred pages, opening it,
 //! and a talk of two hundred slides.
 //!
-//! The budgets are several times what is measured (the numbers are in
-//! `docs/dev/audits/2026-12-tests.md`): they catch what makes each key cost the whole
+//! Two times are held for a key: until it is **shown** (the first event that brings it, which must
+//! not depend on the length), and until the pages have **settled** (typeset whole).
+//!
+//! The budgets are several times what is measured (the numbers are in `docs/dev/speed.md`): they catch what makes each key cost the whole
 //! document again, not a slow machine. A build for tests is many times slower: there the paper
 //! and the talk are shorter, and the budgets wide; the real ones are held in the CI, by a release
 //! build. To see the times:
@@ -55,15 +57,25 @@ fn host() -> (Host, Receiver<Value>) {
     (host, received)
 }
 
-/// Waits for the pages at a revision and gives what the push holds.
-fn pages(received: &Receiver<Value>, revision: u64) -> Value {
+/// Waits for an event of one of these kinds at a revision and gives what it holds.
+fn wait(received: &Receiver<Value>, kinds: &[&str], revision: u64) -> Value {
     loop {
         let push = received.recv_timeout(Duration::from_secs(300)).expect("the session pushes");
         let event = &push["event"];
-        if matches!(event["type"].as_str(), Some("Delta" | "SlideDelta")) && event["value"]["revision"] == revision {
+        if event["type"].as_str().is_some_and(|kind| kinds.contains(&kind)) && event["value"]["revision"] == revision {
             return event["value"].clone();
         }
     }
+}
+
+/// Waits for what first shows a revision in the window: a page typeset, or a part of one.
+fn shown(received: &Receiver<Value>, revision: u64) -> Value {
+    wait(received, &["Echo", "Delta", "SlideDelta"], revision)
+}
+
+/// Waits for the pages of a revision, typeset whole.
+fn settled(received: &Receiver<Value>, revision: u64) -> Value {
+    wait(received, &["Delta"], revision)
 }
 
 /// A paper of about a hundred pages (fewer in a build for tests): sections, formulas, a table in each, references.
@@ -92,9 +104,11 @@ fn a_key_in_a_paper_of_a_hundred_pages_shows_within_the_budget() {
     let (host, received) = host();
     let started = Instant::now();
     call(&host, "Open", json!({"path": place.path(), "author": "Ana"}));
-    let first = pages(&received, 0);
+    shown(&received, 0);
+    let first = started.elapsed();
+    let whole = settled(&received, 0);
     let opening = started.elapsed();
-    let count = first["page_count"].as_u64().unwrap_or_default();
+    let count = whole["page_count"].as_u64().unwrap_or_default();
     assert!(count >= size(90, 18) as u64, "{count} pages");
 
     // In the middle of the paper, a word: each letter waits for its page, as slow typing does.
@@ -107,17 +121,26 @@ fn a_key_in_a_paper_of_a_hundred_pages_shows_within_the_budget() {
     for (rank, letter) in "observation".chars().enumerate() {
         let started = Instant::now();
         call(&host, "Input", json!({"session": 1, "input": {"type": "Type", "value": letter}}));
-        let delta = pages(&received, rank as u64 + 1);
+        let echo = shown(&received, rank as u64 + 1);
         times.push(started.elapsed());
         // Only what changed travels to the window, not the hundred pages.
-        let sent = delta["pages"].as_array().map_or(0, Vec::len);
-        assert!(sent <= 3, "one letter sent {sent} pages");
+        let sent = ["pages", "patches"].iter().filter_map(|part| echo[*part].as_array()).map(Vec::len).sum::<usize>();
+        assert!((1..=3).contains(&sent), "one letter sent {sent} pages");
     }
+    let started = Instant::now();
+    settled(&received, times.len() as u64);
+    let settling = started.elapsed();
     times.sort();
     let typical = times[times.len() / 2];
-    println!("{count} pages: opened in {opening:?}, a key shows in {typical:?} (longest {:?})", times[times.len() - 1]);
+    println!(
+        "{count} pages: first shown in {first:?}, all in {opening:?}; a key shows in {typical:?} (longest {:?}), \
+         settles in {settling:?}",
+        times[times.len() - 1]
+    );
+    assert!(first < budget(2_000, 20_000), "the first pages took {first:?}");
     assert!(opening < budget(15_000, 90_000), "opening took {opening:?}");
-    assert!(typical < budget(1_200, 6_000), "a key took {typical:?} to show");
+    assert!(typical < budget(150, 1_500), "a key took {typical:?} to show");
+    assert!(settling < budget(3_000, 15_000), "the pages took {settling:?} to settle");
 }
 
 #[test]
@@ -142,7 +165,7 @@ fn a_talk_of_two_hundred_slides_opens_types_and_turns_within_the_budget() {
     std::fs::write(&file, text).expect("written");
     let started = Instant::now();
     call(&host, "Open", json!({"path": folder, "author": "Ana"}));
-    let first = pages(&received, 0);
+    let first = shown(&received, 0);
     let opening = started.elapsed();
     let slides: Vec<u64> = first["slides"].as_array().expect("slides").iter().filter_map(Value::as_u64).collect();
     assert_eq!(slides.len(), count);
@@ -157,7 +180,7 @@ fn a_talk_of_two_hundred_slides_opens_types_and_turns_within_the_budget() {
         let started = Instant::now();
         let command = json!({"type": "Insert", "value": decker_text::Text::plain("a")});
         call(&host, "SlidesRun", json!({"session": 1, "command": command}));
-        pages(&received, rank + 1);
+        shown(&received, rank + 1);
         times.push(started.elapsed());
     }
     times.sort();
@@ -169,8 +192,8 @@ fn a_talk_of_two_hundred_slides_opens_types_and_turns_within_the_budget() {
         call(&host, "SlidesPresent", json!({"session": 1, "slide": slide, "click": 0}));
     }
     let turning = started.elapsed() / count as u32;
-    println!("{count} slides: opened in {opening:?}, a key shows in {typical:?}, a slide comes in {turning:?}");
-    assert!(opening < budget(5_000, 60_000), "opening took {opening:?}");
-    assert!(typical < budget(600, 6_000), "a key took {typical:?} to show");
+    println!("{count} slides: first shown in {opening:?}, a key shows in {typical:?}, a slide comes in {turning:?}");
+    assert!(opening < budget(1_000, 10_000), "opening took {opening:?}");
+    assert!(typical < budget(100, 1_000), "a key took {typical:?} to show");
     assert!(turning < budget(50, 500), "a slide took {turning:?} to come");
 }

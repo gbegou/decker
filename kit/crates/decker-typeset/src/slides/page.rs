@@ -124,6 +124,12 @@ impl Writer<'_> {
         }
     }
 
+    /// Counts the notes of a slide that is not written, for the numbers of those after it.
+    pub(super) fn pass_slide(&mut self, slide: &Slide) {
+        let layout = self.presentation.layout_of(slide).unwrap_or_default();
+        self.number_notes(&layout, slide);
+    }
+
     /// Works out the number of the first note of each element of a slide: the notes count
     /// on from slide to slide, those of the layout first, and an element not seen yet at a
     /// click counts too, so that a note keeps its number from click to click.

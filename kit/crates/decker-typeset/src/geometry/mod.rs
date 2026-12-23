@@ -16,14 +16,16 @@
 
 mod read;
 
-pub(crate) use read::{read_pages, Traces, ELEMENT_LABEL};
+pub(crate) use read::{read_pages, span_starts, Traces, COPY_LABEL, ELEMENT_LABEL};
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 use ts_rs::TS;
 
 use decker_doc::{BlockId, Part, Position};
 
+use crate::echo::Landing;
 use crate::engine::Compiled;
 use crate::write::Written;
 
@@ -81,8 +83,9 @@ pub struct BlockGeometry {
 /// Where everything of a typeset document is.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Geometry {
-    /// The texts, in the order they were written.
-    texts: Vec<TextGeometry>,
+    /// The texts, in the order they were written. Each is behind an `Arc`, a pointer that
+    /// several can hold: after a key all but a few are those of the geometry before.
+    texts: Vec<Arc<TextGeometry>>,
     /// The blocks, in the order of the document.
     blocks: Vec<BlockGeometry>,
     /// The rank of each text in `texts`.
@@ -97,20 +100,67 @@ const DEFAULT_CARET: f64 = 12.0;
 impl Geometry {
     /// Reads where everything is from compiled pages and what they were written from.
     pub fn read(compiled: &Compiled, written: &Written) -> Geometry {
-        let (texts, blocks) = read::read(compiled, written);
+        Geometry::read_with(compiled, written, &span_starts(&compiled.source))
+    }
+
+    /// Reads as [`Geometry::read`] does, given where the nodes of the source start.
+    pub(crate) fn read_with(compiled: &Compiled, written: &Written, starts: &[(u64, usize)]) -> Geometry {
+        let (texts, blocks) = read::read(compiled, written, starts);
+        Geometry::of(texts.into_iter().map(Arc::new).collect(), blocks)
+    }
+
+    /// A geometry of these texts and blocks.
+    fn of(texts: Vec<Arc<TextGeometry>>, blocks: Vec<BlockGeometry>) -> Geometry {
         let by_part = texts.iter().enumerate().map(|(rank, text)| ((text.block, text.part.clone()), rank)).collect();
         Geometry { texts, blocks, by_part }
+    }
+
+    /// This geometry with the texts and boxes of the blocks `old` replaced by others, and what
+    /// is under them on the page of `landing` moved with it (see `crate::echo`).
+    pub(crate) fn patched(
+        &self,
+        old: &BTreeSet<BlockId>,
+        texts: Vec<Arc<TextGeometry>>,
+        blocks: Vec<BlockGeometry>,
+        landing: Option<&Landing>,
+    ) -> Geometry {
+        let first = self.texts.iter().position(|text| old.contains(&text.block)).unwrap_or(self.texts.len());
+        let mut all: Vec<Arc<TextGeometry>> = self.texts[..first].to_vec();
+        all.extend(texts);
+        let page = landing.map_or(0, Landing::page);
+        for text in self.texts[first..].iter().filter(|text| !old.contains(&text.block)) {
+            // What is under the blocks starts on their page.
+            let start = text.spots.iter().flatten().next().or(text.anchor.as_ref());
+            let here = start.is_some_and(|spot| spot.page == page);
+            let mut text = Arc::clone(text);
+            if let Some(landing) = landing.filter(|_| here) {
+                // `make_mut` copies the text first when another geometry holds it too.
+                let own = Arc::make_mut(&mut text);
+                for spot in own.spots.iter_mut().flatten().chain(&mut own.anchor) {
+                    landing.push(spot);
+                }
+            }
+            all.push(text);
+        }
+        let mut boxes: Vec<BlockGeometry> =
+            self.blocks.iter().filter(|block| !old.contains(&block.id)).cloned().collect();
+        for spot in boxes.iter_mut().flat_map(|block| &mut block.boxes) {
+            if let Some(landing) = landing {
+                landing.push(spot);
+            }
+        }
+        boxes.extend(blocks);
+        Geometry::of(all, boxes)
     }
 
     /// Where texts are, with no blocks around them: what a presentation gives for the
     /// texts of one element (`crate::slides::ElementGeometry`).
     pub(crate) fn of_texts(texts: Vec<TextGeometry>) -> Geometry {
-        let by_part = texts.iter().enumerate().map(|(rank, text)| ((text.block, text.part.clone()), rank)).collect();
-        Geometry { texts, blocks: Vec::new(), by_part }
+        Geometry::of(texts.into_iter().map(Arc::new).collect(), Vec::new())
     }
 
     /// The texts, in the order they were written.
-    pub fn texts(&self) -> &[TextGeometry] {
+    pub fn texts(&self) -> &[Arc<TextGeometry>] {
         &self.texts
     }
 
@@ -123,7 +173,7 @@ impl Geometry {
     fn text(&self, block: BlockId, part: &Part) -> Option<&TextGeometry> {
         // The key is built by cloning the part: a `HashMap` is asked with a key of the
         // type it holds.
-        self.by_part.get(&(block, part.clone())).map(|rank| &self.texts[*rank])
+        self.by_part.get(&(block, part.clone())).map(|rank| &*self.texts[*rank])
     }
 
     /// Where the caret stands for a position; `None` when its text is not on the pages.

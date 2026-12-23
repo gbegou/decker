@@ -14,29 +14,33 @@
 //! - **A question** ([`Session::ask`]) is a function sent to the thread, which runs it
 //!   on the document and sends the answer back.
 //!
-//! The thread typesets when its queue is empty: three keys pressed while it was busy
-//! are applied one after the other, then typeset once.
+//! The thread shows what changed when its queue is empty: three keys pressed while it was
+//! busy are applied one after the other, then shown once.
+//!
+//! A document of a few pages is typeset whole for that. A longer one takes longer than the
+//! time between two keys, so it is shown in two steps ([`Typesetting`] says when):
+//!
+//! - at once, an **echo** ([`Event::Echo`]): what changed, put on the pages there are;
+//! - when the person stops for a moment, the **whole**, typeset on a thread of its own while
+//!   this one goes on answering. Its result comes back through the same channel as the
+//!   requests ([`Request::Typeset`]). When keys came in the meantime, their echo is made again
+//!   on the new pages, and the whole is typeset again later: work is never piled up.
 //!
 //! Everything the thread does is a call to [`OpenDocument`], where the logic is.
 
-use serde::Serialize;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use ts_rs::TS;
 
-use decker_doc::edit::Command;
-use decker_doc::{Diagnostic, Position};
 use decker_typeset::Engine;
 
 use crate::folder::FolderError;
-use crate::macros::MacroEvent;
-use crate::open::{Delta, Done, Input, OpenDocument, Outside, Shown};
-use crate::slides::{InkChange, Presenting, SlideDelta, SlideShown};
-use crate::window::WindowRequest;
+use crate::open::{Done, OpenDocument, Outside};
+use crate::requests::{Change, Event, Question, Request, Settled, Typeset};
+use crate::typesetting::Typesetting;
 
 /// How long the thread waits for a request before looking after the files.
 pub(crate) const TICK: Duration = Duration::from_millis(500);
@@ -50,143 +54,6 @@ pub(crate) const RECOVERY_EVERY: Duration = Duration::from_secs(15);
 /// What is said when the thread met a mistake of decker itself. The host, which writes the
 /// report of it, says where the report is instead.
 pub(crate) const PANICKED: &str = "decker met a problem and could not do this.";
-
-/// A function run on the thread with the open document: see [`Session::ask`].
-///
-/// `Box<dyn FnOnce…>` is "some function, whichever, behind a pointer": functions
-/// written in different places are different types, and the box lets one channel carry
-/// them all. `Send` says it may cross to another thread.
-type Question = Box<dyn FnOnce(&OpenDocument) + Send>;
-
-/// A function run on the thread that may change the document, and says what it did if it
-/// did: see [`Session::change`].
-type Change = Box<dyn FnOnce(&mut OpenDocument) -> Option<Done> + Send>;
-
-/// What a document is like once typesetting has caught up with every change asked so far:
-/// what a script waits for before it exports or counts pages (see [`Session::settle`]).
-#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
-pub struct Settled {
-    /// The revision typeset.
-    pub revision: u64,
-    /// How many pages there are.
-    pub page_count: usize,
-    /// Everything there is to say about the document, the most serious first.
-    pub diagnostics: Vec<Diagnostic>,
-}
-
-/// What an app asks of an open document.
-pub enum Request {
-    /// The person pressed a key or used the mouse: see [`Input`]. This is how a window
-    /// edits; the selection is kept by the session.
-    Input(Input),
-    /// Run an editing command directly, whatever the selection (a panel changes a
-    /// figure, the layout). `before` is where the caret is.
-    Run {
-        /// The command.
-        command: Command,
-        /// Where the caret is.
-        before: Option<Position>,
-    },
-    /// Make the document the one this source describes: what the source editor sends.
-    SetSource(String),
-    /// Show, as tracked changes, what changed since this earlier text of the document
-    /// (a version of its history).
-    ShowChangesSince(String),
-    /// Show, as tracked changes signed with their name, what a co-author changed in
-    /// their copy of the document.
-    Receive {
-        /// The text both copies started from.
-        base: String,
-        /// The text of the co-author's copy.
-        theirs: String,
-        /// The co-author's name.
-        author: String,
-    },
-    /// Undo the last command. The position is where the caret is.
-    Undo(Option<Position>),
-    /// Do again the last command undone.
-    Redo(Option<Position>),
-    /// From now on, sign tracked changes and comments with this name.
-    SetAuthor(String),
-    /// Save the document.
-    Save,
-    /// Read the document again from its file, dropping unsaved changes.
-    Reload,
-    /// Take the text of the recovery copy as the document.
-    UseRecovery(String),
-    /// Drop the recovery copy.
-    ForgetRecovery,
-    /// Typeset again: a file the document shows changed (a drawing of it was saved).
-    /// The pages that changed are sent.
-    Refresh,
-    /// Send every page again: a window opened on the document.
-    ShowAll,
-    /// Run a function on the document: made by [`Session::ask`].
-    Ask(Question),
-    /// Run a function that changes the document: made by [`Session::change`].
-    Change(Change),
-    /// Typeset now if the document changed, and say how it came out: made by
-    /// [`Session::settle`].
-    Settle(Sender<Settled>),
-    /// Say something to the windows of this session once everything asked before is done
-    /// (and typeset, if the document changed): a window asks the others for something
-    /// that must come after the edits it just sent (see [`WindowRequest`]).
-    Say(Box<Event>),
-    /// Stop the thread.
-    Close,
-}
-
-/// What an open document, project or presentation tells the app.
-#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
-#[serde(tag = "type", content = "value")]
-pub enum Event {
-    /// A command, an undo or a redo was done: where the caret goes. The pages follow in
-    /// a [`Event::Delta`].
-    Done(Done),
-    /// A request could not be done, with why as a sentence. The document is unchanged.
-    Refused(String),
-    /// The document as it is now: the pages that changed, the diagnostics, the counts.
-    Delta(Delta),
-    /// What to draw of the selection: the caret, the boxes behind selected text. Sent
-    /// when the selection moves, and after each [`Event::Delta`] (the pages moved
-    /// under it).
-    Shown(Shown),
-    /// The document was saved.
-    Saved,
-    /// The files changed outside decker.
-    Outside(Outside),
-    /// The presentation as it is now: the pages of the slides that changed, what is
-    /// selected, the diagnostics. What a presentation sends where a document sends
-    /// [`Event::Delta`] (see [`crate::SlideSession`]).
-    SlideDelta(Box<SlideDelta>),
-    /// What is selected in a presentation moved, and nothing else changed: what to draw
-    /// of it.
-    SlideShown(SlideShown),
-    /// The moment a presentation is presented at moved: what the audience is to see.
-    /// Not sent by a session but by the host, to every window of the presentation,
-    /// when the presenter's window says so (see [`Presenting`]).
-    Presenting(Presenting),
-    /// The ink drawn over a slide or page changed (decker Talk's pen). Sent by the host, as
-    /// [`Event::Presenting`] is.
-    Ink(InkChange),
-    /// What a macro run from this window is doing (see [`MacroEvent`]). Sent by the host, not
-    /// by the session.
-    Macro(MacroEvent),
-    /// An assistant that works on this document came, did something, asks something or went
-    /// (see [`crate::AssistantState`]). Sent by the host, not by the session.
-    Assistant(crate::AssistantState),
-    /// A window of this session asks the others for something (see [`WindowRequest`]).
-    /// Sent by the host when a window says so, after the edits it made before.
-    Window(WindowRequest),
-    /// The session was closed. Sent by the host, so that a window that only follows the
-    /// session (a manager in a window of its own) knows to go away.
-    Closed,
-    /// The file (`.dkw`, `.dks`) was changed by someone else since it was opened here, so
-    /// saving did not write it. The window asks the person: replace their version, save
-    /// a copy elsewhere, or keep working; the first is the host's `SaveOver` call.
-    /// Sent by the host, not by the session.
-    FileChanged,
-}
 
 /// The function an app gives to receive the events. `FnMut` because it may keep
 /// something it changes at each call (a counter, a channel).
@@ -210,7 +77,8 @@ impl Session {
     ///   owners can hold: the fonts are loaded once);
     /// - `listener` is called on the session's thread with each event.
     ///
-    /// The first event is a [`Event::Delta`] with every page. Also gives the text of
+    /// The first event is a [`Event::Delta`] with every page, or, for a long document, a
+    /// [`Event::Echo`] with the first pages. Also gives the text of
     /// the recovery copy when there is one: ask the person, then send
     /// [`Request::UseRecovery`] or [`Request::ForgetRecovery`].
     ///
@@ -227,10 +95,20 @@ impl Session {
         // as a plain result.
         let (mut open, recovery) = OpenDocument::open(path, author)?;
         let (requests, received) = channel();
+        // The thread also sends to itself, what is typeset on another.
+        let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());
         let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new() };
         // The first page does not wait for the spell checking.
         open.read_dictionaries_aside();
-        let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now(), settled };
+        let worker = Worker {
+            open,
+            engine,
+            listener: Box::new(listener),
+            stale: true,
+            typesetting,
+            kept: Instant::now(),
+            settled,
+        };
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
         let thread = crate::room::spawn(move || worker.work(&received));
@@ -334,8 +212,10 @@ struct Worker {
     engine: Arc<Engine>,
     /// Where events go.
     listener: Listener,
-    /// Whether the document changed since it was last typeset.
+    /// Whether something changed since the window was last told.
     stale: bool,
+    /// When the whole document is typeset.
+    typesetting: Typesetting<Request>,
     /// When a recovery copy was last looked after.
     kept: Instant,
     /// How the last typesetting came out, for [`Session::settle`].
@@ -343,24 +223,28 @@ struct Worker {
 }
 
 impl Worker {
-    /// The life of the thread: do what is asked; when nothing is, typeset if needed and
-    /// look after the files.
+    /// The life of the thread: do what is asked; when nothing is, show what changed, have the
+    /// whole typeset when it is time, and look after the files.
     fn work(mut self, received: &Receiver<Request>) {
         loop {
             // With work waiting to be shown, only take what is already in the queue;
             // otherwise sleep until a request comes or it is time to look around.
+            let dictionaries = self.open.awaits_dictionaries();
+            let due = self.typesetting.due();
             let next = if self.stale {
                 received.try_recv().map_err(|_| RecvTimeoutError::Timeout)
             } else {
-                received.recv_timeout(if self.open.awaits_dictionaries() { SOON } else { TICK })
+                let rest = if dictionaries { SOON } else { TICK };
+                received.recv_timeout(due.map_or(rest, |due| due.min(rest)))
             };
             match next {
                 Ok(Request::Close) => break,
                 Ok(request) => self.guarded(|worker| worker.handle(request)),
                 Err(RecvTimeoutError::Timeout) if self.stale => self.guarded(Worker::show),
-                Err(RecvTimeoutError::Timeout) if self.open.awaits_dictionaries() => {
-                    self.guarded(Worker::meet_dictionaries);
+                Err(RecvTimeoutError::Timeout) if self.typesetting.due() == Some(Duration::ZERO) => {
+                    self.guarded(Worker::typeset_apart);
                 }
+                Err(RecvTimeoutError::Timeout) if dictionaries => self.guarded(Worker::meet_dictionaries),
                 Err(RecvTimeoutError::Timeout) => self.guarded(Worker::look_after),
                 // Every `Session` is gone: nobody can ask anything any more.
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -381,12 +265,18 @@ impl Worker {
         // `AssertUnwindSafe`: a command that stopped half way may leave the document half
         // changed, which is still a document; the recovery copy lets the person compare.
         if catch_unwind(AssertUnwindSafe(|| work(self))).is_err() {
-            // Not typeset again until something changes: it would fail for ever.
-            self.stale = false;
-            // Writing the copy goes through the same document: it may fail the same way.
-            let _ = catch_unwind(AssertUnwindSafe(|| self.open.keep_recovery()));
-            self.emit(Event::Refused(PANICKED.to_string()));
+            self.failed();
         }
+    }
+
+    /// What follows a mistake of decker met while showing or changing the document.
+    fn failed(&mut self) {
+        // Not typeset again until something changes: it would fail for ever.
+        self.stale = false;
+        self.typesetting.forget();
+        // Writing the copy goes through the same document: it may fail the same way.
+        let _ = catch_unwind(AssertUnwindSafe(|| self.open.keep_recovery()));
+        self.emit(Event::Refused(PANICKED.to_string()));
     }
 
     /// Does one request.
@@ -395,20 +285,33 @@ impl Worker {
             Request::Input(input) => match self.open.input(input) {
                 // The document changed: the selection is sent with the new pages.
                 Ok(true) => self.stale = true,
-                Ok(false) => {
-                    let shown = self.open.shown();
-                    self.emit(Event::Shown(shown));
-                }
+                Ok(false) => self.emit_shown(),
                 Err(error) => self.emit(Event::Refused(error.to_string())),
             },
-            Request::Run { command, before } => {
-                let done = self.open.run(command, before).map(Some).map_err(|error| error.to_string());
-                self.did(done);
+            Request::Save => self.save(),
+            Request::Reload => self.replaced(|open| open.reload()),
+            Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
+            Request::ForgetRecovery => self.open.forget_recovery(),
+            Request::SetAuthor(author) => self.open.set_author(&author),
+            // The files changed under the document (a drawing was saved): typeset again.
+            Request::Refresh => {
+                self.open.files_changed();
+                self.stale = true;
             }
-            Request::SetSource(text) => {
-                let done = self.open.set_source(&text).map_err(|error| error.to_string());
-                self.did(done);
+            Request::Look { first, last } => self.look(first, last),
+            Request::Typeset(typeset) => self.typeset(typeset),
+            Request::ShowAll => {
+                self.open.forget_reported();
+                self.stale = true;
             }
+            Request::Ask(question) => question(&self.open),
+            Request::Change(change) => {
+                if let Some(done) = change(&mut self.open) {
+                    self.did(Ok(Some(done)));
+                }
+            }
+            Request::Settle(answer) => self.settle(&answer),
+            Request::Say(event) => self.say(*event),
             Request::ShowChangesSince(earlier) => {
                 match self.open.show_changes_since(&earlier) {
                     // The person asked to see changes: seeing none must not look like
@@ -417,49 +320,42 @@ impl Worker {
                     done => self.did(done.map_err(|error| error.to_string())),
                 }
             }
+            edit => {
+                let done = self.edit(edit);
+                self.did(done);
+            }
+        }
+    }
+
+    /// Does a request that edits the document as a whole command does. The error says why it
+    /// could not be done.
+    fn edit(&mut self, request: Request) -> Result<Option<Done>, String> {
+        let open = &mut self.open;
+        match request {
+            Request::Run { command, before } => open.run(command, before).map(Some).map_err(|error| error.to_string()),
+            Request::SetSource(text) => open.set_source(&text).map_err(|error| error.to_string()),
             Request::Receive { base, theirs, author } => {
-                let done = self.open.receive(&base, &theirs, &author).map_err(|error| error.to_string());
-                self.did(done);
+                open.receive(&base, &theirs, &author).map_err(|error| error.to_string())
             }
-            Request::Undo(caret) => {
-                let done = self.open.undo(caret).map_err(|error| error.to_string());
-                self.did(done);
-            }
-            Request::Redo(caret) => {
-                let done = self.open.redo(caret).map_err(|error| error.to_string());
-                self.did(done);
-            }
-            Request::Save => self.save(),
-            Request::Reload => self.replaced(|open| open.reload()),
-            Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
-            Request::ForgetRecovery => self.open.forget_recovery(),
-            Request::SetAuthor(author) => self.open.set_author(&author),
-            // The files changed under the document (a drawing was saved): typeset again.
-            Request::Refresh => self.stale = true,
-            Request::ShowAll => {
-                self.open.forget_reported();
-                self.stale = true;
-            }
-            Request::Ask(question) => question(&self.open),
-            Request::Change(change) => {
-                if let Some(done) = change(&mut self.open) {
-                    self.stale = true;
-                    self.emit(Event::Done(done));
-                }
-            }
-            Request::Settle(answer) => self.settle(&answer),
-            Request::Say(event) => self.say(*event),
-            // Taken by `work` before it gets here.
-            Request::Close => {}
+            Request::Undo(caret) => open.undo(caret).map_err(|error| error.to_string()),
+            Request::Redo(caret) => open.redo(caret).map_err(|error| error.to_string()),
+            // `Close` is taken by `work`, the others by `handle`.
+            _ => Ok(None),
+        }
+    }
+
+    /// Notes which pages the window shows, and sends the pictures it lacks.
+    fn look(&mut self, first: usize, last: usize) {
+        let pages = self.open.look(first, last);
+        if !pages.is_empty() {
+            self.emit(Event::Pages(pages));
         }
     }
 
     /// Says something to the windows once what was asked before is drawn: a request to show the
     /// selection must come after the selection moved.
     fn say(&mut self, event: Event) {
-        if self.stale {
-            self.show();
-        }
+        self.catch_up();
         self.emit(event);
     }
 
@@ -477,11 +373,18 @@ impl Worker {
         }
     }
 
+    /// Has the pages show the document as it is, typeset whole, before anything else is done.
+    fn catch_up(&mut self) {
+        if !self.open.is_settled() {
+            self.typeset_now();
+        } else if self.stale {
+            self.show_whole();
+        }
+    }
+
     /// Typesets if the document changed, and tells a script how it came out.
     fn settle(&mut self, answer: &Sender<Settled>) {
-        if self.stale {
-            self.show();
-        }
+        self.catch_up();
         // The script may have stopped waiting.
         let _ = answer.send(self.settled.clone());
     }
@@ -507,15 +410,79 @@ impl Worker {
         }
     }
 
-    /// Typesets the document and sends what changed.
+    /// Shows what changed, as fast as it can be: see the start of this file.
     fn show(&mut self) {
+        if self.open.is_settled() {
+            // Nothing to typeset: a save, a dictionary that came.
+            return self.show_whole();
+        }
+        if self.open.view().is_short() {
+            return self.typeset_now();
+        }
         let started = Instant::now();
-        let delta = self.open.refresh(&self.engine);
+        let first = self.open.view().geometry().is_none();
+        let echo = if first { self.open.preview(&self.engine) } else { self.open.echo(&self.engine) };
         self.stale = false;
+        match echo {
+            Some(echo) => {
+                let took = started.elapsed().as_secs_f64() * 1e3;
+                log::debug!("echo shown: revision {}, {} patches, {took:.1} ms", echo.revision, echo.patches.len());
+                self.typesetting.changed(first);
+                self.emit(Event::Echo(echo));
+                self.emit_shown();
+            }
+            // A short document just opened.
+            None if first => self.typeset_now(),
+            // Nothing shows the change until the whole does.
+            None => self.typesetting.changed(true),
+        }
+    }
+
+    /// Typesets the document whole on this thread, and sends what changed.
+    fn typeset_now(&mut self) {
+        let whole = self.open.job().run(&self.engine);
+        self.open.take(whole);
+        self.show_whole();
+    }
+
+    /// Has the document as it is now typeset whole on another thread.
+    fn typeset_apart(&mut self) {
+        let job = self.open.job();
+        let sent = |whole: Option<_>| Request::Typeset(whole.map(|whole| Box::new(Typeset(whole))));
+        self.typesetting.start(move |engine| job.run(engine), sent);
+    }
+
+    /// Takes the pages typeset on the other thread.
+    fn typeset(&mut self, typeset: Option<Box<Typeset>>) {
+        self.typesetting.ended();
+        let Some(typeset) = typeset else { return self.failed() };
+        // Pages typeset on this thread since are newer.
+        if !self.open.take(typeset.0) {
+            return;
+        }
+        if self.open.is_settled() {
+            self.show_whole();
+        } else {
+            // Keys came in the meantime: they are shown on the new pages.
+            self.show();
+        }
+    }
+
+    /// Sends the pages as typeset whole, with everything there is to say about the document.
+    fn show_whole(&mut self) {
+        let started = Instant::now();
+        let delta = self.open.delta();
+        self.stale = false;
+        self.typesetting.settled();
         log::debug!("document shown: revision {}, {:.1} ms", delta.revision, started.elapsed().as_secs_f64() * 1e3);
         self.settled =
             Settled { revision: delta.revision, page_count: delta.page_count, diagnostics: delta.diagnostics.clone() };
         self.emit(Event::Delta(delta));
+        self.emit_shown();
+    }
+
+    /// Sends what to draw of the selection.
+    fn emit_shown(&mut self) {
         let shown = self.open.shown();
         self.emit(Event::Shown(shown));
     }
@@ -543,7 +510,10 @@ impl Worker {
         let outside = self.open.look_outside();
         if outside != Outside::Nothing {
             // A conflict changes nothing; anything else is shown.
-            self.stale = outside != Outside::Conflict;
+            if outside != Outside::Conflict {
+                self.open.files_changed();
+                self.stale = true;
+            }
             self.emit(Event::Outside(outside));
         }
     }

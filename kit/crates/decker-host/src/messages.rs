@@ -140,6 +140,18 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
+    /// The window shows these pages of a document, first and last (from 0): from now on their
+    /// pictures alone are pushed, and the size of the other pages. The pictures it lacks come
+    /// as an `Event::Pages`. A window that never says so gets every picture. Nothing happens
+    /// for a presentation or a Typst project.
+    Look {
+        /// The session.
+        session: SessionId,
+        /// The first page shown.
+        first: usize,
+        /// The last.
+        last: usize,
+    },
     /// What is selected and what can be undone at this moment, once everything asked before
     /// is done, without waiting for the pages. Answered by [`Reply::Now`]. A window asks it
     /// before a command that depends on the selection, when keys are still on their way: a

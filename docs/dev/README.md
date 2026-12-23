@@ -23,6 +23,7 @@ style: `kit/crates/decker-corpus`.
 | | Read |
 |---|---|
 | build, run the checks, read a failing test | [Building and testing](building.md) |
+| measure how fast a key is shown, or find what is slow | [Speed](speed.md): the benchmarks, the budgets |
 | find the cause of a problem | [Finding a problem from afar](diagnosing.md): the logs, the debug mode, how to read them |
 | know where something is and why | [Architecture](architecture.md) and its pages |
 | add something of a kind that exists | [Recipes](recipes.md) |
@@ -42,6 +43,6 @@ style: `kit/crates/decker-corpus`.
 | [Parity](parity.md) | what the old decker did, and whether this one does |
 | [Third-party material](third-party.md) | licences of what is bundled |
 | [How it was built](history.md) | the notes of each stage |
-| Audits: [docs](audits/2026-12-docs.md), [ergonomics](audits/2026-12-ergonomics.md), [looks](audits/2026-12-looks.md), [tests](audits/2026-12-tests.md) | what each audit looked at and found |
+| Audits: [docs](audits/2026-12-docs.md), [ergonomics](audits/2026-12-ergonomics.md), [looks](audits/2026-12-looks.md), [speed](audits/2026-12-speed.md), [tests](audits/2026-12-tests.md) | what each audit looked at and found |
 
 Each crate documents itself: `cargo doc --workspace --no-deps --open`, in `kit/`, opens the reference in a browser.

@@ -2,13 +2,25 @@
 //!
 //! After a change the document is typeset again. Most pages come out the same: typing a
 //! word on page 3 of 40 changes page 3, sometimes the pages after it. A window should
-//! not draw forty pages for that, so the view remembers a fingerprint of each page and
-//! reports only those that differ ([`View::refresh`]).
+//! not draw forty pages for that, so the view remembers a fingerprint of each page it told
+//! the window of, and reports only those that differ ([`View::news`]).
+//!
+//! In a long document typesetting the whole takes longer than the time between two keys.
+//! Between two whole typesettings (`whole.rs`), the view shows an echo of what changed on the
+//! pages it has ([`View::echo`]).
 
-use decker_doc::{Diagnostic, Document, Place};
-use decker_typeset::{typeset, Compiled, Engine, Files, Geometry, Options, Typeset};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use decker_doc::{BlockId, Diagnostic, Document, Place};
+use decker_typeset::{Compiled, EchoPage, Engine, Files, Geometry, Ground, Options};
 use serde::Serialize;
 use ts_rs::TS;
+
+use crate::whole::{Before, Laid, State, Whole};
+
+/// The most pages a document has to be typeset whole at every key.
+pub(crate) const SHORT: usize = 3;
 
 /// One page, as a window draws it.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
@@ -25,121 +37,233 @@ pub struct PageView {
     pub svg: String,
 }
 
+/// A page a window knows of without its picture: nobody looks at it (see [`View::look`]).
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct BlankPage {
+    /// Its rank, from 0.
+    pub index: usize,
+    /// Its width, in points.
+    pub width: f64,
+    /// Its height, in points.
+    pub height: f64,
+    /// The number printed on it ("iv", "12"), when it has one.
+    pub label: Option<String>,
+}
+
+/// What a window was told of a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Told {
+    /// The fingerprint of the page then.
+    pub(crate) print: u128,
+    /// Whether its picture was sent, or only its size.
+    pub(crate) drawn: bool,
+}
+
+/// The pages shown between two whole typesettings (see [`decker_typeset::Ground::echo`]).
+#[derive(Debug)]
+struct Shown {
+    /// The pages that differ from those typeset whole, and how to draw them.
+    patches: Vec<EchoPage>,
+    /// Where everything is on them.
+    geometry: Geometry,
+}
+
 /// The typeset pages of a document, kept from one change to the next.
 #[derive(Debug, Default)]
 pub struct View {
-    /// The last pages that could be typeset; `None` before the first run, or if none
-    /// ever succeeded.
-    typeset: Option<Typeset>,
-    /// Where everything is on those pages.
-    geometry: Option<Geometry>,
-    /// The fingerprint of each page already reported.
-    reported: Vec<u128>,
+    /// The last pages typeset; `None` before the first run, or if none ever succeeded.
+    ground: Option<Arc<Ground>>,
+    /// The state of the document that was last typeset whole, refused or not.
+    state: Option<State>,
+    /// The number of the last run taken: one started before it that ends after is dropped.
+    taken: u64,
+    /// The last block of the ground, when only the start of the document was typeset (see
+    /// [`View::open_with`]).
+    until: Option<BlockId>,
+    /// What the typesetter had to say about the last run.
+    said: Vec<Diagnostic>,
+    /// The fingerprint of each page of the ground.
+    prints: Vec<u128>,
+    /// Pictures of pages of the ground drawn ahead, by rank, until they are sent.
+    drawn: HashMap<usize, String>,
+    /// What was changed since on the pages; `None` when they are as typeset whole.
+    echo: Option<Shown>,
+    /// What the window was told of each page.
+    told: Vec<Told>,
+    /// The pages somebody looks at, first and last; `None` for all.
+    look: Option<(usize, usize)>,
 }
 
 impl View {
-    /// Typesets the document and gives the pages that differ from those reported
-    /// before, with what the typesetter has to say.
-    ///
-    /// When Typst refuses the document as a whole (which setting failing blocks aside
-    /// makes rare), the pages of the run before stay, no page is reported, and the
-    /// refusal is a diagnostic.
-    pub fn refresh(
-        &mut self,
-        engine: &Engine,
-        document: &Document,
-        files: &Files,
-        options: &Options,
-    ) -> (Vec<PageView>, Vec<Diagnostic>) {
-        let done = match typeset(engine, document, files, options) {
-            Ok(done) => done,
-            Err(error) => {
-                let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
-                let message = format!("The document cannot be typeset: {}.", said.join("; "));
-                let refusal = Diagnostic::error("typeset.refused", Place::Document, message)
-                    .with_hint("The pages shown are those from before the change.");
-                return (Vec::new(), vec![refusal]);
-            }
-        };
-        let compiled = &done.compiled;
-        let fingerprints: Vec<u128> =
-            (0..compiled.page_count()).filter_map(|page| compiled.page_fingerprint(page)).collect();
-        // `zip` would stop at the shorter list; `get` gives `None` past the end of the
-        // old one, so pages added at the end count as changed.
-        let pages = fingerprints
-            .iter()
-            .enumerate()
-            .filter(|(index, fingerprint)| self.reported.get(*index) != Some(fingerprint))
-            .filter_map(|(index, _)| page(compiled, index))
-            .collect();
-        let mut diagnostics = said(&done);
-        diagnostics.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, files, document)));
-        self.reported = fingerprints;
-        self.geometry = Some(Geometry::read(compiled, &done.written));
-        self.typeset = Some(done);
-        (pages, diagnostics)
+    /// What [`Job::run`](crate::whole::Job::run) needs of the view.
+    pub(crate) fn before(&self) -> Before {
+        Before { ground: self.ground.clone(), told: self.told.clone(), look: self.look }
     }
 
-    /// Forgets which pages were reported: the next [`View::refresh`] gives them all. For
-    /// a window that opens on a document already typeset.
+    /// Takes the pages of a run in the place of those there were. Gives whether they were
+    /// taken: they are not when a run started later came first.
+    ///
+    /// When Typst refused the document as a whole (which setting failing blocks aside makes
+    /// rare), the pages of the run before stay, and the refusal is a diagnostic.
+    pub(crate) fn take(&mut self, whole: Whole) -> bool {
+        if whole.number < self.taken {
+            return false;
+        }
+        self.taken = whole.number;
+        self.state = Some(whole.state);
+        self.said = whole.said;
+        if let Some(laid) = whole.laid {
+            self.put(laid);
+        }
+        true
+    }
+
+    /// Puts new pages under everything.
+    fn put(&mut self, laid: Laid) {
+        let old = self.ground.replace(laid.ground);
+        self.prints = laid.prints;
+        self.drawn = laid.drawn;
+        self.echo = None;
+        self.until = None;
+        // Giving back the memory of a long document takes a moment, and nobody waits for it.
+        if let Some(old) = old.filter(|old| old.typeset().compiled.page_count() > SHORT) {
+            std::thread::spawn(move || drop(old));
+        }
+    }
+
+    /// Shows the first pages while the whole is being typeset: `laid` is the start of the
+    /// document, up to the block `until`.
+    pub(crate) fn open_with(&mut self, laid: Laid, until: BlockId) {
+        self.put(laid);
+        self.until = Some(until);
+    }
+
+    /// Shows what changed on the pages there are, without typesetting the whole. Gives
+    /// whether it could be: when not, the pages stay as they were.
+    pub(crate) fn echo(&mut self, engine: &Engine, document: &Document, files: &Files, options: &Options) -> bool {
+        let Some(ground) = &self.ground else { return false };
+        // Of a document whose start only is typeset, what is shown is the start.
+        let start = self.until.map(|until| {
+            let blocks = document.blocks();
+            blocks.iter().position(|block| block.id == until).map(|last| document.excerpt(&blocks[..=last]))
+        });
+        let now = match &start {
+            None => document,
+            Some(Some(start)) => start,
+            Some(None) => return false,
+        };
+        let Some(echo) = ground.echo(engine, now, files, options) else { return false };
+        // The last page of a start is not shown: it is not full.
+        let patches = echo.pages.into_iter().filter(|page| page.index < self.prints.len()).collect();
+        self.echo = Some(Shown { patches, geometry: echo.geometry });
+        true
+    }
+
+    /// The pages that differ from those typeset whole, and how to draw them.
+    pub(crate) fn patches(&self) -> Vec<EchoPage> {
+        self.echo.as_ref().map(|echo| echo.patches.clone()).unwrap_or_default()
+    }
+
+    /// What the window does not know yet of the pages: the pictures of those looked at, the
+    /// sizes of the others. It is then taken as known.
+    pub(crate) fn news(&mut self) -> (Vec<PageView>, Vec<BlankPage>) {
+        let Some(ground) = self.ground.clone() else { return Default::default() };
+        let compiled = &ground.typeset().compiled;
+        let (mut pages, mut blank) = (Vec::new(), Vec::new());
+        self.told.truncate(self.prints.len());
+        for (index, print) in self.prints.iter().copied().enumerate() {
+            // A page with something new on it is needed whole under it.
+            let patched = self.echo.iter().flat_map(|echo| &echo.patches).any(|patch| patch.index == index);
+            let drawn = patched || looked(self.look, index);
+            let known = self.told.get(index).is_some_and(|told| told.print == print && (told.drawn || !drawn));
+            if known {
+                continue;
+            }
+            if drawn {
+                pages.extend(
+                    self.drawn
+                        .remove(&index)
+                        .and_then(|svg| framed(compiled, index, svg))
+                        .or_else(|| page(compiled, index)),
+                );
+            } else if let Some((width, height)) = compiled.page_size(index) {
+                blank.push(BlankPage { index, width, height, label: compiled.page_label(index) });
+            }
+            let told = Told { print, drawn };
+            match self.told.get_mut(index) {
+                Some(place) => *place = told,
+                None => self.told.push(told),
+            }
+        }
+        (pages, blank)
+    }
+
+    /// Says which pages somebody looks at, first and last; `None` for all of them, which is
+    /// how a view starts. The pictures of the others are made when they are looked at: in a
+    /// long document most never are.
+    pub fn look(&mut self, pages: Option<(usize, usize)>) {
+        self.look = pages;
+    }
+
+    /// Forgets what the window was told: all is said again. For a window that opens on a
+    /// document already typeset.
     pub fn forget_reported(&mut self) {
-        self.reported.clear();
+        self.told.clear();
+    }
+
+    /// Whether the pages are those of this state of the document, typeset whole.
+    pub(crate) fn shows(&self, state: State) -> bool {
+        self.state == Some(state)
+    }
+
+    /// The state of the document last typeset whole.
+    pub(crate) fn state(&self) -> Option<State> {
+        self.state
+    }
+
+    /// What the typesetter had to say about the last run.
+    pub(crate) fn said(&self) -> &[Diagnostic] {
+        &self.said
     }
 
     /// How many pages there are.
     pub fn page_count(&self) -> usize {
-        self.typeset.as_ref().map_or(0, |done| done.compiled.page_count())
+        self.prints.len()
     }
 
-    /// Where everything is on the pages; `None` before the first run.
+    /// Whether the document is so short that it is typeset whole at every key: it takes no
+    /// longer than an echo.
+    pub(crate) fn is_short(&self) -> bool {
+        self.until.is_none() && self.ground.is_some() && self.page_count() <= SHORT
+    }
+
+    /// Where everything is on the pages as they are shown; `None` before the first run.
     pub fn geometry(&self) -> Option<&Geometry> {
-        self.geometry.as_ref()
+        let whole = || self.ground.as_ref().map(|ground| ground.geometry());
+        self.echo.as_ref().map(|echo| &echo.geometry).or_else(whole)
     }
 
-    /// The compiled pages, for an export to PDF; `None` before the first run.
+    /// The compiled pages, for an export to PDF; `None` before the first run. They are those
+    /// last typeset whole: what is typed since is not on them.
     pub fn compiled(&self) -> Option<&Compiled> {
-        self.typeset.as_ref().map(|done| &done.compiled)
+        self.ground.as_ref().map(|ground| &ground.typeset().compiled)
     }
+}
+
+/// Whether a page is one of those looked at.
+pub(crate) fn looked(look: Option<(usize, usize)>, index: usize) -> bool {
+    look.is_none_or(|(first, last)| (first..=last).contains(&index))
 }
 
 /// One page of compiled pages, drawn.
 pub(crate) fn page(compiled: &Compiled, index: usize) -> Option<PageView> {
+    framed(compiled, index, compiled.svg(index)?)
+}
+
+/// One page of compiled pages, from its picture.
+fn framed(compiled: &Compiled, index: usize, svg: String) -> Option<PageView> {
     let (width, height) = compiled.page_size(index)?;
-    Some(PageView { index, width, height, label: compiled.page_label(index), svg: compiled.svg(index)? })
-}
-
-/// What the typesetter has to say about a run: the blocks it set aside, the notations
-/// it could not read.
-fn said(done: &Typeset) -> Vec<Diagnostic> {
-    let mut diagnostics: Vec<Diagnostic> = done
-        .failed
-        .iter()
-        .map(|(block, message)| {
-            let message = format!("This block cannot be typeset: {message}.");
-            Diagnostic::error("typeset.block", Place::Block(*block), message)
-        })
-        .collect();
-    diagnostics.extend(wrong_formulas(done));
-    // What Typst refused inside a drawing, placed at its figure.
-    diagnostics.extend(done.drawings.iter().cloned());
-    if let Some(problem) = &done.notations_problem {
-        let place = Place::File { name: decker_science::notations::NOTATIONS_FILE.to_string(), line: None };
-        diagnostics.push(
-            Diagnostic::error("typeset.notations", place, format!("The notations cannot be typeset: {problem}."))
-                .with_hint("The document is shown without them."),
-        );
-    }
-    diagnostics.extend(done.file_problems.iter().map(file_problem));
-    diagnostics
-}
-
-/// The formulas inside texts that are shown as their source, each placed at its block.
-fn wrong_formulas(done: &Typeset) -> impl Iterator<Item = Diagnostic> + '_ {
-    done.written.texts.iter().flat_map(|text| {
-        let in_title = text.block == decker_typeset::TITLE_BLOCK;
-        let place = if in_title { Place::Document } else { Place::Block(text.block) };
-        text.wrong.iter().map(move |one| Diagnostic::error("typeset.formula", place.clone(), one.sentence()))
-    })
+    Some(PageView { index, width, height, label: compiled.page_label(index), svg })
 }
 
 /// A file of the document that Typst refused (its definitions, its template), as a
@@ -159,17 +283,25 @@ pub(crate) fn missing_font_diagnostics(missing: &[decker_typeset::MissingFont]) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::whole::Job;
     use std::collections::BTreeSet;
 
-    /// A document from its text.
-    fn document(text: &str) -> Document {
-        decker_doc::format::read(text, &BTreeSet::new()).expect("a document")
-    }
-
-    /// The ranks of the pages a refresh reports.
-    fn refreshed(view: &mut View, engine: &Engine, text: &str) -> (Vec<usize>, Vec<&'static str>) {
-        let (pages, said) = view.refresh(engine, &document(text), &Files::none(), &Options::default());
-        (pages.iter().map(|page| page.index).collect(), said.iter().map(|one| one.code).collect())
+    /// Typesets a text whole and gives the ranks of the pages with a picture, of those without,
+    /// and the codes of the diagnostics.
+    fn refreshed(view: &mut View, engine: &Engine, text: &str) -> (Vec<usize>, Vec<usize>, Vec<&'static str>) {
+        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+        let job = Job {
+            number: 0,
+            state: State::default(),
+            document,
+            files: Files::none(),
+            options: Options::default(),
+            before: view.before(),
+        };
+        view.take(job.run(engine));
+        let (pages, blank) = view.news();
+        let said = view.said().iter().map(|one| one.code).collect();
+        (pages.iter().map(|page| page.index).collect(), blank.iter().map(|page| page.index).collect(), said)
     }
 
     #[test]
@@ -177,23 +309,39 @@ mod tests {
         let engine = Engine::new();
         let mut view = View::default();
         let two_pages = "First page.\n\n\\newpage\n\nSecond page.\n";
-        let (pages, _) = refreshed(&mut view, &engine, two_pages);
-        assert_eq!(pages, [0, 1], "all of them the first time");
+        assert_eq!(refreshed(&mut view, &engine, two_pages).0, [0, 1], "all of them the first time");
         assert_eq!(view.page_count(), 2);
 
         assert_eq!(refreshed(&mut view, &engine, two_pages).0, [] as [usize; 0], "nothing changed");
-        let (pages, _) = refreshed(&mut view, &engine, &two_pages.replace("Second", "Last"));
-        assert_eq!(pages, [1]);
+        assert_eq!(refreshed(&mut view, &engine, &two_pages.replace("Second", "Last")).0, [1]);
 
         view.forget_reported();
         assert_eq!(refreshed(&mut view, &engine, two_pages).0.len(), 2);
     }
 
     #[test]
+    fn a_page_nobody_looks_at_is_told_without_its_picture_until_it_is_looked_at() {
+        let engine = Engine::new();
+        let mut view = View::default();
+        view.look(Some((0, 0)));
+        let three = "One.\n\n\\newpage\n\nTwo.\n\n\\newpage\n\nThree.\n";
+        let (pages, blank, _) = refreshed(&mut view, &engine, three);
+        assert_eq!((pages, blank), (vec![0], vec![1, 2]));
+        view.look(Some((1, 1)));
+        let (pages, blank) = view.news();
+        assert_eq!((pages.len(), pages[0].index, blank.len()), (1, 1, 0));
+        // A page seen before that changes out of sight is told, and drawn when it is back.
+        let (pages, blank, _) = refreshed(&mut view, &engine, &three.replace("One", "First"));
+        assert_eq!((pages.len(), blank), (0, vec![0]));
+        view.look(None);
+        assert_eq!(view.news().0.iter().map(|page| page.index).collect::<Vec<_>>(), [0, 2]);
+    }
+
+    #[test]
     fn a_formula_typst_refuses_is_a_diagnostic_and_the_pages_are_still_there() {
         let engine = Engine::new();
         let mut view = View::default();
-        let (pages, said) = refreshed(&mut view, &engine, "Sound.\n\nThe speed $speed = 1$.\n");
+        let (pages, _, said) = refreshed(&mut view, &engine, "Sound.\n\nThe speed $speed = 1$.\n");
         assert_eq!((pages, said), (vec![0], vec!["typeset.formula"]));
         assert!(view.geometry().is_some() && view.compiled().is_some());
     }

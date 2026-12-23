@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "aaf3e574ec8cf4bf"
+SCHEMA_FINGERPRINT = "204f5e746246b657"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -149,6 +149,16 @@ class BibChange_RemoveUncited(t.TypedDict):
 
 
 BibChange = t.Union["BibChange_Put", "BibChange_Remove", "BibChange_Duplicate", "BibChange_Rename", "BibChange_Import", "BibChange_RenameKeyword", "BibChange_DeleteKeyword", "BibChange_FromLibrary", "BibChange_RemoveUncited"]
+
+
+class _BlankPage_Optional(t.TypedDict, total=False):
+    label: t.Optional[str]
+
+
+class BlankPage(_BlankPage_Optional):
+    height: float
+    index: int
+    width: float
 
 
 class Block(t.TypedDict):
@@ -348,6 +358,17 @@ class Call_ShowAll_Value(t.TypedDict):
 class Call_ShowAll(t.TypedDict):
     type: t.Literal["ShowAll"]
     value: "Call_ShowAll_Value"
+
+
+class Call_Look_Value(t.TypedDict):
+    first: int
+    last: int
+    session: "SessionId"
+
+
+class Call_Look(t.TypedDict):
+    type: t.Literal["Look"]
+    value: "Call_Look_Value"
 
 
 class Call_Now_Value(t.TypedDict):
@@ -1386,7 +1407,7 @@ class Call_PdfSetNote(t.TypedDict):
     value: "Call_PdfSetNote_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Now", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_SlidesBring", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_SlidesBring", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
 
 
 class Candidate(t.TypedDict):
@@ -1931,6 +1952,7 @@ class _Delta_Optional(t.TypedDict, total=False):
 
 
 class Delta(_Delta_Optional):
+    blank: t.List["BlankPage"]
     counts: "Counts"
     diagnostics: t.List["Diagnostic"]
     modified: bool
@@ -2066,6 +2088,26 @@ DuplicateReason = t.Literal["Key", "Doi", "Title"]
 Easing = t.Literal["EaseInOut", "Linear", "EaseIn", "EaseOut"]
 
 
+class _EchoDelta_Optional(t.TypedDict, total=False):
+    redo: t.Optional[str]
+    undo: t.Optional[str]
+
+
+class EchoDelta(_EchoDelta_Optional):
+    blank: t.List["BlankPage"]
+    modified: bool
+    page_count: int
+    pages: t.List["PageView"]
+    patches: t.List["EchoPage"]
+    revision: int
+
+
+class EchoPage(t.TypedDict):
+    index: int
+    pieces: t.List["PagePiece"]
+    strips: t.List["PageStrip"]
+
+
 Effect = t.Literal["Cut", "Fade", "Push"]
 
 
@@ -2193,6 +2235,16 @@ class Event_Delta(t.TypedDict):
     value: "Delta"
 
 
+class Event_Echo(t.TypedDict):
+    type: t.Literal["Echo"]
+    value: "EchoDelta"
+
+
+class Event_Pages(t.TypedDict):
+    type: t.Literal["Pages"]
+    value: t.List["PageView"]
+
+
 class Event_Shown(t.TypedDict):
     type: t.Literal["Shown"]
     value: "Shown"
@@ -2250,7 +2302,7 @@ class Event_FileChanged(t.TypedDict):
     type: t.Literal["FileChanged"]
 
 
-Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged"]
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged"]
 
 
 ExportFormat = t.Literal["TypstProject", "Latex", "Pandoc", "Word", "PowerPoint", "Svg", "Png"]
@@ -3347,6 +3399,22 @@ class Page(_Page_Optional):
 
 
 PagePart = t.Literal["Whole", "Left", "Right"]
+
+
+class PagePiece(t.TypedDict):
+    bottom: float
+    down: float
+    left: float
+    right: float
+    top: float
+
+
+class PageStrip(t.TypedDict):
+    height: float
+    left: float
+    svg: str
+    top: float
+    width: float
 
 
 class _PageView_Optional(t.TypedDict, total=False):

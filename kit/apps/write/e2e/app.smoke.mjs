@@ -18,6 +18,8 @@
 // 5. Started with nothing, a document opened from the list of the recent ones and a word typed
 //    as soon as its page shows: how long the first key waits is printed, and must
 //    stay short.
+// 6. Started for a document of some fifty pages, and letters typed in it: how long each takes to
+//    show is printed, and must stay short too.
 //
 // How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
@@ -72,6 +74,33 @@ const OPEN_AND_TYPE = `
       done({ page: Math.round(shown - started), key: Math.round(performance.now() - shown) });
     });
   });
+`;
+
+/** The longest a letter typed in a long document may take to show (half of them), as generous. */
+const LONG_KEY = 1000;
+
+/**
+ * Run in the page: types letters one after the other, 200 ms apart, and gives how long each
+ * took to change a picture on a page, in milliseconds.
+ */
+const TYPE_AND_TIME = `
+  const done = arguments[arguments.length - 1];
+  const pictures = () => [...document.querySelectorAll(".sheet img")].map((image) => image.src).join(" ");
+  const field = document.querySelector("textarea.field");
+  const took = [];
+  const next = (rest) => {
+    if (rest === "") return done(took);
+    const [before, started] = [pictures(), performance.now()];
+    field.focus();
+    document.execCommand("insertText", false, rest[0]);
+    const look = () => {
+      if (pictures() === before) return requestAnimationFrame(look);
+      took.push(Math.round(performance.now() - started));
+      setTimeout(() => next(rest.slice(1)), 200);
+    };
+    look();
+  };
+  next("depthsofthetank");
 `;
 
 /** Takes a picture of the window driven, when DECKER_SHOTS names a folder. */
@@ -267,10 +296,33 @@ async function firstKeyRun() {
   }
 }
 
+/** Run 6: how long a letter takes to show in a long document. */
+async function longRun() {
+  const folder = await mkdtemp(join(tmpdir(), "decker-write-long-"));
+  const sentence = "The waves of a tank travel at a speed that depends on its depth $h$ alone. ";
+  const section = (rank) => `# Section ${rank}\n\n${`${sentence.repeat(6)}\n\n`.repeat(4)}$$ c_${rank} = sqrt(g h) $$\n\n`;
+  await writeFile(join(folder, "document.md"), Array.from({ length: 80 }, (_, rank) => section(rank + 1)).join(""));
+  const app = await startApp(program, [folder]);
+  try {
+    await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the first page");
+    await app.until("return document.querySelectorAll('.sheet').length > 20", "all the pages");
+    await app.click("nav button");
+    await app.until("return document.querySelector('.caret') !== null", "the caret");
+    const took = (await app.runAsync(TYPE_AND_TIME)).sort((one, other) => one - other);
+    const pages = await app.run("return document.querySelectorAll('.sheet').length");
+    const middle = took[Math.floor(took.length / 2)];
+    console.log(`long document: ${pages} pages, a letter shown after ${middle} ms, at worst ${took.at(-1)} ms`);
+    assert.ok(middle < LONG_KEY, `a letter took ${middle} ms to show, more than ${LONG_KEY}`);
+  } finally {
+    await app.stop();
+  }
+}
+
 if (!onAScreen()) {
   await folderRun();
   console.log("ok: decker Write starts, shows, edits and saves in its own window");
   await firstKeyRun();
+  await longRun();
   if (desktop.available) {
     const made = await personRun();
     console.log("ok: a new document made, typed in and saved with the system's mouse and keyboard");

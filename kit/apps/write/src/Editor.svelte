@@ -711,6 +711,7 @@
       document.counts.words,
       document.shown?.selected?.words ?? null,
       document.shown?.section?.words ?? null,
+      document.laying,
     )} zoom={view.zoom} />
 
   {#if pageMenu}

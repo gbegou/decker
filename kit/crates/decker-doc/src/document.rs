@@ -87,6 +87,19 @@ impl Document {
         self.blocks.iter().find(|block| block.id == id)
     }
 
+    /// A document of the same title block and layout that holds only these blocks, under the
+    /// ids they have: a part of a document to typeset by itself.
+    #[must_use]
+    pub fn excerpt(&self, blocks: &[Block]) -> Document {
+        Document {
+            meta: self.meta.clone(),
+            layout: self.layout.clone(),
+            blocks: blocks.to_vec(),
+            comments: Vec::new(),
+            next_id: self.next_id,
+        }
+    }
+
     /// A block by its id, lent for changing.
     pub(crate) fn block_mut(&mut self, id: BlockId) -> Option<&mut Block> {
         self.blocks.iter_mut().find(|block| block.id == id)

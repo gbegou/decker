@@ -10,6 +10,7 @@
 //! a [`Diagnostic`], and the document is shown without it.
 
 use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NOTATIONS_FILE;
@@ -40,7 +41,7 @@ impl Bibliography {
 }
 
 /// The notations and the bibliography of an open document.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct Companions {
     /// The notations and acronyms; `None` when the folder has none, or none that can be
     /// read.
@@ -54,6 +55,10 @@ pub struct Companions {
     notations_said: Vec<Diagnostic>,
     /// What went wrong reading the bibliography, and what was mended.
     bibliography_said: Vec<Diagnostic>,
+    /// How many times files were read: see [`Companions::reads`].
+    reads: u64,
+    /// What [`Companions::options`] gave last, with the reads and the language it is for.
+    options: Mutex<Option<(u64, String, Options)>>,
 }
 
 impl Companions {
@@ -68,6 +73,7 @@ impl Companions {
     /// Reads the files of the folder written for Typst again: the notations, and the Typst
     /// definitions (`definitions.typ`) beside them.
     pub fn read_notations(&mut self, folder: &Folder) {
+        self.reads += 1;
         self.notations_said.clear();
         self.definitions = None;
         match std::fs::read_to_string(folder.path().join(DEFINITIONS_FILE)) {
@@ -96,6 +102,7 @@ impl Companions {
     /// [`decker_doc::Metadata::bibliography`]). Called when a document is opened, and
     /// again when the list or a file changes.
     pub fn read_bibliography(&mut self, folder: &Folder, names: &[String]) {
+        self.reads += 1;
         self.bibliography.clear();
         self.bibliography_said.clear();
         for name in names {
@@ -132,6 +139,11 @@ impl Companions {
         }
     }
 
+    /// How many times files were read: when it has not moved, the companions are the same.
+    pub(crate) fn reads(&self) -> u64 {
+        self.reads
+    }
+
     /// The names of the acronyms: what [`Folder::read`] needs to tell an acronym from a
     /// citation.
     pub fn acronyms(&self) -> BTreeSet<String> {
@@ -139,8 +151,22 @@ impl Companions {
     }
 
     /// What the typesetter needs to know of the companions, for a document in a
-    /// language.
+    /// language. Worked out once and kept until a file is read again: it is asked for at every
+    /// key, and a long bibliography takes a while to read.
     pub fn options(&self, language: &str) -> Options {
+        let mut kept = self.options.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((reads, of, options)) = kept.as_ref() {
+            if *reads == self.reads && of == language {
+                return options.clone();
+            }
+        }
+        let options = self.worked_out(language);
+        *kept = Some((self.reads, language.to_string(), options.clone()));
+        options
+    }
+
+    /// See [`Companions::options`].
+    fn worked_out(&self, language: &str) -> Options {
         let mut options = Options { definitions: self.definitions.clone(), ..Options::default() };
         if let Some(notations) = &self.notations {
             options = options.with_notations(notations, language);

@@ -7,7 +7,7 @@
 //! typesets the same everywhere.
 //!
 //! *Written for Typst 0.14. What to check at an upgrade: the [`World`] trait, the result
-//! of `typst::compile`, `Font::iter`.*
+//! of `compile.rs`, `Font::iter`.*
 
 use std::ops::Range;
 use std::sync::Mutex;
@@ -21,6 +21,7 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
+use crate::compile;
 use crate::drawing::{Kept, KeptDrawings};
 use crate::files::Files;
 use crate::timing;
@@ -237,25 +238,70 @@ impl Engine {
         files: &Files,
         modules: &[(&str, &str)],
     ) -> Result<Compiled, CompileError> {
-        let main = Source::new(FileId::new(None, VirtualPath::new(MAIN)), source.to_string());
-        let extra = files.fonts();
-        let book = (!extra.is_empty()).then(|| LazyHash::new(self.book_with(&extra)));
-        let world = DeckerWorld { engine: self, main: main.clone(), files, modules, extra, book };
-        let started = Instant::now();
-        let result = typst::compile::<PagedDocument>(&world);
-        let (took, failed) = (started.elapsed(), result.output.is_err());
-        timing::note(took, failed);
-        log::debug!(
-            "typst: {} in {:.1} ms, {} bytes of source, {} modules",
-            if failed { "errors" } else { "typeset" },
-            took.as_secs_f64() * 1e3,
-            source.len(),
-            modules.len()
-        );
+        self.compile_after(source, files, modules, None)
+    }
+
+    /// Compiles as [`Engine::compile_with`] does, starting from the pages of the same
+    /// document a moment ago: after a small change nearly all the work done then serves
+    /// again. The pages do not depend on it, only the time they take.
+    ///
+    /// Two things are taken from `before`. Its **source** is edited into the new one rather
+    /// than read afresh: Typst names each piece of a source by a number, and remembers what
+    /// it laid out under these names; read afresh, a source with one more word in the middle
+    /// has other numbers everywhere, and nothing is found again. Its **numbers and places**
+    /// are where the layout starts from (see `compile.rs`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::compile`].
+    pub fn compile_after(
+        &self,
+        source: &str,
+        files: &Files,
+        modules: &[(&str, &str)],
+        before: Option<&Compiled>,
+    ) -> Result<Compiled, CompileError> {
+        let compiled = self.compile_aside(source, files, modules, before);
         // Typst remembers what it worked out, which is why the run after a keystroke is
         // much quicker than the first. Without this line it would remember for ever:
         // what has not served for this many runs is forgotten.
         comemo::evict(RUNS_REMEMBERED);
+        compiled
+    }
+
+    /// Compiles as [`Engine::compile_after`] does, a source that is not a document: a run that
+    /// does not count when Typst's memory is cleared of what did not serve lately.
+    pub(crate) fn compile_aside(
+        &self,
+        source: &str,
+        files: &Files,
+        modules: &[(&str, &str)],
+        before: Option<&Compiled>,
+    ) -> Result<Compiled, CompileError> {
+        let main = match before {
+            Some(before) => {
+                // The copy shares everything with the source before until it is edited.
+                let mut main = before.source.clone();
+                main.replace(source);
+                main
+            }
+            None => Source::new(FileId::new(None, VirtualPath::new(MAIN)), source.to_string()),
+        };
+        let extra = files.fonts();
+        let book = (!extra.is_empty()).then(|| LazyHash::new(self.book_with(&extra)));
+        let world = DeckerWorld { engine: self, main: main.clone(), files, modules, extra, book };
+        let started = Instant::now();
+        let result = compile::run(&world, &main, before.map(|before| &before.document.introspector));
+        let (took, failed) = (started.elapsed(), result.output.is_err());
+        timing::note(took, failed);
+        log::debug!(
+            "typst: {} in {:.1} ms, laid out {} times, {} bytes of source, {} modules",
+            if failed { "errors" } else { "typeset" },
+            took.as_secs_f64() * 1e3,
+            result.rounds,
+            source.len(),
+            modules.len()
+        );
         let diagnostics = |found: &[SourceDiagnostic]| found.iter().map(|one| diagnostic(one, &main, &world)).collect();
         match result.output {
             Ok(document) => Ok(Compiled { document, source: main.clone(), warnings: diagnostics(&result.warnings) }),
@@ -267,7 +313,7 @@ impl Engine {
 /// How many runs Typst keeps a result it has not used again. Several documents open at
 /// once share the memory, and each of their runs counts: the number leaves room for a
 /// few of them.
-const RUNS_REMEMBERED: usize = 30;
+const RUNS_REMEMBERED: usize = 10;
 
 /// A diagnostic of Typst as decker gives it.
 fn diagnostic(found: &SourceDiagnostic, main: &Source, world: &DeckerWorld) -> Diagnostic {

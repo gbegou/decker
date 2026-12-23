@@ -24,8 +24,8 @@ use decker_typeset::{Compiled, Engine, Files, Moment, PdfError};
 use crate::count::Counts;
 use crate::folder::FolderError;
 use crate::open::Delta;
+use crate::requests::Event;
 use crate::view::page;
-use crate::worker::Event;
 
 /// A Typst project that is open.
 #[derive(Debug)]
@@ -147,6 +147,7 @@ impl OpenProject {
             revision: self.revision,
             page_count: self.compiled.as_ref().map_or(0, Compiled::page_count),
             pages,
+            blank: Vec::new(),
             diagnostics,
             // The words of the source, markup included: a rough length.
             counts: Counts { words: self.text.split_whitespace().count(), characters: self.text.chars().count() },
@@ -309,7 +310,7 @@ mod tests {
     use decker_typeset::Engine;
 
     use super::{ProjectRequest, ProjectSession};
-    use crate::worker::Event;
+    use crate::requests::Event;
 
     #[test]
     fn a_project_is_typeset_as_it_is_typed_and_says_where_typst_stops() {

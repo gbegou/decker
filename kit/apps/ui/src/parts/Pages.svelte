@@ -10,14 +10,15 @@
   On screen a point takes `scale` pixels (the zoom, times 96/72).
 -->
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { onMac } from "../commands/shortcut";
   import { nobodyHasKeyboard } from "../commands/panes";
   import { Naming } from "../document/naming.svelte";
   import type { Line } from "../document/place";
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
-  import { PageImages, PIXELS_PER_POINT } from "../document/pages";
+  import { PIXELS_PER_POINT } from "../document/pages";
+  import { drawn } from "../document/sheet";
   import { caretOf, underlines, visiblePages } from "../document/spelling";
   import { isPicture } from "../slides/pictures";
   import { say } from "../words/words";
@@ -39,8 +40,6 @@
   let { document, zoom, readonly = false, oncontext }: Props = $props();
 
   const mac = onMac();
-  const images = new PageImages();
-  onDestroy(() => images.clear());
 
   const scale = $derived(zoom * PIXELS_PER_POINT);
   const caret = $derived(document.shown?.caret ?? null);
@@ -108,9 +107,14 @@
       }));
       // A page and a half more than the window shows, so that scrolling meets lines already drawn.
       const next = visiblePages(sheets, area.scrollTop, area.clientHeight, area.clientHeight / 2);
-      if (next?.[0] !== visible?.[0] || next?.[1] !== visible?.[1]) visible = next;
+      if (next?.[0] === visible?.[0] && next?.[1] === visible?.[1]) return;
+      visible = next;
+      if (next) document.look(next[0] - 1, next[1] + 1);
     });
   }
+
+  /** Whether a page is on the screen, or next to one that is: only those are drawn. */
+  const near = (index: number): boolean => visible === null || (index >= visible[0] - 1 && index <= visible[1] + 1);
 
   // The visible pages are measured again when the pages or the zoom change.
   $effect(() => {
@@ -335,6 +339,7 @@
         class="sheet"
         data-page={index}
         title={page.label ? say("page.label", { label: page.label }) : undefined}
+        style:--point="{scale}px"
         style:width="{page.width * scale}px"
         style:height="{page.height * scale}px"
         onmousedown={(event) => pressed(event, index)}
@@ -343,7 +348,7 @@
         ondragover={(event) => !readonly && event.preventDefault()}
         ondrop={(event) => void dropped(event, index)}
       >
-        <img src={images.of(page)} alt="" draggable="false" decoding="sync" />
+        <div class="drawing" use:drawn={{ page, patch: document.patches.get(index) ?? null, near: near(index) }}></div>
         {#each lines as line (line.key)}
           {#if line.page === index && visible && index >= visible[0] && index <= visible[1]}
             <div
@@ -450,11 +455,19 @@
     aspect-ratio: 210 / 297;
     opacity: 0.5;
   }
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
+  /* What `sheet.ts` draws: pictures, each in a box that cuts it. */
+  .drawing,
+  .drawing > :global(div) {
+    position: absolute;
+    overflow: hidden;
+  }
+  .drawing {
+    inset: 0;
     user-select: none;
+  }
+  .drawing :global(img) {
+    position: absolute;
+    display: block;
   }
   .selected {
     position: absolute;

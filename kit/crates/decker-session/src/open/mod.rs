@@ -7,7 +7,7 @@
 //!
 //! The document has a **revision number** that goes up by one with every change. What
 //! is sent to a window carries the revision it shows ([`Delta::revision`]), so that a
-//! window never draws something older over something newer.
+//! window never draws something older over something newer. Typesetting is in `pages.rs`.
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -15,19 +15,17 @@ use std::time::{Duration, Instant, SystemTime};
 use ts_rs::TS;
 
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
-use decker_doc::{Diagnostic, Document, Position};
-use decker_typeset::{Engine, Moment, PdfError};
+use decker_doc::{Document, Position};
+use decker_typeset::{Moment, PdfError};
 
-use crate::check::{check, Checked};
 use crate::companions::Companions;
-use crate::count::{count, Counts};
 use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
 use crate::settings::Settings;
-use crate::spelling_document::{Misspellings, Spelling};
-use crate::view::{PageView, View};
+use crate::spelling_document::Spelling;
+use crate::view::View;
 
 mod apply;
 mod assistant;
@@ -35,6 +33,7 @@ mod bibliography;
 mod input;
 mod library;
 mod notations;
+mod pages;
 mod script;
 mod source;
 mod spell;
@@ -42,6 +41,7 @@ mod spell;
 pub use bibliography::{BibChange, BibliographyError, WorkChanged};
 pub use input::{Copied, Input, Key, Selection, Shown};
 pub use notations::{NotationsChanged, NotationsError};
+pub use pages::{Delta, EchoDelta};
 pub use source::SourceError;
 pub use spell::Squiggle;
 
@@ -55,31 +55,6 @@ pub struct Done {
     pub revision: u64,
     /// Where the caret goes; `None` leaves the selection where it was.
     pub caret: Option<Position>,
-}
-
-/// What a window needs to show the document as it is now, after what it showed before.
-#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
-pub struct Delta {
-    /// The revision of the document this describes.
-    pub revision: u64,
-    /// How many pages there are.
-    pub page_count: usize,
-    /// The pages that differ from those sent before. The others are still good.
-    pub pages: Vec<PageView>,
-    /// Everything there is to say about the document, the most serious first. The
-    /// whole list each time: it replaces the one before.
-    pub diagnostics: Vec<Diagnostic>,
-    /// How long the document is.
-    pub counts: Counts,
-    /// Whether the document has changes that are not saved.
-    pub modified: bool,
-    /// The name of the command the Edit menu offers to undo, if any.
-    pub undo: Option<String>,
-    /// The name of the command it offers to redo, if any.
-    pub redo: Option<String>,
-    /// The misspelt words of the blocks whose words changed since the last delta; `None`
-    /// when nothing differs (see [`Misspellings`]).
-    pub misspelt: Option<Misspellings>,
 }
 
 /// What happened to the files of the document outside decker (another program wrote
@@ -146,6 +121,11 @@ pub struct OpenDocument {
     step: Option<(usize, String)>,
     /// The person's master notations file, as last read.
     notation_library: NotationLibrary,
+    /// How many times something else than the document changed that its pages show: a drawing
+    /// saved, the files read again (see `pages.rs`).
+    refreshed: u64,
+    /// How many whole typesettings were started.
+    runs: u64,
 }
 
 impl OpenDocument {
@@ -190,6 +170,8 @@ impl OpenDocument {
             library: Library::new(Settings::standard()),
             step: None,
             notation_library: NotationLibrary::new(Settings::standard()),
+            refreshed: 0,
+            runs: 0,
         };
         open.seen = open.stamps();
         Ok((open, recovery))
@@ -295,33 +277,6 @@ impl OpenDocument {
         Done { revision: self.revision, caret }
     }
 
-    /// Typesets the document as it is now, runs the checks, and gives what a window
-    /// needs to show it.
-    pub fn refresh(&mut self, engine: &Engine) -> Delta {
-        let files = self.companions.files(&self.folder);
-        let mut options = self.companions.options(&self.document.meta.language);
-        let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;
-        options.template = self.companions.template(&self.folder, &named);
-        let (pages, typeset_said) = self.view.refresh(engine, &self.document, &files, &options);
-        let checked = Checked { document: &self.document, companions: &self.companions, folder: Some(&self.folder) };
-        let mut diagnostics: Vec<Diagnostic> = self.companions.diagnostics().cloned().collect();
-        diagnostics.extend(typeset_said);
-        diagnostics.extend(check(&checked));
-        // A stable sort keeps the order of the document among equals.
-        diagnostics.sort_by_key(|one| one.severity);
-        Delta {
-            revision: self.revision,
-            page_count: self.view.page_count(),
-            pages,
-            diagnostics,
-            counts: count(&self.document),
-            modified: self.is_modified(),
-            undo: self.history.undo_name().map(str::to_string),
-            redo: self.history.redo_name().map(str::to_string),
-            misspelt: self.spelling.report(&self.document, &self.companions),
-        }
-    }
-
     /// The document as PDF, from the pages as last typeset (so call
     /// [`OpenDocument::refresh`] first), in the PDF standard its layout asks for.
     /// `None` when there are no pages: nothing was typeset yet, or Typst refused the
@@ -409,6 +364,7 @@ impl OpenDocument {
         let document = self.folder.read(&companions.acronyms())?;
         companions.read_bibliography(&self.folder, &document.meta.bibliography);
         self.companions = companions;
+        self.files_changed();
         self.spelling.read_lists();
         self.replace(document);
         self.saved = self.revision;

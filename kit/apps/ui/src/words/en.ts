@@ -489,6 +489,7 @@ export const en = {
   "start.failed": "The document could not be opened.",
 
   // The status bar.
+  "status.laying": "Laying out pages…",
   "status.pages": "{count} {count|page|pages}",
   "status.words": "{count} {count|word|words}",
   "status.selected": "{count} selected",

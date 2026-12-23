@@ -41,7 +41,11 @@ impl OpenDocument {
     /// (both included). Asked by the window for the pages it shows, a moment after the
     /// pages changed, so that nothing is asked for each key. Empty while the pages are
     /// not typeset.
-    pub fn squiggles(&self, first: usize, last: usize) -> Vec<Squiggle> {
+    pub fn squiggles(&mut self, first: usize, last: usize) -> Vec<Squiggle> {
+        // After an echo the words were not looked at yet: they come with the whole.
+        if !self.is_settled() {
+            self.spelling.look_again(&self.document);
+        }
         let Some(geometry) = self.view.geometry() else { return Vec::new() };
         let mut found = Vec::new();
         for (block, part, start, end) in self.spelling.wrong_words() {

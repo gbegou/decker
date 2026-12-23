@@ -9,6 +9,7 @@ const delta = (page_count: number, pages: PageView[]): Delta => ({
   revision: 1,
   page_count,
   pages,
+  blank: [],
   diagnostics: [],
   counts: { words: 0, characters: 0 },
   modified: false,
@@ -35,4 +36,11 @@ test("the list is cut when the document gets shorter", () => {
 
 test("a page that has not arrived leaves a hole", () => {
   expect(mergePages([page(0, "a")], delta(3, [page(2, "c")]))).toEqual([page(0, "a"), undefined, page(2, "c")]);
+});
+
+test("a page nobody looks at keeps the picture it had until the new one comes", () => {
+  const blank = (index: number) => ({ index, width: 595, height: 842, label: null });
+  const after = mergePages([page(0, "a")], { page_count: 2, pages: [], blank: [blank(0), blank(1)] });
+  expect(after.map((one) => one?.svg)).toEqual(["a", null]);
+  expect(mergePages(after, { page_count: 2, pages: [page(1, "b")], blank: [] })[1]?.svg).toBe("b");
 });

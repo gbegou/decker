@@ -87,7 +87,7 @@ impl Writer<'_> {
         let mut content = self.text(text, number);
         if content.is_empty() {
             content.value(Call::new("decker.anchor"));
-            content.label(&format!("{TEXT_LABEL}{number}"));
+            content.label(&format!("{TEXT_LABEL}{}", self.texts[number].name));
         }
         content
     }
@@ -112,6 +112,14 @@ impl Writer<'_> {
                     notes.next += 1;
                 }
                 let content = self.text(&note.content, number);
+                // Alone, a note prints its mark: its text is at the foot of the page already.
+                if let Some(alone) = &mut self.alone {
+                    let mark = alone.next_note();
+                    atom.value(Call::new("decker.note-mark").arg(mark));
+                    let mut out = Content::new();
+                    out.atom(atom, origin);
+                    return out;
+                }
                 let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
                 atom.value(match numbered {
                     Some(notes) => Call::new("slides.note").arg(notes.next).arg(notes.printed).arg(content),
@@ -120,11 +128,11 @@ impl Writer<'_> {
             }
             InlineKind::Citation(citation) => {
                 self.citation(citation, &mut atom);
-                atom = boxed(atom, origin);
+                atom = self.boxed(atom, origin);
             }
             InlineKind::Reference(reference) => {
                 self.reference(reference, &mut atom);
-                atom = boxed(atom, origin);
+                atom = self.boxed(atom, origin);
             }
             InlineKind::IndexMark(mark) => {
                 let entry = mark.entry.iter().fold(Call::new("decker.index"), |call, part| call.arg(part.as_str()));
@@ -132,7 +140,7 @@ impl Writer<'_> {
             }
             InlineKind::Acronym(acronym) => {
                 atom.value(acronym_call(acronym));
-                atom = boxed(atom, origin);
+                atom = self.boxed(atom, origin);
             }
             InlineKind::LineBreak => atom.value(Call::new("linebreak")),
         }
@@ -181,6 +189,24 @@ impl Writer<'_> {
         }
     }
 
+    /// Puts what an atom prints in a box that says which place it stands for.
+    ///
+    /// What Typst prints for a reference or a citation does not say where in the source it
+    /// comes from; a labelled box does, and is found again on the page. A box is not cut at
+    /// the end of a line, which suits these short things.
+    ///
+    /// When blocks are written alone, a stand-in takes its place (`alone.rs`).
+    fn boxed(&mut self, content: Content, origin: Origin) -> Content {
+        let name = &self.texts[origin.text].name;
+        let label = format!("{ATOM_LABEL}{name}-{}", origin.offset);
+        if let Some(alone) = &mut self.alone {
+            return alone.stand_in(content, (name, origin.offset), label);
+        }
+        let mut out = content.inside("box");
+        out.label(&label);
+        out
+    }
+
     /// Writes a cross-reference. A label nothing numbered has is printed as missing:
     /// Typst would refuse the whole document for it.
     fn reference(&self, reference: &Reference, out: &mut Content) {
@@ -198,22 +224,11 @@ impl Writer<'_> {
 }
 
 /// The start of the labels that say which place of which text a box on the page stands
-/// for: `decker-a-12-3` is place 3 of text 12.
+/// for: `decker-a-12-0-3` is place 3 of the text named `12-0` ([`super::WrittenText::name`]).
 pub(crate) const ATOM_LABEL: &str = "decker-a-";
 
-/// The start of the labels of the anchors of empty texts: `decker-t-12` is text 12.
+/// The start of the labels of the anchors of empty texts: `decker-t-12-0`.
 pub(crate) const TEXT_LABEL: &str = "decker-t-";
-
-/// Puts what an atom prints in a box that says which place it stands for.
-///
-/// What Typst prints for a reference or a citation does not say where in the source it
-/// comes from; a labelled box does, and is found again on the page. A box is not cut at
-/// the end of a line, which suits these short things.
-fn boxed(content: Content, origin: Origin) -> Content {
-    let mut out = content.inside("box");
-    out.label(&format!("{ATOM_LABEL}{}-{}", origin.text, origin.offset));
-    out
-}
 
 /// The call that prints an acronym.
 fn acronym_call(acronym: &Acronym) -> Call {

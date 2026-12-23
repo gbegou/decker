@@ -161,7 +161,7 @@ Done:
 - `decker check <document>` lists the diagnostics; `decker typeset` opens the document
   as the apps do.
 
-- Timing (`cargo run --release -p decker-session --example timing -- 60`): on 19 pages,
+- Timing, as it was then (now: [speed](speed.md)): on 19 pages,
   a keystroke is shown in about 60 ms, of which 40 are Typst laying out again, 10 reading
   where everything is, 6 drawing the page that changed and 2 writing the source. Keeping
   the source of unchanged blocks, planned in the design, would save part of those 2 ms:

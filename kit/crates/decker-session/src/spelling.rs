@@ -274,6 +274,15 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         self.check_all(items, language);
     }
 
+    /// Checks the texts that changed, for [`Checker::wrong_words`]. What the window is told
+    /// comes with the next report, as it would have.
+    pub(crate) fn check_again<'a>(&mut self, items: impl Iterator<Item = Item<'a, O, K>>, language: &str) {
+        if self.on {
+            self.round += 1;
+            self.check_all(items, language);
+        }
+    }
+
     /// Turns checking on or off. Off, the window is told to draw nothing.
     pub fn set_on(&mut self, on: bool) {
         self.on = on;

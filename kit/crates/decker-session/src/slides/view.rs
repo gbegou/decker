@@ -16,6 +16,10 @@
 //! (A slide moved to or from the first rank is sent again all the same: Typst nests
 //! the groups of the first page differently, which changes its drawing, not its look.)
 //!
+//! A change is shown by the page of its slide **typeset alone** ([`SlideView::show_alone`]),
+//! which takes the same time in a talk of ten slides and of three hundred; the whole
+//! presentation follows a moment later, on another thread (`whole.rs`).
+//!
 //! The view also keeps what Typst refused. An element set aside stays set aside, from
 //! one run to the next, as long as it is not changed: Typst is then not asked again,
 //! each time, about something it refused already (each refusal costs a compilation).
@@ -23,34 +27,53 @@
 //! all again, for when a file they may need changed.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
-use decker_doc::{Diagnostic, Place};
+use decker_doc::Diagnostic;
 use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId};
-use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset, LAYER_MARGIN};
+use decker_typeset::slides::{
+    geometry, stands_alone, typeset, typeset_after, Options, Pages, SlideGeometry, Typeset, LAYER_MARGIN,
+};
 use decker_typeset::{Engine, Files};
 
 use super::shown::{LayerPicture, SlideLayer, SlideLayers, SlidePage, SlidesPdf};
+use super::whole::{failed_in, fingerprint, Reported, SlideJob, SlideWhole, SlidesLaid};
 use crate::view::{page, PageView};
+use crate::whole::State;
 
 /// The typeset pages of a presentation, kept from one change to the next.
 #[derive(Debug, Default)]
 pub(crate) struct SlideView {
     /// The last pages that could be typeset, one a slide; `None` before the first run,
     /// or if none ever succeeded.
-    typeset: Option<Typeset>,
+    typeset: Option<Arc<Typeset>>,
+    /// The state of the presentation those pages are of (or of the run Typst refused since).
+    state: Option<State>,
+    /// What the typesetter said of them.
+    said: Vec<Diagnostic>,
+    /// The page typeset alone last, with its slide and the revision.
+    alone: Option<(SlideId, u64, Typeset)>,
+    /// The slides whose page was shown alone since the last whole run, with the revision.
+    shown_alone: HashMap<SlideId, u64>,
+    /// The pages that changed and were not sent yet.
+    fresh: Vec<SlidePage>,
     /// What was reported of the page of each slide: Typst's fingerprint of the page,
     /// and a fingerprint of its drawing.
     reported: HashMap<SlideId, Reported>,
     /// The elements Typst refused, as they were then, with what it said.
     failed: BTreeMap<ElementId, (Element, String)>,
-    /// The pages of the talk, one page a click, for presenting, with the revision they
+    /// The pages of the talk, one page a click, for presenting, with the state they
     /// were typeset at: made when first asked for, and again when the presentation
     /// changed.
-    clicks: Option<(u64, Typeset)>,
-    /// The slides in layers, for the windows that play their builds, with the revision
-    /// and the output they were typeset at: made and made again as `clicks`.
-    layers: Option<(u64, Option<Output>, Typeset)>,
+    clicks: Option<(State, Typeset)>,
+    /// The slides in layers, for the windows that play their builds, with the state and the
+    /// output they were typeset at: made and made again as `clicks`, when a slide cannot be
+    /// typeset alone.
+    layers: Option<(State, Option<Output>, Typeset)>,
+    /// The slides typeset alone to be presented, at one state.
+    played: Played,
     /// The preamble of the presentation at the last run: when it changes, what Typst
     /// refused is tried again, since elements may use what it defines.
     preamble: String,
@@ -60,66 +83,104 @@ pub(crate) struct SlideView {
 }
 
 impl SlideView {
-    /// Typesets the presentation, one page a slide, and gives the pages of the slides
-    /// that differ from those reported before, with what the typesetter has to say.
+    /// What is needed to typeset the presentation whole, one page a slide, here or on
+    /// another thread.
+    pub fn job(&mut self, state: State, presentation: &Presentation, files: Files, options: &Options) -> SlideJob {
+        let options = self.canvas_options(presentation, options);
+        let (before, reported) = (self.typeset.clone(), self.reported.clone());
+        SlideJob { state, presentation: presentation.clone(), files, options, before, reported }
+    }
+
+    /// Takes what came out of a job. Says no, and drops it, when the pages here are newer.
     ///
-    /// When Typst refuses the presentation as a whole (what is wrong is not in an
-    /// element), the pages of the run before stay, no page is reported, and the refusal
-    /// is a diagnostic.
-    pub fn refresh(
-        &mut self,
-        engine: &Engine,
-        presentation: &Presentation,
-        files: &Files,
-        options: &Options,
-    ) -> (Vec<SlidePage>, Vec<Diagnostic>) {
+    /// When Typst refused the presentation as a whole (what is wrong is not in an element),
+    /// the pages of the run before stay, and the refusal is among what is said.
+    ///
+    /// The person may have gone on: the page of a slide that was shown alone since is left as
+    /// it is, being newer.
+    pub fn take(&mut self, whole: SlideWhole) -> bool {
+        if self.state.is_some_and(|state| state.revision > whole.state.revision) {
+            return false;
+        }
+        self.state = Some(whole.state);
+        self.said = whole.said;
+        let Some(SlidesLaid { typeset, mut reported, pages }) = whole.laid else { return true };
+        self.shown_alone.retain(|_, revision| *revision > whole.state.revision);
+        for slide in self.shown_alone.keys() {
+            if let Some(newer) = self.reported.get(slide) {
+                reported.insert(*slide, *newer);
+            }
+        }
+        // A page the window lost since (its slide was deleted, then came back; a window opened)
+        // is one the job took for known: another run sends it.
+        let count = reported.len();
+        reported.retain(|slide, _| self.reported.contains_key(slide) || pages.iter().any(|page| page.slide == *slide));
+        if reported.len() < count {
+            self.state = None;
+        }
+        self.reported = reported;
+        self.fresh.retain(|page| self.shown_alone.contains_key(&page.slide));
+        self.fresh.extend(pages.into_iter().filter(|page| !self.shown_alone.contains_key(&page.slide)));
+        self.failed = failed_in(&typeset, &whole.presentation);
+        self.typeset = Some(typeset);
+        self.letters = None;
+        true
+    }
+
+    /// Typesets the page of one slide alone and notes it as shown: what a key changes, long
+    /// before the whole presentation is typeset. Says no when the page would not be the one the
+    /// slide has among the others, or when Typst refuses it.
+    pub fn show_alone(&mut self, asked: Asked<'_>, slide: SlideId) -> bool {
+        if !stands_alone(asked.presentation, slide, asked.options) {
+            return false;
+        }
+        let Some(rank) = asked.presentation.slides().iter().position(|one| one.id == slide) else { return false };
+        let options = self.canvas_options(asked.presentation, asked.options);
+        let options = Options { only: Some(slide), ..options };
+        let before = self.alone.as_ref().filter(|(of, ..)| *of == slide).map(|(.., done)| done);
+        let Ok(done) = typeset_after(asked.engine, asked.presentation, asked.files, &options, before) else {
+            return false;
+        };
+        let Some(drawn) = page(&done.compiled, 0) else { return false };
+        let drawing = fingerprint(&drawn.svg);
+        if self.reported.get(&slide).is_none_or(|before| before.drawing != drawing) {
+            self.fresh.retain(|page| page.slide != slide);
+            self.fresh.push(SlidePage { slide, page: PageView { index: rank, ..drawn } });
+            self.reported.insert(slide, Reported { page: 0, drawing });
+        }
+        self.failed.extend(failed_in(&done, asked.presentation));
+        self.shown_alone.insert(slide, asked.state.revision);
+        self.alone = Some((slide, asked.state.revision, done));
+        self.letters = None;
+        true
+    }
+
+    /// What the typesetter is told for the pages of the canvas. A change of the preamble has
+    /// what Typst refused tried again.
+    fn canvas_options(&mut self, presentation: &Presentation, options: &Options) -> Options {
         if self.preamble != presentation.settings.preamble {
             self.preamble.clone_from(&presentation.settings.preamble);
             self.failed.clear();
         }
-        let options = Options { pages: Pages::Slides, failed: self.still_failed(presentation), ..options.clone() };
-        let done = match typeset(engine, presentation, files, &options) {
-            Ok(done) => done,
-            Err(error) => {
-                let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
-                let message = format!("The presentation cannot be typeset: {}.", said.join("; "));
-                let refusal = Diagnostic::error("typeset.refused", Place::Document, message)
-                    .with_hint("The slides shown are those from before the change.");
-                return (Vec::new(), vec![refusal]);
-            }
-        };
-        let mut reported = HashMap::new();
-        let mut pages = Vec::new();
-        for (index, PageOf { slide, .. }) in done.written.pages.iter().enumerate() {
-            let Some(page_print) = done.compiled.page_fingerprint(index) else { continue };
-            let before = self.reported.get(slide).copied();
-            // Typst says nothing moved: the page is the one reported.
-            if let Some(same) = before.filter(|before| before.page == page_print) {
-                reported.insert(*slide, same);
-                continue;
-            }
-            let Some(drawn) = page(&done.compiled, index) else { continue };
-            let drawing = fingerprint(&drawn.svg);
-            if before.is_none_or(|before| before.drawing != drawing) {
-                pages.push(SlidePage { slide: *slide, page: drawn });
-            }
-            reported.insert(*slide, Reported { page: page_print, drawing });
-        }
-        self.reported = reported;
-        self.failed = done
-            .failed
-            .iter()
-            .filter_map(|(id, said)| Some((*id, (presentation.element(*id)?.clone(), said.clone()))))
-            .collect();
-        let mut diagnostics = done.diagnostics(presentation);
-        diagnostics.extend(crate::view::missing_font_diagnostics(&decker_typeset::missing_presentation_fonts(
-            engine,
-            files,
-            presentation,
-        )));
-        self.typeset = Some(done);
-        self.letters = None;
-        (pages, diagnostics)
+        Options { pages: Pages::Slides, failed: self.still_failed(presentation), ..options.clone() }
+    }
+
+    /// The pages that changed since this was last asked, to send to a window that is told of
+    /// these slides. It forgets the pages of the others, and so must this.
+    pub fn fresh(&mut self, slides: &[SlideId]) -> Vec<SlidePage> {
+        let there: HashSet<SlideId> = slides.iter().copied().collect();
+        self.reported.retain(|slide, _| there.contains(slide));
+        std::mem::take(&mut self.fresh)
+    }
+
+    /// What the typesetter said of the last whole run.
+    pub fn said(&self) -> &[Diagnostic] {
+        &self.said
+    }
+
+    /// Whether the pages are those of this state of the presentation, typeset whole.
+    pub fn shows(&self, state: State) -> bool {
+        self.state == Some(state)
     }
 
     /// The elements set aside before that are still as they were then.
@@ -128,14 +189,15 @@ impl SlideView {
         unchanged.map(|(id, (_, said))| (*id, said.clone())).collect()
     }
 
-    /// Forgets which pages were reported: the next [`SlideView::refresh`] gives them
+    /// Forgets which pages were reported: the next whole run gives them
     /// all. For a window that opens on a presentation already typeset.
     pub fn forget_reported(&mut self) {
         self.reported.clear();
+        self.state = None;
     }
 
     /// Forgets what Typst refused: every element is tried again at the next
-    /// [`SlideView::refresh`]. For when a file of the folder changed (a missing picture
+    /// run. For when a file of the folder changed (a missing picture
     /// may be there now), or the preamble, which elements may use.
     pub fn forget_failed(&mut self) {
         self.failed.clear();
@@ -151,12 +213,14 @@ impl SlideView {
         self.typeset.as_ref().map_or(0, |done| done.compiled.page_count())
     }
 
-    /// Where the letters of the elements of a slide are, on the pages as last typeset;
-    /// `None` before the first run. Read from the page the first time it is asked for,
-    /// then kept until the next run.
+    /// Where the letters of the elements of a slide are, on its page as last typeset, alone or
+    /// with the others; `None` before the first run. Read from the page the first time it is
+    /// asked for, then kept until the next run.
     pub fn letters(&mut self, slide: SlideId) -> Option<&SlideGeometry> {
-        let done = self.typeset.as_ref()?;
         if self.letters.as_ref().is_none_or(|(of, _)| *of != slide) {
+            let whole = self.state.map_or(0, |state| state.revision);
+            let alone = self.alone.as_ref().filter(|(of, revision, _)| *of == slide && *revision >= whole);
+            let done = alone.map(|(.., done)| done).or(self.typeset.as_deref())?;
             self.letters = Some((slide, geometry(done, slide)));
         }
         self.letters.as_ref().map(|(_, found)| found)
@@ -189,34 +253,26 @@ impl SlideView {
         page(&done.compiled, 0)
     }
 
-    /// The talk typeset one page a click, at `revision`: kept, and made again only when
-    /// the revision moved. Only the slides of the talk are in it, numbered among
+    /// The talk typeset one page a click: kept, and made again only when the presentation
+    /// changed. Only the slides of the talk are in it, numbered among
     /// themselves. The elements refused on the canvas are set aside here too.
     ///
     /// # Errors
     ///
     /// What Typst said, as a sentence, when it refused the presentation as a whole.
-    pub fn clicks(
-        &mut self,
-        engine: &Engine,
-        presentation: &Presentation,
-        files: &Files,
-        options: &Options,
-        revision: u64,
-    ) -> Result<&Typeset, String> {
-        let fresh = self.clicks.as_ref().is_some_and(|(at, _)| *at == revision);
+    pub fn clicks(&mut self, asked: Asked<'_>) -> Result<&Typeset, String> {
+        let fresh = self.clicks.as_ref().is_some_and(|(at, _)| *at == asked.state);
         if !fresh {
-            let failed = self.still_failed(presentation);
-            let options = Options { pages: Pages::Clicks, output: Some(Output::Talk), failed, ..options.clone() };
-            let done = typeset(engine, presentation, files, &options).map_err(|error| error.to_string())?;
-            self.clicks = Some((revision, done));
+            let failed = self.still_failed(asked.presentation);
+            let options = Options { pages: Pages::Clicks, output: Some(Output::Talk), failed, ..asked.options.clone() };
+            self.clicks = Some((asked.state, asked.typeset(&options)?));
         }
         // `as_ref` lends what is inside the `Option`; it was set just above if missing.
         self.clicks.as_ref().map(|(_, done)| done).ok_or_else(|| String::from("The clicks were not typeset."))
     }
 
     /// The pages of an output of the presentation. The talk's are those kept for presenting
-    /// (made then if needed); those of every slide are the editor's, as last typeset; the
+    /// (made then if needed); those of every slide are the editor's; the
     /// handout's and the notes' are typeset then and not kept: they are made only on export,
     /// and their numbers differ from the editor's.
     ///
@@ -241,18 +297,20 @@ impl SlideView {
             _ => {}
         }
         match of {
-            SlidesPdf::Everything => {
-                let kept = self.typeset.as_ref();
+            SlidesPdf::Everything if self.shows(asked.state) => {
+                let kept = self.typeset.as_deref();
                 kept.map(Cow::Borrowed).ok_or_else(|| String::from("The presentation has no pages yet."))
             }
-            SlidesPdf::Talk => {
-                self.clicks(asked.engine, presentation, asked.files, asked.options, asked.revision).map(Cow::Borrowed)
+            // The pages of the canvas are not all up to date: those of the PDF are made.
+            SlidesPdf::Everything => {
+                let options = self.canvas_options(presentation, asked.options);
+                asked.typeset(&options).map(Cow::Owned)
             }
+            SlidesPdf::Talk => self.clicks(asked).map(Cow::Borrowed),
             SlidesPdf::Handout | SlidesPdf::Notes => {
                 let failed = self.still_failed(presentation);
                 let options = Options { pages, output, failed, ..asked.options.clone() };
-                let made = typeset(asked.engine, presentation, asked.files, &options);
-                made.map(Cow::Owned).map_err(|error| error.to_string())
+                asked.typeset(&options).map(Cow::Owned)
             }
         }
     }
@@ -265,11 +323,20 @@ impl SlideView {
     ///
     /// As [`SlideView::clicks`].
     pub fn presented(&mut self, asked: Asked<'_>, slide: SlideId, click: u32) -> Result<Option<SlidePage>, String> {
-        let done = self.clicks(asked.engine, asked.presentation, asked.files, asked.options, asked.revision)?;
-        let ofs = done.written.pages.iter().enumerate().filter(|(_, of)| of.slide == slide);
-        // The page of the click, or the last of the slide's pages before it.
-        let index = ofs.take_while(|(_, of)| of.click.is_none_or(|at| at <= click)).map(|(index, _)| index).last();
+        let done = self.pages_of(asked, slide)?;
+        let index = at_click(done, slide, click);
         Ok(index.and_then(|index| page(&done.compiled, index)).map(|page| SlidePage { slide, page }))
+    }
+
+    /// Pages that show a slide click by click: its own alone, when they are the same, else
+    /// those of the whole talk.
+    fn pages_of(&mut self, asked: Asked<'_>, slide: SlideId) -> Result<&Typeset, String> {
+        if !stands_alone(asked.presentation, slide, asked.options) {
+            return self.clicks(asked);
+        }
+        let failed = self.still_failed(asked.presentation);
+        let options = Options { pages: Pages::Clicks, output: Some(Output::Talk), failed, ..asked.options.clone() };
+        self.played.slide(asked, slide, options)
     }
 
     /// The layers of a slide, to play its builds: typeset when first asked for, then kept
@@ -286,13 +353,14 @@ impl SlideView {
             return Ok(None);
         };
         let output = Some(Output::Talk).filter(|talk| found.attrs.visibility.is_in(*talk));
-        let fresh = self.layers.as_ref().is_some_and(|(at, of, _)| (*at, *of) == (asked.revision, output));
+        let failed = self.still_failed(asked.presentation);
+        let options = Options { pages: Pages::Layers, output, failed, ..asked.options.clone() };
+        if stands_alone(asked.presentation, slide, asked.options) {
+            return self.played.slide(asked, slide, options).map(|done| Some(layers_of(done, slide)));
+        }
+        let fresh = self.layers.as_ref().is_some_and(|(at, of, _)| (*at, *of) == (asked.state, output));
         if !fresh {
-            let failed = self.still_failed(asked.presentation);
-            let options = Options { pages: Pages::Layers, output, failed, ..asked.options.clone() };
-            let done =
-                typeset(asked.engine, asked.presentation, asked.files, &options).map_err(|error| error.to_string())?;
-            self.layers = Some((asked.revision, output, done));
+            self.layers = Some((asked.state, output, asked.typeset(&options)?));
         }
         Ok(self.layers.as_ref().map(|(_, _, done)| layers_of(done, slide)))
     }
@@ -310,11 +378,15 @@ impl SlideView {
         click: u32,
         pixels: f32,
     ) -> Result<Option<Vec<u8>>, String> {
-        let done = self.clicks(asked.engine, asked.presentation, asked.files, asked.options, asked.revision)?;
-        let ofs = done.written.pages.iter().enumerate().filter(|(_, of)| of.slide == slide);
-        let index = ofs.take_while(|(_, of)| of.click.is_none_or(|at| at <= click)).map(|(index, _)| index).last();
-        Ok(index.and_then(|index| done.compiled.png(index, pixels)))
+        let done = self.pages_of(asked, slide)?;
+        Ok(at_click(done, slide, click).and_then(|index| done.compiled.png(index, pixels)))
     }
+}
+
+/// The page of a slide at a click, or the last of the slide's pages before it.
+fn at_click(done: &Typeset, slide: SlideId, click: u32) -> Option<usize> {
+    let ofs = done.written.pages.iter().enumerate().filter(|(_, of)| of.slide == slide);
+    ofs.take_while(|(_, of)| of.click.is_none_or(|at| at <= click)).map(|(index, _)| index).last()
 }
 
 /// The layers of a slide out of the pages typeset, back to front.
@@ -334,37 +406,6 @@ fn layers_of(done: &Typeset, slide: SlideId) -> SlideLayers {
     SlideLayers { slide, layers }
 }
 
-/// What was reported of the page of a slide.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Reported {
-    /// Typst's fingerprint of the page.
-    page: u128,
-    /// A fingerprint of its drawing (the SVG sent).
-    drawing: u64,
-}
-
-/// A number worked out from the drawing of a page, the same for equal drawings (a
-/// "hash").
-///
-/// The labels Typst writes in the drawing (`data-typst-label="decker-t-12"`) are left
-/// out: they number the texts of the whole presentation, so adding a text box on one
-/// slide renumbers those of every slide after it, which look the same. No window reads
-/// them (where texts are is worked out on this side).
-fn fingerprint(svg: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
-    const LABEL: &str = " data-typst-label=\"";
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    let mut rest = svg;
-    // Each turn hashes what comes before the next label, and skips the label.
-    while let Some(start) = rest.find(LABEL) {
-        rest[..start].hash(&mut hasher);
-        let after = &rest[start + LABEL.len()..];
-        rest = after.find('"').map_or("", |end| &after[end + 1..]);
-    }
-    rest.hash(&mut hasher);
-    hasher.finish()
-}
-
 /// What typesetting the clicks needs, gathered so that the calls stay short.
 ///
 /// `'a` (a lifetime) says that it only lends what it gathers, for the time of one call.
@@ -378,6 +419,39 @@ pub(crate) struct Asked<'a> {
     pub files: &'a Files,
     /// What the typesetter is told of the companions.
     pub options: &'a Options,
-    /// The revision of the presentation.
-    pub revision: u64,
+    /// The state of the presentation.
+    pub state: State,
+}
+
+impl Asked<'_> {
+    /// Typesets the presentation with these options; the error is a sentence.
+    fn typeset(&self, options: &Options) -> Result<Typeset, String> {
+        typeset(self.engine, self.presentation, self.files, options).map_err(|error| error.to_string())
+    }
+}
+
+/// The slides typeset alone to be presented: starting a talk, or going to the next slide,
+/// takes the time of one slide whatever their number. Kept while the presentation does not
+/// change: a speaker goes back, and several windows ask for the same slide.
+#[derive(Debug, Default)]
+struct Played {
+    /// The state of the presentation they are of.
+    state: State,
+    /// Their pages, one a click or one a layer.
+    slides: HashMap<(SlideId, bool), Typeset>,
+}
+
+impl Played {
+    /// The pages of a slide with these options.
+    fn slide(&mut self, asked: Asked<'_>, slide: SlideId, options: Options) -> Result<&Typeset, String> {
+        if self.state != asked.state {
+            self.slides.clear();
+            self.state = asked.state;
+        }
+        // `entry` finds the place of the slide once, whether it is filled or not.
+        match self.slides.entry((slide, options.pages == Pages::Layers)) {
+            Entry::Occupied(kept) => Ok(kept.into_mut()),
+            Entry::Vacant(place) => Ok(place.insert(asked.typeset(&Options { only: Some(slide), ..options })?)),
+        }
+    }
 }

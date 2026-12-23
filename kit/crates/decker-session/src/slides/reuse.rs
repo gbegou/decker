@@ -79,9 +79,8 @@ impl OpenPresentation {
 
     /// The slides of the presentation with their pages, to choose from.
     pub fn overview(&mut self, engine: &Engine) -> SlidesOverview {
-        let (files, options) = self.typesetting();
         self.view.forget_reported();
-        let (pages, _) = self.view.refresh(engine, &self.presentation, &files, &options);
+        let pages = self.refresh(engine).pages;
         let mut pages: std::collections::HashMap<_, _> =
             pages.into_iter().map(|page| (page.slide, page.page)).collect();
         let slides = self.presentation.slides().iter().map(|slide| OverviewSlide {

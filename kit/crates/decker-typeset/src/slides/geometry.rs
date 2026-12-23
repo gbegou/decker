@@ -23,7 +23,7 @@ use decker_slides::edit::Position;
 use decker_slides::{ElementId, Part, Point, SlideId};
 
 use super::Typeset;
-use crate::geometry::{read_pages, Traces};
+use crate::geometry::{read_pages, span_starts, Traces};
 use crate::{Caret, Geometry, Spot, TextGeometry};
 
 /// Where the letters of the elements of one slide are.
@@ -142,9 +142,10 @@ pub fn geometry(typeset: &Typeset, slide: SlideId) -> SlideGeometry {
     let traces = Traces {
         placed: &written.placed,
         texts: written.texts.iter().map(|text| (text.len, None)).collect(),
+        names: written.texts.iter().enumerate().map(|(rank, text)| (text.name.as_str(), rank)).collect(),
         blocks: &[],
     };
-    let found = read_pages(&typeset.compiled, &traces, page..page + 1);
+    let found = read_pages(&typeset.compiled, &traces, page..page + 1, &span_starts(&typeset.compiled.source));
     // The texts of each element, with their places, in the order they were written:
     // the parts, and the geometry of each, noted under its rank (see `ElementGeometry`).
     let mut texts: HashMap<ElementId, (Vec<Part>, Vec<TextGeometry>)> = HashMap::new();

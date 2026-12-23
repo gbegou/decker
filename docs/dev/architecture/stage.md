@@ -144,7 +144,7 @@ parts wherever they are not about documents:
 | `folder.rs`: saving without half a file, the recovery copy, pictures taken into the folder, the dates of the files | the file is `presentation.toml`, read and written by `decker_slides::format` |
 | `companions.rs`: the notations and the bibliography | the selection is `decker_slides::edit::Selection` (slides, elements, or text) |
 | the clock, the pause that ends a run of typing, `Outside` | undo and redo of the presentation's transactions (`slides/history.rs`) |
-| the shape of the thread: requests, typesetting when the queue is empty, recovery now and then | `slides/view.rs`: pages reported **by slide** |
+| the shape of the thread: requests, showing what changed when the queue is empty, recovery now and then; when the whole is typeset (`typesetting.rs`) | `slides/view.rs`: pages reported **by slide**; `slides/whole.rs`: the whole, on another thread |
 | the `Event`s it sends: `Refused`, `Saved`, `Outside` | `Event::SlideDelta` and `Event::SlideShown` instead of `Delta` and `Shown` |
 
 What differs, and why:
@@ -321,14 +321,30 @@ it is in the talk, else its handout number; a draft shows none (`editor_number`,
 **How it is typeset: the output is an option of the compile.**
 `decker_typeset::slides::Options::output` is `None` for every slide, numbered as in
 the editor, or `Some(output)`: then only the slides of that output are written, and
-numbered among themselves (`Variables::of`). There are three compiles, each kept as
+numbered among themselves (`Variables::of`). There are three compiles of the whole, each kept as
 long as it is worth it (`decker-session/src/slides/view.rs`):
 
 | Pages | Output | Kept | Used by |
 |---|---|---|---|
 | one a slide | none (all) | until the next change | the canvas, the thumbnails, the PDF "everything, drafts too" |
-| one a click | the talk | until the next change, made when first asked | present mode, decker Talk, the PDF of the talk |
+| one a click | the talk | until the next change, made when first asked | the PDF of the talk |
 | one a slide | the handout | not kept: made at each export | the PDF of the handout |
+
+**One slide is typeset alone wherever that is enough** (`Options::only`): what is seen of a talk
+is one slide at a time, and typesetting two hundred to change one would make each key wait. The
+numbers of a slide are worked out by decker and written as they are, so its page is the same
+alone as among the others, to the pixel (tested in `slides/alone.rs`). So:
+
+- a change shows the slide edited, alone, at once (`SlideView::show_alone`); the others (a count in
+  their footers) and the diagnostics follow 250 ms after the last key, typeset on another thread
+  (`slides/whole.rs`, as for [a long document](typing.md#a-long-document-in-two-steps));
+- opening a presentation shows its first slide, then the others;
+- present mode and decker Talk ask for the slide they show, its clicks or its layers.
+
+`stands_alone` says when it cannot be: a slide that cites a work, uses an acronym or has Typst markup
+that counts, whose page depends on the slides before it. Nothing then shows a change until the
+whole does, but the session goes on answering. A presentation of ten slides at most is typeset whole
+at every change.
 
 Each PDF is then the whole of its compile; an output with no slide gives no PDF but a
 sentence that says why. A fourth, `SlidesPdf::Notes`, is for the speaker: a sheet of A4 for

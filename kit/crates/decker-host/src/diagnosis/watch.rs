@@ -63,6 +63,14 @@ pub(crate) fn noted(session: SessionId, event: Event) -> Event {
             delta.page_count,
             delta.diagnostics.len()
         ),
+        Event::Echo(echo) => log::debug!(
+            "event Echo: revision {}, {} pages patched, {} of {} pages changed",
+            echo.revision,
+            echo.patches.len(),
+            echo.pages.len(),
+            echo.page_count
+        ),
+        Event::Pages(pages) => log::debug!("event Pages: {} pictures", pages.len()),
         Event::SlideDelta(delta) => log::debug!(
             "event SlideDelta: revision {}, {} of {} slides changed, {} remarks",
             delta.revision,

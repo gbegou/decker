@@ -12,10 +12,16 @@ use decker_typeset::Engine;
 use super::shown::{ElementFrame, SlideDelta, SlideLayers, SlidePage, SlideShown};
 use super::typing::follows;
 use super::view::{Asked, SlideView};
+use super::whole::{SlideJob, SlideWhole};
 use super::{parse, OpenPresentation, Typing};
 use crate::folder::FolderError;
 use crate::open::TYPING_PAUSE;
 use crate::view::PageView;
+use crate::whole::State;
+
+/// The most slides a presentation has to be typeset whole at every change: that takes no longer
+/// than one slide alone, or hardly.
+const SHORT: usize = 10;
 
 /// Why a source was not taken as the presentation.
 #[derive(Debug, thiserror::Error)]
@@ -192,19 +198,69 @@ impl OpenPresentation {
     /// Typesets the presentation as it is now and gives what a window needs to show
     /// it: the pages of the slides that changed, the selection, the diagnostics.
     pub fn refresh(&mut self, engine: &Engine) -> SlideDelta {
+        if !self.is_settled() {
+            let whole = self.job().run(engine);
+            self.take(whole);
+        }
+        self.delta(engine)
+    }
+
+    /// Whether the pages show the presentation as it is now, typeset whole.
+    pub(crate) fn is_settled(&self) -> bool {
+        self.view.shows(self.state())
+    }
+
+    /// Whether the presentation is so short that it is typeset whole at every change.
+    pub(crate) fn is_short(&self) -> bool {
+        self.presentation.slides().len() <= SHORT
+    }
+
+    /// Notes that something may have changed the pages without changing the presentation (a
+    /// picture of its folder): they are typeset again.
+    pub(crate) fn files_changed(&mut self) {
+        self.refreshed += 1;
+    }
+
+    /// The state of the presentation and of its files.
+    pub(super) fn state(&self) -> State {
+        State { revision: self.revision, files: (self.refreshed, self.companions.reads()) }
+    }
+
+    /// What is needed to typeset the presentation whole, on this thread or on another.
+    pub(crate) fn job(&mut self) -> SlideJob {
         let (files, options) = self.typesetting();
-        let (pages, typeset_said) = self.view.refresh(engine, &self.presentation, &files, &options);
+        self.view.job(self.state(), &self.presentation, files, &options)
+    }
+
+    /// Takes the pages that came out of a job; says no when those here are newer.
+    pub(crate) fn take(&mut self, whole: SlideWhole) -> bool {
+        self.view.take(whole)
+    }
+
+    /// Shows what changed on the slide that is shown, typeset alone; `None` when only the
+    /// whole presentation can show it. The other slides, their numbers and the diagnostics are
+    /// those of before.
+    pub(crate) fn first(&mut self, engine: &Engine) -> Option<SlideDelta> {
+        let Some(Container::Slide(slide)) = self.selection.container(&self.presentation) else { return None };
+        let (files, options) = self.typesetting();
+        let state = self.state();
+        let asked = Asked { engine, presentation: &self.presentation, files: &files, options: &options, state };
+        self.view.show_alone(asked, slide).then(|| self.delta(engine))
+    }
+
+    /// What a window needs to show the presentation, from the pages as last typeset.
+    pub(crate) fn delta(&mut self, engine: &Engine) -> SlideDelta {
         let mut diagnostics: Vec<Diagnostic> = self.companions.diagnostics().cloned().collect();
-        diagnostics.extend(typeset_said);
+        diagnostics.extend_from_slice(self.view.said());
         // A stable sort keeps the order of the slides among equals.
         diagnostics.sort_by_key(|one| one.severity);
-        let design = self.design_page(engine);
+        let slides: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();
         SlideDelta {
             revision: self.revision,
-            slides: self.presentation.slides().iter().map(|slide| slide.id).collect(),
-            pages,
+            pages: self.view.fresh(&slides),
+            slides,
             shown: self.shown(),
-            design,
+            design: self.design_page(engine),
             misspelt: self.spelling.report_slides(&self.presentation, &self.companions),
             diagnostics,
             modified: self.is_modified(),
@@ -225,13 +281,8 @@ impl OpenPresentation {
     fn design_page(&self, engine: &Engine) -> Option<PageView> {
         let design = self.shown_design()?;
         let (files, options) = self.typesetting();
-        let asked = Asked {
-            engine,
-            presentation: &self.presentation,
-            files: &files,
-            options: &options,
-            revision: self.revision,
-        };
+        let asked =
+            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
         SlideView::design_page(&asked, &design)
     }
 
@@ -254,13 +305,8 @@ impl OpenPresentation {
     /// A sentence, when Typst refused the presentation.
     pub fn presented(&mut self, engine: &Engine, slide: SlideId, click: u32) -> Result<Option<SlidePage>, String> {
         let (files, options) = self.typesetting();
-        let asked = Asked {
-            engine,
-            presentation: &self.presentation,
-            files: &files,
-            options: &options,
-            revision: self.revision,
-        };
+        let asked =
+            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
         self.view.presented(asked, slide, click)
     }
 
@@ -272,13 +318,8 @@ impl OpenPresentation {
     /// A sentence, when Typst refused the presentation.
     pub fn layers(&mut self, engine: &Engine, slide: SlideId) -> Result<Option<SlideLayers>, String> {
         let (files, options) = self.typesetting();
-        let asked = Asked {
-            engine,
-            presentation: &self.presentation,
-            files: &files,
-            options: &options,
-            revision: self.revision,
-        };
+        let asked =
+            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
         self.view.layers(asked, slide)
     }
 
@@ -296,13 +337,8 @@ impl OpenPresentation {
         pixels: f32,
     ) -> Result<Option<Vec<u8>>, String> {
         let (files, options) = self.typesetting();
-        let asked = Asked {
-            engine,
-            presentation: &self.presentation,
-            files: &files,
-            options: &options,
-            revision: self.revision,
-        };
+        let asked =
+            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
         self.view.presented_png(asked, slide, click, pixels)
     }
 }

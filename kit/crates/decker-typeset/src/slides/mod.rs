@@ -33,6 +33,7 @@
 //! | `frames.rs` | where the elements are, for a click |
 //! | `geometry.rs` | where the letters of their texts are, for the caret |
 
+mod alone;
 mod elements;
 mod frames;
 mod geometry;
@@ -60,10 +61,11 @@ use decker_text::Color;
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
 use crate::write::{language, region, TextWriter};
 
+pub use alone::stands_alone;
 pub use frames::{design_frames, frames, hit, Frame};
 pub use geometry::{geometry, ElementGeometry, SlideGeometry};
 pub use layers::{LayerOf, LAYER_MARGIN};
-pub use typeset::{typeset, Typeset};
+pub use typeset::{typeset, typeset_after, Typeset};
 pub use variables::Variables;
 
 /// Which pages a presentation is typeset into.
@@ -98,6 +100,9 @@ pub struct Options {
     /// The output made: only its slides are written, numbered among themselves. `None`
     /// (the editor's pages, and a drawing) writes every slide, drafts included.
     pub output: Option<Output>,
+    /// Writes the pages of this slide only, with the numbers it has among the others: much
+    /// quicker than all of them, and the same pages when it [`stands_alone`]. `None` writes them all.
+    pub only: Option<SlideId>,
     /// The elements Typst could not typeset, with what it said: each is written as a box
     /// that says so, wherever it is drawn.
     pub failed: BTreeMap<ElementId, String>,
@@ -142,6 +147,8 @@ pub struct SlideText {
     pub element: ElementId,
     /// Which text of the element; `None` for the text of a note inside one.
     pub part: Option<Part>,
+    /// The name it has in the labels of the source (see [`crate::WrittenText::name`]).
+    pub name: String,
     /// How many places it has.
     pub len: usize,
     /// The formulas in it that are printed as their source, with what is wrong.
@@ -281,11 +288,7 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
         content.region(written, PREAMBLE_TAG);
     }
     content.rule(writer.presentation_call());
-    // A slide keeps its rank among all: its section and numbers are worked out from it.
-    let in_output = |slide: &&Slide| options.output.is_none_or(|output| slide.attrs.visibility.is_in(output));
-    for (index, slide) in presentation.slides().iter().enumerate().filter(|(_, slide)| in_output(slide)) {
-        writer.write_slide(index, slide, &mut content);
-    }
+    writer.write_slides(&mut content);
     if let Some(bibliography) = writer.texts.bibliography() {
         on_last_page(&mut content, Call::new("slides.unseen").arg(bibliography));
     }
@@ -302,6 +305,7 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
     let texts = writer.texts.into_texts().into_iter().enumerate().map(|(number, text)| SlideText {
         element: ElementId(text.block.0),
         part: parts.get(&number).cloned(),
+        name: text.name,
         len: text.len,
         wrong: text.wrong,
     });
@@ -328,6 +332,23 @@ fn on_last_page(content: &mut Content, call: Call) {
 }
 
 impl Writer<'_> {
+    /// Writes the pages of the slides asked for.
+    fn write_slides(&mut self, content: &mut Content) {
+        let Options { output, only, .. } = *self.options;
+        // A slide keeps its rank among all: its section and numbers are worked out from it.
+        let in_output = |slide: &&Slide| output.is_none_or(|output| slide.attrs.visibility.is_in(output));
+        let slides = self.presentation.slides().iter().enumerate().filter(|(_, slide)| in_output(slide));
+        for (index, slide) in slides {
+            match only {
+                Some(only) if only != slide.id => self.pass_slide(slide),
+                _ => self.write_slide(index, slide, content),
+            }
+            if only == Some(slide.id) {
+                break;
+            }
+        }
+    }
+
     /// The rule that sets up the pages and the text of the presentation.
     fn presentation_call(&self) -> Call {
         let size = self.presentation.settings.size;

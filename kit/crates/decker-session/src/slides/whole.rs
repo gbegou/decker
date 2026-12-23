@@ -1,0 +1,147 @@
+//! Typesetting a presentation whole, away from the thread it is edited on: what
+//! `crate::whole` is for a document.
+//!
+//! A [`SlideJob`] holds a copy of all that is needed. The pages that differ from those the
+//! window has are drawn here too: after a change of a theme they are all of them.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+use decker_doc::{Diagnostic, Place};
+use decker_slides::{ElementId, Presentation, SlideId};
+use decker_typeset::slides::{typeset_after, Options, PageOf, Typeset};
+use decker_typeset::{Engine, Files};
+
+use super::shown::SlidePage;
+use crate::view::page;
+use crate::whole::State;
+
+/// A presentation to typeset whole.
+#[derive(Debug)]
+pub(crate) struct SlideJob {
+    /// The state of the presentation.
+    pub(crate) state: State,
+    /// The presentation.
+    pub(crate) presentation: Presentation,
+    /// Its files.
+    pub(crate) files: Files,
+    /// What the typesetter is told, with the elements it refused before.
+    pub(crate) options: Options,
+    /// The pages of the run before: most of what the run does is found in them.
+    pub(crate) before: Option<Arc<Typeset>>,
+    /// What the window was told of the page of each slide.
+    pub(crate) reported: HashMap<SlideId, Reported>,
+}
+
+/// What was reported of the page of a slide.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Reported {
+    /// Typst's fingerprint of the page; 0 for a page typeset alone, whose fingerprint is not
+    /// the one it has among the others.
+    pub(crate) page: u128,
+    /// A fingerprint of its drawing (the SVG sent).
+    pub(crate) drawing: u64,
+}
+
+/// Pages typeset, with what the view keeps of them.
+#[derive(Debug)]
+pub(crate) struct SlidesLaid {
+    /// The pages.
+    pub(crate) typeset: Arc<Typeset>,
+    /// What is to be reported of the page of each slide.
+    pub(crate) reported: HashMap<SlideId, Reported>,
+    /// The pages that differ from those the window has.
+    pub(crate) pages: Vec<SlidePage>,
+}
+
+/// What came out of a run.
+#[derive(Debug)]
+pub(crate) struct SlideWhole {
+    /// The state of the presentation that was typeset.
+    pub(crate) state: State,
+    /// The presentation that was typeset.
+    pub(crate) presentation: Presentation,
+    /// The pages; `None` when Typst refused the presentation as a whole.
+    pub(crate) laid: Option<SlidesLaid>,
+    /// What the typesetter has to say.
+    pub(crate) said: Vec<Diagnostic>,
+}
+
+impl SlideJob {
+    /// Typesets the presentation and draws the pages that changed.
+    pub(crate) fn run(self, engine: &Engine) -> SlideWhole {
+        let SlideJob { state, presentation, files, options, before, reported } = self;
+        let done = match typeset_after(engine, &presentation, &files, &options, before.as_deref()) {
+            Ok(done) => done,
+            Err(error) => {
+                let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
+                let message = format!("The presentation cannot be typeset: {}.", said.join("; "));
+                let refusal = Diagnostic::error("typeset.refused", Place::Document, message)
+                    .with_hint("The slides shown are those from before the change.");
+                return SlideWhole { state, presentation, laid: None, said: vec![refusal] };
+            }
+        };
+        let (reported, pages) = differing(&done, &reported);
+        let mut said = done.diagnostics(&presentation);
+        said.extend(crate::view::missing_font_diagnostics(&decker_typeset::missing_presentation_fonts(
+            engine,
+            &files,
+            &presentation,
+        )));
+        let laid = SlidesLaid { typeset: Arc::new(done), reported, pages };
+        SlideWhole { state, presentation, laid: Some(laid), said }
+    }
+}
+
+/// The pages that differ from those reported, and what is to be reported now.
+fn differing(done: &Typeset, before: &HashMap<SlideId, Reported>) -> (HashMap<SlideId, Reported>, Vec<SlidePage>) {
+    let mut reported = HashMap::new();
+    let mut pages = Vec::new();
+    for (index, PageOf { slide, .. }) in done.written.pages.iter().enumerate() {
+        let Some(print) = done.compiled.page_fingerprint(index) else { continue };
+        let before = before.get(slide).copied();
+        // Typst says nothing moved: the page is the one reported.
+        if let Some(same) = before.filter(|before| before.page == print) {
+            reported.insert(*slide, same);
+            continue;
+        }
+        let Some(drawn) = page(&done.compiled, index) else { continue };
+        let drawing = fingerprint(&drawn.svg);
+        if before.is_none_or(|before| before.drawing != drawing) {
+            pages.push(SlidePage { slide: *slide, page: drawn });
+        }
+        reported.insert(*slide, Reported { page: print, drawing });
+    }
+    (reported, pages)
+}
+
+/// The elements a typesetting set aside, each as it was then, with what Typst said.
+pub(crate) fn failed_in(
+    done: &Typeset,
+    presentation: &Presentation,
+) -> BTreeMap<ElementId, (decker_slides::Element, String)> {
+    let kept = |(id, said): (&ElementId, &String)| Some((*id, (presentation.element(*id)?.clone(), said.clone())));
+    done.failed.iter().filter_map(kept).collect()
+}
+
+/// A number worked out from the drawing of a page, the same for equal drawings (a
+/// "hash").
+///
+/// The labels Typst writes in the drawing (`data-typst-label="decker-t-12"`) are left
+/// out: they number the texts of the whole presentation, so adding a text box on one
+/// slide renumbers those of every slide after it, which look the same. No window reads
+/// them (where texts are is worked out on this side).
+pub(crate) fn fingerprint(svg: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    const LABEL: &str = " data-typst-label=\"";
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    let mut rest = svg;
+    // Each turn hashes what comes before the next label, and skips the label.
+    while let Some(start) = rest.find(LABEL) {
+        rest[..start].hash(&mut hasher);
+        let after = &rest[start + LABEL.len()..];
+        rest = after.find('"').map_or("", |end| &after[end + 1..]);
+    }
+    rest.hash(&mut hasher);
+    hasher.finish()
+}

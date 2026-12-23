@@ -41,6 +41,7 @@ mod spell;
 mod starter;
 mod typing;
 mod view;
+mod whole;
 mod worker;
 
 use std::path::Path;
@@ -103,6 +104,9 @@ pub struct OpenPresentation {
     author: String,
     /// The number of the present state: up by one with every change.
     revision: u64,
+    /// How many times something besides the text may have changed what is typeset: see
+    /// [`OpenPresentation::files_changed`].
+    refreshed: u64,
     /// The revision that is in the file.
     saved: u64,
     /// The revision that is in the recovery copy.
@@ -153,6 +157,7 @@ impl OpenPresentation {
             view: SlideView::default(),
             author: author.to_string(),
             revision: 0,
+            refreshed: 0,
             saved: 0,
             kept: 0,
             typing: None,

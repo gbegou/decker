@@ -75,6 +75,9 @@ export function watchBackend<B extends Backend>(backend: B): B {
   /** When the edit whose page is awaited was sent. */
   let edited: number | null = null;
 
+  /** Whether the next `Shown` comes with a page: one follows each page of a document. */
+  let withPage = false;
+
   /** Notes how a call ended. */
   function ended(made: Made, rank: number, started: number, how: string): void {
     made.took = performance.now() - started;
@@ -108,10 +111,18 @@ export function watchBackend<B extends Backend>(backend: B): B {
 
   backend.listen((push) => {
     calls.pushes += 1;
-    const paged = push.event.type === "Delta" || push.event.type === "SlideDelta";
+    const paged = push.event.type === "Delta" || push.event.type === "Echo" || push.event.type === "SlideDelta";
     if (paged && edited !== null) {
       calls.edits.add(performance.now() - edited);
       edited = null;
+    }
+    // Of a presentation, what is selected comes inside its delta.
+    if (paged) withPage = push.event.type !== "SlideDelta";
+    else if (push.event.type === "Shown" || push.event.type === "SlideShown") {
+      // A click or an arrow moves the selection and changes no page: nothing is awaited. Without
+      // this the time ran on to the next letter, however late the person typed it.
+      if (!withPage) edited = null;
+      withPage = false;
     }
     if (mode.debug) note("Trace", "pushes", `s${push.session} ${sized(push.event)}`);
   });
