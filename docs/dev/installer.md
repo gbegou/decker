@@ -31,7 +31,7 @@ dictionaries. Five programs carried it five times. Release builds, on Linux wher
 |---|---|---|
 | Installed | 641 MB | 144 MB |
 | The package to download | 143 MB | 31 MB |
-| The installer of Windows | 184 MB | 40 MB (197 MB installed) |
+| The installer of Windows | 184 MB (905 MB installed) | 40 MB (197 MB installed) |
 | The disk image of macOS | 210 MB | 50 MB (127 MB installed) |
 | Memory, Write and Stage open | 779 MB | 737 MB |
 | Until the window shows | 0.24 to 0.38 s | 0.22 to 0.44 s |
@@ -39,6 +39,26 @@ dictionaries. Five programs carried it five times. Release builds, on Linux wher
 
 The command line pays 30 ms at each start: the system loads the libraries of the web view, which the program is linked
 with, also for a command that shows nothing. [A decker without the windows](building.md#without-the-windows) does not pay it.
+
+On Windows and macOS, by `kit/installer/measure.mjs` on the machines of CI (23 December 2026; it says what each word
+means). Each run of CI prints the lines again (`MEASURE`). The times go from the start of the program to the moment its page
+runs: the second of three starts, in brackets the first one on that machine.
+
+| | Windows, five programs | Windows, one program | macOS (Intel), one program |
+|---|---|---|---|
+| Write | 0.7 s (7.1 s), 76 MB | 0.6 s (12.6 s), 78 MB | 1.2 s (2.9 s), 88 MB |
+| Stage | 0.7 s (2.0 s), 73 MB | 0.5 s (2.6 s), 77 MB | 0.9 s (1.1 s), 82 MB |
+| Talk | 0.6 s (2.3 s), 68 MB | 0.5 s (2.3 s), 70 MB | 0.7 s (0.8 s), 63 MB |
+| Library | 0.6 s (2.1 s), 70 MB | 0.5 s (2.0 s), 70 MB | 0.7 s (0.9 s), 62 MB |
+| The four together | 282 MB | 297 MB | 313 MB |
+| `decker --version` | 15 ms | 21 ms | 20 ms |
+
+Not to be compared with the memory on Linux above, which is counted another way and with documents open. The five programs
+were built for Apple silicon only, so they have no number on that Mac.
+
+**The first start on a new Windows machine** takes 7 to 13 s, and once took more than 30 s in CI. The program is there after
+0.05 s; the rest is WebView2 making its first window on that machine, with five programs as with one. The next app, whose
+web view also starts from nothing, needs 2 s. The smoke tests wait 90 s for it.
 
 Tauri's own bundler (`tauri build`) is not used. It makes a package for one app; here one program has several entries in the
 menu, each with its icon and its identity. A Tauri app is an ordinary program (its pages are inside it, `custom-protocol`),
