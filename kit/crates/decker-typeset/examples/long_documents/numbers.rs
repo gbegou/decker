@@ -78,8 +78,11 @@ impl Numbers {
                 }
                 BlockKind::Equation(equation) if equation.numbered => {
                     equations += 1;
-                    // A reference drops the brackets, as Typst's own do.
-                    (format!("({})", within(equations)), format!("Equation~{}", within(equations)))
+                    let number = within(equations);
+                    // Typst drops the brackets in a reference when the number is a pattern, not
+                    // when a function makes it, as it does by section.
+                    let named = if by_section { format!("({number})") } else { number.clone() };
+                    (format!("({number})"), format!("Equation~{named}"))
                 }
                 BlockKind::Figure(_) => {
                     figures += 1;

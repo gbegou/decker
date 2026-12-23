@@ -101,6 +101,24 @@ impl Bench {
         self.run(name, text, before.map(|pages| &pages.source), known, placed)
     }
 
+    /// Lays a part of a document out once, with the numbers and places given; gives what it read
+    /// of them, which can be asked whether other numbers would do as well.
+    pub fn once(
+        &self,
+        name: &str,
+        text: &str,
+        before: Option<&Source>,
+        known: &Introspector,
+    ) -> Result<(PagedDocument, Source, Read), String> {
+        let source = edited(name, text, before);
+        let world = Desk { bench: self, main: source.clone() };
+        let world: &dyn World = &world;
+        let content = evaluate(world.track(), &source)?;
+        let read = Read::new();
+        let document = lay_out(world.track(), &content, known.track_with(&read))?;
+        Ok((document, source, read))
+    }
+
     /// A run: evaluates the source, then lays it out until the numbers hold.
     fn run(
         &self,
@@ -112,14 +130,7 @@ impl Bench {
     ) -> Result<Pages, String> {
         let mut phases = Phases::default();
         let start = Instant::now();
-        let source = match before {
-            Some(before) => {
-                let mut source = before.clone();
-                source.replace(text);
-                source
-            }
-            None => Source::new(FileId::new(None, VirtualPath::new(name)), text.to_string()),
-        };
+        let source = edited(name, text, before);
         let world = Desk { bench: self, main: source.clone() };
         let world: &dyn World = &world;
         let content = evaluate(world.track(), &source)?;
@@ -145,6 +156,51 @@ impl Bench {
         };
         Ok(Pages { document, source, phases })
     }
+}
+
+/// What a layout read of the numbers and places it was given.
+pub type Read = comemo::Constraint<<Introspector as Track>::Call>;
+
+/// A source, made from the one before so that its pieces keep the numbers Typst knows them by.
+///
+/// decker replaces the stretch from the first difference to the last (`src/engine.rs`), which is
+/// one paragraph after a key. When numbers are written in the source, one more formula changes
+/// lines from end to end, and everything between them would be new to Typst: each line that
+/// differs by its numbers only is then replaced alone.
+fn edited(name: &str, text: &str, before: Option<&Source>) -> Source {
+    let Some(before) = before else {
+        return Source::new(FileId::new(None, VirtualPath::new(name)), text.to_string());
+    };
+    let mut source = before.clone();
+    let old: Vec<&str> = before.text().split_inclusive('\n').collect();
+    let new: Vec<&str> = text.split_inclusive('\n').collect();
+    let alike = |(one, other): &(&&str, &&str)| one == other || without_numbers(one) == without_numbers(other);
+    let start = old.iter().zip(&new).take_while(alike).count();
+    let most = old.len().min(new.len()) - start;
+    let end = old.iter().rev().zip(new.iter().rev()).take(most).take_while(alike).count();
+    // From the last line to the first, so that the places of those still to replace hold.
+    let mut place = before.text().len();
+    for (one, other) in old.iter().rev().zip(new.iter().rev()).take(end) {
+        place -= one.len();
+        if one != other {
+            source.edit(place..place + one.len(), other);
+        }
+    }
+    let length: usize = old[start..old.len() - end].iter().map(|line| line.len()).sum();
+    place -= length;
+    source.edit(place..place + length, &new[start..new.len() - end].concat());
+    for (one, other) in old[..start].iter().rev().zip(new[..start].iter().rev()) {
+        place -= one.len();
+        if one != other {
+            source.edit(place..place + one.len(), other);
+        }
+    }
+    source
+}
+
+/// A line without its digits, nor the mark of what has no number yet.
+fn without_numbers(line: &str) -> String {
+    line.chars().filter(|letter| !letter.is_ascii_digit() && *letter != '•').collect()
 }
 
 /// What Typst says of a source it refuses.

@@ -18,7 +18,7 @@ const TIMES: usize = 3;
 const TURNS: usize = 3;
 
 /// The places where edits are made, with their names.
-const PLACES: [&str; 3] = ["start", "middle", "end"];
+pub const PLACES: [&str; 3] = ["start", "middle", "end"];
 
 /// Opens the document asked for.
 pub fn open(way: Way, asked: &Asked) -> Result<Trial, String> {
@@ -26,7 +26,9 @@ pub fn open(way: Way, asked: &Asked) -> Result<Trial, String> {
     let (mut files, options) = files(long);
     files.push(("decker.typ".into(), crate::trial::plain_template().into_bytes()));
     files.push(("fixed.typ".into(), crate::numbers::template()?.into_bytes()));
-    Trial::open(Bench::new(files), options, way, asked.remember, document(long, asked.chapter, asked.by_chapter)?)
+    let mut document = document(long, asked.chapter, asked.by_chapter)?;
+    asked.extras.iter().for_each(|extra| extra.add(&mut document));
+    Trial::open(Bench::new(files), options, way, asked.remember, document)
 }
 
 /// The stretch of blocks edited at each place, and the rank of its chapter.
@@ -50,15 +52,27 @@ fn median(mut values: Vec<f64>) -> f64 {
 }
 
 /// The columns `run` prints after the place and the edit.
-const COLUMNS: [&str; 11] =
-    ["settled", "write", "eval", "first", "again", "check", "layouts", "prints", "whole after", "entering", "MB"];
+const COLUMNS: [&str; 12] = [
+    "settled",
+    "live",
+    "write",
+    "eval",
+    "first",
+    "again",
+    "check",
+    "layouts",
+    "prints",
+    "whole after",
+    "entering",
+    "MB",
+];
 
 /// Measures one way, a line for each place and edit.
 pub fn run(way: Way, asked: &Asked) -> Result<(), String> {
     let mut trial = open(way, asked)?;
     let phases = trial.whole.phases;
     println!(
-        "open\tfirst build\t{}\t0\t{}\t{}\t{}\t{}\t{}\t0\t0\t0\t{}",
+        "open\tfirst build\t{}\t0\t0\t{}\t{}\t{}\t{}\t{}\t0\t0\t0\t{}",
         phases.total(),
         phases.eval,
         phases.first,
@@ -70,6 +84,9 @@ pub fn run(way: Way, asked: &Asked) -> Result<(), String> {
     println!("size\tpages\t{}", trial.whole.document.pages.len());
     let mut rank = 0;
     for (name, chapter, blocks) in stretches(&trial.document) {
+        if !asked.place.is_empty() && asked.place != name {
+            continue;
+        }
         let at = place(&trial.document, &blocks).ok_or("no paragraph")?;
         for (edit_name, edit) in Edit::ALL {
             let entering = if way.alone() { trial.enter(chapter)?.total } else { 0.0 };
@@ -80,10 +97,12 @@ pub fn run(way: Way, asked: &Asked) -> Result<(), String> {
                 done.push(trial.settle(next)?);
             }
             // Pages that are settled need no whole build after them.
-            let after = if matches!(way, Way::Whole | Way::Counted) { 0.0 } else { trial.build_whole()?.total };
+            let after =
+                if matches!(way, Way::Whole | Way::Counted | Way::Parts) { 0.0 } else { trial.build_whole()?.total };
             let of = |value: fn(&Took) -> f64| median(done.iter().map(value).collect());
             let values = [
                 of(|took| took.total),
+                of(|took| if took.live > 0.0 { took.live } else { took.total }),
                 of(|took| took.write),
                 of(|took| took.typst.eval),
                 of(|took| took.typst.first),
@@ -101,14 +120,16 @@ pub fn run(way: Way, asked: &Asked) -> Result<(), String> {
     Ok(())
 }
 
-/// Measures every way by turns, each time in a new program so that none finds what another left
-/// in Typst's memory, and prints the medians.
+/// Measures every way at every place by turns, each time in a new program so that none finds what
+/// another left in Typst's memory, and prints the medians.
 pub fn turns(asked: &Asked) -> Result<(), Box<dyn std::error::Error>> {
     let program = std::env::current_exe()?;
     let mut found: BTreeMap<(usize, usize, String), Vec<Vec<f64>>> = BTreeMap::new();
-    for _ in 0..TURNS {
+    let turns = (0..TURNS).flat_map(|_| PLACES.iter().enumerate());
+    for (place, place_name) in turns {
         for (rank, (name, _)) in asked.ways.iter().enumerate() {
-            let out = Command::new(&program).arg("run").args(&asked.words).arg(name).output()?;
+            let place_name = format!("place={place_name}");
+            let out = Command::new(&program).arg("run").args(&asked.words).args([&place_name, *name]).output()?;
             if !out.status.success() {
                 return Err(format!("{name}: {}", String::from_utf8_lossy(&out.stderr)).into());
             }
@@ -116,6 +137,12 @@ pub fn turns(asked: &Asked) -> Result<(), Box<dyn std::error::Error>> {
                 let mut cells = line.split('\t');
                 let head = format!("{} | {}", cells.next().unwrap_or_default(), cells.next().unwrap_or_default());
                 let values = cells.filter_map(|cell| cell.parse().ok()).collect();
+                // The opening is the same whatever the place.
+                let line_rank = if head.starts_with("open") || head.starts_with("size") {
+                    line_rank
+                } else {
+                    line_rank + 100 * place
+                };
                 found.entry((rank, line_rank, head)).or_default().push(values);
             }
         }

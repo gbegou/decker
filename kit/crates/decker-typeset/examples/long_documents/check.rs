@@ -59,7 +59,7 @@ pub fn check(asked: &Asked) -> Result<(), String> {
                             );
                         }
                     }
-                    None => print(&head, &compare(&trial.whole.document.pages, right)),
+                    None => print(&head, &compare(&trial.pages(), right)),
                 }
             }
         }

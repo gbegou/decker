@@ -48,6 +48,8 @@ pub fn compare(ours: &[Page], theirs: &[Page]) -> Compared {
         let (mut left, mut right) = (Vec::new(), Vec::new());
         marks(&one.frame, Point::zero(), &mut left);
         marks(&other.frame, Point::zero(), &mut right);
+        left.push((format!("number {}", one.number), 0, 0));
+        right.push((format!("number {}", other.number), 0, 0));
         if left == right {
             found.same += 1;
             continue;

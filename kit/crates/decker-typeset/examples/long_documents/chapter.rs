@@ -16,7 +16,7 @@ use typst::layout::{Page, PagedDocument, Position, Transform};
 use typst::utils::PicoStr;
 
 /// An element and its place.
-type Placed = (Content, Position);
+pub type Placed = (Content, Position);
 
 /// What the chapters around one left at the last whole build.
 #[derive(Clone)]
@@ -39,14 +39,14 @@ pub fn page_of(document: &PagedDocument, label: &str) -> Option<usize> {
 }
 
 /// A page number of Typst, from 1, for a rank from 0.
-fn number(rank: usize) -> NonZeroUsize {
+pub fn number(rank: usize) -> NonZeroUsize {
     NonZeroUsize::MIN.saturating_add(rank)
 }
 
 /// The elements of some pages, in order, each under another name than it has: the chapter
 /// typeset alone gives its elements names by the same rule as the whole document does, and two
 /// equal formulas of two chapters would then be taken for one.
-fn elements(pages: &[Page], range: Range<usize>, salt: usize) -> Vec<Placed> {
+pub fn elements(pages: &[Page], range: Range<usize>, salt: usize) -> Vec<Placed> {
     let mut builder = IntrospectorBuilder::new();
     let mut found = Vec::new();
     for rank in range {

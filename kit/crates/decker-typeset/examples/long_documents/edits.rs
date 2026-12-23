@@ -4,8 +4,12 @@ use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
 
 use decker_corpus::long::{Filling, Long};
-use decker_doc::{Block, BlockAttrs, BlockId, BlockKind, Document, Equation, Figure, Heading, Paragraph, Picture};
-use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
+use decker_doc::{
+    Block, BlockAttrs, BlockId, BlockKind, Document, Equation, Figure, Heading, Listing, Paragraph, Picture,
+};
+use decker_text::{Acronym, AcronymForm, Citation, CitationForm, CitationItem, IndexMark, Inline, InlineKind, Text};
+
+use decker_typeset::AcronymForms;
 
 use crate::numbers::cited;
 
@@ -38,6 +42,109 @@ impl Edit {
     ];
 }
 
+/// Something a thesis may have that the made-up one has not, each a way for a chapter to depend on
+/// what is before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Extra {
+    /// Printed on both sides: the margins depend on whether a page is odd.
+    TwoSided,
+    /// Running heads with the title of the section, the page and the number of pages.
+    Heads,
+    /// Front matter with pages numbered i, ii, iii.
+    Roman,
+    /// Numbers beside the lines.
+    Lines,
+    /// Notes printed at the end.
+    Endnotes,
+    /// A list of figures.
+    Figures,
+    /// An index.
+    Index,
+    /// Acronyms, spelt out the first time.
+    Acronyms,
+    /// The last chapter is an appendix.
+    Appendix,
+    /// Two columns.
+    Columns,
+    /// Works cited by author and year.
+    AuthorYear,
+}
+
+impl Extra {
+    /// The extra of a name of the command line.
+    pub fn named(name: &str) -> Option<Extra> {
+        let all = [
+            ("two-sided", Extra::TwoSided),
+            ("heads", Extra::Heads),
+            ("roman", Extra::Roman),
+            ("lines", Extra::Lines),
+            ("endnotes", Extra::Endnotes),
+            ("figures", Extra::Figures),
+            ("index", Extra::Index),
+            ("acronyms", Extra::Acronyms),
+            ("appendix", Extra::Appendix),
+            ("columns", Extra::Columns),
+            ("author-year", Extra::AuthorYear),
+        ];
+        all.iter().find(|(known, _)| *known == name).map(|(_, extra)| *extra)
+    }
+
+    /// Adds it to a document.
+    pub fn add(self, document: &mut Document) {
+        match self {
+            Extra::TwoSided => document.layout.page.two_sided = true,
+            Extra::Heads => {
+                document.layout.running.header.left = "{section}".into();
+                document.layout.running.footer.right = "{page} / {pages}".into();
+            }
+            Extra::Roman => document.layout.numbering.roman_front_matter = true,
+            Extra::Lines => document.layout.text.line_numbers = true,
+            Extra::Endnotes => document.layout.notes.endnotes = true,
+            Extra::Columns => document.layout.page.columns = 2,
+            Extra::AuthorYear => document.layout.citations.style = "chicago-author-date".into(),
+            Extra::Figures => {
+                document.insert(1, BlockAttrs::default(), BlockKind::Listing(Listing::Figures));
+            }
+            Extra::Index => {
+                *document = sprinkled(document, |rank| {
+                    let entry = vec![["tank", "wave", "shoal"][rank % 3].to_string()];
+                    InlineKind::IndexMark(IndexMark { entry })
+                });
+                document.push(BlockKind::Listing(Listing::Index));
+            }
+            Extra::Acronyms => {
+                *document = sprinkled(document, |rank| {
+                    let key = ["cfd", "piv", "rms", "les"][(rank / 40) % 4].to_string();
+                    InlineKind::Acronym(Acronym { key, form: AcronymForm::Auto })
+                });
+            }
+            Extra::Appendix => {
+                let last = chapters(document).last().map_or(0, |range| range.start);
+                let mut blocks = document.blocks().to_vec();
+                if let BlockKind::Heading(heading) = &mut blocks[last].kind {
+                    heading.appendix = true;
+                }
+                *document = document.excerpt(&blocks);
+            }
+        }
+    }
+}
+
+/// A document with something put in one paragraph out of three; `what` is told how many it was
+/// asked before.
+fn sprinkled(document: &Document, what: impl Fn(usize) -> InlineKind) -> Document {
+    let mut blocks = document.blocks().to_vec();
+    let paragraphs = blocks.iter_mut().filter_map(|block| match &mut block.kind {
+        BlockKind::Paragraph(paragraph) => Some(paragraph),
+        _ => None,
+    });
+    for (rank, paragraph) in paragraphs.step_by(3).enumerate() {
+        // Place 4 is after the first word, in every paragraph of the generator.
+        let _ = paragraph.text.replace(4..4, Text::from_inlines(vec![Inline::new(what(rank))]));
+    }
+    document.excerpt(&blocks)
+}
+
 /// The document made up for a trial: `chapter` is the length asked for a chapter, in pages, 0 for
 /// the sections of a paper, which start no page.
 pub fn document(long: Long, chapter: usize, by_chapter: bool) -> Result<Document, String> {
@@ -66,8 +173,10 @@ pub fn chapters(document: &Document) -> Vec<Range<usize>> {
     let blocks = document.blocks();
     let title = |block: &Block| matches!(&block.kind, BlockKind::Heading(heading) if heading.level == 1);
     let mut starts: Vec<usize> = (0..blocks.len()).filter(|at| title(&blocks[*at])).collect();
-    let list = blocks.iter().rposition(|block| matches!(block.kind, BlockKind::Listing(_))).filter(|at| *at > 0);
-    starts.push(list.unwrap_or(blocks.len()));
+    let listing = |block: &Block| matches!(block.kind, BlockKind::Listing(_));
+    let first = starts.first().copied().unwrap_or(0);
+    let lists = blocks.iter().skip(first).position(listing).map(|at| at + first);
+    starts.push(lists.unwrap_or(blocks.len()));
     starts.windows(2).map(|pair| pair[0]..pair[1]).collect()
 }
 
@@ -132,6 +241,15 @@ pub fn files(long: Long) -> (Vec<(String, Vec<u8>)>, decker_typeset::Options) {
             options = options.with_bibliography(&content);
         }
         files.push((name.to_string(), content.into_bytes()));
+    }
+    for (key, long) in [
+        ("cfd", "computational fluid dynamics"),
+        ("piv", "particle image velocimetry"),
+        ("rms", "root mean square"),
+        ("les", "large eddy simulation"),
+    ] {
+        let forms = AcronymForms { short: key.to_uppercase(), long: long.into(), languages: Vec::new() };
+        options.acronyms.insert(key.into(), forms);
     }
     (files, options)
 }
