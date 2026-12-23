@@ -1,14 +1,14 @@
 // Windows: one installer, `decker-<version>-setup.exe`, made with NSIS from `windows.nsi`.
 //
 // This file lays the files out in a "staging" folder (what will be in the install folder:
-// the five programs, the Python package, the notices) and runs `makensis` on the script.
+// the program and the small one of the terminal, the icons, the Python package, the notices) and runs `makensis` on the script.
 // Run from PowerShell or an Anaconda Prompt; nothing here needs a Unix shell.
 //
 // Run by CI at each push (.github/workflows/kit.yml). See docs/dev/installer.md, "First test on Windows".
 
 import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { apps, copyPythonPackage, fail, freshFolder, kit, notices, out, program, run, target, version } from "./common.mjs";
+import { apps, copyPythonPackage, fail, freshFolder, icon, kit, notices, out, program, run, target, version } from "./common.mjs";
 
 /** Where `makensis.exe` may be, in order: the variable MAKENSIS, the PATH, the active conda
  *  environment (conda-forge's `nsis` package of conda/environment-windows.yml does not put it
@@ -48,7 +48,7 @@ function findBelow(folder, name, depth) {
   return null;
 }
 
-/** The file `WebView2Loader.dll`, when the programs need it beside them; `null` when not.
+/** The file `WebView2Loader.dll`, when the program needs it beside it; `null` when not.
  *  The apps show their pages with Microsoft's WebView2. A program built with the Microsoft
  *  toolchain carries the small "loader" of WebView2 inside itself; one built with the GNU
  *  toolchain cannot, and looks for `WebView2Loader.dll` in its own folder when it starts
@@ -70,16 +70,16 @@ function webviewLoader() {
 export async function pack() {
   const makensis = findMakensis();
   const stage = freshFolder("windows", "stage");
-  // The apps and the command line sit together: `decker.exe` finds the Python package at
-  // `python\` beside it, like the apps do (decker-host/src/macros/python.rs).
-  for (const name of ["decker", ...apps.map((app) => app.bin)]) {
-    copyFileSync(program(name), join(stage, `${name}.exe`));
-  }
-  // The icons of the entries of an app that has several in the Start menu.
+  // The program that is every app and the command line has windows: `deckerw.exe`. The one named
+  // `decker.exe`, which a terminal finds, is small and hands it the commands
+  // (kit/crates/decker-terminal says why there are two). They find the Python package at `python\`
+  // beside them (decker-host/src/macros/python.rs).
+  copyFileSync(program("decker"), join(stage, "deckerw.exe"));
+  copyFileSync(program("decker-terminal"), join(stage, "decker.exe"));
+  // One program has one icon inside: those of the entries in the Start menu and of the files are apart.
   for (const app of apps) {
-    for (const { word } of app.entries ?? []) {
-      copyFileSync(join(kit, "apps", app.id, "src-tauri", "icons", `${word}.ico`), join(stage, `${word}.ico`));
-    }
+    if (!app.entries) copyFileSync(icon(app, "icon.ico"), join(stage, `${app.id}.ico`));
+    for (const { word } of app.entries ?? []) copyFileSync(icon(app, `${word}.ico`), join(stage, `${word}.ico`));
   }
   const loader = webviewLoader();
   if (loader) {
@@ -96,7 +96,7 @@ export async function pack() {
     `-DVERSION=${version()}`,
     `-DSTAGING=${stage}`,
     `-DOUT=${file}`,
-    `-DICON=${join(kit, "apps", "write", "src-tauri", "icons", "icon.ico")}`,
+    `-DICON=${icon(apps[0], "icon.ico")}`,
     join(kit, "installer", "windows.nsi"),
   ]);
   return file;

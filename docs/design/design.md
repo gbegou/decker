@@ -88,8 +88,11 @@ kit/
     decker-session   an open file: worker thread, undo, typesetting, checks, recovery
     decker-host      the messages between the windows and the sessions, the log, the macros
     decker-mcp       the tools of `decker mcp`, for assistants
-    decker-shell     what the three programs share around their windows
-    decker-cli       the command line (`decker`)
+    decker-cli       the commands
+    decker-mode      which app or command is asked for
+    decker           the program: the apps, their windows and the commands
+    decker-mac       on a Mac, the program as the library its apps share
+    decker-terminal  on Windows, the small `decker.exe` of a terminal
     decker-corpus    for tests only: reads the cases kept as files under tests/corpus
   apps/
     ui/              shared front end: shell, canvas, source editor, inspectors, commands, completion

@@ -4,6 +4,18 @@ The `decker` command does without a window what the apps do: useful for many fil
 be given as a `.dkw` or `.dks` file, or as a folder. `decker help` lists the commands, and
 `decker typeset --help` explains one.
 
+
+## Open an app
+
+```text
+decker write report.dkw
+decker stage
+decker talk talk.dks
+decker library bibliography
+```
+
+The file is optional. `decker report.dkw` alone opens the app of the file.
+
 ## PDF
 
 ```text

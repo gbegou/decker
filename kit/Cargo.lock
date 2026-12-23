@@ -1031,6 +1031,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "decker"
+version = "0.1.0"
+dependencies = [
+ "decker-cli",
+ "decker-container",
+ "decker-host",
+ "decker-mcp",
+ "decker-mode",
+ "decker-session",
+ "decker-slides",
+ "glib",
+ "log",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "decker-cli"
 version = "0.1.0"
 dependencies = [
@@ -1043,6 +1066,7 @@ dependencies = [
  "decker-host",
  "decker-layout",
  "decker-mcp",
+ "decker-mode",
  "decker-science",
  "decker-session",
  "decker-slides",
@@ -1052,7 +1076,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tungstenite",
- "zip",
 ]
 
 [[package]]
@@ -1181,18 +1204,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "decker-library"
+name = "decker-mac"
 version = "0.1.0"
 dependencies = [
- "decker-host",
- "decker-mcp",
- "decker-session",
- "decker-shell",
- "log",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
+ "decker",
 ]
 
 [[package]]
@@ -1214,6 +1229,13 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "decker-mode"
+version = "0.1.0"
+dependencies = [
  "tempfile",
 ]
 
@@ -1272,15 +1294,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "decker-shell"
-version = "0.1.0"
-dependencies = [
- "decker-host",
- "log",
- "tauri",
-]
-
-[[package]]
 name = "decker-slides"
 version = "0.1.0"
 dependencies = [
@@ -1306,33 +1319,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "decker-stage"
+name = "decker-terminal"
 version = "0.1.0"
 dependencies = [
- "decker-host",
- "decker-mcp",
- "decker-shell",
- "log",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
-]
-
-[[package]]
-name = "decker-talk"
-version = "0.1.0"
-dependencies = [
- "decker-host",
- "decker-shell",
- "log",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
+ "decker-mode",
+ "win32job",
 ]
 
 [[package]]
@@ -1385,21 +1376,6 @@ dependencies = [
  "typst-pdf",
  "typst-render",
  "typst-svg",
-]
-
-[[package]]
-name = "decker-write"
-version = "0.1.0"
-dependencies = [
- "decker-host",
- "decker-mcp",
- "decker-shell",
- "log",
- "serde",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
 ]
 
 [[package]]
@@ -7388,6 +7364,16 @@ name = "widestring"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
+
+[[package]]
+name = "win32job"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "21b25acac91041257d64f5625690b626133e0ca9e4e17814552b5803b1a82f7c"
+dependencies = [
+ "thiserror 1.0.69",
+ "windows",
+]
 
 [[package]]
 name = "winapi"

@@ -6,25 +6,49 @@ file is: `kit/target/installer/`.
 
 | Platform | Result | Installs to | Status |
 |---|---|---|---|
-| Linux (Debian, Ubuntu, Mint) | `decker_<version>_<arch>.deb` | `/usr` | built and checked here, see below |
+| Linux (Debian, Ubuntu, Mint) | `decker_<version>_<arch>.deb` | `/usr` | built and checked here and by CI |
 | Windows 10/11 | `decker-<version>-setup.exe` (NSIS) | `%LOCALAPPDATA%\Programs\decker`, for the person, no administrator | built, installed, used and removed by CI at each push |
 | macOS 10.15 or newer | `decker-<version>.dmg` holding four `.app` | Applications, by dragging | built and each app started by CI at each push; never used by a person |
 
-## The choice, and why
+## One program
 
-Tauri's own bundler (`tauri build`) makes one installer **per app**: four installers,
-four uninstallers, the Python package three times. It cannot put several apps in one
-package, and bending it (one app with the others as side programs) would give the other two
-no launcher, no icon and no window identity of their own. So the installer is **packaged by
-a small script (`kit/installer/`) from the programs Cargo builds**. A Tauri app is an
-ordinary program (the page is inside it, `custom-protocol`); what Tauri's bundler adds
-around it is a menu entry, an icon and the resource files, which is little to write once.
+The four apps and the command line are **one program**, `decker`. How it is started says what it is this time
+(`kit/crates/decker-mode`), in this order:
+
+1. a word: `decker write report.dkw`, `decker stage`, `decker talk`, `decker library notations`;
+2. the name it is called by: `decker-write` is decker Write;
+3. a file alone: `decker report.dkw` opens decker Write, a `.dks` or `.dkl` decker Stage, a `.pdf` decker Talk, a `.bib`
+   decker Library;
+4. anything else is the command line: `decker export report.dkw --to word`.
+
+Each app is still a process of its own: one that fails takes no other down. An app that opens another (Stage presenting
+with Talk, Write opening Library) starts the same program again with another word (`decker-mcp/src/link/program.rs`).
+
+**Why.** What makes a decker program big is what every one of them needs: Typst with its fonts, the citation styles, the
+dictionaries. Five programs carried it five times. Release builds, on Linux where nothing else is said:
+
+| | Five programs | One program |
+|---|---|---|
+| Installed | 641 MB | 144 MB |
+| The package to download | 143 MB | 31 MB |
+| The installer of Windows | 184 MB | 40 MB (197 MB installed) |
+| The disk image of macOS | 210 MB | 50 MB (127 MB installed) |
+| Memory, Write and Stage open | 779 MB | 737 MB |
+| Until the window shows | 0.24 to 0.38 s | 0.22 to 0.44 s |
+| `decker --version` | 5 ms | 36 ms |
+
+The command line pays 30 ms at each start: the system loads the libraries of the web view, which the program is linked
+with, also for a command that shows nothing. [A decker without the windows](building.md#without-the-windows) does not pay it.
+
+Tauri's own bundler (`tauri build`) is not used. It makes a package for one app; here one program has several entries in the
+menu, each with its icon and its identity. A Tauri app is an ordinary program (its pages are inside it, `custom-protocol`),
+so `kit/installer/` lays the files out itself.
 
 Nothing is downloaded at install time. What `npm run installer` does:
 
-1. `npm run build` builds the four pages (`kit/apps/*/dist`);
-2. `installer/common.mjs` runs `cargo build --release` for `decker-cli` and the four apps
-   with `custom-protocol`, in one command, so the shared libraries are compiled once;
+1. `npm run build` builds the pages of the four apps (`kit/apps/dist/<app>`);
+2. `installer/common.mjs` runs `cargo build --release -p decker` with `custom-protocol`, which puts the pages inside (on
+   Windows also `decker-terminal`; on macOS `decker-mac`; see below);
 3. `linux.mjs`, `windows.mjs` or `macos.mjs` (picked by `installer/build.mjs`) lays out the
    files and makes the package. The scripts are plain Node with no packages; nothing goes
    through a shell, so they run in PowerShell as well as in a Unix terminal.
@@ -33,17 +57,47 @@ Nothing is downloaded at install time. What `npm run installer` does:
 
 | | Linux | Windows | macOS |
 |---|---|---|---|
-| The four apps | `/usr/bin/decker-write`, `-stage`, `-talk`, `-library` | `decker-write.exe`... in the install folder | `decker Write.app`... |
-| Menu entry and icon of each | `/usr/share/applications/decker-<app>.desktop`, icons in `hicolor` | Start menu: one entry per app (icon inside the program), two for Library (`.ico` files beside it) | the app's own icon |
-| `decker` command line | `/usr/bin/decker`, on the PATH | `decker.exe` in the install folder, which the installer adds to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
-| Python package for macros | **once**: `/usr/lib/decker/python/decker` | **once**: `python\decker` in the install folder | in each of Write and Stage: `Contents/Resources/python/decker` (0.5 MB; a Mac app is self-contained, and Talk runs no macros) |
-| Fonts, Typst packages, dictionaries | compiled into the programs: no files | same | same |
+| The program | `/usr/bin/decker` | `deckerw.exe` in the install folder | `libdecker_mac.dylib` in `decker Write.app` (see below) |
+| The apps | links `/usr/bin/decker-write`, `-stage`, `-talk`, `-library`; menu entries `/usr/share/applications/decker-<app>.desktop` that start `decker <app>`; icons in `hicolor` | Start menu: one entry per app, two for Library, that start `decker-<app>.exe`, other names of the same file (`.ico` files beside it) | `decker Write.app`... |
+| `decker` in a terminal | the program, on the PATH | `decker.exe`, a small one that hands over to the program; the installer adds the folder to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
+| Python package for macros | `/usr/lib/decker/python/decker` | `python\decker` in the install folder | `Contents/Resources/python/decker` in each app (0.5 MB) |
+| Fonts, Typst packages, dictionaries | in the program: no files | same | same |
 | Licences and notices (`LICENSE-MIT`, `LICENSE-APACHE`, `third-party.md`, `THIRD-PARTY-NOTICES.txt` written by `third-party-notices.mjs`) | `/usr/share/doc/decker/` | install folder | on the disk image |
 | Uninstaller | `apt remove decker` | "Apps & features", or `uninstall.exe` | drag the apps to the Trash |
 
 The uninstallers remove everything the installer put and nothing else: the person's
 settings (`~/.config/decker`, `%APPDATA%\decker`, `~/Library/Application Support/decker`)
 and documents stay.
+
+**Several apps for the system.** One program would be one button in the taskbar. On Linux each app says who it is when it
+starts (`kit/crates/decker/src/identity.rs`), and its entry in the menu says the same (`StartupWMClass=decker-write`). On
+macOS its bundle says it. Windows goes by the file of the program, for the taskbar and for "Open with" (tried on Windows:
+of two apps in one file, the list shows one). So the installer gives the one file a name for each app, `decker-write.exe`...
+(hard links: five names, one file on the disk, no administrator needed; Explorer counts each name when it adds up the folder).
+
+**Two programs on Windows, one small.** Windows makes a program either one with a console or one with windows. With a
+console, a black window would flash each time an app is started from the Start menu; with windows, a terminal does not wait
+for its commands, nor get their exit code, nor show what they write. So `deckerw.exe` is everything and has windows, and
+`decker.exe` (`kit/crates/decker-terminal`, less than 1 MB), which has a console, starts it with the same words, shows what
+it writes, waits, and ends with its exit code. When a script or an assistant ends `decker.exe`, the command ends too
+(`kit/installer/verify-terminal.ps1`, run by CI).
+
+**A library on macOS.** A Mac app is one folder that a person drags where they like, and macOS takes its name, its icon and
+its files from the folder of the program that runs. So each `.app` has a small program of its own
+(`kit/crates/decker-mac/launcher.c`), which loads all of decker as one library, kept in `decker Write.app`. It looks for
+decker Write beside its own app, then in `/Applications` and `~/Applications`; an app that does not find it says what to do.
+What was tried on Apple's machines:
+
+| How four apps share one copy | The system sees the right app | The signature |
+|---|---|---|
+| A small program that loads a library | yes, and its files reach it | valid |
+| A small program that becomes the shared program (`execv`) | no: the app that holds it | valid |
+| The same, by a link inside the bundle | yes | refused: a link may not leave its bundle |
+| A link as the program of the bundle | | refused |
+
+The library exports one function, the one place where decker lifts its rule against `unsafe` code
+(`kit/crates/decker-mac/src/lib.rs`). To sign for distribution, sign the library and the four bundles with **one**
+developer identity: the hardened runtime loads a library only from the same team.
 
 **Opening a document from the file manager.** A document is a `.dkw` file and a
 presentation a `.dks` file, and a folder still works, so:
@@ -53,28 +107,25 @@ presentation a `.dks` file, and a folder still works, so:
   Write's menu entry opens the first, Stage's and Talk's the second, and all three list
   `inode/directory`, so "Open With" offers them for folders (none is the default).
   `verify-linux.sh` checks the types and the entries.
-- Windows: `.dkw` opens in Write and `.dks` in Stage on double-click, with the program's
-  icon (ProgIDs under `HKCU\Software\Classes`, no administrator); Talk is listed under "Open
-  with" for `.dks`. Two folder entries, "Open folder with decker Write" and "... Stage", are
-  kept for folders; the one for Talk was dropped (a folder cannot be told as a presentation,
-  and Talk is reached through `.dks`). The GNU toolchain path is unchanged (no Unix shell,
-  `WebView2Loader.dll` beside the programs).
+- Windows: `.dkw` opens in Write and `.dks` in Stage on double-click (ProgIDs under `HKCU\Software\Classes`, no
+  administrator). Offered under "Open with" only: Talk for `.dks`, Stage for `.dkl`, Library for `.bib` and `.toml`. Two
+  folder entries, "Open folder with decker Write" and "... Stage"; none for Talk, since a folder cannot be told as a
+  presentation.
 - macOS: `Info.plist` declares the document types and the exported types (`org.decker.write-document`,
-  `org.decker.stage-presentation`). No test opens a file this way; macOS hands a double-clicked file over
-  as an Apple event, which the apps do not handle yet, so File, Open in the app still applies.
+  `org.decker.stage-presentation`). macOS hands a double-clicked file over as an Apple event, which only decker Library
+  handles; with the others, File, Open in the app.
 
-**decker Library has two entries.** It is one program (about 70 MB, most of it Typst and its fonts, so a second program
-would add as much) that shows a bibliography or notations, by the word it is started with. "decker Bibliography" and
+**decker Library has two entries.** It shows a bibliography or notations, by the word it is started with. "decker Bibliography" and
 "decker Notations" in the menu start it with `bibliography` and `notations`, each with its icon. It runs once whoever
 starts it ([why and how](architecture/managers.md#one-window-for-a-file)). On a Mac it is one bundle, since a bundle has
 one icon and no arguments; its first window offers the two.
 
 **`.bib` files are not taken over.** Another program (JabRef, a text editor) opens them, and must go on.
 
-- Windows: `decker-library.exe` is written under `OpenWithList` of `.bib` and `.toml`, never as their default value nor as
-  a ProgID. The uninstaller removes its own keys and leaves what others wrote there.
+- Windows: a ProgID of decker is listed under `OpenWithProgids` of `.bib`, `.toml` and `.dkl`, and the default value of the
+  ending is never written. The uninstaller removes its own keys and leaves what others wrote there.
 - macOS: the bundle opens `bib` and `toml` with the rank `Alternate`. decker Library handles the Apple event that brings
-  the file (`decker_shell::run_opening`). **Not tried on a Mac.**
+  the file (`run_opening` in `kit/crates/decker/src/shell.rs`). **Not tried on a Mac.**
 - Linux: the entries name no type for them. Where no program is set for a type, GNOME takes the first entry that names it
   (tried with `gio mime`: an entry that names `text/x-bibtex` takes the file from the text editor), and there is no way to
   say "only offered". The entry has `%f`, so it is in the full list of "Open with". `verify-linux.sh` checks that no
@@ -85,12 +136,9 @@ The apps need Rust 1.89 (the file lock is `File::try_lock` of the standard libra
 **How the apps find the resources.** One list, `INSTALLED_LAYOUTS` in
 `kit/crates/decker-host/src/macros/python.rs`, names where each platform keeps the Python
 package relative to the running program (`python`, `../lib/decker/python`,
-`../Resources/python`); a test there checks each layout. Stage starts Talk ("Present with decker
-Talk"), which it looks for beside itself: keep the programs in one folder, as every
-installer does.
+`../Resources/python`); a test there checks each layout.
 
-**Version.** One number, `version` under `[workspace.package]` in `kit/Cargo.toml`. The
-`tauri.conf.json` files have no version (Tauri then takes the one of the Cargo package, which
+**Version.** One number, `version` under `[workspace.package]` in `kit/Cargo.toml`. `tauri.conf.json` has no version (Tauri then takes the one of the Cargo package, which
 inherits it), and the scripts read it from there. (The `package.json` files say 0.1.0 and
 are not used for anything shipped.)
 
@@ -122,17 +170,8 @@ installing it (files, menu entries, `ldd`, `decker --version`, a macro importing
 from the installed folder, `npm run smoke` of the four apps on a virtual screen), and with
 `--install` really installs, runs and removes it and checks nothing is left.
 
-What was run (Ubuntu-family container, release build, WebKitGTK 2.52): the build of the four
-release programs (18 minutes from nothing, about 12 GB in `kit/target`); the package
-(`decker_0.1.0_amd64.deb`, **83 MB**, 291 MB installed: each program holds the fonts,
-Typst packages and dictionaries, about 70 MB); `verify-linux.sh --install` passed every step:
-41 files, `ldd` finds every library, `decker --version`, a macro imported the package from
-`<prefix>/usr/lib/decker/python`, the three `npm run smoke` runs passed on the installed
-programs, `dpkg -i`, then `dpkg -r` left nothing. `desktop-file-validate` is not installed
-here, so the menu entries were only checked for their keys (install `desktop-file-utils`
-and the script then uses it). Not run: a real desktop (the menu entry shown by a shell, the
-icon in a dock), `apt` resolving the two dependencies (they were already present), another
-Debian release.
+CI runs it with `--install` at each push. Not run: a real desktop (the menu entry shown by a shell, the icon in a dock),
+another Debian release.
 
 ## First test on Windows
 
@@ -187,7 +226,7 @@ Pitfalls of conda on Windows:
   `DECKER_PYTHON`; `.venv` in the document; **the conda environment the app was started from**
   (`CONDA_PREFIX`, `CONDA_PYTHON_EXE`, set in an Anaconda Prompt); `python.exe`/`python3` on the `PATH`;
   `py -3`. An app started from the Start menu knows no conda environment, so either start it
-  from the Anaconda Prompt (`decker-write`, since the install folder is on the PATH) or choose
+  from the Anaconda Prompt (`decker write`, since the install folder is on the PATH) or choose
   the interpreter once in Macros, Python interpreter (for instance `C:\Users\you\anaconda3\python.exe`).
 
 **Line ends.** Git for Windows checks text files out with Windows line ends unless the
@@ -207,20 +246,24 @@ npm run installer
 ```
 
 What you should see: `npm run build` ending with four `built in ...` lines; then
-`$ cargo build --release -p decker-cli ...` (the first time 15 to 40 minutes, several GB in
+`$ cargo build --release -p decker ...` (the first time 15 to 40 minutes, several GB in
 `kit\target`); then `$ ...makensis.exe ...` and finally
 `Installer ready: ...\kit\target\installer\decker-0.1.0-setup.exe`.
+
+**An earlier version with five programs** (`decker-write.exe`, before 24 December 2026): uninstall it first, once. The
+installer removes its programs, not its two old lines under "Open with".
 
 Then, in order:
 
 1. Double-click the file. SmartScreen: "More info", "Run anyway". The installer shows the
    progress and ends; no question is asked (a WebView2 warning is the only possible one).
 2. The Start menu has **decker Write**, **decker Stage**, **decker Talk**, **decker Bibliography**
-   and **decker Notations**, each with its own icon. Start each: a window opens.
+   and **decker Notations**, each with its own icon. Start each: a window opens, with its own button in the taskbar.
 3. In a **new** terminal: `decker --version` prints `decker 0.1.0`.
 4. Make a document: `decker --help`; in Write, File, New (or open a folder that holds
    `document.md`), type, save. In Stage open a folder with `presentation.toml`, then in Talk.
-5. Right-click a folder in Explorer: the three decker entries; "Open as a document in decker Write" opens it.
+5. Right-click a folder in Explorer: "Open folder with decker Write" opens it. Right-click a `.bib` file, "Open with":
+   decker Library is offered.
 6. Macros: in Write, the Macros panel shows the Python it found (version) or says why not.
 7. Uninstall: Settings, Apps, decker, Uninstall (or `%LOCALAPPDATA%\Programs\decker\uninstall.exe`).
    Check that the folder is gone, the Start entries are gone, `decker` is no longer found in
@@ -230,7 +273,7 @@ Then, in order:
 **last 60 lines of the output** of `npm run installer`, plus `node -v`, `rustc -V`,
 `where link`, `where makensis`, `conda info | findstr "active env"` and the output of
 `echo %PATH%`; for the installer itself, a screenshot of the page where it fails; for an app that does not start,
-start it from a terminal (`"%LOCALAPPDATA%\Programs\decker\decker-write.exe"`) and send
+start it from a terminal (`"%LOCALAPPDATA%\Programs\decker\decker.exe" write`) and send
 what it prints, and the Windows Event Viewer entry "Application Error" if there is one.
 
 ## First test on macOS

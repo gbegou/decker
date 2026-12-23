@@ -31,7 +31,7 @@ tenth) of its length.
 
 ```bash
 kit/tests/arxiv/fetch.sh                      # once: downloads the sources into papers/
-cargo build --release -p decker-cli           # from kit/
+cargo build --release -p decker           # from kit/
 kit/tests/arxiv/run.sh                        # imports and typesets each paper
 ```
 

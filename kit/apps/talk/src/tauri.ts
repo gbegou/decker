@@ -1,5 +1,5 @@
 // The backend inside the app: calls go through Tauri to the Rust side of decker Talk
-// (src-tauri/src/lib.rs), and the presentation is chosen with the system's dialog.
+// (kit/crates/decker/src/apps/talk.rs), and the presentation is chosen with the system's dialog.
 //
 // It is decker Stage's, without what Talk never asks (making, importing, saving
 // presentations); those answer "nothing chosen".
@@ -109,10 +109,10 @@ export class TauriWindows implements Windows {
   }
 
   openAudience(session: SessionId, folder: string, screen: ScreenInfo | null): void {
-    // The page of the app is `index.html`; the query says which session to follow.
-    const address = `index.html${audienceAddress(session, folder).slice(location.pathname.length)}`;
+    // The page is the one of the app; the query says which session to follow.
+    const query = audienceAddress(session, folder).slice(location.pathname.length + 1);
     // The Rust side lets the windows read the files of `folder`, for the videos.
-    void invoke("open_audience", { address, folder, x: screen?.x ?? null, y: screen?.y ?? null });
+    void invoke("open_audience", { query, folder, x: screen?.x ?? null, y: screen?.y ?? null });
   }
 
   closeAudience(): void {

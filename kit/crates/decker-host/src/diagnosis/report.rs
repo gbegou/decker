@@ -34,10 +34,10 @@ sending it if one of them is confidential. decker sends nothing by itself.";
 /// app's, when this program has one.
 pub(crate) fn text(host: Option<&Host>, page: &str) -> String {
     let mut text = Text::default();
-    let program =
-        std::env::current_exe().ok().and_then(|exe| exe.file_stem().map(|stem| stem.to_string_lossy().into_owned()));
+    // The name in the log: one program is every app.
+    let program = super::journal::run_name().split('#').next().unwrap_or_default();
     let now = clock::timestamp(SystemTime::now());
-    text.0.push_str(&format!("decker diagnostics: {} {}, {now}\n", program.unwrap_or_default(), facts::version()));
+    text.0.push_str(&format!("decker diagnostics: {program} {}, {now}\n", facts::version()));
     text.0.push_str(PROMISE);
     text.0.push('\n');
 

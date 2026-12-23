@@ -5,7 +5,7 @@
 // Tauri windows are replaced by pages. Nothing leaves the machine: DOIs are looked up at a
 // registry made here (`DECKER_DOI_REGISTRY`).
 //
-// Run them with `npm run e2e` in kit/apps/library (after `cargo build -p decker-cli`). For
+// Run them with `npm run e2e` in kit/apps/library (after `cargo build -p decker`). For
 // DECKER and DECKER_CHROMIUM see decker Write's harness.
 
 import { spawn } from "node:child_process";
@@ -45,7 +45,7 @@ export async function start({ records = {} } = {}) {
   });
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
-    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
+    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker`)));
   });
   const site = await servePage(app);
   const browser = await launch();

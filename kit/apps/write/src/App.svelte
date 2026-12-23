@@ -1,7 +1,7 @@
 <!--
   decker Write: the start screen, or the window of the open document.
 
-  The app can be started for a document: `decker-write /path/to/folder`, or, in a
+  The app can be started for a document: `decker write /path/to/folder`, or, in a
   browser (development, tests), `?open=/path/to/folder` in the address of the page.
 -->
 <script lang="ts">

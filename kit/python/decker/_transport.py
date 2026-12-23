@@ -55,7 +55,7 @@ def find_program() -> str:
         return str(max(built, key=lambda path: path.stat().st_mtime))
     raise ProgramNotFound(
         "The decker program was not found. Put it on PATH, or set DECKER_BIN to its path "
-        "(in a checkout of the repository: `cargo build -p decker-cli` in kit/)."
+        "(in a checkout of the repository: `cargo build -p decker` in kit/)."
     )
 
 

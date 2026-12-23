@@ -8,13 +8,13 @@
 # `results` is where the imported documents and `results.tsv` go (default: `results/`
 # beside this script, which git ignores). Build the command first:
 #
-#   cargo build --release -p decker-cli
+#   cargo build --release -p decker
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 papers="${1:-$here/papers}"
 results="${2:-$here/results}"
 decker="${DECKER:-$here/../../target/release/decker}"
-[ -x "$decker" ] || { echo "no $decker: run cargo build --release -p decker-cli" >&2; exit 1; }
+[ -x "$decker" ] || { echo "no $decker: run cargo build --release -p decker" >&2; exit 1; }
 mkdir -p "$results"
 table="$results/results.tsv"
 printf 'paper\ttypesets\tpages\tpages of the original\tformulas with a remark\tcommands not known\terrors when typesetting\n' > "$table"

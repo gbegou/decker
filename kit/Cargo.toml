@@ -1,4 +1,4 @@
-# The decker Kit: one workspace for the libraries, the command line and the three apps.
+# The decker Kit: one workspace for the libraries and the one program (`crates/decker`).
 #
 # A "workspace" is Cargo's word for several packages ("crates") built together and sharing
 # one lock file. Each folder under `crates/` is one crate; `docs/dev/architecture.md` says
@@ -6,8 +6,7 @@
 
 [workspace]
 resolver = "2"
-# The crates of the Kit, then the Rust side of each app.
-members = ["crates/*", "apps/write/src-tauri", "apps/stage/src-tauri", "apps/talk/src-tauri", "apps/library/src-tauri"]
+members = ["crates/*"]
 
 # Values every crate inherits with `version.workspace = true` and so on, so that they are
 # written once.
@@ -39,7 +38,8 @@ decker-session = { path = "crates/decker-session" }
 decker-host = { path = "crates/decker-host" }
 decker-papers = { path = "crates/decker-papers" }
 decker-mcp = { path = "crates/decker-mcp" }
-decker-shell = { path = "crates/decker-shell" }
+decker-cli = { path = "crates/decker-cli" }
+decker-mode = { path = "crates/decker-mode" }
 # Writes TypeScript types from Rust types. Set here once so that every crate uses it the
 # same way; the feature silences its remarks about `serde` options it has no use for.
 ts-rs = { version = "12", features = ["no-serde-warnings"] }

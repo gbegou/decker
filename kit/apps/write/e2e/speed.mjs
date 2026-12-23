@@ -1,6 +1,6 @@
 // How long it takes from a key to the letter on the screen, in the browser, on long documents.
 //
-//   cargo build --release -p decker-cli && cargo build --release -p decker-session --example speed
+//   cargo build --release -p decker && cargo build --release -p decker-session --example speed
 //   cd apps/write && node e2e/speed.mjs                  thesis and plain, 10 and 100 pages
 //   cd apps/write && node e2e/speed.mjs thesis 300       one document
 //

@@ -1,5 +1,5 @@
-; The Windows installer of decker Write, decker Stage, decker Talk, decker Library and
-; the `decker` command.
+; The Windows installer of decker: decker Write, decker Stage, decker Talk, decker Library and
+; the `decker` command, all one program.
 ; Made by windows.mjs: `makensis -DVERSION=.. -DSTAGING=.. -DOUT=.. -DICON=.. windows.nsi`.
 ; NSIS documentation: https://nsis.sourceforge.io/Docs/
 ;
@@ -9,17 +9,19 @@
 ;  - installs for the current person only (no administrator needed) into
 ;    %LOCALAPPDATA%\Programs\decker, which it owns completely: the uninstaller deletes the
 ;    whole folder, so the folder is not a choice;
-;  - puts the files of ${STAGING} there: the five programs, `python\decker`, the notices;
-;  - makes a Start menu entry for each app (its icon is the one inside the program), and two for
-;    decker Library: "decker Bibliography" and "decker Notations", with their own icons;
+;  - puts the files of ${STAGING} there: `deckerw.exe`, which is every app and every command;
+;    `decker.exe`, the small one a terminal starts; the icons; `python\decker`; the notices;
+;  - gives `deckerw.exe` a name for each app (`decker-write.exe`...): the same file on the disk;
+;  - makes a Start menu entry for each app, with its icon, and two for decker Library:
+;    "decker Bibliography" and "decker Notations";
 ;  - adds the install folder to the person's PATH, so `decker` works in a terminal;
 ;  - makes `.dkw` files (documents) open in decker Write and `.dks` files (presentations)
-;    in decker Stage when double-clicked, with the app's icon, and adds decker Talk to the
-;    "Open with" list of `.dks`; a document may still be a folder, so the right-click menu of
-;    folders gets "Open folder with decker Write" and "... Stage" (not Talk: a folder of
-;    notes is not told from a presentation, and Talk is reached through "Open with");
-;  - adds decker Library to the "Open with" list of `.bib` files and of `.toml` files, and
-;    leaves the program that opens them on a double-click as it is;
+;    in decker Stage when double-clicked, with the app's icon; a document may still be a folder, so
+;    the right-click menu of folders gets "Open folder with decker Write" and "... Stage" (not Talk:
+;    a folder of notes is not told from a presentation, and Talk is reached through "Open with");
+;  - offers, under "Open with" only, decker Talk for `.dks`, decker Stage for `.dkl` (layouts), and
+;    decker Library for `.bib` and `.toml`: the program that opens these files on a double-click
+;    stays as it is;
 ;  - lists itself in "Apps & features" with an uninstaller.
 ; It never touches the person's config (%APPDATA%\decker) or their documents.
 ; It needs WebView2 (the web view the apps draw their windows with). Windows 11 and an
@@ -55,24 +57,54 @@ UninstPage instfiles
 ; The identifier Microsoft gives the WebView2 runtime; its `pv` value is the version.
 !define WEBVIEW2 "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
-; The name of each folder verb in the right-click menu: registry key, then its text, program.
-!macro FolderVerb key text program
-  WriteRegStr HKCU "Software\Classes\Directory\shell\${key}" "" "${text}"
-  WriteRegStr HKCU "Software\Classes\Directory\shell\${key}" "Icon" "$INSTDIR\${program}"
-  ; "%1" is the folder that was clicked: the app receives it as its first argument.
-  WriteRegStr HKCU "Software\Classes\Directory\shell\${key}\command" "" '"$INSTDIR\${program}" "%1"'
+; The program: every app and every command. `decker.exe` is only for terminals.
+!define PROGRAM "$INSTDIR\deckerw.exe"
+
+; Gives the program one more name, `decker-<word>.exe`, for an app. Windows tells apps apart by the
+; file of the program: the buttons of the taskbar, the list "Open with" (which shows a program once,
+; whatever it is started with). Two names of one file (a "hard link") are two programs for it and
+; take no room. Where the disk has no such links, a copy.
+!macro NameFor word
+  Delete "$INSTDIR\decker-${word}.exe"
+  System::Call 'Kernel32::CreateHardLinkW(w "$INSTDIR\decker-${word}.exe", w "${PROGRAM}", p 0) i.r0'
+  ${If} $0 == 0
+    CopyFiles /SILENT "${PROGRAM}" "$INSTDIR\decker-${word}.exe"
+  ${EndIf}
 !macroend
 
-; Makes a file ending `ext` open with `program`: the ending names a "ProgID" (a kind of file),
-; which carries its description, its icon and the command run on a double-click. "%1" is the
-; file; the apps receive it as their first argument. All under HKCU\Software\Classes, so no
-; administrator is needed. `OpenWithProgids` adds the program to the "Open with" list.
-!macro FileKind ext progid text program
-  WriteRegStr HKCU "Software\Classes\${ext}" "" "${progid}"
+; An entry in the right-click menu of folders: its registry key, its text, the word of the app.
+!macro FolderVerb key text word
+  WriteRegStr HKCU "Software\Classes\Directory\shell\${key}" "" "${text}"
+  WriteRegStr HKCU "Software\Classes\Directory\shell\${key}" "Icon" "$INSTDIR\${word}.ico"
+  ; "%1" is the folder that was clicked: the app receives it as its first argument.
+  WriteRegStr HKCU "Software\Classes\Directory\shell\${key}\command" "" '"$INSTDIR\decker-${word}.exe" "%1"'
+!macroend
+
+; Offers an app for the files ending in `ext`, under "Open with". The ending names a "ProgID" (a kind
+; of file as one app sees it), which has the description and the icon of the file, the command that
+; opens it ("%1" is the file) and the name of the app: without it Windows would show the one written
+; in the program, the same for all. All under HKCU\Software\Classes, so no administrator is needed.
+!macro OfferFor ext progid text picture word name
   WriteRegStr HKCU "Software\Classes\${ext}\OpenWithProgids" "${progid}" ""
   WriteRegStr HKCU "Software\Classes\${progid}" "" "${text}"
-  WriteRegStr HKCU "Software\Classes\${progid}\DefaultIcon" "" "$INSTDIR\${program},0"
-  WriteRegStr HKCU "Software\Classes\${progid}\shell\open\command" "" '"$INSTDIR\${program}" "%1"'
+  WriteRegStr HKCU "Software\Classes\${progid}\DefaultIcon" "" "$INSTDIR\${picture}"
+  WriteRegStr HKCU "Software\Classes\${progid}\Application" "ApplicationName" "${name}"
+  WriteRegStr HKCU "Software\Classes\${progid}\Application" "ApplicationIcon" "$INSTDIR\${picture}"
+  WriteRegStr HKCU "Software\Classes\${progid}\shell\open\command" "" '"$INSTDIR\decker-${word}.exe" "%1"'
+!macroend
+
+; As above, and the app is also the one of a double-click.
+!macro OpenWith ext progid text picture word name
+  !insertmacro OfferFor "${ext}" "${progid}" "${text}" "${picture}" "${word}" "${name}"
+  WriteRegStr HKCU "Software\Classes\${ext}" "" "${progid}"
+!macroend
+
+; Takes an offer back. Other programs write under the same ending: only what is decker's goes.
+!macro WithdrawFor ext progid
+  DeleteRegKey HKCU "Software\Classes\${progid}"
+  DeleteRegValue HKCU "Software\Classes\${ext}\OpenWithProgids" "${progid}"
+  DeleteRegKey /ifempty HKCU "Software\Classes\${ext}\OpenWithProgids"
+  DeleteRegKey /ifempty HKCU "Software\Classes\${ext}"
 !macroend
 
 ; Tells whether WebView2 is installed (for this person or the whole machine) and, if not,
@@ -88,42 +120,54 @@ Function CheckWebView2
   ${EndIf}
 FunctionEnd
 
+; Takes away the programs and the Python package of an earlier version. An app that runs holds the
+; program: it must be closed first.
+Function LeaveEarlier
+  ${DoWhile} ${FileExists} "${PROGRAM}"
+    ClearErrors
+    Delete "${PROGRAM}"
+    ${If} ${Errors}
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "decker is running. Close its windows, then click Retry." /SD IDCANCEL IDRETRY +2
+      Abort "decker is running."
+    ${EndIf}
+  ${Loop}
+  Delete "$INSTDIR\decker*.exe"
+  RMDir /r "$INSTDIR\python"
+FunctionEnd
+
 Section "decker"
   Call CheckWebView2
+  Call LeaveEarlier
   SetOutPath "$INSTDIR"
   ; Everything in the staging folder, with its sub-folders (`python\decker`).
   File /r "${STAGING}\*.*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  ; One Start menu entry per app.
-  CreateShortCut "$SMPROGRAMS\decker Write.lnk" "$INSTDIR\decker-write.exe"
-  CreateShortCut "$SMPROGRAMS\decker Stage.lnk" "$INSTDIR\decker-stage.exe"
-  CreateShortCut "$SMPROGRAMS\decker Talk.lnk" "$INSTDIR\decker-talk.exe"
+  !insertmacro NameFor "write"
+  !insertmacro NameFor "stage"
+  !insertmacro NameFor "talk"
+  !insertmacro NameFor "library"
 
-  ; decker Library has two: the word it is started with says which library to show.
+  ; decker Library has two entries: the word it is started with says which library to show.
+  CreateShortCut "$SMPROGRAMS\decker Write.lnk" "$INSTDIR\decker-write.exe" "" "$INSTDIR\write.ico"
+  CreateShortCut "$SMPROGRAMS\decker Stage.lnk" "$INSTDIR\decker-stage.exe" "" "$INSTDIR\stage.ico"
+  CreateShortCut "$SMPROGRAMS\decker Talk.lnk" "$INSTDIR\decker-talk.exe" "" "$INSTDIR\talk.ico"
   CreateShortCut "$SMPROGRAMS\decker Bibliography.lnk" "$INSTDIR\decker-library.exe" "bibliography" "$INSTDIR\bibliography.ico"
   CreateShortCut "$SMPROGRAMS\decker Notations.lnk" "$INSTDIR\decker-library.exe" "notations" "$INSTDIR\notations.ico"
 
   ; Double-click a document or a presentation file.
-  !insertmacro FileKind ".dkw" "decker.write.document" "decker document" "decker-write.exe"
-  !insertmacro FileKind ".dks" "decker.stage.presentation" "decker presentation" "decker-stage.exe"
-  ; Talk is offered under "Open with" for presentations, as a program with its own command.
-  WriteRegStr HKCU "Software\Classes\Applications\decker-talk.exe\shell\open\command" "" '"$INSTDIR\decker-talk.exe" "%1"'
-  WriteRegStr HKCU "Software\Classes\Applications\decker-talk.exe\SupportedTypes" ".dks" ""
-  WriteRegStr HKCU "Software\Classes\.dks\OpenWithList\decker-talk.exe" "" ""
-
-  ; decker Library too, for the files of a library. Only offered: the default value of `.bib` is
-  ; not written, so the program the person uses for these files keeps them.
-  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe" "FriendlyAppName" "decker Library"
-  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe\shell\open\command" "" '"$INSTDIR\decker-library.exe" "%1"'
-  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe\SupportedTypes" ".bib" ""
-  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe\SupportedTypes" ".toml" ""
-  WriteRegStr HKCU "Software\Classes\.bib\OpenWithList\decker-library.exe" "" ""
-  WriteRegStr HKCU "Software\Classes\.toml\OpenWithList\decker-library.exe" "" ""
+  !insertmacro OpenWith ".dkw" "decker.write.document" "decker document" "write.ico" "write" "decker Write"
+  !insertmacro OpenWith ".dks" "decker.stage.presentation" "decker presentation" "stage.ico" "stage" "decker Stage"
+  ; Only offered: the default value of the ending is not written, so the program the person uses for
+  ; these files keeps them.
+  !insertmacro OfferFor ".dks" "decker.talk.presentation" "decker presentation" "talk.ico" "talk" "decker Talk"
+  !insertmacro OfferFor ".dkl" "decker.stage.layouts" "decker layouts" "stage.ico" "stage" "decker Stage"
+  !insertmacro OfferFor ".bib" "decker.library.bibliography" "Bibliography" "bibliography.ico" "library" "decker Library"
+  !insertmacro OfferFor ".toml" "decker.library.notations" "Notations" "notations.ico" "library" "decker Library"
 
   ; Right-click a folder: open it with Write or Stage.
-  !insertmacro FolderVerb "decker.write" "Open folder with decker Write" "decker-write.exe"
-  !insertmacro FolderVerb "decker.stage" "Open folder with decker Stage" "decker-stage.exe"
+  !insertmacro FolderVerb "decker.write" "Open folder with decker Write" "write"
+  !insertmacro FolderVerb "decker.stage" "Open folder with decker Stage" "stage"
   ; Tell Explorer the associations changed, so icons show without signing out.
   System::Call 'Shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
@@ -141,7 +185,7 @@ Section "decker"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "decker"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "The decker authors"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\decker-write.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\write.ico"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
@@ -159,19 +203,15 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\decker Notations.lnk"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\decker.write"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\decker.stage"
+  ; The endings `.dkw` and `.dks` are decker's own.
   DeleteRegKey HKCU "Software\Classes\.dkw"
   DeleteRegKey HKCU "Software\Classes\.dks"
   DeleteRegKey HKCU "Software\Classes\decker.write.document"
   DeleteRegKey HKCU "Software\Classes\decker.stage.presentation"
-  DeleteRegKey HKCU "Software\Classes\Applications\decker-talk.exe"
-  DeleteRegKey HKCU "Software\Classes\Applications\decker-library.exe"
-  ; Other programs write under `.bib` and `.toml`: only what is decker's goes.
-  DeleteRegKey HKCU "Software\Classes\.bib\OpenWithList\decker-library.exe"
-  DeleteRegKey /ifempty HKCU "Software\Classes\.bib\OpenWithList"
-  DeleteRegKey /ifempty HKCU "Software\Classes\.bib"
-  DeleteRegKey HKCU "Software\Classes\.toml\OpenWithList\decker-library.exe"
-  DeleteRegKey /ifempty HKCU "Software\Classes\.toml\OpenWithList"
-  DeleteRegKey /ifempty HKCU "Software\Classes\.toml"
+  DeleteRegKey HKCU "Software\Classes\decker.talk.presentation"
+  !insertmacro WithdrawFor ".dkl" "decker.stage.layouts"
+  !insertmacro WithdrawFor ".bib" "decker.library.bibliography"
+  !insertmacro WithdrawFor ".toml" "decker.library.notations"
 
   ; Take the install folder out of the PATH again.
   System::Call 'Kernel32::SetEnvironmentVariable(t "DECKER_DIR", t "$INSTDIR")'

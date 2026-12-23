@@ -7,7 +7,7 @@ yet: ask the person who gave you decker for the file, or [build it](#building-it
 |---|---|---|
 | Windows 10 or 11 | `decker-<version>-setup.exe` | installed, used and removed by an automatic test at each change |
 | Linux: Debian, Ubuntu, Mint | `decker_<version>_amd64.deb` | the same |
-| macOS 10.15 or newer | `decker-<version>.dmg` | **written, never tried on a Mac** |
+| macOS 10.15 or newer | `decker-<version>.dmg` | made and started by an automatic test, **never used by a person** |
 
 ## Windows
 
@@ -18,7 +18,8 @@ decker is not signed yet, so Windows may say "Windows protected your PC". Click 
 
 The Start menu then has decker Write, decker Stage, decker Talk, decker Bibliography and decker Notations (the last
 two are the windows of decker Library). A double-click on a `.dkw` file opens Write, on a `.dks` file Stage. Your
-`.bib` files keep the program they have; decker Library is under "Open with".
+`.bib` files keep the program they have; decker Library is under "Open with". Close decker before you install a new
+version.
 
 To remove decker: Settings, Apps, decker, Uninstall. Your documents and your settings stay.
 
@@ -32,7 +33,8 @@ The apps are then in your menu. Remove them with `sudo apt remove decker`.
 
 ## macOS
 
-Open the `.dmg` and drag the four apps to Applications. The first time, right-click each app and
+Open the `.dmg` and drag the four apps to Applications. The others need decker Write there, which holds the parts
+they share. The first time, right-click each app and
 choose **Open**: macOS refuses apps that are not signed when you double-click them.
 
 A double-click on a `.dkw` or `.dks` file does not open it yet on a Mac. Use **File, Open…** in the app.
@@ -45,7 +47,7 @@ In a terminal opened after the installation:
 decker doctor
 ```
 
-Each line starts with `[ok]` or `[missing]` and says what the thing is for: the programs, the
+Each line starts with `[ok]` or `[missing]` and says what the thing is for: the program, the
 dictionaries, the fonts, Python. Python (3.10 or newer) is needed only for
 [macros](macros.md).
 

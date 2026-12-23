@@ -8,11 +8,10 @@
 //
 //   npm run smoke          (in kit/apps/stage)
 //
-// DECKER_STAGE names the program (default: kit/target/debug/decker-stage);
+// DECKER_PROGRAM names the program (default: kit/target/debug/decker);
 // DECKER_SHOTS a folder for pictures of the window.
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -22,7 +21,6 @@ import { INVOKE, KEYS, onAScreen, startApp, until } from "../../ui/smoke/driver.
 import { assistantSees, copiesDiagnostics, menu } from "../../ui/smoke/steps.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const program = process.env.DECKER_STAGE ?? join(here, "../../../target/debug/decker-stage");
 const sample = join(here, "../../../crates/decker-typeset/tests/samples/talk");
 const shots = process.env.DECKER_SHOTS;
 
@@ -85,7 +83,7 @@ if (!onAScreen()) {
   const folder = await mkdtemp(join(tmpdir(), "decker-stage-app-"));
   await cp(sample, folder, { recursive: true });
   const file = join(folder, "presentation.toml");
-  const app = await startApp(program, [folder]);
+  const app = await startApp("stage", [folder]);
   try {
     await app.watch();
     // The app was started for the presentation: the sorter lists its slides, the
@@ -127,26 +125,22 @@ if (!onAScreen()) {
     console.log("ok: a build plays");
     await reuses(app);
     console.log("ok: a slide and the layouts of another presentation are taken");
-    await assistantSees(app, program, folder);
+    await assistantSees(app, folder);
     await copiesDiagnostics(app, () => menu(app, "Help", "copyDiagnostics"));
     console.log("ok: the diagnostics are copied");
 
-    // F5 presents with decker Talk, a program of its own beside Stage, joined to it by pipes.
-    const beside = join(dirname(program), `decker-talk${process.platform === "win32" ? ".exe" : ""}`);
-    if (existsSync(beside)) {
-      const before = desktop.windowCount();
-      await app.press(KEYS.f5);
-      const shown = async () =>
-        process.platform === "win32" ? desktop.titlesOf("decker-talk").length > 0 : desktop.windowCount() > before;
-      await until(shown, "the window of decker Talk").catch(async (error) => {
-        const refused = await app.run("return document.querySelector('.status .refused')?.innerText ?? null");
-        throw new Error(`${error.message} (refused: ${refused})`);
-      });
-      // Joined: Talk shows the slide of Stage's session a moment later.
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      if (shots) app.screen(join(shots, "stage-presents.png"));
-      console.log("ok: decker Stage presents with decker Talk");
-    }
+    // F5 presents with decker Talk, a process of its own joined to Stage by pipes.
+    const windows = () => (process.platform === "win32" ? desktop.titles().length : desktop.windowCount());
+    const before = windows();
+    await app.press(KEYS.f5);
+    await until(async () => windows() > before, "the window of decker Talk").catch(async (error) => {
+      const refused = await app.run("return document.querySelector('.status .refused')?.innerText ?? null");
+      throw new Error(`${error.message} (refused: ${refused})`);
+    });
+    // Joined: Talk shows the slide of Stage's session a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    if (shots) app.screen(join(shots, "stage-presents.png"));
+    console.log("ok: decker Stage presents with decker Talk");
 
     assert.deepEqual(await app.errors(), [], "no error in the page");
     console.log("ok: decker Stage starts, shows, edits and saves in its own window");

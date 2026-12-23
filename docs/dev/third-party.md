@@ -34,6 +34,9 @@ release). On 22 December all four pass:
 The crate `interprocess` 2.4 (0BSD or Apache-2.0; with `recvmsg` and `widestring` on Windows)
 is the local connection of `decker mcp` with the apps; it brings no network code.
 
+On Windows, `win32job` 2 (MIT or Apache-2.0) ends a command when the small `decker.exe` that started it is ended: a
+wrapper of the system's functions that needs no `unsafe` in decker.
+
 `decker-typeset` names three crates that Typst already brought: `typst-eval` and `typst-layout`
 (Apache-2.0), to run the layout from the numbers of the run before, and `rayon` (MIT or Apache-2.0),
 to typeset one paragraph while the whole document takes the other threads.
@@ -62,7 +65,7 @@ licence beside it (`OFL.txt`, in the notices file):
 | Fira Sans 4.203: regular, italic, semibold, semibold italic, bold, bold italic | SIL Open Font License 1.1 | `github.com/google/fonts`, `ofl/firasans` (22 December 2026) |
 | Fira Math 0.3.4 | SIL Open Font License 1.1 | the release `v0.3.4` of `github.com/firamath/firamath` |
 
-They are 3.1 MB in each program that typesets, about 0.8 MB of the installer for each. The regular
+They are 3.1 MB in the program, about 0.8 MB of the installer. The regular
 and the italic are for the words, the semibold for titles (the bold is very black in that size),
 the bold for what is stressed among the words. Fira Mono was looked at and left out: DejaVu Sans
 Mono has letters of nearly the same height as Fira Sans, and code reads well beside it. Of
@@ -72,7 +75,7 @@ the nu, which in Fira Math cannot be told from a v (`template/slides.typ`, `math
 
 ## JavaScript in the windows
 
-The pages of the three apps are compiled by Vite; what they carry from npm, all under MIT
+The pages of the apps are compiled by Vite; what they carry from npm, all under MIT
 (the Tauri ones MIT OR Apache-2.0): CodeMirror 6 (`codemirror`, `@codemirror/*`,
 `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) for the
 source editor, Tauri's `@tauri-apps/api`, `plugin-dialog` and `plugin-clipboard-manager`,
@@ -99,7 +102,7 @@ Nothing of these is in the programs, so the notices of the installer do not name
 `kit/installer/third-party-notices.mjs` (plain Node, run by `build.mjs` after the programs
 are built, or alone: `node kit/installer/third-party-notices.mjs [file]`) writes
 `THIRD-PARTY-NOTICES.txt`, installed beside `LICENSE-MIT` and `LICENSE-APACHE` on the three
-systems. It lists, for the platform being built: the crates linked into the four programs
+systems. It lists, for the platform being built: the crates linked into the program
 (`cargo metadata --filter-platform`, normal dependencies only) with their licence
 expressions and the licence, notice and copyright files of their packages (and libgit2's
 and zlib's); the Typst packages; the dictionaries; the npm packages above. A text carried by

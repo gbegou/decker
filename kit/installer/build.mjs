@@ -2,8 +2,8 @@
 //
 //   npm run installer        (in kit/apps; it first builds the pages of the apps)
 //
-// One installer holds decker Write, decker Stage, decker Talk and the `decker` command
-// line. The steps: 1. build the four programs in release mode (common.mjs); 2. lay the
+// One program is the four apps and the `decker` command line. The steps: 1. build it in release
+// mode (common.mjs); 2. lay the
 // files out as the platform wants them and make the package (linux.mjs, windows.mjs,
 // macos.mjs); 3. print where the package is. See docs/dev/installer.md.
 
