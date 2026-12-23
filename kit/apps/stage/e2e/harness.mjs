@@ -29,15 +29,20 @@ export async function start() {
   const servePort = await freePort();
   // The person's settings and macros are kept in a folder made for the run.
   const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
-  const serve = spawn(decker, ["serve", "--assistants", "--port", String(servePort)], {
-    stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
-  });
-  // `decker serve` prints one line once it listens.
-  await new Promise((resolve, reject) => {
-    serve.stdout.once("data", resolve);
-    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
-  });
+  let serve;
+  /** Starts the program that holds the documents. */
+  const startServe = async () => {
+    serve = spawn(decker, ["serve", "--assistants", "--port", String(servePort)], {
+      stdio: ["ignore", "pipe", "inherit"],
+      env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+    });
+    // `decker serve` prints one line once it listens.
+    await new Promise((resolve, reject) => {
+      serve.stdout.once("data", resolve);
+      serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
+    });
+  };
+  await startServe();
 
   const site = await servePage(app);
   const address = site.address;
@@ -75,6 +80,23 @@ export async function start() {
         throw error;
       });
       await page.goto(`${address}?serve=${servePort}&addresses=keep`);
+      return page;
+    },
+    /** The program dies in the middle of the work, as in a power cut, and is started again. */
+    async crash() {
+      const gone = new Promise((resolve) => serve.once("exit", resolve));
+      serve.kill("SIGKILL");
+      await gone;
+      await startServe();
+    },
+    /** Opens in a new page what is on the disk already: a folder, or a file of decker. */
+    async openAt(path) {
+      const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+      page.on("pageerror", (error) => {
+        throw error;
+      });
+      await page.goto(`${address}?serve=${servePort}&addresses=keep&open=${encodeURIComponent(path)}`);
+      await page.waitForSelector(".sheet img");
       return page;
     },
     async stop() {

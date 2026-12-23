@@ -87,8 +87,19 @@ export class OpenDocument {
   diagnostics = $state.raw<Diagnostic[]>([]);
   /** How long the document is. */
   counts = $state.raw<Counts>({ words: 0, characters: 0 });
+  /** Whether the session holds changes that it has not written in the folder of the document. */
+  private changed = $state(false);
+  /** Whether a save is on its way, or failed: the session wrote the folder, the file does not hold the work yet. */
+  private unwritten = $state(false);
+
   /** Whether it has changes that are not saved. */
-  modified = $state(false);
+  get modified(): boolean {
+    return this.changed || this.unwritten;
+  }
+  set modified(modified: boolean) {
+    this.changed = modified;
+  }
+
   /** The names of what undo and redo would do, `null` when there is nothing. */
   undoName = $state<string | null>(null);
   redoName = $state<string | null>(null);
@@ -287,7 +298,9 @@ export class OpenDocument {
 
   save(): void {
     this.flush();
-    this.ask({ type: "Save", value: { session: this.session } });
+    // Said to be saved only once the file is: it can be full, held by another program, or changed by someone.
+    this.unwritten = this.modified || this.fileChanged;
+    this.ask({ type: "Save", value: { session: this.session } }, () => (this.unwritten = false));
   }
 
   /**
@@ -299,6 +312,7 @@ export class OpenDocument {
     const reply = await this.backend.call({ type: "SaveOver", value: { session: this.session } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     this.fileChanged = false;
+    this.unwritten = false;
   }
 
   /**
@@ -763,11 +777,12 @@ export class OpenDocument {
    * Makes a call whose result comes as pushes. Why it was refused, or could not be made at all,
    * is kept for the window: the status bar says it (the log has it already, see diagnosis/calls.ts).
    */
-  private ask(call: Call): void {
+  private ask(call: Call, done?: () => void): void {
     this.refused = null;
     this.backend.call(call).then(
       (reply) => {
         if (reply.type === "Failed") this.refused = reply.value;
+        else done?.();
       },
       (error: unknown) => (this.refused = say("call.failed", { reason: messageOf(error) })),
     );
@@ -810,6 +825,7 @@ export class OpenDocument {
         break;
       case "FileChanged":
         this.fileChanged = true;
+        this.unwritten = true;
         break;
       case "Done":
         // The pages and the caret that follow say all there is to say.

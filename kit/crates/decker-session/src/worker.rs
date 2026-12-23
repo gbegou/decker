@@ -365,6 +365,10 @@ impl Worker {
                 // Every `Session` is gone: nobody can ask anything any more.
                 Err(RecvTimeoutError::Disconnected) => break,
             }
+            // Not only when nothing is asked: someone who types without a pause has work to lose.
+            if self.kept.elapsed() >= RECOVERY_EVERY {
+                self.guarded(Worker::keep_copy);
+            }
         }
         // Work that was not saved is kept for the next opening.
         let _ = self.open.keep_recovery();
@@ -525,16 +529,17 @@ impl Worker {
         }
     }
 
-    /// What is done when nothing is asked: a recovery copy now and then, and a look at
-    /// the files.
-    fn look_after(&mut self) {
-        if self.kept.elapsed() >= RECOVERY_EVERY {
-            self.kept = Instant::now();
-            log::trace!("recovery copy looked after");
-            if let Err(error) = self.open.keep_recovery() {
-                self.emit(Event::Refused(format!("The recovery copy cannot be written: {error}")));
-            }
+    /// Writes the recovery copy, when there is something new to keep.
+    fn keep_copy(&mut self) {
+        self.kept = Instant::now();
+        log::trace!("recovery copy looked after");
+        if let Err(error) = self.open.keep_recovery() {
+            self.emit(Event::Refused(format!("The recovery copy cannot be written: {error}")));
         }
+    }
+
+    /// What is done when nothing is asked: a look at the files.
+    fn look_after(&mut self) {
         let outside = self.open.look_outside();
         if outside != Outside::Nothing {
             // A conflict changes nothing; anything else is shown.

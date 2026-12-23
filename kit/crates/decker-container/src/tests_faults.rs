@@ -228,6 +228,30 @@ fn names_that_lead_elsewhere_or_go_too_deep_are_refused() {
 }
 
 #[test]
+fn whatever_can_be_saved_can_be_opened_again() {
+    // A table of zeros packs a thousand times: as much as a trap.
+    let zeros = BTreeMap::from([("data.csv".to_string(), vec![b'0'; 9_000_000])]);
+    let from = folder(&zeros);
+    let file = from.path().with_extension("dkw");
+    pack(from.path(), &file, Kind::Document).expect("packed");
+    let found = unpacked(&file);
+    std::fs::remove_file(&file).expect("removed");
+    assert!(found.expect("unpacked") == zeros, "the table comes back");
+
+    // Folders deeper than what is opened are refused when saving, with the file untouched.
+    let place = tempfile::tempdir().expect("a place");
+    let file = place.path().join("deep.dkw");
+    for (count, fits) in [(63, true), (64, false)] {
+        let from = place.path().join(format!("from-{count}"));
+        let deepest = (0..count).fold(from.clone(), |inside, _| inside.join("d"));
+        std::fs::create_dir_all(&deepest).expect("deep folders");
+        std::fs::write(deepest.join("end.md"), "x").expect("written");
+        assert_eq!(pack(&from, &file, Kind::Document).is_ok(), fits, "{count} folders");
+        unpack(&file, &place.path().join(format!("out-{count}"))).expect("the last file saved opens");
+    }
+}
+
+#[test]
 fn a_text_on_its_way_to_the_disk_stays_out_of_the_file() {
     let from = folder(&small("Words.\n"));
     std::fs::write(from.path().join(".document.md.saving"), "half a te").expect("written");

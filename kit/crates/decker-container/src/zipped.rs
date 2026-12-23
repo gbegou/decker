@@ -45,8 +45,9 @@ const RENAME_TRIES: u32 = 8;
 const MOST_TIMES: u64 = 200;
 
 /// What an unpacked folder may always hold, whatever the size of the file: a small file of
-/// very regular data (a long table of zeros) is no trap.
-const ALWAYS_ALLOWED: u64 = 256 * 1024 * 1024;
+/// very regular data (a long table of zeros) is no trap. (Less in the tests, which cannot
+/// each write so much.)
+const ALWAYS_ALLOWED: u64 = if cfg!(test) { 8 } else { 256 } * 1024 * 1024;
 
 /// How deep the folders of a document may be inside one another. A name with thousands of
 /// folders is made to break the program that reads it, never by a person.
@@ -60,6 +61,21 @@ pub(crate) struct Entry {
     pub path: PathBuf,
     /// Whether it is a folder.
     pub is_dir: bool,
+}
+
+impl Entry {
+    /// How many bytes it unpacks into.
+    fn size(&self) -> u64 {
+        if self.is_dir {
+            return 0;
+        }
+        std::fs::metadata(&self.path).map(|found| found.len()).unwrap_or(0)
+    }
+}
+
+/// How many bytes a file of a size may unpack into (see [`MOST_TIMES`]).
+fn most_unpacked(size: u64) -> u64 {
+    ALWAYS_ALLOWED.max(size.saturating_mul(MOST_TIMES))
 }
 
 /// Whether a name (a path from the folder, with `/`) stays out of the archive.
@@ -163,11 +179,22 @@ fn write_and_replace<W: Write + Seek>(
     wrap: impl FnOnce(File) -> W,
 ) -> Result<(), ContainerError> {
     let entries = listing(folder)?;
+    if let Some(deep) = entries.iter().find(|entry| entry.name.split('/').count() > DEEPEST) {
+        let why = std::io::Error::new(std::io::ErrorKind::InvalidInput, "its folders are too deep");
+        return Err(ContainerError::io(&deep.path, why));
+    }
     let file = File::create(temporary).map_err(|source| ContainerError::io(temporary, source))?;
-    write_archive(&entries, kind, wrap(file)).map_err(|error| match error {
+    let of_target = |error| match error {
         ContainerError::Io { source, .. } => ContainerError::io(target, source),
         other => other,
-    })?;
+    };
+    write_archive(&entries, kind, true, wrap(file)).map_err(of_target)?;
+    // What is written must open again: data so regular that it packs like a trap is stored as it is.
+    let packed = std::fs::metadata(temporary).map_err(|source| ContainerError::io(temporary, source))?.len();
+    if entries.iter().map(Entry::size).sum::<u64>() > most_unpacked(packed) {
+        let file = File::create(temporary).map_err(|source| ContainerError::io(temporary, source))?;
+        write_archive(&entries, kind, false, file).map_err(of_target)?;
+    }
     // The bytes are on the disk, not only in the memory of the system, before the old file
     // goes: otherwise a power cut could leave the new name on empty content.
     File::options()
@@ -195,8 +222,8 @@ fn replace(temporary: &Path, target: &Path) -> Result<(), ContainerError> {
     }
 }
 
-/// Writes the archive: the first entry, then every entry of the folder.
-fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, out: W) -> Result<(), ContainerError> {
+/// Writes the archive: the first entry, then every entry of the folder, compressed or as it is.
+fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, compress: bool, out: W) -> Result<(), ContainerError> {
     let io = |source: std::io::Error| ContainerError::Io { path: String::new(), source };
     let failed = |source: zip::result::ZipError| match source {
         zip::result::ZipError::Io(error) => io(error),
@@ -213,7 +240,8 @@ fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, out: W) -> Resu
         }
         let mut source = File::open(&entry.path).map_err(|source| ContainerError::io(&entry.path, source))?;
         let size = source.metadata().map_err(|source| ContainerError::io(&entry.path, source))?.len();
-        let options = plain.compression_method(method(&entry.name)).large_file(size >= u64::from(u32::MAX));
+        let method = if compress { method(&entry.name) } else { CompressionMethod::Stored };
+        let options = plain.compression_method(method).large_file(size >= u64::from(u32::MAX));
         zip.start_file(entry.name.as_str(), options).map_err(failed)?;
         std::io::copy(&mut source, &mut zip).map_err(io)?;
     }
@@ -264,7 +292,7 @@ pub fn peek(file: &Path) -> Result<Kind, ContainerError> {
 /// into far more than any document holds.
 pub fn unpack(file: &Path, folder: &Path) -> Result<Kind, ContainerError> {
     let size = std::fs::metadata(file).map_err(|source| ContainerError::io(file, source))?.len();
-    unpack_at_most(file, folder, ALWAYS_ALLOWED.max(size.saturating_mul(MOST_TIMES)))
+    unpack_at_most(file, folder, most_unpacked(size))
 }
 
 /// [`unpack`], refusing to write more than `most` bytes in all.

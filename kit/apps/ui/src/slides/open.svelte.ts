@@ -81,8 +81,19 @@ export class OpenPresentation implements SlideSource {
   modelRevision = $state(-1);
   /** What there is to say about the presentation, the most serious first. */
   diagnostics = $state.raw<Diagnostic[]>([]);
+  /** Whether the session holds changes that it has not written in the folder of the presentation. */
+  private changed = $state(false);
+  /** Whether a save is on its way, or failed: the session wrote the folder, the file does not hold the work yet. */
+  private unwritten = $state(false);
+
   /** Whether it has changes that are not saved. */
-  modified = $state(false);
+  get modified(): boolean {
+    return this.changed || this.unwritten;
+  }
+  set modified(modified: boolean) {
+    this.changed = modified;
+  }
+
   /** The names of what undo and redo would do, `null` when there is nothing. */
   undoName = $state<string | null>(null);
   redoName = $state<string | null>(null);
@@ -405,7 +416,9 @@ export class OpenPresentation implements SlideSource {
 
   save(): void {
     this.flush();
-    this.ask({ type: "Save", value: { session: this.session } });
+    // Said to be saved only once the file is: it can be full, held by another program, or changed by someone.
+    this.unwritten = this.modified || this.fileChanged;
+    this.ask({ type: "Save", value: { session: this.session } }, undefined, () => (this.unwritten = false));
   }
 
   /**
@@ -417,6 +430,7 @@ export class OpenPresentation implements SlideSource {
     const reply = await this.backend.call({ type: "SaveOver", value: { session: this.session } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     this.fileChanged = false;
+    this.unwritten = false;
   }
 
   /**
@@ -593,7 +607,7 @@ export class OpenPresentation implements SlideSource {
    * Makes a call whose result comes as pushes. Why it was refused, or could not be made at all,
    * is kept for the window: the status bar says it (the log has it already, see diagnosis/calls.ts).
    */
-  private ask(call: Call, failed?: () => void): void {
+  private ask(call: Call, failed?: () => void, done?: () => void): void {
     this.refused = null;
     const refuse = (reason: string) => {
       this.refused = reason;
@@ -602,6 +616,7 @@ export class OpenPresentation implements SlideSource {
     this.backend.call(call).then(
       (reply) => {
         if (reply.type === "Failed") refuse(reply.value);
+        else done?.();
       },
       (error: unknown) => refuse(say("call.failed", { reason: messageOf(error) })),
     );
@@ -673,6 +688,7 @@ export class OpenPresentation implements SlideSource {
         break;
       case "FileChanged":
         this.fileChanged = true;
+        this.unwritten = true;
         break;
       default:
         // The events of documents (`Delta`, `Shown`, `Done`) are not sent for slides.
