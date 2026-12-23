@@ -56,7 +56,7 @@ impl Program {
         std::fs::create_dir_all(&folder).expect("made");
         std::fs::write(folder.join("document.md"), "# Title\n\nAs shown [@poe].\n").expect("written");
         match self.host.call(Call::Open { path: folder.display().to_string(), author: "A".into() }) {
-            Reply::Opened { session, .. } => (session, folder.canonicalize().expect("there")),
+            Reply::Opened { session, .. } => (session, decker_session::full_path(&folder)),
             other => panic!("{other:?}"),
         }
     }

@@ -18,6 +18,8 @@ thiserror = "2"
 toml = { version = "0.9", features = ["preserve_order"] }
 serde_json = "1"
 decker-text.workspace = true
+# How the full path of a file is written, the same for a file and for the folder of a document.
+decker-container.workspace = true
 # The text of a PDF attached to an entry.
 decker-papers.workspace = true
 decker-science.workspace = true

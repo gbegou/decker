@@ -11,6 +11,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { latePages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 /** The text of a file inside a `.dks` presentation file (a zip), read with the system `unzip`. */
@@ -443,14 +444,27 @@ test("the start screen makes a new presentation and opens it", async () => {
 });
 
 test("a presentation kept as a file is saved as a folder and back", async () => {
-  const { page } = await rig.open();
+  const { page } = await rig.open(1, latePages);
   const place = await mkdtemp(join(tmpdir(), "decker-stage-convert-"));
   const folder = join(place, "Café folder");
+  // From now on, each frame: the canvas never goes without its slide.
+  const slides = await status(page, "slides");
+  await page.evaluate((slides) => {
+    window.missing = [];
+    const look = () => {
+      const now = document.querySelector("[data-status=slides]")?.textContent.trim();
+      if (now !== slides || !document.querySelector(".sheet img")) window.missing.push(now);
+      requestAnimationFrame(look);
+    };
+    look();
+  }, slides);
   page.once("dialog", (dialog) => dialog.accept(folder));
   await menu(page, "File", "saveAsFolder");
   await until(() => stat(join(folder, "presentation.toml")).then(() => true, () => false), "the folder to be written");
   // The window opens the copy: its menus are made anew, and are used only then.
   await until(async () => (await page.title()).includes("Café folder"), "the copy to be open");
+  await page.waitForTimeout(900);
+  assert.deepEqual(await page.evaluate(() => window.missing), [], "the slides stay on the screen");
   const typed = join(place, "Café");
   page.once("dialog", (dialog) => dialog.accept(typed));
   await menu(page, "File", "saveAs");

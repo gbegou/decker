@@ -168,8 +168,15 @@ impl Reader<'_> {
     /// The bracket that closes the one opened at `open`, counting the brackets opened and
     /// closed in between and stepping over what may hold brackets that do not count: a
     /// character after a backslash, code, a formula, a name in braces.
+    ///
+    /// Going through the text once tells where every bracket met on the way closes: it is kept,
+    /// or a text of nothing but opening brackets would be gone through once for each.
     pub(super) fn matching(&self, open: usize, end: usize, opener: char, closer: char) -> Option<usize> {
-        let mut depth = 0;
+        if let Some(known) = self.closers.borrow().get(&(open, end)) {
+            return *known;
+        }
+        let mut closers = self.closers.borrow_mut();
+        let mut opened = Vec::new();
         let mut at = open;
         while at < end {
             match self.chars[at] {
@@ -180,10 +187,12 @@ impl Reader<'_> {
                 '@' if self.starts_with(at, end, "@{") && !self.before(at).is_some_and(char::is_alphanumeric) => {
                     at = self.after_braced_name(at, end) - 1;
                 }
-                c if c == opener => depth += 1,
+                c if c == opener => opened.push(at),
                 c if c == closer => {
-                    depth -= 1;
-                    if depth == 0 {
+                    if let Some(start) = opened.pop() {
+                        closers.insert((start, end), Some(at));
+                    }
+                    if opened.is_empty() {
                         return Some(at);
                     }
                 }
@@ -191,6 +200,7 @@ impl Reader<'_> {
             }
             at += 1;
         }
+        closers.extend(opened.into_iter().map(|start| ((start, end), None)));
         None
     }
 
@@ -218,16 +228,29 @@ impl Reader<'_> {
     /// The brace that closes the attributes opened at `open`: the first one outside
     /// quotes.
     fn closing_brace(&self, open: usize, end: usize) -> Option<usize> {
+        if self.none_ahead('}', open, end) {
+            return None;
+        }
         let mut in_quotes = false;
+        // Whether a brace was met that does not count here.
+        let mut any = false;
         let mut at = open + 1;
         while at < end {
             match self.chars[at] {
-                '\\' if in_quotes => at += 1,
+                '\\' if in_quotes => {
+                    at += 1;
+                    any |= self.chars.get(at) == Some(&'}');
+                }
                 '"' => in_quotes = !in_quotes,
                 '}' if !in_quotes => return Some(at),
+                '}' => any = true,
                 _ => {}
             }
             at += 1;
+        }
+        // One between quotes may close attributes opened further on.
+        if !any {
+            self.note_none_ahead('}', open, end);
         }
         None
     }

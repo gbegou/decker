@@ -133,7 +133,7 @@ impl Settings {
 /// How a folder is written in the list of folders agreed to: its real path when it can be
 /// found (so that a link or `..` does not make it two), as it is otherwise.
 fn key_of(folder: &Path) -> String {
-    folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf()).to_string_lossy().into_owned()
+    crate::full_path(folder).to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

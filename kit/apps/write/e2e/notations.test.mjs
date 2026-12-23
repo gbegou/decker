@@ -100,6 +100,42 @@ test("the macros of a LaTeX preamble are reviewed and the chosen ones are added"
   await page.close();
 });
 
+test("a language is added to the notations, made the default, and not removed while a text needs it", async () => {
+  const notations = "# mine\nversion = 1\nlanguages = [\"en\"]\n\n[acronyms.dns]\nshort = 'DNS'\nlong = 'direct numerical simulation'\n";
+  const { page, folder } = await rig.open(TEXT, { "notations.toml": notations });
+  const languages = async () => (await read(folder, "notations.toml")).match(/^languages = .*$/m)?.[0];
+  const panel = page.getByRole("region", { name: "Notations" });
+  await menu(page, "View", "toggleNotations");
+  await panel.getByRole("button", { name: "Languages" }).click();
+  const list = panel.getByRole("group", { name: "Languages" });
+  const code = list.getByLabel("Language code");
+  const add = list.getByRole("button", { name: "Add language" });
+  const remove = (language) => list.getByRole("button", { name: `Remove ${language}` });
+  assert.equal(await remove("en").isEnabled(), false, "the only language stays");
+
+  // What is no language code, or is there already, cannot be added.
+  for (const wrong of ["", "french words", "en"]) {
+    await code.fill(wrong);
+    assert.equal(await add.isEnabled(), false, wrong);
+  }
+  await code.fill("fr");
+  await add.click();
+  await until(async () => (await languages()) === 'languages = ["en", "fr"]', "the language in the file");
+  await until(async () => (await code.inputValue()) === "", "the field to be empty for another");
+
+  // The short form is in English alone: the panel says why English cannot go.
+  await remove("en").click();
+  await panel.getByRole("alert").filter({ hasText: /dns.*the short form is missing/ }).waitFor();
+  assert.equal(await languages(), 'languages = ["en", "fr"]');
+
+  await list.getByRole("button", { name: "Make fr default" }).click();
+  await until(async () => (await languages()) === 'languages = ["fr", "en"]', "the other order");
+  await remove("fr").click();
+  await until(async () => (await languages()) === 'languages = ["en"]', "the language to go");
+  assert.match(await read(folder, "notations.toml"), /^# mine\n[^]*direct numerical simulation/);
+  await page.close();
+});
+
 test("a symbol written for each language typesets differently in a French document", async () => {
   const notations = "languages = ['en', 'fr']\n\n[notations.speed]\nsymbol = { en = 'u', fr = 'alpha + beta + gamma' }\n";
   const text = "+++\nlanguage = \"fr\"\n+++\n\n# Method\n\nLe terme $speed$ ici.\n";

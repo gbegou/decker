@@ -442,7 +442,7 @@ fn put(open: &OpenDocument, given: Notation) -> NotationChange {
         long: words(&given.long, base.long),
         ..base
     };
-    NotationChange::Put { old: old.map(|old| old.name), entry: Box::new(entry) }
+    NotationChange::Put { old: old.map(|old| old.name), entry: Box::new(entry), was: None }
 }
 
 /// Adds works to the bibliography of a presentation: the file beside it, then its name in the

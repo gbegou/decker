@@ -17,7 +17,7 @@
   import type { Line } from "../document/place";
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
-  import { PIXELS_PER_POINT } from "../document/pages";
+  import { PIXELS_PER_POINT, zoomThatFits } from "../document/pages";
   import { drawn } from "../document/sheet";
   import { caretOf, underlines, visiblePages } from "../document/spelling";
   import { isPicture } from "../slides/pictures";
@@ -29,6 +29,8 @@
     document: OpenDocument;
     /** 1 shows the pages at the size they print. */
     zoom: number;
+    /** Told by this component: the zoom at which the whole width of a page shows, 1 at most. */
+    fits?: number;
     /** Whether the pages are only looked at: clicks and keys change nothing. */
     readonly?: boolean;
     /**
@@ -37,7 +39,7 @@
      */
     oncontext?: (x: number, y: number) => void;
   }
-  let { document, zoom, readonly = false, oncontext }: Props = $props();
+  let { document, zoom, fits = $bindable(1), readonly = false, oncontext }: Props = $props();
 
   const mac = onMac();
 
@@ -46,6 +48,13 @@
   const boxes = $derived(document.shown?.boxes ?? []);
   /** The box around the block selected as a whole, if one is: its first, when it goes over several pages. */
   const selectedBox = $derived(document.shown?.selection.type === "Block" ? (boxes[0] ?? null) : null);
+
+  /** The width of the area, with its scroll bar: without it, a bar that comes and goes would change the zoom. */
+  let areaWidth = $state(0);
+  const widest = $derived(document.pages.reduce((most, page) => Math.max(most, page?.width ?? 0), 0));
+  $effect(() => {
+    fits = zoomThatFits(areaWidth, widest);
+  });
 
   /** The scrolling area, and the hidden field that receives what is typed. */
   let area: HTMLDivElement | undefined = $state();
@@ -328,7 +337,7 @@
 <svelte:window onkeydown={strayKey} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="area" bind:this={area} onmouseup={() => (dragging = false)} onscroll={() => (measure(), placeList())}>
+<div class="area" bind:this={area} bind:offsetWidth={areaWidth} onmouseup={() => (dragging = false)} onscroll={() => (measure(), placeList())}>
   <!-- The pages are centred when the area is wider than they are; when it is narrower
        this inner box is as wide as the widest page, and the area scrolls sideways. -->
   <div class="sheets">
@@ -438,7 +447,7 @@
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    padding: 24px;
+    padding: 24px 12px;
     box-sizing: border-box;
     width: max-content;
     min-width: 100%;

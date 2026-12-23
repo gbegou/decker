@@ -115,3 +115,23 @@ export async function firstSheet(where) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
+
+/**
+ * Has what the session draws (the "deltas") reach the page half a second late, as on a slow
+ * machine: what the window shows until then is seen. Called before the page loads.
+ */
+export async function latePages(page) {
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(WebSocket.prototype, "onmessage");
+    Object.defineProperty(WebSocket.prototype, "onmessage", {
+      ...own,
+      set(hear) {
+        own.set.call(this, (message) => {
+          const drawn = /"type":"(Slide)?Delta"/.test(message.data);
+          if (drawn) setTimeout(() => hear.call(this, message), 500);
+          else hear.call(this, message);
+        });
+      },
+    });
+  });
+}

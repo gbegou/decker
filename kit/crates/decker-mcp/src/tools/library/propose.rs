@@ -288,8 +288,10 @@ fn propose_notation(desk: &Desk, caller: &Caller, asked: Notation) -> Answer {
     if let Some(symbol) = asked.symbol {
         entry.symbol = vec![Spelled { language: language.clone(), typst: symbol, latex: String::new() }];
     }
-    let put = NotationChange::Put { old: asked.old, entry: Box::new(entry) };
-    let NotationChange::Put { old, entry } = completed_notations(put)? else { return Err(refuse("Not a notation.")) };
+    let put = NotationChange::Put { old: asked.old, entry: Box::new(entry), was: None };
+    let NotationChange::Put { old, entry, .. } = completed_notations(put)? else {
+        return Err(refuse("Not a notation."));
+    };
     let what = ProposalKind::Notation { old, entry };
     Proposals::of(&settings(desk), library.path()).add(&caller.name, &asked.why, what)?;
     Ok(Outcome::text(format!("Proposed: {}. It waits in the person's notation library window.", asked.name)))

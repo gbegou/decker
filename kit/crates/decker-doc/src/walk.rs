@@ -180,9 +180,14 @@ impl Document {
         self.steps().first().map(|step| self.enter(step, true))
     }
 
-    /// The last stop of the document.
+    /// The last stop of the document. In a table it is the end of the last cell: its caption
+    /// comes after the cells in the walk, but stands above them on the page.
     pub fn last_stop(&self) -> Option<Stop> {
-        self.steps().last().map(|step| self.enter(step, false))
+        let steps = self.steps();
+        let last = steps.last()?;
+        let Step::Text(table, Part::Caption) = last else { return Some(self.enter(last, false)) };
+        let in_cell = |step: &&Step| matches!(step, Step::Text(block, Part::Cell { .. }) if block == table);
+        Some(self.enter(steps.iter().rev().find(in_cell).unwrap_or(last), false))
     }
 
     /// One place further (`forward`) or back: the next character or atom, or, at the
@@ -257,6 +262,13 @@ mod tests {
             at = if by_word { document.step_word(&stop, forward) } else { document.step(&stop, forward) };
         }
         stops
+    }
+
+    #[test]
+    fn the_end_of_a_document_that_ends_with_a_table_is_its_last_cell() {
+        let document = document("Waves.\n\n| a | b |\n|---|---|\n| c | deep |\n\n: A table.\n");
+        let Some(Stop::At(end)) = document.last_stop() else { panic!("a place in a text") };
+        assert_eq!((end.part, end.offset), (Part::Cell { row: 1, column: 1 }, 4));
     }
 
     #[test]

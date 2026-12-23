@@ -161,6 +161,26 @@ test("rejecting every change gives the text back as it was before", async () => 
   await page.close();
 });
 
+test("the whole width of a page shows beside the source in a small window, until the person zooms", async () => {
+  const { page } = await atEnd("The tide\n", {}, false);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await run(page, "View", "toggleSource");
+  const cut = () =>
+    page.locator(".area").evaluate((area) => area.querySelector(".sheet").getBoundingClientRect().right > area.getBoundingClientRect().right);
+  await until(async () => (await page.locator("[data-pane=source]").count()) > 0 && !(await cut()), "the page to fit beside the source");
+  // A click still falls on the letter under the mouse.
+  const sheet = await page.locator(".sheet").first().boundingBox();
+  await page.mouse.click(sheet.x + sheet.width * 0.9, sheet.y + sheet.height * 0.09);
+  await page.keyboard.press("Home");
+  await page.keyboard.type("Now: ");
+  await until(async () => (await page.locator("[data-pane=source]").innerText()).includes("Now: The tide"), "the letters at the start");
+  // The size the person chooses is kept, even if it does not fit.
+  await run(page, "View", "zoomIn");
+  await run(page, "View", "zoomIn");
+  await until(cut, "the zoom asked for");
+  await page.close();
+});
+
 test("the zoom changes the pages and comes back, and the panels of the View menu open and close", async () => {
   const { page } = await atEnd("The tide\n", {}, false);
   const width = async () => (await page.locator(".sheet").first().boundingBox()).width;

@@ -68,7 +68,9 @@ fn both_spellings(mut entry: EntryEdit) -> Result<EntryEdit, String> {
 /// A sentence, when one of the two cannot be written from the other.
 pub fn completed(change: NotationChange) -> Result<NotationChange, String> {
     Ok(match change {
-        NotationChange::Put { old, entry } => NotationChange::Put { old, entry: Box::new(both_spellings(*entry)?) },
+        NotationChange::Put { old, entry, was } => {
+            NotationChange::Put { old, entry: Box::new(both_spellings(*entry)?), was }
+        }
         NotationChange::Import { items } => {
             let mut done = Vec::new();
             for mut item in items {

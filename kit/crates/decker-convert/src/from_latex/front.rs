@@ -83,7 +83,7 @@ impl Importer<'_> {
         if listed(&reading.affiliation, name) {
             self.affiliation(command, journal, places);
         } else if listed(&reading.email, name) {
-            self.address(trimmed(argument));
+            self.address(trimmed(argument), places);
         } else if listed(&reading.keywords, name) {
             self.keywords(argument);
         } else {
@@ -231,6 +231,23 @@ mod tests {
         assert_eq!((class.name.as_str(), class.preamble.as_str()), ("article", "\\usepackage{jheppub}"));
         assert_eq!(class.journal().name, "Journal of High Energy Physics");
         assert_eq!(imported.document.meta.authors[0].email, "ada@example.org");
+    }
+
+    #[test]
+    fn an_address_written_with_an_institution_goes_to_its_authors() {
+        let source = "\\documentclass{llncs}\n\\begin{document}\n\\title{T}\n\\author{Ana\\inst{1} \\and Ben\\inst{2} \\and \
+                      Cleo\\inst{1}}\n\\institute{Brest, \\email{ana@brest.fr, cleo@brest.fr} \\and Ifremer \\email{ben@ifremer.fr}}\n\
+                      \\maketitle\nText.\n\\end{document}\n";
+        let meta = read(source, "a.tex").document.meta;
+        assert_eq!(meta.affiliations, ["Brest", "Ifremer"]);
+        let emails: Vec<&str> = meta.authors.iter().map(|author| author.email.as_str()).collect();
+        assert_eq!(emails, ["ana@brest.fr", "ben@ifremer.fr", "cleo@brest.fr"]);
+        // One institution, no mark: it is everyone's.
+        let source = "\\documentclass{llncs}\n\\begin{document}\n\\author{Ana \\and Ben}\n\\institute{Brest \
+                      \\email{ana@brest.fr}}\nText.\n\\end{document}\n";
+        let meta = read(source, "a.tex").document.meta;
+        let emails: Vec<&str> = meta.authors.iter().map(|author| author.email.as_str()).collect();
+        assert_eq!(emails, ["ana@brest.fr", ""]);
     }
 
     #[test]

@@ -41,15 +41,17 @@ export function mergePages(
  * What the status bar counts of a document: its pages and its words, with the words
  * that say how many. The words of the selected text and of the section of the caret
  * follow when there are some. While a long document is being laid out (`laying`), how many
- * pages it has is not known: these words are said in the place of the number.
+ * pages it has is not known: these words are said in the place of the number. A document that
+ * was just opened has no count yet (`words` is `null`): nothing says that it is empty.
  */
 export function documentCounts(
   pages: number,
-  words: number,
+  words: number | null,
   selected: number | null = null,
   section: number | null = null,
   laying = false,
 ): { name: string; text: string }[] {
+  if (words === null) return [{ name: "pages", text: say("status.laying") }];
   const counts = [
     { name: "pages", text: laying ? say("status.laying") : say("status.pages", { count: pages }) },
     { name: "words", text: say("status.words", { count: words }) },
@@ -62,3 +64,15 @@ export function documentCounts(
 
 /** How many CSS pixels a typographic point takes on screen at zoom 1 (96 / 72). */
 export const PIXELS_PER_POINT = 96 / 72;
+
+/** What is left beside a page when it is made to fit, in pixels: its margins on the desk and the scroll bar. */
+const BESIDE = 42;
+
+/** The smallest a page is made by itself: under half its size a text cannot be read, and scrolling is better. */
+const SMALLEST = 0.5;
+
+/** The zoom at which a page `width` points wide shows whole in an area `area` pixels wide: 1 when there is room for it. */
+export function zoomThatFits(area: number, width: number): number {
+  if (area <= 0 || width <= 0) return 1;
+  return Math.min(1, Math.max(SMALLEST, (area - BESIDE) / (width * PIXELS_PER_POINT)));
+}

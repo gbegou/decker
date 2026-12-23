@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use decker_container::{ContainerError, Home, Kind, MainText, Saved, Working};
+use decker_container::{full_path, ContainerError, Home, Kind, MainText, Saved, Working};
 use decker_session::{
     Done, Event, Folder, FolderError, OpenPresentation, Request, SlideRequest, DOCUMENT_FILE, PRESENTATION_FILE,
 };
@@ -200,7 +200,7 @@ impl Host {
     fn copy_to_file(&self, session: SessionId, work: &Work, target: &Path) -> Result<(), ContainerError> {
         let taken = || ContainerError::Taken { path: target.display().to_string() };
         if target.exists() {
-            let same = self.file_of(session).is_some_and(|open| target.canonicalize().is_ok_and(|full| full == open));
+            let same = self.file_of(session).is_some_and(|open| full_path(target) == open);
             if same || decker_container::peek(target).is_err() {
                 return Err(taken());
             }

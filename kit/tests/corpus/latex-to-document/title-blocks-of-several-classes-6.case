@@ -14,11 +14,11 @@ affiliations = ["Analytical Society, London", "Cambridge"]
 [[authors]]
 name = "Ada Lovelace"
 affiliations = [1]
+email = "ada@example.org"
 
 [[authors]]
 name = "Charles Babbage"
 affiliations = [1, 2]
-email = "ada@example.org"
 
 [layout]
 base = "Springer LNCS"

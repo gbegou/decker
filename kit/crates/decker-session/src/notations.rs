@@ -146,6 +146,10 @@ pub enum NotationChange {
         old: Option<String>,
         /// What it becomes.
         entry: Box<EntryEdit>,
+        /// The entry as it was when the person started to change it: what someone else changed
+        /// in the file since, and the person did not, is kept. `None` takes `entry` as it is.
+        #[serde(default)]
+        was: Option<Box<EntryEdit>>,
     },
     /// Deletes an entry. It is refused while another entry refers to it.
     Remove {
@@ -273,6 +277,23 @@ pub(crate) fn say(text: &Translated, told: &[Words]) -> Translated {
     out
 }
 
+/// The texts of a field that has one for each language, as [`EntryEdit::since`] puts them
+/// together: each language by itself.
+fn by_language<T: PartialEq>(mine: Vec<T>, was: &[T], now: Vec<T>, language: fn(&T) -> &str) -> Vec<T> {
+    let mut left: Vec<Option<T>> = now.into_iter().map(Some).collect();
+    let mut out = Vec::new();
+    for one in mine {
+        // `take` leaves in the list what the person was never shown.
+        let theirs =
+            left.iter_mut().find(|theirs| theirs.as_ref().is_some_and(|theirs| language(theirs) == language(&one)));
+        let theirs = theirs.and_then(Option::take);
+        out.extend(if was.contains(&one) { theirs } else { Some(one) });
+    }
+    // Of what is left, what the person was shown they took away, unless it is new since.
+    out.extend(left.into_iter().flatten().filter(|theirs| !was.iter().any(|one| language(one) == language(theirs))));
+    out
+}
+
 /// The symbol as symbols, one per language written.
 fn symbols(text: &Translated, set: &NotationSet) -> Vec<Spelled> {
     let mut found = vec![];
@@ -324,6 +345,36 @@ impl EntryEdit {
             Entry::Style(_) => return None,
         }
         Some(edit)
+    }
+
+    /// The entry as the person left it, on top of what the file holds `now`: they started from
+    /// `was`, and what they did not touch is what the file says, even if it changed meanwhile (a
+    /// co-author added the words of another language).
+    #[must_use]
+    pub fn since(self, was: &EntryEdit, now: EntryEdit) -> EntryEdit {
+        /// One field: the person's when they changed it.
+        fn one<T: PartialEq>(mine: T, was: &T, now: T) -> T {
+            if mine == *was {
+                now
+            } else {
+                mine
+            }
+        }
+        let words = |mine, was, now| by_language(mine, was, now, |one: &Words| &one.language);
+        EntryEdit {
+            kind: self.kind,
+            name: self.name,
+            group: one(self.group, &was.group, now.group),
+            style: one(self.style, &was.style, now.style),
+            sort: one(self.sort, &was.sort, now.sort),
+            tags: one(self.tags, &was.tags, now.tags),
+            arguments: one(self.arguments, &was.arguments, now.arguments),
+            symbol: by_language(self.symbol, &was.symbol, now.symbol, |one| &one.language),
+            description: words(self.description, &was.description, now.description),
+            units: words(self.units, &was.units, now.units),
+            short: words(self.short, &was.short, now.short),
+            long: words(self.long, &was.long, now.long),
+        }
     }
 
     /// The entry this describes, over `existing` (the entry it changes): a text of a

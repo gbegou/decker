@@ -71,8 +71,8 @@ export class OpenDocument extends DocumentCalls {
   shown = $state.raw<Shown | null>(null);
   /** What there is to say about the document, the most serious first. */
   diagnostics = $state.raw<Diagnostic[]>([]);
-  /** How long the document is. */
-  counts = $state.raw<Counts>({ words: 0, characters: 0 });
+  /** How long the document is; `null` until it is known, which is not the same as empty. */
+  counts = $state.raw<Counts | null>(null);
   /** Whether the session holds changes that it has not written in the folder of the document. */
   private changed = $state(false);
   /** Whether a save is on its way, or failed: the session wrote the folder, the file does not hold the work yet. */
@@ -149,8 +149,17 @@ export class OpenDocument extends DocumentCalls {
    * Opens the document at a path. `author` signs tracked changes and comments.
    * Throws `CallFailed` with the reason when it cannot be opened, and with `notDocument`
    * when the path is a presentation: its session is closed again.
+   *
+   * `copied` is the open document this one was just saved from ("Save as"): its pages show until
+   * the session of the copy sends its own, so that nobody sees their work gone, even for a moment.
    */
-  static async open(backend: Backend, path: string, author: string, notDocument: string): Promise<OpenDocument> {
+  static async open(
+    backend: Backend,
+    path: string,
+    author: string,
+    notDocument: string,
+    copied: OpenDocument | null = null,
+  ): Promise<OpenDocument> {
     // The first pages may be pushed before the answer to "open" is handled: pushes
     // are kept from now, and those of this session are read once its number is known.
     const early: Push[] = [];
@@ -169,6 +178,11 @@ export class OpenDocument extends DocumentCalls {
     open.folder = reply.value.folder;
     open.sourceOnly = reply.value.source_only;
     open.author = author;
+    if (copied) {
+      open.pages = copied.pages;
+      open.patches = copied.patches;
+      open.counts = copied.counts;
+    }
     open.spell.start();
     const hear = (push: Push) => {
       if (push.session === open.session) open.receive(push.event);

@@ -202,7 +202,7 @@ fn list(desk: &Desk, caller: &Caller) -> Answer {
 /// The documents of a folder and of the folders in it, as full paths. Hidden folders and those
 /// programs keep their parts in are not entered.
 fn look_in(folder: &Path, depth: usize, found: &mut Vec<std::path::PathBuf>) {
-    let Ok(folder) = folder.canonicalize() else { return };
+    let Ok(folder) = decker_session::existing_path(folder) else { return };
     if folder.join(decker_session::DOCUMENT_FILE).is_file() || folder.join(decker_session::PRESENTATION_FILE).is_file()
     {
         found.push(folder);

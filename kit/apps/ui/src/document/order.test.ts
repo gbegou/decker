@@ -4,6 +4,19 @@ import { InOrder } from "./order";
 /** Waits until everything already due is done. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 
+it("the first command of a window asks where things stand, and the next ones do not", async () => {
+  const did: string[] = [];
+  const order = new InOrder(
+    async () => void did.push("answer"),
+    () => "page",
+  );
+  // The document has a caret as it opens: a command that needs one must know of it.
+  order.run(() => did.push("link"));
+  await settled();
+  order.run(() => did.push("copy"));
+  expect(did).toEqual(["answer", "link", "copy"]);
+});
+
 it("a command waits for what was sent before it, and what is typed after waits for the command", async () => {
   const did: string[] = [];
   let answer = () => {};
@@ -11,6 +24,10 @@ it("a command waits for what was sent before it, and what is typed after waits f
     () => new Promise((resolve) => (answer = () => (did.push("answer"), resolve()))),
     () => "page",
   );
+  order.run(() => did.push("open"));
+  answer();
+  await settled();
+  did.length = 0;
   order.run(() => did.push("copy"));
   order.send(() => did.push("shift+end"));
   // What the command itself sends goes with it, before what was typed after it.

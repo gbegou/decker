@@ -184,7 +184,7 @@ impl Host {
 
     /// The session here of the document at a full path.
     fn session_at(&self, place: &Path) -> Option<(SessionId, OpenedKind)> {
-        let place = place.canonicalize().unwrap_or_else(|_| place.to_path_buf());
+        let place = decker_session::full_path(place);
         self.opened_places().into_iter().find(|one| one.place == place).map(|one| (one.session, one.kind))
     }
 

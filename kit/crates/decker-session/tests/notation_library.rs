@@ -178,7 +178,7 @@ fn a_group_only_the_library_has_comes_along_when_an_entry_is_filed_in_it() {
         description: vec![Words::new("en", "Width")],
         ..EntryEdit::empty("width")
     };
-    rig.open.change_notations(NotationChange::Put { old: None, entry: Box::new(entry) }).expect("filed");
+    rig.open.change_notations(NotationChange::Put { old: None, entry: Box::new(entry), was: None }).expect("filed");
     let now = own(&rig);
     assert!(now.contains("[groups.flow]") && now.contains("[notations.width]"), "{now}");
     rig.open.undo(None).expect("undone").expect("a step");

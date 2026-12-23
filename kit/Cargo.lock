@@ -1233,6 +1233,7 @@ dependencies = [
 name = "decker-session"
 version = "0.1.0"
 dependencies = [
+ "decker-container",
  "decker-corpus",
  "decker-doc",
  "decker-history",

@@ -6,7 +6,8 @@ You type on the pages as they will be printed.
 
 - On the left, the **outline**: a click goes to that heading.
 - At the bottom, the status bar: pages, words (of the text, of what is selected, of this section),
-  whether the file is saved, the language, the spelling, the zoom.
+  whether the file is saved, the language, the spelling, the zoom. When the window is narrow, the
+  page is drawn smaller so that its whole width shows, until you choose a zoom.
 - On the right, a **panel** opens when something can be changed: a formula, a figure, a heading.
   **F4** puts the keyboard in it, and **View, Properties** shows or hides it.
 

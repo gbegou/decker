@@ -14,7 +14,12 @@ old: string | null,
 /**
  * What it becomes.
  */
-entry: EntryEdit, } } | { "type": "Remove", "value": { 
+entry: EntryEdit, 
+/**
+ * The entry as it was when the person started to change it: what someone else changed
+ * in the file since, and the person did not, is kept. `None` takes `entry` as it is.
+ */
+was: EntryEdit | null, } } | { "type": "Remove", "value": { 
 /**
  * Its name.
  */

@@ -21,7 +21,10 @@ import { languageCommands, type LanguageWindow } from "./languageCommands";
 
 /** What the commands need from the window besides the document. */
 export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
-  zoom: number;
+  /** The zoom the person chose; `null` until then: `fits`. */
+  zoom: number | null;
+  /** The size the pages print at, or smaller so that their whole width shows (Pages.svelte says it). */
+  fits: number;
   outline: boolean;
   remarks: boolean;
   /** Whether the document is also shown as source, beside the pages. */
@@ -281,9 +284,9 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     ...macroCommands(window.macros),
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     // Mod+= is subscript, as in the old decker; Mod++ is the plus key without Shift.
-    { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
-    { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
-    { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },
+    { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom ?? window.fits, 1)), everywhere: true },
+    { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom ?? window.fits, -1)), everywhere: true },
+    { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = null), everywhere: true },
     {
       id: "toggleInspector",
       run: () => (window.inspector = !window.inspector),

@@ -17,8 +17,11 @@ interface Held {
 }
 
 export class InOrder {
-  /** Whether something was sent since the window last knew where things stand. */
-  private behind = false;
+  /**
+   * Whether something was sent since the window last knew where things stand. So it is at
+   * first: a document that opens has a caret, which the window has not heard of yet.
+   */
+  private behind = true;
   /** What waits for the command to be done; `null` when none is waited for. */
   private held: Held[] | null = null;
   /** Whether the command is being done: what it sends goes at once. */

@@ -62,7 +62,7 @@ const TEXT: &str = "Here $velocity^2$ and @dns again.\n\n$$ velocity * t $$\n";
 fn a_notation_is_added_at_the_end_and_one_undo_takes_it_back() {
     let place = folder(TEXT, Some(FILE));
     let mut open = open(place.path());
-    let add = NotationChange::Put { old: None, entry: Box::new(notation("pressure", "p")) };
+    let add = NotationChange::Put { old: None, entry: Box::new(notation("pressure", "p")), was: None };
     open.change_notations(add).expect("added");
     assert!(on_disk(place.path()).starts_with(FILE), "what was there is kept");
     assert!(on_disk(place.path()).contains("[notations.pressure]"));
@@ -89,7 +89,8 @@ fn the_uses_are_listed_and_the_unused_are_known() {
 fn renaming_changes_the_file_the_formulas_and_the_acronyms_in_one_step() {
     let place = folder(TEXT, Some(FILE));
     let mut open = open(place.path());
-    let rename = NotationChange::Put { old: Some("velocity".into()), entry: Box::new(notation("speed", "u")) };
+    let rename =
+        NotationChange::Put { old: Some("velocity".into()), entry: Box::new(notation("speed", "u")), was: None };
     open.change_notations(rename).expect("renamed");
     let text = saved(&mut open, place.path());
     assert!(text.contains("$speed^2$") && text.contains("$$ speed * t $$"), "{text}");
@@ -104,6 +105,7 @@ fn renaming_changes_the_file_the_formulas_and_the_acronyms_in_one_step() {
             symbol: vec![],
             ..notation("les", "")
         }),
+        was: None,
     };
     open.change_notations(acronym).expect("renamed");
     assert!(saved(&mut open, place.path()).contains("@les"));
@@ -194,4 +196,31 @@ fn a_preamble_is_reviewed_as_new_same_conflicting_or_not_convertible() {
     assert_eq!(review_acronym("les", "LES", "large", Some(&set)).status, ReviewStatus::New);
     assert_eq!(review_acronym("velocity", "V", "v", Some(&set)).status, ReviewStatus::Conflict);
     assert_eq!(review_macro(&read("pressure", "p", "p", None), None).status, ReviewStatus::New, "no file yet");
+}
+
+#[test]
+fn what_someone_else_adds_to_an_entry_while_its_form_is_open_stays() {
+    let place = folder(TEXT, Some(FILE));
+    let mut open = open(place.path());
+    let shown = notations(open.document(), open.companions().notations.as_ref(), None);
+    let was = shown.rows.into_iter().find(|row| row.entry.name == "dns").expect("listed").entry;
+    // The other program adds a language and its words, and changes the group of nothing else.
+    let theirs = FILE.replace("languages = [\"en\"]", "languages = [\"en\", \"fr\"]").replace(
+        "long = 'direct numerical simulation'",
+        "long = { en = 'direct numerical simulation', fr = 'simulation directe' }",
+    );
+    std::fs::write(place.path().join("notations.toml"), theirs).expect("written");
+    let entry = EntryEdit { long: vec![Words::new("en", "Direct simulation")], ..was.clone() };
+    let put = |was| NotationChange::Put { old: Some("dns".into()), entry: Box::new(entry.clone()), was };
+    open.change_notations(put(Some(Box::new(was.clone())))).expect("changed");
+    let now = on_disk(place.path());
+    assert!(now.contains("Direct simulation") && now.contains("simulation directe"), "{now}");
+    // What the person takes away goes, though the file has it.
+    let shown = notations(open.document(), open.companions().notations.as_ref(), None);
+    let was = shown.rows.into_iter().find(|row| row.entry.name == "dns").expect("listed").entry;
+    assert_eq!(was.long.len(), 2);
+    let entry = EntryEdit { long: vec![Words::new("en", "Direct simulation")], ..was.clone() };
+    let put = NotationChange::Put { old: Some("dns".into()), entry: Box::new(entry), was: Some(Box::new(was)) };
+    open.change_notations(put).expect("changed");
+    assert!(!on_disk(place.path()).contains("simulation directe"));
 }

@@ -172,7 +172,9 @@
 
   async function save(entry: EntryEdit): Promise<void> {
     const old = editing?.old ?? null;
-    if (await change(() => document.changeNotations({ type: "Put", value: { old, entry } }))) {
+    // What someone else changed in the file while the form was open is kept.
+    const was = old === null ? null : (editing?.entry ?? null);
+    if (await change(() => document.changeNotations({ type: "Put", value: { old, entry, was } }))) {
       leaving = null;
       editing = null;
     }
@@ -183,7 +185,7 @@
     const row = rows.find((one) => one.entry.name === renaming?.old);
     if (!row) return;
     const entry = { ...row.entry, name: renaming.name.trim() };
-    if (await change(() => document.changeNotations({ type: "Put", value: { old: row.entry.name, entry } }))) renaming = null;
+    if (await change(() => document.changeNotations({ type: "Put", value: { old: row.entry.name, entry, was: row.entry } }))) renaming = null;
   }
 
   async function saveGroup(): Promise<void> {

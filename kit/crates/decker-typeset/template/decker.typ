@@ -579,8 +579,12 @@
   // A caption of one line is centred; a longer one is a paragraph, not a pile of centred lines.
   set figure(gap: 0.8em)
   show figure.caption: it => std.layout(room => {
-    if measure(it).width <= room.width { it } else {
-      block(width: 100%, align(start, { set par(justify: true, first-line-indent: 0pt); it }))
+    // The journals that number their tables I, II, III write TABLE I over them.
+    let shown = if numbers.roman-tables and it.kind == table {
+      [#upper(it.supplement)~#context it.counter.display(it.numbering)#it.separator#it.body]
+    } else { it }
+    if measure(shown).width <= room.width { shown } else {
+      block(width: 100%, align(start, { set par(justify: true, first-line-indent: 0pt); shown }))
     }
   })
   // A quotation is seen to be one.

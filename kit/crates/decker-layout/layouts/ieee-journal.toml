@@ -18,6 +18,10 @@ indent = "10pt"
 
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
+numbering = "I.A.1."
+
+[numbering]
+roman_tables = true
 
 [citations]
 style = "ieee"

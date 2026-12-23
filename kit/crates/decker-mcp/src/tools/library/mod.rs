@@ -68,7 +68,7 @@ fn opened(desk: &Desk, caller: &Caller, library: Option<&str>, kind: MasterKind)
     let path: PathBuf = match library.map(str::trim).filter(|written| !written.is_empty()) {
         Some(written) => {
             let path = access::resolve(caller, written)?;
-            if own.as_ref().and_then(|own| own.canonicalize().ok()).as_ref() != Some(&path) {
+            if own.as_ref().and_then(|own| decker_session::existing_path(own).ok()).as_ref() != Some(&path) {
                 access::permit(caller, &path, "read the library")?;
             }
             path

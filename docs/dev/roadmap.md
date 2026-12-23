@@ -7,7 +7,7 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **The words of the interface**, rewritten by [the wording rules](wording.md),
   with a check.
-- **The bugs the audits left**: a damaged picture, find and replace and versions in Stage,
+- **The bugs the audits left**: find and replace and versions in Stage,
   tooltips, files over the size rule.
 - **One `decker` program with modes** in place of five programs that each carry
   Typst and the fonts.

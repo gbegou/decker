@@ -123,7 +123,7 @@ pub fn write_on_one_line(text: &Text) -> String {
 /// ```
 pub fn closing_bracket(source: &str) -> Option<usize> {
     let names = Names::default();
-    let reader = read::Reader { chars: source.chars().collect(), names: &names };
+    let reader = read::Reader::new(source, &names);
     let close = reader.matching(0, reader.chars.len(), '[', ']')?;
     // The reader counts in characters; the caller cuts a `str`, which counts in bytes.
     source.char_indices().nth(close).map(|(byte, _)| byte)

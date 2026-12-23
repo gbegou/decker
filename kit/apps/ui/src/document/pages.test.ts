@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Delta } from "../wire/Delta";
 import type { PageView } from "../wire/PageView";
-import { mergePages } from "./pages";
+import { mergePages, zoomThatFits } from "./pages";
 
 const page = (index: number, svg: string): PageView => ({ index, width: 595, height: 842, label: null, svg });
 
@@ -43,4 +43,13 @@ test("a page nobody looks at keeps the picture it had until the new one comes", 
   const after = mergePages([page(0, "a")], { page_count: 2, pages: [], blank: [blank(0), blank(1)] });
   expect(after.map((one) => one?.svg)).toEqual(["a", null]);
   expect(mergePages(after, { page_count: 2, pages: [page(1, "b")], blank: [] })[1]?.svg).toBe("b");
+});
+
+test("a page is made smaller only when its width does not show, and never too small to read", () => {
+  expect(zoomThatFits(1200, 595)).toBe(1);
+  expect(zoomThatFits(0, 595)).toBe(1);
+  const zoom = zoomThatFits(500, 595);
+  expect(zoom).toBeLessThan(1);
+  expect((595 * zoom * 96) / 72).toBeLessThan(500);
+  expect(zoomThatFits(100, 595)).toBe(0.5);
 });

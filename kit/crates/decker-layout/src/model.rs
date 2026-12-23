@@ -240,7 +240,8 @@ pub struct Numbering {
     pub equations_by_section: bool,
     /// Figures and tables are numbered within sections of level 1, Figure 2.1…
     pub figures_by_section: bool,
-    /// Tables are numbered I, II, III…
+    /// Tables are numbered I, II, III…, under captions that say TABLE I, as the journals that
+    /// number them so print them. References in the text say Table I.
     pub roman_tables: bool,
     /// The numbers of equations are at the left instead of the right.
     pub equations_left: bool,

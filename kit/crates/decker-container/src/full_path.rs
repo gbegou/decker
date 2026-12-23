@@ -9,8 +9,17 @@ use std::path::{Path, PathBuf};
 /// not all understand: it must not be written in a `.bib` nor shown, so the usual form is given.
 #[must_use]
 pub fn full_path(path: &Path) -> PathBuf {
-    let Ok(full) = path.canonicalize() else { return path.to_path_buf() };
-    full.to_str().and_then(usual).map_or_else(|| full.clone(), PathBuf::from)
+    existing_path(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// As [`full_path`], for a file that must be there.
+///
+/// # Errors
+///
+/// What the system says when there is no such file, or it may not be looked at.
+pub fn existing_path(path: &Path) -> std::io::Result<PathBuf> {
+    let full = path.canonicalize()?;
+    Ok(full.to_str().and_then(usual).map_or_else(|| full.clone(), PathBuf::from))
 }
 
 /// The usual form of a path in Windows' own form; `None` for any other path.
@@ -24,7 +33,7 @@ fn usual(full: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{full_path, usual};
+    use super::{existing_path, full_path, usual};
     use std::path::Path;
 
     #[test]
@@ -34,6 +43,8 @@ mod tests {
         assert_eq!(usual("/home/me/a.pdf"), None);
         assert_eq!(usual(r"\\?\Volume{1}\a"), None);
         assert_eq!(full_path(Path::new("no/such/file")), Path::new("no/such/file"));
+        assert!(existing_path(Path::new("no/such/file")).is_err());
         assert!(full_path(Path::new(".")).is_absolute());
+        assert!(!full_path(Path::new(".")).to_string_lossy().starts_with(r"\\?\"));
     }
 }

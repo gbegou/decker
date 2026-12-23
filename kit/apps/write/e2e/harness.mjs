@@ -93,12 +93,13 @@ export async function start() {
       await gone;
       await startServe();
     },
-    /** Opens in a new page what is on the disk already: a folder, or a file of decker. */
-    async openAt(path) {
+    /** Opens in a new page what is on the disk already: a folder, or a file of decker. `prepare` as in `open`. */
+    async openAt(path, prepare = async () => {}) {
       const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
       page.on("pageerror", (error) => {
         throw error;
       });
+      await prepare(page);
       await page.goto(`${address}?serve=${servePort}&addresses=keep&open=${encodeURIComponent(path)}`);
       await page.waitForSelector(".sheet img");
       return page;

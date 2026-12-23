@@ -51,7 +51,7 @@ impl Host {
                 .or_else(|| self.on_presentation(session, |open| (open.folder().path().to_path_buf(), false)))?,
         };
         // The full path, so that it can be compared however each was written.
-        Some(place.canonicalize().unwrap_or(place))
+        Some(decker_session::full_path(&place))
     }
 
     /// Runs a function on the open document of a session, and waits for its answer. It gives

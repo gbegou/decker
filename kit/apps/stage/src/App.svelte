@@ -41,12 +41,12 @@
   /** Whether the open presentation was just made here. */
   let fresh = $state(false);
 
-  async function open(path: string, made = false): Promise<void> {
+  async function open(path: string, made = false, copied = false): Promise<void> {
     // A file of layouts holds no slide to show: it is for making a presentation that has its look.
     if (/\.dkl$/i.test(path)) return createFrom(path);
     failure = null;
     try {
-      const opened = await OpenPresentation.open(backend, path, name, say("stage.notPresentation"));
+      const opened = await OpenPresentation.open(backend, path, name, say("stage.notPresentation"), copied ? presentation : null);
       await presentation?.close();
       fresh = made;
       presentation = opened;
@@ -153,7 +153,7 @@
 {#if presentation}
   <!-- The key makes a fresh editor for another presentation. -->
   {#key presentation.session}
-    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
+    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} oncopied={(path) => void open(path, false, true)} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
   {/key}
   {#if imported}
     <div class="toast" role="status">

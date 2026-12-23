@@ -37,10 +37,11 @@
   /** Whether the box of the settings shows. */
   let settings = $state(false);
 
-  async function open(path: string): Promise<void> {
+  /** Opens the document at a path. `copied`: it is a copy of the open one, which was just saved there. */
+  async function open(path: string, copied = false): Promise<void> {
     failure = null;
     try {
-      const opened = await OpenDocument.open(backend, path, name, say("start.notDocument"));
+      const opened = await OpenDocument.open(backend, path, name, say("start.notDocument"), copied ? document : null);
       await document?.close();
       document = opened;
       remember(localStorage, path);
@@ -163,7 +164,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} {windows} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} oncopied={(path) => void open(path, true)} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->

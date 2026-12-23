@@ -18,7 +18,7 @@ use decker_text::{AcronymForm, Inline, InlineKind, Text};
 use super::{Done, Input, OpenDocument};
 use crate::folder::FolderError;
 use crate::history::FileEdit;
-use crate::notations::{ImportItem, NotationChange};
+use crate::notations::{EntryEdit, ImportItem, NotationChange};
 
 /// What a change of the notations did.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
@@ -135,7 +135,7 @@ pub(crate) fn apply(
         insert: None,
     };
     match change {
-        NotationChange::Put { old, entry } => apply_put(source, (old, *entry), &set, context, &mut applied)?,
+        NotationChange::Put { old, entry, was } => apply_put(source, (old, *entry, was), &set, context, &mut applied)?,
         NotationChange::Remove { name } => {
             applied.name = "Delete notation";
             source.remove(&name)?;
@@ -204,15 +204,24 @@ fn apply_take(
     Ok(())
 }
 
+/// What [`NotationChange::Put`] asks for: the name the entry has in the file (`None` for a new one),
+/// what it becomes, and what the form was opened with.
+type Asked = (Option<String>, EntryEdit, Option<Box<EntryEdit>>);
+
 /// Adds or changes one entry from the form, bringing along a group only the master file has.
 fn apply_put(
     source: &mut NotationSource,
-    (old, entry): (Option<String>, crate::EntryEdit),
+    (old, entry, was): Asked,
     set: &NotationSet,
     context: &Context,
     applied: &mut Applied,
 ) -> Result<(), NotationError> {
     let existing = old.as_deref().map(|name| find(set, name)).transpose()?;
+    let now = existing.as_ref().and_then(|existing| EntryEdit::of(existing, set));
+    let entry = match (was, now) {
+        (Some(was), Some(now)) => entry.since(&was, now),
+        _ => entry,
+    };
     let entry = entry.entry(existing.as_ref());
     // A group only the master file has is filed under: it comes along.
     if let (Some(library), Some(group)) = (context.library, Some(entry_group(&entry))) {

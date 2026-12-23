@@ -66,6 +66,8 @@
     oncreate: () => void;
     /** Opens the presentation at a path instead of this one. */
     onopenat: (path: string) => void;
+    /** Opens the copy this presentation was just saved as, instead of it. */
+    oncopied: (path: string) => void;
     /** Asks for a PowerPoint file and opens it as a new presentation. */
     onimport: () => void;
     /** Opens the box where the person sets their name. */
@@ -73,7 +75,7 @@
     /** Asks for a file of layouts and where, and makes a new presentation from it. */
     onlayouts: () => void;
   }
-  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, onimport, onsettings, onlayouts }: Props = $props();
+  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, oncopied, onimport, onsettings, onlayouts }: Props = $props();
 
   /** The canvas, to give it the keyboard back after a click elsewhere. */
   let canvas: SlideCanvas | undefined = $state();
@@ -331,7 +333,7 @@
     if (!path) return;
     try {
       await presentation.saveAs(path);
-      onopenat(path);
+      oncopied(path);
     } catch (error) {
       refuse(error);
     }

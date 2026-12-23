@@ -173,10 +173,17 @@ export class OpenPresentation implements SlideSource {
   /**
    * Opens the presentation at a path (its folder, or its `presentation.toml`).
    * Throws `CallFailed` with the reason when it cannot be opened, or when what is
-   * there is a document and not a presentation.
+   * there is a document and not a presentation. `copied` is the open presentation this one
+   * was just saved from, if it was: see `showsMeanwhile`.
    */
-  static async open(backend: Backend, path: string, author: string, notPresentation: string): Promise<OpenPresentation> {
-    return OpenPresentation.opening(backend, { type: "Open", value: { path, author } }, path, author, notPresentation);
+  static async open(
+    backend: Backend,
+    path: string,
+    author: string,
+    notPresentation: string,
+    copied: OpenPresentation | null = null,
+  ): Promise<OpenPresentation> {
+    return OpenPresentation.opening(backend, { type: "Open", value: { path, author } }, path, author, notPresentation, copied);
   }
 
   /**
@@ -195,6 +202,7 @@ export class OpenPresentation implements SlideSource {
     path: string,
     author: string,
     notPresentation: string,
+    copied: OpenPresentation | null = null,
   ): Promise<OpenPresentation> {
     // The first pages may be pushed before the answer to "open" is handled: pushes are
     // kept from now, and those of this session are read once its number is known.
@@ -211,6 +219,7 @@ export class OpenPresentation implements SlideSource {
     open.recovery = reply.value.recovery;
     open.folder = reply.value.folder;
     open.author = author;
+    if (copied) open.showsMeanwhile(copied);
     open.spell.start();
     const hear = (push: Push) => {
       if (push.session === open.session) open.receive(push.event);
@@ -219,6 +228,18 @@ export class OpenPresentation implements SlideSource {
     open.stop = backend.listen(hear);
     void open.pull();
     return open;
+  }
+
+  /**
+   * Shows what another presentation shows until the session of this one sends its own slides: this
+   * one is a copy of it, and nobody is to see their work gone, even for a moment. Nothing is
+   * selected in it, so that no key reaches an element by the number it had in the other.
+   */
+  private showsMeanwhile(other: OpenPresentation): void {
+    this.slides = other.slides;
+    this.pages = other.pages;
+    this.model = other.model;
+    this.shown = other.shown && { ...other.shown, revision: 0, selection: { type: "Nothing" }, text: null };
   }
 
   /** Makes a new presentation in a folder, with a title and a theme of that name. */

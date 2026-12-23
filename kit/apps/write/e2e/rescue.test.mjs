@@ -8,6 +8,7 @@ import { mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { latePages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -18,6 +19,23 @@ after(() => rig.stop());
 
 const TEXT = "The tide moves water.\n";
 const status = (page, name) => page.locator(`[data-status=${name}]`).innerText();
+
+/** Looks at the window at each frame from now on; gives a function that says what was missing in it. */
+async function watched(page) {
+  await page.evaluate(() => {
+    const seen = new Set();
+    const look = () => {
+      const words = document.querySelector("[data-status=words]")?.textContent.trim();
+      if (words !== "6 words") seen.add(`words: ${words}`);
+      // The page is on the desk; the browser may take a frame or two to draw its picture.
+      if (!document.querySelector(".sheet[data-page]")) seen.add("no page");
+      window.missing = [...seen];
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return () => page.evaluate(() => window.missing);
+}
 
 /** Types at the end of the document and waits until the session has it. */
 async function type(page, words) {
@@ -149,11 +167,15 @@ test("a .dkw file renamed after the program died has its unsaved work offered", 
 test("Save as takes the unsaved work into the new file, and the old one stays as it was saved", async () => {
   const file = await paper("paper.dkw");
   const before = await readFile(file);
-  const page = await rig.openAt(file);
+  const page = await rig.openAt(file, latePages);
   await type(page, " Sand too.");
+  await until(async () => (await status(page, "words")) === "6 words", "both words to be counted");
+  const empty = await watched(page);
   await saveAs(page, file.replace("paper", "copy"));
   await until(async () => (await status(page, "saved")) === "Saved", "the copy to be open");
   assert.equal(await status(page, "words"), "6 words", "the window goes on with the work");
+  await page.waitForTimeout(900);
+  assert.deepEqual(await empty(), [], "the window never shows less than the work");
   assert.deepEqual(await readFile(file), before);
   await page.close();
   const original = await rig.openAt(file);

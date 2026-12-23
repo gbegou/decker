@@ -69,12 +69,14 @@
     oncreate: () => void;
     /** Opens the document in a folder instead of this one. */
     onopenat: (path: string) => void;
+    /** Opens the copy this document was just saved as, instead of it. */
+    oncopied: (path: string) => void;
     /** Asks for a file of another format and opens it as a new document. */
     onimport: () => void;
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, windows, onopen, oncreate, onopenat, onimport, onsettings }: Props = $props();
+  let { backend, document, windows, onopen, oncreate, onopenat, oncopied, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -132,7 +134,8 @@
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   const view: Window = $state({
     macros,
-    zoom: 1,
+    zoom: null,
+    fits: 1,
     outline: true,
     remarks: false,
     source: false,
@@ -478,7 +481,7 @@
     if (!path) return;
     try {
       await document.saveAs(path);
-      onopenat(path);
+      oncopied(path);
     } catch (error) {
       refuse(error);
     }
@@ -658,7 +661,7 @@
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main data-pane="text" ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
+    <main data-pane="text" ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.remarks}
@@ -707,11 +710,11 @@
       view.language = "selection";
     }} counts={documentCounts(
       document.pages.length,
-      document.counts.words,
+      document.counts?.words ?? null,
       document.shown?.selected?.words ?? null,
       document.shown?.section?.words ?? null,
       document.laying,
-    )} zoom={view.zoom} />
+    )} zoom={view.zoom ?? view.fits} />
 
   {#if pageMenu}
     <PageMenu

@@ -5,6 +5,9 @@
 //! same code, one level down (see `brackets.rs`). Nothing is ever refused: what does not
 //! read as markup is kept as the characters it is.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use crate::inline::{Acronym, AcronymForm};
 use crate::inline::{Citation, CitationForm, CitationItem, Inline, InlineKind, Reference, ReferenceForm, Revision};
 use crate::nesting::DEEPEST_TEXT;
@@ -123,12 +126,24 @@ pub(super) struct Reader<'a> {
     /// `&'a Names` is a loan of the names that lasts as long as the reader (`'a` names
     /// that duration): the reader looks at them and does not copy them.
     pub names: &'a Names,
+    /// Where the brackets met so far close, by their place and the end of what was read:
+    /// `None` for one that never does. A `RefCell` lets the reader note it while it is only
+    /// lent for looking.
+    pub(super) closers: RefCell<HashMap<(usize, usize), Option<usize>>>,
+    /// The first place from which a sign was looked for up to an end and not found: it is not
+    /// looked for again further on, or a text full of stars would be gone through for each.
+    unclosed: RefCell<HashMap<(char, usize), usize>>,
 }
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    /// A reader of `source`, with nothing read yet.
+    pub fn new(source: &str, names: &'a Names) -> Reader<'a> {
+        Reader { chars: source.chars().collect(), names, closers: RefCell::default(), unclosed: RefCell::default() }
+    }
+
     /// Reads a whole source.
     pub fn read(source: &str, names: &Names) -> Text {
-        let reader = Reader { chars: source.chars().collect(), names };
+        let reader = Reader::new(source, names);
         Text::from_inlines(reader.parse(0, reader.chars.len(), &Scope::new(&CharStyle::default(), &None, &[])))
     }
 
@@ -297,6 +312,9 @@ impl Reader<'_> {
     /// Whether a sign that can close emphasis comes between `from` and `end`: the sign,
     /// not after a backslash, following a character that is not a space.
     fn closes_ahead(&self, sign: char, from: usize, end: usize) -> bool {
+        if self.none_ahead(sign, from, end) {
+            return false;
+        }
         let mut at = from;
         while at < end {
             match self.chars[at] {
@@ -306,7 +324,18 @@ impl Reader<'_> {
             }
             at += 1;
         }
+        self.note_none_ahead(sign, from, end);
         false
+    }
+
+    /// Whether it is known that a sign does not come between `from` and `end`.
+    pub(super) fn none_ahead(&self, sign: char, from: usize, end: usize) -> bool {
+        self.unclosed.borrow().get(&(sign, end)).is_some_and(|known| *known <= from)
+    }
+
+    /// Notes that a sign does not come between `from` and `end`, see [`Reader::none_ahead`].
+    pub(super) fn note_none_ahead(&self, sign: char, from: usize, end: usize) {
+        self.unclosed.borrow_mut().insert((sign, end), from);
     }
 
     /// A caret: `^raised^` text, or a note with `^[its content]`.

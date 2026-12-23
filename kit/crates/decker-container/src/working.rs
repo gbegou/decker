@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use crate::area::{Area, LOCK_FILE};
 use crate::earlier::{start, Started, FRESH, OLD};
 use crate::error::ContainerError;
+use crate::full_path::existing_path;
 use crate::kind::Kind;
 use crate::zipped::{content_stamp, pack, peek, quick_stamp, unpack};
 
@@ -169,7 +170,7 @@ impl Working {
     /// [`ContainerError::TooNew`] when it is not a file this decker reads,
     /// [`ContainerError::Io`] when the disk refuses.
     pub fn open(area: &Area, file: &Path) -> Result<Working, ContainerError> {
-        let source = file.canonicalize().map_err(|error| ContainerError::io(file, error))?;
+        let source = existing_path(file).map_err(|error| ContainerError::io(file, error))?;
         let kind = peek(&source)?;
         let root = area.folder_of(&source);
         std::fs::create_dir_all(&root).map_err(|error| ContainerError::io(&root, error))?;
@@ -188,7 +189,7 @@ impl Working {
     ///
     /// As [`Working::open`], but never [`ContainerError::Busy`].
     pub fn view(area: &Area, file: &Path) -> Result<Working, ContainerError> {
-        let source = file.canonicalize().map_err(|error| ContainerError::io(file, error))?;
+        let source = existing_path(file).map_err(|error| ContainerError::io(file, error))?;
         let kind = peek(&source)?;
         let root = area.scratch("view");
         std::fs::create_dir_all(&root).map_err(|error| ContainerError::io(&root, error))?;

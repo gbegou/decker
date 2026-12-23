@@ -192,6 +192,21 @@ fn formulas_lists_and_braces_nested_without_end_are_read() {
 }
 
 #[test]
+fn brackets_opened_by_thousands_take_a_time_that_grows_with_their_number() {
+    // Gone through once for each bracket, these would take minutes.
+    let many = 100_000;
+    let texts = ["[", "[x](", "^[", "[a] [", "@a [", "![", "[x]{", "*a ", "~a ", "^a ", "**a *", "$a ", "`a ", "a\\["]
+        .map(|one| format!("{}\n", one.repeat(many)));
+    for text in texts {
+        let what = text[..10].to_string();
+        let start = std::time::Instant::now();
+        ends(&what, move || drop(decker_text::markdown::read(&text, &Default::default())));
+        println!("{what}: {:?}", start.elapsed());
+        assert!(start.elapsed() < Duration::from_secs(20), "{what}: {:?}", start.elapsed());
+    }
+}
+
+#[test]
 fn a_text_cut_or_scrambled_anywhere_is_read_without_a_crash() {
     let text = std::fs::read_to_string(samples().join("everything.md")).expect("the sample is there");
     let document = decker_doc::format::read(&text, &Default::default()).expect("a document");

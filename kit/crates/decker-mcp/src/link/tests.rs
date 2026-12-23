@@ -72,7 +72,7 @@ impl Scene {
 #[test]
 fn an_edit_arrives_in_the_window_as_a_step_the_person_can_undo() {
     let scene = scene();
-    let canonical = scene.home.path().join("talk.dks").canonicalize().expect("there");
+    let canonical = decker_session::full_path(&scene.home.path().join("talk.dks"));
     assert!(reach::has(&scene.app, &canonical));
     assert!(!reach::has(&scene.app, Path::new("/nowhere.dks")));
     assert!(scene.run("list_documents", &json!({})).text.contains("open in a window"));

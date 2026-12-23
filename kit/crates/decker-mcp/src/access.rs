@@ -7,13 +7,15 @@
 
 use std::path::{Path, PathBuf};
 
+use decker_session::existing_path;
+
 use crate::consent::{Caller, Permission};
 use crate::outcome::{refuse, Stop};
 
 /// The full path of a file that may not exist yet: the part that exists is followed, the
 /// rest is added as written. `None` when the rest climbs out (`..`) or nothing of it exists.
 fn full(path: &Path) -> Option<PathBuf> {
-    if let Ok(full) = path.canonicalize() {
+    if let Ok(full) = existing_path(path) {
         return Some(full);
     }
     // A link that leads to nothing would be written through to wherever it points.
@@ -48,7 +50,7 @@ pub fn resolve(caller: &Caller, written: &str) -> Result<PathBuf, Stop> {
 
 /// Whether a full path is in one of the folders given.
 pub fn is_inside(caller: &Caller, path: &Path) -> bool {
-    caller.roots.iter().any(|root| root.canonicalize().is_ok_and(|root| path.starts_with(root)))
+    caller.roots.iter().any(|root| existing_path(root).is_ok_and(|root| path.starts_with(root)))
 }
 
 /// Goes on when a path may be used, and stops with a question otherwise. `what` says what
@@ -79,9 +81,9 @@ fn home() -> Option<PathBuf> {
 /// is a place where everything is (the person's folder, the top of a disk, the program's own
 /// folder on Windows), as when a program with windows starts it.
 pub fn usual_root() -> Option<PathBuf> {
-    let folder = std::env::current_dir().ok()?.canonicalize().ok()?;
-    let is = |other: Option<PathBuf>| other.and_then(|other| other.canonicalize().ok()).is_some_and(|o| o == folder);
-    let holds_home = home().and_then(|home| home.canonicalize().ok()).is_some_and(|home| home.starts_with(&folder));
+    let folder = existing_path(&std::env::current_dir().ok()?).ok()?;
+    let is = |other: Option<PathBuf>| other.and_then(|other| existing_path(&other).ok()).is_some_and(|o| o == folder);
+    let holds_home = home().and_then(|home| existing_path(&home).ok()).is_some_and(|home| home.starts_with(&folder));
     let system = is(std::env::var_os("SystemRoot").map(|root| PathBuf::from(root).join("System32")));
     (!holds_home && !system && folder.parent().is_some()).then_some(folder)
 }

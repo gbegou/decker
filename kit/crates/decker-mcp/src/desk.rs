@@ -283,7 +283,7 @@ fn closed() -> Stop {
 /// A path as an assistant is shown it: relative to the first folder given when it is in it,
 /// so that it is short, and with `/` between the names.
 pub fn shown(caller: &Caller, path: &Path) -> String {
-    let root = caller.roots.first().and_then(|root| root.canonicalize().ok());
+    let root = caller.roots.first().and_then(|root| decker_session::existing_path(root).ok());
     let short: Option<PathBuf> = root.and_then(|root| path.strip_prefix(root).ok().map(Path::to_path_buf));
     let path = short.filter(|short| !short.as_os_str().is_empty()).unwrap_or_else(|| path.to_path_buf());
     path.display().to_string().replace('\\', "/")

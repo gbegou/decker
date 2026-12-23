@@ -249,7 +249,7 @@ impl OpenLibrary {
                 Some(self.take_fields(old.as_deref(), kind, key, fields)?)
             }
             (ProposalKind::Notation { old, .. }, ProposalAnswer::Notation(entry)) => {
-                self.change_notations(NotationChange::Put { old, entry })?.name
+                self.change_notations(NotationChange::Put { old, entry, was: None })?.name
             }
             _ => return Err("This answer does not match the proposal.".to_string()),
         };

@@ -11024,6 +11024,17 @@
                     "string",
                     "null"
                   ]
+                },
+                "was": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/EntryEdit"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
                 }
               },
               "required": [

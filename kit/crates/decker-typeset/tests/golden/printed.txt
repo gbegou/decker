@@ -1,4 +1,4 @@
-A4 article, US Letter article, Two-column article, Technical report, IEEE journal, AMS article
+A4 article, US Letter article, Two-column article, Technical report, AMS article
   sec:a: 1
   sec:b: 1.1 <- Section 1.1
   sec:c: 2 <- Section 2
@@ -64,15 +64,37 @@ Elsevier article, Elsevier 1p, Elsevier 3p, Elsevier 5p
   listed: [1] D. Knuth, The Book, P, 1984.
   listed: [2] L. Lamport, Another, P, 1994.
 
-APS (REVTeX)
-  sec:a: 1
-  sec:b: 1.1 <- Section 1.1
-  sec:c: 2 <- Section 2
+IEEE journal
+  sec:a: I
+  sec:b: I.A <- Section I.A
+  sec:c: II <- Section II
   sec:d: A <- Appendix A
   fig:a: Figure 1 <- Figure 1
   fig:b: Figure 2 <- Figure 2
   fig:c: Figure 3 <- Figure 3
-  tab:a: Table 1 <- Table 1
+  tab:a: TABLE I <- Table I
+  lst:a: Listing 1 <- Listing 1
+  lst:b: Listing 2 <- Listing 2
+  thm:a: Theorem 1 <- Theorem 1
+  thm:b: Theorem 2 <- Theorem 2
+  eq:a: (1) <- Equation 1
+  eq:b: (2) <- Equation 2
+  eq:c: (3) <- Equation 3
+  eq:d: (4) <- Equation 4
+  eq:e: (5) <- Equation 5
+  cited: [1] and [2] and [1].
+  listed: [1] D. Knuth, The Book. P, 1984.
+  listed: [2] L. Lamport, Another. P, 1994.
+
+APS (REVTeX)
+  sec:a: I
+  sec:b: I.A <- Section I.A
+  sec:c: II <- Section II
+  sec:d: A <- Appendix A
+  fig:a: Figure 1 <- Figure 1
+  fig:b: Figure 2 <- Figure 2
+  fig:c: Figure 3 <- Figure 3
+  tab:a: TABLE I <- Table I
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
@@ -182,7 +204,7 @@ numbers by section, roman tables
   fig:a: Figure 1.1 <- Figure 1.1
   fig:b: Figure 1.2 <- Figure 1.2
   fig:c: Figure A.1 <- Figure A.1
-  tab:a: Table 1.I <- Table 1.I
+  tab:a: TABLE 1.I <- Table 1.I
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1

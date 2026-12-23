@@ -257,3 +257,36 @@ fn looking_is_not_work() {
     close(&host, session);
     assert_eq!(place.working_folders(), 0);
 }
+
+#[test]
+fn a_save_is_answered_once_the_text_is_on_the_disk() {
+    for (name, making) in KINDS {
+        let place = Place::new();
+        let (host, _received) = place.host();
+        let path = made(&place, &host, name, making);
+        let session = open(&host, &path);
+        let start = source(&host, session);
+        for round in 0..5 {
+            // Several changes wait before the save: a save that is answered when it is only asked
+            // for is caught here.
+            for step in 0..5 {
+                let text = start.replacen("Title", &format!("Title {round}{step}"), 1);
+                let set = call(&host, json!({"type": "SetSource", "value": {"session": session, "text": text}}));
+                assert_ne!(set["type"], "Failed", "{set}");
+            }
+            let saved = call(&host, json!({"type": "Save", "value": {"session": session}}));
+            let written = std::fs::read(text_file(&path)).expect("read");
+            assert_eq!(saved, json!({"type": "Done"}), "{name}");
+            // One file is packed: there the word is looked for by opening a copy of it.
+            let copy = place.path(&format!("{round} {name}"));
+            if text_file(&path) == path {
+                std::fs::write(&copy, written).expect("copied");
+                let (_, copied) = offered(&host, &copy);
+                assert!(source(&host, copied).contains(&format!("Title {round}4")), "{name}");
+                close(&host, copied);
+            } else {
+                assert!(String::from_utf8_lossy(&written).contains(&format!("Title {round}4")), "{name}");
+            }
+        }
+    }
+}

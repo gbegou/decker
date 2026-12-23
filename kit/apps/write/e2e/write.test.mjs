@@ -745,6 +745,15 @@ test("a Typst project opens as source beside its pages, says where Typst stops, 
   const source = page.getByRole("textbox", { name: "Document source" });
   await source.getByText("Deep water.").waitFor();
   assert.equal(await page.getByRole("menuitem", { name: "Review", exact: true }).count(), 0);
+  // A Typst project is not a document that can be kept as a file: no copy is offered, by a key either.
+  await page.getByRole("menuitem", { name: "File", exact: true }).first().click();
+  const copies = page.locator("[data-menu-command=saveAs]:enabled, [data-menu-command=saveAsFolder]:enabled");
+  assert.equal(await copies.count(), 0);
+  await page.keyboard.press("Escape");
+  let asked = false;
+  const answer = (dialog) => ((asked = true), dialog.dismiss());
+  page.on("dialog", answer);
+  await page.keyboard.press("Control+Shift+s");
 
   // A mistake is typed at the end: Typst's words show, with the line.
   await source.click();
@@ -760,6 +769,7 @@ test("a Typst project opens as source beside its pages, says where Typst stops, 
   await page.keyboard.press("Control+s");
   await until(async () => (await status(page, "saved")) === "Saved", "the project to be saved");
   assert.equal(await readFile(file, "utf8"), "= Waves\n\nDeep water.\nShallow too.");
+  assert.equal(asked, false, "no place for a copy was asked for");
   await page.close();
 });
 

@@ -27,14 +27,31 @@ pub(super) struct Places {
     together: usize,
     /// Whether they were given an institution: the next author starts another group.
     placed: bool,
+    /// The e-mail addresses written with an institution, as Springer's classes have them:
+    /// the rank of the institution, and the address.
+    addresses: Vec<(usize, String)>,
+}
+
+/// One institution of a command that names several, before its name is read.
+#[derive(Default)]
+struct InstitutionPart {
+    /// The marks that point at it.
+    marks: Vec<String>,
+    /// What its name is written with.
+    name: Vec<Node>,
+    /// The e-mail addresses written after the name.
+    addresses: Vec<String>,
 }
 
 impl Importer<'_> {
     /// Gives an e-mail address to the last author named, unless an author has it already
-    /// (it was then read beside that author's name).
-    pub(super) fn address(&mut self, address: String) {
+    /// (it was then read beside that author's name), or it is written with an institution (see
+    /// [`Importer::settle_places`]).
+    pub(super) fn address(&mut self, address: String, places: &Places) {
         let authors = &mut self.document.meta.authors;
-        if authors.iter().any(|author| author.email == address) {
+        if places.addresses.iter().any(|(_, one)| address.contains(one.as_str()))
+            || authors.iter().any(|author| author.email == address)
+        {
             return;
         }
         if let Some(author) = authors.last_mut() {
@@ -136,29 +153,33 @@ impl Importer<'_> {
     pub(super) fn affiliation(&mut self, command: &Command, journal: &Journal, places: &mut Places) {
         let nodes = command.mandatory(0).unwrap_or_default();
         // Each institution starts at a mark or after an `\and`.
-        let mut parts: Vec<(Vec<String>, Vec<Node>)> = vec![(Vec::new(), Vec::new())];
+        let mut parts = vec![InstitutionPart::default()];
         for node in nodes {
             let mark = node.as_command().filter(|inner| is_place_mark(journal, &inner.name));
             if node.is_command("and") || mark.is_some() {
-                parts.push((Vec::new(), Vec::new()));
+                parts.push(InstitutionPart::default());
             }
             // `last_mut` cannot be `None`: the list starts with a part.
             let Some(part) = parts.last_mut() else { continue };
-            let address = node.as_command().is_some_and(|inner| listed(&journal.reading.email, &inner.name));
-            match mark {
-                Some(mark) => part.0 = marks(&trimmed(mark.mandatory(0).unwrap_or_default())),
-                // An address is given to an author, not to the institution.
-                None if node.is_command("and") || address => {}
-                None => part.1.push(node.clone()),
+            let address = node.as_command().filter(|inner| listed(&journal.reading.email, &inner.name));
+            match (mark, address) {
+                (Some(mark), _) => part.marks = marks(&trimmed(mark.mandatory(0).unwrap_or_default())),
+                // `\email{ana@brest.fr, ben@brest.fr}`: for the authors of the institution, not a
+                // part of its name.
+                (None, Some(address)) => {
+                    let written = trimmed(address.mandatory(0).unwrap_or_default());
+                    let one = written.split([',', ';']).map(str::trim).filter(|one| !one.is_empty());
+                    part.addresses.extend(one.map(str::to_string));
+                }
+                (None, None) if node.is_command("and") => {}
+                (None, None) => part.name.push(node.clone()),
             }
         }
-        let named: Vec<(Vec<String>, String)> = parts
-            .into_iter()
-            .map(|(marks, nodes)| (marks, self.institution_name(&nodes)))
-            .filter(|(_, name)| !name.is_empty())
-            .collect();
+        let named = parts.into_iter().map(|part| (self.institution_name(&part.name), part));
+        let named: Vec<(String, InstitutionPart)> = named.filter(|(name, _)| !name.is_empty()).collect();
         let several = named.len() > 1;
-        for (rank, (mut marks, name)) in named.into_iter().enumerate() {
+        for (rank, (name, part)) in named.into_iter().enumerate() {
+            let mut marks = part.marks;
             if marks.is_empty() {
                 marks = self::marks(&command.optional_text(0).unwrap_or_default());
             }
@@ -166,7 +187,8 @@ impl Importer<'_> {
                 // In a list without marks, the numbers are the ranks.
                 marks.push((rank + 1).to_string());
             }
-            self.institution(name, marks, places);
+            let rank = self.institution(name, marks, places);
+            places.addresses.extend(part.addresses.into_iter().map(|address| (rank, address)));
         }
     }
 
@@ -179,11 +201,12 @@ impl Importer<'_> {
             let values = key_values(nodes).into_iter().map(|(_, value)| value).filter(|value| !value.is_empty());
             return values.collect::<Vec<_>>().join(", ");
         }
-        self.text(nodes).to_plain().trim().to_string()
+        // The comma before an address that follows the name goes with the address.
+        self.text(nodes).to_plain().trim().trim_end_matches(',').trim_end().to_string()
     }
 
-    /// Adds one institution with its marks to the document, once.
-    fn institution(&mut self, name: String, marks: Vec<String>, places: &mut Places) {
+    /// Adds one institution with its marks to the document, once, and gives its rank.
+    fn institution(&mut self, name: String, marks: Vec<String>, places: &mut Places) -> usize {
         let meta = &mut self.document.meta;
         let rank = match meta.affiliations.iter().position(|known| *known == name) {
             Some(rank) => rank,
@@ -194,7 +217,7 @@ impl Importer<'_> {
         };
         if !marks.is_empty() {
             places.ranks.extend(marks.into_iter().map(|mark| (mark, rank)));
-            return;
+            return rank;
         }
         for author in meta.authors.iter_mut().skip(places.together) {
             if !author.affiliations.contains(&rank) {
@@ -202,9 +225,11 @@ impl Importer<'_> {
             }
         }
         places.placed = true;
+        rank
     }
 
-    /// Gives each author the institutions their marks name, once all are read.
+    /// Gives each author the institutions their marks name, once all are read, and the addresses
+    /// written with an institution to its authors who have none, in their order.
     pub(super) fn settle_places(&mut self, places: &Places) {
         let meta = &mut self.document.meta;
         let count = meta.affiliations.len();
@@ -216,6 +241,13 @@ impl Importer<'_> {
                 if let Some(rank) = rank.filter(|rank| !author.affiliations.contains(rank)) {
                     author.affiliations.push(rank);
                 }
+            }
+        }
+        for (rank, address) in &places.addresses {
+            let known = meta.authors.iter().any(|author| author.email == *address);
+            let theirs = |author: &&mut Author| author.email.is_empty() && author.affiliations.contains(rank);
+            if let Some(author) = meta.authors.iter_mut().find(theirs).filter(|_| !known) {
+                author.email.clone_from(address);
             }
         }
     }
