@@ -128,8 +128,8 @@ For each glyph outside any atom, `Reader::glyph` looks at every atom before it.
 
 Going from an atom to the one around it, as the same file does for blocks, and counting characters from the glyph before
 instead of from the start of the stretch, gives **the same places in 120 to 180 ms instead of 475 to 560** (compared
-place by place, on this document only). That is about 0.35 s off every edit, for some twenty lines. It was tried and
-taken out again: it changes a shared file.
+place by place, on this document only). That is about 0.35 s off every edit, for some twenty lines. The first of the two
+is done since: see [below](#after-the-trials).
 
 By parts, only the places in the chapters laid out again would have to be read. This was not measured.
 
@@ -232,9 +232,18 @@ a formula from 2.6 s to about 0.6 s. These two are estimates, not measures.
 
 ## Faults found on the way
 
-Not corrected here:
+Corrected since, each with a test (`kit/crates/decker-typeset/tests/chapters.rs`, `kit/crates/decker-host/tests/thesis.rs`):
 
-- A document with chapters **and** a table of contents or a bibliography is refused whole by Typst ("pagebreaks are not
-  allowed inside of containers"): decker puts the list in a block, and its title starts a page. The trials go around it.
-- With the notes at the end of the document, their text is never printed: the marks are there, the list is not.
-- A reference says "Equation 3" when formulas are numbered through the document and "Equation (1.1)" when by section.
+- **A document with chapters and a table of contents or a list of works was refused whole** by Typst ("pagebreaks are
+  not allowed inside of containers"), since the lists are written, 8 December 2026: a list stands in a block, so that a
+  click on it is known, and its title is of level 1, which started a page from inside. So did a chapter someone added
+  while changes are tracked, and one inside a quotation. The page is now asked for before the block. No test had both
+  chapters and a list: the layouts decker comes with are those of papers, and none has chapters. The tests of what is
+  printed go through those layouts; the thesis of the benchmark had none either.
+- **Notes kept for the end were never printed**: only their marks were. The function that prints them was there since
+  7 December, and nothing called it. The tests of these notes were those of the Word file, where Word prints them. They
+  now come last, after the works, as in the Word file.
+- **A reference said "Equation 3" for the formula (3)**, but "Equation (1.1)" when numbered by section. It is now
+  "Equation (3)", as in the Word file. The number alone (`-@eq:a`) has no brackets in either case: the text around it
+  writes its own.
+- **A reference to a chapter said "Section 1"**, where the Word file says "Chapter 1". It now does too.
