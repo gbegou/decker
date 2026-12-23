@@ -5,4 +5,4 @@ A formula of arXiv:2101.00025, kept for: \notag.
 g_{u}'(t) & = e^{t(1 - \frac{1}{s})} \cdot \left[\gamma_{cs}(t) + u(t)^2 \right] > 0 \notag
 \end{align}
 === typst
-g'_u (t) & = e^(t(1 - 1/s)) dot.op [gamma_(c s)(t) + u(t)^2 ] > 0
+g_u' (t) & = e^(t(1 - 1/s)) dot.op lr([gamma_(c s) (t) + u(t)^2]) > 0

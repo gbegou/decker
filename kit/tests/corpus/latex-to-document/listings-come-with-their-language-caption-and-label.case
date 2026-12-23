@@ -19,20 +19,49 @@ for i in range(3):
 [1, 2]
 \end{lstlisting}
 \end{document}
-=== old-markdown
-See @lst:solve and @lst:loop.
+=== document
++++
+[layout]
+base = "A4 article"
+base_version = 1
 
-```c
+[layout.page]
+width = "612pt"
+height = "792pt"
+
+[layout.page.margins]
+top = "124.8pt"
+bottom = "119.25pt"
+left = "133.77pt"
+right = "134.52pt"
+
+[layout.text]
+font = "New Computer Modern"
+size = "9.96pt"
+leading = 0.53
+indent = "14.94pt"
+
+[layout.headings]
+sizes = ["14.35pt", "11.96pt", "9.96pt"]
+above = "14.94pt"
+below = "9.96pt"
++++
+
+See -@lst:solve and -@lst:loop.
+
+```csharp
   int x = 1;
 ```
-Listing: The *solver*. {#lst:solve}
+
+: The solver. {#lst:solve}
 
 ```python
 for i in range(3):
     print(i)
 ```
-Listing: A loop. {#lst:loop}
 
-```text
+: A loop. {#lst:loop}
+
+```
 [1, 2]
 ```

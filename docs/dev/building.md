@@ -135,6 +135,10 @@ To add a case, add a file to the right folder; no Rust is needed. The folders an
 each expects are listed in [`kit/tests/corpus/README.md`](../../kit/tests/corpus/README.md).
 The format is documented in the `decker-corpus` crate.
 
+The conversions are compared with the converters themselves in
+`crates/decker-convert/tests/corpus.rs`, whose first lines say how to write the cases again after
+a change that is meant.
+
 A case the code does not pass yet carries a part `=== pending` saying why. It is counted,
 not failed; when it starts passing, the test asks for the mark to be removed.
 

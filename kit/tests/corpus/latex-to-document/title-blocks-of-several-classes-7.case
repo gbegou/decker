@@ -6,7 +6,28 @@ Title blocks of several classes (class epl2).
 \author{Ada Lovelace\inst{2} \and Charles Babbage\inst{1}}
 \institute{\inst{1} Cambridge \\ \inst{2} Analytical Society, London}
 \begin{document}\maketitle Text.\end{document}
-=== old-markdown
+=== document
++++
+title = "T"
+affiliations = ["Cambridge", "Analytical Society, London"]
+
+[[authors]]
+name = "Ada Lovelace"
+affiliations = [2]
+
+[[authors]]
+name = "Charles Babbage"
+affiliations = [1]
+
+[layout]
+base = "A4 article"
+base_version = 1
+
+[layout.citations]
+style = "american-physics-society"
+
+[layout.output.latex_class]
+name = "epl2"
++++
+
 Text.
-=== old-warnings
-layout: The class epl2 is not known here: its look is read from its options and its preamble as if it were article, and the LaTeX export uses the class itself.

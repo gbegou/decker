@@ -122,7 +122,7 @@ fn replace_letter(text: &str, letter: char, with: &str) -> Result<String, String
 ///
 /// let found = read_macros("\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}\n\\DeclareMathOperator{\\tr}{tr}");
 /// assert_eq!(found[0].name, "norm");
-/// assert_eq!(found[0].typst, "|| #1 ||");
+/// assert_eq!(found[0].typst, "||#1||");
 /// assert_eq!(found[1].typst, "op(\"tr\")");
 /// ```
 pub fn read_macros(source: &str) -> Vec<ReadMacro> {

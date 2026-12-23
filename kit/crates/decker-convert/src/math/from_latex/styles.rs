@@ -4,8 +4,8 @@
 use decker_tex::ArgumentKind::Mandatory;
 use decker_tex::{Command, Node, NodeKind};
 
-use super::items::{argument, quoted, Item};
-use super::sequence::Converter;
+use super::items::{argument, join, quoted, Item};
+use super::sequence::{symbol_item, Converter};
 
 /// The commands of styles of letters, and the Typst functions they become, the outer
 /// one first: LaTeX's bold letters are upright, Typst's `bold` alone is not.
@@ -17,7 +17,6 @@ const STYLES: &[(&str, &[&str])] = &[
     ("pmb", &["bold"]),
     ("mathbfit", &["bold"]),
     ("mathrm", &["upright"]),
-    ("textup", &["upright"]),
     ("mathit", &["italic"]),
     ("textit", &["italic"]),
     ("emph", &["italic"]),
@@ -40,7 +39,7 @@ const SWITCHES: &[(&str, &str)] =
     &[("rm", "mathrm"), ("bf", "mathbf"), ("it", "mathit"), ("cal", "mathcal"), ("sf", "mathsf"), ("tt", "mathtt")];
 
 /// The commands whose argument is a text.
-const TEXTS: &[&str] = &["text", "textrm", "textnormal", "mbox", "hbox"];
+const TEXTS: &[&str] = &["text", "textrm", "textup", "textnormal", "textmd", "textsc", "mbox", "hbox"];
 
 /// The accents of LaTeX and the Typst accents they become.
 const ACCENTS: &[(&str, &str)] = &[
@@ -86,7 +85,13 @@ impl Converter {
         let name = command.name.as_str();
         let body = command.mandatory(0).unwrap_or(&[]);
         if let Some((_, functions)) = STYLES.iter().find(|(style, _)| *style == name) {
-            if !body.is_empty() {
+            // `\textsf{AOCR-THR}` is a text, whose hyphen is not a minus; a letter alone is
+            // the same either way.
+            let words = body.iter().any(|node| node.as_text().is_some_and(|text| text.chars().count() > 1));
+            if name.starts_with("text") && words {
+                let text = join(&self.text(body));
+                items.push(wrapped(functions, text));
+            } else if !body.is_empty() {
                 items.push(self.styled(functions, body));
             }
         } else if TEXTS.contains(&name) {
@@ -108,7 +113,7 @@ impl Converter {
             [node] => node.as_text().filter(|text| text.chars().all(|c| c.is_ascii_alphabetic())),
             _ => None,
         };
-        let mut text = match word {
+        let text = match word {
             Some(capital) if functions == ["bb"] && capital.len() == 1 && capital.chars().all(|c| c.is_uppercase()) => {
                 return Item::atom(capital.repeat(2));
             }
@@ -119,10 +124,7 @@ impl Converter {
             // `{\rm{ }}`: a style of nothing is nothing.
             return Item::atom("");
         }
-        for function in functions.iter().rev() {
-            text = format!("{function}({})", argument(&text));
-        }
-        Item::atom(text)
+        wrapped(functions, text)
     }
 
     /// A text of a formula (`\text{if $x > 0$}`): texts in quotes, and the formulas in it
@@ -150,6 +152,12 @@ impl Converter {
                     }
                     items.extend(self.items(&math.body));
                 }
+                NodeKind::Command(command) if command.name == "ensuremath" || is_symbol(command) => {
+                    if !text.is_empty() {
+                        items.push(Item::atom(quoted(&std::mem::take(text))));
+                    }
+                    items.extend(self.items(std::slice::from_ref(node)));
+                }
                 NodeKind::Command(command) => match command.name.as_str() {
                     "," | " " | ";" | ":" | "quad" | "qquad" | "\\" => text.push(' '),
                     "%" | "&" | "$" | "#" | "_" | "{" | "}" => text.push_str(&command.name),
@@ -165,4 +173,19 @@ impl Converter {
             }
         }
     }
+}
+
+/// Typst in calls of functions, the outer first: `upright(bold(x))`.
+fn wrapped(functions: &[&str], mut text: String) -> Item {
+    for function in functions.iter().rev() {
+        text = format!("{function}({})", argument(&text));
+    }
+    Item::atom(text)
+}
+
+/// Whether a command in a text stands for a symbol (`\bullet`), rather than for a character
+/// LaTeX needs written so (`\%`) or for something done to its argument.
+fn is_symbol(command: &Command) -> bool {
+    let letters = command.name.chars().all(|c| c.is_ascii_alphabetic());
+    letters && command.arguments.is_empty() && symbol_item(&command.name).is_some()
 }

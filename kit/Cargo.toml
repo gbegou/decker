@@ -30,6 +30,7 @@ decker-layout = { path = "crates/decker-layout" }
 decker-typeset = { path = "crates/decker-typeset" }
 decker-tex = { path = "crates/decker-tex" }
 decker-convert = { path = "crates/decker-convert" }
+decker-corpus = { path = "crates/decker-corpus" }
 decker-history = { path = "crates/decker-history" }
 decker-container = { path = "crates/decker-container" }
 decker-spell = { path = "crates/decker-spell" }

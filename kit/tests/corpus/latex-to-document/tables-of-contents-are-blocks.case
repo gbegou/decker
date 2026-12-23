@@ -5,27 +5,15 @@ Tables of contents are blocks.
 \listoffigures\listoftables
 \section{Intro}
 Text.
-=== old-markdown
-```typst
-#outline()
-```
-```latex
-\tableofcontents
-```
+=== document
+::: {.contents}
+:::
 
-```typst
-#outline(title: [List of Figures], target: figure.where(kind: image))
-```
-```latex
-\listoffigures
-```
+::: {.figures}
+:::
 
-```typst
-#outline(title: [List of Tables], target: figure.where(kind: table))
-```
-```latex
-\listoftables
-```
+::: {.tables}
+:::
 
 # Intro
 

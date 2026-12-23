@@ -11,7 +11,30 @@ Title blocks of several classes (class jfm).
 \noindent\textbf{Keywords:} waves, mixing.
 
 Text.\end{document}
-=== old-markdown
+=== document
++++
+title = "T"
+affiliations = ["Analytical Society, London, UK", "Cambridge, UK"]
+abstract = "A."
+
+[[authors]]
+name = "Ada Lovelace"
+affiliations = [1]
+email = "ada_l@example.org"
+
+[[authors]]
+name = "George Boole"
+affiliations = [2]
+
+[[authors]]
+name = "Charles Babbage"
+affiliations = [1, 2]
+
+[layout]
+base = "JFM"
+base_version = 1
++++
+
+**Keywords:** waves, mixing.
+
 Text.
-=== old-warnings
-layout: The look of the class jfm is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

@@ -6,4 +6,4 @@ A formula of arXiv:2101.00009, kept for: \Leftrightarrow.
      (A'\Delta^- A  + 4n\mu K^{1}) \beta = A'\Delta^- V.
 \end{align*}
 === typst
--1/(2 n) A' Delta^- (V - A beta) + 2 mu K^(1) beta = 0 arrow.l.r.double (A' Delta^- A + 4 n mu K^1) beta = A' Delta^- V.
+- 1/(2n) A' Delta^- (V - A beta) + 2 mu K^((1)) beta = 0 <=> (A' Delta^- A + 4n mu K^1) beta = A' Delta^- V .

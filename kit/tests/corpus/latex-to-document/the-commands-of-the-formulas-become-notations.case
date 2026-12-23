@@ -17,9 +17,34 @@ A flow, \eg a jet, at $\Rey = 10^4$ in $\R^3$, by \gls{dns}.
   \pd{\bu}{t} = 0
 \ee
 \end{document}
-=== old-markdown
-A flow, e.g. a jet, at $Rey = 10^4$ in $RR^3$, by @dns.
+=== document
++++
+[layout]
+base = "A4 article"
+base_version = 1
 
-$$ pd(bu, t) = 0 $$
-=== old-warnings
-3 commands of the formulas are now notations (Notations ▸ Manage notations…): their descriptions are to write
+[layout.page]
+width = "612pt"
+height = "792pt"
+
+[layout.page.margins]
+top = "124.8pt"
+bottom = "119.25pt"
+left = "133.77pt"
+right = "134.52pt"
+
+[layout.text]
+font = "New Computer Modern"
+size = "9.96pt"
+leading = 0.53
+indent = "14.94pt"
+
+[layout.headings]
+sizes = ["14.35pt", "11.96pt", "9.96pt"]
+above = "14.94pt"
+below = "9.96pt"
++++
+
+A flow, e.g. a jet, at $italic("Re") = 10^4$ in $RR^3$, by @dns.
+
+$$ (partial bold(u))/(partial t) = 0 $$

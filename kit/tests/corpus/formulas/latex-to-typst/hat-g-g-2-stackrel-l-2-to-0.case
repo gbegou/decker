@@ -3,4 +3,4 @@ A formula of arXiv:2101.00009, kept for: \stackrel.
 === latex
 $\|\hat{g}-g_*\|_2 \stackrel{L^2}{\to} 0$
 === typst
-parallel hat(g) - g_* parallel_2 op(arrow.r, limits: true)^(L^2) 0
+||hat(g) - g_* ||_2 limits(->)^(L^2) 0

@@ -8,13 +8,13 @@ Subfigures are panels.
 \caption{Both.}
 \label{fig:both}
 \end{figure}
-=== old-markdown
-::: {.subfigures #fig:both}
-![Calm.](assets/a){#fig:calm}
-![Storm.](assets/b)
+=== document
+::: {#fig:both .subfigures}
+![Calm.](a){#fig:calm}
+![Storm.](b)
 
 Both.
 :::
-=== old-warnings
-picture a: the file is not found: its figure is empty
-picture b: the file is not found: its figure is empty
+=== remarks
+latex.missing-file: The file a is not beside the LaTeX source: it was not copied.
+latex.missing-file: The file b is not beside the LaTeX source: it was not copied.

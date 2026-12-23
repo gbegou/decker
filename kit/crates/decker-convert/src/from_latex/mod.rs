@@ -10,6 +10,7 @@
 //! | file | reads |
 //! |---|---|
 //! | `mod.rs` (this file) | the interface, and what the others share |
+//! | `authors.rs` | the authors and their institutions |
 //! | `front.rs` | the title, the authors, the abstract, the class |
 //! | `page.rs` | the page of LaTeX's own classes: paper, size of type, columns, spacing |
 //! | `geometry.rs` | the margins the preamble sets: `geometry`, `fullpage`, `\setlength` |
@@ -27,6 +28,7 @@
 //! What is not understood is left out or kept as text, and said: each such place is
 //! a [`Diagnostic`] in what [`read`] gives, with the line of the source.
 
+mod authors;
 mod biblatex;
 mod blocks;
 mod characters;
@@ -80,6 +82,9 @@ struct Importer<'a> {
     /// The folders `\graphicspath` names, where pictures are looked for too
     /// (`images/`).
     picture_folders: Vec<String>,
+    /// The figures drawn in LaTeX itself: the file that keeps the source of each, and the
+    /// source.
+    drawings: Vec<(String, String)>,
     /// The works the source lists itself: the key of each, and its text.
     works: Vec<(String, String)>,
     /// The works of a `.bbl` file made by biblatex: the key of each, and its entry
@@ -95,6 +100,9 @@ struct Importer<'a> {
     citations: BTreeMap<String, Span>,
     /// The acronyms the source defines, by name.
     acronyms: BTreeSet<String>,
+    /// The names of the people who made the tracked changes, by the short name the changes
+    /// give (`\definechangesauthor[name={Ana Ruiz}]{AR}`).
+    reviewers: BTreeMap<String, String>,
     /// The files beside the source: its pictures, its bibliography.
     beside: &'a Beside<'a>,
     /// The environments already reported as unknown.
@@ -145,7 +153,7 @@ struct Beside<'a> {
 
 /// Reads LaTeX source as [`read`] does, with the files beside it.
 fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
-    let tree = reader().read_document(source);
+    let tree = reader_for(source).read_document(source);
     let mut importer = Importer {
         source,
         file,
@@ -155,12 +163,14 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         appendix: false,
         pictures: Vec::new(),
         picture_folders: floats::picture_folders(&tree.preamble),
+        drawings: Vec::new(),
         works: Vec::new(),
         entries: Vec::new(),
         aliases: BTreeMap::new(),
         references: BTreeMap::new(),
         citations: BTreeMap::new(),
         acronyms: BTreeSet::new(),
+        reviewers: marked::reviewers(&tree),
         beside,
         unknown_environments: BTreeSet::new(),
         unknown: BTreeSet::new(),
@@ -184,6 +194,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     importer.unknown_references();
     importer.unknown_citations(&made);
     made.extend(notations);
+    made.append(&mut importer.drawings);
     for (attrs, kind) in std::mem::take(&mut importer.blocks) {
         let end = importer.document.blocks().len();
         importer.document.insert(end, attrs, kind);
@@ -395,6 +406,20 @@ fn reader() -> Reader {
     }
     for (name, parameters, body) in KERNEL {
         reader.macros.define(name, parameters, body);
+    }
+    reader
+}
+
+/// The reader for one source: [`reader`], which knows too that the environments the source
+/// declares with `\newtheorem` take a name in brackets (`\begin{thm}[Stokes]`).
+fn reader_for(source: &str) -> Reader {
+    let mut reader = reader();
+    for (at, declared) in source.match_indices("\\newtheorem") {
+        let rest = source[at + declared.len()..].trim_start_matches('*').trim_start();
+        let name = rest.strip_prefix('{').and_then(|rest| rest.split_once('}')).map(|(name, _)| name.trim());
+        if let Some(name) = name.filter(|name| !name.is_empty() && name.chars().all(char::is_alphanumeric)) {
+            let _ = reader.signatures.add_environment(name, "o");
+        }
     }
     reader
 }

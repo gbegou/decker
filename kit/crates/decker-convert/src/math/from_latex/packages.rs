@@ -60,7 +60,9 @@ impl Converter {
             "ket" => Item::atom(lr("|", &self.convert(argument(0)), "chevron.r")),
             "bra" => Item::atom(lr("chevron.l", &self.convert(argument(0)), "|")),
             "ketbra" => {
-                let (ket, bra) = (self.convert(argument(0)), self.convert(argument(1)));
+                // `\ketbra{a}` is `\ketbra{a}{a}`.
+                let second = if argument(1).is_empty() { argument(0) } else { argument(1) };
+                let (ket, bra) = (self.convert(argument(0)), self.convert(second));
                 Item::atom(format!("{} {}", lr("|", &ket, "chevron.r"), lr("chevron.l", &bra, "|")))
             }
             "braket" | "expval" | "ev" => {
@@ -104,7 +106,7 @@ impl Converter {
         let second = second.map(|second| self.convert(second));
         let body = match (name, second) {
             ("braket", Some(second)) => format!("{first} mid(|) {second}"),
-            ("braket", None) => first.replace(" | ", " mid(|) "),
+            ("braket", None) => first.replacen('|', " mid(|) ", 1),
             (_, Some(state)) => format!("{state} mid(|) {first} mid(|) {state}"),
             (_, None) => first,
         };

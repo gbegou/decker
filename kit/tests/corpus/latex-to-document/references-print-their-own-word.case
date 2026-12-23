@@ -5,7 +5,14 @@ References print their own word.
 See Fig.~\ref{fig:tank}, Table \ref{tab:runs}, equation (\ref{eq:ns}), Eqs.~\eqref{eq:ns} and \eqref{eq:two},
 Section~\ref{sec:one}, (\ref{eq:ns}) and Fig.~\ref{fig:tank}a.
 Cited \cite{knuth1984,lamport1994}, \citep[see][p.~3]{knuth1984} and Smith\citet{lamport1994}.
-=== old-markdown
+=== document
 # One {#sec:one}
 
-See @fig:tank, @tab:runs, @eq:ns, @eq:ns and @eq:two, @sec:one, (@eq:ns) and @fig:tank​a. Cited @knuth1984 @lamport1994, @knuth1984[p. 3] and Smith @lamport1994.
+See Fig. ??, Table ??, equation (??), Eqs. ?? and ??, Section -@sec:one, (??) and Fig. ??a.
+Cited [@knuth1984; @lamport1994], [see @knuth1984, p. 3] and Smith[]{}@lamport1994.
+=== remarks
+latex.unknown-label: Nothing has the label "eq:ns" a reference points at: it is written "??".
+latex.unknown-label: Nothing has the label "eq:two" a reference points at: it is written "??".
+latex.unknown-label: Nothing has the label "fig:tank" a reference points at: it is written "??".
+latex.unknown-label: Nothing has the label "tab:runs" a reference points at: it is written "??".
+latex.no-bibliography: The document cites works but names no bibliography: its citations show their keys.

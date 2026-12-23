@@ -19,5 +19,50 @@ Two paragraphs.
 \keywords{waves, stratification; mixing}
 Text.
 \end{document}
-=== old-markdown
+=== document
++++
+title = "Waves in a *stratified* fluid^[Funded.]"
+date = "March 2026"
+language = "fr"
+keywords = ["waves", "stratification", "mixing"]
+affiliations = ["Analytical Society, London", "Cambridge"]
+abstract = """
+We study waves at $k = 1$.
+Two paragraphs."""
+
+[[authors]]
+name = "Ada Lovelace"
+affiliations = [1]
+
+[[authors]]
+name = "Charles Babbage"
+affiliations = [1, 2]
+email = "charles@example.org"
+
+[layout]
+base = "A4 article"
+base_version = 1
+
+[layout.page]
+width = "612pt"
+height = "792pt"
+
+[layout.page.margins]
+top = "124.8pt"
+bottom = "119.25pt"
+left = "133.77pt"
+right = "134.52pt"
+
+[layout.text]
+font = "New Computer Modern"
+size = "9.96pt"
+leading = 0.53
+indent = "14.94pt"
+
+[layout.headings]
+sizes = ["14.35pt", "11.96pt", "9.96pt"]
+above = "14.94pt"
+below = "9.96pt"
++++
+
 Text.

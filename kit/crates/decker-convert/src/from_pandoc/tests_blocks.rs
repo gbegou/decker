@@ -67,10 +67,10 @@ fn tables_get_their_outer_bars_and_their_caption_after_them() {
 #[test]
 fn a_bar_in_a_formula_of_a_table_stays_in_its_cell() {
     let written = clean("| a | b |\n|---|---|\n| $\\|x\\|$ | 2 |\n");
-    assert!(written.contains("| $\\| x \\|$ | 2 |"), "{written}");
+    assert!(written.contains("| $\\|x\\|$ | 2 |"), "{written}");
     let document = read("| a | b |\n|---|---|\n| $\\|x\\|$ | 2 |\n", "paper.md").document;
     let BlockKind::Table(table) = &document.blocks()[0].kind else { panic!("a table") };
-    assert_eq!(decker_text::markdown::write(&table.rows[1][0]), "$| x |$");
+    assert_eq!(decker_text::markdown::write(&table.rows[1][0]), "$|x|$");
 }
 
 #[test]

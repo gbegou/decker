@@ -9,6 +9,7 @@ use decker_doc::{BlockAttrs, BlockKind, Equation, Heading, ListItem, Listing, Pa
 use decker_tex::{find_all, Command, Environment, Math, Node, NodeKind};
 use decker_text::Text;
 
+use super::front::is_front_command;
 use super::{trimmed, Importer};
 
 /// What surrounds the blocks being read: a list, a theorem, a quotation.
@@ -134,7 +135,11 @@ impl Importer<'_> {
     /// Whether a node is a block by itself and not part of a paragraph.
     fn is_block(&self, node: &Node) -> bool {
         match &node.kind {
-            NodeKind::Command(command) => is_block_command(&command.name),
+            NodeKind::Command(command) => {
+                // What the journal's title block holds was read already (see `front.rs`).
+                let journal = self.document.layout.output.latex_class.journal();
+                is_block_command(&command.name) || is_front_command(journal, &command.name)
+            }
             NodeKind::Environment(_) | NodeKind::Verbatim(_) => true,
             NodeKind::Math(math) => math.display,
             _ => false,
@@ -218,15 +223,14 @@ impl Importer<'_> {
             | "sloppypar" | "spacing" | "document" | "tiny" | "footnotesize" | "large" | "Large" | "LARGE"
             | "framed" | "subequations" | "widetext" | "landscape" => self.blocks(&environment.body, *inside),
             "comment" | "CCSXML" => {}
+            name if is_drawing(name) => self.drawing(node, inside),
             // A page of its own: what follows starts on the next page.
             "titlepage" => {
                 self.blocks(&environment.body, *inside);
                 self.add(BlockKind::PageBreak, inside);
             }
             "keywords" | "keyword" | "IEEEkeywords" => {
-                let words = self.text(&environment.body).to_plain();
-                let words = words.split([',', ';']).map(str::trim).filter(|word| !word.is_empty());
-                self.document.meta.keywords = words.map(str::to_string).collect();
+                self.keywords(&environment.body);
             }
             "appendix" | "appendices" => {
                 self.appendix = true;
@@ -236,6 +240,11 @@ impl Importer<'_> {
                 let heading = Heading { text: Text::plain("Acknowledgments"), numbered: false, ..Heading::default() };
                 self.add(BlockKind::Heading(heading), inside);
                 self.blocks(&environment.body, *inside);
+            }
+            // The float `minted` puts its code in, with the caption beside it.
+            "listing" => {
+                self.blocks(&environment.body, *inside);
+                self.caption_listing(environment);
             }
             // Pseudo-code is written with commands of its own: its source is kept as
             // a listing, which is closer to it than words run together.
@@ -424,6 +433,11 @@ fn is_block_command(name: &str) -> bool {
                 | "makeatother"
                 | "acknowledgments"
         )
+}
+
+/// Whether an environment is a drawing in LaTeX's own words, which only LaTeX can draw.
+pub(super) fn is_drawing(name: &str) -> bool {
+    matches!(name, "tikzpicture" | "tikzcd" | "picture" | "pspicture" | "circuitikz" | "forest" | "axis")
 }
 
 /// The name a `\label` node gives; `None` for another node.

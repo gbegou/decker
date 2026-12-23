@@ -279,3 +279,17 @@ fn a_postscript_picture_is_shown_as_the_pdf_it_is_to_be_converted_to() {
     assert_eq!(codes, ["latex.postscript-picture"]);
     assert!(written.contains("![A plot.](plot.pdf)"), "{written}");
 }
+
+#[test]
+fn a_figure_drawn_in_latex_keeps_its_number_its_caption_and_its_source() {
+    let source = "\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\nSee \\ref{fig:a}.\n\
+                  \\begin{figure}\n\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}\n\
+                  \\caption{A line.}\\label{fig:a}\n\\end{figure}\n\\end{document}\n";
+    let imported = read(source, "a.tex");
+    let written = decker_doc::format::write(&imported.document).expect("written");
+    assert!(written.contains("![A line.](drawings/drawing-1.pdf){#fig:a"), "{written}");
+    assert!(written.contains("-@fig:a"), "{written}");
+    let (name, drawing) = &imported.made[0];
+    assert_eq!(name, "drawings/drawing-1.tex");
+    assert!(drawing.contains("\\usepackage{tikz}") && drawing.contains("\\draw (0,0) -- (1,1);"), "{drawing}");
+}

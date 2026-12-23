@@ -8,12 +8,10 @@
 //! ([`decker_layout::Journal`]). The record gives the document its page, and says which
 //! commands of the title block name an institution, an e-mail address or keywords.
 
-use std::collections::BTreeMap;
-
-use decker_doc::Author;
 use decker_layout::{default_journal, journal_of_package, journals, Journal, LatexClass};
-use decker_tex::{find_all, Command, Document, Node, NodeKind};
+use decker_tex::{find_all, Command, Document, Node};
 
+use super::authors::Places;
 use super::preamble::Preamble;
 use super::{page, trimmed, Importer};
 
@@ -85,17 +83,23 @@ impl Importer<'_> {
         if listed(&reading.affiliation, name) {
             self.affiliation(command, journal, places);
         } else if listed(&reading.email, name) {
-            if let Some(author) = self.document.meta.authors.last_mut() {
-                author.email = trimmed(argument);
-            }
+            self.address(trimmed(argument));
         } else if listed(&reading.keywords, name) {
-            let words = self.text(argument).to_plain();
-            // Authors separate their keywords with commas or semicolons.
-            let words = words.split([',', ';']).map(str::trim).filter(|word| !word.is_empty());
-            self.document.meta.keywords = words.map(str::to_string).collect();
+            self.keywords(argument);
         } else {
             self.general_command(command, places);
         }
+    }
+
+    /// The keywords of the document. Authors separate them with commas or semicolons, and
+    /// some classes with a command (`\sep`, `\and`).
+    pub(super) fn keywords(&mut self, nodes: &[Node]) {
+        let mut keywords = Vec::new();
+        for part in nodes.split(|node| node.is_command("sep") || node.is_command("and")) {
+            let words = self.text(part).to_plain();
+            keywords.extend(words.split([',', ';']).map(str::trim).filter(|word| !word.is_empty()).map(str::to_string));
+        }
+        self.document.meta.keywords = keywords;
     }
 
     /// One command of the title block that every class has.
@@ -126,153 +130,6 @@ impl Importer<'_> {
             _ => {}
         }
     }
-
-    /// The authors of one `\author` command: `\author{Ana \and Ben}`, or one author
-    /// with the marks of their institutions (`\author[1,2]{Ana}`, the `authblk` way, or
-    /// `\author{Ana\inst{1,2}}`).
-    fn authors(&mut self, command: &Command, places: &mut Places) {
-        let journal = self.document.layout.output.latex_class.journal();
-        let nodes = command.mandatory(0).unwrap_or_default();
-        // `split` cuts the list where the function says yes: at each `\and`.
-        for one in nodes.split(|node| node.is_command("and")) {
-            // What follows a line break is an address, in the plain classes.
-            let name = one.split(|node| node.is_command("\\")).next().unwrap_or_default();
-            let beside_command = command.optional_text(0).unwrap_or_default();
-            // The AAS classes put the author's ORCID where the others put the marks.
-            let orcid = if is_orcid(&beside_command) { beside_command.trim().to_string() } else { String::new() };
-            let mut marks = if orcid.is_empty() { marks(&beside_command) } else { Vec::new() };
-            let beside = name.iter().filter_map(Node::as_command).filter(|inner| is_place_mark(journal, &inner.name));
-            for mark in beside {
-                marks.extend(self::marks(&trimmed(mark.mandatory(0).unwrap_or_default())));
-            }
-            let name: Vec<Node> = name.iter().filter(|node| !is_mark(node, journal)).cloned().collect();
-            let name = self.text(&name).to_plain();
-            if !name.is_empty() {
-                self.document.meta.authors.push(Author { name, orcid, ..Author::default() });
-                if places.placed {
-                    places.together = places.authors.len();
-                    places.placed = false;
-                }
-                places.authors.push(marks);
-            }
-            let email =
-                |node: &&Node| node.as_command().is_some_and(|inner| listed(&journal.reading.email, &inner.name));
-            if let Some(address) = one.iter().find(email).and_then(Node::as_command) {
-                self.front_command(address, journal, places);
-            }
-        }
-    }
-
-    /// An institution, or several in one command: `\institute{\inst{1} A \and \inst{2} B}`.
-    /// With a mark (`\affil[1]{…}`) the authors point at it; without one it is that of the
-    /// authors named together just before (the way of `revtex` and of the AAS classes).
-    fn affiliation(&mut self, command: &Command, journal: &Journal, places: &mut Places) {
-        let nodes = command.mandatory(0).unwrap_or_default();
-        // Each institution starts at a mark or after an `\and`.
-        let mut parts: Vec<(Vec<String>, Vec<Node>)> = vec![(Vec::new(), Vec::new())];
-        for node in nodes {
-            let mark = node.as_command().filter(|inner| is_place_mark(journal, &inner.name));
-            if node.is_command("and") || mark.is_some() {
-                parts.push((Vec::new(), Vec::new()));
-            }
-            // `last_mut` cannot be `None`: the list starts with a part.
-            let Some(part) = parts.last_mut() else { continue };
-            match mark {
-                Some(mark) => part.0 = marks(&trimmed(mark.mandatory(0).unwrap_or_default())),
-                None if node.is_command("and") => {}
-                None => part.1.push(node.clone()),
-            }
-        }
-        let named: Vec<(Vec<String>, String)> = parts
-            .into_iter()
-            .map(|(marks, nodes)| (marks, self.text(&nodes).to_plain().trim().to_string()))
-            .filter(|(_, name)| !name.is_empty())
-            .collect();
-        let several = named.len() > 1;
-        for (rank, (mut marks, name)) in named.into_iter().enumerate() {
-            if marks.is_empty() {
-                marks = self::marks(&command.optional_text(0).unwrap_or_default());
-            }
-            if marks.is_empty() && several {
-                // In a list without marks, the numbers are the ranks.
-                marks.push((rank + 1).to_string());
-            }
-            self.institution(name, marks, places);
-        }
-    }
-
-    /// Adds one institution with its marks to the document, once.
-    fn institution(&mut self, name: String, marks: Vec<String>, places: &mut Places) {
-        let meta = &mut self.document.meta;
-        let rank = match meta.affiliations.iter().position(|known| *known == name) {
-            Some(rank) => rank,
-            None => {
-                meta.affiliations.push(name);
-                meta.affiliations.len() - 1
-            }
-        };
-        if !marks.is_empty() {
-            places.ranks.extend(marks.into_iter().map(|mark| (mark, rank)));
-            return;
-        }
-        for author in meta.authors.iter_mut().skip(places.together) {
-            if !author.affiliations.contains(&rank) {
-                author.affiliations.push(rank);
-            }
-        }
-        places.placed = true;
-    }
-
-    /// Gives each author the institutions their marks name, once all are read.
-    fn settle_places(&mut self, places: &Places) {
-        let meta = &mut self.document.meta;
-        let count = meta.affiliations.len();
-        for (author, marks) in meta.authors.iter_mut().zip(&places.authors) {
-            for mark in marks {
-                // A number no institution has as its mark is its rank, from 1.
-                let by_rank = || mark.parse::<usize>().ok().and_then(|rank| rank.checked_sub(1));
-                let rank = places.ranks.get(mark).copied().or_else(by_rank).filter(|rank| *rank < count);
-                if let Some(rank) = rank.filter(|rank| !author.affiliations.contains(rank)) {
-                    author.affiliations.push(rank);
-                }
-            }
-        }
-    }
-}
-
-/// Which institutions the authors have, while the title block is read: the marks may come
-/// before the institutions they name.
-#[derive(Default)]
-struct Places {
-    /// The marks beside each author, in the order of the authors: `["1", "2"]`, `["a"]`.
-    authors: Vec<Vec<String>>,
-    /// The rank of the institution of each mark.
-    ranks: BTreeMap<String, usize>,
-    /// The first of the authors named together: an institution without a mark is that of
-    /// all of them.
-    together: usize,
-    /// Whether they were given an institution: the next author starts another group.
-    placed: bool,
-}
-
-/// Whether a text is an ORCID, `0000-0002-1825-0097`: four groups of four digits, the last of
-/// which may be an X.
-fn is_orcid(text: &str) -> bool {
-    let groups: Vec<&str> = text.trim().split('-').collect();
-    let digit = |letter: char| letter.is_ascii_digit() || letter == 'X';
-    groups.len() == 4 && groups.iter().all(|group| group.len() == 4 && group.chars().all(digit))
-}
-
-/// The marks in a list: `1,2` or `a, b`.
-fn marks(list: &str) -> Vec<String> {
-    list.split(',').map(str::trim).filter(|mark| !mark.is_empty()).map(str::to_string).collect()
-}
-
-/// Whether a command is the one the journal marks institutions with: the one of the template
-/// of its title block (`\inst{#1}`).
-fn is_place_mark(journal: &Journal, name: &str) -> bool {
-    let template = journal.title_block.mark.strip_prefix('\\').and_then(|rest| rest.strip_suffix("{#1}"));
-    template == Some(name)
 }
 
 /// The arguments of the commands of every journal's title block, as the records give
@@ -291,32 +148,17 @@ pub(super) fn journal_signatures() -> Vec<(&'static str, &'static str)> {
 const FRONT_COMMANDS: [&str; 6] = ["title", "date", "author", "bibliography", "addbibresource", "newtheorem"];
 
 /// Whether `name` is in a list of names of commands.
-fn listed(names: &[String], name: &str) -> bool {
+pub(super) fn listed(names: &[String], name: &str) -> bool {
     names.iter().any(|one| one == name)
 }
 
 /// Whether a command is one of the title block, in every class or in the journal's.
-fn is_front_command(journal: &Journal, name: &str) -> bool {
+pub(super) fn is_front_command(journal: &Journal, name: &str) -> bool {
     let reading = &journal.reading;
     FRONT_COMMANDS.contains(&name)
         || listed(&reading.affiliation, name)
         || listed(&reading.email, name)
         || listed(&reading.keywords, name)
-}
-
-/// Whether a node of an author's name is a mark beside it and not part of it: a note
-/// of thanks, a raised number, an e-mail address, a mark the journal uses (`\inst`).
-fn is_mark(node: &Node, journal: &Journal) -> bool {
-    match &node.kind {
-        NodeKind::Command(command) => {
-            let name = command.name.as_str();
-            matches!(name, "thanks" | "textsuperscript" | "footnote" | "orcidlink")
-                || listed(&journal.reading.marks, name)
-                || listed(&journal.reading.email, name)
-        }
-        NodeKind::Math(_) | NodeKind::Superscript(_) => true,
-        _ => false,
-    }
 }
 
 #[cfg(test)]

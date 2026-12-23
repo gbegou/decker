@@ -117,7 +117,7 @@ impl Converter {
             items.push(Item::atom(name));
         } else if matches!(name, "bmod" | "mod") {
             items.push(Item::atom("mod"));
-        } else if matches!(name, "\\" | "cr" | "newline" | "tabularnewline") {
+        } else if matches!(name, "\\" | "cr" | "crcr" | "newline" | "tabularnewline") {
             items.push(Item::new("\\", Kind::LineBreak));
         } else {
             return false;

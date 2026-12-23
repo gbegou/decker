@@ -7,5 +7,32 @@ Tracked changes of the changes package are kept.
 \begin{document}
 Deep \added[id=AR]{cold }\deleted{warm }water \replaced[id=AR]{rises}{falls}.
 \end{document}
-=== old-markdown
-Deep [cold ]{insertion author="Ana Ruiz"}[warm ]{deletion}water [falls]{deletion author="Ana Ruiz"}[rises]{insertion author="Ana Ruiz"}.
+=== document
++++
+[layout]
+base = "A4 article"
+base_version = 1
+
+[layout.page]
+width = "612pt"
+height = "792pt"
+
+[layout.page.margins]
+top = "124.8pt"
+bottom = "119.25pt"
+left = "133.77pt"
+right = "134.52pt"
+
+[layout.text]
+font = "New Computer Modern"
+size = "9.96pt"
+leading = 0.53
+indent = "14.94pt"
+
+[layout.headings]
+sizes = ["14.35pt", "11.96pt", "9.96pt"]
+above = "14.94pt"
+below = "9.96pt"
++++
+
+Deep [cold ]{.insertion author="Ana Ruiz"}[warm ]{.deletion}water [falls]{.deletion author="Ana Ruiz"}[rises]{.insertion author="Ana Ruiz"}.

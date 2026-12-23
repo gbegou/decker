@@ -1,12 +1,15 @@
 //! What a text marks beside its words: entries of the index, tracked changes of the
 //! `changes` package, the highlighter of `soul`, acronyms and their definitions.
 
+use std::collections::BTreeMap;
+
 use decker_science::notations::{
     valid_name, Acronym as Defined, Entry, NotationSource, Rendered, Translated, NOTATIONS_FILE,
 };
 use decker_tex::{Command, Node};
 use decker_text::{Acronym, AcronymForm, Change, CharStyle, Color, IndexMark, Inline, InlineKind, Revision};
 
+use super::floats::key_values;
 use super::macros::{group, read_acronyms, ReadAcronym};
 use super::{reader, trimmed, Importer};
 
@@ -72,6 +75,7 @@ impl Importer<'_> {
     fn changed(&mut self, command: &Command, words: &[Node], change: Change, style: &CharStyle, out: &mut Vec<Inline>) {
         let options = command.optional_text(0).unwrap_or_default();
         let author = option(&options, "id").unwrap_or_default();
+        let author = self.reviewers.get(&author).cloned().unwrap_or(author);
         let mut inside = Vec::new();
         self.inlines(words, style, &mut inside);
         for mut inline in inside {
@@ -98,6 +102,17 @@ impl Importer<'_> {
         }
         (!self.acronyms.is_empty()).then(|| (NOTATIONS_FILE.to_string(), file.text().to_string()))
     }
+}
+
+/// The people `\definechangesauthor[name={Ana Ruiz}]{AR}` names, by their short name.
+pub(super) fn reviewers(tree: &decker_tex::Document) -> BTreeMap<String, String> {
+    let found = decker_tex::find_all(&tree.preamble, &|node| node.is_command("definechangesauthor"));
+    let of = |command: &Command| {
+        let options = key_values(command.optional(0)?);
+        let name = options.into_iter().find(|(key, _)| key == "name").map(|(_, name)| name)?;
+        Some((trimmed(command.mandatory(0)?), name))
+    };
+    found.into_iter().filter_map(Node::as_command).filter_map(of).filter(|(_, name)| !name.is_empty()).collect()
 }
 
 /// The form an acronym command prints; `None` for another command. The packages

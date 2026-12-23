@@ -15,18 +15,18 @@ $$ x = 1 $$
   \quad M = \begin{pmatrix} a & b \\ c & d \end{pmatrix}
 \end{equation*}
 Inline \(a^2\) and $\bm{u}$.
-=== old-markdown
-$$ (diff u)/(diff t) + u dot.op gradient u = - 1/rho gradient p $$ {#eq:ns}
+=== document
+$$ (partial u)/(partial t) + u dot.op nabla u = - 1/rho nabla p $$ {#eq:ns}
 
 $$
 a & = b + c, \
 d & = e
 $$ {#eq:a}
 
-$$ E = m c^2 $$ {-}
+$$ E = m c^2 $$ {.unnumbered}
 
-$$ x = 1 $$ {-}
+$$ x = 1 $$ {.unnumbered}
 
-$$ u = cases(1 & x > 0",", 0 & "otherwise") quad M = mat(a, b; c, d) $$ {-}
+$$ u = cases(1 & x > 0",", 0 & "otherwise") quad M = mat(a, b; c, d) $$ {.unnumbered}
 
 Inline $a^2$ and $bold(u)$.

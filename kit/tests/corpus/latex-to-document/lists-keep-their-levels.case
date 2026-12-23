@@ -13,10 +13,10 @@ Lists keep their levels.
 \begin{description}
   \item[Term] its meaning.
 \end{description}
-=== old-markdown
+=== document
 - First, with $alpha$.
 - Second:
-  1. nested one
-  2. nested two
+    1. nested one
+    2. nested two
 - Third.
 - **Term** its meaning.

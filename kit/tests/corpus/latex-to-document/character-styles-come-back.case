@@ -2,5 +2,5 @@ Character styles come back.
 
 === latex
 \underline{a} \st{b}
-=== old-markdown
-[a]{underline} [b]{strike}
+=== document
+[a]{.underline} ~~b~~

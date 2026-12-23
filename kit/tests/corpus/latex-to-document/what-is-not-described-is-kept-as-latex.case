@@ -25,21 +25,48 @@ Centred \unknowncommand{text}.
 \appendix
 \section{More}
 \end{document}
-=== old-markdown
-```typst
-#block(width: 100%, inset: 8pt, radius: 2pt, stroke: 0.5pt + gray)[#text(fill: gray)[LaTeX: tikzpicture (kept for the LaTeX export)]]
+=== document
++++
+[layout]
+base = "A4 article"
+base_version = 1
+
+[layout.page]
+width = "612pt"
+height = "792pt"
+
+[layout.page.margins]
+top = "20mm"
+bottom = "20mm"
+left = "20mm"
+right = "20mm"
+
+[layout.text]
+font = "New Computer Modern"
+size = "9.96pt"
+leading = 0.53
+indent = "14.94pt"
+
+[layout.headings]
+sizes = ["14.35pt", "11.96pt", "9.96pt"]
+above = "14.94pt"
+below = "9.96pt"
++++
+
+```{=typst}
+#block(width: 100%, inset: 8pt, stroke: 0.5pt + gray)[A drawing in LaTeX, kept for the LaTeX export.]
 ```
-```latex
+```{=latex}
 \begin{tikzpicture}
   \draw (0,0) -- (1,1);
 \end{tikzpicture}
 ```
 
-```text
+```
 x = 1
 ```
 
-::: {.theorem name=Stokes}
+::: {.theorem name="Stokes"}
 A statement.
 :::
 
@@ -50,6 +77,6 @@ Clear.
 Centred text.
 
 # More {.appendix}
-=== old-warnings
-environment tikzpicture: kept as LaTeX for the export, with a note on the page
-command \unknowncommand is not known: it is left out, what it holds is kept as text
+=== remarks
+latex.drawing: A drawing in LaTeX itself is kept for the LaTeX export: the page shows a note in its place.
+latex.unknown-command: The command \unknowncommand is not known: it was left out.

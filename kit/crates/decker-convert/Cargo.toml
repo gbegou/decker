@@ -40,6 +40,7 @@ unicode-normalization = "0.1"
 log.workspace = true
 
 [dev-dependencies]
+decker-corpus.workspace = true
 tempfile = "3"
 
 [lints]

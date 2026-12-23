@@ -7,23 +7,19 @@ One.
 Two \pagebreak three.
 \cleardoublepage
 Four.
-=== old-markdown
+=== document
 One.
 
-```typst
-#pagebreak()
-```
-```latex
-\clearpage
-```
+\newpage
 
-Two three.
+\newpage
 
-```typst
-#pagebreak()
-```
-```latex
-\clearpage
-```
+Two
+
+\newpage
+
+three.
+
+\newpage
 
 Four.

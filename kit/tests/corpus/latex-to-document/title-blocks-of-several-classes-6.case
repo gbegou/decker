@@ -6,7 +6,26 @@ Title blocks of several classes (class llncs).
 \author{Ada Lovelace\inst{1} \and Charles Babbage\inst{1,2}}
 \institute{Analytical Society, London \email{ada@example.org} \and Cambridge}
 \begin{document}\maketitle Text.\end{document}
-=== old-markdown
+=== document
++++
+title = "T"
+affiliations = ["Analytical Society, London", "Cambridge"]
+
+[[authors]]
+name = "Ada Lovelace"
+affiliations = [1]
+
+[[authors]]
+name = "Charles Babbage"
+affiliations = [1, 2]
+email = "ada@example.org"
+
+[layout]
+base = "Springer LNCS"
+base_version = 1
+
+[layout.citations]
+style = "springer-lecture-notes-in-computer-science"
++++
+
 Text.
-=== old-warnings
-layout: The look of the class llncs is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

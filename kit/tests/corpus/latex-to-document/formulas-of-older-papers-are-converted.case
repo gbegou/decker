@@ -7,7 +7,32 @@ Formulas of older papers are converted.
 Sets $T=\{\alpha:\mbox{$\alpha$ is valid}\}$, $q\in(0,1]$, $\frac12\hat S$, $\textbf{y}\in{\cal R}$,
 $\check\theta\circ g$, $\sqrt{\sup_f \ldot{a}{f}}$, ${n \choose k}$, $\mathop{\rm sup}_x\big(x\big)$.
 \end{document}
-=== old-markdown
-Sets $T = {alpha : alpha " is valid"}$, $q in\(0, 1\]$, $1/2 hat(S)$, $upright(bold(y)) in cal(R)$, $caron(theta) compose g$, $sqrt(sup_f ldot(a, f))$, $binom(n, k)$, $op("sup")_x (x)$.
-=== old-warnings
-1 command of the formulas is now notation (Notations ▸ Manage notations…): its description is to write
+=== document
++++
+[layout]
+base = "A4 article"
+base_version = 1
+
+[layout.page]
+width = "612pt"
+height = "792pt"
+
+[layout.page.margins]
+top = "124.8pt"
+bottom = "119.25pt"
+left = "133.77pt"
+right = "134.52pt"
+
+[layout.text]
+font = "New Computer Modern"
+size = "9.96pt"
+leading = 0.53
+indent = "14.94pt"
+
+[layout.headings]
+sizes = ["14.35pt", "11.96pt", "9.96pt"]
+above = "14.94pt"
+below = "9.96pt"
++++
+
+Sets $T = {alpha : alpha " is valid"}$, $q in \(0, 1\]$, $1/2 hat(S)$, $upright(bold(y)) in cal(R)$, $caron(theta) compose g$, $sqrt(sup_f chevron.l a"," f chevron.r)$, $binom(n, k)$, $sup_x (x)$.

@@ -13,9 +13,10 @@ Tables and their captions.
     \bottomrule
   \end{tabular}
 \end{table}
-=== old-markdown
-| Run   | Values |     |
-|-------|:------:|:---:|
-| A     | 100    | 1.2 |
-| B & C | $10^3$ |     |
-Table: Parameters of the runs. {#tab:runs span=B1:C1}
+=== document
+| Run | Values |  |
+| --- | :-: | :-: |
+| A | 100 | 1.2 |
+| B & C | $10^3$ |  |
+
+: Parameters of the runs. {#tab:runs spans="0,1,1,2"}

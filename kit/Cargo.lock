@@ -1037,6 +1037,7 @@ name = "decker-convert"
 version = "0.1.0"
 dependencies = [
  "codex",
+ "decker-corpus",
  "decker-doc",
  "decker-layout",
  "decker-science",

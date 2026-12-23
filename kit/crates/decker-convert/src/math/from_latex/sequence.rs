@@ -262,6 +262,11 @@ fn text_items(text: &str, items: &mut Vec<Item>) {
                 _ => items.push(Item::atom("prime")),
             },
             c if c.is_whitespace() && c != '\u{a0}' => {}
+            // `||x||` is how many write a norm.
+            '|' if characters.get(index) == Some(&'|') => {
+                items.push(Item::atom("||"));
+                index += 1;
+            }
             c => items.push(character(c)),
         }
     }

@@ -9,4 +9,4 @@ P(\mathrm{UFD}|D) = \\
 \end{equation}
 === typst
 P(upright("UFD")|D) = \
-"  "(f(R) P(D| upright("UFD")))/(f(R) P(D| upright("UFD")) + (1 - f(R)) P(D| upright("MW")))
+(f(R) P(D|upright("UFD")))/(f(R) P(D|upright("UFD")) + (1 - f(R)) P(D|upright("MW")))

@@ -18,6 +18,9 @@ use crate::math::latex::SYMBOLS;
 pub(super) const PREFERRED: &[(&str, &str)] = &[
     // The arrows and relations a Typst writer types as shorthands.
     ("to", "->"),
+    ("AA", "angstrom"),
+    ("shortrightarrow", "arrow.r"),
+    ("shortleftarrow", "arrow.l"),
     ("rightarrow", "->"),
     ("gets", "<-"),
     ("leftarrow", "<-"),

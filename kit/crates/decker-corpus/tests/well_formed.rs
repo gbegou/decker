@@ -52,5 +52,5 @@ fn latex_to_typst_cases_have_both_formulas() {
 
 #[test]
 fn latex_to_document_cases_have_their_source_and_a_reference() {
-    check_folder("latex-to-document", |case| has_parts(case, &["latex", "old-markdown"]));
+    check_folder("latex-to-document", |case| has_parts(case, &["latex", "document"]));
 }

@@ -13,7 +13,7 @@ use decker_text::{
 use crate::math::from_latex::math_to_typst;
 
 use super::blocks::label_name;
-use super::characters::{accent, accented, ligatures, symbol};
+use super::characters::{accent, accented, dingbat, ligatures, symbol};
 use super::{trimmed, Importer};
 
 impl Importer<'_> {
@@ -153,6 +153,7 @@ impl Importer<'_> {
                 self.inlines(last.unwrap_or_default(), style, out);
             }
             "subref" => self.reference(label_name(&trimmed(argument)), ReferenceForm::Number, node, out),
+            "ding" => out.push(Inline::run(&dingbat(&trimmed(argument)), style.clone())),
             "footnotetext" => out.push(Inline::note(self.text(argument))),
             "doi" => {
                 let address = format!("https://doi.org/{}", trimmed(argument));

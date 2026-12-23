@@ -6,9 +6,9 @@ One.
 
 Two.
 \end{theorem}
-=== old-markdown
-**Theorem.** One.
+=== document
+::: {.theorem}
+One.
 
 Two.
-=== old-warnings
-theorems are paragraphs that start with their name: their numbers are not kept
+:::

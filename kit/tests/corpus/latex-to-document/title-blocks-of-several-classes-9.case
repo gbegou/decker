@@ -5,5 +5,43 @@ Title blocks of several classes (class article).
 \title{T}
 \author{Ada Lovelace$^{1,*}$, Charles Babbage$^{2}$ and George Boole$^1$}
 \begin{document}\maketitle Text.\end{document}
-=== old-markdown
+=== document
++++
+title = "T"
+
+[[authors]]
+name = "Ada Lovelace"
+
+[[authors]]
+name = "Charles Babbage"
+
+[[authors]]
+name = "George Boole"
+
+[layout]
+base = "A4 article"
+base_version = 1
+
+[layout.page]
+width = "612pt"
+height = "792pt"
+
+[layout.page.margins]
+top = "124.8pt"
+bottom = "119.25pt"
+left = "133.77pt"
+right = "134.52pt"
+
+[layout.text]
+font = "New Computer Modern"
+size = "9.96pt"
+leading = 0.53
+indent = "14.94pt"
+
+[layout.headings]
+sizes = ["14.35pt", "11.96pt", "9.96pt"]
+above = "14.94pt"
+below = "9.96pt"
++++
+
 Text.

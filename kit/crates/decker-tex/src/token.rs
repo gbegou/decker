@@ -376,7 +376,7 @@ fn single_kind(character: char) -> Option<TokenKind> {
 fn arguments_end(source: &str, mut position: usize, name: &str) -> usize {
     let rest = |position: usize| source.get(position..).unwrap_or("");
     if matches!(name, "lstlisting" | "Verbatim" | "minted") && rest(position).starts_with('[') {
-        if let Some(at) = rest(position).find(']') {
+        if let Some(at) = closing_bracket(rest(position)) {
             position += at + 1;
         }
     }
@@ -386,6 +386,22 @@ fn arguments_end(source: &str, mut position: usize, name: &str) -> usize {
         }
     }
     position
+}
+
+/// The place of the bracket that ends the optional argument `text` starts with. A bracket
+/// inside braces ends nothing: `[language={[Sharp]C}, caption=A]`. `None` when the argument
+/// does not end.
+fn closing_bracket(text: &str) -> Option<usize> {
+    let mut depth = 0_usize;
+    for (at, character) in text.char_indices() {
+        match character {
+            '{' => depth += 1,
+            '}' => depth = depth.saturating_sub(1),
+            ']' if depth == 0 => return Some(at),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// LaTeX source that reads as `tokens`: the way back from [`tokenize`], used to write a
@@ -449,6 +465,13 @@ mod tests {
     #[test]
     fn a_parameter_number_is_kept() {
         assert_eq!(kinds("#2##"), [TokenKind::Parameter(2), TokenKind::Parameter(0), TokenKind::Parameter(0)]);
+    }
+
+    #[test]
+    fn a_bracket_inside_braces_does_not_end_the_options_of_a_listing() {
+        let tokens = kinds("\\begin{lstlisting}[language={[Sharp]C}, caption=A]\nint x;\n\\end{lstlisting}\nAfter.");
+        assert!(tokens.contains(&TokenKind::Verbatim("int x;".into())), "{tokens:?}");
+        assert!(tokens.contains(&TokenKind::Text("After.".into())), "{tokens:?}");
     }
 
     #[test]

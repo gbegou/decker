@@ -67,6 +67,11 @@ const CASES: &[(&str, &str)] = &[
     (r"a_{b_c} + e^{-x^2}", "a_(b_c) + e^(- x^2)"),
     (r"x^\alpha + x^{\alpha} + x_\mathrm{max}", "x^alpha + x^alpha + x_upright(\"max\")"),
     (r"{}^{14}C", "\"\"^14 C"),
+    (r"(a+b)^2 [x]_i (y)", "(a + b)^2 [x]_i (y)"),
+    (r"(0,1]^2 f(x)^{-1}(y)", "\\(0, 1\\]^2 f(x)^(- 1) (y)"),
+    (r"|x|^2 + ||y|| \to |-z|", "|x|^2 + ||y|| -> |- z|"),
+    (r"\comm*{a}{b} \AA \ketbra{a}", "lr([a, b]) angstrom lr(bar.v a chevron.r) lr(chevron.l a bar.v)"),
+    (r"\mbox{\ensuremath{\bullet} for \alpha} \textsf{A-B}", "bullet \" for \" alpha sans(\"A-B\")"),
     (r"{a+b}^2", "attach(a + b)^2"),
     (r"10^{-3} \times 2.5", "10^(- 3) times 2.5"),
     (r"x^{1.5} + x^{\frac{1}{2}}", "x^1.5 + x^(1/2)"),
@@ -91,7 +96,7 @@ const CASES: &[(&str, &str)] = &[
     (r"50\% \# \$ \& \_ a/b", "50 percent hash dollar amp \\_ a slash b"),
     (r"n! + (a, b; c)", "n! + (a, b; c)"),
     (r"A^\top + \bot + \mid", "A^top + bot + divides"),
-    (r"\langle a, b \rangle \lvert x \rvert \| v \|", "chevron.l a, b chevron.r | x | || v ||"),
+    (r"\langle a, b \rangle \lvert x \rvert \| v \|", "chevron.l a, b chevron.r|x| ||v||"),
     // Spaces.
     (r"a\,b\:c\;d\quad e\qquad f\ g\!h", "a thin b med c thick d quad e wide f space g h"),
     // Accents and fonts.
@@ -111,7 +116,7 @@ const CASES: &[(&str, &str)] = &[
     (r"\left\langle a, b \right\rangle", "lr(chevron.l a\",\" b chevron.r)"),
     (r"\left\lVert x \right\rVert + \left[ 0, 1 \right)", "lr(||x||) + lr(bracket.l 0\",\" 1 paren.r)"),
     (r"\left( a \left[ b \right] \right)", "lr((a lr([b])))"),
-    (r"\bigl( x \bigr) \Big| y", "(x) | y"),
+    (r"\bigl( x \bigr) \Big| y", "(x)|y"),
     (r"\left( x", "\\(x"),
     // Environments.
     (r"\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}", "mat(delim: \"[\", 1, 0; 0, 1)"),

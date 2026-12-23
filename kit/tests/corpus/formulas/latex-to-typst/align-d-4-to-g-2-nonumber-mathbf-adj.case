@@ -6,5 +6,5 @@ D_4 &\to G_2 \nonumber \\
 \mathbf{Adj} &\to \mathbf{Adj}_0 + \mathbf{F}_{1/3} + \mathbf{F}_{2/3} \, .
 \end{align}
 === typst
-D_4 & arrow.r G_2 \
-upright(bold(A d j)) & arrow.r upright(bold(A d j))_0 + upright(bold(F))_(1 \/3) + upright(bold(F))_(2 \/3) thin.
+D_4 & -> G_2 \
+upright(bold("Adj")) & -> upright(bold("Adj"))_0 + upright(bold(F))_(1 slash 3) + upright(bold(F))_(2 slash 3) thin .

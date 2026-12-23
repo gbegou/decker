@@ -145,6 +145,37 @@ pub(super) fn ligatures(text: &str) -> String {
     text.replace("---", "—").replace("--", "–").replace("``", "“").replace("''", "”").replace('`', "‘")
 }
 
+/// The character `\ding{number}` of `pifont` prints, `✓` for 51: the numbers are the places
+/// of the font Zapf Dingbats, which Unicode follows but for the signs it had already. A
+/// number without a sign is given back as it is.
+pub(super) fn dingbat(number: &str) -> String {
+    let code = number.parse::<u32>().unwrap_or_default();
+    let point = match code {
+        37 => 0x260E,
+        42 => 0x261B,
+        43 => 0x261E,
+        72 => 0x2605,
+        108 => 0x25CF,
+        110 => 0x25A0,
+        115 => 0x25B2,
+        116 => 0x25BC,
+        117 => 0x25C6,
+        119 => 0x25D7,
+        168 => 0x2663,
+        169 => 0x2666,
+        170 => 0x2665,
+        171 => 0x2660,
+        172..=181 => 0x2460 + (code - 172),
+        213 => 0x2192,
+        214 => 0x2194,
+        215 => 0x2195,
+        33..=126 => 0x2700 + (code - 32),
+        161..=254 => 0x2761 + (code - 161),
+        _ => 0,
+    };
+    char::from_u32(point).filter(|_| point > 0).map_or_else(|| number.to_string(), String::from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3,9 +3,10 @@
 //! Authors write the same figure in many ways: the label inside the caption or after it, panels as
 //! `subfigure` or `minipage`, the picture inside a `\centering{…}`. The functions look for the
 //! parts they know wherever they are, instead of expecting one form. A figure drawn in LaTeX
-//! itself (TikZ) has no picture to take: it is left out, with a remark.
+//! itself (TikZ) has no picture to take: its source is kept in a file, and the figure waits for the
+//! PDF made of it, so that it keeps its number, its caption and the references to it.
 
-use decker_doc::{Align, BlockKind, Code, Column, Figure, Merge, Picture, Table};
+use decker_doc::{Align, BlockKind, Code, Column, Figure, Merge, Picture, Raw, Table};
 use decker_tex::{find_all, Command, Environment, Node, NodeKind};
 use decker_text::Text;
 
@@ -24,6 +25,8 @@ impl Importer<'_> {
                 node.as_environment().filter(|inner| matches!(inner.name.as_str(), "subfigure" | "minipage"))
             {
                 figure.pictures.extend(self.panel(panel));
+            } else if let Some(panel) = node.as_command().filter(|inner| is_panel(&inner.name)) {
+                figure.pictures.extend(self.panel_command(panel));
             } else if node.is_command("caption") {
                 let text = node.as_command().and_then(|command| command.mandatory(0)).unwrap_or_default();
                 caption = Some(self.text(text));
@@ -43,7 +46,10 @@ impl Importer<'_> {
             }
         }
         if figure.pictures.is_empty() {
-            let message = "A figure holds no picture decker can read (it is drawn in LaTeX itself?): it was left out.";
+            figure.pictures.extend(self.drawn(environment));
+        }
+        if figure.pictures.is_empty() {
+            let message = "A figure holds no picture decker can read: it was left out.";
             let span = environment.body.first().map_or(decker_tex::Span::new(0, 0), |node| node.span);
             return self.remark("latex.figure", span, message.to_string());
         }
@@ -73,6 +79,67 @@ impl Importer<'_> {
             first.label = panel.body.iter().find_map(label_of).or_else(|| caption.iter().find_map(label_of));
         }
         pictures
+    }
+
+    /// The pictures of a panel written as a command, `\subfloat[Calm.\label{fig:a}]{…}` or
+    /// `\subcaptionbox{Calm.}{…}`, the first with the caption and the label.
+    fn panel_command(&mut self, panel: &Command) -> Vec<Picture> {
+        let words = panel.arguments.split_last().map(|(_, before)| before).unwrap_or_default();
+        // The last given: a first one is the caption for the list of figures.
+        let given = |argument: &&decker_tex::Argument| argument.value.is_some();
+        let caption = match panel.name.as_str() {
+            "subcaptionbox" => panel.mandatory(0),
+            _ => words.iter().rev().find(given).and_then(|argument| argument.value.as_deref()),
+        };
+        let caption = caption.unwrap_or_default();
+        let holds = panel.arguments.last().and_then(|argument| argument.value.as_deref()).unwrap_or_default();
+        let found = find_all(holds, &|node| node.is_command("includegraphics"));
+        let mut pictures: Vec<Picture> =
+            found.iter().filter_map(|node| node.as_command()).map(|command| self.picture(command).0).collect();
+        if let Some(first) = pictures.first_mut() {
+            first.caption = self.text(caption);
+            first.label = caption.iter().chain(holds).find_map(label_of);
+        }
+        pictures
+    }
+
+    /// The picture of a figure drawn in LaTeX itself. Its source goes to a file that LaTeX can
+    /// typeset alone, and the figure shows the PDF it gives: missing until it is made, which is
+    /// said. `None` when the figure holds no drawing.
+    fn drawn(&mut self, environment: &Environment) -> Option<Picture> {
+        let found = find_all(&environment.body, &|node| {
+            node.as_environment().is_some_and(|inner| super::blocks::is_drawing(&inner.name))
+        });
+        let node = found.first()?;
+        let rank = self.drawings.len() + 1;
+        // What the preamble loads and defines is needed to draw.
+        let preamble = self.source.split_once("\\begin{document}").map_or("", |(preamble, _)| preamble);
+        let preamble = preamble
+            .split_once("\\documentclass")
+            .map_or(preamble, |(_, rest)| rest.split_once('}').map_or("", |(_, rest)| rest));
+        let source = format!(
+            "\\documentclass{{standalone}}\n{}\n\\begin{{document}}\n{}\n\\end{{document}}\n",
+            preamble.trim(),
+            node.span.slice(self.source)
+        );
+        self.drawings.push((format!("drawings/drawing-{rank}.tex"), source));
+        let message = format!(
+            "A figure is drawn in LaTeX itself: its source is in drawings/drawing-{rank}.tex. Typeset it with LaTeX \
+             to give the figure its picture, drawings/drawing-{rank}.pdf."
+        );
+        self.remark("latex.drawing", node.span, message);
+        Some(Picture { source: format!("drawings/drawing-{rank}.pdf"), ..Picture::default() })
+    }
+
+    /// A drawing in LaTeX's own words outside a figure: kept as it is for the LaTeX export, with
+    /// a note on the page in its place.
+    pub(super) fn drawing(&mut self, node: &Node, inside: &mut Inside) {
+        let typst =
+            "#block(width: 100%, inset: 8pt, stroke: 0.5pt + gray)[A drawing in LaTeX, kept for the LaTeX export.]";
+        let raw = Raw { typst: typst.to_string(), latex: node.span.slice(self.source).to_string() };
+        self.add(BlockKind::Raw(raw), inside);
+        let message = "A drawing in LaTeX itself is kept for the LaTeX export: the page shows a note in its place.";
+        self.remark("latex.drawing", node.span, message.to_string());
     }
 
     /// One `\includegraphics[width=0.6\linewidth]{file}`: the picture, and its width
@@ -233,6 +300,12 @@ impl Importer<'_> {
             "minted" => environment.arguments.iter().rev().find_map(|argument| argument.value.as_deref()).map(trimmed),
             _ => option("language"),
         };
+        // `[Sharp]C`, `[ANSI]C`: the dialect of a language, in the way of the package.
+        let language = language.map(|name| match name.split_once(']') {
+            Some(("[Sharp", "C")) => "csharp".to_string(),
+            Some((_, plain)) => plain.to_string(),
+            None => name,
+        });
         self.verbatim(&source, &language.unwrap_or_default().to_lowercase(), inside);
         if let Some((attrs, BlockKind::Code(code))) = self.blocks.last_mut() {
             code.caption = option("caption").map(|caption| Text::plain(&caption)).unwrap_or_default();
@@ -245,6 +318,11 @@ impl Importer<'_> {
         let source = source.trim_matches('\n').to_string();
         self.add(BlockKind::Code(Code { source, language: language.to_string(), caption: Text::new() }), inside);
     }
+}
+
+/// Whether a command is a panel of a figure, of `subfig`, `subfigure` or `subcaption`.
+fn is_panel(name: &str) -> bool {
+    matches!(name, "subfloat" | "subfigure" | "subcaptionbox")
 }
 
 /// The folders `\graphicspath{{images/}{plots/}}` names in the preamble, each ending
@@ -285,7 +363,7 @@ fn flattened(nodes: &[Node]) -> Vec<Node> {
 
 /// The options `key=value, key={a, b}` of an environment, in order. A value in braces
 /// is one value, commas included, and a name keeps its `_` (`label=lst:a_b`).
-fn key_values(nodes: &[Node]) -> Vec<(String, String)> {
+pub(super) fn key_values(nodes: &[Node]) -> Vec<(String, String)> {
     let mut pairs = Vec::new();
     let (mut key, mut value, mut in_value) = (String::new(), String::new(), false);
     for node in nodes {

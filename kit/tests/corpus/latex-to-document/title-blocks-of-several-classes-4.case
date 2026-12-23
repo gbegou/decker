@@ -15,7 +15,34 @@ Title blocks of several classes (class revtex4-2).
 \maketitle
 Text.
 \end{document}
-=== old-markdown
+=== document
++++
+title = "T"
+affiliations = ["Analytical Society", "Cork", "Lincoln"]
+abstract = "A."
+
+[[authors]]
+name = "Ada Lovelace"
+affiliations = [1]
+email = "ada@example.org"
+
+[[authors]]
+name = "Charles Babbage"
+affiliations = [1]
+
+[[authors]]
+name = "George Boole"
+affiliations = [2, 3]
+
+[layout]
+base = "APS (REVTeX)"
+base_version = 1
+
+[layout.citations]
+style = "american-physics-society"
+
+[layout.output.latex_class]
+options = []
++++
+
 Text.
-=== old-warnings
-layout: The look of the class revtex4-2 is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

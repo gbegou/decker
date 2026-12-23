@@ -11,7 +11,29 @@ London, UK}
 \IEEEauthorblockN{2\textsuperscript{nd} Charles Babbage}
 \IEEEauthorblockA{Cambridge, UK}}
 \begin{document}\maketitle Text.\end{document}
-=== old-markdown
+=== document
++++
+title = "T"
+affiliations = ["Analytical Society, London, UK", "Cambridge, UK"]
+
+[[authors]]
+name = "Ada Lovelace"
+affiliations = [1]
+email = "ada@example.org"
+
+[[authors]]
+name = "Charles Babbage"
+affiliations = [2]
+
+[layout]
+base = "IEEE journal"
+base_version = 1
+
+[layout.citations]
+style = "ieee"
+
+[layout.output.latex_class]
+options = []
++++
+
 Text.
-=== old-warnings
-layout: The look of the class IEEEtran is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

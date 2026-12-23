@@ -56,6 +56,10 @@ impl Item {
         if self.text.is_empty() {
             // A script with nothing before it (`{}^{14}C`) needs something to hang on.
             self.text = "\"\"".into();
+        } else if self.kind == Kind::Closing {
+            // `(a + b)^2`: Typst puts the script on the whole pair, as tall as it is.
+            self.text.push_str(script);
+            return;
         } else if !is_attachable(&self.text) {
             // `attach` with its base alone is the base, as one unit a script can follow.
             self.text = format!("attach({})", argument(&self.text));
@@ -87,13 +91,34 @@ pub(super) fn join(items: &[Item]) -> String {
 fn needs_space(previous: &Item, next: &Item) -> bool {
     match (previous.kind, next.kind) {
         (Kind::LineBreak | Kind::Opening, _) | (_, Kind::Closing | Kind::Punctuation) => false,
+        // Typst draws a space of the source beside a bar or a text, and LaTeX never does:
+        // `|x|`, not `| x |`; `upright("Out")(x)`.
+        _ if touches(previous, next) => false,
         (_, Kind::Period) => previous.text.ends_with(|c: char| c.is_ascii_alphabetic()),
         // `f(x)` and `)(`, but `sin (x)`: a name before a parenthesis would be called.
-        (Kind::Closing, Kind::Opening) => false,
+        (Kind::Closing, Kind::Opening) => previous.text.len() > 1,
         (_, Kind::Opening) => !is_one_character(previous.text.trim_end_matches('\'')),
         // `2x` and `2x^2`, but `x y` and `2 alpha`.
         _ => !(is_number(&previous.text) && starts_with_one_letter(&next.text)),
     }
+}
+
+/// Whether two items are written without a space because one is a bar, or a text before a
+/// parenthesis. A bar keeps its space beside a sign (`= |x|`), where Typst draws none, and
+/// where the two would be read as another sign (`||`, `|->`).
+fn touches(previous: &Item, next: &Item) -> bool {
+    let (before, after) = (previous.text.as_str(), next.text.as_str());
+    let bar = |text: &str| matches!(text, "|" | "||");
+    // A bar, or two, with a script or not.
+    let closing = |text: &str| {
+        let rest = text.trim_start_matches('|');
+        rest.len() < text.len() && (rest.is_empty() || rest.starts_with(['^', '_', '\'']))
+    };
+    if next.kind == Kind::Opening && (before.ends_with('"') || before.ends_with("\")")) {
+        return true;
+    }
+    let thing = |c: char| c.is_alphanumeric() || matches!(c, '(' | ')' | '\'' | '"');
+    (bar(before) && (after == "-" || after.starts_with(thing))) || (closing(after) && before.ends_with(thing))
 }
 
 /// Whether the text is one letter or one digit.

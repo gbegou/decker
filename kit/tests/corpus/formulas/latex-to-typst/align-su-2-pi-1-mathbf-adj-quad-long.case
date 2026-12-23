@@ -6,4 +6,4 @@ A formula of arXiv:2101.00023, kept for: \Longleftrightarrow.
 	\text{local }\mathbb{P}^2+ 1 \mathbf{Adj} + 1\mathbf{F}.
 \end{align}
 === typst
-S U(2)_pi + 1 upright(bold(A d j)) quad arrow.l.r.double.long quad	 "local " PP^2 + 1 upright(bold(A d j)) + 1 upright(bold(F)).
+S U(2)_pi + 1 upright(bold("Adj")) quad <==> quad "local " PP^2 + 1 upright(bold("Adj")) + 1 upright(bold(F)).

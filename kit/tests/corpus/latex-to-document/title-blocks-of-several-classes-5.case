@@ -14,7 +14,30 @@ Title blocks of several classes (class elsarticle).
 \end{frontmatter}
 Text.
 \end{document}
-=== old-markdown
+=== document
++++
+title = "T"
+keywords = ["waves", "mixing"]
+affiliations = ["Analytical Society, London, UK", "Cambridge"]
+
+[[authors]]
+name = "Ada Lovelace"
+affiliations = [1]
+email = "ada@example.org"
+
+[[authors]]
+name = "Charles Babbage"
+affiliations = [2]
+
+[layout]
+base = "Elsevier article"
+base_version = 1
+
+[layout.citations]
+style = "elsevier-with-titles"
+
+[layout.output.latex_class]
+options = []
++++
+
 Text.
-=== old-warnings
-layout: The look of the class elsarticle is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.
