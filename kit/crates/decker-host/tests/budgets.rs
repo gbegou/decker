@@ -1,0 +1,176 @@
+//! What must stay fast as a document grows: a key in a paper of a hundred pages, opening it,
+//! and a talk of two hundred slides.
+//!
+//! The budgets are several times what is measured (the numbers are in
+//! `docs/dev/audits/2026-12-tests.md`): they catch what makes each key cost the whole
+//! document again, not a slow machine. A build for tests is many times slower: there the paper
+//! and the talk are shorter, and the budgets wide; the real ones are held in the CI, by a release
+//! build. To see the times:
+//! `cargo test --release -p decker-host --test budgets -- --nocapture`.
+
+use std::fmt::Write;
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use decker_host::{Call, Host, Push};
+use serde_json::{json, Value};
+
+/// One test at a time: two that measure together would measure each other.
+static ALONE: Mutex<()> = Mutex::new(());
+
+/// Waits for the other tests of this file to end.
+fn alone() -> MutexGuard<'static, ()> {
+    ALONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A budget: `release` milliseconds in a release build, `tests` in a build for tests.
+fn budget(release: u64, tests: u64) -> Duration {
+    Duration::from_millis(if cfg!(debug_assertions) { tests } else { release })
+}
+
+/// How much there is of something: `release` in a release build, `tests` in a build for tests.
+fn size(release: usize, tests: usize) -> usize {
+    if cfg!(debug_assertions) {
+        tests
+    } else {
+        release
+    }
+}
+
+/// Makes a call given as JSON and gives the reply as JSON.
+fn call(host: &Host, kind: &str, value: Value) -> Value {
+    let call: Call = serde_json::from_value(json!({"type": kind, "value": value})).expect("a call the host knows");
+    let reply = serde_json::to_value(host.call(call)).expect("a reply is JSON");
+    assert_ne!(reply["type"], "Failed", "{kind}: {reply}");
+    reply
+}
+
+/// A host whose pushes are read from a channel, as JSON.
+fn host() -> (Host, Receiver<Value>) {
+    let (pushes, received) = channel();
+    let host = Host::new(move |push: Push| {
+        let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
+    });
+    (host, received)
+}
+
+/// Waits for the pages at a revision and gives what the push holds.
+fn pages(received: &Receiver<Value>, revision: u64) -> Value {
+    loop {
+        let push = received.recv_timeout(Duration::from_secs(300)).expect("the session pushes");
+        let event = &push["event"];
+        if matches!(event["type"].as_str(), Some("Delta" | "SlideDelta")) && event["value"]["revision"] == revision {
+            return event["value"].clone();
+        }
+    }
+}
+
+/// A paper of about a hundred pages (fewer in a build for tests): sections, formulas, a table in each, references.
+fn long_paper() -> String {
+    let mut text = String::from("+++\ntitle = \"Long\"\n+++\n\n");
+    let words = "The waves of the tank are measured at each step and compared with the theory of long waves. ";
+    for section in 1..=size(70, 14) {
+        let _ = write!(text, "# Section {section} {{#sec:s{section}}}\n\n");
+        for part in 1..=5 {
+            let _ = write!(text, "{}See @eq:e{section}-{part} and @sec:s{section}.\n\n", words.repeat(9));
+            let _ = write!(
+                text,
+                "$$ c_{part} = sqrt(g h_{part}) + integral_0^1 f(x) dif x $$ {{#eq:e{section}-{part}}}\n\n"
+            );
+        }
+        let _ = write!(text, "| Run | Depth |\n|---|---|\n| 1 | 0.1 |\n| 2 | 0.2 |\n\n: Runs. {{#tab:t{section}}}\n\n");
+    }
+    text
+}
+
+#[test]
+fn a_key_in_a_paper_of_a_hundred_pages_shows_within_the_budget() {
+    let _alone = alone();
+    let place = tempfile::tempdir().expect("a folder");
+    std::fs::write(place.path().join("document.md"), long_paper()).expect("written");
+    let (host, received) = host();
+    let started = Instant::now();
+    call(&host, "Open", json!({"path": place.path(), "author": "Ana"}));
+    let first = pages(&received, 0);
+    let opening = started.elapsed();
+    let count = first["page_count"].as_u64().unwrap_or_default();
+    assert!(count >= size(90, 18) as u64, "{count} pages");
+
+    // In the middle of the paper, a word: each letter waits for its page, as slow typing does.
+    let outline = call(&host, "Outline", json!({"session": 1}));
+    let block = outline["value"][size(35, 7)]["block"].as_u64().expect("a section") + 1;
+    let caret = json!({"block": block, "part": {"type": "Body"}, "offset": 10});
+    let select = json!({"type": "Select", "value": {"type": "Text", "value": {"anchor": caret, "focus": caret}}});
+    call(&host, "Input", json!({"session": 1, "input": select}));
+    let mut times = Vec::new();
+    for (rank, letter) in "observation".chars().enumerate() {
+        let started = Instant::now();
+        call(&host, "Input", json!({"session": 1, "input": {"type": "Type", "value": letter}}));
+        let delta = pages(&received, rank as u64 + 1);
+        times.push(started.elapsed());
+        // Only what changed travels to the window, not the hundred pages.
+        let sent = delta["pages"].as_array().map_or(0, Vec::len);
+        assert!(sent <= 3, "one letter sent {sent} pages");
+    }
+    times.sort();
+    let typical = times[times.len() / 2];
+    println!("{count} pages: opened in {opening:?}, a key shows in {typical:?} (longest {:?})", times[times.len() - 1]);
+    assert!(opening < budget(15_000, 90_000), "opening took {opening:?}");
+    assert!(typical < budget(1_200, 6_000), "a key took {typical:?} to show");
+}
+
+#[test]
+fn a_talk_of_two_hundred_slides_opens_types_and_turns_within_the_budget() {
+    let _alone = alone();
+    let place = tempfile::tempdir().expect("a folder");
+    let folder = place.path().join("talk");
+    let count = size(200, 40);
+    let (host, received) = host();
+    call(&host, "CreatePresentation", json!({"path": folder, "title": "Long", "theme": "Ocean"}));
+    let file = folder.join("presentation.toml");
+    let mut text = std::fs::read_to_string(&file).expect("made");
+    for slide in 2..=count {
+        let _ = write!(
+            text,
+            "\n[[slides]]\nlayout = \"Title and content\"\n\n[[slides.elements]]\ntype = \"text\"\n\
+             rect = [57.6, 27.0, 844.8, 81.0]\nplaceholder = \"title\"\n\n[[slides.elements.paragraphs]]\n\
+             text = \"Slide {slide}\"\n\n[[slides.elements]]\ntype = \"text\"\nrect = [57.6, 130.0, 844.8, 300.0]\n\
+             placeholder = \"body\"\n\n[[slides.elements.paragraphs]]\ntext = \"The speed $c = sqrt(g h)$ of run {slide}\"\n"
+        );
+    }
+    std::fs::write(&file, text).expect("written");
+    let started = Instant::now();
+    call(&host, "Open", json!({"path": folder, "author": "Ana"}));
+    let first = pages(&received, 0);
+    let opening = started.elapsed();
+    let slides: Vec<u64> = first["slides"].as_array().expect("slides").iter().filter_map(Value::as_u64).collect();
+    assert_eq!(slides.len(), count);
+
+    let model = call(&host, "SlidesModel", json!({"session": 1}));
+    let title = model["value"]["slides"][count / 2]["elements"][0]["id"].clone();
+    let place = json!({"element": title, "part": {"type": "Paragraph", "value": 0}, "offset": 0});
+    let caret = json!({"type": "Text", "value": {"from": place, "to": place}});
+    call(&host, "SlidesSelect", json!({"session": 1, "selection": caret}));
+    let mut times = Vec::new();
+    for rank in 0..7_u64 {
+        let started = Instant::now();
+        let command = json!({"type": "Insert", "value": decker_text::Text::plain("a")});
+        call(&host, "SlidesRun", json!({"session": 1, "command": command}));
+        pages(&received, rank + 1);
+        times.push(started.elapsed());
+    }
+    times.sort();
+    let typical = times[times.len() / 2];
+
+    // The slides as decker Talk asks for them, one after the other.
+    let started = Instant::now();
+    for slide in &slides {
+        call(&host, "SlidesPresent", json!({"session": 1, "slide": slide, "click": 0}));
+    }
+    let turning = started.elapsed() / count as u32;
+    println!("{count} slides: opened in {opening:?}, a key shows in {typical:?}, a slide comes in {turning:?}");
+    assert!(opening < budget(5_000, 60_000), "opening took {opening:?}");
+    assert!(typical < budget(600, 6_000), "a key took {typical:?} to show");
+    assert!(turning < budget(50, 500), "a slide took {turning:?} to come");
+}
