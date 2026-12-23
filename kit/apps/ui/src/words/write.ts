@@ -217,8 +217,7 @@ export const write = {
   "recovery.take": command("Recover"),
   "recovery.drop": command("Discard"),
   "outside.reloaded": status("Reloaded: the document changed on disk"),
-  "outside.conflict": question("The document changed on disk, and you have unsaved changes. Which version do you want to keep?"),
-  "outside.keep": command("Keep my version"),
+  "outside.madeAgain": status("Saved again as {path}: the file was no longer there. If you moved or renamed it, there are now two copies"),
   "outside.reload": command("Reload from disk"),
   "page.label": status("Page {label}"),
 } satisfies Table;

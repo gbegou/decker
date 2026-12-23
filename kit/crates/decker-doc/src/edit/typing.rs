@@ -60,13 +60,28 @@ impl Editor<'_> {
     /// or, when changes are tracked, what is left of the stretch marked as deleted and
     /// then the text marked as inserted.
     pub(super) fn replacement(&self, span: &Span, text: Text) -> Result<Text, EditError> {
-        let old = self.text(span.block, &span.part)?.slice(span.start..span.end)?;
+        let whole = self.text(span.block, &span.part)?;
+        let old = whole.slice(span.start..span.end)?;
         if !self.tracking() {
             return Ok(text);
         }
+        let date = self.date_after(&whole.slice(span.start.saturating_sub(1)..span.start)?).to_string();
         let mut with = old.deleted_by(&self.stamp.author, &self.stamp.date);
-        with.append(text.inserted_by(&self.stamp.author, &self.stamp.date));
+        with.append(text.inserted_by(&self.stamp.author, &date));
         Ok(with)
+    }
+
+    /// The date of what is typed after `before`: that of the insertion it goes on with, when the
+    /// same person made it the same day. The clock moves while a sentence is typed, and the file
+    /// would otherwise have a change for every second.
+    fn date_after<'a>(&'a self, before: &'a Text) -> &'a str {
+        let day = |date: &str| date.split('T').next().map(str::to_string);
+        let continued = before.inlines().last().and_then(|inline| inline.revision.as_ref()).filter(|last| {
+            last.change == decker_text::Change::Inserted
+                && last.author == self.stamp.author
+                && day(&last.date) == day(&self.stamp.date)
+        });
+        continued.map_or(&self.stamp.date, |last| &last.date)
     }
 
     /// Puts a text in place of a stretch, as one command.

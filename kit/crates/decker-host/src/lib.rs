@@ -38,6 +38,7 @@ mod notations;
 pub mod pipes;
 mod project;
 mod reuse;
+mod saving;
 mod scripting;
 mod scripting_slides;
 mod sharing;

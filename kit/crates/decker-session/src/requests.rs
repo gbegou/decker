@@ -76,6 +76,8 @@ pub enum Request {
     SetAuthor(String),
     /// Save the document.
     Save,
+    /// Save the document even over what someone else wrote: the person was asked.
+    SaveOver,
     /// Read the document again from its file, dropping unsaved changes.
     Reload,
     /// Take the text of the recovery copy as the document.
@@ -170,9 +172,12 @@ pub enum Event {
     /// The session was closed. Sent by the host, so that a window that only follows the
     /// session (a manager in a window of its own) knows to go away.
     Closed,
-    /// The file (`.dkw`, `.dks`) was changed by someone else since it was opened here, so
-    /// saving did not write it. The window asks the person: replace their version, save
-    /// a copy elsewhere, or keep working; the first is the host's `SaveOver` call.
-    /// Sent by the host, not by the session.
+    /// The file was changed by someone else since it was opened here, and there is unsaved work
+    /// here: saving does not write it. The window asks the person: replace their version (the
+    /// host's `SaveOver` call), save a copy elsewhere, read the file again (`Reload`), or keep
+    /// working. Sent by the session for a folder, by the host for a `.dkw` or `.dks` file.
     FileChanged,
+    /// A save found no file under the name the document was opened by, and made it again: the
+    /// person may have renamed or moved it, and has two now. The path of the file.
+    MadeAgain(String),
 }

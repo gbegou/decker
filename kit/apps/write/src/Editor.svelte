@@ -634,16 +634,11 @@
       {say("fileChanged.question")}
       <button type="button" data-answer="replace" onclick={() => void replaceTheirVersion()}>{say("fileChanged.replace")}</button>
       <button type="button" data-answer="copy" onclick={() => void saveAs()}>{say("fileChanged.copy")}</button>
+      <button type="button" data-answer="reload" onclick={() => document.reload()}>{say("outside.reload")}</button>
       <button type="button" data-answer="keep" onclick={() => (document.fileChanged = false)}>{say("fileChanged.keep")}</button>
     </div>
   {/if}
-  {#if document.outside === "Conflict"}
-    <div class="question" role="alert">
-      {say("outside.conflict")}
-      <button type="button" onclick={() => (document.outside = "Nothing")}>{say("outside.keep")}</button>
-      <button type="button" onclick={() => document.reload()}>{say("outside.reload")}</button>
-    </div>
-  {:else if document.outside === "Reloaded"}
+  {#if document.outside === "Reloaded"}
     <div class="question">
       {say("outside.reloaded")}
       <button type="button" onclick={() => (document.outside = "Nothing")}>{say("news.close")}</button>

@@ -179,8 +179,9 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       enabled: () => document.modified || document.fileChanged,
       everywhere: true,
     },
-    { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, everywhere: true },
-    { id: "saveAsFolder", run: window.saveAsFolder, everywhere: true },
+    // A Typst project is a file among others of its folder: decker does not know which to copy.
+    { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, enabled: () => !document.sourceOnly, everywhere: true },
+    { id: "saveAsFolder", run: window.saveAsFolder, enabled: () => !document.sourceOnly, everywhere: true },
     { id: "openFolder", run: window.openFolder, everywhere: true },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },

@@ -108,7 +108,7 @@ fn make(host: &Host, into: &Path) {
         [(everything, "everything.dkw"), (samples.join("science"), "science.dkw"), (samples.join("talk"), "talk.dks")];
     for (folder, name) in from {
         let copy = place.path().join(format!("{name}-folder"));
-        decker_container::copy_folder(&folder, &copy).expect("copied");
+        decker_container::copy_folder(&folder, &copy, None).expect("copied");
         let session = asked(host, "Open", json!({"path": copy, "author": "Ana"}))["session"].clone();
         asked(host, "SaveAs", json!({"session": session, "path": into.join(name)}));
         if name == "talk.dks" {

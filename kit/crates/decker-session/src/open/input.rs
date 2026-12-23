@@ -461,13 +461,15 @@ impl OpenDocument {
         Ok(true)
     }
 
-    /// Changes the style of the selected text. One command for each text it is in.
+    /// Changes the style of the selected text. One command for each text it is in, and one step
+    /// of undo for all.
     fn restyle(&mut self, change: &StyleChange) -> Result<bool, EditError> {
         let Some((from, to)) = self.range().or_else(|| self.link_range(change)) else { return Ok(false) };
-        let selection = self.selection.clone();
+        let (selection, depth) = (self.selection.clone(), self.history.depth());
         for span in self.stretches(&from, &to).into_iter().filter(|span| span.start < span.end) {
             self.command(Command::Restyle { span, change: change.clone() })?;
         }
+        self.join_gesture(depth);
         // The selection stays, so that a second style can be given.
         self.selection = selection;
         Ok(true)
@@ -485,8 +487,8 @@ impl OpenDocument {
     }
 
     /// Turns the blocks the selection touches into another kind of text. One command
-    /// for each block; blocks that are no plain text (a table in the middle of the
-    /// selection) are left as they are.
+    /// for each block, one step of undo for all; blocks that are no plain text (a table in the
+    /// middle of the selection) are left as they are.
     fn reshape(&mut self, shape: &Shape) -> Result<bool, EditError> {
         let blocks: Vec<BlockId> = match &self.selection {
             Selection::Nothing => return Ok(false),
@@ -498,7 +500,7 @@ impl OpenDocument {
                 self.document.blocks().get(first..=last).unwrap_or_default().iter().map(|block| block.id).collect()
             }
         };
-        let selection = self.selection.clone();
+        let (selection, depth) = (self.selection.clone(), self.history.depth());
         let mut changed = false;
         for block in blocks {
             let now = self.document.block(block).and_then(|block| Shape::of(&block.kind));
@@ -508,21 +510,25 @@ impl OpenDocument {
                 changed = true;
             }
         }
+        self.join_gesture(depth);
         // The selection stays where it was: the texts are the same.
         self.selection = selection;
         Ok(changed)
+    }
+
+    /// Makes one step of undo of the commands run since the history had `depth` steps, under the
+    /// name they have: one press of a button is taken back by one undo.
+    fn join_gesture(&mut self, depth: usize) {
+        if let Some(name) = self.history.undo_name().map(str::to_string) {
+            self.history.join_since(depth, &name);
+        }
     }
 
     /// Undoes (`undo`) or redoes, with the caret where the selection is.
     fn step_history(&mut self, undo: bool) -> Result<bool, EditError> {
         let caret = self.selection.focus().cloned();
         let done = if undo { self.undo(caret) } else { self.redo(caret) }?;
-        let Some(done) = done else { return Ok(false) };
-        if let Some(caret) = done.caret {
-            self.selection = Selection::caret(caret);
-        }
-        self.mend_selection();
-        Ok(true)
+        Ok(done.is_some())
     }
 
     /// Selects everything: the whole document when the caret is in the body of a

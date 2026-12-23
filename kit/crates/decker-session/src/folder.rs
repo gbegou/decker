@@ -14,16 +14,17 @@
 //! - **Work that is not saved yet is not lost in a crash.** While a document has changes,
 //!   a recovery copy is written beside it now and then; it is removed by a save. A
 //!   recovery copy found when opening means the last run did not end well, and the person
-//!   is offered its text.
+//!   is offered its text (`recovery.rs`, and `saving.rs` for when).
 
 use std::collections::BTreeSet;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use decker_doc::format::FormatError;
 use decker_doc::{BlockKind, Document, Paragraph};
 use decker_text::Text;
+
+use crate::put_whole::put_whole;
 
 /// The folder, in the folder of a document, where the pictures the person adds are
 /// copied.
@@ -71,6 +72,13 @@ pub enum FolderError {
     #[error("{path}: there is already a document here")]
     Taken {
         /// The file of the document that is there.
+        path: String,
+    },
+    /// Someone else wrote the file since it was read or written here: saving would erase what
+    /// they did.
+    #[error("{path}: this file was changed by someone else since you opened it")]
+    Changed {
+        /// The file.
         path: String,
     },
     /// The file is there but is not a document decker can read.
@@ -249,6 +257,8 @@ impl Folder {
     /// [`FolderError::Io`] when the file cannot be written; the file that was there is
     /// then left as it was.
     pub fn save_text(&self, text: &str) -> Result<(), FolderError> {
+        // The folder may have been renamed or moved while the document is open.
+        std::fs::create_dir_all(&self.folder).map_err(|source| self.io(&self.folder, source))?;
         put_whole(&self.file, text.as_bytes(), true).map_err(|source| self.io(&self.file, source))?;
         self.forget_recovery();
         Ok(())
@@ -259,28 +269,6 @@ impl Folder {
     /// file.
     pub fn changed(&self) -> Option<SystemTime> {
         std::fs::metadata(&self.file).and_then(|metadata| metadata.modified()).ok()
-    }
-
-    /// Writes the recovery copy: the document as it is now, unsaved changes included.
-    ///
-    /// # Errors
-    ///
-    /// [`FolderError`] when it cannot be written.
-    pub fn keep_recovery(&self, document: &Document) -> Result<(), FolderError> {
-        let text = decker_doc::format::write(document)
-            .map_err(|source| FolderError::Format { path: self.file.display().to_string(), source })?;
-        self.keep_recovery_text(&text)
-    }
-
-    /// Writes a text as the recovery copy: what a document and a presentation share.
-    ///
-    /// # Errors
-    ///
-    /// [`FolderError::Io`] when it cannot be written.
-    pub fn keep_recovery_text(&self, text: &str) -> Result<(), FolderError> {
-        let copy = self.beside("recovery");
-        // Written every few seconds: it does not wait for the disk.
-        put_whole(&copy, text.as_bytes(), false).map_err(|source| self.io(&copy, source))
     }
 
     /// When each file a document or a presentation reads was last written, as the
@@ -347,20 +335,6 @@ impl Folder {
             return Err(self.io(relative, source));
         }
         Ok(self.folder.join(relative))
-    }
-
-    /// The text of the recovery copy, when there is one and it differs from the saved
-    /// file: the work the last run did not save.
-    pub fn recovery(&self) -> Option<String> {
-        let copy = std::fs::read_to_string(self.beside("recovery")).ok()?;
-        let saved = std::fs::read_to_string(&self.file).unwrap_or_default();
-        (copy != saved).then_some(copy)
-    }
-
-    /// Removes the recovery copy, if there is one.
-    pub fn forget_recovery(&self) {
-        // Nothing to do about a failure: the copy is looked at again at the next opening.
-        let _ = std::fs::remove_file(self.beside("recovery"));
     }
 
     /// Makes a picture part of the document, and gives its path as the document writes
@@ -443,39 +417,10 @@ impl Folder {
         Ok(written(target.strip_prefix(folder).unwrap_or(&target)))
     }
 
-    /// A file beside the text, for a purpose: `document.md` gives `.document.md.recovery`.
-    /// The dot hides it in file listings.
-    fn beside(&self, purpose: &str) -> PathBuf {
-        let name = self.file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-        self.file.with_file_name(format!(".{name}.{purpose}"))
-    }
-
     /// An error of the system about a file.
-    fn io(&self, path: &Path, source: std::io::Error) -> FolderError {
+    pub(crate) fn io(&self, path: &Path, source: std::io::Error) -> FolderError {
         FolderError::Io { path: path.display().to_string(), source }
     }
-}
-
-/// Writes a whole file in the place of another, or leaves the other as it was: the content goes
-/// to a hidden file beside it, which then takes its place. With `sure`, it waits until the disk
-/// has the content: without that, a power cut just after could leave an empty file under the
-/// name of the document.
-fn put_whole(path: &Path, content: &[u8], sure: bool) -> std::io::Result<()> {
-    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let beside = path.with_file_name(format!(".{}.saving", name.trim_start_matches('.')));
-    let written = std::fs::File::create(&beside).and_then(|mut file| {
-        file.write_all(content)?;
-        if sure {
-            file.sync_all()?;
-        }
-        Ok(())
-    });
-    let done = written.and_then(|()| std::fs::rename(&beside, path));
-    if done.is_err() {
-        // On a full disk, what was written of it takes the room the person needs.
-        let _ = std::fs::remove_file(&beside);
-    }
-    done
 }
 
 /// The stem and the extension (with its dot) a picture sent as bytes is written under: only
@@ -529,24 +474,6 @@ mod tests {
     }
 
     #[test]
-    fn what_cannot_be_written_leaves_the_file_that_was_there_and_nothing_beside_it() {
-        let place = tempfile::tempdir().expect("a folder to write in");
-        // A folder in the place of the file refuses the last step, as a file held open by
-        // another program does on Windows.
-        let path = place.path().join("document.md");
-        std::fs::create_dir_all(path.join("inside")).expect("made");
-        assert!(put_whole(&path, b"new", true).is_err());
-        assert!(path.join("inside").is_dir());
-        assert_eq!(std::fs::read_dir(place.path()).expect("the folder").count(), 1, "nothing is left beside it");
-        // And in the place of the file beside it, the first step.
-        let path = place.path().join("refs.bib");
-        std::fs::write(&path, "old").expect("written");
-        std::fs::create_dir_all(place.path().join(".refs.bib.saving/inside")).expect("made");
-        assert!(put_whole(&path, b"new", true).is_err());
-        assert_eq!(std::fs::read_to_string(&path).expect("read"), "old");
-    }
-
-    #[test]
     fn a_saved_document_is_read_back_and_no_file_is_left_beside_it() {
         let place = tempfile::tempdir().expect("a folder to write in");
         let folder = Folder::at(place.path());
@@ -555,25 +482,6 @@ mod tests {
         assert_eq!(decker_doc::format::write(&back).expect("it is written"), "Deep water.\n");
         let names: Vec<_> = std::fs::read_dir(place.path()).expect("the folder").flatten().collect();
         assert_eq!(names.len(), 1, "only document.md: {names:?}");
-    }
-
-    #[test]
-    fn a_recovery_copy_is_found_until_the_document_is_saved() {
-        let place = tempfile::tempdir().expect("a folder to write in");
-        let folder = Folder::at(&place.path().join(DOCUMENT_FILE));
-        folder.save(&document("Saved.")).expect("it is saved");
-        assert_eq!(folder.recovery(), None);
-
-        folder.keep_recovery(&document("Saved. And more.")).expect("the copy is written");
-        assert_eq!(folder.recovery().as_deref(), Some("Saved.\nAnd more.\n"), "one sentence per line");
-
-        // A copy that says the same as the file is no work to recover.
-        folder.keep_recovery(&document("Saved.")).expect("the copy is written");
-        assert_eq!(folder.recovery(), None);
-
-        folder.keep_recovery(&document("Unsaved.")).expect("the copy is written");
-        folder.save(&document("Saved again.")).expect("it is saved");
-        assert_eq!(folder.recovery(), None);
     }
 
     #[test]

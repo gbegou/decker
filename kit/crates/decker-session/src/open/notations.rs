@@ -366,8 +366,9 @@ impl OpenDocument {
             self.history.join_since(depth, applied.name);
             return Err(error.into());
         }
+        let nothing = super::Selection::Nothing;
         let file_edit = FileEdit { name: NOTATIONS_FILE.to_string(), before, after: Some(after) };
-        self.history.did_file(Transaction { name: applied.name.to_string(), operations: vec![] }, None, file_edit);
+        self.history.did_file(Transaction { name: applied.name.to_string(), operations: vec![] }, nothing, file_edit);
         self.history.join_since(depth, applied.name);
         self.companions.read_notations(&self.folder);
         self.seen = self.stamps();

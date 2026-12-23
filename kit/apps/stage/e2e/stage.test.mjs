@@ -449,9 +449,8 @@ test("a presentation kept as a file is saved as a folder and back", async () => 
   page.once("dialog", (dialog) => dialog.accept(folder));
   await menu(page, "File", "saveAsFolder");
   await until(() => stat(join(folder, "presentation.toml")).then(() => true, () => false), "the folder to be written");
-  // The window reopens on the copy: let it settle before the next question.
-  await page.waitForSelector(".sheet img");
-  await page.waitForTimeout(1500);
+  // The window opens the copy: its menus are made anew, and are used only then.
+  await until(async () => (await page.title()).includes("Café folder"), "the copy to be open");
   const typed = join(place, "Café");
   page.once("dialog", (dialog) => dialog.accept(typed));
   await menu(page, "File", "saveAs");

@@ -164,9 +164,81 @@ fn a_file_changed_by_another_program_is_read_again_unless_work_would_be_lost() {
     write_outside(place.path(), DOCUMENT_FILE, "Third.\n");
     assert_eq!(open.look_outside(), Outside::Conflict);
     assert_eq!(words(&open), "My Second.");
-    assert_eq!(open.look_outside(), Outside::Conflict, "until it is settled");
+    assert_eq!(open.look_outside(), Outside::Nothing, "it is said once");
+    write_outside(place.path(), DOCUMENT_FILE, "Third, corrected.\n");
+    assert_eq!(open.look_outside(), Outside::Conflict, "and again for another version");
+    // A save does not write over it, until the person says so.
+    let on_disk = || std::fs::read_to_string(place.path().join(DOCUMENT_FILE)).expect("read");
+    let refused = open.save().expect_err("someone else wrote it").to_string();
+    assert!(refused.contains("changed by someone else"), "{refused}");
+    assert_eq!((on_disk().as_str(), open.is_modified()), ("Third, corrected.\n", true));
     open.reload().expect("the file is read");
-    assert_eq!((words(&open).as_str(), open.look_outside()), ("Third.", Outside::Nothing));
+    assert_eq!((words(&open).as_str(), open.look_outside()), ("Third, corrected.", Outside::Nothing));
+    type_in(&mut open, 0, "My ");
+    write_outside(place.path(), DOCUMENT_FILE, "Fourth.\n");
+    open.save_over().expect("the person said so");
+    assert_eq!(on_disk(), "My Third, corrected.\n");
+    assert_eq!((open.look_outside(), open.is_modified()), (Outside::Nothing, false));
+}
+
+#[test]
+fn a_folder_moved_away_while_it_is_open_is_made_again_by_a_save() {
+    let place = folder("First.\n");
+    let inside = place.path().join("paper");
+    std::fs::create_dir(&inside).expect("made");
+    std::fs::rename(place.path().join(DOCUMENT_FILE), inside.join(DOCUMENT_FILE)).expect("moved");
+    let mut open = open(&inside);
+    std::fs::rename(&inside, place.path().join("renamed")).expect("renamed");
+    assert_eq!(open.look_outside(), Outside::Nothing, "a file that is gone is no other version");
+    type_in(&mut open, 0, "My ");
+    open.save().expect("it is made again");
+    assert_eq!(std::fs::read_to_string(inside.join(DOCUMENT_FILE)).expect("read"), "My First.\n");
+}
+
+#[test]
+fn work_nobody_answered_for_survives_what_is_typed_and_saved_after_it() {
+    let place = folder("Saved.\n");
+    let unsaved = |text: &str| {
+        let (mut open, offered) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+        type_in(&mut open, 0, text);
+        open.keep_recovery().expect("the copy is written");
+        offered
+    };
+    assert_eq!(unsaved("One, "), None);
+    // The program stops, twice, with the question of the first time never answered.
+    assert_eq!(unsaved("Two, ").as_deref(), Some("One, Saved.\n"));
+    let (mut open, offered) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+    assert_eq!(offered.as_deref(), Some("Two, Saved.\n"), "the latest first");
+    open.forget_recovery();
+    type_in(&mut open, 0, "Three, ");
+    open.save().expect("saved");
+    let (mut open, offered) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+    assert_eq!(offered.as_deref(), Some("One, Saved.\n"));
+    open.use_recovery(&offered.unwrap_or_default()).expect("taken");
+    drop(open);
+    let (mut open, offered) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+    assert_eq!(offered.as_deref(), Some("One, Saved.\n"), "taking is not saving");
+    open.use_recovery(&offered.unwrap_or_default()).expect("taken");
+    open.save().expect("saved");
+    drop(open);
+    assert_eq!(OpenDocument::open(place.path(), "Ana").expect("the document opens").1, None);
+    assert_eq!(std::fs::read_dir(place.path()).expect("listed").count(), 1, "no copy is left behind");
+}
+
+#[test]
+fn work_that_was_saved_elsewhere_is_not_offered_and_what_follows_is() {
+    let place = folder("Saved.\n");
+    let mut open = open(place.path());
+    type_in(&mut open, 0, "New, ");
+    open.keep_recovery().expect("written");
+    open.kept_elsewhere(open.revision());
+    open.keep_recovery().expect("nothing to write");
+    assert_eq!(std::fs::read_dir(place.path()).expect("listed").count(), 1, "no recovery copy");
+    assert!(open.is_modified(), "this file does not have it");
+    type_in(&mut open, 0, "More, ");
+    open.keep_recovery().expect("written");
+    let offered = OpenDocument::open(place.path(), "Ana").expect("the document opens").1;
+    assert_eq!(offered.as_deref(), Some("More, New, Saved.\n"));
 }
 
 #[test]

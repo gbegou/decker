@@ -1,94 +1,15 @@
 //! Documents and presentations kept as one file, through the host and in JSON: made, opened,
 //! saved, closed, copied from a file to a folder and back, with their versions.
 
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
-use std::time::Duration;
+use std::path::PathBuf;
+use std::sync::mpsc::channel;
 
-use decker_host::{Area, Call, Host, Push};
-use serde_json::{json, Value};
+use decker_host::{Host, Push};
+use serde_json::json;
 
-/// A place for files and for the working folders, in a temporary folder.
-struct Place {
-    /// The temporary folder.
-    home: tempfile::TempDir,
-}
+mod place;
 
-impl Place {
-    /// A new place.
-    fn new() -> Place {
-        Place { home: tempfile::tempdir().expect("a folder to write in") }
-    }
-
-    /// A path in the place: the names have spaces and French letters, as the owner's files do.
-    fn path(&self, name: &str) -> PathBuf {
-        self.home.path().join(name)
-    }
-
-    /// The working folders kept for open files.
-    fn area(&self) -> Area {
-        Area::at(&self.home.path().join("travail"))
-    }
-
-    /// How many working folders there are.
-    fn working_folders(&self) -> usize {
-        std::fs::read_dir(self.area().root()).map(|entries| entries.count()).unwrap_or(0)
-    }
-
-    /// A host that keeps its working folders here, with the pushes it makes.
-    fn host(&self) -> (Host, Receiver<Value>) {
-        let (pushes, received) = channel();
-        let host = Host::new(move |push: Push| {
-            let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
-        });
-        (host.with_area(self.area()), received)
-    }
-}
-
-/// Makes a call given as JSON and gives the reply as JSON.
-fn call(host: &Host, call: Value) -> Value {
-    let call: Call = serde_json::from_value(call).expect("a call the host knows");
-    serde_json::to_value(host.call(call)).expect("a reply is JSON")
-}
-
-/// Waits for the next push of a kind of event.
-fn next(received: &Receiver<Value>, kind: &str) -> Value {
-    loop {
-        let push = received.recv_timeout(Duration::from_secs(60)).expect("the session pushes");
-        if push["event"]["type"] == kind {
-            return push["event"]["value"].clone();
-        }
-    }
-}
-
-/// Opens a path, and gives the number of the session.
-fn open(host: &Host, path: &Path) -> u64 {
-    let opened = call(host, json!({"type": "Open", "value": {"path": path, "author": "Ana"}}));
-    assert_eq!(opened["type"], "Opened", "{opened}");
-    opened["value"]["session"].as_u64().expect("a number")
-}
-
-/// Sets the text of an open document as source, and saves.
-fn write(host: &Host, session: u64, text: &str) -> Value {
-    call(host, json!({"type": "SetSource", "value": {"session": session, "text": text}}));
-    call(host, json!({"type": "Save", "value": {"session": session}}))
-}
-
-/// The source of an open document.
-fn source(host: &Host, session: u64) -> String {
-    call(host, json!({"type": "Source", "value": {"session": session}}))["value"].as_str().expect("text").to_string()
-}
-
-/// Closes a session.
-fn close(host: &Host, session: u64) {
-    assert_eq!(call(host, json!({"type": "Close", "value": {"session": session}})), json!({"type": "Done"}));
-}
-
-/// Makes a new document file, with a title.
-fn create(host: &Host, path: &Path) {
-    let made = call(host, json!({"type": "Create", "value": {"path": path, "title": "Mémoire"}}));
-    assert_eq!(made, json!({"type": "Done"}));
-}
+use place::{call, close, create, next, open, source, write, Place};
 
 #[test]
 fn a_document_is_made_as_a_file_edited_saved_closed_and_found_again() {
@@ -159,12 +80,13 @@ fn a_file_open_twice_is_refused_and_a_file_changed_by_someone_else_is_not_overwr
     assert_eq!(busy["type"], "Failed");
     assert!(busy["value"].as_str().expect("a sentence").contains("already open"), "{busy}");
 
-    // A co-author's copy arrives through the synchronised folder.
+    // Something is typed here, and a co-author's copy arrives through the synchronised folder.
     let theirs = place.path("theirs.dkw");
     create(&host, &theirs);
     let other = open(&host, &theirs);
     write(&host, other, "Their words, which are many more than ours.\n");
     close(&host, other);
+    call(&host, json!({"type": "SetSource", "value": {"session": session, "text": "Our word.\n"}}));
     std::fs::rename(&theirs, &file).expect("their file arrives");
 
     let refused = write(&host, session, "Our words.\n");
@@ -330,8 +252,11 @@ fn a_save_that_cannot_be_written_is_not_said_to_be_done_and_the_work_is_kept() {
         assert_eq!(saved["type"], "Failed", "{name}: {saved}");
         let copy = place.path(&format!("copy {name}"));
         let copied = call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": copy}}));
-        assert_eq!(copied["type"], "Failed", "{name}: {copied}");
-        assert!(!copy.exists(), "{name}: no copy of the old text passes for the new one");
+        // The person can always put the work elsewhere: it does not go through this disk.
+        assert_eq!(copied["type"], "Done", "{name}: {copied}");
+        let copied = open(&host, &copy);
+        assert_eq!(source(&host, copied), changed, "{name}: the copy has the new text");
+        close(&host, copied);
         // The cause gone, the same work is saved.
         std::fs::remove_dir_all(trap.parent().expect("a folder")).expect("removed");
         assert_eq!(call(&host, json!({"type": "Save", "value": {"session": session}}))["type"], "Done", "{name}");

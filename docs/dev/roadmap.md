@@ -7,8 +7,8 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **The words of the interface**, rewritten by [the wording rules](wording.md),
   with a check.
-- **The bugs the audits left**: saving and recovery, a damaged picture, find and
-  replace and versions in Stage, tooltips, files over the size rule.
+- **The bugs the audits left**: a damaged picture, find and replace and versions in Stage,
+  tooltips, files over the size rule.
 - **One `decker` program with modes** in place of five programs that each carry
   Typst and the fonts.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and

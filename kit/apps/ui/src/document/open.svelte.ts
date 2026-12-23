@@ -101,7 +101,7 @@ export class OpenDocument extends DocumentCalls {
   outside = $state<Outside>("Nothing");
   /** The folder the files of the document are in: its own for a folder, the working folder for a `.dkw` file. */
   folder = "";
-  /** Whether the file was changed by someone else since it was opened here: saving did not write it. */
+  /** Whether someone else changed the file since it was opened here, with unsaved work here: saving does not write it. */
   fileChanged = $state(false);
 
   /**
@@ -342,7 +342,7 @@ export class OpenDocument extends DocumentCalls {
   /** Reads the document again from its file, dropping what was not saved. */
   reload(): void {
     this.outside = "Nothing";
-    this.ask({ type: "Reload", value: { session: this.session } });
+    this.ask({ type: "Reload", value: { session: this.session } }, () => (this.fileChanged = this.unwritten = false));
   }
 
   /** Takes the recovered work as the document, or drops it. */
@@ -589,6 +589,9 @@ export class OpenDocument extends DocumentCalls {
         break;
       case "Library":
         this.libraryRevision += 1;
+        break;
+      case "MadeAgain":
+        this.told = say("outside.madeAgain", { path: event.value });
         break;
       case "FileChanged":
         this.fileChanged = true;

@@ -265,8 +265,9 @@ impl OpenDocument {
             self.history.join_since(depth, applied.name);
             return Err(error.into());
         }
+        let nothing = super::Selection::Nothing;
         let file_edit = FileEdit { name: name.clone(), before, after: Some(after) };
-        self.history.did_file(Transaction { name: applied.name.to_string(), operations: vec![] }, None, file_edit);
+        self.history.did_file(Transaction { name: applied.name.to_string(), operations: vec![] }, nothing, file_edit);
         self.history.join_since(depth, applied.name);
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.seen = self.stamps();
@@ -291,12 +292,16 @@ impl OpenDocument {
         Ok(())
     }
 
-    /// After an undo or a redo: the file the step changed is written as it was, and read
+    /// After an undo or a redo: the files the step changed are written as they were, and read
     /// again.
     pub(super) fn after_step(&mut self, stepped: &Stepped) -> Result<(), EditError> {
-        let Some((name, text)) = &stepped.file else { return Ok(()) };
-        self.folder.write_beside(name, text.as_deref()).map_err(|error| EditError::File(error.to_string()))?;
-        if name == decker_science::notations::NOTATIONS_FILE {
+        if stepped.files.is_empty() {
+            return Ok(());
+        }
+        for (name, text) in &stepped.files {
+            self.folder.write_beside(name, text.as_deref()).map_err(|error| EditError::File(error.to_string()))?;
+        }
+        if stepped.files.iter().any(|(name, _)| name == decker_science::notations::NOTATIONS_FILE) {
             self.companions.read_notations(&self.folder);
         }
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);

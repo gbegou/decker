@@ -61,6 +61,22 @@ pub(crate) struct Entry {
     pub path: PathBuf,
     /// Whether it is a folder.
     pub is_dir: bool,
+    /// What it holds, when that is not what is on the disk: see [`MainText`].
+    pub text: Option<String>,
+}
+
+/// The text of a document or a presentation as the person sees it, to put in a copy in the place of
+/// the text on the disk. "Save as" copies work that was never saved this way, and writes
+/// nothing where the document came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MainText {
+    /// The file of the text in the folder that is copied (`document.md`; a folder may name it
+    /// otherwise, `chapter.md`). It stays out of the copy.
+    pub read_from: String,
+    /// The name of the file of the text in the copy: the one an opening looks for.
+    pub name: String,
+    /// The text.
+    pub text: String,
 }
 
 impl Entry {
@@ -68,6 +84,9 @@ impl Entry {
     fn size(&self) -> u64 {
         if self.is_dir {
             return 0;
+        }
+        if let Some(text) = &self.text {
+            return text.len() as u64;
         }
         std::fs::metadata(&self.path).map(|found| found.len()).unwrap_or(0)
     }
@@ -100,6 +119,22 @@ pub(crate) fn listing(folder: &Path) -> Result<Vec<Entry>, ContainerError> {
     Ok(found)
 }
 
+/// The [`listing`] of a folder to copy, with the text of the person in the place of the one on
+/// the disk.
+pub(crate) fn listing_with(folder: &Path, main: Option<&MainText>) -> Result<Vec<Entry>, ContainerError> {
+    // The folder may have been moved away under the program: the text is still worth a copy.
+    let mut entries = if main.is_some() && !folder.exists() { Vec::new() } else { listing(folder)? };
+    if let Some(main) = main {
+        entries.retain(|entry| entry.name != main.read_from && entry.name != main.name);
+        // Where the sorted order has it, so that saving the copy later gives the same bytes.
+        let first = |entry: &Entry| entry.name.split('/').next().unwrap_or_default().to_string();
+        let rank = entries.iter().position(|entry| first(entry) > main.name).unwrap_or(entries.len());
+        let path = folder.join(&main.name);
+        entries.insert(rank, Entry { name: main.name.clone(), path, is_dir: false, text: Some(main.text.clone()) });
+    }
+    Ok(entries)
+}
+
 /// Adds what is in `folder` (named `prefix` in the archive) to `found`.
 fn walk(folder: &Path, prefix: &str, found: &mut Vec<Entry>) -> Result<(), ContainerError> {
     let read = std::fs::read_dir(folder).map_err(|source| ContainerError::io(folder, source))?;
@@ -112,10 +147,10 @@ fn walk(folder: &Path, prefix: &str, found: &mut Vec<Entry>) -> Result<(), Conta
             continue;
         }
         if kind.is_dir() {
-            found.push(Entry { name: name.clone(), path: entry.path(), is_dir: true });
+            found.push(Entry { name: name.clone(), path: entry.path(), is_dir: true, text: None });
             walk(&entry.path(), &format!("{name}/"), found)?;
         } else if kind.is_file() {
-            found.push(Entry { name, path: entry.path(), is_dir: false });
+            found.push(Entry { name, path: entry.path(), is_dir: false, text: None });
         }
     }
     Ok(())
@@ -146,7 +181,16 @@ fn beside(target: &Path) -> PathBuf {
 /// [`ContainerError::Io`] when the folder cannot be read or the file cannot be written; the
 /// file that was there is then left as it was.
 pub fn pack(folder: &Path, target: &Path, kind: Kind) -> Result<(), ContainerError> {
-    pack_through(folder, target, kind, |file| file)
+    pack_through(folder, target, kind, None, |file| file)
+}
+
+/// [`pack`], with the text of the person in the place of the one in the folder: "Save as".
+///
+/// # Errors
+///
+/// As [`pack`].
+pub fn pack_with(folder: &Path, target: &Path, kind: Kind, main: &MainText) -> Result<(), ContainerError> {
+    pack_through(folder, target, kind, Some(main), |file| file)
 }
 
 /// [`pack`], with the written bytes passing through `wrap` on their way to the file: the
@@ -155,11 +199,13 @@ pub(crate) fn pack_through<W: Write + Seek>(
     folder: &Path,
     target: &Path,
     kind: Kind,
+    main: Option<&MainText>,
     wrap: impl FnOnce(File) -> W,
 ) -> Result<(), ContainerError> {
     let temporary = beside(target);
     let started = std::time::Instant::now();
-    let done = write_and_replace(folder, target, &temporary, kind, wrap);
+    let done =
+        listing_with(folder, main).and_then(|entries| write_and_replace(&entries, target, &temporary, kind, wrap));
     if done.is_err() {
         // Nothing more to do if even this fails: the stray file is hidden and is replaced
         // by the next save.
@@ -172,13 +218,19 @@ pub(crate) fn pack_through<W: Write + Seek>(
 
 /// The steps of [`pack_through`]: write the temporary file, flush it, put it in place.
 fn write_and_replace<W: Write + Seek>(
-    folder: &Path,
+    entries: &[Entry],
     target: &Path,
     temporary: &Path,
     kind: Kind,
     wrap: impl FnOnce(File) -> W,
 ) -> Result<(), ContainerError> {
-    let entries = listing(folder)?;
+    let rights = std::fs::metadata(target).ok().map(|there| there.permissions());
+    if rights.as_ref().is_some_and(std::fs::Permissions::readonly) {
+        // Putting another file in its place would go round what the person (or whoever
+        // manages their files) decided. Windows refuses it by itself.
+        let why = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the file is read-only");
+        return Err(ContainerError::io(target, why));
+    }
     if let Some(deep) = entries.iter().find(|entry| entry.name.split('/').count() > DEEPEST) {
         let why = std::io::Error::new(std::io::ErrorKind::InvalidInput, "its folders are too deep");
         return Err(ContainerError::io(&deep.path, why));
@@ -188,12 +240,12 @@ fn write_and_replace<W: Write + Seek>(
         ContainerError::Io { source, .. } => ContainerError::io(target, source),
         other => other,
     };
-    write_archive(&entries, kind, true, wrap(file)).map_err(of_target)?;
+    write_archive(entries, kind, true, wrap(file)).map_err(of_target)?;
     // What is written must open again: data so regular that it packs like a trap is stored as it is.
     let packed = std::fs::metadata(temporary).map_err(|source| ContainerError::io(temporary, source))?.len();
     if entries.iter().map(Entry::size).sum::<u64>() > most_unpacked(packed) {
         let file = File::create(temporary).map_err(|source| ContainerError::io(temporary, source))?;
-        write_archive(&entries, kind, false, file).map_err(of_target)?;
+        write_archive(entries, kind, false, file).map_err(of_target)?;
     }
     // The bytes are on the disk, not only in the memory of the system, before the old file
     // goes: otherwise a power cut could leave the new name on empty content.
@@ -202,6 +254,11 @@ fn write_and_replace<W: Write + Seek>(
         .open(temporary)
         .and_then(|file| file.sync_all())
         .map_err(|source| ContainerError::io(temporary, source))?;
+    if let Some(rights) = rights {
+        // Who may read the file was decided on the file that goes: the new one keeps it. A disk
+        // that knows no such rights is no reason not to save.
+        let _ = std::fs::set_permissions(temporary, rights);
+    }
     replace(temporary, target)
 }
 
@@ -236,6 +293,12 @@ fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, compress: bool,
     for entry in entries {
         if entry.is_dir {
             zip.add_directory(format!("{}/", entry.name), plain).map_err(failed)?;
+            continue;
+        }
+        if let Some(text) = &entry.text {
+            let method = if compress { method(&entry.name) } else { CompressionMethod::Stored };
+            zip.start_file(entry.name.as_str(), plain.compression_method(method)).map_err(failed)?;
+            zip.write_all(text.as_bytes()).map_err(io)?;
             continue;
         }
         let mut source = File::open(&entry.path).map_err(|source| ContainerError::io(&entry.path, source))?;
@@ -543,7 +606,7 @@ mod tests {
         let before = std::fs::read(&file).expect("read");
         std::fs::write(from.path().join("document.md"), "Other words.\n").expect("changed");
 
-        let failed = pack_through(from.path(), &file, Kind::Document, |inner| Failing { inner, left: 150 });
+        let failed = pack_through(from.path(), &file, Kind::Document, None, |inner| Failing { inner, left: 150 });
         assert!(failed.is_err());
         assert_eq!(std::fs::read(&file).expect("read"), before, "the old file is whole");
         let names: Vec<_> = std::fs::read_dir(place.path()).expect("dir").flatten().collect();

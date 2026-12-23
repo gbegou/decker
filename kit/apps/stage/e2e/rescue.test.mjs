@@ -69,16 +69,15 @@ test("a presentation changed outside is read again, or asked about when it chang
 
   await addSlide(page, 5);
   await writeFile(file, text);
-  await page.getByText("The document changed on disk, and you have unsaved changes.").waitFor();
+  await page.locator("[data-question=file-changed]").waitFor();
   assert.equal(await status(page, "slides"), "5 slides", "nothing is lost before the answer");
-  await page.getByRole("button", { name: "Keep my version" }).click();
-  await page.keyboard.press("Control+s");
+  await page.locator("[data-answer=replace]").click();
   await until(async () => (await status(page, "saved")) === "Saved", "the presentation to be saved");
   assert.equal(await inFile(file), 5);
 
   await addSlide(page, 6);
   await writeFile(file, text);
-  await page.getByRole("button", { name: "Reload from disk" }).click();
+  await page.locator("[data-answer=reload]").click();
   await until(async () => (await status(page, "slides")) === "3 slides", "the slides of the file");
   assert.equal(await readFile(file, "utf8"), text);
   await page.close();

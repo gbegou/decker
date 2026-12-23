@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
+import { firstSheet } from "../../ui/e2e/page.mjs";
 import { atEndOfSecondParagraph, menu, save, TEXT } from "./steps.mjs";
 
 let rig;
@@ -20,8 +21,7 @@ after(() => rig.stop());
 const read = (folder, name) => readFile(join(folder, name), "utf8").catch(() => "");
 
 /** How many glyphs the first page draws: a formula adds some. */
-const glyphs = (page) =>
-  page.locator(".sheet img").first().evaluate(async (img) => ((await (await fetch(img.src)).text()).match(/<use /g) ?? []).length);
+const glyphs = async (page) => ((await firstSheet(page)).match(/<use /g) ?? []).length;
 
 test("a notation is added, used in a formula, renamed everywhere, and the rename is undone", async () => {
   const { page, file, folder } = await rig.open(TEXT);

@@ -41,7 +41,9 @@ their version, save a copy, keep working). A missing file is made again.
 
 **Crashes and tidying.** The session's recovery works as for a folder, in the working folder.
 Opening the file again after a crash reuses a working folder holding unsaved work (a real
-recovery copy, or contents that differ from the last pack) and otherwise unpacks afresh.
+recovery copy, or contents that differ from the last pack) and otherwise unpacks afresh. The folder is
+named after the path of the file: when there is none, `earlier.rs` looks for one whose file is gone and had the
+same contents, and moves it over.
 Closing a saved file removes its working folder. Once per run the leftovers are swept: only
 folders that are clean, unlocked and not in use are removed, never unsaved ones.
 
@@ -60,6 +62,68 @@ Comparing only file times missed an edit by hand in the working folder, so clean
 compares a checksum of the contents. Not done: no incremental save, no encryption, no
 "reveal working folder" button, and macOS passes a double-clicked file by Apple event, which
 the apps do not handle yet.
+
+## What is promised
+
+What a person can count on, whatever happens to the file. It holds for documents and presentations, files and
+folders, unless a line says otherwise. Each line has a test (listed below); a change of the code that breaks one
+is a bug, not a choice.
+
+**Save** (Ctrl+S)
+
+- The window says "Saved", and a call answers `Done`, only when the work is on the disk.
+- The file is the old one or the new one, never half of one. When it cannot be written (full disk, no
+  right), it is as it was, the reason is said, and the work stays open and unsaved.
+- The file keeps its place and its rights: a link is followed, and who may read it does not change. A
+  read-only file is refused.
+- What someone else wrote since the file was read or written here is never erased without asking.
+- A file that is gone is made again under the name it was opened by, and the person is told.
+
+**Save as**, and "Save a copy", which is the same
+
+- The new file or folder holds the work as it is on the screen, unsaved changes included, with its versions.
+- The original stays exactly as it was last saved, and does not offer that work at its next opening.
+- The window goes on with the copy. Its undo starts empty.
+- It works when the original's disk does not: it is the way out when a save fails.
+
+**The recovery copy**
+
+- While there is unsaved work, a copy of the text is written beside it every 15 seconds, also while the person
+  types without a pause. At worst, a crash or a power cut loses 15 seconds.
+- Closing with unsaved work asks nothing and loses nothing: a last copy is written.
+- At the next opening, the work is offered. Taking it back leaves it unsaved, and it is offered again until it
+  is saved. Dropping it gives the document as it was saved.
+- An offer nobody answered is never erased: the copy gets a number (`.document.md.2.recovery`) when this run
+  needs the name, and is offered at a later opening. The latest is offered first.
+- For a `.dkw` or `.dks` file, pictures and notations added and not saved are kept and offered too.
+
+**The file renamed or moved outside decker**
+
+- After a crash or a closing: a `.dkw` or `.dks` opened under its new name offers its unsaved work, as long as
+  its contents are those the work started from, and nothing with the same contents is left at the old
+  place (a copy does not take the work of its original). A folder carries its recovery copy with it.
+- While it is open: Save makes it again under the old name, and says so. decker does not guess where it went.
+
+**The file changed by someone else** (a synchroniser, another program)
+
+- With nothing unsaved here, it is read again within a second, and the window says so.
+- With unsaved work here, nothing is read and nothing is written. The window asks once for each version that
+  arrives, and again at each save: replace their version, save a copy, read the file again (dropping what is unsaved
+  here), or keep working.
+- A `.dkw` that is still arriving, and is not whole, changes nothing until it is.
+
+**What is not promised**: undo across a closing or a "Save as"; merging two versions by itself (that is what
+[sharing](sharing.md) is for); the last 15 seconds before a power cut.
+
+**How it is kept.** `decker-session/src/saving.rs` holds what is saved, kept aside and offered, for documents and
+presentations alike; `recovery.rs` the names of the copies; `put_whole.rs` a write that is whole or not at all.
+For files, `decker-container/src/working.rs` and `earlier.rs` (finding the work of a file that was renamed), and
+`decker-host/src/saving.rs` (Save as, the question, reading the version of someone else).
+
+**The tests.** `decker-container/src/tests_faults.rs` (every write failing in turn) and `tests/promise.rs` (renames, a
+stop between two steps); `decker-session/tests/open.rs`; `decker-host/tests/promise.rs`, each line for
+a document and a presentation, as a file and as a folder; and `rescue.test.mjs` of Write and Stage, where
+the program is really killed.
 
 ## The files of a document
 

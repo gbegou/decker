@@ -4,7 +4,7 @@
 // What a person can lose here is their text: each test ends by reading the file on the disk.
 
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -88,14 +88,23 @@ test("a file changed outside is read again when nothing was typed here", async (
 });
 
 test("a file changed outside while something is typed here: mine is kept, or theirs is read, as the person says", async () => {
-  for (const [answer, expected] of [["Keep my version", /^The tide moves water\.\sSand too\.\n$/], ["Reload from disk", /^The tide moves water, says Ben\.\n$/]]) {
+  for (const [answer, expected] of [["replace", /^The tide moves water\.\sSand too\.\n$/], ["reload", /^The tide moves water, says Ben\.\n$/]]) {
     const { page, file } = await rig.open(TEXT);
     await type(page, " Sand too.");
     await writeFile(file, "The tide moves water, says Ben.\n");
-    await page.getByText("The document changed on disk, and you have unsaved changes.").waitFor();
-    await page.getByRole("button", { name: answer }).click();
-    if (answer === "Keep my version") {
-      assert.match(await saved(page, file), expected);
+    const question = page.locator("[data-question=file-changed]");
+    await question.waitFor();
+    // Going on working is no answer about the file: a save asks again, and writes nothing.
+    await page.locator("[data-answer=keep]").click();
+    await question.waitFor({ state: "detached" });
+    await page.keyboard.press("Control+s");
+    await question.waitFor();
+    assert.equal(await readFile(file, "utf8"), "The tide moves water, says Ben.\n");
+    await page.locator(`[data-answer=${answer}]`).click();
+    await question.waitFor({ state: "detached" });
+    await until(async () => (await status(page, "saved")) === "Saved", "the window to say it is in the file");
+    if (answer === "replace") {
+      assert.match(await readFile(file, "utf8"), expected);
     } else {
       await until(async () => (await status(page, "words")) === "6 words", "the words of the co-author");
       assert.match(await readFile(file, "utf8"), expected);
@@ -104,17 +113,84 @@ test("a file changed outside while something is typed here: mine is kept, or the
   }
 });
 
+/** Makes a document file with the text, by the program itself, and gives its path. */
+async function paper(name) {
+  const path = join(await mkdtemp(join(tmpdir(), "decker-e2e-rescue-")), name);
+  const { page } = await rig.open(TEXT);
+  await saveAs(page, path);
+  await page.close();
+  return path;
+}
+
+/** Saves the document of a page as another file, which the page then shows. */
+async function saveAs(page, path) {
+  page.once("dialog", (dialog) => void dialog.accept(path));
+  await page.keyboard.press("Control+Shift+s");
+  await until(async () => (await readFile(path).catch(() => null)) !== null, `${path} to be written`);
+}
+
+test("a .dkw file renamed after the program died has its unsaved work offered", async () => {
+  const file = await paper("paper.dkw");
+  const page = await rig.openAt(file);
+  await type(page, " Sand too.");
+  // The window goes, and the program keeps the work aside; then it dies.
+  await page.close();
+  const kept = async () => (await readdir(join(rig.configFolder, "open"), { recursive: true })).some((name) => name.endsWith(".recovery"));
+  await until(kept, "the copy of the work");
+  await rig.crash();
+  const renamed = file.replace("paper", "submitted");
+  await rename(file, renamed);
+  const again = await rig.openAt(renamed);
+  await again.locator("[data-answer=take]").click();
+  await until(async () => (await status(again, "words")) === "6 words", "the words typed before the crash");
+  await again.close();
+});
+
+test("Save as takes the unsaved work into the new file, and the old one stays as it was saved", async () => {
+  const file = await paper("paper.dkw");
+  const before = await readFile(file);
+  const page = await rig.openAt(file);
+  await type(page, " Sand too.");
+  await saveAs(page, file.replace("paper", "copy"));
+  await until(async () => (await status(page, "saved")) === "Saved", "the copy to be open");
+  assert.equal(await status(page, "words"), "6 words", "the window goes on with the work");
+  assert.deepEqual(await readFile(file), before);
+  await page.close();
+  const original = await rig.openAt(file);
+  assert.equal(await status(original, "words"), "4 words");
+  assert.equal(await original.locator("[data-answer=take]").count(), 0, "the work is in the copy: it is not offered");
+  await original.close();
+});
+
+test("a file renamed while it is open is made again by a save, and the person is told", async () => {
+  const file = await paper("paper.dkw");
+  const page = await rig.openAt(file);
+  await type(page, " Sand too.");
+  await rename(file, file.replace("paper", "submitted"));
+  await page.keyboard.press("Control+s");
+  await page.locator(".question", { hasText: file }).waitFor();
+  assert.ok((await readFile(file)).length > 0);
+  await page.close();
+});
+
+test("undoing a change of style selects the words again", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await page.locator("[data-pane=text]").click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("Control+Shift+ArrowRight");
+  await page.keyboard.press("Control+b");
+  await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Control+z");
+  // What is typed now takes the place of the words that are selected.
+  await page.keyboard.type("A");
+  assert.equal(await saved(page, file), "A tide moves water.\n");
+  await page.close();
+});
+
 test("a .dkw file another program replaced is not written over before the person says so", async () => {
-  // A document file made by the program itself, then a second one put in its place.
-  const folder = await mkdtemp(join(tmpdir(), "decker-e2e-rescue-"));
-  const [mine, theirs] = [join(folder, "paper.dkw"), join(folder, "theirs.dkw")];
-  for (const path of [mine, theirs]) {
-    const { page } = await rig.open(TEXT);
-    page.on("dialog", (dialog) => void dialog.accept(path));
-    await page.keyboard.press("Control+Shift+s");
-    await until(async () => (await readFile(path).catch(() => null)) !== null, `${path} to be written`);
-    await page.close();
-  }
+  // Two document files made by the program itself; the second is then put in the place of the first.
+  const [mine, theirs] = [await paper("paper.dkw"), await paper("theirs.dkw")];
   const page = await rig.openAt(mine);
   await type(page, " Sand too.");
   const other = await readFile(theirs);

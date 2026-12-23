@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
+import { firstSheet } from "../../ui/e2e/page.mjs";
 
 let rig;
 before(async () => {
@@ -45,6 +46,9 @@ async function showSecond(page) {
   await until(async () => (await elements(page)).length > 0, "the elements of the slide");
 }
 
+/** The picture of the slide shown, as SVG text. */
+const shownSlide = (page) => firstSheet(page.locator("main"));
+
 test("the Insert menu puts a star, a plot and the references on the slide, each typeset", async () => {
   const { page, file } = await rig.open();
   await showSecond(page);
@@ -57,6 +61,7 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   // The plot's panel shows its Typst code in a box of code.
   const code = page.locator('textarea[data-field="source"]');
   await until(async () => (await code.inputValue()).includes("cetz-plot"), "the code of the plot");
+  const pictured = await shownSlide(page);
   await menu(page, "Insert", "insertReferences");
   await until(async () => (await elements(page)).length === before + 3, "the references on the slide");
   const toml = await saved(page, file);
@@ -64,7 +69,8 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   assert.match(toml, /cetz-plot:0\.1\.4/);
   assert.match(toml, /type = "references"/);
   // Nothing was refused by Typst: no remark of an error (the panel of remarks opens by itself on one).
-  await page.waitForTimeout(1500);
+  // What Typst refuses comes with the picture of the slide.
+  await until(async () => (await shownSlide(page)) !== pictured, "the slide with the references");
   assert.equal(await page.locator("aside.right button.error").count(), 0);
 });
 

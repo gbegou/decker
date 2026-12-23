@@ -685,3 +685,32 @@ fn escape_leaves_a_note_and_selects_the_block_of_a_caption() {
     press(&mut open, Key::Escape);
     assert_eq!(open.selection(), &Selection::Block(figure));
 }
+
+#[test]
+fn undoing_and_redoing_a_style_give_the_selected_words_back() {
+    let (_place, mut open) = open("One two.\n\nThree four.\n");
+    let (first, second) = (block(&open, 0), block(&open, 1));
+    let words = Selection::Text { anchor: Position::body(first, 4), focus: Position::body(second, 5) };
+    open.input(Input::Select(words.clone())).expect("selected");
+    open.input(Input::Style(StyleChange::Bold(true))).expect("styled");
+    caret_at(&mut open, 1, 9);
+    // One press of the button, over two paragraphs, is one step.
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(open.selection(), &words);
+    assert!(open.undo_name().is_none());
+    open.input(Input::Redo).expect("done again");
+    assert_eq!(caret(&open), Some((1, 9)), "redoing selects what was selected when it was undone");
+}
+
+#[test]
+fn undoing_what_was_typed_over_a_selection_selects_the_words_again() {
+    let (_place, mut open) = open("One two.\n");
+    let at = |offset| Position::body(block(&open, 0), offset);
+    // Selected backwards: the end that moves is before the other.
+    let words = Selection::Text { anchor: at(7), focus: at(4) };
+    open.input(Input::Select(words.clone())).expect("selected");
+    type_in(&mut open, "2");
+    assert_eq!(bodies(&open), ["One 2."]);
+    open.input(Input::Undo).expect("undone");
+    assert_eq!((bodies(&open), open.selection()), (vec!["One two.".to_string()], &words));
+}

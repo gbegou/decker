@@ -208,7 +208,7 @@ impl Host {
     }
 
     /// Passes a request to a presentation's session.
-    fn send_slides(&self, session: SessionId, request: SlideRequest) -> Reply {
+    pub(crate) fn send_slides(&self, session: SessionId, request: SlideRequest) -> Reply {
         match self.presentations().get(&session) {
             Some(opened) => {
                 opened.session.send(request);
@@ -256,6 +256,14 @@ impl Host {
         let folder = Path::new(&folder).canonicalize().ok()?;
         let file = folder.join(inside).canonicalize().ok()?;
         (file.starts_with(&folder) && file.is_file()).then_some(file)
+    }
+
+    /// Has the person asked about unsaved work of an earlier run that has no recovery copy: this
+    /// text of the presentation.
+    pub(crate) fn offer_slides(&self, session: SessionId, text: String) {
+        if let Some(opened) = self.presentations().get_mut(&session) {
+            opened.recovery = Some(text);
+        }
     }
 
     /// Takes or drops the recovery copy of a presentation.

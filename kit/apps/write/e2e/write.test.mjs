@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
+import { firstSheet } from "../../ui/e2e/page.mjs";
 
 /** The text of a file inside a `.dkw` document file (a zip), read with the system `unzip`. */
 const inside = (file, name) => execFileSync("unzip", ["-p", file, name], { encoding: "utf8" });
@@ -855,7 +856,7 @@ test("the document is exported as a Typst project with what it needs", async () 
 const drawn = (page) => page.locator("[data-testid=drawing] rect.frame[data-element]").evaluateAll((all) => all.map((one) => one.dataset.element));
 
 /** The text of the SVG picture of the first page of the document. */
-const firstPage = (page) => page.locator(".sheet img").first().evaluate(async (img) => (await fetch(img.src)).text());
+const firstPage = firstSheet;
 
 /**
  * The middle of an element of the drawing, in the page, once it has stopped moving. A

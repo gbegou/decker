@@ -19,9 +19,9 @@ use decker_doc::{BlockKind, Part};
 use decker_session::{Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::{families_for_text, Engine, Files};
 
-use crate::files::repacked_by;
 use crate::macros::Macros;
 use crate::messages::{Call, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
+use crate::saving::repacked_by;
 use crate::slides::OpenedSlides;
 use crate::versions;
 
@@ -363,6 +363,14 @@ impl Host {
                 Reply::Done
             }
             None => unknown(session),
+        }
+    }
+
+    /// Has the person asked about unsaved work of an earlier run that has no recovery copy: this
+    /// text of the document.
+    pub(crate) fn offer(&self, session: SessionId, text: String) {
+        if let Some(opened) = self.sessions().get_mut(&session) {
+            opened.recovery = Some(text);
         }
     }
 

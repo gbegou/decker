@@ -89,6 +89,23 @@ fn tracked_typing_keeps_what_it_replaces() {
 }
 
 #[test]
+fn what_one_person_types_in_a_row_is_one_insertion_while_the_clock_moves() {
+    let (mut document, ids) = make(vec![(false, paragraph("Deep "))]);
+    document.meta.track_changes = true;
+    let mut typed = |author: &str, date: &str, letter: &str| {
+        let at = Position::body(ids[0], document.text(ids[0], &Part::Body).expect("a body").len());
+        let stamp = Stamp { author: author.into(), date: date.into() };
+        Editor::new(&mut document, stamp).insert(&at, Text::plain(letter)).unwrap();
+    };
+    typed("Ana", "2026-12-07T14:30:00Z", "w");
+    typed("Ana", "2026-12-07T14:30:01Z", "a");
+    typed("Ben", "2026-12-07T14:30:02Z", "v");
+    typed("Ana", "2026-12-07T14:30:03Z", "e");
+    typed("Ana", "2026-12-08T09:00:00Z", "s");
+    assert_eq!(tracked(&document, ids[0]), "Deep {+wa+}{+v+}{+e+}{+s+}", "another person and another day are apart");
+}
+
+#[test]
 fn accepting_and_rejecting_changes() {
     let (mut document, ids) = make(vec![(false, paragraph("Deep water")), (false, paragraph("Waves"))]);
     document.meta.track_changes = true;

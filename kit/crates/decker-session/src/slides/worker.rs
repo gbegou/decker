@@ -58,6 +58,8 @@ pub enum SlideRequest {
     SetAuthor(String),
     /// Save the presentation.
     Save,
+    /// Save the presentation even over what someone else wrote.
+    SaveOver,
     /// Read the presentation again from its file, dropping unsaved changes.
     Reload,
     /// Take the text of the recovery copy as the presentation.
@@ -287,7 +289,8 @@ impl Worker {
                 self.did(done);
             }
             SlideRequest::SetAuthor(author) => self.open.set_author(&author),
-            SlideRequest::Save => self.save(),
+            SlideRequest::Save => self.save(false),
+            SlideRequest::SaveOver => self.save(true),
             SlideRequest::Reload => {
                 let done = self.open.reload().map(|()| true).map_err(|error| error.to_string());
                 self.did(done);
@@ -302,13 +305,7 @@ impl Worker {
                 self.stale = true;
             }
             SlideRequest::Ask(question) => question(&mut self.open),
-            SlideRequest::Change(change) => {
-                if change(&mut self.open) {
-                    // It may have changed a file of the folder rather than the presentation.
-                    self.open.files_changed();
-                    self.stale = true;
-                }
-            }
+            SlideRequest::Change(change) => self.change(change),
             SlideRequest::Typeset(typeset) => self.typeset(typeset),
             SlideRequest::Settle(answer) => {
                 if self.stale || !self.open.is_settled() {
@@ -322,14 +319,29 @@ impl Worker {
         }
     }
 
+    /// Runs a function that may change the presentation, and shows what it changed.
+    fn change(&mut self, change: Change) {
+        if change(&mut self.open) {
+            // It may have changed a file of the folder rather than the presentation.
+            self.open.files_changed();
+            self.stale = true;
+        }
+    }
+
     /// Saves the presentation and says so.
-    fn save(&mut self) {
-        match self.open.save() {
+    fn save(&mut self, over: bool) {
+        let there = self.open.folder().file().exists();
+        match if over { self.open.save_over() } else { self.open.save() } {
             Ok(()) => {
                 self.emit(Event::Saved);
+                if !there {
+                    self.emit(Event::MadeAgain(self.open.folder().file().display().to_string()));
+                }
                 // The delta says whether the presentation is modified.
                 self.stale = true;
             }
+            // The window asks the person what to do.
+            Err(FolderError::Changed { .. }) => self.emit(Event::FileChanged),
             Err(error) => self.emit(Event::Refused(error.to_string())),
         }
     }
@@ -415,8 +427,11 @@ impl Worker {
     fn look_after(&mut self) {
         let outside = self.open.look_outside();
         if outside != Outside::Nothing {
-            // A conflict changes nothing; anything else is shown.
-            self.stale = outside != Outside::Conflict;
+            if outside == Outside::Conflict {
+                // It changes nothing here: the window asks the person.
+                return self.emit(Event::FileChanged);
+            }
+            self.stale = true;
             self.emit(Event::Outside(outside));
         }
     }

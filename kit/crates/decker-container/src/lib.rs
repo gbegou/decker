@@ -44,6 +44,7 @@
 
 mod area;
 mod copy;
+mod earlier;
 mod error;
 mod home;
 mod kind;
@@ -58,5 +59,5 @@ pub use copy::copy_folder;
 pub use error::ContainerError;
 pub use home::Home;
 pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION_EXTENSION};
-pub use working::{Finished, Working};
-pub use zipped::{pack, peek, unpack};
+pub use working::{Finished, Saved, Working};
+pub use zipped::{pack, pack_with, peek, unpack, MainText};

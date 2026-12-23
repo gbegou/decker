@@ -99,3 +99,19 @@ function counted(browser, into) {
   };
   return browser;
 }
+
+/**
+ * The first page shown in a window, or in a part of it, as SVG text. The address of a picture is given back as soon as
+ * a newer one takes its place: when the page is drawn again between finding the picture and
+ * reading it, its address leads nowhere ("Failed to fetch"), and the picture that took its place
+ * is read. An address that stays dead is a fault of the program, and fails the test.
+ */
+export async function firstSheet(where) {
+  for (let left = 40; ; left -= 1) {
+    const image = where.locator(".sheet img").first();
+    const svg = await image.evaluate((img) => fetch(img.src).then((read) => read.text(), () => null));
+    if (svg !== null) return svg;
+    if (left === 0) throw new Error("the picture of the first page has an address that leads nowhere");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}

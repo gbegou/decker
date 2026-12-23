@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
+import { firstSheet } from "../../ui/e2e/page.mjs";
 import { atEndOfSecondParagraph, menu, save, TEXT } from "./steps.mjs";
 
 let rig;
@@ -18,8 +19,7 @@ after(() => rig.stop());
 const BOOK = "@book{knuth1984,\n  author = {Knuth, Donald E.},\n  title = {The {TeX}book: a long and careful title},\n  publisher = {Addison-Wesley},\n  year = 1984\n}\n";
 
 /** The SVG text of the first page, and how many glyphs it draws: a reference list adds many. */
-const glyphs = (page) =>
-  page.locator(".sheet img").first().evaluate(async (img) => ((await (await fetch(img.src)).text()).match(/<use /g) ?? []).length);
+const glyphs = async (page) => ((await firstSheet(page)).match(/<use /g) ?? []).length;
 
 /** The text of a file of the folder, or nothing when it is not there. */
 const read = (folder, name) => readFile(join(folder, name), "utf8").catch(() => "");

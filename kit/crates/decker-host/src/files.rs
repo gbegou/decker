@@ -5,10 +5,7 @@
 //!
 //! - **Opening** a file unpacks it into a working folder, locks it, and opens the session
 //!   on that folder. `Reply::Opened` says which folder, for the pictures and the videos.
-//! - **Saving** (`Save`, and what keeps versions or shares them) lets the session write
-//!   the folder, then packs the folder over the file. If someone else changed the file
-//!   meanwhile, nothing is written: the window is told ([`Event::FileChanged`]) and asks
-//!   the person, who may [`Call::SaveOver`], save a copy elsewhere, or go on working.
+//! - **Saving**, saving as, and what someone else writes meanwhile are in `saving.rs`.
 //! - **Closing** removes the working folder when it holds nothing the file does not.
 //! - **Making** a file (`Create`, `CreatePresentation`, `Import`, `Join`, `SaveAs`) makes
 //!   the folder in the place the working folders are kept and packs it, so that a new
@@ -22,10 +19,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{ContainerError, Home, Kind, Working};
 use decker_history::Access;
-use decker_session::{create_presentation, Event, Folder, Request};
+use decker_session::{create_presentation, Folder};
 
 use crate::host::Host;
-use crate::messages::{Call, Push, Reply, SessionId};
+use crate::messages::{Call, Reply, SessionId};
 
 /// Why a new file could not be made: a sentence, or the shared place wants a key.
 pub(crate) enum Failure {
@@ -52,28 +49,8 @@ impl Failure {
     }
 }
 
-/// The session a call saves, when what it does must end with the file packed: the saving
-/// itself, and the calls that add versions to the history, which the file carries.
-pub(crate) fn repacked_by(call: &Call) -> Option<SessionId> {
-    match call {
-        Call::Save { session }
-        | Call::SaveVersion { session, .. }
-        | Call::RestoreVersion { session, .. }
-        | Call::ShareWith { session, .. }
-        | Call::Send { session, .. }
-        | Call::Receive { session, .. } => Some(*session),
-        _ => None,
-    }
-}
-
-/// The reply when the session could not write its own files. Why it could not was said to the
-/// window by the session itself.
-fn not_saved() -> Reply {
-    Reply::Failed("the changes could not be written on the disk: nothing was saved".to_string())
-}
-
 /// Locks a mutex, taking it even when a thread that panicked left it: the data is still good.
-fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
@@ -103,6 +80,8 @@ impl Host {
             Call::Join { place, path, key } if is_file(&path) => self.join_into_file(&place, &path, &key),
             Call::SaveAs { session, path } => self.save_as(session, &path),
             Call::SaveOver { session } => self.save_over(session),
+            Call::Reload { session } => self.reread(session),
+            Call::Recover { session, take: false } => self.drop_earlier(session),
             Call::Close { session } => self.close_with_file(session),
             other => return Err(other),
         };
@@ -121,7 +100,7 @@ impl Host {
             Err(error) => return Reply::Failed(error.to_string()),
         };
         let folder = working.folder().display().to_string();
-        let reply = match working.kind() {
+        let mut reply = match working.kind() {
             Kind::Layouts => Reply::Failed(format!(
                 "{}: this file holds layouts, not slides. Apply it to a presentation, or start a new one from it.",
                 file.display()
@@ -129,10 +108,17 @@ impl Host {
             Kind::Document => self.open_document(&folder, author),
             Kind::Presentation => self.open_presentation(&folder, author),
         };
-        match &reply {
-            Reply::Opened { session, .. } => {
+        match &mut reply {
+            Reply::Opened { session, recovery, .. } => {
                 log::info!("s{} is the {:?} of {}", session.0, working.kind(), working.file().display());
-                locked(&self.files).insert(*session, Arc::new(Mutex::new(working)));
+                // Work that an earlier run wrote in the folder and not in the file (a picture, the
+                // notations, a save that stopped half way) is as unsaved as a recovery copy.
+                *recovery = *recovery || (working.has_earlier_work() && self.offer_folder(*session));
+                let working = Arc::new(Mutex::new(working));
+                locked(&self.files).insert(*session, Arc::clone(&working));
+                if !self.viewing {
+                    self.watch_file(*session, working);
+                }
             }
             // Nothing opened: nothing of the person's is in the working folder.
             _ => {
@@ -186,7 +172,7 @@ impl Host {
 
     /// The file a session was opened from, with the session of the document it belongs to:
     /// a drawing belongs to the document that holds it.
-    fn owner_of(&self, session: SessionId) -> Option<(SessionId, Arc<Mutex<Working>>)> {
+    pub(crate) fn owner_of(&self, session: SessionId) -> Option<(SessionId, Arc<Mutex<Working>>)> {
         let owner = locked(&self.drawings).get(&session).copied().unwrap_or(session);
         locked(&self.files).get(&owner).map(|working| (owner, Arc::clone(working)))
     }
@@ -212,45 +198,6 @@ impl Host {
         vec![("file".to_string(), working.file().display().to_string()), ("container".to_string(), working.state())]
     }
 
-    /// Waits until the session has done what it was sent before, a save asked a moment ago,
-    /// and gives whether it still has changes that are not on the disk: a save it could not do.
-    fn settled(&self, session: SessionId) -> bool {
-        let presentation = || self.ask_slides_later(session, |open| open.is_modified())?.recv().ok();
-        self.ask_for(session, |open| open.is_modified()).or_else(presentation).unwrap_or(false)
-    }
-
-    /// Packs the file of a session after the session saved: the reply of the call that
-    /// saved is given back, or says why the file was not written.
-    /// With `whole`, the call was to save all there is: changes that are left are a failure.
-    pub(crate) fn repack(&self, session: SessionId, reply: Reply, whole: bool) -> Reply {
-        let Some((owner, working)) = self.owner_of(session) else { return reply };
-        if self.settled(session) && whole {
-            return not_saved();
-        }
-        let saved = locked(&working).save();
-        match saved {
-            Ok(()) => reply,
-            Err(error @ ContainerError::Changed { .. }) => {
-                // The window asks the person what to do; the reply says it too, for the
-                // callers that have no window (a script).
-                (self.pusher)(Push { session: owner, event: Event::FileChanged });
-                Reply::Failed(error.to_string())
-            }
-            Err(error) => Reply::Failed(error.to_string()),
-        }
-    }
-
-    /// Saves over a file that someone else changed, because the person said so.
-    fn save_over(&self, session: SessionId) -> Reply {
-        let Some((_, working)) = self.owner_of(session) else { return Reply::Done };
-        self.send(session, Request::Save);
-        if self.settled(session) {
-            return not_saved();
-        }
-        let saved = locked(&working).save_over();
-        saved.map_or_else(|error| Reply::Failed(error.to_string()), |()| Reply::Done)
-    }
-
     /// Closes a session; the working folder of its file goes with it when it holds nothing
     /// unsaved.
     fn close_with_file(&self, session: SessionId) -> Reply {
@@ -261,71 +208,10 @@ impl Host {
         }
         reply
     }
-
-    /// Save as: saves the document or presentation, then keeps a copy where the person says:
-    /// a file when the path ends in `.dkw` or `.dks`, a folder otherwise. A file or a folder
-    /// becomes the other this way.
-    fn save_as(&self, session: SessionId, path: &str) -> Reply {
-        // The files must hold the document as the person sees it: the session saves, then the
-        // file of the session is packed (the session does what it is sent in order).
-        self.send(session, Request::Save);
-        if self.settled(session) {
-            // A copy made now would be of the text before the changes.
-            return not_saved();
-        }
-        if let Some((_, working)) = self.owner_of(session) {
-            match locked(&working).save() {
-                Ok(()) => {}
-                // The person is saving a copy because someone else changed the file: the copy
-                // is what they asked for, and their file is left as it is.
-                Err(ContainerError::Changed { .. }) => {}
-                Err(error) => return Reply::Failed(error.to_string()),
-            }
-        }
-        let Some((folder, kind)) = self.folder_and_kind(session) else { return crate::host::unknown(session) };
-        let copied = match Home::of(Path::new(path)) {
-            Home::File { path, kind: wanted } => {
-                if wanted != kind {
-                    return Reply::Failed(wrong_ending(&path.display().to_string(), kind).unwrap_or_default());
-                }
-                self.copy_to_file(session, &folder, &path, kind)
-            }
-            Home::Folder(path) => decker_container::copy_folder(&folder, &path),
-        };
-        copied.map_or_else(|error| Reply::Failed(error.to_string()), |()| Reply::Done)
-    }
-
-    /// Packs the folder of a session as a file for "Save as": a file that is there is replaced
-    /// only if it is a decker file, and never the file the session is open from.
-    fn copy_to_file(&self, session: SessionId, folder: &Path, target: &Path, kind: Kind) -> Result<(), ContainerError> {
-        let taken = || ContainerError::Taken { path: target.display().to_string() };
-        if target.exists() {
-            let same = self.file_of(session).is_some_and(|open| target.canonicalize().is_ok_and(|full| full == open));
-            if same || decker_container::peek(target).is_err() {
-                return Err(taken());
-            }
-        }
-        if let Some(parent) = target.parent().filter(|parent| !parent.as_os_str().is_empty()) {
-            std::fs::create_dir_all(parent).map_err(|error| ContainerError::io(parent, error))?;
-        }
-        decker_container::pack(folder, target, kind)
-    }
-
-    /// The folder the files of a session are in, and whether it holds a document or a
-    /// presentation.
-    fn folder_and_kind(&self, session: SessionId) -> Option<(std::path::PathBuf, Kind)> {
-        if let Some(folder) = self.ask_for(session, |open| open.folder().path().to_path_buf()) {
-            return Some((folder, Kind::Document));
-        }
-        match self.ask_slides(session, Box::new(|open| Reply::Path(open.folder().path().display().to_string()))) {
-            Reply::Path(folder) => Some((folder.into(), Kind::Presentation)),
-            _ => None,
-        }
-    }
 }
 
 /// A sentence when the ending of `path` is not the one of files of `kind`.
-fn wrong_ending(path: &str, kind: Kind) -> Option<String> {
+pub(crate) fn wrong_ending(path: &str, kind: Kind) -> Option<String> {
     match Kind::of_path(Path::new(path)) {
         Some(found) if found == kind => None,
         _ => {

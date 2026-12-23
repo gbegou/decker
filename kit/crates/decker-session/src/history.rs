@@ -9,7 +9,9 @@
 //! letter by letter. The session says when a command continues the one before
 //! ([`History::did`], `continues`).
 
-use decker_doc::{Document, OperationError, Position, Transaction};
+use decker_doc::{Document, OperationError, Transaction};
+
+use crate::open::Selection;
 
 /// A change to a file beside the document (a bibliography) that goes with a step: undoing
 /// the step writes `before` in the file, redoing it writes `after`. `None` is "no file".
@@ -29,11 +31,12 @@ struct Step {
     /// The transaction to apply: it undoes a command (on the undo stack) or does it
     /// again (on the redo stack).
     transaction: Transaction,
-    /// Where the caret goes once it is applied: back where it was before the command
-    /// when undoing, where the command had left it when redoing.
-    caret: Option<Position>,
-    /// The file that changed with it, if one did.
-    file: Option<FileEdit>,
+    /// What is selected once it is applied: what was selected before the command when
+    /// undoing, what the command had left selected when redoing. [`Selection::Nothing`] leaves
+    /// the selection as it is.
+    selection: Selection,
+    /// The files that changed with it.
+    files: Vec<FileEdit>,
 }
 
 /// What undoing or redoing did.
@@ -41,11 +44,11 @@ struct Step {
 pub struct Stepped {
     /// The name of the command undone or redone: "Typing", "Merge cells".
     pub name: String,
-    /// Where the caret goes.
-    pub caret: Option<Position>,
-    /// A file to write because of the step: its name, and its new text (`None` removes
-    /// it).
-    pub file: Option<(String, Option<String>)>,
+    /// What to select; [`Selection::Nothing`] leaves the selection as it is.
+    pub selection: Selection,
+    /// The files to write because of the step: the name of each, and its new text (`None`
+    /// removes it).
+    pub files: Vec<(String, Option<String>)>,
 }
 
 /// The undo and redo stacks of an open document.
@@ -61,31 +64,31 @@ impl History {
     /// Records a command that was just done.
     ///
     /// - `undo` is the transaction that undoes it;
-    /// - `before` is where the caret was before the command: undoing puts it back;
+    /// - `before` is what was selected before the command: undoing selects it again;
     /// - `continues` says the command goes on with the one before (the next letter of a
     ///   word): the two are then undone together.
     ///
     /// A new command empties what could be redone: the document took another road.
-    pub fn did(&mut self, undo: Transaction, before: Option<Position>, continues: bool) {
+    pub fn did(&mut self, undo: Transaction, before: Selection, continues: bool) {
         self.redo.clear();
         match self.undo.last_mut() {
             // To undo both, the later command is undone first: its operations go in
-            // front. The caret goes back to where it was before the first.
+            // front. What was selected before the first is selected again.
             Some(last) if continues && last.transaction.name == undo.name => {
                 let earlier = std::mem::take(&mut last.transaction.operations);
                 last.transaction.operations = undo.operations;
                 last.transaction.operations.extend(earlier);
             }
-            _ => self.undo.push(Step { transaction: undo, caret: before, file: None }),
+            _ => self.undo.push(Step { transaction: undo, selection: before, files: Vec::new() }),
         }
     }
 
     /// Records a change of a file beside the document that was just made, together with the
     /// command that went with it, if any (`undo` has no operations when none did). It is
     /// a step of its own: it is never joined to typing.
-    pub fn did_file(&mut self, undo: Transaction, before: Option<Position>, file: FileEdit) {
+    pub fn did_file(&mut self, undo: Transaction, before: Selection, file: FileEdit) {
         self.redo.clear();
-        self.undo.push(Step { transaction: undo, caret: before, file: Some(file) });
+        self.undo.push(Step { transaction: undo, selection: before, files: vec![file] });
     }
 
     /// How many steps can be undone: a mark to give to [`History::join_since`].
@@ -102,12 +105,14 @@ impl History {
         }
         // `split_off` takes the steps from `depth` on out of the list.
         let later = self.undo.split_off(depth);
-        // The caret goes back to where it was before the first of them.
-        let caret = later.first().and_then(|step| step.caret.clone());
-        let file = later.iter().find_map(|step| step.file.clone());
+        // Selected again is what was selected before the first of them that says: a file changed
+        // with no command says nothing.
+        let selected = later.iter().map(|step| &step.selection).find(|selection| **selection != Selection::Nothing);
+        let selection = selected.cloned().unwrap_or_default();
+        let files = joined(later.iter().flat_map(|step| step.files.clone()));
         // To undo them all, the last one is undone first.
         let operations = later.into_iter().rev().flat_map(|step| step.transaction.operations).collect();
-        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, caret, file });
+        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, selection, files });
     }
 
     /// Forgets what could be redone. After a script undid a failed step: the person has no
@@ -127,32 +132,24 @@ impl History {
         self.redo.last().map(|step| step.transaction.name.as_str())
     }
 
-    /// Undoes the last command. `caret` is where the caret is now: redoing puts it back
-    /// there. `None` when there is nothing to undo.
+    /// Undoes the last command. `selection` is what is selected now: redoing selects it
+    /// again. `None` when there is nothing to undo.
     ///
     /// # Errors
     ///
     /// [`OperationError`] if the transaction no longer applies, which would be a bug of
     /// decker: the document is then unchanged and the step is dropped.
-    pub fn undo(
-        &mut self,
-        document: &mut Document,
-        caret: Option<Position>,
-    ) -> Result<Option<Stepped>, OperationError> {
-        step(&mut self.undo, &mut self.redo, document, caret, true)
+    pub fn undo(&mut self, document: &mut Document, selection: Selection) -> Result<Option<Stepped>, OperationError> {
+        step(&mut self.undo, &mut self.redo, document, selection, true)
     }
 
-    /// Does again the last command undone. `caret` is where the caret is now.
+    /// Does again the last command undone. `selection` is what is selected now.
     ///
     /// # Errors
     ///
     /// As [`History::undo`].
-    pub fn redo(
-        &mut self,
-        document: &mut Document,
-        caret: Option<Position>,
-    ) -> Result<Option<Stepped>, OperationError> {
-        step(&mut self.redo, &mut self.undo, document, caret, false)
+    pub fn redo(&mut self, document: &mut Document, selection: Selection) -> Result<Option<Stepped>, OperationError> {
+        step(&mut self.redo, &mut self.undo, document, selection, false)
     }
 }
 
@@ -162,28 +159,42 @@ fn step(
     from: &mut Vec<Step>,
     to: &mut Vec<Step>,
     document: &mut Document,
-    caret: Option<Position>,
+    selection: Selection,
     undoing: bool,
 ) -> Result<Option<Stepped>, OperationError> {
-    let Some(Step { transaction, caret: back, file }) = from.pop() else { return Ok(None) };
+    let Some(Step { transaction, selection: back, files }) = from.pop() else { return Ok(None) };
     let name = transaction.name.clone();
     let inverse = document.apply_all(transaction)?;
     // A transaction gives back its inverse under its own name: "Typing" is undone and
     // redone as "Typing".
-    // The file goes back to what it held before, or forward to what it held after.
-    let write = file.as_ref().map(|edit| {
+    // Each file goes back to what it held before, or forward to what it held after.
+    let write = files.iter().map(|edit| {
         let text = if undoing { edit.before.clone() } else { edit.after.clone() };
         (edit.name.clone(), text)
     });
-    to.push(Step { transaction: Transaction { name: name.clone(), ..inverse }, caret, file });
-    Ok(Some(Stepped { name, caret: back, file: write }))
+    let write = write.collect();
+    to.push(Step { transaction: Transaction { name: name.clone(), ..inverse }, selection, files });
+    Ok(Some(Stepped { name, selection: back, files: write }))
+}
+
+/// The changes of files made one after the other, as one change of each file: from what it held
+/// before the first to what it held after the last.
+fn joined(edits: impl Iterator<Item = FileEdit>) -> Vec<FileEdit> {
+    let mut files: Vec<FileEdit> = Vec::new();
+    for edit in edits {
+        match files.iter_mut().find(|earlier| earlier.name == edit.name) {
+            Some(earlier) => earlier.after = edit.after,
+            None => files.push(edit),
+        }
+    }
+    files
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use decker_doc::edit::{Editor, Stamp};
-    use decker_doc::{BlockId, BlockKind, Paragraph, Part};
+    use decker_doc::{BlockId, BlockKind, Paragraph, Part, Position};
     use decker_text::Text;
 
     /// A document with one empty paragraph.
@@ -197,7 +208,7 @@ mod tests {
     fn type_in(document: &mut Document, history: &mut History, block: BlockId, at: usize, words: &str, joined: bool) {
         let before = Position::body(block, at);
         let change = Editor::new(document, Stamp::default()).insert(&before, Text::plain(words)).expect("typed");
-        history.did(change.undo, Some(before), joined);
+        history.did(change.undo, Selection::caret(before), joined);
     }
 
     /// The words of the paragraph.
@@ -212,14 +223,17 @@ mod tests {
         type_in(&mut document, &mut history, block, 0, "Deep", false);
         assert_eq!(history.undo_name(), Some("Typing"));
 
-        let after = Some(Position::body(block, 4));
+        let after = Selection::caret(Position::body(block, 4));
         let undone = history.undo(&mut document, after.clone()).expect("it applies").expect("there is a step");
-        assert_eq!((words(&document, block).as_str(), undone.caret), ("", Some(Position::body(block, 0))));
+        assert_eq!(
+            (words(&document, block).as_str(), undone.selection),
+            ("", Selection::caret(Position::body(block, 0)))
+        );
         assert_eq!((history.undo_name(), history.redo_name()), (None, Some("Typing")));
 
-        let redone = history.redo(&mut document, None).expect("it applies").expect("there is a step");
-        assert_eq!((words(&document, block).as_str(), redone.caret), ("Deep", after));
-        assert_eq!(history.redo(&mut document, None), Ok(None));
+        let redone = history.redo(&mut document, Selection::Nothing).expect("it applies").expect("there is a step");
+        assert_eq!((words(&document, block).as_str(), redone.selection), ("Deep", after));
+        assert_eq!(history.redo(&mut document, Selection::Nothing), Ok(None));
     }
 
     #[test]
@@ -232,11 +246,14 @@ mod tests {
         type_in(&mut document, &mut history, block, 3, "p", false);
         assert_eq!(words(&document, block), "Deep");
 
-        history.undo(&mut document, None).expect("it applies");
+        history.undo(&mut document, Selection::Nothing).expect("it applies");
         assert_eq!(words(&document, block), "Dee");
-        let undone = history.undo(&mut document, None).expect("it applies").expect("there is a step");
-        assert_eq!((words(&document, block).as_str(), undone.caret), ("", Some(Position::body(block, 0))));
-        history.redo(&mut document, None).expect("it applies");
+        let undone = history.undo(&mut document, Selection::Nothing).expect("it applies").expect("there is a step");
+        assert_eq!(
+            (words(&document, block).as_str(), undone.selection),
+            ("", Selection::caret(Position::body(block, 0)))
+        );
+        history.redo(&mut document, Selection::Nothing).expect("it applies");
         assert_eq!(words(&document, block), "Dee");
     }
 
@@ -245,7 +262,7 @@ mod tests {
         let (mut document, block) = document();
         let mut history = History::default();
         type_in(&mut document, &mut history, block, 0, "a", false);
-        history.undo(&mut document, None).expect("it applies");
+        history.undo(&mut document, Selection::Nothing).expect("it applies");
         type_in(&mut document, &mut history, block, 0, "b", false);
         assert_eq!(history.redo_name(), None);
     }
@@ -260,13 +277,45 @@ mod tests {
         type_in(&mut document, &mut history, block, 2, "c", false);
         history.join_since(depth, "A script");
         assert_eq!((history.depth(), history.undo_name()), (depth + 1, Some("A script")));
-        let undone = history.undo(&mut document, None).expect("it applies").expect("there is a step");
-        assert_eq!((words(&document, block).as_str(), undone.caret), ("a", Some(Position::body(block, 1))));
+        let undone = history.undo(&mut document, Selection::Nothing).expect("it applies").expect("there is a step");
+        assert_eq!(
+            (words(&document, block).as_str(), undone.selection),
+            ("a", Selection::caret(Position::body(block, 1)))
+        );
         assert_eq!(history.redo_name(), Some("A script"), "a step keeps its name");
         history.forget_redo();
-        assert_eq!(history.redo(&mut document, None), Ok(None));
+        assert_eq!(history.redo(&mut document, Selection::Nothing), Ok(None));
         // Nothing since the mark: nothing is joined, and what was there keeps its name.
         history.join_since(depth, "Nothing");
         assert_eq!(history.undo_name(), Some("Typing"));
+    }
+
+    #[test]
+    fn files_changed_in_one_step_all_go_back_and_all_come_again() {
+        let mut document = document().0;
+        let mut history = History::default();
+        let edit = |name: &str, before: Option<&str>, after: &str| FileEdit {
+            name: name.to_string(),
+            before: before.map(str::to_string),
+            after: Some(after.to_string()),
+        };
+        let edits = [
+            edit("refs.bib", Some("one"), "two"),
+            edit("notations.toml", None, "u"),
+            edit("refs.bib", Some("two"), "three"),
+        ];
+        for edit in edits {
+            history.did_file(Transaction { name: "One".to_string(), operations: vec![] }, Selection::Nothing, edit);
+        }
+        history.join_since(0, "A request");
+        let written = |stepped: Option<Stepped>| {
+            let files = stepped.expect("there is a step").files;
+            files.into_iter().map(|(name, text)| (name, text.unwrap_or_default())).collect::<Vec<_>>()
+        };
+        let named = |bib: &str, notations: &str| {
+            vec![("refs.bib".to_string(), bib.to_string()), ("notations.toml".to_string(), notations.to_string())]
+        };
+        assert_eq!(written(history.undo(&mut document, Selection::Nothing).expect("it applies")), named("one", ""));
+        assert_eq!(written(history.redo(&mut document, Selection::Nothing).expect("it applies")), named("three", "u"));
     }
 }

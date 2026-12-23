@@ -288,7 +288,8 @@ impl Worker {
                 Ok(false) => self.emit_shown(),
                 Err(error) => self.emit(Event::Refused(error.to_string())),
             },
-            Request::Save => self.save(),
+            Request::Save => self.save(false),
+            Request::SaveOver => self.save(true),
             Request::Reload => self.replaced(|open| open.reload()),
             Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
             Request::ForgetRecovery => self.open.forget_recovery(),
@@ -360,15 +361,21 @@ impl Worker {
     }
 
     /// Saves the document and says so.
-    fn save(&mut self) {
+    fn save(&mut self, over: bool) {
         let started = Instant::now();
-        match self.open.save() {
+        let there = self.open.folder().file().exists();
+        match if over { self.open.save_over() } else { self.open.save() } {
             Ok(()) => {
                 log::debug!("text written in {:.1} ms", started.elapsed().as_secs_f64() * 1e3);
                 self.emit(Event::Saved);
+                if !there {
+                    self.emit(Event::MadeAgain(self.open.folder().file().display().to_string()));
+                }
                 // The delta says whether the document is modified.
                 self.stale = true;
             }
+            // The window asks the person what to do.
+            Err(FolderError::Changed { .. }) => self.emit(Event::FileChanged),
             Err(error) => self.emit(Event::Refused(error.to_string())),
         }
     }
@@ -509,11 +516,12 @@ impl Worker {
     fn look_after(&mut self) {
         let outside = self.open.look_outside();
         if outside != Outside::Nothing {
-            // A conflict changes nothing; anything else is shown.
-            if outside != Outside::Conflict {
-                self.open.files_changed();
-                self.stale = true;
+            if outside == Outside::Conflict {
+                // It changes nothing here: the window asks the person.
+                return self.emit(Event::FileChanged);
             }
+            self.open.files_changed();
+            self.stale = true;
             self.emit(Event::Outside(outside));
         }
     }

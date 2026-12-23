@@ -124,8 +124,9 @@ fn a_save_that_stops_anywhere_never_loses_the_file_that_was_there() {
         let stopping = |inner| Stopping { inner, left, how: Stop::Refused };
         // On a disk that refuses, the zip library may stop on a check of its own (in builds
         // for tests only) while it lets go of the archive: that is a save that failed too.
-        let saving =
-            catch_unwind(AssertUnwindSafe(|| pack_through(after.path(), &file, Kind::Document, stopping).is_err()));
+        let saving = catch_unwind(AssertUnwindSafe(|| {
+            pack_through(after.path(), &file, Kind::Document, None, stopping).is_err()
+        }));
         assert!(saving.unwrap_or(true), "the disk was full after {left} bytes");
         still_there(left);
     }
@@ -135,7 +136,7 @@ fn a_save_that_stops_anywhere_never_loses_the_file_that_was_there() {
         let (from, to) = (after.path().to_path_buf(), file.clone());
         std::thread::spawn(move || {
             let stopping = |inner| Stopping { inner, left, how: Stop::Killed(say) };
-            pack_through(&from, &to, Kind::Document, stopping)
+            pack_through(&from, &to, Kind::Document, None, stopping)
         });
         said.recv().expect("the save was stopped");
         still_there(left);

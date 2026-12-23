@@ -23,6 +23,7 @@ use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
+use crate::saving::Saving;
 use crate::settings::Settings;
 use crate::spelling_document::Spelling;
 use crate::view::View;
@@ -100,10 +101,8 @@ pub struct OpenDocument {
     author: String,
     /// The number of the present state: up by one with every change.
     revision: u64,
-    /// The revision that is in the file.
-    saved: u64,
-    /// The revision that is in the recovery copy.
-    kept: u64,
+    /// What of it is on the disk.
+    saving: Saving,
     /// The last command, when it was typing.
     typing: Option<Typing>,
     /// What is selected.
@@ -152,7 +151,7 @@ impl OpenDocument {
         let mut companions = Companions::of(&folder);
         let document = folder.read(&companions.acronyms())?;
         companions.read_bibliography(&folder, &document.meta.bibliography);
-        let recovery = folder.recovery();
+        let (saving, recovery) = Saving::opened(&folder);
         let spelling = Spelling::new(folder.path());
         let mut open = OpenDocument {
             folder,
@@ -162,8 +161,7 @@ impl OpenDocument {
             view: View::default(),
             author: author.to_string(),
             revision: 0,
-            saved: 0,
-            kept: 0,
+            saving,
             typing: None,
             selection: Selection::Nothing,
             column: None,
@@ -211,7 +209,7 @@ impl OpenDocument {
 
     /// Whether it has changes that are not saved.
     pub fn is_modified(&self) -> bool {
-        self.revision != self.saved
+        self.saving.is_modified(self.revision)
     }
 
     /// Runs an editing command. `before` is where the caret is: undoing puts it back.
@@ -226,6 +224,7 @@ impl OpenDocument {
             typing && self.typing.as_ref().is_some_and(|last| last.caret == before && last.at.elapsed() < TYPING_PAUSE);
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let change = Editor::new(&mut self.document, stamp).run(command)?;
+        let before = self.selected_at(before);
         self.history.did(change.undo, before, continues);
         let done = self.changed(change.caret);
         // After `changed`, which ends a run of typing: this command starts or continues
@@ -234,14 +233,15 @@ impl OpenDocument {
         Ok(done)
     }
 
-    /// Undoes the last command. `caret` is where the caret is now. `None` when there
-    /// is nothing to undo.
+    /// Undoes the last command, and selects again what was selected before it. `caret` is where
+    /// the caret is now. `None` when there is nothing to undo.
     ///
     /// # Errors
     ///
     /// See [`History::undo`].
     pub fn undo(&mut self, caret: Option<Position>) -> Result<Option<Done>, EditError> {
-        let stepped = self.history.undo(&mut self.document, caret)?;
+        let selected = self.selected_at(caret);
+        let stepped = self.history.undo(&mut self.document, selected)?;
         self.stepped(stepped)
     }
 
@@ -251,7 +251,8 @@ impl OpenDocument {
     ///
     /// See [`History::redo`].
     pub fn redo(&mut self, caret: Option<Position>) -> Result<Option<Done>, EditError> {
-        let stepped = self.history.redo(&mut self.document, caret)?;
+        let selected = self.selected_at(caret);
+        let stepped = self.history.redo(&mut self.document, selected)?;
         self.stepped(stepped)
     }
 
@@ -260,7 +261,21 @@ impl OpenDocument {
     fn stepped(&mut self, stepped: Option<Stepped>) -> Result<Option<Done>, EditError> {
         let Some(stepped) = stepped else { return Ok(None) };
         self.after_step(&stepped)?;
-        Ok(Some(self.changed(stepped.caret)))
+        if stepped.selection != Selection::Nothing {
+            self.selection = stepped.selection;
+        }
+        self.mend_selection();
+        Ok(Some(self.changed(self.selection.focus().cloned())))
+    }
+
+    /// What is selected, as the history keeps it, when a caller says the caret is at `caret`:
+    /// the whole selection when it is the one the session knows, so that undoing a change of
+    /// style selects the words again; the caret alone when a script named a place of its own.
+    fn selected_at(&self, caret: Option<Position>) -> Selection {
+        match caret {
+            Some(caret) if self.selection.focus() != Some(&caret) => Selection::caret(caret),
+            _ => self.selection.clone(),
+        }
     }
 
     /// Notes that the document changed.
@@ -288,15 +303,36 @@ impl OpenDocument {
         Some(compiled.pdf(&self.document.layout.output.pdf_standard, Moment::now()))
     }
 
+    /// Whether someone else wrote the file since it was read or written here. A file that is gone
+    /// is no version of someone else's: saving makes it again.
+    pub fn is_changed_outside(&self) -> bool {
+        let now = self.folder.changed();
+        now.is_some() && now != self.seen.first().copied().flatten()
+    }
+
     /// Saves the document.
     ///
     /// # Errors
     ///
-    /// [`FolderError`] when the file cannot be written; the document stays modified.
+    /// [`FolderError::Changed`] when someone else wrote the file since it was read or written here,
+    /// another [`FolderError`] when it cannot be written; the document stays modified.
     pub fn save(&mut self) -> Result<(), FolderError> {
-        self.folder.save(&self.document)?;
-        self.saved = self.revision;
-        self.kept = self.revision;
+        self.save_it(false)
+    }
+
+    /// Saves the document even over what someone else wrote: the person was asked.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the file cannot be written; the document stays modified.
+    pub fn save_over(&mut self) -> Result<(), FolderError> {
+        self.save_it(true)
+    }
+
+    /// Does the work of [`OpenDocument::save`] and [`OpenDocument::save_over`].
+    fn save_it(&mut self, over: bool) -> Result<(), FolderError> {
+        let (text, seen) = (self.text()?, self.seen.first().copied().flatten());
+        self.saving.save(&self.folder, self.revision, &text, seen, over)?;
         self.seen = self.stamps();
         Ok(())
     }
@@ -308,9 +344,8 @@ impl OpenDocument {
     ///
     /// [`FolderError`] when the copy cannot be written.
     pub fn keep_recovery(&mut self) -> Result<(), FolderError> {
-        if self.is_modified() && self.kept != self.revision {
-            self.folder.keep_recovery(&self.document)?;
-            self.kept = self.revision;
+        if self.saving.wants_copy(self.revision) {
+            self.saving.keep(&self.folder, self.revision, &self.text()?)?;
         }
         Ok(())
     }
@@ -324,27 +359,46 @@ impl OpenDocument {
     pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
         let recovered = self.folder.parse(text, &self.companions.acronyms())?;
         self.replace(recovered);
-        Ok(())
+        self.saving.taken(&self.folder, self.revision, text)
     }
 
     /// Drops the recovery copy: the person chose the saved file.
-    pub fn forget_recovery(&self) {
-        self.folder.forget_recovery();
+    pub fn forget_recovery(&mut self) {
+        self.saving.dropped();
+    }
+
+    /// Notes that a copy of the state `revision` was made elsewhere and is the document from now
+    /// on ("Save as"): this file stays as it was last saved.
+    pub fn kept_elsewhere(&mut self, revision: u64) {
+        self.saving.kept_elsewhere(&self.folder, revision);
+    }
+
+    /// Has a function called now and then, before the folder is looked at, with whether there is
+    /// unsaved work: the host uses it to bring the folder up to date with a `.dkw` file.
+    pub fn watch(&mut self, watch: impl FnMut(bool) + Send + 'static) {
+        self.saving.set_watch(watch);
     }
 
     /// Looks whether the files changed outside decker, and reads again what can be
     /// read without losing work. Meant to be called now and then.
     pub fn look_outside(&mut self) -> Outside {
+        self.saving.before_look(self.revision);
+        if !self.folder.path().exists() {
+            // Renamed or moved away while it is open: what was read is still good.
+            return Outside::Nothing;
+        }
         let now = self.stamps();
         if now == self.seen {
             return Outside::Nothing;
         }
         // The first stamp is that of the text; the others are the companions'.
-        let text_changed = now.first() != self.seen.first();
+        // A file that is gone is no version of someone else's: saving makes it again.
+        let written = now.first().copied().flatten();
+        let text_changed = written.is_some() && now.first() != self.seen.first();
         if text_changed && self.is_modified() {
-            // What was seen is left as it was: the conflict is reported again until a
-            // save or a reload settles it.
-            return Outside::Conflict;
+            // What was seen is left as it was: the conflict stays until a save or a reload
+            // settles it. It is said once.
+            return if self.saving.is_news(written) { Outside::Conflict } else { Outside::Nothing };
         }
         if text_changed && self.reload().is_ok() {
             return Outside::Reloaded;
@@ -369,8 +423,7 @@ impl OpenDocument {
         self.files_changed();
         self.spelling.read_lists();
         self.replace(document);
-        self.saved = self.revision;
-        self.kept = self.revision;
+        self.saving.was_read(self.revision);
         self.seen = self.stamps();
         Ok(())
     }
@@ -382,6 +435,16 @@ impl OpenDocument {
         self.history = History::default();
         self.typing = None;
         self.revision += 1;
+    }
+
+    /// The document as the text of its file.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Format`] when it cannot be written as text.
+    pub fn text(&self) -> Result<String, FolderError> {
+        decker_doc::format::write(&self.document)
+            .map_err(|source| FolderError::Format { path: self.folder.file().display().to_string(), source })
     }
 
     /// When each file was last written: the text, the notations, the bibliography

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "8e038b38965b32c4"
+SCHEMA_FINGERPRINT = "ea5bb332ac746b11"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2389,7 +2389,12 @@ class Event_FileChanged(t.TypedDict):
     type: t.Literal["FileChanged"]
 
 
-Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Library", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged"]
+class Event_MadeAgain(t.TypedDict):
+    type: t.Literal["MadeAgain"]
+    value: str
+
+
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Library", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged", "Event_MadeAgain"]
 
 
 ExportForm = t.Literal["Bibtex", "BibtexWhole", "Notations", "LatexPreamble", "TypstModule", "LatexTable", "TypstTable"]

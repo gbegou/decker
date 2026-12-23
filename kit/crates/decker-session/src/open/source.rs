@@ -111,8 +111,8 @@ impl OpenDocument {
         }
         // The caret of the pages is not moved by such a change; undoing puts it back
         // where it is now.
-        let caret = self.selection().focus().cloned();
-        self.history.did(change.undo, caret, false);
+        let selected = self.selection().clone();
+        self.history.did(change.undo, selected, false);
         let done = self.changed(None);
         // A block the selection was in may be gone.
         self.mend_selection();

@@ -56,6 +56,7 @@ use crate::companions::Companions;
 use crate::folder::{Folder, FolderError};
 use crate::library::Library;
 use crate::open::Outside;
+use crate::saving::Saving;
 use crate::settings::Settings;
 
 pub use carry::Carried;
@@ -107,10 +108,8 @@ pub struct OpenPresentation {
     /// How many times something besides the text may have changed what is typeset: see
     /// [`OpenPresentation::files_changed`].
     refreshed: u64,
-    /// The revision that is in the file.
-    saved: u64,
-    /// The revision that is in the recovery copy.
-    kept: u64,
+    /// What of it is on the disk.
+    saving: Saving,
     /// The last command, when it was typing.
     typing: Option<Typing>,
     /// What is selected.
@@ -146,7 +145,7 @@ impl OpenPresentation {
     pub fn open(path: &Path, author: &str) -> Result<(OpenPresentation, Option<String>), FolderError> {
         let folder = Folder::of_presentation(path);
         let (presentation, companions) = read(&folder)?;
-        let recovery = folder.recovery();
+        let (saving, recovery) = Saving::opened(&folder);
         let folder_path = folder.path().to_path_buf();
         let mut open = OpenPresentation {
             selection: first_slide(&presentation),
@@ -158,8 +157,7 @@ impl OpenPresentation {
             author: author.to_string(),
             revision: 0,
             refreshed: 0,
-            saved: 0,
-            kept: 0,
+            saving,
             typing: None,
             seen: Vec::new(),
             column: None,
@@ -199,7 +197,7 @@ impl OpenPresentation {
 
     /// Whether it has changes that are not saved.
     pub fn is_modified(&self) -> bool {
-        self.revision != self.saved
+        self.saving.is_modified(self.revision)
     }
 
     /// Changes the name that signs what is signed from now on.
@@ -207,64 +205,100 @@ impl OpenPresentation {
         self.author = author.to_string();
     }
 
+    /// Whether someone else wrote the file since it was read or written here. A file that is gone
+    /// is no version of someone else's: saving makes it again.
+    pub fn is_changed_outside(&self) -> bool {
+        let now = self.folder.changed();
+        now.is_some() && now != self.seen.first().copied().flatten()
+    }
+
     /// Saves the presentation.
     ///
     /// # Errors
     ///
-    /// [`FolderError`] when the file cannot be written; the presentation stays
-    /// modified.
+    /// [`FolderError::Changed`] when someone else wrote the file since it was read or written here,
+    /// another [`FolderError`] when it cannot be written; the presentation stays modified.
     pub fn save(&mut self) -> Result<(), FolderError> {
-        self.folder.save_text(&self.text()?)?;
-        self.saved = self.revision;
-        self.kept = self.revision;
+        self.save_it(false)
+    }
+
+    /// Saves the presentation even over what someone else wrote: the person was asked.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the file cannot be written; the presentation stays modified.
+    pub fn save_over(&mut self) -> Result<(), FolderError> {
+        self.save_it(true)
+    }
+
+    /// Does the work of [`OpenPresentation::save`] and [`OpenPresentation::save_over`].
+    fn save_it(&mut self, over: bool) -> Result<(), FolderError> {
+        let (text, seen) = (self.text()?, self.seen.first().copied().flatten());
+        self.saving.save(&self.folder, self.revision, &text, seen, over)?;
         self.seen = self.stamps();
         Ok(())
     }
 
-    /// Writes the recovery copy, if the presentation changed since the last one.
-    /// Meant to be called now and then.
+    /// Writes the recovery copy, if the presentation changed since the last one. Meant to
+    /// be called now and then.
     ///
     /// # Errors
     ///
     /// [`FolderError`] when the copy cannot be written.
     pub fn keep_recovery(&mut self) -> Result<(), FolderError> {
-        if self.is_modified() && self.kept != self.revision {
-            self.folder.keep_recovery_text(&self.text()?)?;
-            self.kept = self.revision;
+        if self.saving.wants_copy(self.revision) {
+            self.saving.keep(&self.folder, self.revision, &self.text()?)?;
         }
         Ok(())
     }
 
-    /// Takes the text of a recovery copy as the presentation: the work the last run
-    /// did not save. The presentation is then modified, and the copy stays until it is
-    /// saved.
+    /// Takes the text of a recovery copy as the presentation: the work the last run did not
+    /// save. The presentation is then modified, and the copy stays until it is saved.
     ///
     /// # Errors
     ///
-    /// [`FolderError::Slides`] when the copy cannot be read; nothing changes.
+    /// [`FolderError::Slides`] when the copy cannot be read; the presentation is unchanged.
     pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
         let recovered = parse(&self.folder, text, &self.companions)?;
         self.replace(recovered);
-        Ok(())
+        self.saving.taken(&self.folder, self.revision, text)
     }
 
     /// Drops the recovery copy: the person chose the saved file.
-    pub fn forget_recovery(&self) {
-        self.folder.forget_recovery();
+    pub fn forget_recovery(&mut self) {
+        self.saving.dropped();
+    }
+
+    /// Notes that a copy of the state `revision` was made elsewhere and is the presentation from now
+    /// on ("Save as"): this file stays as it was last saved.
+    pub fn kept_elsewhere(&mut self, revision: u64) {
+        self.saving.kept_elsewhere(&self.folder, revision);
+    }
+
+    /// Has a function called now and then, before the folder is looked at, with whether there is
+    /// unsaved work: the host uses it to bring the folder up to date with a `.dks` file.
+    pub fn watch(&mut self, watch: impl FnMut(bool) + Send + 'static) {
+        self.saving.set_watch(watch);
     }
 
     /// Looks whether the files changed outside decker, and reads again what can be
     /// read without losing work. Meant to be called now and then. As a document's (see
     /// [`crate::OpenDocument::look_outside`]).
     pub fn look_outside(&mut self) -> Outside {
+        self.saving.before_look(self.revision);
+        if !self.folder.path().exists() {
+            // Renamed or moved away while it is open: what was read is still good.
+            return Outside::Nothing;
+        }
         let now = self.stamps();
         if now == self.seen {
             return Outside::Nothing;
         }
         // The first stamp is that of the file; the others are the companions'.
-        let file_changed = now.first() != self.seen.first();
+        let written = now.first().copied().flatten();
+        let file_changed = written.is_some() && now.first() != self.seen.first();
         if file_changed && self.is_modified() {
-            return Outside::Conflict;
+            return if self.saving.is_news(written) { Outside::Conflict } else { Outside::Nothing };
         }
         if file_changed && self.reload().is_ok() {
             return Outside::Reloaded;
@@ -290,8 +324,7 @@ impl OpenPresentation {
         self.spelling.read_lists();
         self.replace(presentation);
         self.view.forget_failed();
-        self.saved = self.revision;
-        self.kept = self.revision;
+        self.saving.was_read(self.revision);
         self.seen = self.stamps();
         Ok(())
     }
@@ -314,7 +347,11 @@ impl OpenPresentation {
     }
 
     /// The presentation as the text of its file.
-    fn text(&self) -> Result<String, FolderError> {
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Slides`] when it cannot be written as text.
+    pub fn text(&self) -> Result<String, FolderError> {
         format::write(&self.presentation)
             .map_err(|source| FolderError::Slides { path: self.folder.file().display().to_string(), source })
     }

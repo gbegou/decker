@@ -8,7 +8,8 @@
 //! - **Recovery goes through the working folder.** The session keeps its recovery copy
 //!   in it, as it does in any folder. After a crash the working folder is still there; the
 //!   next opening of the file finds it, keeps it (it holds unsaved work), and the session
-//!   offers the recovery copy as it always has.
+//!   offers the recovery copy as it always has. A file that was renamed or moved meanwhile
+//!   is known by what it holds (`earlier.rs`).
 //! - **A lock.** While a file is open, its working folder's lock file is locked with the
 //!   system's file locks, which a crash releases by itself. A second opening of the same
 //!   file, from this program or another, is refused instead of making two copies that
@@ -17,7 +18,9 @@
 //!   are noted when it is read and when it is written. If they are not the same at the next
 //!   save, someone else wrote it (a synchronised folder, a co-author): [`Working::save`]
 //!   says [`ContainerError::Changed`] and the person chooses what to do. A person who says
-//!   "replace it" uses [`Working::save_over`].
+//!   "replace it" uses [`Working::save_over`]; one who wants theirs, [`Working::reread`].
+//!
+//! What is promised to a person of all this is in `docs/dev/architecture/files.md`.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -26,6 +29,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 
 use crate::area::{Area, LOCK_FILE};
+use crate::earlier::{start, Started, FRESH, OLD};
 use crate::error::ContainerError;
 use crate::kind::Kind;
 use crate::zipped::{content_stamp, pack, peek, quick_stamp, unpack};
@@ -35,7 +39,7 @@ pub(crate) const NOTE_FILE: &str = "work.json";
 
 /// The size and the date of a file: what tells that someone else wrote it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Stamp {
+pub(crate) struct Stamp {
     /// The size in bytes.
     len: u64,
     /// When it was last written, in nanoseconds since 1970; `0` when the system does not say.
@@ -44,7 +48,7 @@ struct Stamp {
 
 impl Stamp {
     /// The stamp of a file; `None` when it is not there.
-    fn of(path: &Path) -> Option<Stamp> {
+    pub(crate) fn of(path: &Path) -> Option<Stamp> {
         let data = std::fs::metadata(path).ok()?;
         let modified = data.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok());
         Some(Stamp { len: data.len(), modified: modified.map_or(0, |duration| duration.as_nanos()) })
@@ -56,15 +60,15 @@ impl Stamp {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Note {
     /// The file, as a text for the person who finds the folder.
-    source: String,
+    pub source: String,
     /// The name of the working folder inside this one.
     pub tree: String,
     /// The stamp of the file when it was last read or written here.
-    opened: Option<Stamp>,
+    pub opened: Option<Stamp>,
     /// The quick stamp of the working folder then (see `zipped.rs`).
-    quick: u64,
+    pub quick: u64,
     /// The content stamp of the working folder then.
-    content: u64,
+    pub content: u64,
 }
 
 /// Reads the note of a folder of the area; `None` when there is none or it is not readable.
@@ -86,18 +90,27 @@ pub(crate) fn unsaved(tree: &Path, note: &Note) -> Result<bool, ContainerError> 
     Ok(content_stamp(tree)? != note.content)
 }
 
-/// Whether the folder has a recovery copy (`.document.md.recovery`) that differs from the
-/// file it is the copy of: work the last run did not save.
-fn has_recovery(tree: &Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(tree) else { return false };
-    entries.flatten().any(|entry| {
+/// The recovery copies of a folder, each with the name of the file it is the copy of:
+/// `.document.md.recovery`, and `.document.md.2.recovery` for one that was found by an earlier
+/// opening and not answered for (see `folder.rs` of decker-session).
+fn recovery_copies(tree: &Path) -> Vec<(PathBuf, String)> {
+    let Ok(entries) = std::fs::read_dir(tree) else { return Vec::new() };
+    let copy = |entry: std::fs::DirEntry| {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(of) = name.strip_prefix('.').and_then(|rest| rest.strip_suffix(".recovery")) else { return false };
-        match (std::fs::read(entry.path()), std::fs::read(tree.join(of))) {
-            (Ok(copy), Ok(saved)) => copy != saved,
-            (Ok(_), Err(_)) => true,
-            (Err(_), _) => false,
-        }
+        let of = name.strip_prefix('.')?.strip_suffix(".recovery")?;
+        let numbered = of.rsplit_once('.').filter(|(_, end)| end.bytes().all(|byte| byte.is_ascii_digit()));
+        Some((entry.path(), numbered.map_or(of, |(of, _)| of).to_string()))
+    };
+    entries.flatten().filter_map(copy).collect()
+}
+
+/// Whether the folder has a recovery copy that differs from the file it is the copy of: work
+/// the last run did not save.
+pub(crate) fn has_recovery(tree: &Path) -> bool {
+    recovery_copies(tree).into_iter().any(|(copy, of)| match (std::fs::read(copy), std::fs::read(tree.join(of))) {
+        (Ok(copy), Ok(saved)) => copy != saved,
+        (Ok(_), Err(_)) => true,
+        (Err(_), _) => false,
     })
 }
 
@@ -109,6 +122,16 @@ pub enum Finished {
     /// The working folder holds work that is not in the file; it stays, and the next
     /// opening of the file finds it.
     Kept,
+}
+
+/// What a save did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Saved {
+    /// The file holds the work.
+    Written,
+    /// The same, but there was no file under that name any more, so it was made again: the
+    /// person who renamed or moved it has to know that there are two.
+    MadeAgain,
 }
 
 /// A file that is open: see the top of this module.
@@ -128,6 +151,11 @@ pub struct Working {
     note: Note,
     /// Whether it was opened to look at only: no saving, and no trace left.
     viewing: bool,
+    /// Whether the working folder held work of an earlier run when the file was opened.
+    earlier: bool,
+    /// What the working folder held when a copy of it was made elsewhere ("Save as"): that much
+    /// is not lost when the folder goes.
+    copied: Option<u64>,
 }
 
 impl Working {
@@ -147,10 +175,9 @@ impl Working {
         std::fs::create_dir_all(&root).map_err(|error| ContainerError::io(&root, error))?;
         let lock = lock(&root, &source)?;
         let tree = root.join(tree_name(&source));
-        let note = start(&root, &tree, &source)?;
-        let note = Note { tree: tree_name(&source), ..note };
+        let Started { note, earlier } = start(area, &root, &tree, &source)?;
         log::info!("opened {} in {}", source.display(), root.display());
-        Ok(Working { source, kind, root, tree, lock: Some(lock), note, viewing: false })
+        Ok(Working { source, kind, root, tree, lock: Some(lock), note, viewing: false, earlier, copied: None })
     }
 
     /// Opens a file to look at it: a private copy, for the program that typesets it or shows
@@ -171,7 +198,7 @@ impl Working {
         let note = made.inspect_err(|_| {
             let _ = std::fs::remove_dir_all(&root);
         })?;
-        Ok(Working { source, kind, root, tree, lock: Some(lock), note, viewing: true })
+        Ok(Working { source, kind, root, tree, lock: Some(lock), note, viewing: true, earlier: false, copied: None })
     }
 
     /// Makes a new file: `make` writes the new document or presentation into an empty folder
@@ -219,6 +246,67 @@ impl Working {
         self.kind
     }
 
+    /// Whether the working folder held work of an earlier run, not saved in the file, when the
+    /// file was opened: the person is to be asked about it.
+    pub fn has_earlier_work(&self) -> bool {
+        self.earlier
+    }
+
+    /// Whether someone else wrote the file since it was read or written here. A file that is
+    /// gone is not a file someone wrote.
+    pub fn is_changed_outside(&self) -> bool {
+        let now = Stamp::of(&self.source);
+        now.is_some() && now != self.note.opened
+    }
+
+    /// What the working folder holds, as a number to give back to [`Working::kept_elsewhere`]
+    /// once a copy is made. `None` when it cannot be read.
+    pub fn contents(&self) -> Option<u64> {
+        content_stamp(&self.tree).ok()
+    }
+
+    /// Notes that a copy of the work was made elsewhere when the folder held `contents`: closing
+    /// the file then leaves it as it was last saved, and does not offer again work that has a
+    /// file of its own. What is done after the copy counts as unsaved, as ever.
+    pub fn kept_elsewhere(&mut self, contents: Option<u64>) {
+        self.copied = contents;
+    }
+
+    /// Reads the file again in the place of what the working folder holds: the person wants the
+    /// version of someone else, or drops the work of an earlier run. Recovery copies stay, for
+    /// the session to offer or to remove.
+    ///
+    /// # Errors
+    ///
+    /// As [`Working::open`]: the file may be on its way (a synchroniser writes it), or gone. The
+    /// working folder is then as it was.
+    pub fn reread(&mut self) -> Result<(), ContainerError> {
+        let (fresh, old) = (self.root.join(FRESH), self.root.join(OLD));
+        let gone = |path: &Path| match std::fs::remove_dir_all(path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(ContainerError::io(path, error)),
+            _ => Ok(()),
+        };
+        gone(&fresh)?;
+        gone(&old)?;
+        // Before the file is read: what comes later is someone else's again.
+        let opened = Stamp::of(&self.source);
+        unpack(&self.source, &fresh)?;
+        for (copy, _) in recovery_copies(&self.tree) {
+            let to = fresh.join(copy.file_name().unwrap_or_default());
+            std::fs::copy(&copy, &to).map_err(|error| ContainerError::io(&to, error))?;
+        }
+        let note = Note { opened, ..Note::of(&self.source, &fresh)? };
+        let moved = |from: &Path, to: &Path| std::fs::rename(from, to).map_err(|error| ContainerError::io(from, error));
+        moved(&self.tree, &old)?;
+        moved(&fresh, &self.tree).inspect_err(|_| {
+            let _ = std::fs::rename(&old, &self.tree);
+        })?;
+        self.note = Note { tree: self.note.tree.clone(), ..note };
+        self.earlier = false;
+        let _ = std::fs::remove_dir_all(&old);
+        write_note(&self.root, &self.note)
+    }
+
     /// How the file stands, as a report of a problem says it: its size, its lock, whether
     /// someone else changed it, whether the working folder holds unsaved work.
     pub fn state(&self) -> String {
@@ -244,11 +332,9 @@ impl Working {
     /// [`ContainerError::Changed`] when someone else wrote the file (nothing is written),
     /// [`ContainerError::ReadOnly`] for a file opened to look at, [`ContainerError::Io`]
     /// when the disk refuses; the file is then as it was.
-    pub fn save(&mut self) -> Result<(), ContainerError> {
-        // A file that is gone is written again: the person moved or deleted it on purpose,
-        // or the synchroniser has not brought it back yet. Neither is someone's work.
-        let now = Stamp::of(&self.source);
-        if now.is_some() && now != self.note.opened {
+    pub fn save(&mut self) -> Result<Saved, ContainerError> {
+        if self.is_changed_outside() {
+            let now = Stamp::of(&self.source);
             log::warn!("not saved: someone else changed the file ({:?}, now {now:?})", self.note.opened);
             return Err(ContainerError::Changed { path: self.source.display().to_string() });
         }
@@ -260,25 +346,30 @@ impl Working {
     /// # Errors
     ///
     /// As [`Working::save`], without [`ContainerError::Changed`].
-    pub fn save_over(&mut self) -> Result<(), ContainerError> {
+    pub fn save_over(&mut self) -> Result<Saved, ContainerError> {
         if self.viewing {
             return Err(ContainerError::ReadOnly { path: self.source.display().to_string() });
         }
-        self.pack_with(|| ())
+        // A file that is gone is written again: the person moved or deleted it, or the
+        // synchroniser has not brought it back yet. The work is not kept waiting for it.
+        let there = self.source.exists();
+        self.pack_while(|| ())?;
+        Ok(if there { Saved::Written } else { Saved::MadeAgain })
     }
 
     /// Packs the folder over the file and notes what the file holds now. `meanwhile` runs
     /// while the file is written: the tests change the folder there.
-    fn pack_with(&mut self, meanwhile: impl FnOnce()) -> Result<(), ContainerError> {
+    fn pack_while(&mut self, meanwhile: impl FnOnce()) -> Result<(), ContainerError> {
         // The folder is looked at before it is packed, not after: what the session writes
         // in it meanwhile may not be in the file, and must count as unsaved. The other way
         // round, closing would remove a folder that holds the only copy of that work.
         let before = Note::of(&self.source, &self.tree)?;
-        crate::zipped::pack_through(&self.tree, &self.source, self.kind, |file| {
+        crate::zipped::pack_through(&self.tree, &self.source, self.kind, None, |file| {
             meanwhile();
             file
         })?;
         self.note = Note { tree: self.note.tree.clone(), opened: Stamp::of(&self.source), ..before };
+        self.earlier = false;
         write_note(&self.root, &self.note)
     }
 
@@ -289,9 +380,11 @@ impl Working {
     }
 
     /// Ends the work on the file, once its session is closed: the working folder is
-    /// removed when it holds nothing the file does not, and kept when it does.
+    /// removed when it holds nothing the file (or a copy made of it: see
+    /// [`Working::kept_elsewhere`]) does not, and kept when it does.
     pub fn finish(&mut self) -> Finished {
-        if !self.viewing && self.is_unsaved() {
+        let elsewhere = || self.copied.is_some() && !has_recovery(&self.tree) && self.contents() == self.copied;
+        if !self.viewing && self.is_unsaved() && !elsewhere() {
             log::info!("closed; the working folder {} is kept: it holds unsaved work", self.root.display());
             return Finished::Kept;
         }
@@ -319,7 +412,7 @@ impl Drop for Working {
 
 impl Note {
     /// The note for a file and its working folder as they are now.
-    fn of(source: &Path, tree: &Path) -> Result<Note, ContainerError> {
+    pub(crate) fn of(source: &Path, tree: &Path) -> Result<Note, ContainerError> {
         Ok(Note {
             source: source.display().to_string(),
             tree: String::new(),
@@ -335,7 +428,7 @@ impl Note {
 /// shows theirs. A name that would meet the lock file or the note gets a dash.
 fn tree_name(file: &Path) -> String {
     let stem = file.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-    if stem.is_empty() || stem == LOCK_FILE || stem == NOTE_FILE {
+    if stem.is_empty() || [LOCK_FILE, NOTE_FILE, FRESH, OLD].contains(&stem.as_str()) {
         format!("{stem}-")
     } else {
         stem
@@ -343,7 +436,7 @@ fn tree_name(file: &Path) -> String {
 }
 
 /// Locks the file of a folder of the area.
-fn lock(root: &Path, source: &Path) -> Result<File, ContainerError> {
+pub(crate) fn lock(root: &Path, source: &Path) -> Result<File, ContainerError> {
     let path = root.join(LOCK_FILE);
     let file = File::options().create(true).write(true).truncate(false).open(&path);
     let file = file.map_err(|error| ContainerError::io(&path, error))?;
@@ -362,31 +455,8 @@ fn lock(root: &Path, source: &Path) -> Result<File, ContainerError> {
     }
 }
 
-/// Makes the working folder: keeps the one a crash left when it holds unsaved work, and
-/// unpacks the file otherwise. Gives the note of the folder it ends with.
-fn start(root: &Path, tree: &Path, source: &Path) -> Result<Note, ContainerError> {
-    if let Some(note) = read_note(root) {
-        if tree.is_dir() && unsaved(tree, &note)? {
-            log::info!("the working folder {} of an earlier run holds unsaved work: kept", tree.display());
-            return Ok(note);
-        }
-    }
-    // The note goes first: a crash while unpacking leaves a folder with no note, which
-    // nobody mistakes for a working folder.
-    let _ = std::fs::remove_file(root.join(NOTE_FILE));
-    if tree.exists() {
-        std::fs::remove_dir_all(tree).map_err(|error| ContainerError::io(tree, error))?;
-    }
-    unpack(source, tree)?;
-    let note = Note::of(source, tree)?;
-    let note =
-        Note { tree: tree.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(), ..note };
-    write_note(root, &note)?;
-    Ok(note)
-}
-
 /// Writes the note, never leaving half of it.
-fn write_note(root: &Path, note: &Note) -> Result<(), ContainerError> {
+pub(crate) fn write_note(root: &Path, note: &Note) -> Result<(), ContainerError> {
     let (path, beside) = (root.join(NOTE_FILE), root.join("work.json.new"));
     let text = serde_json::to_vec_pretty(note).unwrap_or_default();
     std::fs::write(&beside, text).map_err(|error| ContainerError::io(&beside, error))?;
@@ -409,7 +479,7 @@ mod tests {
         .expect("made");
         let mut open = Working::open(&area, &file).expect("opened");
         let late = text(open.folder()).with_file_name("notations.toml");
-        open.pack_with(|| std::fs::write(&late, "late = 1\n").expect("written")).expect("saved");
+        open.pack_while(|| std::fs::write(&late, "late = 1\n").expect("written")).expect("saved");
         // The list of files was made before: the file does not hold the late one.
         assert!(open.is_unsaved(), "what came too late for the file is not said to be saved");
         assert_eq!(open.finish(), Finished::Kept, "and closing keeps it");
