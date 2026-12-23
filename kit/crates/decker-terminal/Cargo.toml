@@ -1,0 +1,20 @@
+[package]
+name = "decker-terminal"
+description = "On Windows, the decker of a terminal: it hands a command over to the one program and waits for it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Whether an app or a command is asked for.
+decker-mode.workspace = true
+
+# Ends the command when this program is ended.
+[target.'cfg(windows)'.dependencies]
+win32job = "2"
+
+[lints]
+workspace = true

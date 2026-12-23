@@ -8,10 +8,10 @@
 // back as events.
 //
 // It needs:
-// - the app built with its page inside: `npm run build` in kit/apps, then
-//   `cargo build -p decker-write -p decker-stage -p decker-talk -p decker-library --features
-//   decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol,decker-library/custom-protocol`
-//   in kit (without the feature, the app shows the page of `npm run dev` instead);
+// - the program built with the pages inside: `npm run build` in kit/apps, then
+//   `cargo build -p decker --features custom-protocol` in kit (without the feature, an app
+//   shows the page of `npm run dev` instead). DECKER_PROGRAM names another one: the `decker` of an
+//   installation;
 // - on Linux, `tauri-driver` (`cargo install tauri-driver`) and the driver of the web view,
 //   `WebKitWebDriver` (package `webkit2gtk-driver`);
 // - on Windows, `msedgedriver.exe` of the same version as the WebView2 runtime, on the PATH
@@ -29,11 +29,27 @@
 // input, as a person's, is in desktop.mjs.
 
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as desktop from "./desktop.mjs";
+
+/** What the name of a program ends with. */
+const END = process.platform === "win32" ? ".exe" : "";
+
+/** The `decker` command, as typed in a terminal. */
+export const decker =
+  process.env.DECKER_PROGRAM ?? join(dirname(fileURLToPath(import.meta.url)), `../../../target/debug/decker${END}`);
+
+/** The program of an app (`write`): installed on Windows, `decker.exe` is only the door of the terminal,
+ *  and each app has a name of its own beside it (docs/dev/installer.md). */
+export function programOf(app) {
+  const named = join(dirname(decker), `decker-${app}.exe`);
+  return existsSync(named) ? named : decker;
+}
 
 /** A port nothing listens on: the system picks one, and it is given back at once. */
 function freePort() {
@@ -139,7 +155,12 @@ async function underEdgeDriver(program, args, environment) {
     throw new Error("msedgedriver is not installed: see docs/dev/building.md");
   });
   const pages = () => fetch(`http://127.0.0.1:${appPort}/json/list`).then((answer) => answer.json());
-  await until(async () => (await pages()).some((page) => page.type === "page"), "the app's web view");
+  // On a machine where no app was started yet, Windows looks through the program and WebView2 makes
+  // its files: the first start took more than half a minute once in CI.
+  const began = Date.now();
+  await until(async () => (await pages()).some((page) => page.type === "page"), "the app's web view", 90000);
+  const took = Date.now() - began;
+  if (took > 10000) console.log(`slow: the web view answered after ${Math.round(took / 1000)} s`);
   return {
     address: `http://127.0.0.1:${port}`,
     capabilities: { browserName: "webview2", "ms:edgeOptions": { debuggerAddress: `127.0.0.1:${appPort}` } },
@@ -152,14 +173,14 @@ async function underEdgeDriver(program, args, environment) {
 }
 
 /**
- * Starts an app (the path of its program) with these arguments and a WebDriver server for
- * its web view. Gives an object to drive its windows; `stop()` ends it. `beside` is an app
+ * Starts an app (`write`, `stage`, `talk` or `library`) with these arguments and a WebDriver
+ * server for its web view. Gives an object to drive its windows; `stop()` ends it. `beside` is an app
  * started before, whose settings it shares: the two then find each other, as those of one person.
  */
-export async function startApp(program, args = [], beside = null) {
+export async function startApp(name, args = [], beside = null) {
   const configFolder = beside?.configFolder ?? (await mkdtemp(join(tmpdir(), "decker-smoke-config-")));
   const environment = { DECKER_DEBUG: "1", ...process.env, DECKER_CONFIG_FOLDER: configFolder };
-  const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(program, args, environment);
+  const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(programOf(name), [name, ...args], environment);
   const { address } = started;
 
   /** Sends a WebDriver request and gives the `value` of its answer. */
@@ -283,7 +304,7 @@ export async function startApp(program, args = [], beside = null) {
       return within(asked, "the dialog to close");
     },
     async stop() {
-      await keepDiagnostics(app, basename(program, ".exe"), configFolder);
+      await keepDiagnostics(app, `decker-${name}`, configFolder);
       await request("DELETE", session).catch(() => {});
       started.end();
     },

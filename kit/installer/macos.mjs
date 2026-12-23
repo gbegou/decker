@@ -1,12 +1,15 @@
 // macOS: one disk image, `decker-<version>.dmg`, that holds the four apps (drag them to
-// Applications). Each `.app` is made here from the programs Cargo built: a folder with the
-// program, a property list (Info.plist) and the icon. That is all a Tauri bundle is, too.
+// Applications). Each `.app` is made here: a folder with a program, a property list (Info.plist)
+// and the icon. That is all a Tauri bundle is, too.
 //
 // What it installs, and where:
 //   decker Write.app, Stage.app, Talk.app, Library.app     in Applications (by dragging)
-//   decker Write.app/Contents/MacOS/decker                 the command line, inside Write
-//   Contents/Resources/python/decker in Write and Stage    the Python package for macros
-//     (macOS apps are self-contained: a copy in each of the two that run macros, 0.5 MB)
+//   decker Write.app/Contents/Frameworks/libdecker_mac.dylib   all of decker, once (kit/crates/decker-mac)
+//   Contents/MacOS/decker-write (-stage, -talk, -library)  a small program that loads it, whose name
+//     says which app it is (kit/crates/decker-mode)
+//   decker Write.app/Contents/MacOS/decker                 the command line: a link to that program
+//   Contents/Resources/python/decker                       the Python package for the macros
+// An app without decker Write beside it or in Applications says that it needs it.
 // Uninstalling is dragging the apps to the Trash, as for any Mac app.
 //
 // CI makes the image and starts each app at each push; nobody has used them on a Mac yet: see
@@ -14,9 +17,9 @@
 // `hdiutil` and `codesign`, which come with the system). Builds for the Mac it runs on
 // (Apple silicon or Intel), not both.
 
-import { copyFileSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, chmodSync } from "node:fs";
+import { copyFileSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { apps, copyPythonPackage, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
+import { apps, copyPythonPackage, freshFolder, icon, kit, notices, out, run, target, version } from "./common.mjs";
 
 /** The files decker Library opens: named by their endings, since macOS has no type for `.bib`. */
 const LIBRARY_TYPES = `  <key>CFBundleDocumentTypes</key>
@@ -37,7 +40,7 @@ function propertyList(app, types) {
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleExecutable</key><string>${app.bin}</string>
+  <key>CFBundleExecutable</key><string>decker-${app.id}</string>
   <key>CFBundleIconFile</key><string>icon.icns</string>
   <key>CFBundleIdentifier</key><string>org.decker.${app.id}</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -104,10 +107,10 @@ function makeApp(disk, app) {
   mkdirSync(join(contents, "MacOS"), { recursive: true });
   mkdirSync(join(contents, "Resources"), { recursive: true });
   writeFileSync(join(contents, "Info.plist"), infoPlist(app));
-  copyFileSync(program(app.bin), join(contents, "MacOS", app.bin));
-  chmodSync(join(contents, "MacOS", app.bin), 0o755);
-  copyFileSync(join(kit, "apps", app.id, "src-tauri", "icons", "icon.icns"), join(contents, "Resources", "icon.icns"));
-  if (app.macros) copyPythonPackage(join(contents, "Resources", "python"));
+  const own = join(contents, "MacOS", `decker-${app.id}`);
+  run("cc", ["-Os", "-Wall", "-mmacosx-version-min=10.15", "-o", own, join(kit, "crates", "decker-mac", "launcher.c")]);
+  copyFileSync(icon(app, "icon.icns"), join(contents, "Resources", "icon.icns"));
+  copyPythonPackage(join(contents, "Resources", "python"));
   return contents;
 }
 
@@ -125,16 +128,19 @@ export async function pack() {
   // The folder that becomes the contents of the disk image.
   const disk = freshFolder("macos", "disk");
   for (const app of apps) makeApp(disk, app);
-  // The command line goes inside Write; it finds the package in the same Resources folder.
-  const write = join(disk, "decker Write.app", "Contents", "MacOS", "decker");
-  copyFileSync(program("decker"), write);
-  chmodSync(write, 0o755);
+  const shared = join(disk, "decker Write.app", "Contents", "Frameworks", "libdecker_mac.dylib");
+  mkdirSync(join(shared, ".."));
+  copyFileSync(join(target, "release", "libdecker_mac.dylib"), shared);
+  symlinkSync("decker-write", join(disk, "decker Write.app", "Contents", "MacOS", "decker"));
   // A shortcut to Applications in the disk window, to drag the apps onto.
   symlinkSync("/Applications", join(disk, "Applications"));
   for (const file of notices) copyFileSync(file, join(disk, basename(file)));
   // An "ad hoc" signature (no developer account): the system then sees each bundle as one
-  // whole. It does not make the app trusted; see the first-run steps in installer.md.
-  for (const app of apps) run("codesign", ["--force", "--deep", "--sign", "-", join(disk, `${app.name}.app`)]);
+  // whole. It does not make the app trusted; see the first-run steps in installer.md. The library
+  // first, since the signature of the bundle that holds it covers it.
+  const sign = (path) => run("codesign", ["--force", "--sign", "-", path]);
+  sign(shared);
+  for (const app of apps) sign(join(disk, `${app.name}.app`));
   const file = join(out, `decker-${version()}.dmg`);
   // The size is given: `hdiutil` guesses it from the folder, and guessed too little ("No space
   // left on device" while it copied the last app).

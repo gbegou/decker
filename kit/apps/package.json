@@ -14,7 +14,6 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspace write && npm run build --workspace stage && npm run build --workspace talk && npm run build --workspace library",
     "installer": "npm run build && node ../installer/build.mjs",
-    "installers": "npm run tauri --workspace write -- build && npm run tauri --workspace stage -- build && npm run tauri --workspace talk -- build && npm run tauri --workspace library -- build",
     "e2e": "npm run e2e --workspace write && npm run e2e --workspace stage && npm run e2e --workspace talk && npm run e2e --workspace library",
     "e2e:coverage": "node ui/e2e/coverage.mjs",
     "manual:pictures": "node manual/shots.mjs",

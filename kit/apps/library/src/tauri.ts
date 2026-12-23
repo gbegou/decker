@@ -1,5 +1,5 @@
 // The backend inside the app: calls go through Tauri to the Rust side of decker Library
-// (src-tauri/src/lib.rs), and file dialogs are those of the system.
+// (kit/crates/decker/src/apps/library.rs), and file dialogs are those of the system.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";

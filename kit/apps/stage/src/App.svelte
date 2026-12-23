@@ -1,7 +1,7 @@
 <!--
   decker Stage: the start screen, or the window of the open presentation.
 
-  The app can be started for a presentation: `decker-stage /path/to/folder`, or, in a
+  The app can be started for a presentation: `decker stage /path/to/folder`, or, in a
   browser (development, tests), `?open=/path/to/folder` in the address of the page.
 -->
 <script lang="ts">

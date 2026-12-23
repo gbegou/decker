@@ -17,7 +17,7 @@ Everything here is run in the folder `kit/`.
 | Command | What it does |
 |---|---|
 | `cargo build` | Compiles everything |
-| `cargo run -p decker-cli` | Compiles and runs the command line (`-p` picks one crate) |
+| `cargo run -p decker` | Compiles and runs the command line (`-p` picks one crate) |
 | `cargo test` | Runs every test |
 | `cargo test -p decker-corpus` | Runs the tests of one crate |
 | `cargo test fraction` | Runs the tests whose name contains `fraction` |
@@ -38,13 +38,16 @@ npm run tauri dev
 ```
 
 This compiles the Rust side, starts the page and opens the window. A change to a Svelte
-file shows at once; a change to Rust code restarts the app.
+file shows at once; a change to Rust code restarts the app. With a file: `npm run tauri dev -- report.dkw`. The same in
+`stage/`, `talk/` and `library/`: the apps are one program (`kit/crates/decker`), and `kit/apps/tauri.mjs` starts it as
+the app of the folder. The page of the app is served while the others are not, so what opens another app ("Present")
+needs a build with the pages inside (below).
 
 **In a browser**, which is quicker to start and has the browser's developer tools. The
 page then talks to the command line instead of the app. In two terminals:
 
 ```text
-cargo run -p decker-cli -- serve          (in kit/)
+cargo run -p decker -- serve          (in kit/)
 npm run dev                               (in kit/apps/write/)
 ```
 
@@ -58,9 +61,8 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 | `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
 | `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the four apps, then how much of each source file they ran |
 | `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the four apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
-| `npm run installers` (in `kit/apps/`) | Builds the four Tauri installers of the apps, one each. For trying Tauri's own bundler; not what is shipped |
 
-`npm run e2e` needs `cargo build -p decker-cli` first, and a browser for Playwright
+`npm run e2e` needs `cargo build -p decker` first, and a browser for Playwright
 (`npx playwright install chromium`, once).
 
 `npm run smoke` (in `write/`, `stage/`, `talk/` or `library/`) starts the real app in its own window,
@@ -87,9 +89,8 @@ The apps run in debug mode, with settings and logs in a folder of their own.
 `DECKER_SHOTS=<folder>` keeps pictures, and in `diagnostics/` what each run of an app says of
 itself ([how to read it](diagnosing.md)). It needs:
 
-- the apps built with their pages inside: `npm run build` in `kit/apps`, then in `kit`
-  `cargo build -p decker-write -p decker-stage -p decker-talk -p decker-library --features
-  decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol,decker-library/custom-protocol`;
+- the program with the pages of the apps inside: `npm run build` in `kit/apps`, then in `kit`
+  `cargo build -p decker --features custom-protocol`;
 - `tauri-driver` (`cargo install tauri-driver`), `WebKitWebDriver` (package
   `webkit2gtk-driver`), `xdotool`, `xclip` and `xvfb-run`; without a screen the script starts
   itself under `xvfb-run`. Talk's script also needs `ffmpeg` to make its video.
@@ -98,6 +99,21 @@ itself ([how to read it](diagnosing.md)). It needs:
   The real input goes through PowerShell.
 
 The smoke runs are not part of `check.sh`: they need a screen and the system web view.
+
+## Without the windows
+
+`cargo build -p decker --no-default-features` makes the command line alone: every command, `decker serve`, `decker host`
+and `decker mcp`, and no app. It needs no web view, to be built or to run, so it suits a server, a container or a script; it
+also starts faster (the libraries of the web view are not loaded). Asked for an app, it says that it has none.
+
+The feature `apps` of the crate `decker` is the difference, on unless you say otherwise. `check.sh` builds the program this
+way too, runs the tests of the command line on it, and checks that nothing of Tauri is in it.
+
+On Windows a release build has windows and shows nothing in a terminal (that is what the small `decker.exe` of the
+[installer](installer.md) is for): use a development build, or this one.
+
+The Python package starts `decker host` with the first `decker` it finds (`DECKER_BIN`, the PATH, `target/`:
+`kit/python/decker/_transport.py`); both kinds have that command.
 
 ## The kinds of test
 
@@ -190,7 +206,8 @@ GitHub Actions builds and checks the Kit on every push to `rebuild` that changes
 `.cargo/`, `conda/` or the workflow: `.github/workflows/kit.yml` (commented step by step).
 It can also be started by hand: on GitHub, Actions, "Kit", "Run workflow" (branch
 `rebuild`), or `gh workflow run kit.yml --ref rebuild`. Started by hand with "debug"
-ticked, it keeps the pictures of the app windows and the logs even when everything passes.
+ticked, it keeps the pictures of the app windows and the logs even when everything passes. When GitHub has no Mac free
+(the job ends as "cancelled" after 15 minutes), ask for an Intel one: `-f mac=macos-15-intel`.
 
 | Job | Machine | What it does |
 |---|---|---|

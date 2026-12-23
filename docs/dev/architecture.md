@@ -61,8 +61,11 @@ refuses a circle.
 | `decker-session` | An open file: selection, undo, checks, spelling, saving | all but container, convert, tex |
 | `decker-host` | The messages between a window and the sessions; the log; macros | session, container, convert |
 | `decker-mcp` | The tools of `decker mcp`, for assistants | host |
-| `decker-shell` | What the four programs share around their windows (Tauri) | host |
-| `decker-cli` | The `decker` command | the libraries it needs |
+| `decker-cli` | The commands (`decker export`...) | the libraries it needs |
+| `decker-mode` | Which app or command is asked for, from how the program was started | nothing |
+| `decker` | The program: the four apps, their windows (Tauri) and the commands | cli, host, mcp, mode |
+| `decker-mac` | On a Mac, the program as the library its four apps share | decker |
+| `decker-terminal` | On Windows, the small `decker.exe` of a terminal | mode |
 | `decker-corpus` | Reads test cases kept as files; for tests only | nothing |
 
 `decker-disk` is used by every crate that reads or writes files, so that a file that is refused is explained the

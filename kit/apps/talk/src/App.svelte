@@ -3,11 +3,11 @@
 
   A page with `?audience=<session>` in its address is the audience's window (opened by
   the presenter's). Otherwise the app can be started for a presentation or a PDF:
-  `decker-talk /path/to/folder` or `decker-talk talk.pdf`, or, in a browser (development,
+  `decker talk /path/to/folder` or `decker talk talk.pdf`, or, in a browser (development,
   tests), `?open=/path` in the address of the page. A file dropped on the window opens too.
 
-  decker Stage starts it to present what it edits: `decker-talk --follow 3 --from 12` in the
-  app (src-tauri/src/lib.rs), `?follow=3&from=12` in a browser. Talk then follows Stage's
+  decker Stage starts it to present what it edits: `decker talk --follow 3 --from 12` in the
+  app (kit/crates/decker/src/apps/talk.rs), `?follow=3&from=12` in a browser. Talk then follows Stage's
   session, and at the end tells Stage the slide it stopped at, and goes.
 -->
 <script lang="ts">

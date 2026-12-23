@@ -10,7 +10,7 @@
 //
 //   npm run smoke          (in kit/apps/talk)
 //
-// DECKER_TALK names the program (default: kit/target/debug/decker-talk);
+// DECKER_PROGRAM names the program (default: kit/target/debug/decker);
 // DECKER_SHOTS a folder for pictures of the windows. The video is made with `ffmpeg`.
 
 import assert from "node:assert/strict";
@@ -23,7 +23,6 @@ import { INVOKE, KEYS, onAScreen, startApp, until } from "../../ui/smoke/driver.
 import { copiesDiagnostics } from "../../ui/smoke/steps.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const program = process.env.DECKER_TALK ?? join(here, "../../../target/debug/decker-talk");
 const sample = join(here, "../../../crates/decker-typeset/tests/samples/talk");
 const shots = process.env.DECKER_SHOTS;
 
@@ -58,7 +57,7 @@ const moment = (name) => `document.querySelector('[data-screen=${name}]')?.datas
 
 if (screen) {
   const folder = await copyWithVideo();
-  const app = await startApp(program, [folder]);
+  const app = await startApp("talk", [folder]);
   try {
     await app.watch();
     // A virtual screen is one screen: the window shows what the audience sees, and V the
@@ -150,7 +149,7 @@ if (screen) {
 // A PDF made by Beamer, given on the command line: its pages, drawn by the host, in the
 // presenter's window and, once opened, in the audience's.
 if (screen) {
-  const app = await startApp(program, [join(here, "pdf", "beamer.pdf")]);
+  const app = await startApp("talk", [join(here, "pdf", "beamer.pdf")]);
   try {
     await app.watch();
     await app.until("return document.querySelector('[data-one-screen], [data-screen=current]') !== null", "the talk");

@@ -1,5 +1,5 @@
 // The backend inside the app: calls go through Tauri to the Rust side of decker Stage
-// (src-tauri/src/lib.rs), and file dialogs are those of the system.
+// (kit/crates/decker/src/apps/stage.rs), and file dialogs are those of the system.
 //
 // It is decker Write's, but for the files it asks for: a presentation is a folder with
 // a `presentation.toml`, and what is imported is a PowerPoint file.

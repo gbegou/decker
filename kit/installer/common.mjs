@@ -1,5 +1,5 @@
 // What every platform's installer script shares: where things are, the version, the build
-// of the programs, and the folder of files to be installed ("staging").
+// of the program, and the folder of files to be installed ("staging").
 //
 // Used by build.mjs (the entry point), linux.mjs, windows.mjs and macos.mjs.
 // Plain Node (22 or newer), no packages to install, no Unix shell: runs the same on Windows.
@@ -21,19 +21,17 @@ export const target = process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_T
 /** Where the finished installer is written, and the work folders of the scripts. */
 export const out = join(target, "installer");
 
-/** The four apps: `bin` is the program Cargo builds (`kit/apps/<id>/src-tauri`), `macros` is
- *  whether the app runs macros and so needs the Python package. `entries` are its entries in
- *  the menu of the system when there is more than one: a name, the word the program is started
- *  with, which is also the name of the icon (`icons/<word>.png` and `.ico`). */
+/** The four apps, all in the one program: `id` is the word that starts one (`decker write`) and the
+ *  folder of its icons. `entries` are its entries in the menu of the system when there is more than
+ *  one: a name, the word that follows `library`, which is also the name of the icon
+ *  (`icons/library/<word>.png` and `.ico`). */
 export const apps = [
-  { id: "write", name: "decker Write", bin: "decker-write", macros: true, text: "Write documents" },
-  { id: "stage", name: "decker Stage", bin: "decker-stage", macros: true, text: "Create presentations" },
-  { id: "talk", name: "decker Talk", bin: "decker-talk", macros: false, text: "Present talks" },
+  { id: "write", name: "decker Write", text: "Write documents" },
+  { id: "stage", name: "decker Stage", text: "Create presentations" },
+  { id: "talk", name: "decker Talk", text: "Present talks" },
   {
     id: "library",
     name: "decker Library",
-    bin: "decker-library",
-    macros: false,
     text: "Manage bibliographies and notations",
     entries: [
       { name: "decker Bibliography", word: "bibliography", text: "Manage bibliographies" },
@@ -42,11 +40,14 @@ export const apps = [
   },
 ];
 
+/** The path of an icon of an app. */
+export const icon = (app, file) => join(kit, "crates", "decker", "icons", app.id, file);
+
 /** Whether this computer is Windows (programs end in `.exe` there). */
 export const windows = process.platform === "win32";
 
 /** The version of the whole: `version` under `[workspace.package]` in `kit/Cargo.toml`.
- *  The `tauri.conf.json` files have no version of their own, so Tauri takes this one too. */
+ *  `tauri.conf.json` has no version of its own, so Tauri takes this one too. */
 export function version() {
   const text = readFileSync(join(kit, "Cargo.toml"), "utf8");
   const section = text.slice(text.indexOf("[workspace.package]"));
@@ -81,14 +82,18 @@ function checkToolchain() {
   console.log(`Rust builds for ${host ?? "an unknown host (is rustc on the PATH?)"}`);
 }
 
-/** Builds the programs in release mode: the command line and the four apps, with their
- *  pages inside (`custom-protocol`; the pages come from `npm run build`, which
- *  `npm run installer` runs first). Cargo does nothing when they are up to date. */
+/** Builds the program in release mode, with the pages of the apps inside (`custom-protocol`; the
+ *  pages come from `npm run build`, which `npm run installer` runs first). On Windows also the small
+ *  one a terminal starts; on a Mac it is a library (kit/crates/decker-mac). Cargo does nothing when
+ *  they are up to date. */
 export function buildPrograms() {
   checkToolchain();
-  const features = apps.map((app) => `${app.bin}/custom-protocol`).join(",");
-  const packages = ["decker-cli", ...apps.map((app) => app.bin)].flatMap((name) => ["-p", name]);
-  run("cargo", ["build", "--release", ...packages, "--features", features], { cwd: kit });
+  const wanted = {
+    win32: ["-p", "decker", "-p", "decker-terminal", "--features", "decker/custom-protocol"],
+    darwin: ["-p", "decker-mac", "--features", "decker-mac/custom-protocol"],
+  };
+  const usual = ["-p", "decker", "--features", "decker/custom-protocol"];
+  run("cargo", ["build", "--release", ...(wanted[process.platform] ?? usual)], { cwd: kit });
 }
 
 /** The path of a program Cargo built (`name` without `.exe`). Stops if it is missing. */

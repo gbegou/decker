@@ -1,5 +1,5 @@
 // The backend inside the app: calls go through Tauri to the Rust side of decker Write
-// (src-tauri/src/lib.rs), and file dialogs are those of the system.
+// (kit/crates/decker/src/apps/write.rs), and file dialogs are those of the system.
 
 import type { Backend, ClipboardContents, Listener } from "$ui/backend/backend";
 import { contentsOf, pngOf } from "$ui/backend/clipboard";

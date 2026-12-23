@@ -7,7 +7,7 @@
 // presenter's tab opened (`decker serve` shares its sessions between tabs). This is the
 // approach of Stage's tests (kit/apps/stage/e2e/harness.mjs).
 //
-// Run them with `npm run e2e` in kit/apps/talk (after `cargo build -p decker-cli`).
+// Run them with `npm run e2e` in kit/apps/talk (after `cargo build -p decker`).
 // Two environment variables can help:
 //   DECKER           the `decker` program (default: kit/target/debug/decker)
 //   DECKER_CHROMIUM  the Chromium to use (default: the one Playwright installed)
@@ -85,7 +85,7 @@ export async function start() {
   // `decker serve` prints one line once it listens.
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
-    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
+    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker`)));
   });
 
   const site = await servePage(app);

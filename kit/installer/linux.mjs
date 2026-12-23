@@ -1,7 +1,8 @@
 // Linux: one Debian package, `decker_<version>_<arch>.deb`, for Debian, Ubuntu, Mint...
 //
 // What it installs (all under /usr, so that `apt remove decker` takes it all away):
-//   /usr/bin/decker, decker-write, -stage, -talk, -library     the programs (on the PATH)
+//   /usr/bin/decker                                             the program (on the PATH)
+//   /usr/bin/decker-write, -stage, -talk, -library              links to it: its name says the app
 //   /usr/lib/decker/python/decker/                              the Python package, once
 //   /usr/share/applications/decker-<app>.desktop                a menu entry per app, two for
 //                                                              decker Library
@@ -11,10 +12,10 @@
 // Needs `dpkg-deb`, which every Debian-family system has. Other systems (Fedora, Arch):
 // build an AppImage or rpm later; not done (docs/dev/installer.md says why).
 
-import { chmodSync, copyFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { apps, copyPythonPackage, fail, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
+import { apps, copyPythonPackage, fail, freshFolder, icon, notices, out, program, run, version } from "./common.mjs";
 
 /** The menu category of each app (the freedesktop menu specification's names). */
 const categories = { write: "Office;WordProcessor;", stage: "Office;Presentation;", talk: "Office;Presentation;", library: "Office;Database;" };
@@ -62,18 +63,19 @@ const mimes = {
 
 /** The menu entry of an app. `%f` is the folder or file the file manager hands over ("Open
  *  with"); `inode/directory` makes the entry appear for folders, which is what a decker
- *  document or presentation is. `StartupWMClass` ties the window to this entry (its icon). */
+ *  document or presentation is. `StartupWMClass` ties the window to this entry (its icon):
+ *  the name is given to the desktop by `kit/crates/decker/src/identity.rs`. */
 function desktopEntry(app) {
   return `[Desktop Entry]
 Type=Application
 Name=${app.name}
 Comment=${app.text}
-Exec=${app.bin} %f
-Icon=${app.bin}
+Exec=decker ${app.id} %f
+Icon=decker-${app.id}
 Terminal=false
 Categories=${categories[app.id]}
 MimeType=${mimes[app.id]}
-StartupWMClass=${app.bin}
+StartupWMClass=decker-${app.id}
 `;
 }
 
@@ -86,35 +88,32 @@ function libraryEntry(app, entry) {
 Type=Application
 Name=${entry.name}
 Comment=${entry.text}
-Exec=${app.bin} ${entry.word} %f
+Exec=decker ${app.id} ${entry.word} %f
 Icon=decker-${entry.word}
 Terminal=false
 Categories=${categories[app.id]}
-StartupWMClass=${app.bin}
+StartupWMClass=decker-${app.id}
 `;
 }
 
 /** Lays the files out as they will be on the disk after installation. */
 function stage(root) {
-  for (const name of ["decker", ...apps.map((app) => app.bin)]) {
-    put(root, program(name), join("usr", "bin", name), 0o755);
-  }
+  put(root, program("decker"), join("usr", "bin", "decker"), 0o755);
+  for (const app of apps) symlinkSync("decker", join(root, "usr", "bin", `decker-${app.id}`));
   copyPythonPackage(join(root, "usr", "lib", "decker", "python"));
   text(root, join("usr", "share", "mime", "packages", "decker.xml"), mimeTypes);
   for (const app of apps) {
     if (app.entries) {
       for (const entry of app.entries) {
         text(root, join("usr", "share", "applications", `decker-${entry.word}.desktop`), libraryEntry(app, entry));
-        const icon = join(kit, "apps", app.id, "src-tauri", "icons", `${entry.word}.png`);
-        put(root, icon, join("usr", "share", "icons", "hicolor", "512x512", "apps", `decker-${entry.word}.png`), 0o644);
+        put(root, icon(app, `${entry.word}.png`), join("usr", "share", "icons", "hicolor", "512x512", "apps", `decker-${entry.word}.png`), 0o644);
       }
       continue;
     }
-    text(root, join("usr", "share", "applications", `${app.bin}.desktop`), desktopEntry(app));
-    const icons = join(kit, "apps", app.id, "src-tauri", "icons");
+    text(root, join("usr", "share", "applications", `decker-${app.id}.desktop`), desktopEntry(app));
     // The sizes the icon files have: 32, 128, 256 (the "@2x" file) and 512.
     for (const [size, file] of [[32, "32x32.png"], [128, "128x128.png"], [256, "128x128@2x.png"], [512, "icon.png"]]) {
-      put(root, join(icons, file), join("usr", "share", "icons", "hicolor", `${size}x${size}`, "apps", `${app.bin}.png`), 0o644);
+      put(root, icon(app, file), join("usr", "share", "icons", "hicolor", `${size}x${size}`, "apps", `decker-${app.id}.png`), 0o644);
     }
   }
   for (const file of notices) put(root, file, join("usr", "share", "doc", "decker", basename(file)), 0o644);
@@ -124,12 +123,13 @@ function stage(root) {
     "other authors is listed in third-party.md.\n");
 }
 
-/** The size in kilobytes of everything under a folder (the package's "Installed-Size"). */
+/** The size in kilobytes of everything under a folder (the package's "Installed-Size"); a link
+ *  counts as itself. */
 function kilobytes(folder) {
   let bytes = 0;
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     const path = join(folder, entry.name);
-    bytes += entry.isDirectory() ? kilobytes(path) * 1024 : statSync(path).size;
+    bytes += entry.isDirectory() ? kilobytes(path) * 1024 : lstatSync(path).size;
   }
   return Math.ceil(bytes / 1024);
 }

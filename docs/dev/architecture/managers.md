@@ -46,7 +46,7 @@ it is saved.
 
 ## One window for a file
 
-The windows belong to one program, `decker-library`, which runs once. Two programs for the two managers were
+The windows belong to one app, decker Library, which runs once. Two programs for the two managers were
 considered and left: each would carry the same 70 MB (Typst, its fonts), and a person with both open would have two
 processes for one task. The two entries in the menu of the system start the same program with a word, `bibliography` or
 `notations`, and each has its icon. A window has the icon of what it shows. On Windows and in some Linux desktops the
@@ -133,6 +133,6 @@ The profile (`profile.rs`) is in `settings.toml`: a text, and one for each keywo
 | `decker-science`, `bib/` | files kept byte for byte, abbreviations, personal fields |
 | `decker-session/tests/manager.rs` | changes, undo, another program writing, encodings, merging, export, PDF, proposals |
 | `decker-host/tests/` | the calls, the consent, errands between two hosts |
-| `decker-cli/tests/mcp_library.rs` | a stub assistant, from the PDF to the entry the person took |
+| `decker/tests/mcp_library.rs` | a stub assistant, from the PDF to the entry the person took |
 | `apps/library/e2e/*.test.mjs` | the windows in a browser, alone and beside decker Write; a registry of the test's own |
 | `apps/library/e2e/app.smoke.mjs` | the real program: one process, one window for a file, beside decker Write |

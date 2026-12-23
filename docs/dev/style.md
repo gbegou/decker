@@ -7,7 +7,7 @@ compiler and the linter (`kit/Cargo.toml`, `[workspace.lints]`); the second by r
 
 - **Every item has a doc comment**: crates and modules (`//!` at the top of the file),
   types, functions, fields, constants, private ones included.
-- **No `unsafe`.**
+- **No `unsafe`.** One function lifts the rule, on macOS only, and says why: `kit/crates/decker-mac/src/lib.rs`.
 - **Functions of at most 60 lines.**
 - **No `.unwrap()` outside tests**: an error is returned to the caller, with a typed error.
 - **Links in doc comments resolve**, and the examples in them compile and run.

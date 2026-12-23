@@ -3,7 +3,7 @@
 The [manual](../../../docs/manual/src/index.md) shows the running programs. Its pictures are never edited by hand:
 a script starts the programs on a sample paper and a sample talk, does what the page says, and takes them.
 
-In `kit/apps`, after `npm ci` and `cargo build -p decker-cli`:
+In `kit/apps`, after `npm ci` and `cargo build -p decker`:
 
 ```text
 npm run manual:pictures                     takes every picture (a few minutes)

@@ -7,8 +7,8 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **The words of the interface**, rewritten by [the wording rules](wording.md),
   with a check.
-- **One `decker` program with modes** in place of five programs that each carry
-  Typst and the fonts.
+- **One `decker` program with modes** ([how](installer.md#one-program)): in place on the three systems. Left: a
+  double-click on a `.dkw` or `.dks` file on a Mac.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.

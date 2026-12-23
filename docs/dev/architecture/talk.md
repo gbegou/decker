@@ -117,7 +117,7 @@ Identity are not drawn, nor JPEG 2000 pictures (the feature is not turned on).
   picture), and the button "Notes on the right half" switches it by hand.
 
 **Screens.** In the app the presenter's window asks the screens (`screens`, in
-`talk/src-tauri/src/lib.rs`) and `chooseLayout` (`ui/src/talk/screens.ts`, tested) puts
+`kit/crates/decker/src/apps/talk.rs`) and `chooseLayout` (`ui/src/talk/screens.ts`, tested) puts
 the presenter on the main screen and the audience full screen on the largest other one.
 S swaps them, and the choice is remembered for that set of screens (their names and
 sizes), so the projector of a room is found again. With **one screen** the window shows
@@ -135,9 +135,9 @@ slide shown, with Talk, on the presentation as Stage has it, unsaved changes inc
 and an edit made in Stage during the talk shows at once. Talk does not open the file: it
 works on **Stage's own session**.
 
-- In the app Stage starts the `decker-talk` program found beside its own
-  (`stage/src-tauri/src/talk.rs`: the same folder, or `decker Talk.app` beside
-  `decker Stage.app`) as `decker-talk --follow 3 --from 12`, with its standard input
+- In the app Stage starts its own program again as decker Talk
+  (`kit/crates/decker/src/apps/present.rs`; on a Mac through `decker Talk.app` when it is beside
+  `decker Stage.app`): `decker talk --follow 3 --from 12`, with its standard input
   and output joined to Stage. Talk then has no host of its own: its windows' calls go
   through that pipe to Stage's host, and the pushes of the session come back
   (`decker-host/src/pipes.rs`: `serve_child` on Stage's side, `Remote` on Talk's, the
