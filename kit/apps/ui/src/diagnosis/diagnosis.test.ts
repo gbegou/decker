@@ -109,7 +109,7 @@ test("a document is described by its state, and a detail waits for the debug mod
     diagnostics: [{ severity: "Error" }],
     shown: { selection: { type: "Text", value: { word: SECRET } } },
   });
-  expect(lines[0]).toBe("document: 2 pages here, revision 7, not saved, 1 remarks, 1 errors");
+  expect(lines[0]).toBe("document: 2 pages here, revision 7, not saved, 1 problems, 1 errors");
   expect(lines.join()).not.toContain(SECRET);
   const before = lastLines().length;
   note("Debug", "keys", "a detail");

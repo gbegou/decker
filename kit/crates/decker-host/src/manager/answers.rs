@@ -283,7 +283,7 @@ fn kept_paper(open: &mut OpenLibrary, name: &str, data: &str) -> Result<(String,
     // The last part of the name alone: a name cannot lead out of the folder.
     let name = Path::new(name).file_name().ok_or("The file has no name.")?;
     let folder = open.path().parent().unwrap_or(Path::new(".")).join(PAPERS);
-    std::fs::create_dir_all(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    std::fs::create_dir_all(&folder).map_err(|error| decker_disk::not_saved(&folder, &error))?;
     let mut place = folder.join(name);
     let mut rank = 2;
     // A file of the same name with the same bytes is the same file.
@@ -294,7 +294,7 @@ fn kept_paper(open: &mut OpenLibrary, name: &str, data: &str) -> Result<(String,
     }
     let new = !place.exists();
     if new {
-        std::fs::write(&place, &bytes).map_err(|error| format!("{}: {error}", place.display()))?;
+        std::fs::write(&place, &bytes).map_err(|error| decker_disk::not_saved(&place, &error))?;
     }
     open.take_pdf(&place).inspect_err(|_| {
         // Not a PDF: nothing is left behind.

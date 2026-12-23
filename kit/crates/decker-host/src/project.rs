@@ -83,6 +83,6 @@ fn written(pdf: Option<Result<Vec<u8>, decker_typeset::PdfError>>, path: &str) -
     };
     match std::fs::write(path, pdf) {
         Ok(()) => Reply::Done,
-        Err(error) => Reply::Failed(format!("{path}: {error}")),
+        Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
     }
 }

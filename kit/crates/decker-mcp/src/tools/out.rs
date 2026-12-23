@@ -191,7 +191,7 @@ fn run_macro(desk: &Desk, caller: &Caller, asked: Running) -> Answer {
         _ => return Err(refuse("Two macros have this name: the person runs the one they mean in decker.")),
     };
     let path = PathBuf::from(&entry.path);
-    let text = std::fs::read_to_string(&path).map_err(|error| refuse(format!("{}: {error}", entry.path)))?;
+    let text = std::fs::read_to_string(&path).map_err(|error| refuse(decker_disk::not_opened(&entry.path, &error)))?;
     caller.permit(
         Permission::Macros,
         // The whole text: a yes is for what the macro is now, not for what it may become.

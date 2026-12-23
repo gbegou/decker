@@ -248,7 +248,7 @@ pub(super) fn whole(library: &OpenLibrary, source: &BibSource, entry: &BibEntry)
         Err(_) => {}
     }
     if let Some((same, _)) = Known::of(source).same_as(entry, Some(&entry.key)) {
-        text.push_str(&format!("\nThe same work is in the library a second time, as @{same}."));
+        text.push_str(&format!("\nThe library has this entry a second time, as @{same}."));
     }
     let alike = alike(source, entry);
     if !alike.is_empty() {

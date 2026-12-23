@@ -133,15 +133,15 @@ fn picture(frame: &Frame, file: &Path) -> bool {
 /// Writes the file of the diagnostics: a zip, or only the text when the path ends in `.txt`.
 /// `with_pictures` says that the person agreed to put the pictures of the recording in.
 pub(crate) fn save(path: &Path, text: &str, with_pictures: bool) -> Result<(), String> {
-    let refused = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
+    let refused = |error: std::io::Error| decker_disk::not_saved(path, &error);
     if path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("txt")) {
-        return std::fs::write(path, text).map_err(|error| refused(&error));
+        return std::fs::write(path, text).map_err(refused);
     }
-    let mut zip = ZipWriter::new(File::create(path).map_err(|error| refused(&error))?);
+    let mut zip = ZipWriter::new(File::create(path).map_err(refused)?);
     let mut put = |name: &str, bytes: &[u8]| -> Result<(), String> {
         // `large_file` is not wanted: the logs are capped far below 4 GB.
-        zip.start_file(name, SimpleFileOptions::default()).map_err(|error| refused(&error))?;
-        zip.write_all(bytes).map_err(|error| refused(&error))
+        zip.start_file(name, SimpleFileOptions::default()).map_err(|error| refused(error.into()))?;
+        zip.write_all(bytes).map_err(refused)
     };
     put("diagnostics.txt", text.as_bytes())?;
     for file in files(with_pictures) {
@@ -151,7 +151,7 @@ pub(crate) fn save(path: &Path, text: &str, with_pictures: bool) -> Result<(), S
             put(&name, &bytes)?;
         }
     }
-    zip.finish().map(|_| ()).map_err(|error| refused(&error))
+    zip.finish().map(|_| ()).map_err(|error| refused(error.into()))
 }
 
 /// The files the zip holds beside the text.

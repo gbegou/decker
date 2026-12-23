@@ -11,6 +11,8 @@ rust-version.workspace = true
 include = ["src/**", "dictionaries/**", "Cargo.toml"]
 
 [dependencies]
+# What a person is told when the system refuses a file.
+decker-disk.workspace = true
 # Reads Hunspell dictionaries in pure Rust (MPL-2.0).
 spellbook = "0.4"
 thiserror = "2"

@@ -22,6 +22,7 @@ publish = false
 
 # The crates of the Kit, named once here so that a crate writes `decker-text.workspace = true`.
 [workspace.dependencies]
+decker-disk = { path = "crates/decker-disk" }
 decker-text = { path = "crates/decker-text" }
 decker-science = { path = "crates/decker-science" }
 decker-doc = { path = "crates/decker-doc" }

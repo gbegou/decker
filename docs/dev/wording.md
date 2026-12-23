@@ -127,7 +127,8 @@ name and its shortcut: its tooltip is that second line, or nothing.
 - **Errors**: what could not be done, why if known, what to do next, as
   sentences to the person: "Could not save paper.dkw: the file is open in
   another program. Close it there, then save again." Never only "Error" or a
-  code.
+  code. What the system says of a file ("os error 2") is never shown: in Rust, `decker_disk::refused`,
+  `not_saved`, `not_opened` or `why` turn it into such a sentence, and keep the system's words in the log.
 - **Questions**: the question, then buttons that are verbs for what they do
   ("Save", "Don't save", "Cancel"), never "Yes" / "No" / "OK" alone.
 - **Empty states**: what goes here and how to add the first one: "No

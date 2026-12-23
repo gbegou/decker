@@ -65,12 +65,12 @@ pub enum SettingsError {
     #[error("Could not save the settings: decker has no settings folder on this computer.")]
     NoFolder,
     /// A file cannot be read or written.
-    #[error("{path}: {reason}")]
+    #[error("{}", decker_disk::refused(.path, .source))]
     Io {
         /// The file.
         path: String,
         /// What the system said.
-        reason: String,
+        source: std::io::Error,
     },
     /// The settings file is not TOML: it is left as it is rather than overwritten.
     #[error("{path} is not valid TOML ({reason}). Correct or delete the file.")]
@@ -119,9 +119,7 @@ impl Settings {
                 reason: error.message().to_string(),
             }),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(toml::Table::new()),
-            Err(error) => {
-                Err(SettingsError::Io { path: file.to_string_lossy().into_owned(), reason: error.to_string() })
-            }
+            Err(error) => Err(SettingsError::Io { path: file.to_string_lossy().into_owned(), source: error }),
         }
     }
 
@@ -169,7 +167,7 @@ impl Settings {
         };
         let text = toml::to_string(&table).map_err(|error| SettingsError::Io {
             path: file.to_string_lossy().into_owned(),
-            reason: error.to_string(),
+            source: std::io::Error::other(error),
         })?;
         write_atomic(&file, &text)
     }
@@ -183,10 +181,7 @@ pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), SettingsError>
 
 /// The work of [`write_atomic`], for a file that is not in UTF-8.
 pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), SettingsError> {
-    let io = |error: std::io::Error| SettingsError::Io {
-        path: path.to_string_lossy().into_owned(),
-        reason: error.to_string(),
-    };
+    let io = |source: std::io::Error| SettingsError::Io { path: path.to_string_lossy().into_owned(), source };
     if let Some(folder) = path.parent().filter(|folder| !folder.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder).map_err(io)?;
     }

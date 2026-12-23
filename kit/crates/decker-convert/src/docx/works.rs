@@ -72,7 +72,8 @@ impl Works {
                     entries.extend(file.entries().map(|entry| (entry.key.clone(), entry.clone())));
                 }
                 Err(error) => {
-                    let message = format!("Could not read the bibliography {name}: {error}.");
+                    let message =
+                        format!("Could not read the bibliography {name}: {}.", decker_disk::why(name, &error));
                     diagnostics.push(Diagnostic::warning("docx.bibliography", place, message));
                 }
             }

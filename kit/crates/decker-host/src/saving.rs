@@ -140,7 +140,7 @@ impl Host {
                 (self.pusher)(Push { session, event: Event::MadeAgain(path) });
                 None
             }
-            Err(error) => Some(Reply::Failed(error.to_string())),
+            Err(error) => Some(Reply::Failed(error.on_saving())),
         }
     }
 
@@ -164,7 +164,7 @@ impl Host {
             Home::Folder(path) => decker_container::copy_folder(&work.folder, &path, Some(&work.main)),
         };
         if let Err(error) = copied {
-            return Reply::Failed(error.to_string());
+            return Reply::Failed(error.on_saving());
         }
         if let Some(working) = own {
             locked(&working).kept_elsewhere(contents);

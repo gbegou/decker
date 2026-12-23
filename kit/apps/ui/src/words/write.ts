@@ -4,7 +4,7 @@
 import { command, empty, error, example, heading, help, hint, label, name, option, question, status, type Table } from "./kinds";
 
 export const write = {
-  "format.link": label("Address"),
+  "format.link": label("Link address"),
   "format.linkHint": example("example.org, name@example.org, doi:…"),
   "format.color": label("Text color"),
   "format.named": label("Character style"),
@@ -70,7 +70,7 @@ export const write = {
   "palette.title": heading("Commands"),
   "palette.hint": label("Search commands"),
   "palette.none": status("No matching command"),
-  "help.contextMenu": hint("The menu key, or Shift+F10, opens the menu for the place of the cursor, with suggestions for a misspelled word."),
+  "help.contextMenu": hint("Press the menu key or Shift+F10 to open the context menu at the cursor. On a misspelled word, it lists suggestions."),
   "menu.file": heading("File"),
   "menu.edit": heading("Edit"),
   "menu.format": heading("Format"),
@@ -130,7 +130,7 @@ export const write = {
   "remarks.note": heading("Note"),
   // The panel of what is selected.
   "inspector.title": heading("Properties"),
-  "inspector.empty": hint("Select a formula, a citation, an equation or a figure to see its properties. Double-click to select one inside a line."),
+  "inspector.empty": hint("Select a formula, citation, equation or figure to see its properties. Inside a line, double-click the item."),
   "inspector.formula": heading("Formula"),
   "inspector.equation": heading("Equation"),
   "inspector.citation": heading("Citation"),

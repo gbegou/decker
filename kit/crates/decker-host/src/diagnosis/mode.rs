@@ -73,7 +73,7 @@ pub(crate) fn set(on: bool) -> Result<(), String> {
     } else {
         Ok(())
     };
-    done.map_err(|error| format!("{}: {error}", mark.display()))
+    done.map_err(|error| decker_disk::refused(&mark, &error))
 }
 
 /// Makes the mode what is said: the `log` macros then skip, for the price of reading one

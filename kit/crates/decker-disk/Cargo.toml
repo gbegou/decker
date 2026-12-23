@@ -1,0 +1,19 @@
+[package]
+name = "decker-disk"
+description = "What to tell a person when the system refuses a file: what, why, and what to do."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The system's own words go to the log, for the diagnostics.
+log.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

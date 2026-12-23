@@ -309,7 +309,7 @@ impl Drafting {
     fn change_head(&mut self, set: Fields) -> Result<(), String> {
         for name in ["bibliography", "track_changes"] {
             if set.contains_key(name) {
-                return Err(format!("`{name}` is not changed here; `edit_references` adds works"));
+                return Err(format!("`{name}` is not changed here; `edit_references` adds entries"));
             }
         }
         let read = format::changed_head(self.presentation(), Value::Object(set), &self.acronyms);

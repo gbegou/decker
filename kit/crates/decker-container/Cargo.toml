@@ -9,6 +9,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# What a person is told when the system refuses a file.
+decker-disk.workspace = true
 # Reads and writes the zip archive a `.dkw` or `.dks` file is (the Word and PowerPoint
 # converters read zips with the same crate). `deflate` compresses the text; nothing else.
 zip = { version = "2", default-features = false, features = ["deflate"] }

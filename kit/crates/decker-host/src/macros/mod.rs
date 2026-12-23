@@ -223,7 +223,7 @@ impl Host {
             );
         };
         if let Err(error) = std::fs::create_dir_all(&folder) {
-            return Reply::Failed(format!("{}: {error}", folder.display()));
+            return Reply::Failed(decker_disk::refused(&folder, &error));
         }
         // Not being able to show the folder is no failure of the call: the path is the answer.
         let _ = crate::address::open_folder(&folder);

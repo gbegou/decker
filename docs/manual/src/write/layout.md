@@ -17,8 +17,8 @@ authors and institutions.
 ## Changing the layout
 
 Below that, everything can be changed: paper, margins, columns, font and size, line spacing, line numbers
-for reviewers, running heads, how sections, equations and lists are numbered, the style of citations. A field
-left empty keeps what the layout says.
+for reviewers, headers and footers, the headings, how sections, equations and lists are numbered, the style
+of citations. A field left empty keeps what the layout says.
 
 Useful ones:
 

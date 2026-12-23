@@ -99,7 +99,7 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     save(&output, &made.pdf, made.pages)?;
     if arguments.notes && !made.notes.is_empty() {
         let file = pdf_notes::file_of(&output);
-        std::fs::write(&file, made.notes).map_err(|error| format!("{}: {error}", file.display()))?;
+        std::fs::write(&file, made.notes).map_err(|error| decker_disk::not_saved(&file, &error))?;
         println!("{}", file.display());
     }
     Ok(())
@@ -107,7 +107,7 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
 
 /// Writes a PDF and says where, with its number of pages.
 fn save(output: &Path, pdf: &[u8], pages: usize) -> Result<(), String> {
-    std::fs::write(output, pdf).map_err(|error| format!("{}: {error}", output.display()))?;
+    std::fs::write(output, pdf).map_err(|error| decker_disk::not_saved(output, &error))?;
     println!("{} ({})", output.display(), counted(pages, "page"));
     Ok(())
 }

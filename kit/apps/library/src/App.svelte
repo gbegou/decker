@@ -44,8 +44,7 @@
       backend.showing(kind, open.state.path);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      // The reason names the file already when it is about its content.
-      failure = path && !why.includes(path) ? say("manager.failed", { path, why }) : why;
+      failure = path ? say("manager.failed", { why }) : why;
       if (path) forget(localStorage, path);
     }
     lately = recent(localStorage);
@@ -58,7 +57,7 @@
       if (isNew) await askLibraries(backend, { type: "Create", value: { kind, path } });
       await askLibraries(backend, { type: "Choose", value: { kind, path } });
     } catch (error) {
-      failure = say("manager.failed", { path, why: error instanceof Error ? error.message : String(error) });
+      failure = say("manager.failed", { why: error instanceof Error ? error.message : String(error) });
       return;
     }
     await show(kind, null);

@@ -22,7 +22,7 @@ export function documentLines(open: DocumentState): string[] {
   const pages = "length" in open.pages ? open.pages.length : open.pages.size;
   const errors = open.diagnostics.filter((remark) => remark.severity === "Error").length;
   return [
-    `document: ${pages} pages here, revision ${open.revision}, ${open.modified ? "not saved" : "saved"}, ${open.diagnostics.length} remarks, ${errors} errors`,
+    `document: ${pages} pages here, revision ${open.revision}, ${open.modified ? "not saved" : "saved"}, ${open.diagnostics.length} problems, ${errors} errors`,
     `selection: ${open.shown ? shapeOf(open.shown.selection) : "none"}`,
     `caret: ${open.shown?.caret ? shapeOf(open.shown.caret) : "none"}`,
     `refused last: ${open.refused ?? "nothing"}`,
@@ -37,7 +37,7 @@ export function pageLines(name: string, document_: string[]): string[] {
     `web view: ${navigator.userAgent}`,
     `language of the page: ${navigator.language}`,
     `keyboard: the page ${has} it; it is in ${elementText(document.activeElement)}`,
-    `keys: ${seen.keys} seen, ${seen.unhandled} nobody handled, ${seen.typed} texts typed, ${seen.composed} composed`,
+    `keys: ${seen.keys} seen, ${seen.unhandled} not handled, ${seen.typed} texts typed, ${seen.composed} composed`,
     `last keys: ${seen.last.join("; ") || "none"}`,
     `calls: ${calls.answered}; ${calls.refused} refused, ${calls.lost} not answered; ${calls.pushes} pushes`,
     `from an edit to its page: ${calls.edits}`,

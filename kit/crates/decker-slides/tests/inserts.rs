@@ -75,6 +75,17 @@ fn a_section_slide_starts_its_section_and_a_references_slide_lists_the_works() {
 }
 
 #[test]
+fn the_slides_made_for_a_purpose_are_titled_in_the_language_of_the_presentation() {
+    let (mut presentation, slide) = sample();
+    presentation.meta.language = "fr-CH".to_string();
+    let on = Selection::Slides(vec![slide]);
+    for (what, title) in [(NewSlide::References, "Références"), (NewSlide::Plan, "Plan")] {
+        let (after, _) = run(&presentation, Command::AddPresetSlide { layout: None, what }, &on);
+        assert_eq!(after.slides()[1].title(), title);
+    }
+}
+
+#[test]
 fn a_field_goes_to_the_layout_once() {
     let (presentation, slide) = sample();
     let on = Selection::Slides(vec![slide]);

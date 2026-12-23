@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
-use decker_container::{ContainerError, Home, Kind, Working};
+use decker_container::{Home, Kind, Working};
 use decker_session::{create_with_layouts, Carried, OpenPresentation, ReuseError};
 
 use crate::files::Failure;
@@ -169,9 +169,9 @@ impl Host {
         if !replaces || !matches!(saved, Reply::Done) {
             return saved;
         }
-        match std::fs::rename(&target, path).map_err(|error| ContainerError::io(path, error)) {
+        match std::fs::rename(&target, path) {
             Ok(()) => Reply::Done,
-            Err(error) => Reply::Failed(error.to_string()),
+            Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
         }
     }
 }

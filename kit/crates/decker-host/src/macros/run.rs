@@ -180,7 +180,11 @@ impl Host {
             Ok(child) => child,
             Err(error) => {
                 let _ = self.dispatch(Call::EndStep { session, keep: false });
-                return Err(format!("Could not start {}: {error}", program.path.display()));
+                return Err(format!(
+                    "Could not start {}: {}.",
+                    program.path.display(),
+                    decker_disk::why(&program.path, &error)
+                ));
             }
         };
         log::info!("macro on s{} started with {}", session.0, program.path.display());

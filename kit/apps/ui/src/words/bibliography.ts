@@ -103,7 +103,7 @@ export const bibliography = {
   "library.clear": command("Remove library"),
   "library.reload": command("Reload"),
   "library.outside": hint("Changes to the library are saved at once. Undo does not revert them."),
-  "library.error": error("Could not read the library: {error}"),
+  "library.error": error("Could not read the library. {error}"),
   "library.count": status("{count} {count|entry|entries} in the library"),
   "library.inDocument": status("In document"),
   "library.differs": status("Differs from document"),

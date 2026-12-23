@@ -6,21 +6,24 @@ use std::path::PathBuf;
 #[derive(Debug, thiserror::Error)]
 pub enum SpellError {
     /// A file could not be read.
-    #[error("Could not read {}: {reason}", path.display())]
+    #[error("{}", decker_disk::not_opened(.path, .source))]
     Read {
         /// The file.
         path: PathBuf,
         /// What the system said.
-        reason: String,
+        source: std::io::Error,
     },
     /// A file could not be written.
-    #[error("Could not write {}: {reason}", path.display())]
+    #[error("{}", decker_disk::not_saved(.path, .source))]
     Write {
         /// The file.
         path: PathBuf,
         /// What the system said.
-        reason: String,
+        source: std::io::Error,
     },
+    /// The words of the person cannot be kept: this computer has no settings folder.
+    #[error("Could not save the word: decker has no settings folder on this computer.")]
+    NoFolder,
     /// The files are not a Hunspell dictionary.
     #[error("{origin} is not a valid dictionary: {reason}")]
     Dictionary {

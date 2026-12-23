@@ -100,12 +100,7 @@ impl Writer<'_> {
             let natural = size(&media.bytes).map(|size| size.points()).unwrap_or_default();
             return Ok((media.name.clone(), natural));
         }
-        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| {
-            format!(
-                "the file could not be read \
-         ({error})"
-            )
-        })?;
+        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
         let natural = size(&bytes).ok_or("the picture size could not be read")?.points();
         if natural.0 <= 0.0 || natural.1 <= 0.0 {
             return Err(String::from("the file is empty"));

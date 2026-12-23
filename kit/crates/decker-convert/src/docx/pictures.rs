@@ -114,12 +114,7 @@ impl Writer<'_> {
             let size = size(&self.media[rank].bytes).ok_or("the picture size could not be read")?;
             return Ok((rank + 1, size));
         }
-        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| {
-            format!(
-                "the file could not be read \
-         ({error})"
-            )
-        })?;
+        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
         let size = size(&bytes).ok_or("the picture size could not be read")?;
         if size.width == 0 || size.height == 0 {
             return Err(String::from("the file is empty"));

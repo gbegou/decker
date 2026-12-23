@@ -157,7 +157,7 @@ Ctrl and **⌥** for Alt.
 | Open macros folder |  | Open your macros folder in the file manager, to edit the macros in your own editor. |
 | Stop macro |  | Stop the running macro and undo its changes. |
 | Macros panel |  | Show or hide the list of macros, the output of the running one, and the Python used. |
-| Python for macros… |  | Choose the Python that runs the macros. |
+| Python interpreter… |  | Choose the Python that runs the macros. |
 
 ### Help
 
@@ -349,7 +349,7 @@ Ctrl and **⌥** for Alt.
 | Open macros folder |  | Open your macros folder in the file manager, to edit the macros in your own editor. |
 | Stop macro |  | Stop the running macro and undo its changes. |
 | Macros panel |  | Show or hide the list of macros, the output of the running one, and the Python used. |
-| Python for macros… |  | Choose the Python that runs the macros. |
+| Python interpreter… |  | Choose the Python that runs the macros. |
 
 ### View
 
@@ -407,4 +407,4 @@ These keys work in the window of the speaker and in that of the audience, so a c
 | T | Start or pause timer |
 | S | Swap screens |
 | V | Presenter view |
-| Escape | Drop tool, end talk |
+| Escape | Deselect tool, end talk |

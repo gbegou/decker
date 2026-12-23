@@ -107,15 +107,22 @@ What it changed:
 | Authors | Name, Email | Author name, Author email |
 | Pen of decker Talk | Color, Width | Ink color, Stroke width |
 
+## What was not sure, and is decided
+
+- **"References"** stays the title of a new bibliography slide: papers title that section so. It is now in the
+  language of the presentation ("Références", "Literatur"), and so is "Outline".
+- **"Problems"** stays, though the list also holds warnings.
+- The notations are counted with what the list holds: "4 notations and acronyms".
+- The Document panel has a group **Headings** (font, sizes, spacing), a group **Numbering** that holds only numbers,
+  and a group **Captions and tables**.
+- **"No such file or directory (os error 2)"** is never shown. `decker-disk` says which file, why in plain words and
+  what to do; the words of the system go to the log, which Copy diagnostics shows.
+- The answers to assistants keep plain sentences ("There is no such place"), in the terms of the interface.
+- "The presentation has no element ElementId(7)" is for an error of the program, not of the person.
+
 ## Not sure
 
-- **"References"** stays the title on a new bibliography slide, while the interface says Bibliography.
-- **"Problems"** also lists warnings.
-- **Notations** are counted with the acronyms among them.
-- **Numbering** in the Document panel also holds the fonts of the headings: the group is wrong rather than its name.
-- **"No such file or directory (os error 2)"** comes from the system, and is shown as it is.
-- The answers to assistants keep plain sentences ("There is no such place"): a program reads them first.
-- "The presentation has no element ElementId(7)" is for an error of the program, not of the person.
+- What git says when sharing fails ("failed to resolve address") is still shown in its own words.
 
 ## Still to do
 

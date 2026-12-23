@@ -119,7 +119,7 @@ impl Host {
     fn open_pdf(&self, path: &str) -> Reply {
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
-            Err(error) => return Reply::Failed(format!("{path}: {error}")),
+            Err(error) => return Reply::Failed(decker_disk::refused(path, &error)),
         };
         let pages = match PdfPages::read(bytes) {
             Ok(pages) => pages,
@@ -189,7 +189,7 @@ impl Host {
         *note = Some(text.to_string()).filter(|text| !text.trim().is_empty());
         match std::fs::write(&file, pdf_notes::write(&notes)) {
             Ok(()) => Reply::Done,
-            Err(error) => Reply::Failed(format!("{}: {error}", file.display())),
+            Err(error) => Reply::Failed(decker_disk::not_saved(&file, &error)),
         }
     }
 

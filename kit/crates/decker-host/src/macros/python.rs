@@ -205,7 +205,10 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
         .command(package)
         .args(["-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"])
         .output()
-        .map_err(|error| format!("Could not start {name} ({error}). Choose another in Macros ▸ Python interpreter."))?;
+        .map_err(|error| {
+            let why = decker_disk::why(&program.path, &error);
+            format!("Could not start {name}: {why}. Choose another in Macros ▸ Python interpreter.")
+        })?;
     if !output.status.success() {
         return Err(format!("{name} is not a working Python. Choose another in Macros ▸ Python interpreter."));
     }
@@ -234,7 +237,7 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
                 }
             ))
         }
-        Err(error) => Err(format!("Could not start {name} ({error}).")),
+        Err(error) => Err(format!("Could not start {name}: {}.", decker_disk::why(&program.path, &error))),
     }
 }
 

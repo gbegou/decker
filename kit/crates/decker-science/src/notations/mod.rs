@@ -150,7 +150,7 @@ pub const FILE_VERSION: i64 = 1;
 #[derive(Debug, thiserror::Error)]
 pub enum NotationError {
     /// The file could not be read or written: its path, and what the system said.
-    #[error("{0}: {1}")]
+    #[error("{}", decker_disk::refused(.0, .1))]
     Io(String, std::io::Error),
     /// The text is not TOML: the message of the TOML reader, with the line.
     #[error("{0}")]

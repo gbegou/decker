@@ -35,10 +35,40 @@ export const libraryScenes = {
       await page.keyboard.press("Escape");
     }
   },
+  // The boxes and questions of a library: each is closed before the next.
+  async dialogs({ open, step }) {
+    const page = await open({ kind: "Bibliography", path: await kept("library.bib", LIBRARY) });
+    await page.locator(".entries [role=option]").nth(3).waitFor();
+    await step("export", () => press(page, "Export…"));
+    await page.keyboard.press("Escape");
+    await step("doi", () => press(page, "Look up DOI…"));
+    await step("doi-asks", async () => {
+      const form = page.getByRole("form", { name: "Look up DOI…" });
+      await form.getByRole("textbox").fill("10.1017/S0022112000001234");
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Allow lookups" }).waitFor();
+    });
+    await page.keyboard.press("Escape");
+    await step("duplicates", () => press(page, "Duplicates 2"));
+    const rows = page.locator(".entries [role=option]");
+    await step("merge", async () => {
+      await rows.first().click();
+      await rows.last().click({ modifiers: ["Control"] });
+      await press(page, "Merge…");
+    });
+    await page.keyboard.press("Escape");
+    await step("options", () => press(page, "Options"));
+  },
   async notations({ open, step }) {
     const page = await open({ kind: "Notations", path: await kept("notations.toml", NOTATIONS) });
     await step("list", () => page.getByRole("article").first().waitFor());
     await step("edit", () => page.getByRole("article").first().getByRole("button", { name: "Edit" }).click());
+    await page.keyboard.press("Escape");
+    await step("export", () => press(page, "Export…"));
+  },
+  async missing({ open, step }) {
+    const page = await open({ kind: "Bibliography", path: "/nowhere/library.bib" });
+    await step("missing", () => page.getByRole("button").first().waitFor());
   },
   async start({ open, step }) {
     const page = await open(null);

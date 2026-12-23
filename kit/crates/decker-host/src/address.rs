@@ -60,7 +60,11 @@ pub(crate) fn open(address: &str) -> Result<(), String> {
     let mut command = std::process::Command::new("open");
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let mut command = std::process::Command::new("xdg-open");
-    command.arg(&target).spawn().map(|_| ()).map_err(|error| format!("{target}: {error}"))
+    command
+        .arg(&target)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open {target}: {}.", decker_disk::why("the opener", &error)))
 }
 
 /// Opens a file with the program the person reads such files with.
@@ -88,7 +92,11 @@ pub(crate) fn open_folder(folder: &std::path::Path) -> Result<(), String> {
     let mut command = std::process::Command::new("open");
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let mut command = std::process::Command::new("xdg-open");
-    command.arg(folder).spawn().map(|_| ()).map_err(|error| format!("{}: {error}", folder.display()))
+    command
+        .arg(folder)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open {}: {}.", folder.display(), decker_disk::why("the opener", &error)))
 }
 
 #[cfg(test)]

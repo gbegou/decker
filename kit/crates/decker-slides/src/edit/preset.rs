@@ -2,6 +2,7 @@
 //! of references. Each is an ordinary slide of a layout, its title filled in and its body
 //! replaced by the element of its purpose, so that it is edited like any other slide.
 
+use decker_science::words::{outline_word, references_word};
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -25,7 +26,7 @@ pub enum NewSlide {
     /// The first slide of a section of this name: the slide starts the section, and its
     /// title says it.
     Section(String),
-    /// The list of the works the presentation cites, titled "References".
+    /// The list of the works the presentation cites, titled "References" in the language of the presentation.
     References,
 }
 
@@ -49,15 +50,17 @@ fn placeholder_kind(kind: &ElementKind) -> Option<String> {
     Some(name.trim_end_matches(|c: char| c.is_ascii_digit()).to_string())
 }
 
-/// What a slide made for a purpose is titled, and the element of its purpose.
-fn purpose(slide: &mut Slide, what: &NewSlide) -> (String, Option<ElementKind>) {
+/// What a slide made for a purpose is titled, in the language of the presentation, and the element of its purpose.
+fn purpose(slide: &mut Slide, what: &NewSlide, language: &str) -> (String, Option<ElementKind>) {
     match what {
-        NewSlide::Plan => ("Outline".to_string(), Some(ElementKind::Outline(Outline::default()))),
+        NewSlide::Plan => (outline_word(language).to_string(), Some(ElementKind::Outline(Outline::default()))),
         NewSlide::Section(name) => {
             slide.attrs.section = Some(name.clone());
             (name.clone(), None)
         }
-        NewSlide::References => ("References".to_string(), Some(ElementKind::References(References::default()))),
+        NewSlide::References => {
+            (references_word(language).to_string(), Some(ElementKind::References(References::default())))
+        }
     }
 }
 
@@ -65,7 +68,7 @@ fn purpose(slide: &mut Slide, what: &NewSlide) -> (String, Option<ElementKind>) 
 /// layout or theme puts a title when the layout gave none), and the first body becomes
 /// the plan or the references.
 fn fill(presentation: &mut Presentation, slide: &mut Slide, what: &NewSlide) {
-    let (title, content) = purpose(slide, what);
+    let (title, content) = purpose(slide, what, &presentation.meta.language);
     let titled = vec![Paragraph { text: Text::plain(&title), ..Paragraph::default() }];
     let kinds: Vec<Option<String>> = slide.elements.iter().map(|element| placeholder_kind(&element.kind)).collect();
     let mut body = None;

@@ -84,8 +84,7 @@ fn extension(kind: Kind) -> &'static str {
 /// One drawing typeset and written as a picture of a kind.
 fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, kind: Kind) -> Result<Vec<u8>, String> {
     let file = from.join(drawing_file(source));
-    let text =
-        std::fs::read_to_string(&file).map_err(|error| format!("{} could not be read ({error})", file.display()))?;
+    let text = std::fs::read_to_string(&file).map_err(|error| decker_disk::why(&file, &error))?;
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let done = typeset_drawing(engine, &text, Some(from), source, &fonts)?;
     match kind {

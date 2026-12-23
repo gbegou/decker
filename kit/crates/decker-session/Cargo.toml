@@ -9,6 +9,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# What a person is told when the system refuses a file.
+decker-disk.workspace = true
 # Turns values into JSON and back: how they travel to a window.
 serde = { version = "1", features = ["derive"] }
 # Writes the TypeScript types of the values a window receives (see `kit/apps`).

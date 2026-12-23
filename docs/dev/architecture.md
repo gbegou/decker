@@ -45,14 +45,15 @@ refuses a circle.
 
 | Crate | What it is for | Uses |
 |---|---|---|
+| `decker-disk` | What a person is told when the system refuses a file | nothing |
 | `decker-text` | Text with styles, formulas, notes, citations and tracked changes in it | nothing |
-| `decker-science` | Notations, acronyms, the bibliography | nothing |
+| `decker-science` | Notations, acronyms, the bibliography | disk |
 | `decker-layout` | How a document looks; the journals | nothing |
-| `decker-spell` | Dictionaries, which words are wrong, suggestions | nothing |
-| `decker-container` | A folder packed as one `.dkw` or `.dks` file; its lock; saving safely | nothing |
+| `decker-spell` | Dictionaries, which words are wrong, suggestions | disk |
+| `decker-container` | A folder packed as one `.dkw` or `.dks` file; its lock; saving safely | disk |
 | `decker-papers` | The text of a PDF, DOIs, the record of a DOI | nothing |
 | `decker-doc` | A document: its blocks, the edits, comparing two, the file `document.md` | text, science, layout |
-| `decker-slides` | A presentation: slides, elements, builds, themes, the file `presentation.toml` | doc, text |
+| `decker-slides` | A presentation: slides, elements, builds, themes, the file `presentation.toml` | doc, science, text |
 | `decker-typeset` | Pages from a document or slides, with Typst | text, science, layout, doc, slides |
 | `decker-tex` | Reads LaTeX: tokens, macros, a tree | text |
 | `decker-convert` | LaTeX, Word, PowerPoint, pandoc and Typst, in and out | tex, typeset and all it uses |
@@ -63,6 +64,9 @@ refuses a circle.
 | `decker-shell` | What the four programs share around their windows (Tauri) | host |
 | `decker-cli` | The `decker` command | the libraries it needs |
 | `decker-corpus` | Reads test cases kept as files; for tests only | nothing |
+
+`decker-disk` is used by every crate that reads or writes files, so that a file that is refused is explained the
+same way everywhere (rule 8 of `wording.md`); the column names it only where nothing else is used.
 
 What this order buys: the document can be read and tested without knowing Typst; a session can be tested without a
 window.

@@ -352,7 +352,7 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
 fn written(path: &str, pdf: &[u8]) -> Reply {
     match std::fs::write(path, pdf) {
         Ok(()) => Reply::Done,
-        Err(error) => Reply::Failed(format!("{path}: {error}")),
+        Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
     }
 }
 

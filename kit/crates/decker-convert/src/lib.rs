@@ -66,7 +66,7 @@ pub struct Imported {
 #[derive(Debug, thiserror::Error)]
 pub enum ConvertError {
     /// A file could not be read or written.
-    #[error("{path}: {source}")]
+    #[error("{}", decker_disk::refused(.path, .source))]
     Io {
         /// The file.
         path: String,
@@ -96,14 +96,14 @@ pub enum ConvertError {
     #[error("Could not import {0}: decker imports .tex, .md, .typ, .docx and .pptx files.")]
     UnknownFormat(String),
     /// The file is a presentation, read with [`import_presentation`], not a document.
-    #[error("{0} is a presentation, not a document")]
+    #[error("{0} is a presentation, not a document.")]
     NotDocument(String),
     /// The file is a document, read with [`import`], not a presentation.
-    #[error("{0} is a document, not a presentation")]
+    #[error("{0} is a document, not a presentation.")]
     NotPresentation(String),
     /// The folder to import into holds a document already: an import is a new
     /// document, it never writes over one.
-    #[error("{0} already holds a document or a presentation. Choose another folder.. Choose another folder.")]
+    #[error("{0} already holds a document or a presentation. Choose another folder.")]
     Occupied(String),
 }
 

@@ -176,9 +176,14 @@ export const LAYOUT: Group[] = [
       { kind: "check", path: "headings.bold", words: "layout.headingBold" },
       { kind: "text", path: "headings.above", words: "layout.headingAbove", hint: "layout.lengthHint" },
       { kind: "text", path: "headings.below", words: "layout.headingBelow", hint: "layout.lengthHint" },
-      { kind: "text", path: "headings.numbering", words: "layout.headingNumbering", hint: "layout.patternHint" },
-      { kind: "check", path: "headings.numbered", words: "layout.numbered" },
       { kind: "check", path: "headings.chapters", words: "layout.chapters" },
+    ],
+  },
+  {
+    title: "layout.numbering",
+    fields: [
+      { kind: "check", path: "headings.numbered", words: "layout.numbered" },
+      { kind: "text", path: "headings.numbering", words: "layout.headingNumbering", hint: "layout.patternHint" },
       { kind: "check", path: "numbering.equations_by_section", words: "layout.equationsBySection" },
       { kind: "check", path: "numbering.figures_by_section", words: "layout.figuresBySection" },
       { kind: "check", path: "numbering.roman_tables", words: "layout.romanTables" },
@@ -186,15 +191,20 @@ export const LAYOUT: Group[] = [
       { kind: "check", path: "numbering.roman_front_matter", words: "layout.romanFrontMatter" },
       { kind: "text", path: "lists.numbering", words: "layout.listNumbering", hint: "layout.patternHint" },
       { kind: "text", path: "notes.numbering", words: "layout.noteNumbering", hint: "layout.patternHint" },
+    ],
+  },
+  {
+    title: "layout.captions",
+    fields: [
       { kind: "text", path: "captions.figure_name", words: "layout.figureName" },
       { kind: "text", path: "captions.table_name", words: "layout.tableName" },
+      { kind: "check", path: "captions.table_above", words: "layout.tableAbove" },
       { kind: "check", path: "tables.grid", words: "layout.tableGrid" },
     ],
   },
   {
     title: "layout.more",
     fields: [
-      { kind: "check", path: "captions.table_above", words: "layout.tableAbove" },
       { kind: "check", path: "notes.endnotes", words: "layout.endnotes" },
       { kind: "text", path: "output.pdf_standard", words: "layout.pdfStandard", hint: "layout.pdfStandardHint" },
       { kind: "text", path: "citations.style", words: "layout.citations", hint: "layout.citationsHint" },

@@ -277,6 +277,12 @@
 {/if}
 
 <style>
+  /* Each line says "Slide 3" already: no second number before it. */
+  ol {
+    list-style: none;
+    padding: 0;
+  }
+
   .empty {
     min-height: 100vh;
     display: flex;

@@ -574,7 +574,7 @@ fn export_pdf(open: &decker_session::OpenDocument, path: &str) -> Reply {
     };
     match std::fs::write(path, pdf) {
         Ok(()) => Reply::Done,
-        Err(error) => Reply::Failed(format!("{path}: {error}")),
+        Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
     }
 }
 

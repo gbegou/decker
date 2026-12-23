@@ -14,7 +14,7 @@ export const macros = {
   "openMacroFolder.help": explain("Open your macros folder in the file manager, to edit the macros in your own editor."),
   "stopMacro": command("Stop macro"),
   "stopMacro.help": explain("Stop the running macro and undo its changes."),
-  "macroInterpreter": command("Python for macros…"),
+  "macroInterpreter": command("Python interpreter…"),
   "macroInterpreter.help": explain("Choose the Python that runs the macros."),
   "macros.none": empty("No macros yet. Choose New macro…, or put a Python file in the macros folder."),
   "macros.run": command("Run"),

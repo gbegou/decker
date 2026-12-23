@@ -32,7 +32,7 @@ impl Named {
             Home::Folder(folder) => Ok(Named { folder, file: None, _copy: None }),
             Home::File { path, .. } => {
                 let copy = Working::view(&Area::standard(), &path).map_err(|error| error.to_string())?;
-                let full = path.canonicalize().map_err(|error| format!("{}: {error}", path.display()))?;
+                let full = path.canonicalize().map_err(|error| decker_disk::not_opened(path, &error))?;
                 Ok(Named { folder: copy.folder().to_path_buf(), file: Some(full), _copy: Some(copy) })
             }
         }
@@ -59,7 +59,7 @@ impl Named {
     pub fn like_folder(&self) -> Result<PathBuf, String> {
         match &self.file {
             Some(file) => Ok(file.with_extension("")),
-            None => self.folder.canonicalize().map_err(|error| format!("{}: {error}", self.folder.display())),
+            None => self.folder.canonicalize().map_err(|error| decker_disk::not_opened(&self.folder, &error)),
         }
     }
 

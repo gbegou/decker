@@ -41,11 +41,11 @@ pub struct PaperText {
 /// Opens a PDF file.
 fn open(path: &Path) -> Result<Paper, String> {
     let said = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
-    let size = std::fs::metadata(path).map_err(|error| said(&error))?.len();
+    let size = std::fs::metadata(path).map_err(|error| decker_disk::refused(path, &error))?.len();
     if size > LARGEST {
         return Err(said(&"the file is too large"));
     }
-    Paper::read(std::fs::read(path).map_err(|error| said(&error))?).map_err(|error| said(&error))
+    Paper::read(std::fs::read(path).map_err(|error| decker_disk::refused(path, &error))?).map_err(|error| said(&error))
 }
 
 /// The text of some pages of a PDF file, `first` from 1.

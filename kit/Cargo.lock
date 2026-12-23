@@ -1037,6 +1037,7 @@ dependencies = [
  "clap",
  "decker-container",
  "decker-convert",
+ "decker-disk",
  "decker-doc",
  "decker-history",
  "decker-host",
@@ -1059,6 +1060,7 @@ name = "decker-container"
 version = "0.1.0"
 dependencies = [
  "crc32fast",
+ "decker-disk",
  "log",
  "proptest",
  "serde",
@@ -1074,6 +1076,7 @@ version = "0.1.0"
 dependencies = [
  "codex",
  "decker-corpus",
+ "decker-disk",
  "decker-doc",
  "decker-layout",
  "decker-science",
@@ -1101,6 +1104,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "decker-disk"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "tempfile",
+]
+
+[[package]]
 name = "decker-doc"
 version = "0.1.0"
 dependencies = [
@@ -1119,6 +1130,7 @@ dependencies = [
 name = "decker-history"
 version = "0.1.0"
 dependencies = [
+ "decker-disk",
  "decker-doc",
  "git2",
  "log",
@@ -1136,6 +1148,7 @@ dependencies = [
  "base64 0.22.1",
  "decker-container",
  "decker-convert",
+ "decker-disk",
  "decker-doc",
  "decker-history",
  "decker-layout",
@@ -1186,6 +1199,7 @@ name = "decker-mcp"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "decker-disk",
  "decker-doc",
  "decker-history",
  "decker-host",
@@ -1219,6 +1233,7 @@ dependencies = [
 name = "decker-science"
 version = "0.1.0"
 dependencies = [
+ "decker-disk",
  "proptest",
  "schemars 1.2.3",
  "serde",
@@ -1235,6 +1250,7 @@ version = "0.1.0"
 dependencies = [
  "decker-container",
  "decker-corpus",
+ "decker-disk",
  "decker-doc",
  "decker-history",
  "decker-layout",
@@ -1268,6 +1284,7 @@ name = "decker-slides"
 version = "0.1.0"
 dependencies = [
  "decker-doc",
+ "decker-science",
  "decker-text",
  "proptest",
  "schemars 1.2.3",
@@ -1282,6 +1299,7 @@ dependencies = [
 name = "decker-spell"
 version = "0.1.0"
 dependencies = [
+ "decker-disk",
  "spellbook",
  "thiserror 2.0.21",
 ]

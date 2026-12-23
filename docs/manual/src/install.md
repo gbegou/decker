@@ -46,7 +46,7 @@ decker doctor
 ```
 
 Each line starts with `[ok]` or `[missing]` and says what the thing is for: the programs, the
-dictionaries, the fonts, Python for macros. Python (3.10 or newer) is needed only for
+dictionaries, the fonts, Python. Python (3.10 or newer) is needed only for
 [macros](macros.md).
 
 ## Building it yourself

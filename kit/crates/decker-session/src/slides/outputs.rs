@@ -97,7 +97,7 @@ impl OpenPresentation {
         to: &Path,
     ) -> Result<Vec<String>, String> {
         let done = self.output(engine, of)?;
-        std::fs::create_dir_all(to).map_err(|error| format!("{}: {error}", to.display()))?;
+        std::fs::create_dir_all(to).map_err(|error| decker_disk::not_saved(to, &error))?;
         let mut names = Vec::new();
         let mut rank = 0;
         for index in 0..done.compiled.page_count() {
@@ -113,7 +113,7 @@ impl OpenPresentation {
                 PictureFormat::Png => done.compiled.png(index, PIXELS),
             };
             let picture = picture.ok_or_else(|| format!("Could not draw {name}."))?;
-            std::fs::write(to.join(&name), picture).map_err(|error| format!("{name}: {error}"))?;
+            std::fs::write(to.join(&name), picture).map_err(|error| decker_disk::not_saved(&name, &error))?;
             names.push(name);
         }
         Ok(names)

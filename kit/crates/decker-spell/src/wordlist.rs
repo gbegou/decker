@@ -17,8 +17,7 @@ pub fn read_words(path: &Path) -> Result<Vec<String>, SpellError> {
     if !path.exists() {
         return Ok(Vec::new());
     }
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| SpellError::Read { path: path.to_path_buf(), reason: error.to_string() })?;
+    let text = std::fs::read_to_string(path).map_err(|source| SpellError::Read { path: path.to_path_buf(), source })?;
     Ok(text
         .lines()
         .map(str::trim)
@@ -44,7 +43,7 @@ pub fn append_word(path: &Path, word: &str) -> Result<(), SpellError> {
     }
     words.push(word.to_string());
     words.sort();
-    let write_error = |error: std::io::Error| SpellError::Write { path: path.to_path_buf(), reason: error.to_string() };
+    let write_error = |source: std::io::Error| SpellError::Write { path: path.to_path_buf(), source };
     if let Some(folder) = path.parent().filter(|folder| !folder.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder).map_err(write_error)?;
     }

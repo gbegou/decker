@@ -48,7 +48,7 @@ impl Host {
 /// Reads the Word file for a merge with the open document, and brings the pictures its
 /// author added into the folder. Runs on the session's thread.
 fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
-    let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|error| decker_disk::not_opened(path, &error))?;
     let folder = open.folder().path();
     let back = decker_convert::from_docx::back(&bytes, open.companions().notations.as_ref(), folder)
         .map_err(|error| error.to_string())?;
@@ -69,7 +69,7 @@ fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
             .and_then(|()| std::fs::write(&target, &file.content));
-        written.map_err(|error| format!("{}: {error}", target.display()))?;
+        written.map_err(|error| decker_disk::not_saved(&target, &error))?;
     }
     Ok(Found { base, theirs: back.theirs, from: back.from, conflicts: merged.conflicts, remarks: back.diagnostics })
 }

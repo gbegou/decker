@@ -146,7 +146,9 @@ pub fn start(shown: &Shown) -> Result<(), String> {
     }
     // It lives on its own, in no terminal.
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let mut child = command.spawn().map_err(|error| format!("Could not start decker Library: {error}."))?;
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("Could not start decker Library: {}.", decker_disk::why(found, &error)))?;
     // Waited for when it ends, so that it leaves nothing behind.
     thread::spawn(move || log::debug!("the decker Library started here ended: {:?}", child.wait()));
     Ok(())

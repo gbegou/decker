@@ -124,7 +124,7 @@ impl Settings {
         };
         let text = toml::to_string(&table).map_err(|error| SettingsError::Io {
             path: file.to_string_lossy().into_owned(),
-            reason: error.to_string(),
+            source: std::io::Error::other(error),
         })?;
         write_atomic(&file, &text)
     }

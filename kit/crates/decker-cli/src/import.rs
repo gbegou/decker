@@ -130,7 +130,7 @@ impl From<decker_container::ContainerError> for Said {
 fn default_file(source: &Path, format: SourceFormat) -> Result<PathBuf, String> {
     // `canonicalize` gives the full path, so that the folder of `main.tex` has a name
     // even when the command is run inside it.
-    let full = source.canonicalize().map_err(|error| format!("{}: {error}", source.display()))?;
+    let full = source.canonicalize().map_err(|error| decker_disk::not_opened(source, &error))?;
     let ending = if format.is_presentation() {
         decker_container::PRESENTATION_EXTENSION
     } else {

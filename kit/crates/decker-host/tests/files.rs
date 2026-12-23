@@ -281,3 +281,25 @@ fn a_file_closed_after_a_save_that_failed_is_offered_again() {
     let opened = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
     assert_eq!(opened["value"]["recovery"], true, "{opened}");
 }
+
+#[test]
+fn a_file_the_system_refuses_is_explained_without_the_words_of_the_system() {
+    let place = Place::new();
+    let (host, _received) = place.host();
+    let missing = place.path("nothing.dkw");
+    let mut said = vec![call(&host, json!({"type": "Open", "value": {"path": missing, "author": ""}}))];
+    let file = place.path("notes.dkw");
+    create(&host, &file);
+    let session = open(&host, &file);
+    // A file stands where the folder of the copies should be.
+    std::fs::write(place.path("not a folder"), "").expect("written");
+    let inside = |name: &str| place.path("not a folder").join(name);
+    said.push(call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": inside("copy.dkw")}})));
+    said.push(call(&host, json!({"type": "ExportPdf", "value": {"session": session, "path": inside("paper.pdf")}})));
+    close(&host, session);
+    for (reply, name) in said.iter().zip(["“nothing.dkw”", "“not a folder”", "“paper.pdf”"]) {
+        let why = reply["value"].as_str().unwrap_or_default();
+        assert_eq!(reply["type"], "Failed", "{reply}");
+        assert!(why.contains(name) && why.ends_with('.') && !why.contains("os error"), "{why}");
+    }
+}

@@ -1,7 +1,7 @@
 # Audit of the wording, December 2026: every text, before and after
 
 Made by a script from the words table before and after [the audit](2026-12-wording.md); only the texts that changed
-are listed. Of the 1677 texts of the table, 927 were rewritten, 45 are new and 705 stayed as they were; 8 were removed.
+are listed. Of the 1679 texts of the table, 930 were rewritten, 47 are new and 702 stayed as they were; 8 were removed.
 Outside the table, 554 messages and texts were rewritten.
 
 ## All programs: editing
@@ -115,7 +115,7 @@ Outside the table, 554 messages and texts were rewritten.
 
 | Name | Before | After |
 |---|---|---|
-| `format.link` | Link to | Address |
+| `format.link` | Link to | Link address |
 | `format.linkHint` | example.org, a mail address, doi:… | example.org, name@example.org, doi:… |
 | `format.color` | Colour of the text | Text color |
 | `format.namedHint` | Its name, as the layout defines it | Keyword |
@@ -155,7 +155,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `palette.help` | Find a command by typing a few letters of its name. | Find a command by its name. |
 | `palette.hint` | What do you want to do? | Search commands |
 | `palette.none` | No command has such a name. | No matching command |
-| `help.contextMenu` | The menu key, or Shift+F10, opens the menu of the place of the caret: suggestions for a misspelt word, and the usual commands. | The menu key, or Shift+F10, opens the menu for the place of the cursor, with suggestions for a misspelled word. |
+| `help.contextMenu` | The menu key, or Shift+F10, opens the menu of the place of the caret: suggestions for a misspelt word, and the usual commands. | Press the menu key or Shift+F10 to open the context menu at the cursor. On a misspelled word, it lists suggestions. |
 | `start.open` | Open a document… | Open… |
 | `start.openFolder` | Open a folder… | Open folder… |
 | `import.done` | Imported. | Imported |
@@ -170,7 +170,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `outline.empty` | The document has no sections yet. | No sections yet. Add one with Format ▸ Heading 1. |
 | `remarks.title` | Remarks | Problems |
 | `remarks.empty` | Nothing to report. | No problems found. |
-| `inspector.empty` | Select a formula, a citation, an equation or a figure to see what can be changed. A double click selects one in a line of text. | Select a formula, a citation, an equation or a figure to see its properties. Double-click to select one inside a line. |
+| `inspector.empty` | Select a formula, a citation, an equation or a figure to see what can be changed. A double click selects one in a line of text. | Select a formula, citation, equation or figure to see its properties. Inside a line, double-click the item. |
 | `inspector.reference` | Reference | Cross-reference |
 | `code.language` | Language, for the colours | Language |
 | `code.source` | The code | Code |
@@ -239,6 +239,9 @@ Outside the table, 554 messages and texts were rewritten.
 | `layout.justify` | Justified | Justify |
 | `layout.hyphenate` | Words cut at the end of lines | Hyphenate |
 | `layout.lineNumbers` | Lines numbered, for reviewers | Line numbers |
+| `layout.headings` | Numbering | Headings |
+| `layout.numbering` | (new) | Numbering |
+| `layout.captions` | (new) | Captions and tables |
 | `layout.numbered` | Sections numbered | Section numbers |
 | `layout.chapters` | Chapters, for a thesis or a book | Chapter headings |
 | `layout.equationsBySection` | Equations numbered within sections | Equations by section |
@@ -718,10 +721,10 @@ Outside the table, 554 messages and texts were rewritten.
 | `talk.editNote` | Edit the note | Edit note |
 | `talk.editNote.help` | Write the note of this page; it is kept in the file of notes beside the PDF. | Edit the note of this page. It is saved in a notes file next to the PDF. |
 | `talk.help.title` | The keys of a speaker | Keyboard shortcuts |
-| `talk.help.note` | They work in both windows, so a clicker does too. Escape closes this page. | These keys, and a clicker, control the talk from both windows. Press Escape to close this page. |
+| `talk.help.note` | They work in both windows, so a clicker does too. Escape closes this page. | These keys, and a clicker, control the talk from both windows. Press Escape to close this list. |
 | `talk.help.ends` | First slide, last slide | First or last slide |
 | `talk.help.jump` | Go to the slide of that number | Go to slide number |
-| `talk.help.escape` | Put the tool down; with none in hand, end the talk | Drop tool, end talk |
+| `talk.help.escape` | Put the tool down; with none in hand, end the talk | Deselect tool, end talk |
 | `talk.help.ink` | Ink is kept per slide for the time of the talk, seen live by the audience, and never written into the presentation or the PDF. | The audience sees your drawings live. They stay on their slide until the talk ends, and are never saved in the presentation or the PDF. |
 | `talk.help.oneScreen` | With one screen, the window shows what the audience sees; V shows your view. | With one screen, the window shows the audience view. Press V for the presenter view. |
 | `talkWhite` | White | White screen |
@@ -763,6 +766,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `newMacro.help` | Make a macro file from a commented starter or an example, and show it in the list. | Create a macro from a commented starter or an example. |
 | `openMacroFolder.help` | Show your macros folder in the file manager, to edit the macros with your own editor. | Open your macros folder in the file manager, to edit the macros in your own editor. |
 | `stopMacro.help` | Stop the running macro; the document goes back to how it was before the macro started. | Stop the running macro and undo its changes. |
+| `macroInterpreter` | Python for macros… | Python interpreter… |
 | `macroInterpreter.help` | Show which Python runs the macros, and choose another one. | Choose the Python that runs the macros. |
 | `macros.none` | No macros yet. Make one with New macro…, or put a Python file in the macros folder. | No macros yet. Choose New macro…, or put a Python file in the macros folder. |
 | `macros.person` | yours | Yours |
@@ -794,7 +798,7 @@ Outside the table, 554 messages and texts were rewritten.
 |---|---|---|
 | `toggleNotations.help` | Open the notation manager in its own window (or bring it forward): add, edit, rename, insert and import notations and acronyms. Its Dock button puts it beside the pages, where this command shows and hides it. | Open the notation manager, to add, edit, import and insert notations and acronyms. It opens in its own window, or beside the pages when docked. |
 | `newNotation.help` | Add a notation or an acronym to the notations of the document. | Add a notation or an acronym to the document. |
-| `notations.count` | {count} {count\|entry\|entries} | {count} {count\|notation\|notations} |
+| `notations.count` | {count} {count\|entry\|entries} | {count} {count\|notation or acronym\|notations and acronyms} |
 | `notations.hint` | (new) | Select a notation to edit, or add a new one. |
 | `notations.search` | Search the notations | Search… |
 | `notations.groupKey` | Key of the group | Group key |
@@ -831,14 +835,14 @@ Outside the table, 554 messages and texts were rewritten.
 | `notations.languagesNote` | The first language is the default: texts without a translation use it. A language cannot go while a symbol or short form exists only in it. | Texts without a translation use the default language. To remove a language, first translate the symbols and short forms that exist only in it. |
 | `notations.fromLibrary` | library | Library |
 | `notations.libraryNone` | No notations library chosen. Your library is your own notations.toml with all your notations: you can take them into any document. | No notation library yet. Choose your notations.toml, which holds the notations you reuse in all your documents. |
-| `notations.libraryCount` | {count} {count\|entry\|entries} in the library | {count} {count\|notation\|notations} in the library |
+| `notations.libraryCount` | {count} {count\|entry\|entries} in the library | {count} {count\|notation or acronym\|notations and acronyms} in the library |
 | `notations.clash` | {names}: the document has this name with other content. | The document has different content for {names}. Which one do you want to keep? |
 | `notations.added` | Added to the document: {names}. | Added to the document: {names} |
 | `notations.updated` | Updated from the library: {names}. | Updated from the library: {names} |
-| `notations.removed` | Removed {count} {count\|entry\|entries}. | {count} {count\|notation\|notations} removed |
+| `notations.removed` | Removed {count} {count\|entry\|entries}. | {count} {count\|notation or acronym\|notations and acronyms} removed |
 | `notations.addMissing` | Add missing notations from library ({count}) | Add missing from library ({count}) |
 | `notations.keepUsed` | Keep only used notations ({count} unused) | Remove unused notations ({count}) |
-| `notations.keepUsedSure` | Remove the {count} {count\|entry\|entries} that nothing uses and no used entry needs? One undo brings {count\|it\|them} back. | Remove the {count} {count\|notation\|notations} not used in the document? You can undo this. |
+| `notations.keepUsedSure` | Remove the {count} {count\|entry\|entries} that nothing uses and no used entry needs? One undo brings {count\|it\|them} back. | Remove the {count} {count\|notation or acronym\|notations and acronyms} not used in the document? You can undo this. |
 | `notations.keepUsedYes` | Remove them | Remove |
 | `notations.status.Same` | Same as an entry | Already present |
 | `notations.status.Conflict` | Conflicts with an entry | Conflict |
@@ -889,7 +893,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `library.none` | No library chosen. Your library is your own .bib file with all your works: you can cite from it into any document. | No library yet. Choose the .bib file that holds all your entries, to cite from it in any document. |
 | `library.clear` | Clear | Remove library |
 | `library.outside` | Changes to the library are saved to its file at once. They are not part of this document's undo history. | Changes to the library are saved at once. Undo does not revert them. |
-| `library.error` | The library cannot be read: {error} | Could not read the library: {error} |
+| `library.error` | The library cannot be read: {error} | Could not read the library. {error} |
 | `library.count` | {count} {count\|work\|works} in the library | {count} {count\|entry\|entries} in the library |
 | `library.inDocument` | In the document | In document |
 | `library.differs` | Differs from the document's | Differs from document |
@@ -930,6 +934,7 @@ Outside the table, 554 messages and texts were rewritten.
 | Name | Before | After |
 |---|---|---|
 | `manager.lead` | Your bibliography and your notations, for all your documents. | Your bibliography and notations, for all your documents. |
+| `manager.failed` | Could not open {path}: {why} | Could not open the library. {why} |
 | `manager.first.Bibliography` | Keep all your entries in one .bib file, and cite from it in every document. | Keep all your entries in one .bib file and cite from it in every document. |
 | `manager.first.Notations` | Keep all your symbols and acronyms in one file, and use them in every document. | Keep all your symbols and acronyms in one file and use them in every document. |
 | `manager.firstHint` | A file you use already with other tools stays as it is: decker changes only what you change. | You can choose a file that other tools also use. decker changes only what you edit. |
@@ -938,7 +943,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `manager.made` | This file is now your library. | Now your library |
 | `manager.undoStep` | Undo: {step} | Undo {step} |
 | `manager.redoStep` | Redo: {step} | Redo {step} |
-| `manager.unreadable` | The file cannot be read: {why} Correct it in a text editor: it is read again when it changes. | Could not read the file: {why} Correct it in a text editor. decker reads it again when it changes. |
+| `manager.unreadable` | The file cannot be read: {why} Correct it in a text editor: it is read again when it changes. | Could not read the library. {why} decker reads the file again when it changes. |
 | `manager.oldEncoding` | This file is in an old encoding (Windows-1252), which is kept. | Old encoding (Windows-1252), kept when saving |
 | `manager.unread` | {count} {count\|entry\|entries} could not be read and {count\|stays\|stay} as written: {names}. | Could not read {count} {count\|entry\|entries}: {names}. They are kept unchanged in the file. Correct them in a text editor. |
 | `manager.incomplete` | To complete | Incomplete |
@@ -968,7 +973,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `manager.identifier` | DOI or arXiv id | DOI or arXiv ID |
 | `manager.askAllowMore` | decker sends the DOI or the arXiv id to doi.org, which passes it to the registry of the publisher (Crossref, DataCite), and shows the record it gets back. Nothing else is sent, and only when you ask. You can turn this off in Options. | decker sends the DOI or the arXiv ID to doi.org, which passes it to the registry of the publisher (Crossref, DataCite), and shows the record it receives. Nothing else is sent, and only when you ask. You can turn this off in Options. |
 | `manager.pastedDoi` | This is an identifier, not an entry. | This is an identifier, not an entry |
-| `manager.export.personal` | Include summaries and PDF paths | Summaries, PDF paths |
+| `manager.export.personal` | Include summaries and PDF paths | Summaries and PDF paths |
 | `manager.export.personalHint` | Leave this off for a co-author or a journal. | Turn this off for a co-author or a journal. |
 | `manager.profileHint` | Your field, your questions, what you look for in a paper. An assistant you connect reads this before it summarizes a paper for you. | Describe your field, your questions, and what you look for in a paper. A connected assistant reads this before it summarizes a paper for you. |
 | `manager.focusHint` | What matters in papers with a given keyword. | Say what matters in papers with a given keyword. |

@@ -16,7 +16,7 @@ pub(crate) fn put_whole(path: &Path, content: &[u8], sure: bool) -> std::io::Res
     let path = followed.as_path();
     let rights = std::fs::metadata(path).ok().map(|there| there.permissions());
     if rights.as_ref().is_some_and(std::fs::Permissions::readonly) {
-        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the file is read-only"));
+        return Err(decker_disk::read_only());
     }
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let beside = path.with_file_name(format!(".{}.saving", name.trim_start_matches('.')));

@@ -81,7 +81,8 @@ impl Companions {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
                 let place = Place::File { name: DEFINITIONS_FILE.to_string(), line: None };
-                let said = Diagnostic::error("definitions.unreadable", place, error.to_string());
+                let said =
+                    Diagnostic::error("definitions.unreadable", place, decker_disk::refused(DEFINITIONS_FILE, &error));
                 self.notations_said.push(said.with_hint("The document is shown without its definitions."));
             }
         }
@@ -112,7 +113,7 @@ impl Companions {
             let read = match folder.read_beside(name) {
                 Ok(Some(text)) => Ok(text),
                 Ok(None) => Err("it is not in the document folder".to_string()),
-                Err(crate::folder::FolderError::Io { source, .. }) => Err(source.to_string()),
+                Err(crate::folder::FolderError::Io { source, .. }) => Err(decker_disk::why(name, &source)),
                 Err(error) => Err(error.to_string()),
             };
             let text = match read {

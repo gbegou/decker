@@ -61,7 +61,7 @@ pub fn is_presentation(path: &Path) -> bool {
 pub enum FolderError {
     /// A file could not be read or written: it is not there, the disk is full, the
     /// system refuses.
-    #[error("{path}: {source}")]
+    #[error("{}", decker_disk::refused(.path, .source))]
     Io {
         /// The file.
         path: String,

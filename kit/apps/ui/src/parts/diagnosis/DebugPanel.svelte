@@ -19,7 +19,7 @@
     return {
       keyboard: `${document.hasFocus() ? "" : "NOT in this window; "}${elementText(document.activeElement)}`,
       keys: [...seen.last].reverse(),
-      counts: `${seen.keys} keys, ${seen.unhandled} nobody handled`,
+      counts: `${seen.keys} keys, ${seen.unhandled} not handled`,
       calls: calls.last.map((made) => ({ ...made })).reverse(),
       edits: `${calls.edits}`,
       open: diagnosis.documentLines(),

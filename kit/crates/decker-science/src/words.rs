@@ -1,4 +1,5 @@
-//! The few words references print in the language of the document: "page 3", "Notes".
+//! The few words decker writes in the language of the document: "page 3", "Notes", the title of
+//! a new bibliography slide.
 
 /// The part of a language code that names the language: `pt` of `pt-BR` or `pt_BR`.
 fn language_of(code: &str) -> &str {
@@ -62,6 +63,59 @@ pub fn notes_word(language: &str) -> &'static str {
     }
 }
 
+/// The title of the list of what is cited, in a language: what papers title that section, and
+/// what a new bibliography slide is titled. English for a language not listed here.
+///
+/// ```
+/// use decker_science::words::references_word;
+///
+/// assert_eq!(references_word("fr-CH"), "Références");
+/// assert_eq!(references_word("en"), "References");
+/// ```
+pub fn references_word(language: &str) -> &'static str {
+    match language_of(language) {
+        "fr" => "Références",
+        "de" => "Literatur",
+        "es" => "Referencias",
+        "pt" => "Referências",
+        "it" => "Riferimenti bibliografici",
+        "nl" => "Referenties",
+        "sv" => "Referenser",
+        "da" => "Referencer",
+        "nb" | "no" => "Referanser",
+        "nn" => "Referansar",
+        "pl" => "Literatura",
+        "ru" => "Список литературы",
+        _ => "References",
+    }
+}
+
+/// The title of a slide that lists the sections of a talk, in a language. English for a
+/// language not listed here.
+///
+/// ```
+/// use decker_science::words::outline_word;
+///
+/// assert_eq!(outline_word("fr"), "Plan");
+/// assert_eq!(outline_word("en-GB"), "Outline");
+/// ```
+pub fn outline_word(language: &str) -> &'static str {
+    match language_of(language) {
+        "fr" => "Plan",
+        "de" => "Gliederung",
+        "es" => "Índice",
+        "pt" => "Sumário",
+        "it" => "Indice",
+        "nl" => "Overzicht",
+        "sv" => "Översikt",
+        "da" => "Oversigt",
+        "nb" | "nn" | "no" => "Oversikt",
+        "pl" => "Plan",
+        "ru" => "План",
+        _ => "Outline",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,5 +125,6 @@ mod tests {
         assert_eq!(page_word("de-CH"), page_word("de"));
         assert_eq!(notes_word("pt_BR"), "Notas");
         assert_eq!((page_word(""), notes_word("")), ("page", "Notes"));
+        assert_eq!((references_word("de_AT"), outline_word("es-MX")), ("Literatur", "Índice"));
     }
 }

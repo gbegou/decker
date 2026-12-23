@@ -201,8 +201,8 @@ pub(crate) fn make_new(folder: &Path, title: &str, presentation: bool, from: Opt
         return Err(format!("{} already exists. Choose another name.", path.display()));
     }
     let text = starter(title.trim(), presentation, from)?;
-    std::fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
-    std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))?;
+    std::fs::create_dir_all(folder).map_err(|error| decker_disk::not_saved(folder, &error))?;
+    std::fs::write(&path, text).map_err(|error| decker_disk::not_saved(&path, &error))?;
     Ok(path)
 }
 

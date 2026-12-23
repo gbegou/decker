@@ -269,7 +269,7 @@ export const writeScenes = {
       await page.getByText("Exported to").waitFor({ timeout: 40000 });
     });
     await step("refused", async () => {
-      answer(page, "/nowhere/at/all/paper.tex");
+      answer(page, "/proc/nowhere/paper.tex");
       await choose(page, "File", "exportLatex");
       await page.waitForTimeout(800);
     });

@@ -34,8 +34,7 @@ impl Dictionary {
     pub fn from_files(words: &Path) -> Result<Dictionary, SpellError> {
         let affix = words.with_extension("aff");
         let read = |path: &Path| {
-            std::fs::read_to_string(path)
-                .map_err(|error| SpellError::Read { path: path.to_path_buf(), reason: error.to_string() })
+            std::fs::read_to_string(path).map_err(|source| SpellError::Read { path: path.to_path_buf(), source })
         };
         Dictionary::from_text(&read(&affix)?, &read(words)?, &words.to_string_lossy())
     }

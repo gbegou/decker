@@ -26,7 +26,7 @@ pub enum HistoryError {
     #[error("{0}")]
     Git(#[from] git2::Error),
     /// A file could not be read or written.
-    #[error("{path}: {source}")]
+    #[error("{}", decker_disk::refused(.path, .source))]
     Io {
         /// The file.
         path: String,

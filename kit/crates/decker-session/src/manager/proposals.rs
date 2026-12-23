@@ -139,7 +139,7 @@ impl Proposals {
         )?;
         if list.is_empty() {
             return match std::fs::remove_file(file) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(decker_disk::not_saved(file, &error)),
                 _ => Ok(()),
             };
         }

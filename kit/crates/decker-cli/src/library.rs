@@ -20,7 +20,7 @@ pub struct Arguments {
 /// A sentence when there is no such file or decker Library is not installed.
 pub fn run(kind: MasterKind, arguments: &Arguments) -> Result<(), String> {
     let path = match &arguments.file {
-        Some(file) => Some(file.canonicalize().map_err(|error| format!("{}: {error}", file.display()))?),
+        Some(file) => Some(file.canonicalize().map_err(|error| decker_disk::not_opened(file, &error))?),
         None => None,
     };
     neighbors::start(&Shown { kind, path, from: None })

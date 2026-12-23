@@ -228,7 +228,7 @@ fn write_and_replace<W: Write + Seek>(
     if rights.as_ref().is_some_and(std::fs::Permissions::readonly) {
         // Putting another file in its place would go round what the person (or whoever
         // manages their files) decided. Windows refuses it by itself.
-        let why = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the file is read-only");
+        let why = decker_disk::read_only();
         return Err(ContainerError::io(target, why));
     }
     if let Some(deep) = entries.iter().find(|entry| entry.name.split('/').count() > DEEPEST) {

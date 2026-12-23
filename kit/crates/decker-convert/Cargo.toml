@@ -9,6 +9,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# What a person is told when the system refuses a file.
+decker-disk.workspace = true
 decker-text.workspace = true
 decker-science.workspace = true
 decker-doc.workspace = true

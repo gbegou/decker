@@ -5,7 +5,7 @@
 pub enum ContainerError {
     /// The system refused: the file or the folder is not there, the disk is full, the
     /// person has no right to it.
-    #[error("{path}: {source}")]
+    #[error("{}", decker_disk::refused(.path, .source))]
     Io {
         /// The file or folder.
         path: String,
@@ -74,6 +74,16 @@ pub enum ContainerError {
 }
 
 impl ContainerError {
+    /// The message when the file could not be saved: the message of the error does not know
+    /// what was being done.
+    #[must_use]
+    pub fn on_saving(&self) -> String {
+        match self {
+            ContainerError::Io { path, source } => decker_disk::not_saved(path, source),
+            other => other.to_string(),
+        }
+    }
+
     /// An error of the system about a path: what a caller that makes a file's content makes
     /// of its own failures.
     pub fn io(path: &std::path::Path, source: std::io::Error) -> ContainerError {
