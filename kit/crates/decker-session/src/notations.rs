@@ -7,7 +7,7 @@
 //! the file first. A text the same in every language is a list of one: what a window
 //! sends back is what the file says, so nothing is lost by editing.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{Document, NotationUse, UseKind};
 use decker_science::notations::{Acronym, Entry, Notation, NotationSet, Rendered, Translated};
@@ -129,6 +129,8 @@ pub struct Notations {
     pub library_tags: Vec<String>,
     /// The acronyms the text uses that the file does not define.
     pub undefined: Vec<String>,
+    /// The names that share one symbol and mean different things, group by group.
+    pub conflicts: Vec<Vec<String>>,
     /// Whether the folder has a notation file that can be read.
     pub readable: bool,
 }
@@ -188,6 +190,18 @@ pub enum NotationChange {
     RemoveGroup {
         /// Its key.
         key: String,
+    },
+    /// Copies entries of a notation file given as text: what the library program sends for
+    /// "Insert" and "Add to document". As [`NotationChange::FromLibrary`] otherwise.
+    Take {
+        /// The text of the file they come from.
+        text: String,
+        /// The names of the entries.
+        names: Vec<String>,
+        /// Whether they take the place of entries of the same name.
+        replace: bool,
+        /// Whether to put the first at the caret, in the same step of undo.
+        insert: bool,
     },
     /// Copies entries of the person's master notations file into the document's file, as
     /// written, with the entries and styles they refer to and their groups. What the
@@ -405,6 +419,7 @@ pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option
         .map(|used| used.name.as_str())
         .collect();
     found.undefined = missing.into_iter().map(str::to_string).collect();
+    found.conflicts = conflicts(mine);
     if let Some(library) = theirs {
         found.missing = missing_from(mine, library, &uses);
         found.library_groups = library
@@ -415,6 +430,22 @@ pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option
         found.library_tags = library.tags();
     }
     found
+}
+
+/// The notations of a set that are written with the same symbol, in its default language: a
+/// reader cannot tell them apart. Notations that take arguments are left out, since what is
+/// written depends on these.
+fn conflicts(set: &NotationSet) -> Vec<Vec<String>> {
+    let language = set.default_language();
+    let mut by_symbol: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for notation in set.notations.iter().filter(|notation| notation.arguments == 0) {
+        let Some(symbol) = notation.symbol.resolve(language, language) else { continue };
+        let written: String = symbol.typst.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !written.is_empty() {
+            by_symbol.entry(written).or_default().push(notation.name.clone());
+        }
+    }
+    by_symbol.into_values().filter(|names| names.len() > 1).collect()
 }
 
 /// The names the document uses that its set lacks and `library` has, each once, in the order

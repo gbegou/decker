@@ -20,7 +20,7 @@ The map of the Kit: what each part is for, and which page tells more. The reason
 ## The four layers
 
 ```text
- apps/          the windows: decker Write, Stage, Talk        TypeScript, Svelte
+ apps/          the windows: decker Write, Stage, Talk, Library   TypeScript, Svelte
    |  ^           (what the person did; what to draw)
    v  |
  decker-host    the messages between a window and the documents
@@ -50,6 +50,7 @@ refuses a circle.
 | `decker-layout` | How a document looks; the journals | nothing |
 | `decker-spell` | Dictionaries, which words are wrong, suggestions | nothing |
 | `decker-container` | A folder packed as one `.dkw` or `.dks` file; its lock; saving safely | nothing |
+| `decker-papers` | The text of a PDF, DOIs, the record of a DOI | nothing |
 | `decker-doc` | A document: its blocks, the edits, comparing two, the file `document.md` | text, science, layout |
 | `decker-slides` | A presentation: slides, elements, builds, themes, the file `presentation.toml` | doc, text |
 | `decker-typeset` | Pages from a document or slides, with Typst | text, science, layout, doc, slides |
@@ -59,7 +60,7 @@ refuses a circle.
 | `decker-session` | An open file: selection, undo, checks, spelling, saving | all but container, convert, tex |
 | `decker-host` | The messages between a window and the sessions; the log; macros | session, container, convert |
 | `decker-mcp` | The tools of `decker mcp`, for assistants | host |
-| `decker-shell` | What the three programs share around their windows (Tauri) | host |
+| `decker-shell` | What the four programs share around their windows (Tauri) | host |
 | `decker-cli` | The `decker` command | the libraries it needs |
 | `decker-corpus` | Reads test cases kept as files; for tests only | nothing |
 
@@ -71,7 +72,7 @@ says what the crate is for and in which order to read it.
 
 ## The front end
 
-`kit/apps/` holds the windows: `ui/` is what the three apps share, `write/`, `stage/` and `talk/` are the apps. They
+`kit/apps/` holds the windows: `ui/` is what the apps share, `write/`, `stage/`, `talk/` and `library/` are the apps. They
 decide nothing about a document: they send what the person did and draw the answer. See
 [the apps and their windows](architecture/apps.md).
 
@@ -83,6 +84,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | [The apps and their windows](architecture/apps.md) | the folders of the front end, several windows on one document, the managers of works and notations |
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, visibility, layouts |
 | [decker Talk](architecture/talk.md) | the speaker's window and the audience's, the pen, PDF |
+| [The managers and decker Library](architecture/managers.md) | a library by itself, one window for a file, DOI lookup and privacy, summaries, proposals of an assistant |
 | [Files](architecture/files.md) | one file or a folder, what is in it, drawings, Typst projects |
 | [Other formats](architecture/formats.md) | how the importers and exporters are made |
 | [Versions and working with others](architecture/sharing.md) | git behind versions and sharing |

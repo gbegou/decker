@@ -7,6 +7,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import { showLibrary } from "$ui/library/open.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
@@ -124,6 +125,16 @@
     presentation?.setAuthor(name);
   }
 
+  /** Shows the person's bibliography, in decker Library. */
+  async function openLibrary(): Promise<void> {
+    failure = null;
+    try {
+      await showLibrary(backend, "Bibliography");
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+    }
+  }
+
   // The app may have been started for a presentation. `onMount` runs once, when this
   // component is first shown.
   onMount(async () => {
@@ -172,6 +183,7 @@
       { name: say("stage.open"), icon: "file", run: choose },
       { name: say("stage.openFolder"), icon: "folder", run: chooseFolder },
       { name: say("stage.import"), icon: "import", run: importFile },
+      { name: say("openBibliography"), icon: "library", run: openLibrary },
     ]}
     {lately}
     onopen={open}

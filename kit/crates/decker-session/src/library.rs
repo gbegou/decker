@@ -39,6 +39,8 @@ pub struct LibraryWork {
     pub title: String,
     /// Its keywords.
     pub keywords: Vec<String>,
+    /// The person's summary, in Markdown; empty for none.
+    pub summary: String,
     /// Whether the document has this work, and whether its twin differs.
     #[serde(flatten)]
     #[ts(flatten)]
@@ -116,6 +118,12 @@ impl Library {
         self.master.parsed().and_then(|source| source.entry(key))
     }
 
+    /// Whether an entry of the library and one of a document are the same, once the
+    /// abbreviations of the library are written out.
+    pub fn is_same(&self, theirs: &BibEntry, mine: &BibEntry) -> bool {
+        same_entry(theirs, mine) || self.source().is_some_and(|source| same_entry(&source.written_out(theirs), mine))
+    }
+
     /// The library as last read, in pieces.
     pub fn source(&self) -> Option<&BibSource> {
         self.master.parsed()
@@ -153,7 +161,8 @@ impl Library {
         let works = source
             .entries()
             .map(|entry| {
-                let presence = Presence::of(mine.get(entry.key.as_str()).copied(), entry, same_entry);
+                let same = |mine: &BibEntry, theirs: &BibEntry| self.is_same(theirs, mine);
+                let presence = Presence::of(mine.get(entry.key.as_str()).copied(), entry, same);
                 LibraryWork {
                     key: entry.key.clone(),
                     kind: entry.kind.clone(),
@@ -161,6 +170,7 @@ impl Library {
                     year: entry.year(),
                     title: plain(entry.get("title").unwrap_or("")),
                     keywords: keywords_of(entry).items,
+                    summary: entry.summary().to_string(),
                     presence,
                 }
             })
@@ -202,7 +212,7 @@ fn apply(source: &mut BibSource, change: LibraryChange, texts: &[String]) -> Res
                     .entries()
                     .next()
                     .is_some_and(|entry| source.entry(&entry.key).is_some_and(|mine| same_entry(mine, entry)));
-                if !same && source.put_text(text).is_ok() {
+                if !same && source.take_text(text).is_ok() {
                     count += 1;
                 }
             }

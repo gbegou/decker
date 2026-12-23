@@ -267,6 +267,64 @@
         {
           "properties": {
             "type": {
+              "const": "RemoveMany",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "keys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "keys"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AddKeyword",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "keys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "keyword": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "keys",
+                "keyword"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Duplicate",
               "type": "string"
             },
@@ -436,6 +494,160 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Take",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "cite": {
+                  "type": "boolean"
+                },
+                "replace": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "replace",
+                "cite"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Merge",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "into": {
+                  "type": "string"
+                },
+                "work": {
+                  "$ref": "#/$defs/WorkEdit"
+                }
+              },
+              "required": [
+                "into",
+                "from",
+                "work"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MakeKeys",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "keys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "pattern": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "keys",
+                "pattern"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetSummary",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Attach",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
           ],
           "type": "object"
         }
@@ -826,6 +1038,30 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Fonts",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
           ],
           "type": "object"
         },
@@ -1999,6 +2235,22 @@
             },
             "value": {
               "$ref": "#/$defs/DiagnosisCall"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Manager",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ManagerCall"
             }
           },
           "required": [
@@ -6762,6 +7014,22 @@
         {
           "properties": {
             "type": {
+              "const": "Library",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/MasterKind"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Macro",
               "type": "string"
             },
@@ -6830,6 +7098,38 @@
             "type"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "ExportForm": {
+      "oneOf": [
+        {
+          "const": "Bibtex",
+          "type": "string"
+        },
+        {
+          "const": "BibtexWhole",
+          "type": "string"
+        },
+        {
+          "const": "Notations",
+          "type": "string"
+        },
+        {
+          "const": "LatexPreamble",
+          "type": "string"
+        },
+        {
+          "const": "TypstModule",
+          "type": "string"
+        },
+        {
+          "const": "LatexTable",
+          "type": "string"
+        },
+        {
+          "const": "TypstTable",
+          "type": "string"
         }
       ]
     },
@@ -6909,6 +7209,25 @@
         }
       ]
     },
+    "FieldProposal": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "now": {
+          "default": "",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
     "Figure": {
       "properties": {
         "caption": {
@@ -6931,6 +7250,21 @@
       "required": [
         "pictures",
         "caption"
+      ],
+      "type": "object"
+    },
+    "Focus": {
+      "properties": {
+        "keyword": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyword",
+        "text"
       ],
       "type": "object"
     },
@@ -8427,6 +8761,74 @@
       ],
       "type": "object"
     },
+    "LibraryProposal": {
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "what": {
+          "$ref": "#/$defs/ProposalKind"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "by",
+        "why",
+        "what"
+      ],
+      "type": "object"
+    },
+    "LibraryState": {
+      "properties": {
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/MasterKind"
+        },
+        "old_encoding": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "redo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "undo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "revision",
+        "old_encoding"
+      ],
+      "type": "object"
+    },
     "LibraryView": {
       "properties": {
         "error": {
@@ -8496,6 +8898,9 @@
         "kind": {
           "type": "string"
         },
+        "summary": {
+          "type": "string"
+        },
         "title": {
           "type": "string"
         },
@@ -8510,6 +8915,7 @@
         "year",
         "title",
         "keywords",
+        "summary",
         "in_document",
         "differs"
       ],
@@ -8941,6 +9347,1052 @@
         {
           "const": "Document",
           "type": "string"
+        }
+      ]
+    },
+    "ManagerCall": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Open",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/MasterKind"
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Create",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/MasterKind"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Choose",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/MasterKind"
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "State",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Step",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "back": {
+                  "type": "boolean"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "back"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Export",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "form": {
+                  "$ref": "#/$defs/ExportForm"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "names",
+                "form",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ExportText",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "form": {
+                  "$ref": "#/$defs/ExportForm"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "names",
+                "form"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ReadFile",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Formatted",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "keys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "style": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "session",
+                "keys",
+                "style"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TakePaper",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TakePaperData",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "data": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "name",
+                "data"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AttachPaper",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "key",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "OpenPaper",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "key"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LookUp",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AllowLookUp",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "allowed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "allowed"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TakeFields",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "fields": {
+                  "items": {
+                    "$ref": "#/$defs/WorkField"
+                  },
+                  "type": "array"
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "old": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "fields"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Proposals",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AnswerProposal",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "answer": {
+                  "$ref": "#/$defs/ProposalAnswer"
+                },
+                "id": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "id",
+                "answer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Options",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetProfile",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Profile"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetKeyPattern",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Places",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "UsedIn",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/MasterKind"
+                },
+                "place": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "place"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Use",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "insert": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "place": {
+                  "type": "string"
+                },
+                "replace": {
+                  "type": "boolean"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "names",
+                "place",
+                "replace",
+                "insert"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Show",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SessionId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "$ref": "#/$defs/MasterKind"
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ManagerOptions": {
+      "properties": {
+        "bibliography": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key_parts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key_pattern": {
+          "type": "string"
+        },
+        "may_look_up": {
+          "type": "boolean"
+        },
+        "notations": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile": {
+          "$ref": "#/$defs/Profile"
+        },
+        "styles": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "may_look_up",
+        "profile",
+        "key_pattern",
+        "key_parts",
+        "styles"
+      ],
+      "type": "object"
+    },
+    "ManagerReply": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Opened",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "state": {
+                  "$ref": "#/$defs/LibraryState"
+                }
+              },
+              "required": [
+                "session",
+                "state"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NoLibrary",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "State",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/LibraryState"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Text",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Formatted",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PaperTaken",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "new": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "key",
+                "new"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Found",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/WorkEdit"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MayNotLookUp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Taken",
+              "type": "string"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Proposals",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/LibraryProposal"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Options",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ManagerOptions"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Places",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/OpenPlace"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Names",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Clashes",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -9767,6 +11219,45 @@
         {
           "properties": {
             "type": {
+              "const": "Take",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "insert": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "replace": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "names",
+                "replace",
+                "insert"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "FromLibrary",
               "type": "string"
             },
@@ -10003,6 +11494,15 @@
     },
     "Notations": {
       "properties": {
+        "conflicts": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
         "groups": {
           "items": {
             "$ref": "#/$defs/GroupRow"
@@ -10071,6 +11571,7 @@
         "library_groups",
         "library_tags",
         "undefined",
+        "conflicts",
         "readable"
       ],
       "type": "object"
@@ -10255,6 +11756,25 @@
           "type": "string"
         }
       ]
+    },
+    "OpenPlace": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/OpenedKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "name",
+        "kind"
+      ],
+      "type": "object"
     },
     "OpenedKind": {
       "oneOf": [
@@ -11461,6 +12981,24 @@
         }
       ]
     },
+    "Profile": {
+      "properties": {
+        "focus": {
+          "items": {
+            "$ref": "#/$defs/Focus"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "focus"
+      ],
+      "type": "object"
+    },
     "Proposal": {
       "properties": {
         "author": {
@@ -11489,6 +13027,156 @@
         "what"
       ],
       "type": "object"
+    },
+    "ProposalAnswer": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Dismiss",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Fields",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "fields": {
+                  "items": {
+                    "$ref": "#/$defs/WorkField"
+                  },
+                  "type": "array"
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "fields"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Notation",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/EntryEdit"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProposalKind": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Entry",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "fields": {
+                  "items": {
+                    "$ref": "#/$defs/FieldProposal"
+                  },
+                  "type": "array"
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "new_key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "fields"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Notation",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "entry": {
+                  "$ref": "#/$defs/EntryEdit"
+                },
+                "old": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "entry"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Proposed": {
       "oneOf": [
@@ -12063,6 +13751,25 @@
             "value": {
               "items": {
                 "$ref": "#/$defs/Layout"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Fonts",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
               },
               "type": "array"
             }
@@ -12873,6 +14580,22 @@
             },
             "value": {
               "$ref": "#/$defs/DiagnosisReply"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Manager",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ManagerReply"
             }
           },
           "required": [
@@ -17451,6 +19174,12 @@
     },
     "Work": {
       "properties": {
+        "attached": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "authors": {
           "items": {
             "type": "string"
@@ -17496,6 +19225,9 @@
           },
           "type": "array"
         },
+        "summary": {
+          "type": "string"
+        },
         "title": {
           "type": "string"
         },
@@ -17521,7 +19253,9 @@
         "differs",
         "fields",
         "missing",
-        "uses"
+        "uses",
+        "summary",
+        "attached"
       ],
       "type": "object"
     },
@@ -17619,6 +19353,15 @@
     },
     "Works": {
       "properties": {
+        "duplicates": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
         "files": {
           "items": {
             "type": "string"
@@ -17655,6 +19398,12 @@
           },
           "type": "array"
         },
+        "unread": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "works": {
           "items": {
             "$ref": "#/$defs/Work"
@@ -17669,7 +19418,9 @@
         "unknown",
         "keywords",
         "similar",
-        "separator"
+        "separator",
+        "duplicates",
+        "unread"
       ],
       "type": "object"
     }

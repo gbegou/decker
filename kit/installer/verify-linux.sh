@@ -11,7 +11,7 @@
 #   4. the command line starts and says the version of the package;
 #   5. a macro run through the installed program imports the Python package from the
 #      installed place (/usr/lib/decker/python), not from a source checkout;
-#   6. each of the three apps starts in a window on a virtual screen (xvfb-run) and passes its
+#   6. each of the four apps starts in a window on a virtual screen (xvfb-run) and passes its
 #      `npm run smoke` (that needs `npm ci` in kit/apps, tauri-driver, WebKitWebDriver, xdotool);
 #   7. with --install (needs root; it really installs): `dpkg -i`, the same checks on /usr,
 #      then `dpkg -r` and a check that nothing is left behind.
@@ -40,16 +40,19 @@ dpkg-deb -e "$deb" "$root/DEBIAN"
 version=$(dpkg-deb -f "$deb" Version)
 
 echo "1. files"
-for file in usr/bin/decker usr/bin/decker-write usr/bin/decker-stage usr/bin/decker-talk \
+for file in usr/bin/decker usr/bin/decker-write usr/bin/decker-stage usr/bin/decker-talk usr/bin/decker-library \
             usr/lib/decker/python/decker/__init__.py \
             usr/share/applications/decker-write.desktop usr/share/applications/decker-stage.desktop \
             usr/share/applications/decker-talk.desktop \
             usr/share/icons/hicolor/128x128/apps/decker-write.png usr/share/icons/hicolor/128x128/apps/decker-stage.png \
             usr/share/icons/hicolor/128x128/apps/decker-talk.png \
+            usr/share/applications/decker-bibliography.desktop usr/share/applications/decker-notations.desktop \
+            usr/share/icons/hicolor/512x512/apps/decker-bibliography.png \
+            usr/share/icons/hicolor/512x512/apps/decker-notations.png \
             usr/share/doc/decker/copyright usr/share/doc/decker/LICENSE-MIT; do
   [ -f "$root/$file" ] || fail "missing from the package: $file"
 done
-for program in decker decker-write decker-stage decker-talk; do
+for program in decker decker-write decker-stage decker-talk decker-library; do
   [ -x "$root/usr/bin/$program" ] || fail "not executable: $program"
 done
 # The package holds nothing outside /usr (and its own DEBIAN control files).
@@ -77,13 +80,15 @@ grep -q '\*\.dkw' "$mime" && grep -q '\*\.dks' "$mime" || fail "the mime package
 command -v xmllint > /dev/null && { xmllint --noout "$mime" || fail "the mime package is not well formed"; }
 grep -q 'application/vnd.decker.write' "$root/usr/share/applications/decker-write.desktop" || fail "Write does not open .dkw"
 grep -q 'application/vnd.decker.stage' "$root/usr/share/applications/decker-stage.desktop" || fail "Stage does not open .dks"
+# decker takes nobody's .bib files over (see linux.mjs).
+if grep -lE 'bibtex|application/toml' "$root"/usr/share/applications/*.desktop; then fail "an entry names .bib or .toml files"; fi
 echo "   ok: file types .dkw and .dks"
 
 echo "3. libraries"
-for program in decker decker-write decker-stage decker-talk; do
+for program in decker decker-write decker-stage decker-talk decker-library; do
   if ldd "$root/usr/bin/$program" | grep "not found"; then fail "$program needs a library this computer lacks"; fi
 done
-echo "   ok: every library of the four programs is found"
+echo "   ok: every library of the programs is found"
 
 echo "4. the command line"
 said=$("$root/usr/bin/decker" --version)
@@ -94,8 +99,8 @@ echo "   ok: $said"
 echo "5. a macro finds the Python package of the installed layout"
 python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker" || fail "the macro did not import the installed package"
 
-echo "6. the three apps start (virtual screen)"
-for app in write stage talk; do
+echo "6. the four apps start (virtual screen)"
+for app in write stage talk library; do
   variable=DECKER_$(echo "$app" | tr a-z A-Z)
   (cd apps/$app && env "$variable=$root/usr/bin/decker-$app" npm run --silent smoke) || fail "decker-$app: the smoke test failed"
 done

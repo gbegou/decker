@@ -111,4 +111,6 @@ of each step in the folder given (never one of the repository). `--apps stage` a
 
 The look of documents is in `kit/crates/decker-typeset/template/decker.typ`, the ready-made
 layouts in `kit/crates/decker-layout/layouts/`. The look of a new presentation is in
-`kit/crates/decker-session/src/slides/starter.rs`. Both use only the fonts decker carries.
+`kit/crates/decker-session/src/slides/starter.rs`. Both use only the fonts decker carries: Libertinus Serif for
+papers, Fira Sans for slides (what goes with it, formulas and space between lines, is in `template/slides.typ`,
+`in-font`).

@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use decker_container::{Area, Working};
 use decker_doc::{BlockKind, Part};
 use decker_session::{Event, Folder, ProjectSession, Request, Session};
-use decker_typeset::Engine;
+use decker_typeset::{families_for_text, Engine, Files};
 
 use crate::files::repacked_by;
 use crate::macros::Macros;
@@ -79,6 +79,8 @@ pub struct Host {
     pub(crate) assistants: Arc<crate::assistants::Assistants>,
     /// What decker Talk presents and draws, and the PDFs opened to be presented (see `talk.rs`).
     pub(crate) talks: Arc<crate::talk::Talks>,
+    /// The libraries that are open by themselves (see `manager/`).
+    pub(crate) libraries: Arc<crate::manager::Libraries>,
 }
 
 impl Host {
@@ -100,6 +102,7 @@ impl Host {
             viewing: false,
             talks: Arc::default(),
             assistants: Arc::default(),
+            libraries: Arc::default(),
         }
     }
 
@@ -143,6 +146,7 @@ impl Host {
         // The windows that only follow a session are told that it is gone.
         if let (Some(session), Reply::Done) = (closing, &reply) {
             self.forget_talk(session);
+            self.forget_library_looks(session);
             (self.pusher)(Push { session, event: Event::Closed });
         }
         reply
@@ -179,7 +183,7 @@ impl Host {
     }
 
     /// Offers a call to each part of the host that answers its own family of calls
-    /// (macros, scripts, presentations, Typst projects, the bibliography, the master files,
+    /// (macros, scripts, libraries, presentations, Typst projects, the bibliography, the master files,
     /// notations, spelling, the clipboard, drawings),
     /// in turn. `Ok` is the answer of the part that took it; `Err` gives the call back
     /// when none did, for [`Host::call_here`].
@@ -193,6 +197,10 @@ impl Host {
             Err(call) => call,
         };
         let call = match self.follow_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
+        let call = match self.manager_call(call) {
             Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
@@ -251,6 +259,10 @@ impl Host {
                 }
             }
             Call::Bases => Reply::Bases(decker_layout::bases().to_vec()),
+            Call::Fonts { session } => match self.folder_of(session) {
+                Ok(folder) => Reply::Fonts(families_for_text(&self.engine, &Files::folder(&folder))),
+                Err(refused) => refused,
+            },
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),
@@ -411,6 +423,7 @@ impl Host {
         let mut all: Vec<SessionId> = self.sessions().keys().copied().collect();
         all.extend(self.presentations().keys().copied());
         all.extend(self.projects().keys().copied());
+        all.extend(self.library_ids());
         all.sort_by_key(|id| id.0);
         all
     }

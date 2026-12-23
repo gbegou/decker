@@ -52,6 +52,8 @@ Ctrl and **⌥** for Alt.
 | Equation | `Ctrl+Shift+M` | Add an equation on a line of its own, with a number. |
 | Citation or cross-reference | `Ctrl+Shift+R` | Name a figure, a section, an acronym or a work to refer to it here. Typing @ does the same. |
 | Works from a .bib file… |  | Copy the works of a bibliography file (yours, or one from a journal) here, to cite them with @. Dropping the file does the same. |
+| Bibliography library |  | Open your bibliography in decker Library, to cite in this document. |
+| Notation library |  | Open your notations in decker Library. |
 | Footnote | `Ctrl+Alt+F` | Add a note at the caret; it is printed at the foot of the page. |
 | Figure… |  | Add a figure: a picture with a caption and a number. |
 | Drawing |  | Add a figure that is a drawing, and draw it: text boxes, shapes, arrows, pictures and formulas. |
@@ -225,6 +227,8 @@ Ctrl and **⌥** for Alt.
 | Formula | `Ctrl+M` | Put a formula in the text being typed or, when none is, on the slide in a box of its own. It is written in Typst's math. |
 | Citation or cross-reference | `Ctrl+Shift+R` | Name a figure, a section, an acronym or a work to refer to it here. Typing @ does the same. |
 | Works from a .bib file… |  | Copy the works of a bibliography file (yours, or one from a journal) here, to cite them with @. Dropping the file does the same. |
+| Bibliography library |  | Open your bibliography in decker Library, to cite in this document. |
+| Notation library |  | Open your notations in decker Library. |
 | Rectangle |  | Add a rectangle to the slide. |
 | Ellipse |  | Add an ellipse to the slide. |
 | Line |  | Add a straight line to the slide. |

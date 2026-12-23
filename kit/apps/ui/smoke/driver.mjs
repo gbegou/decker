@@ -9,8 +9,8 @@
 //
 // It needs:
 // - the app built with its page inside: `npm run build` in kit/apps, then
-//   `cargo build -p decker-write -p decker-stage -p decker-talk --features
-//   decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol`
+//   `cargo build -p decker-write -p decker-stage -p decker-talk -p decker-library --features
+//   decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol,decker-library/custom-protocol`
 //   in kit (without the feature, the app shows the page of `npm run dev` instead);
 // - on Linux, `tauri-driver` (`cargo install tauri-driver`) and the driver of the web view,
 //   `WebKitWebDriver` (package `webkit2gtk-driver`);
@@ -153,10 +153,11 @@ async function underEdgeDriver(program, args, environment) {
 
 /**
  * Starts an app (the path of its program) with these arguments and a WebDriver server for
- * its web view. Gives an object to drive its windows; `stop()` ends it.
+ * its web view. Gives an object to drive its windows; `stop()` ends it. `beside` is an app
+ * started before, whose settings it shares: the two then find each other, as those of one person.
  */
-export async function startApp(program, args = []) {
-  const configFolder = await mkdtemp(join(tmpdir(), "decker-smoke-config-"));
+export async function startApp(program, args = [], beside = null) {
+  const configFolder = beside?.configFolder ?? (await mkdtemp(join(tmpdir(), "decker-smoke-config-")));
   const environment = { DECKER_DEBUG: "1", ...process.env, DECKER_CONFIG_FOLDER: configFolder };
   const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(program, args, environment);
   const { address } = started;

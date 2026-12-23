@@ -1,0 +1,129 @@
+<!--
+  The person's choices about their libraries: what they look for in a paper (their research
+  profile, read by an assistant they connect), the pattern of the citation keys, and whether DOIs
+  may be looked up.
+-->
+<script lang="ts">
+  import Icon from "$ui/icons/Icon.svelte";
+  import { libraryOptions } from "$ui/library/open.svelte";
+  import { dialog } from "$ui/parts/dialog";
+  import type { ManagerOptions } from "$ui/wire/ManagerOptions";
+  import type { MasterKind } from "$ui/wire/MasterKind";
+  import { say } from "$ui/words/words";
+  import type { LibraryBackend } from "./backend";
+
+  interface Props {
+    backend: LibraryBackend;
+    options: ManagerOptions;
+    kind: MasterKind;
+    /** Called when the box closes, with what was saved, if anything. */
+    ondone: (options: ManagerOptions | null) => void;
+  }
+  let { backend, options, kind, ondone }: Props = $props();
+
+  // The box starts from the options as they are; they are then the person's to change.
+  // svelte-ignore state_referenced_locally
+  let profile = $state(structuredClone(options.profile));
+  // svelte-ignore state_referenced_locally
+  let pattern = $state(options.key_pattern);
+  // svelte-ignore state_referenced_locally
+  let mayLookUp = $state(options.may_look_up);
+  let failed = $state("");
+
+  async function save(): Promise<void> {
+    try {
+      const focus = profile.focus.filter((one) => one.keyword.trim() !== "" && one.text.trim() !== "");
+      await libraryOptions(backend, { type: "SetProfile", value: { text: profile.text, focus: $state.snapshot(focus) } });
+      await libraryOptions(backend, { type: "SetKeyPattern", value: pattern.trim() });
+      ondone(await libraryOptions(backend, { type: "AllowLookUp", value: { allowed: mayLookUp } }));
+    } catch (error) {
+      failed = error instanceof Error ? error.message : String(error);
+    }
+  }
+</script>
+
+<div class="veil" role="presentation">
+  <div role="dialog" tabindex="-1" aria-label={say("manager.options")} use:dialog={() => ondone(null)}>
+  <form class="dialog box" onsubmit={(event) => (event.preventDefault(), void save())}>
+    <h2>{say("manager.options")}</h2>
+    <section>
+      <h3><label for="profile">{say("manager.profile")}</label></h3>
+      <p class="hint">{say("manager.profileHint")}</p>
+      <textarea id="profile" rows="4" bind:value={profile.text}></textarea>
+      <h3>{say("manager.focus")}</h3>
+      <p class="hint">{say("manager.focusHint")}</p>
+      {#each profile.focus as one, rank (rank)}
+        <div class="focus">
+          <input bind:value={one.keyword} aria-label={say("manager.focusKeyword")} placeholder={say("manager.focusKeyword")} />
+          <input bind:value={one.text} aria-label={say("manager.focusText")} placeholder={say("manager.focusText")} />
+          <button type="button" class="quiet icon" aria-label={say("manager.removeFocus")} title={say("manager.removeFocus")} onclick={() => profile.focus.splice(rank, 1)}><Icon name="close" /></button>
+        </div>
+      {/each}
+      <button type="button" class="add" onclick={() => profile.focus.push({ keyword: "", text: "" })}>{say("manager.addFocus")}</button>
+    </section>
+    {#if kind === "Bibliography"}
+      <section>
+        <h3><label for="pattern">{say("manager.keyPattern")}</label></h3>
+        <input id="pattern" class="code" bind:value={pattern} spellcheck="false" />
+        <p class="hint">{say("manager.keyPatternHint", { parts: options.key_parts.map((part) => `[${part}]`).join(" ") })}</p>
+      </section>
+      <section>
+        <h3>{say("manager.network")}</h3>
+        <label class="check"><input type="checkbox" bind:checked={mayLookUp} />{say("manager.networkAllow")}</label>
+        <p class="hint">{say("manager.networkHint")}</p>
+      </section>
+    {/if}
+    {#if failed}<p class="failed" role="alert">{failed}</p>{/if}
+    <div class="actions">
+      <button type="button" onclick={() => ondone(null)}>{say("manager.cancel")}</button>
+      <button type="submit" class="main">{say("manager.save")}</button>
+    </div>
+  </form>
+  </div>
+</div>
+
+<style>
+  [role="dialog"] {
+    max-width: 100%;
+    outline: none;
+  }
+  .box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 560px;
+    max-width: 100%;
+    max-height: 88vh;
+    overflow: auto;
+    padding: 20px;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .focus {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .focus input:first-child {
+    flex: 1;
+  }
+  .focus input:nth-child(2) {
+    flex: 2.5;
+  }
+  .add {
+    align-self: flex-start;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .code {
+    font-family: var(--mono);
+  }
+  .failed {
+    color: var(--error);
+  }
+</style>

@@ -16,7 +16,7 @@
 #                        run's page ("Artifacts", decker-installer-windows) or with
 #                        `gh run download <run id> -n decker-installer-windows`.
 #   app (Linux)          the .deb installer, installed, its smoke tests (installer/verify-linux.sh)
-#                        and the tests of the three apps in a browser (npm run e2e).
+#                        and the tests of the four apps in a browser (npm run e2e).
 #   macOS                the same checks, then the disk image of the installer, opened and looked
 #                        at. No smoke test: WebDriver does not drive the web view of macOS.
 #   check (MSVC)         only when started by hand: the same checks with Microsoft's own
@@ -167,7 +167,7 @@ jobs:
           $setup = Get-ChildItem kit/target/installer/decker-*-setup.exe | Select-Object -First 1
           Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait
           $dir = "$env:LOCALAPPDATA\Programs\decker"
-          foreach ($f in "decker.exe","decker-write.exe","decker-stage.exe","decker-talk.exe","WebView2Loader.dll","python\decker\__init__.py","uninstall.exe") {
+          foreach ($f in "decker.exe","decker-write.exe","decker-stage.exe","decker-talk.exe","decker-library.exe","bibliography.ico","notations.ico","WebView2Loader.dll","python\decker\__init__.py","uninstall.exe") {
             if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
           }
           & "$dir\decker.exe" --version
@@ -179,6 +179,9 @@ jobs:
           foreach ($key in "HKCU:\Software\Classes\.dkw", "HKCU:\Software\Classes\decker.write.document\shell\open\command") {
             Write-Output "$key = $((Get-ItemProperty $key).'(default)')"
           }
+          # decker Library is offered for .bib files, and does not take them over.
+          if (-not (Test-Path "HKCU:\Software\Classes\.bib\OpenWithList\decker-library.exe")) { throw "decker Library is not offered for .bib" }
+          if ((Get-Item "HKCU:\Software\Classes\.bib").GetValue("")) { throw "the installer took .bib files over" }
           "DECKER_INSTALLED=$dir" >> $env:GITHUB_ENV
 
       # A macro run by the installed program, with the Python of the conda environment (as
@@ -234,6 +237,15 @@ jobs:
           $env:PATH = "$env:ChocolateyInstall\bin;$env:PATH"
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
           $env:DECKER_TALK = "$env:DECKER_INSTALLED\decker-talk.exe"
+          node e2e/app.smoke.mjs
+
+      # Library: one program whoever starts it, and decker Write beside it.
+      - name: Smoke test, decker Library
+        if: (success() || failure()) && steps.install.outcome == 'success'
+        working-directory: kit/apps/library
+        run: |
+          $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
+          $env:DECKER_LIBRARY = "$env:DECKER_INSTALLED\decker-library.exe"
           node e2e/app.smoke.mjs
 
       # When a smoke test failed: the app started by hand, without WebDriver, with the
@@ -328,7 +340,7 @@ jobs:
         with:
           name: decker-installer-linux
           path: kit/target/installer/*.deb
-      # Installs the package, checks it, runs the three smoke tests on the installed apps,
+      # Installs the package, checks it, runs the four smoke tests on the installed apps,
       # removes it. See the top of the script.
       - name: Check the package
         working-directory: kit
@@ -337,7 +349,7 @@ jobs:
           # As root (it installs), with the runner's PATH (cargo, node); root's own HOME, so that
           # the caches it fills are not the runner's (the browser tests write there next).
           sudo env "PATH=$PATH" "DECKER_SHOTS=$RUNNER_TEMP/shots" installer/verify-linux.sh --install
-      # The tests of the three apps in Chromium, against the `decker` program just built.
+      # The tests of the four apps in Chromium, against the `decker` program just built.
       - name: Browser tests (npm run e2e)
         working-directory: kit/apps
         # They take a few minutes: a test that hangs is stopped here, not at the end of the hour.
@@ -404,11 +416,11 @@ jobs:
           image=$(ls kit/target/installer/decker-*.dmg | head -1)
           disk="$RUNNER_TEMP/decker-disk"
           hdiutil attach "$image" -mountpoint "$disk" -nobrowse
-          for app in Write Stage Talk; do codesign --verify --deep --strict "$disk/decker $app.app"; done
+          for app in Write Stage Talk Library; do codesign --verify --deep --strict "$disk/decker $app.app"; done
           "$disk/decker Write.app/Contents/MacOS/decker" --version
           test -f "$disk/decker Stage.app/Contents/Resources/python/decker/__init__.py"
           # Each app starts and is still there after a few seconds.
-          for app in Write Stage Talk; do
+          for app in Write Stage Talk Library; do
             name=$(echo "decker-$app" | tr '[:upper:]' '[:lower:]')
             "$disk/decker $app.app/Contents/MacOS/$name" & started=$!
             sleep 8

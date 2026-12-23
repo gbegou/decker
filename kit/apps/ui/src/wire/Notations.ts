@@ -43,6 +43,10 @@ library_tags: Array<string>,
  */
 undefined: Array<string>, 
 /**
+ * The names that share one symbol and mean different things, group by group.
+ */
+conflicts: Array<Array<string>>, 
+/**
  * Whether the folder has a notation file that can be read.
  */
 readable: boolean, };

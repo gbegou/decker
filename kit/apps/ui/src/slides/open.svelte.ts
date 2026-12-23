@@ -22,6 +22,8 @@ import { InOrder } from "../document/order";
 import { readLatex } from "../document/latex";
 import { looksLikeWorks, textOf } from "../document/plain";
 import { nameOf } from "../settings/settings";
+import { showLibrary } from "../library/open.svelte";
+import type { MasterKind } from "../wire/MasterKind";
 import type { Call } from "../wire/Call";
 import type { Clipboard } from "../wire/Clipboard";
 import type { Container } from "../wire/Container";
@@ -517,6 +519,18 @@ export class OpenPresentation implements SlideSource {
     else if (reply.type === "WorksChanged") {
       const { added = [], duplicates = [] } = reply.value.import ?? {};
       this.told = say("works.imported", { added: added.length, there: duplicates.length });
+    }
+  }
+
+  /**
+   * Shows the window of the person's library, to cite in this presentation: the one that is open, in
+   * whatever app, or a new one. Why it could not be is said where refusals are.
+   */
+  async showLibrary(kind: MasterKind): Promise<void> {
+    try {
+      await showLibrary(this.backend, kind, this.session);
+    } catch (error) {
+      this.refused = say("manager.notShown", { why: error instanceof Error ? error.message : String(error) });
     }
   }
 

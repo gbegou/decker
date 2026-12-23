@@ -61,6 +61,12 @@ impl Reach {
         self.apps.values().cloned().collect()
     }
 
+    /// The apps that are running, but the one of this name.
+    pub(super) fn apps_besides(&mut self, own: Option<&str>) -> Vec<Arc<Remote>> {
+        let others: Vec<Address> = place::running().into_iter().filter(|one| Some(one.name.as_str()) != own).collect();
+        self.connected(&others)
+    }
+
     /// The app that has the document at a full path open.
     pub fn holding(&mut self, path: &Path) -> Option<Arc<Remote>> {
         self.apps().into_iter().find(|app| has(app, path))

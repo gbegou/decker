@@ -29,7 +29,9 @@ A program that runs an assistant (the person's choice, with the model of its cho
 (MCP): JSON-RPC 2.0, a message to a line. The page for the person is [in the manual](../../manual/src/assistant.md). The crate
 is `decker-mcp`; its `lib.rs` has a table of the modules.
 
-**The tools are made for their reader.** They are twenty-three, not the hundred calls of a
+Six of the tools are about the person's libraries and need no document: see [the managers](managers.md#assistants).
+
+**The tools are made for their reader.** They are twenty-nine, not the hundred calls of a
 window. An assistant has little room and asks once for all it wants: `edit_document` and
 `edit_presentation` take a list of edits, made one after the other on a draft
 (`edit::Draft` of `decker-doc` and `decker-slides`: a copy, with the operations that made

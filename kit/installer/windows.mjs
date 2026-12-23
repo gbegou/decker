@@ -1,7 +1,7 @@
 // Windows: one installer, `decker-<version>-setup.exe`, made with NSIS from `windows.nsi`.
 //
 // This file lays the files out in a "staging" folder (what will be in the install folder:
-// the four programs, the Python package, the notices) and runs `makensis` on the script.
+// the five programs, the Python package, the notices) and runs `makensis` on the script.
 // Run from PowerShell or an Anaconda Prompt; nothing here needs a Unix shell.
 //
 // Run by CI at each push (.github/workflows/kit.yml). See docs/dev/installer.md, "First test on Windows".
@@ -74,6 +74,12 @@ export async function pack() {
   // `python\` beside it, like the apps do (decker-host/src/macros/python.rs).
   for (const name of ["decker", ...apps.map((app) => app.bin)]) {
     copyFileSync(program(name), join(stage, `${name}.exe`));
+  }
+  // The icons of the entries of an app that has several in the Start menu.
+  for (const app of apps) {
+    for (const { word } of app.entries ?? []) {
+      copyFileSync(join(kit, "apps", app.id, "src-tauri", "icons", `${word}.ico`), join(stage, `${word}.ico`));
+    }
   }
   const loader = webviewLoader();
   if (loader) {

@@ -41,6 +41,18 @@ pub enum BibChange {
         /// Its key.
         key: String,
     },
+    /// Deletes several entries, in one step.
+    RemoveMany {
+        /// Their keys.
+        keys: Vec<String>,
+    },
+    /// Gives several entries one keyword more, in one step; those that have it are left.
+    AddKeyword {
+        /// The keys of the entries.
+        keys: Vec<String>,
+        /// The keyword.
+        keyword: String,
+    },
     /// Adds a copy of a work under a free key.
     Duplicate {
         /// The key of the work to copy.
@@ -53,7 +65,7 @@ pub enum BibChange {
         /// The key it takes.
         new_key: String,
     },
-    /// Adds the works of a text, BibTeX or CSL-JSON, skipping those already there.
+    /// Adds the works of a text, BibTeX, CSL-JSON or RIS, skipping those already there.
     Import {
         /// The text of the file, or what was pasted.
         text: String,
@@ -84,6 +96,47 @@ pub enum BibChange {
     },
     /// Removes the works of the file that the document never cites.
     RemoveUncited,
+    /// Puts entries given as BibTeX in the file, under the keys they have: what the library
+    /// program sends for "Cite" and "Add to document". One already there and different is
+    /// replaced when `replace` is set, else reported as a clash and left.
+    Take {
+        /// The entries, as BibTeX.
+        text: String,
+        /// Whether they take the place of entries of the same key.
+        replace: bool,
+        /// Whether to put a citation of them at the caret, in the same step of undo.
+        cite: bool,
+    },
+    /// Makes one entry of several records of the same work; the citations of all lead to it.
+    Merge {
+        /// The key that stays.
+        into: String,
+        /// The keys that go.
+        from: Vec<String>,
+        /// What the entry becomes.
+        work: WorkEdit,
+    },
+    /// Gives entries the keys a pattern makes (`[auth:lower][year]`), citations following.
+    MakeKeys {
+        /// The entries.
+        keys: Vec<String>,
+        /// The pattern.
+        pattern: String,
+    },
+    /// Writes the person's summary of an entry; an empty one removes it.
+    SetSummary {
+        /// The key of the entry.
+        key: String,
+        /// The summary, in Markdown.
+        text: String,
+    },
+    /// Attaches a file to an entry.
+    Attach {
+        /// The key of the entry.
+        key: String,
+        /// The path of the file, as it is written in the entry.
+        path: String,
+    },
 }
 
 /// What a change of the works did.
@@ -138,13 +191,20 @@ impl OpenDocument {
         // The file that holds the work a change is about.
         let key = match change {
             BibChange::Put { old, .. } => old.as_deref(),
-            BibChange::Remove { key } | BibChange::Duplicate { key } | BibChange::Rename { key, .. } => {
-                Some(key.as_str())
+            BibChange::Remove { key }
+            | BibChange::Duplicate { key }
+            | BibChange::Rename { key, .. }
+            | BibChange::Merge { into: key, .. }
+            | BibChange::SetSummary { key, .. }
+            | BibChange::Attach { key, .. } => Some(key.as_str()),
+            BibChange::MakeKeys { keys, .. } | BibChange::RemoveMany { keys } | BibChange::AddKeyword { keys, .. } => {
+                keys.first().map(String::as_str)
             }
             BibChange::Import { .. }
             | BibChange::RenameKeyword { .. }
             | BibChange::DeleteKeyword { .. }
             | BibChange::FromLibrary { .. }
+            | BibChange::Take { .. }
             | BibChange::RemoveUncited => None,
         };
         let holding = key.and_then(|key| {
@@ -189,9 +249,9 @@ impl OpenDocument {
         let applied = apply(&mut source, change, &Context { library: self.library.source(), cited })?;
         let after = source.text();
         let file_changed = before.as_deref().unwrap_or("") != after;
-        if !file_changed && applied.renamed.is_none() && !naming && applied.cite.is_empty() {
+        if !file_changed && applied.renamed.is_empty() && !naming && applied.cite.is_empty() {
             let done = Done { revision: self.revision, caret: None };
-            return Ok(Self::changed_works(done, name, applied));
+            return Ok(applied.told(done, name));
         }
         if file_changed || naming {
             self.folder.write_beside(&name, Some(&after))?;
@@ -211,20 +271,7 @@ impl OpenDocument {
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.seen = self.stamps();
         let done = self.changed(None);
-        Ok(Self::changed_works(done, name, applied))
-    }
-
-    /// What a change of the works did, as the window is told.
-    fn changed_works(done: Done, file: String, applied: Applied) -> WorkChanged {
-        WorkChanged {
-            done,
-            file,
-            key: applied.key,
-            import: applied.import,
-            copied: applied.copied,
-            clashes: applied.clashes,
-            count: applied.count,
-        }
+        Ok(applied.told(done, name))
     }
 
     /// The changes of the text that go with the file: the file named in the title block,
@@ -235,7 +282,7 @@ impl OpenDocument {
             meta.bibliography.push(name.to_string());
             self.run(Command::SetMetadata(Box::new(meta)), None)?;
         }
-        if let Some((from, to)) = &applied.renamed {
+        for (from, to) in &applied.renamed {
             self.run(Command::RenameCitations { from: from.clone(), to: to.clone() }, None)?;
         }
         if !applied.cite.is_empty() {
@@ -255,6 +302,21 @@ impl OpenDocument {
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.seen = self.stamps();
         Ok(())
+    }
+}
+
+impl Applied {
+    /// What a change of the works did, as the window is told.
+    pub(crate) fn told(self, done: Done, file: String) -> WorkChanged {
+        WorkChanged {
+            done,
+            file,
+            key: self.key,
+            import: self.import,
+            copied: self.copied,
+            clashes: self.clashes,
+            count: self.count,
+        }
     }
 }
 

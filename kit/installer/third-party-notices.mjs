@@ -13,7 +13,8 @@
 //    used by several crates is written once, with their names.
 // 2. The Typst packages carried by decker-typeset (CeTZ and the others): their licence files.
 // 3. The spelling dictionaries: the licence files beside them.
-// 4. The npm packages compiled into the pages: the ones the lock file marks as needed at run
+// 4. The fonts decker adds to those of Typst: the licence file of each.
+// 5. The npm packages compiled into the pages: the ones the lock file marks as needed at run
 //    time, and Svelte's runtime, which the build compiles in although Svelte is a tool of the
 //    build. Each with the licence file of its package.
 //
@@ -28,7 +29,7 @@ import { fileURLToPath } from "node:url";
 const kit = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The programs the installer carries, by Cargo package: what is linked into them is listed. */
-const PROGRAMS = ["decker-cli", "decker-write", "decker-stage", "decker-talk"];
+const PROGRAMS = ["decker-cli", "decker-write", "decker-stage", "decker-talk", "decker-library"];
 
 /** The names of the files of a package that hold its licence or its notices. */
 const LICENCE_FILE = /^(licen[cs]e|copying|notice|copyright|unlicense|ofl|authors)([-._].*)?$/i;
@@ -152,6 +153,17 @@ function dictionaries() {
   }));
 }
 
+/** The licence files of the fonts in decker-typeset, one entry a family. */
+function fonts() {
+  const folder = join(kit, "crates", "decker-typeset", "fonts");
+  return readdirSync(folder).map((family) => ({
+    name: `fonts/${family}`,
+    version: "",
+    licence: "SIL Open Font License 1.1",
+    files: [{ name: "OFL.txt", text: readFileSync(join(folder, family, "OFL.txt"), "utf8").trim() }],
+  }));
+}
+
 /**
  * One part of the notices: the list of what it holds, then each distinct licence text once,
  * after the names of those that carry it. A package without licence files is listed with
@@ -184,7 +196,8 @@ export function notices() {
     "",
     "decker is under the MIT licence or the Apache licence 2.0, at your option (LICENSE-MIT,",
     "LICENSE-APACHE). It carries the works below, each under its own licence, whose texts follow.",
-    "The fonts carried by the typst-assets crate are under the licences in its NOTICE file below.",
+    "The fonts carried by the typst-assets crate are under the licences in its NOTICE file below;",
+    "those decker adds for slides are in part 4.",
     "",
   ].join("\n");
   return [
@@ -192,7 +205,8 @@ export function notices() {
     part("1. Rust crates linked into the programs", crates()),
     part("2. Typst packages carried by the typesetter", typstPackages()),
     part("3. Spelling dictionaries", dictionaries()),
-    part("4. JavaScript packages compiled into the windows", npmPackages()),
+    part("4. Fonts for slides", fonts()),
+    part("5. JavaScript packages compiled into the windows", npmPackages()),
     "",
   ].join("\n\n");
 }

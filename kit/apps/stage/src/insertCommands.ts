@@ -14,6 +14,7 @@ import type { Field } from "$ui/wire/Field";
 import type { NewElement } from "$ui/wire/NewElement";
 import type { NewSlide } from "$ui/wire/NewSlide";
 import type { Polygon } from "$ui/wire/Polygon";
+import { libraryCommands } from "$ui/library/commands";
 
 /** What these commands need from the window. */
 export interface InsertWindow {
@@ -89,6 +90,7 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
       run: window.insertFormula,
     },
     { id: "addWorks", run: window.addWorks },
+    ...libraryCommands(presentation),
     { id: "insertCitation", shortcut: "Mod+Shift+R", enabled: typing, run: window.insertCitation },
     ...TYPST.map(([id, what]): Command => ({ id, enabled: onCanvas, run: insert({ type: "Typst", value: { source: starter(what) } }) })),
     { id: "insertPlan", enabled: onCanvas, run: insert({ type: "Outline" }) },

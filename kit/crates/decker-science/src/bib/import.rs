@@ -1,5 +1,5 @@
-//! Bringing works from another file or text into a bibliography: BibTeX, or CSL-JSON (what
-//! Zotero and others export).
+//! Bringing works from another file or text into a bibliography: BibTeX, CSL-JSON (what
+//! Zotero exports and what a DOI registry answers) or RIS (what publishers offer).
 //!
 //! A work that is already there is not added twice. It is the same work when its DOI is
 //! the same, or when its title is the same (capitals, spaces and punctuation aside). A work
@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
+use super::edit::balanced;
+use super::identity::Known;
 use super::parse::{scan, Read, Scanned};
 use super::render::{render, Style};
 use super::source::BibSource;
@@ -49,42 +51,8 @@ pub struct ImportReport {
     pub duplicates: Vec<Duplicate>,
 }
 
-/// A DOI in its plain form: lower case, without `https://doi.org/`.
-fn normal_doi(doi: &str) -> String {
-    let doi = doi.trim().to_lowercase();
-    let doi = doi.trim_start_matches("https://").trim_start_matches("http://");
-    doi.trim_start_matches("dx.doi.org/").trim_start_matches("doi.org/").trim_start_matches("doi:").trim().to_string()
-}
-
-/// A title as letters and digits only, in lower case: two titles that differ in capitals,
-/// spaces, braces or punctuation are the same.
-fn normal_title(title: &str) -> String {
-    super::plain(title).chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
-}
-
-/// Which entry of `source` is the same work as `entry`, and why.
-fn find_same(source: &BibSource, entry: &BibEntry) -> Option<(String, DuplicateReason)> {
-    let doi = entry.get("doi").map(normal_doi).unwrap_or_default();
-    let title = entry.get("title").map(normal_title).unwrap_or_default();
-    for other in source.entries() {
-        let other_doi = other.get("doi").map(normal_doi).unwrap_or_default();
-        let other_title = other.get("title").map(normal_title).unwrap_or_default();
-        let key = (other.key == entry.key).then_some(DuplicateReason::Key);
-        if !doi.is_empty() && doi == other_doi {
-            return Some((other.key.clone(), DuplicateReason::Doi));
-        }
-        if !title.is_empty() && title == other_title {
-            return Some((other.key.clone(), key.unwrap_or(DuplicateReason::Title)));
-        }
-        if key.is_some() && other.fields == entry.fields {
-            return Some((other.key.clone(), DuplicateReason::Key));
-        }
-    }
-    None
-}
-
 impl BibSource {
-    /// Adds the works of `text`, which is BibTeX or CSL-JSON, skipping those that are
+    /// Adds the works of `text`, which is BibTeX, CSL-JSON or RIS, skipping those that are
     /// already there. A work added with the key it had keeps its text as it was written.
     ///
     /// # Errors
@@ -93,8 +61,11 @@ impl BibSource {
     pub fn import(&mut self, text: &str) -> Result<ImportReport, BibError> {
         let mut report = ImportReport::default();
         let style = Style { eol: self.eol.clone(), ..Style::of_file("") };
+        let made = |entry: BibEntry| (None, Read { entry, head: String::new(), fields: vec![] });
         let scanned = if text.trim_start().starts_with(['[', '{']) {
-            csl_json(text)?.into_iter().map(|read| (None, read)).collect()
+            csl_json(text)?.into_iter().map(made).collect()
+        } else if super::ris::is_ris(text) {
+            super::ris::entries(text).into_iter().map(made).collect()
         } else {
             let entries = scan(text).into_iter().filter_map(|piece| match piece {
                 Scanned::Entry { source, read } => Some((Some(source), read)),
@@ -102,18 +73,30 @@ impl BibSource {
             });
             entries.collect::<Vec<_>>()
         };
+        let mut known = Known::of(self);
         for (source, read) in scanned {
-            self.import_one(source, read, &style, &mut report);
+            if let Some(added) = self.import_one(source, read, &style, &known, &mut report) {
+                known.add(&added);
+            }
         }
         Ok(report)
     }
 
-    /// Adds one work, or says why not.
-    fn import_one(&mut self, source: Option<String>, read: Read, style: &Style, report: &mut ImportReport) {
+    /// Adds one work and gives it as it was added, or notes why not.
+    fn import_one(
+        &mut self,
+        source: Option<String>,
+        read: Read,
+        style: &Style,
+        known: &Known,
+        report: &mut ImportReport,
+    ) -> Option<BibEntry> {
         let mut entry = read.entry.clone();
-        if let Some((of, reason)) = find_same(self, &entry) {
+        let twin = self.entry(&entry.key).filter(|other| other.fields == entry.fields);
+        let same = known.same_as(&entry, None).or_else(|| Some((twin?.key.clone(), DuplicateReason::Key)));
+        if let Some((of, reason)) = same {
             report.duplicates.push(Duplicate { key: entry.key, of, reason });
-            return;
+            return None;
         }
         let wanted = entry.key.clone();
         let base = if wanted.is_empty() { entry.suggested_key() } else { wanted.clone() };
@@ -129,16 +112,35 @@ impl BibSource {
                 self.append_text(text, read);
             }
         }
+        Some(entry)
     }
 }
 
 /// The text of a CSL-JSON field as plain text, or empty.
 fn csl_text(item: &Value, name: &str) -> String {
     match item.get(name) {
-        Some(Value::String(text)) => text.trim().to_string(),
+        Some(Value::String(text)) => balanced(text.trim()),
         Some(Value::Number(number)) => number.to_string(),
         _ => String::new(),
     }
+}
+
+/// A text without the tags of a page in it: registries give abstracts as `<jats:p>…</jats:p>`.
+fn without_tags(text: &str) -> String {
+    let mut plain = String::new();
+    for (rank, piece) in text.split('<').enumerate() {
+        match piece.split_once('>') {
+            // A tag has a name right after its sign: `a < b` has a space.
+            Some((tag, rest)) if rank > 0 && tag.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/') => {
+                plain.push(' ');
+                plain.push_str(rest);
+            }
+            _ if rank > 0 => plain.push_str(&format!("<{piece}")),
+            _ => plain.push_str(piece),
+        }
+    }
+    let plain = plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+    plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The names of a CSL-JSON list of people, as BibTeX writes them: `Family, Given and …`.
@@ -169,14 +171,14 @@ fn csl_kind(kind: &str) -> (&'static str, &'static str) {
 }
 
 /// The works of a CSL-JSON text, as entries.
-fn csl_json(text: &str) -> Result<Vec<Read>, BibError> {
+fn csl_json(text: &str) -> Result<Vec<BibEntry>, BibError> {
     let value: Value = serde_json::from_str(text).map_err(|error| BibError::NotCsl(error.to_string()))?;
     let items = match value {
         Value::Array(items) => items,
         single @ Value::Object(_) => vec![single],
         _ => return Err(BibError::NotCsl("expected a list of works".to_string())),
     };
-    Ok(items.iter().map(csl_entry).map(|entry| Read { entry, head: String::new(), fields: vec![] }).collect())
+    Ok(items.iter().map(csl_entry).collect())
 }
 
 /// One CSL-JSON work as an entry.
@@ -197,6 +199,7 @@ fn csl_entry(item: &Value) -> BibEntry {
         ("doi", csl_text(item, "DOI")),
         ("url", csl_text(item, "URL")),
         ("isbn", csl_text(item, "ISBN")),
+        ("abstract", without_tags(&csl_text(item, "abstract"))),
     ];
     let fields = pairs
         .into_iter()

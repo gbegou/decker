@@ -44,7 +44,7 @@ export function endingOf(name: string, known: readonly string[]): string | undef
 }
 
 /** The endings of the files decker writes as exports, each asked for with its own box. */
-export const EXPORT_ENDINGS = ["pdf", "docx", "pptx", "png", "svg", "zip", "dkl"] as const;
+export const EXPORT_ENDINGS = ["pdf", "docx", "pptx", "png", "svg", "zip", "dkl", "bib", "tex", "typ", "toml"] as const;
 
 /** What a box for exports offers: the filter and the ending to add, from the proposed name. */
 export function exportFilter(proposed: string): { filters: { name: string; extensions: string[] }[]; extension?: string } {
@@ -58,6 +58,10 @@ export function exportFilter(proposed: string): { filters: { name: string; exten
     svg: "SVG picture",
     zip: "Zip file",
     dkl: "decker layouts",
+    bib: "BibTeX",
+    tex: "LaTeX",
+    typ: "Typst",
+    toml: "decker notations",
   };
   return { filters: [{ name: `${names[extension]} (*.${extension})`, extensions: [extension] }], extension };
 }

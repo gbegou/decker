@@ -1,0 +1,274 @@
+<!--
+  What every window of decker Library has around its list: the name of the file and whose it is,
+  Undo and Redo, the document the entries go to, the options and the help; and at the bottom, for
+  a moment, what was done or why it could not be.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { onMount } from "svelte";
+  import { onMac, shownShortcut } from "$ui/commands/shortcut";
+  import Icon from "$ui/icons/Icon.svelte";
+  import { askLibraries, libraryOptions, type OpenLibrary } from "$ui/library/open.svelte";
+  import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
+  import type { ManagerOptions } from "$ui/wire/ManagerOptions";
+  import type { OpenPlace } from "$ui/wire/OpenPlace";
+  import { say } from "$ui/words/words";
+  import type { LibraryBackend } from "./backend";
+  import HelpBox from "./HelpBox.svelte";
+  import OptionsBox from "./OptionsBox.svelte";
+  import type { Tools } from "./tools";
+
+  interface Props {
+    backend: LibraryBackend;
+    library: OpenLibrary;
+    /** The document that asked for the window: the entries go to it at first. */
+    from: string | null;
+    content: Snippet<[Tools]>;
+  }
+  let { backend, library, from, content }: Props = $props();
+
+  let options = $state.raw<ManagerOptions | null>(null);
+  let places: OpenPlace[] = $state.raw([]);
+  /** The document the person chose for the entries. */
+  let chosen: string | null = $state(null);
+  let box: "options" | "help" | null = $state(null);
+  let said: { text: string; failed: boolean } | null = $state(null);
+  /** Entries the document has with another content: whether to replace them is asked. */
+  let clash: { names: string[]; keys: string[]; insert: boolean; place: OpenPlace } | null = $state.raw(null);
+  let forget: ReturnType<typeof setTimeout> | undefined;
+
+  const target = $derived(places.find((one) => one.place === chosen) ?? places[0] ?? null);
+  const kind = $derived(library.state.kind);
+  const own = $derived(options ? (kind === "Bibliography" ? options.bibliography : options.notations) === library.state.path : null);
+
+  // A document that asks for the window is the one to cite in.
+  $effect(() => {
+    if (from) chosen = from;
+    void lookForPlaces();
+  });
+
+  async function lookForPlaces(): Promise<void> {
+    try {
+      places = await library.places();
+    } catch {
+      // The other apps cannot be asked: the library is of use without them.
+      places = [];
+    }
+    // Another window may have made this file the person's own, or changed a choice. Not under the
+    // box that changes them; but a box asked for before they were read waits for them.
+    if (box !== "options" || !options) options = await libraryOptions(backend);
+  }
+
+  onMount(() => () => clearTimeout(forget));
+
+  // The diagnostics say what this window shows.
+  $effect(() => diagnosis()?.describing(() => [`library: ${kind}, session ${library.session}, revision ${library.state.revision}, error ${library.state.error ?? "none"}`]));
+
+  function tell(text: string, failed: boolean): void {
+    clearTimeout(forget);
+    said = text === "" ? null : { text, failed };
+    // A failure stays until it is closed: it may say what to do.
+    if (!failed) forget = setTimeout(() => (said = null), 6000);
+  }
+
+  // What is asked is done in the order it was asked: each step finds what the one before left.
+  let last: Promise<unknown> = Promise.resolve();
+  function run(job: () => Promise<string | null | void>): Promise<boolean> {
+    const done = last.then(() => attempt(job));
+    last = done;
+    return done;
+  }
+
+  async function attempt(job: () => Promise<string | null | void>): Promise<boolean> {
+    try {
+      tell((await job()) ?? "", false);
+      return true;
+    } catch (error) {
+      tell(error instanceof Error ? error.message : String(error), true);
+      return false;
+    }
+  }
+
+  async function give(names: string[], insert: boolean, replace: boolean, place: OpenPlace): Promise<void> {
+    await run(async () => {
+      const keys = await library.use(names, place.place, { insert, replace });
+      if (keys.length > 0) {
+        clash = { names, keys, insert, place };
+        return null;
+      }
+      return say(insert ? (kind === "Bibliography" ? "manager.cited" : "manager.inserted") : "manager.added", { name: place.name });
+    });
+  }
+
+  const tools: Tools = {
+    get target() {
+      return target;
+    },
+    get places() {
+      return places;
+    },
+    get options() {
+      return options;
+    },
+    get covered() {
+      return box !== null || clash !== null;
+    },
+    chose: (next) => (options = next),
+    run,
+    async use(names, insert) {
+      await lookForPlaces();
+      if (target && names.length > 0) await give(names, insert, false, target);
+      else await run(() => Promise.reject(new Error(say("manager.noTarget"))));
+    },
+  };
+
+  /** Takes this file as the person's own library. */
+  async function makeOwn(): Promise<void> {
+    await run(async () => {
+      await askLibraries(backend, { type: "Choose", value: { kind, path: library.state.path } });
+      options = await libraryOptions(backend);
+      return say("manager.made");
+    });
+  }
+
+  const mac = onMac();
+  function keyDown(event: KeyboardEvent): void {
+    const mod = mac ? event.metaKey : event.ctrlKey;
+    const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
+    const key = event.key.toLowerCase();
+    if (event.key === "F1") box = "help";
+    else if (mod && key === "w") backend.closeSelf();
+    else if (mod && key === "z" && !typing) void run(() => library.step(!event.shiftKey));
+    else if (mod && key === "y" && !typing) void run(() => library.step(false));
+    else return;
+    event.preventDefault();
+  }
+</script>
+
+<svelte:window onkeydown={keyDown} onfocus={() => void lookForPlaces()} />
+
+<div class="window">
+  <header>
+    <h1 title={library.state.path}>{library.name}</h1>
+    {#if own === true}
+      <span class="badge" title={say("manager.ownHelp")}>{say("manager.own")}</span>
+    {:else if own === false}
+      <span class="badge warn" title={say("manager.otherHelp")}>{say("manager.other")}</span>
+      <button type="button" class="link" onclick={() => void makeOwn()}>{say("manager.makeOwn")}</button>
+    {/if}
+    <span class="gap"></span>
+    <button
+      type="button"
+      class="quiet icon"
+      disabled={!library.state.undo}
+      aria-label={say("manager.undo")}
+      title="{library.state.undo ? say('manager.undoStep', { step: library.state.undo }) : say('manager.undo')} ({shownShortcut('Mod+Z', mac)})"
+      onclick={() => void run(() => library.step(true))}><Icon name="undo" /></button>
+    <button
+      type="button"
+      class="quiet icon"
+      disabled={!library.state.redo}
+      aria-label={say("manager.redo")}
+      title="{library.state.redo ? say('manager.redoStep', { step: library.state.redo }) : say('manager.redo')} ({shownShortcut('Mod+Shift+Z', mac)})"
+      onclick={() => void run(() => library.step(false))}><Icon name="redo" /></button>
+    <label class="target">
+      <span>{say("manager.target")}</span>
+      <select value={target?.place ?? ""} disabled={places.length === 0} onchange={(event) => (chosen = event.currentTarget.value)}>
+        {#each places as place (place.place)}
+          <option value={place.place} title={place.place}>{place.name}</option>
+        {:else}
+          <option value="">{say("manager.noTarget")}</option>
+        {/each}
+      </select>
+    </label>
+    <button type="button" class="quiet" onclick={() => (box = "options")}>{say("manager.options")}</button>
+    <button type="button" class="quiet" title="{say('manager.help')} (F1)" onclick={() => (box = "help")}>{say("manager.help")}</button>
+  </header>
+  {#if library.state.error}
+    <p class="notice" role="alert">{say("manager.unreadable", { why: library.state.error })}</p>
+  {:else if library.state.old_encoding}
+    <p class="notice" role="status">{say("manager.oldEncoding")}</p>
+  {/if}
+  <main>{@render content(tools)}</main>
+  {#if clash}
+    <div class="notice ask" role="alert">
+      <p>{say("manager.clash", { name: clash.place.name, keys: clash.keys.join(", ") })}</p>
+      <button type="button" onclick={() => (clash && void give(clash.names, clash.insert, true, clash.place), (clash = null))}>{say("manager.replace")}</button>
+      <button type="button" onclick={() => (clash = null)}>{say("manager.keep")}</button>
+    </div>
+  {/if}
+  {#if said}
+    <div class="toast" role={said.failed ? "alert" : "status"}>
+      <span>{said.text}</span>
+      <button type="button" class="quiet icon" aria-label={say("manager.close")} title={say("manager.close")} onclick={() => (said = null)}><Icon name="close" /></button>
+    </div>
+  {/if}
+</div>
+
+{#if box === "options" && options}
+  <OptionsBox {backend} {options} {kind} ondone={(next) => ((options = next ?? options), (box = null))} />
+{:else if box === "help"}
+  <HelpBox {kind} onclose={() => (box = null)} />
+{/if}
+
+<style>
+  .window {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: var(--panel);
+  }
+  header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 40px;
+    padding: 0 var(--space-5);
+    border-bottom: 1px solid var(--line);
+  }
+  h1 {
+    overflow: hidden;
+    font-size: var(--text-title);
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gap {
+    flex: 1;
+  }
+  .target {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: var(--space-4);
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+  .target select {
+    width: 170px;
+  }
+  main {
+    flex: 1;
+    min-height: 0;
+  }
+  .toast {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .notice {
+    padding: var(--space-4) var(--space-5);
+    background: var(--warning-soft);
+    font-size: var(--text-small);
+  }
+  .ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .ask p {
+    flex: 1;
+  }
+</style>

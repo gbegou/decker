@@ -25,7 +25,7 @@
 use decker_slides::{Element, ElementId, ElementKind, Look, Part, Rect, Size, Slide};
 
 use super::elements::Shown;
-use super::page::{background, has_notes, notes_in, Scene};
+use super::page::{background, has_notes, in_layout_font, notes_in, Scene};
 use super::variables::Variables;
 use super::{PageOf, Writer};
 use crate::source::{Call, Content, Value};
@@ -164,14 +164,15 @@ impl Writer<'_> {
             self.layer(scene, LayerOf { rank, element: None, from: 0, size }, 0.0, body, out);
             return;
         }
-        out.value(Call::new("slides.slide").named("background", background(scene, slide)).arg(body));
+        let call = in_layout_font(Call::new("slides.slide"), scene.layout);
+        out.value(call.named("background", background(scene, slide)).arg(body));
         let layer = Some(LayerOf { rank, element: None, from: 0, size });
         self.pages.push(PageOf { slide: scene.slide, click: None, layer });
     }
 
     /// Writes one picture of a layer, with a margin around its size.
     fn layer(&mut self, scene: &Scene, layer: LayerOf, margin: f64, body: Content, out: &mut Content) {
-        let call = Call::new("slides.layer")
+        let call = in_layout_font(Call::new("slides.layer"), scene.layout)
             .named("width", Value::Pt(layer.size.width + 2.0 * margin))
             .named("height", Value::Pt(layer.size.height + 2.0 * margin));
         out.value(call.arg(body));

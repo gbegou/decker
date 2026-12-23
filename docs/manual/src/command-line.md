@@ -39,6 +39,16 @@ decker import thesis.docx -o thesis.dkw
 decker import old-talk.pptx                   old-talk.dks
 ```
 
+## Your libraries
+
+```text
+decker bibliography                           your bibliography library, in its window
+decker bibliography other.bib                 another file
+decker notations                              your notation library
+```
+
+See [Your bibliography library](library/bibliography.md).
+
 ## When something is wrong
 
 ```text

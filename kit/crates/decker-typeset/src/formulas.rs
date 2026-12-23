@@ -23,8 +23,9 @@ pub fn draw_formulas(engine: &Engine, formulas: &[&str]) -> Vec<Option<String>> 
 
 /// The formulas, a page each; `None` when Typst refuses one of them.
 fn pages(engine: &Engine, formulas: &[&str]) -> Option<Vec<Option<String>>> {
+    // The edges are those of the ink: an index under the line would be cut else.
     let mut source =
-        String::from("#set page(width: auto, height: auto, margin: 2pt, fill: none)\n#set text(size: 14pt)\n");
+        String::from("#set page(width: auto, height: auto, margin: 2pt, fill: none)\n#set text(size: 14pt, top-edge: \"bounds\", bottom-edge: \"bounds\")\n");
     for (rank, formula) in formulas.iter().enumerate() {
         let next = if rank > 0 { "#pagebreak()\n" } else { "" };
         // Writing to a text cannot fail.

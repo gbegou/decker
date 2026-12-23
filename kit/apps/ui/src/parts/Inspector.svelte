@@ -13,6 +13,7 @@
   import type { Block } from "../wire/Block";
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
+  import type { Work } from "../wire/Work";
   import AtomPanel from "./inspect/AtomPanel.svelte";
   import FigurePanel from "./inspect/FigurePanel.svelte";
   import Formula from "./inspect/Formula.svelte";
@@ -143,6 +144,12 @@
   }
 
   /** The formula, the citation in the line is done: the caret goes after it, and one types on. */
+  /** The entries of the document, with the summaries of the person's library, read if it was not. */
+  async function citedWorks(): Promise<Work[]> {
+    await document.library();
+    return (await document.works())?.works ?? [];
+  }
+
   function atomDone(): void {
     document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
     onwent?.();
@@ -179,6 +186,7 @@
       ondone={atomDone}
       {names}
       {latex}
+      library={{ works: citedWorks, draw: (symbols) => document.drawSymbols(symbols) }}
     />
   {:else if block?.kind.type === "Raw"}
     <RawPanel

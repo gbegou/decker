@@ -12,6 +12,8 @@ import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { say } from "../words/words";
+import { showLibrary } from "../library/open.svelte";
+import type { MasterKind } from "../wire/MasterKind";
 import type { Access } from "../wire/Access";
 import type { VersionId } from "../wire/VersionId";
 import type { Block } from "../wire/Block";
@@ -89,6 +91,8 @@ export class OpenDocument extends DocumentCalls {
   redoName = $state<string | null>(null);
   /** The number of the state of the document: it grows with every change. */
   revision = $state(0);
+  /** Grows when the person's library changed elsewhere: a manager that shows it asks again. */
+  libraryRevision = $state(0);
   /** Why the last thing asked was refused, until the next thing asked. */
   refused = $state<string | null>(null);
   /** Whether unsaved work of an earlier run waits for the person to decide. */
@@ -434,6 +438,18 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
+   * Shows the window of the person's library, to cite in this document: the one that is open, in
+   * whatever app, or a new one. Why it could not be is said where refusals are.
+   */
+  async showLibrary(kind: MasterKind): Promise<void> {
+    try {
+      await showLibrary(this.backend, kind, this.session);
+    } catch (error) {
+      this.refused = say("manager.notShown", { why: messageOf(error) });
+    }
+  }
+
+  /**
    * Shows what changed since a version, as tracked changes in the document. One undo
    * takes the marks away.
    */
@@ -570,6 +586,9 @@ export class OpenDocument extends DocumentCalls {
         break;
       case "Closed":
         this.closed = true;
+        break;
+      case "Library":
+        this.libraryRevision += 1;
         break;
       case "FileChanged":
         this.fileChanged = true;

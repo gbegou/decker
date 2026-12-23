@@ -15,14 +15,20 @@
 //! answers with the questions, as between decker Stage and decker Talk.
 //!
 //! Finding each other, and who may come in, is in [`place`].
+//!
+//! The apps use the same doors between them, for what one does for another ([`neighbors`]): an
+//! entry of the library put in the document that decker Write has open, the one window of a
+//! library brought to the front.
 
 pub mod door;
+pub mod neighbors;
 pub mod place;
 pub mod reach;
 
 use std::io::{self, Read, Write};
 use std::sync::Arc;
 
+use decker_host::{Errand, ErrandDone};
 use interprocess::local_socket::Stream;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -68,7 +74,7 @@ struct Greeting {
     id: String,
 }
 
-/// What `decker mcp` asks of an app.
+/// What `decker mcp`, or another app, asks of an app.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value")]
 enum Asked {
@@ -83,6 +89,8 @@ enum Asked {
         /// Who asks, and what the person allowed when they started `decker mcp`.
         caller: Caller,
     },
+    /// To do what one app does for another.
+    Errand(Errand),
 }
 
 /// What an app answers.
@@ -93,6 +101,8 @@ enum Given {
     Has(bool),
     /// To [`Asked::Run`].
     Ran(Outcome),
+    /// To [`Asked::Errand`].
+    Errand(ErrandDone),
 }
 
 #[cfg(test)]

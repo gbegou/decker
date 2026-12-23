@@ -50,4 +50,5 @@ printed. A text left empty takes that of the first language.
 ## Your library
 
 As for the bibliography, a library of notations can be shared by all your documents: **Library**, then
-choose a file. Notations you add from it are copied into the document.
+choose a file. Notations you add from it are copied into the document. **Open library** shows it in
+[its own window](../library/notations.md).

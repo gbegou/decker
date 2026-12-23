@@ -29,6 +29,10 @@ title: string,
  */
 keywords: Array<string>, 
 /**
+ * The person's summary, in Markdown; empty for none.
+ */
+summary: string, 
+/**
  * Whether the document has an entry of this name.
  */
 in_document: boolean, 

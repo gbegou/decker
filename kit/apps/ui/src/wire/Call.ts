@@ -11,6 +11,7 @@ import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
 import type { LibraryChange } from "./LibraryChange";
 import type { MacroScope } from "./MacroScope";
+import type { ManagerCall } from "./ManagerCall";
 import type { MasterKind } from "./MasterKind";
 import type { NotationChange } from "./NotationChange";
 import type { NotationLibraryChange } from "./NotationLibraryChange";
@@ -58,7 +59,11 @@ title: string,
  * The locale of the person's system (`fr-CA`, `en_US.UTF-8`), which gives the new
  * document its language and its paper; empty or missing when it is not known.
  */
-locale: string, } } | { "type": "Bases" } | { "type": "SetAuthor", "value": { 
+locale: string, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SetAuthor", "value": { 
 /**
  * The session.
  */
@@ -374,7 +379,7 @@ session: SessionId, } } | { "type": "OpenAddress", "value": {
 /**
  * The address, as the link has it.
  */
-address: string, } } | { "type": "Diagnosis", "value": DiagnosisCall } | { "type": "CreatePresentation", "value": { 
+address: string, } } | { "type": "Diagnosis", "value": DiagnosisCall } | { "type": "Manager", "value": ManagerCall } | { "type": "CreatePresentation", "value": { 
 /**
  * The file or the folder of the new presentation.
  */

@@ -58,7 +58,23 @@ languages: Array<string>, } } | { "type": "RemoveGroup", "value": {
 /**
  * Its key.
  */
-key: string, } } | { "type": "FromLibrary", "value": { 
+key: string, } } | { "type": "Take", "value": { 
+/**
+ * The text of the file they come from.
+ */
+text: string, 
+/**
+ * The names of the entries.
+ */
+names: Array<string>, 
+/**
+ * Whether they take the place of entries of the same name.
+ */
+replace: boolean, 
+/**
+ * Whether to put the first at the caret, in the same step of undo.
+ */
+insert: boolean, } } | { "type": "FromLibrary", "value": { 
 /**
  * The names of the entries to copy.
  */

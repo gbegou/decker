@@ -447,6 +447,46 @@ const pictures = {
     return { page, after: helper.end };
   },
 
+  // decker Library
+  "library-bibliography": async (rig) => {
+    // The paper is open too: the window names it, and filters by what it cites.
+    await rig.open("write", await rig.copy("pendulum"));
+    const { page } = await rig.library("Bibliography", "library.bib");
+    await page.getByRole("option", { name: /ninety degrees/ }).click();
+    await page.locator("article img.math").first().waitFor();
+    await settle(page, 5000);
+    return page;
+  },
+  "library-summary": async (rig) => {
+    const { page } = await rig.library("Bibliography", "library.bib");
+    await page.getByRole("option", { name: /ninety degrees/ }).click();
+    await button(page, "Edit summary").click();
+    await settle(page, 1500);
+    return { page, clip: { x: 712, y: 45, width: 568, height: 700 } };
+  },
+  "library-proposal": async (rig) => {
+    const { page, folder } = await rig.library("Bibliography", "library.bib");
+    const helper = await assistant(rig, folder);
+    await helper.call("propose_entry", {
+      key: "okoro2023",
+      fields: { number: "1", pages: "3--11", doi: "10.5555/nom.2023.3" },
+      keywords: ["measurement", "pendulum"],
+      summary:
+        "**For you**: a gate sees the edge of the bob, so the time read is early by $d \\/ (2 v)$ (p. 5).\n\n- For a bob of 2 cm it is 0.4 % of the period: more than the drag in [@marsh2021]\n- Table 2 could not be read",
+      why: "Read from the paper you attached.",
+    });
+    await page.getByRole("option", { name: /Timing gates/ }).click();
+    await button(page, "Review").click();
+    await settle(page, 1500);
+    return { page, after: helper.end };
+  },
+  "library-notations": async (rig) => {
+    const { page } = await rig.library("Notations", "notations.toml");
+    await page.getByRole("article", { name: "amplitude" }).getByRole("button", { name: "Edit" }).click();
+    await settle(page, 1500);
+    return page;
+  },
+
   // decker Talk
   "talk-start": async (rig) => {
     const page = await rig.open("talk");

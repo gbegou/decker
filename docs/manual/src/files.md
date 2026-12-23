@@ -5,6 +5,8 @@
 | `.dkw` | a document of decker Write |
 | `.dks` | a presentation of decker Stage |
 | `.dkl` | layouts and themes, without slides |
+| `.bib` | a [bibliography library](library/bibliography.md), which other programs read too |
+| `.toml` | a [notation library](library/notations.md) |
 
 Each holds everything it needs: send that one file and nothing is missing.
 
@@ -14,7 +16,7 @@ already open.
 
 ## A folder instead of a file
 
-Any document can also be a folder: **File, Save as a folder…**. The three apps, the command line and Python
+Any document can also be a folder: **File, Save as a folder…**. The apps, the command line and Python
 open both. A folder is handy with git, or to edit the text with another program.
 
 A `.dkw` file is in fact a zip archive of such a folder. If decker is not at hand, any program that opens
@@ -78,4 +80,8 @@ Formulas are in Typst's math.
 | Linux | `~/.config/decker` |
 | macOS | `~/Library/Application Support/decker` |
 
-Your macros and the logs are there. Removing decker leaves this folder.
+Your macros and the logs are there, and `settings.toml` with where your libraries are, your research profile, and
+whether [looking up a DOI](library/bibliography.md#looking-up-a-doi) is allowed.
+
+decker uses the internet for two things only, each when you ask for it: looking up a DOI, and
+[sharing a document](write/versions.md) at the address of a git repository that you give. Removing decker leaves this folder.

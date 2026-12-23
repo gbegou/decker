@@ -34,4 +34,12 @@ similar: Array<Array<string>>,
 /**
  * What the file uses between keywords, for a form that writes them.
  */
-separator: string, };
+separator: string, 
+/**
+ * Groups of keys that are records of one work (same DOI, or same title and year).
+ */
+duplicates: Array<Array<string>>, 
+/**
+ * The first words of what starts like an entry in the file and cannot be read.
+ */
+unread: Array<string>, };

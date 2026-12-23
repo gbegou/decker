@@ -76,6 +76,25 @@ pub fn completed(change: NotationChange) -> Result<NotationChange, String> {
     })
 }
 
+/// The definitions of a LaTeX preamble, and what accepting each would do to a set.
+pub(crate) fn reviewed(text: &str, set: Option<&decker_science::NotationSet>) -> Vec<MacroReview> {
+    let mut reviews: Vec<MacroReview> = Vec::new();
+    for found in read_macros(text) {
+        let read = MacroRead {
+            name: found.name,
+            parameters: found.parameters,
+            latex: found.latex,
+            typst: found.typst,
+            problem: found.problem,
+        };
+        reviews.push(review_macro(&read, set));
+    }
+    for acronym in read_acronyms(text) {
+        reviews.push(review_acronym(&acronym.name, &acronym.short, &acronym.long, set));
+    }
+    reviews
+}
+
 impl Host {
     /// Answers a call about the notations. Any other call is given back (`Err`), for the
     /// rest of the host to answer.
@@ -129,24 +148,7 @@ impl Host {
     /// Reads the definitions of a LaTeX preamble and says, for each, what accepting it
     /// would do to the notations of the document.
     fn read_preamble(&self, session: crate::SessionId, text: String) -> Reply {
-        let asked = self.ask_for(session, move |open| {
-            let set = open.companions().notations.as_ref();
-            let mut reviews: Vec<MacroReview> = Vec::new();
-            for found in read_macros(&text) {
-                let read = MacroRead {
-                    name: found.name,
-                    parameters: found.parameters,
-                    latex: found.latex,
-                    typst: found.typst,
-                    problem: found.problem,
-                };
-                reviews.push(review_macro(&read, set));
-            }
-            for acronym in read_acronyms(&text) {
-                reviews.push(review_acronym(&acronym.name, &acronym.short, &acronym.long, set));
-            }
-            reviews
-        });
+        let asked = self.ask_for(session, move |open| reviewed(&text, open.companions().notations.as_ref()));
         match asked {
             Some(reviews) => Reply::PreambleRead(reviews),
             None => crate::host::unknown(session),

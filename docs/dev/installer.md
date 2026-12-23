@@ -1,19 +1,19 @@
 # The installer
 
 `npm run installer` (in `kit/apps/`) makes **one installer for decker Write, decker Stage,
-decker Talk and the `decker` command**, for the platform it runs on, and prints where the
+decker Talk, decker Library and the `decker` command**, for the platform it runs on, and prints where the
 file is: `kit/target/installer/`.
 
 | Platform | Result | Installs to | Status |
 |---|---|---|---|
 | Linux (Debian, Ubuntu, Mint) | `decker_<version>_<arch>.deb` | `/usr` | built and checked here, see below |
 | Windows 10/11 | `decker-<version>-setup.exe` (NSIS) | `%LOCALAPPDATA%\Programs\decker`, for the person, no administrator | built, installed, used and removed by CI at each push |
-| macOS 10.15 or newer | `decker-<version>.dmg` holding three `.app` | Applications, by dragging | built and each app started by CI at each push; never used by a person |
+| macOS 10.15 or newer | `decker-<version>.dmg` holding four `.app` | Applications, by dragging | built and each app started by CI at each push; never used by a person |
 
 ## The choice, and why
 
-Tauri's own bundler (`tauri build`) makes one installer **per app**: three installers,
-three uninstallers, the Python package three times. It cannot put several apps in one
+Tauri's own bundler (`tauri build`) makes one installer **per app**: four installers,
+four uninstallers, the Python package three times. It cannot put several apps in one
 package, and bending it (one app with the others as side programs) would give the other two
 no launcher, no icon and no window identity of their own. So the installer is **packaged by
 a small script (`kit/installer/`) from the programs Cargo builds**. A Tauri app is an
@@ -22,8 +22,8 @@ around it is a menu entry, an icon and the resource files, which is little to wr
 
 Nothing is downloaded at install time. What `npm run installer` does:
 
-1. `npm run build` builds the three pages (`kit/apps/*/dist`);
-2. `installer/common.mjs` runs `cargo build --release` for `decker-cli` and the three apps
+1. `npm run build` builds the four pages (`kit/apps/*/dist`);
+2. `installer/common.mjs` runs `cargo build --release` for `decker-cli` and the four apps
    with `custom-protocol`, in one command, so the shared libraries are compiled once;
 3. `linux.mjs`, `windows.mjs` or `macos.mjs` (picked by `installer/build.mjs`) lays out the
    files and makes the package. The scripts are plain Node with no packages; nothing goes
@@ -33,8 +33,8 @@ Nothing is downloaded at install time. What `npm run installer` does:
 
 | | Linux | Windows | macOS |
 |---|---|---|---|
-| The three apps | `/usr/bin/decker-write`, `-stage`, `-talk` | `decker-write.exe`... in the install folder | `decker Write.app`... |
-| Menu entry and icon of each | `/usr/share/applications/decker-<app>.desktop`, icons in `hicolor` | Start menu: one entry per app (icon inside the program) | the app's own icon |
+| The four apps | `/usr/bin/decker-write`, `-stage`, `-talk`, `-library` | `decker-write.exe`... in the install folder | `decker Write.app`... |
+| Menu entry and icon of each | `/usr/share/applications/decker-<app>.desktop`, icons in `hicolor` | Start menu: one entry per app (icon inside the program), two for Library (`.ico` files beside it) | the app's own icon |
 | `decker` command line | `/usr/bin/decker`, on the PATH | `decker.exe` in the install folder, which the installer adds to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
 | Python package for macros | **once**: `/usr/lib/decker/python/decker` | **once**: `python\decker` in the install folder | in each of Write and Stage: `Contents/Resources/python/decker` (0.5 MB; a Mac app is self-contained, and Talk runs no macros) |
 | Fonts, Typst packages, dictionaries | compiled into the programs: no files | same | same |
@@ -62,6 +62,23 @@ presentation a `.dks` file, and a folder still works, so:
 - macOS: `Info.plist` declares the document types and the exported types (`org.decker.write-document`,
   `org.decker.stage-presentation`). No test opens a file this way; macOS hands a double-clicked file over
   as an Apple event, which the apps do not handle yet, so File, Open in the app still applies.
+
+**decker Library has two entries.** It is one program (about 70 MB, most of it Typst and its fonts, so a second program
+would add as much) that shows a bibliography or notations, by the word it is started with. "decker Bibliography" and
+"decker Notations" in the menu start it with `bibliography` and `notations`, each with its icon. It runs once whoever
+starts it ([why and how](architecture/managers.md#one-window-for-a-file)). On a Mac it is one bundle, since a bundle has
+one icon and no arguments; its first window offers the two.
+
+**`.bib` files are not taken over.** Another program (JabRef, a text editor) opens them, and must go on.
+
+- Windows: `decker-library.exe` is written under `OpenWithList` of `.bib` and `.toml`, never as their default value nor as
+  a ProgID. The uninstaller removes its own keys and leaves what others wrote there.
+- macOS: the bundle opens `bib` and `toml` with the rank `Alternate`. decker Library handles the Apple event that brings
+  the file (`decker_shell::run_opening`). **Not tried on a Mac.**
+- Linux: the entries name no type for them. Where no program is set for a type, GNOME takes the first entry that names it
+  (tried with `gio mime`: an entry that names `text/x-bibtex` takes the file from the text editor), and there is no way to
+  say "only offered". The entry has `%f`, so it is in the full list of "Open with". `verify-linux.sh` checks that no
+  entry names these types.
 
 The apps need Rust 1.89 (the file lock is `File::try_lock` of the standard library).
 
@@ -102,7 +119,7 @@ nobody asked; the `.deb` does the job on the owner's kind of system.
 
 `kit/installer/verify-linux.sh [file.deb] [--install]` checks the package without
 installing it (files, menu entries, `ldd`, `decker --version`, a macro importing the package
-from the installed folder, `npm run smoke` of the three apps on a virtual screen), and with
+from the installed folder, `npm run smoke` of the four apps on a virtual screen), and with
 `--install` really installs, runs and removes it and checks nothing is left.
 
 What was run (Ubuntu-family container, release build, WebKitGTK 2.52): the build of the four
@@ -189,7 +206,7 @@ npm ci
 npm run installer
 ```
 
-What you should see: `npm run build` ending with three `built in ...` lines; then
+What you should see: `npm run build` ending with four `built in ...` lines; then
 `$ cargo build --release -p decker-cli ...` (the first time 15 to 40 minutes, several GB in
 `kit\target`); then `$ ...makensis.exe ...` and finally
 `Installer ready: ...\kit\target\installer\decker-0.1.0-setup.exe`.
@@ -198,8 +215,8 @@ Then, in order:
 
 1. Double-click the file. SmartScreen: "More info", "Run anyway". The installer shows the
    progress and ends; no question is asked (a WebView2 warning is the only possible one).
-2. The Start menu has **decker Write**, **decker Stage** and **decker Talk**, each with
-   its own icon. Start each: a window opens.
+2. The Start menu has **decker Write**, **decker Stage**, **decker Talk**, **decker Bibliography**
+   and **decker Notations**, each with its own icon. Start each: a window opens.
 3. In a **new** terminal: `decker --version` prints `decker 0.1.0`.
 4. Make a document: `decker --help`; in Write, File, New (or open a folder that holds
    `document.md`), type, save. In Stage open a folder with `presentation.toml`, then in Talk.
@@ -225,7 +242,7 @@ opened, and the pages were not looked at. The image is kept by each run (`decker
 
 To build it on a Mac: the Xcode command line tools (`xcode-select --install`),
 Rust (`rustup`) and Node 22+. In `kit/apps/`: `npm ci`, `npm run installer`. It makes
-`kit/target/installer/decker-0.1.0.dmg` for the Mac it runs on. Open it, drag the three apps
+`kit/target/installer/decker-0.1.0.dmg` for the Mac it runs on. Open it, drag the four apps
 to Applications, start each (first time: right-click, Open, as above). For the command
 line: `sudo ln -s "/Applications/decker Write.app/Contents/MacOS/decker" /usr/local/bin/decker`,
 then `decker --version`. If it fails, send the last 60 lines of the output of

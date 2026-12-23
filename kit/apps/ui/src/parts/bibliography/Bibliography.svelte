@@ -100,6 +100,11 @@
     void refresh(false);
   });
 
+  // Its file was changed elsewhere: in decker Library, by another program.
+  $effect(() => {
+    if (document.libraryRevision > 0) void refresh(true);
+  });
+
   // A request for a new work (the command) opens the form.
   let seen = 0;
   $effect(() => {

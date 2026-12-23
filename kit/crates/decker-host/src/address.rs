@@ -63,6 +63,19 @@ pub(crate) fn open(address: &str) -> Result<(), String> {
     command.arg(&target).spawn().map(|_| ()).map_err(|error| format!("{target}: {error}"))
 }
 
+/// Opens a file with the program the person reads such files with.
+///
+/// # Errors
+///
+/// A sentence for the person when the file is no PDF or the opener cannot be started.
+pub(crate) fn open_file(file: &std::path::Path) -> Result<(), String> {
+    // A library comes from anyone: what it names is opened when it is a PDF, never run.
+    if !file.extension().is_some_and(|end| end.eq_ignore_ascii_case("pdf")) {
+        return Err(format!("{} is not a PDF file.", file.display()));
+    }
+    open_folder(file)
+}
+
 /// Shows a folder of the person's in the file manager of the computer.
 ///
 /// # Errors

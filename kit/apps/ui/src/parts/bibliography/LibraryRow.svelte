@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { KeywordCount } from "../../wire/KeywordCount";
   import type { LibraryWork } from "../../wire/LibraryWork";
+  import { firstWords } from "../../library/summary";
   import { say } from "../../words/words";
   import KeywordChips from "./KeywordChips.svelte";
   import { authorsLine, kindLabel } from "./works";
@@ -32,6 +33,7 @@
   </div>
   <p class="line">{authorsLine(work, say("bibliography.and"), say("bibliography.etAl"))}{work.year ? ` (${work.year})` : ""}</p>
   <p class="title">{work.title}</p>
+  {#if work.summary}<p class="line summary">{firstWords(work.summary)}</p>{/if}
   <KeywordChips items={work.keywords} {known} onchange={onkeywords} />
   <div class="row">
     <button type="button" onclick={oncite}>{say("bibliography.cite")}</button>

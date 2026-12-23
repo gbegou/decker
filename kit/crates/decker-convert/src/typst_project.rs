@@ -10,11 +10,12 @@
 //!   decker.typ       decker's template: the functions main.typ calls
 //!   slides.typ       those of slides, for a presentation
 //!   notations.typ    the notations, when the document has some
+//!   fonts/           Fira Sans and Fira Math, for a presentation that uses them
 //!   references.bib   the bibliography, and every picture, at the paths the
 //!   figures/…        document names them by
 //! ```
 //!
-//! `typst compile main.typ` then gives the same pages as decker. From there the person
+//! `typst compile main.typ` (with `--font-path fonts` when there is that folder) then gives the same pages as decker. From there the person
 //! owns the source: this is the way out of decker, kept open on purpose.
 
 use std::path::Path;
@@ -23,8 +24,8 @@ use decker_doc::Document;
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_slides::Presentation;
 use decker_typeset::{
-    slides, slides_template, template, typeset, Engine, FileProblem, Files, Options, DEFINITIONS_FILE, MAIN_FILE,
-    TEMPLATE_FILE,
+    slide_font_files, slides, slides_template, template, typeset, Engine, FileProblem, Files, Options,
+    DEFINITIONS_FILE, FONTS_FOLDER, MAIN_FILE, SLIDE_FONT, TEMPLATE_FILE,
 };
 
 use crate::ConvertError;
@@ -90,6 +91,7 @@ fn write(
     files: &Files,
     to: &Path,
 ) -> Result<Vec<String>, ConvertError> {
+    let source_names_slide_font = source.contains(&format!("\"{SLIDE_FONT}\""));
     let mut written = vec![(MAIN_FILE.to_string(), source.into_bytes())];
     written.extend(templates.iter().map(|(name, text)| ((*name).to_string(), text.as_bytes().to_vec())));
     if let (Some(notations), false) = (&options.notations, refused.0) {
@@ -103,6 +105,12 @@ fn write(
         written.push((template.file.clone(), template.text.clone().into_bytes()));
     }
     written.extend(files.used());
+    // Typst alone has not the font of new presentations. A document uses it when its layout
+    // or a slide names it, and the source then holds its name.
+    if source_names_slide_font {
+        let fonts = slide_font_files().map(|(name, content)| (format!("{FONTS_FOLDER}/{name}"), content.to_vec()));
+        written.extend(fonts);
+    }
     for (name, content) in &written {
         crate::files::write(to, name, content)?;
     }
@@ -179,5 +187,23 @@ mod tests {
         let main = std::fs::read_to_string(place.path().join("main.typ")).expect("read");
         let alone = engine.compile(&main, &Files::folder(place.path())).expect("typeset from the export alone");
         assert_eq!(alone.page_count(), 5);
+        assert!(!place.path().join("fonts").exists(), "the sample does not use decker's font of slides");
+    }
+
+    #[test]
+    fn a_presentation_in_fira_sans_takes_the_font_along() {
+        let place = tempfile::tempdir().expect("a folder");
+        let mut presentation = decker_slides::Presentation::new();
+        let mut theme = decker_slides::Theme { name: "Plain".into(), ..decker_slides::Theme::default() };
+        theme.style.font = Some(decker_typeset::SLIDE_FONT.into());
+        presentation.push_theme(theme);
+        let look = decker_slides::SlideAttrs { layout: Some("Plain".into()), ..decker_slides::SlideAttrs::default() };
+        presentation.push_slide(look);
+        let options = super::slides::Options::default();
+        super::export_presentation(&Engine::new(), &presentation, &Files::none(), &options, place.path())
+            .expect("exported");
+        for name in ["FiraSans-Regular.ttf", "FiraMath-Regular.otf", "FiraSans-OFL.txt"] {
+            assert!(place.path().join("fonts").join(name).exists(), "{name}");
+        }
     }
 }

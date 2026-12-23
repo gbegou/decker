@@ -29,10 +29,13 @@ mod companions;
 mod complete;
 mod count;
 mod folder;
+mod full_path;
 mod history;
+mod kept_text;
 mod labels;
 mod library;
 mod macros;
+mod manager;
 mod master;
 mod notation_library;
 mod notations;
@@ -59,10 +62,15 @@ pub use companions::{Bibliography, Companions};
 pub use complete::{Names, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
+pub use full_path::full_path;
 pub use history::{FileEdit, History, Stepped};
 pub use labels::describe_block;
 pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryView, LibraryWork};
 pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
+pub use manager::{
+    read_paper, read_references, ExportForm, FieldProposal, Focus, LibraryProposal, LibraryState, OpenLibrary,
+    PaperText, Profile, ProposalAnswer, ProposalKind, Proposals,
+};
 pub use master::{Master, MasterText, Presence};
 pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
 pub use notations::{
@@ -92,4 +100,4 @@ pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock
 pub use view::{BlankPage, PageView, View};
 pub use window::WindowRequest;
 pub use worker::Session;
-pub use works::{works, works_with, Work, WorkEdit, WorkField, Works};
+pub use works::{works, works_of, works_with, Work, WorkEdit, WorkField, Works};

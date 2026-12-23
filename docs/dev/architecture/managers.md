@@ -1,0 +1,138 @@
+# The managers and decker Library
+
+A person has a bibliography and a set of notations for all their documents: the **libraries**. A document has its own
+copy of what it uses. The managers inside decker Write are described with [the apps](apps.md#the-bibliography-manager);
+this page is about a library open **by itself**, in a window of decker Library, and about what comes from outside: a
+DOI, a PDF, an assistant.
+
+## One path for both
+
+`OpenLibrary` (`decker-session/src/manager/`) is a `.bib` or a notation file with undo, without a document. It uses the
+same pieces as a document's manager:
+
+| | A document | A library |
+|---|---|---|
+| The file, kept as written | `BibSource`, `NotationSource` | the same |
+| A change | `BibChange`, `NotationChange`, made by `open/apply.rs` | the same |
+| What the window asks | `Call::Works`, `ChangeWorks`, `Notations`, `ChangeNotations` | the same calls, with the number of the library |
+| Undo | the document's history | texts of the file, in `OpenLibrary` |
+
+A library has a number like a document (`SessionId`): the host looks for it among its libraries first
+(`decker-host/src/manager/mod.rs`, `manager_call`), so the lists and the forms (`ui/src/parts/bibliography`,
+`parts/notations`) work on either. What only a library has goes through `Call::Manager` (`messages.rs`).
+
+| Folder | |
+|---|---|
+| `decker-session/src/manager/` | the file, export, PDF, profile, proposals |
+| `decker-host/src/manager/` | the calls, the errands between programs, the watch |
+| `decker-papers/` | PDF text, identifiers, the lookup of a DOI |
+| `apps/library/` | the windows; what they share with Write is in `ui/src/library/` and `ui/src/parts/library/` |
+| `decker-mcp/src/link/neighbors.rs` | finding and starting decker Library |
+| `decker-mcp/src/tools/library/` | the tools of an assistant |
+
+## Writing the file
+
+Every change is written at once: read again, changed, written beside the file, renamed over it. If the file changed
+since it was read, the change is made on the new text; a change that no longer applies (its entry is gone) is refused
+with a sentence. `kept_text.rs` keeps the encoding (UTF-8, with or without its mark, or Windows-1252): a character that
+the old encoding lacks is refused, not replaced.
+
+`watch.rs` looks at the dates of the open files once a second and tells the windows (`Event::Library`), those of the
+documents that show the library too. A date and a length, not the notifications of the system: these miss files in
+synced folders and on network drives, which is where these files are.
+
+A window keeps a form that is being filled in when the file changes under it. The form is applied to the new text when
+it is saved.
+
+## One window for a file
+
+The windows belong to one program, `decker-library`, which runs once. Two programs for the two managers were
+considered and left: each would carry the same 70 MB (Typst, its fonts), and a person with both open would have two
+processes for one task. The two entries in the menu of the system start the same program with a word, `bibliography` or
+`notations`, and each has its icon. A window has the icon of what it shows. On Windows and in some Linux desktops the
+windows of both are grouped under one button of the task bar; on a Mac there is one application, whose first window
+offers the two.
+
+`neighbors::take_turn` is the first thing the program does. It takes a lock on `library.lock`, in the folder where the
+programs of a person leave their doors (see [the assistants](programs.md)). Who has the lock is the one. Another start
+asks the running one, through its door, to show the file (`Errand::Show`), then ends. If the first is still starting,
+the second waits. The system gives the lock back however the program ends.
+
+So a button of decker Write only has to *start* decker Library with the file and `--from` the document. The window comes to
+the front if it is there, and is told which document asked. `apps/library/e2e/app.smoke.mjs` does all this with the
+real programs.
+
+In a browser (`decker serve`) there is no second program: a page is a window.
+
+## With an open document
+
+`errands.rs` has what a program does for another: say what it has open (`Places`), what a document uses (`Used`), take
+entries (`Give`), show a library (`Show`). A program first asks its own host, then the others through their doors
+(`Neighbors`). Citing from decker Library is `Give`: the document's session makes one step of undo of it, with the
+entry copied and the citation at the caret, as from the docked panel. The entry travels as text, without the person's
+own fields and with its abbreviations written out. A key the document has with another content comes back as a clash,
+and the person chooses.
+
+## The person's own fields
+
+Two fields of an entry are the person's: the summary and the path of the PDF (`bib/personal.rs`, `PRIVATE_FIELDS`). They
+stay out of a document's copy and of an export unless asked.
+
+The summary is in **`comment`**. The choice was made by looking at what others do with it: JabRef shows it as the comments of
+the entry, on several lines, and reads Markdown; Zotero imports it as a note; BibTeX styles ignore it. An invented
+field would be kept by JabRef and lost by Zotero. A summary already in `annotation`, `annote` or `review` is read and
+rewritten where it is. `abstract` is another field: the publisher's.
+
+The PDF is in `file`, as `name:path:type`, relative to the library when it is below its folder.
+
+## The network
+
+**decker makes no connection to the internet except these, each for an action of the person:**
+
+| Action | To | What is sent | Allowed by |
+|---|---|---|---|
+| Look up DOI, Complete from DOI | `https://doi.org/`, which redirects to the publisher's registry (Crossref, DataCite…) | the DOI, or the arXiv number as a DOI; the name `decker` | a question the first time, naming this; then Options |
+| Share, Send, Receive changes | the git address the person wrote ([sharing](sharing.md)) | the versions of the document | writing the address |
+
+A new one needs: its line here and in the manual, an action that names it, a question that says what is sent and to whom,
+and tests against a server of their own. It is never made in the background.
+
+`decker-papers/src/lookup.rs` has the only code for the first. It checks nothing about consent: the host does
+(`answers.rs`, `may_look_up`), and refuses the call when it was not given, whatever the window does. It never tries twice and
+gives up after 20 seconds. The answer is a record like a file from a reference manager: it goes through the same reader, and
+is shown field by field; nothing is written before the person takes it. Tests name a server of this computer in
+`DECKER_DOI_REGISTRY`; an address of any other computer there is ignored. No test, and nothing in the CI, asks doi.org.
+
+Why `ureq` and `rustls` with `ring`: [third-party material](../third-party.md#papers-and-dois-decker-papers).
+
+## Papers
+
+`pdf.rs` reads the text of a PDF with `hayro-interpret`: the letters with their places, put back in words, lines
+and paragraphs. The title and the authors are those the file says of itself; many say nothing. No title is guessed from
+the first page: a DOI found there is worth more, since "Complete from DOI" then gives a record that is right. An entry is
+"To complete" when a needed field is missing: no field of decker's own is written for it. A PDF
+that is a scan has no text, and gives an entry named after its file.
+
+## Assistants
+
+`decker mcp` has six tools for the libraries, which need no document: `search_library`, `read_entries`, `read_paper`,
+`research_profile`, `propose_entry`, `propose_notation`; and a prompt, `summarize_paper`, which gathers the person's
+profile, the rules of a good summary and the order of the tools. The person's own libraries are read without a question,
+since they named them in decker; another file is asked for.
+
+**An assistant never writes in a library.** A proposal goes to a file of the settings folder, `proposals/`, one for each
+library, so it can be left while no window is open. The window shows each value beside what is there *now*
+(`proposals.rs` fills it in when the proposal is shown). What the person takes is an ordinary change, undone like any.
+
+The profile (`profile.rs`) is in `settings.toml`: a text, and one for each keyword the person chose.
+
+## Tests
+
+| | |
+|---|---|
+| `decker-science`, `bib/` | files kept byte for byte, abbreviations, personal fields |
+| `decker-session/tests/manager.rs` | changes, undo, another program writing, encodings, merging, export, PDF, proposals |
+| `decker-host/tests/` | the calls, the consent, errands between two hosts |
+| `decker-cli/tests/mcp_library.rs` | a stub assistant, from the PDF to the entry the person took |
+| `apps/library/e2e/*.test.mjs` | the windows in a browser, alone and beside decker Write; a registry of the test's own |
+| `apps/library/e2e/app.smoke.mjs` | the real program: one process, one window for a file, beside decker Write |

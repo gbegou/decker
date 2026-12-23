@@ -6,7 +6,8 @@
 //! that are seen to be something else. Everything is an ordinary theme, which the person
 //! changes in the view "Layouts and themes".
 //!
-//! Only fonts that come with decker are used, so the text has decker's own.
+//! The font is Fira Sans, drawn to be read on a screen from afar; it comes with decker, with
+//! a font of formulas that goes with it (`decker_typeset::SLIDE_FONT`).
 
 use decker_doc::Align;
 use decker_slides::{
@@ -69,7 +70,8 @@ fn theme(name: &str, size: Size) -> Theme {
         QUIET,
     ];
     let mut theme = Theme::standard(name, size);
-    theme.style = Style { color: Some(INK), accent: Some(ACCENT), palette, ..Style::default() };
+    let font = Some(decker_typeset::SLIDE_FONT.to_string());
+    theme.style = Style { font, color: Some(INK), accent: Some(ACCENT), palette, ..Style::default() };
     for placeholder in &mut theme.placeholders {
         place(placeholder, Preset::Content, size);
         if placeholder.name == "subtitle" {

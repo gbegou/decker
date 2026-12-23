@@ -35,6 +35,32 @@
 #let bullets = ([•], [–], [◦])
 
 // ---------------------------------------------------------------------------------------
+// Fonts
+// ---------------------------------------------------------------------------------------
+
+// Whether a font is Fira Sans, the font of new presentations, which has its own habits below.
+#let is-fira(font) = lower(font) == "fira sans"
+
+// The fonts of the formulas beside a font of text, in the order they are tried. Beside Fira
+// Sans the thin serif letters of New Computer Modern look like those of another slide: Fira
+// Math is drawn to go with it. It lacks some letters (script, Fraktur, rare relations),
+// which come from New Computer Modern, one by one. So does the Greek nu, on purpose: in Fira
+// Math nobody tells it from a v, and a viscosity is not a speed.
+#let math-faces(font) = if is-fira(font) {
+  ((name: "Fira Math", covers: regex("[^ν𝛎𝜈𝝂]")), "New Computer Modern Math")
+} else {
+  ("New Computer Modern Math",)
+}
+
+// Content in a font (`none` leaves the one around), with the formulas that go with it, and
+// for Fira Sans, whose small letters are tall, more room between the lines and the paragraphs.
+#let in-font(font, body) = if font == none { body } else {
+  show math.equation: set text(font: math-faces(font))
+  set par(leading: 0.75em, spacing: 0.85em) if is-fira(font)
+  text(font: font, body)
+}
+
+// ---------------------------------------------------------------------------------------
 // The presentation and its slides
 // ---------------------------------------------------------------------------------------
 
@@ -60,15 +86,17 @@
 
 // One page: a slide, or a slide at one click. `marks` are the headings that give the PDF
 // its bookmarks: `(level:, title:)`, the section, the subsection, the title of the slide.
-#let slide(background: none, marks: (), body) = page(fill: background, {
+// `font` is the font of its layout: what tables, formulas, plans and captions are set in,
+// and texts that choose none.
+#let slide(background: none, font: none, marks: (), body) = page(fill: background, in-font(font, {
   for mark in marks { heading(level: mark.level, mark.title) }
   body
-})
+}))
 
 // A page of paper for the speaker: the slide (its size is `width` by `height`) made smaller to
 // the width of the text, the section and the number of the slide above it, the notes under
 // it. Long notes go on to the next page.
-#let notes-page(width: 960pt, height: 540pt, section: "", number: "", notes: none, background: none, marks: (), body) = {
+#let notes-page(width: 960pt, height: 540pt, section: "", number: "", notes: none, background: none, font: none, marks: (), body) = {
   let margin = 56pt
   let factor = calc.min((595.28pt - 2 * margin) / width, 380pt / height)
   page(
@@ -82,7 +110,12 @@
         height: height * factor,
         stroke: 0.5pt + luma(160),
         clip: true,
-        align(top + left, scale(factor * 100%, origin: top + left, box(width: width, height: height, fill: background, body))),
+        align(top + left, scale(factor * 100%, origin: top + left, box(
+          width: width,
+          height: height,
+          fill: background,
+          in-font(font, body),
+        ))),
       ))
       v(18pt)
       text(size: 12pt, par(leading: 0.7em, notes))
@@ -101,7 +134,12 @@
 
 // One layer of a slide played click by click: a picture with nothing behind it, laid by
 // the window over those before.
-#let layer(width: 0pt, height: 0pt, body) = page(width: width, height: height, fill: none, body)
+#let layer(width: 0pt, height: 0pt, font: none, body) = page(
+  width: width,
+  height: height,
+  fill: none,
+  in-font(font, body),
+)
 
 // An element at its place: its left and top edges, its size, turned clockwise about its
 // centre by `rotation` degrees. What it is goes inside a box of its size.
@@ -160,11 +198,10 @@
 // the size and font it sets for itself (`none` for those of the box).
 #let paragraph(align: left, bullet: none, size: none, font: none, body) = {
   set text(size: size) if size != none
-  set text(font: font) if font != none
   let shown = if bullet == none { body } else {
     list(marker: bullets.at(calc.rem(bullet, bullets.len())), indent: bullet * 1.2em, body)
   }
-  std.align(align, shown)
+  std.align(align, in-font(font, shown))
 }
 
 // A box of text. `paragraphs` are contents (see `paragraph`); `vertical` is where they sit
@@ -181,9 +218,10 @@
   colour: black,
   bold: false,
 ) = block(width: 100%, height: 100%, fill: fill, stroke: stroke, inset: text-inset, {
-  set text(size: size, fill: colour, weight: if bold { "bold" } else { "regular" })
-  set text(font: font) if font != none
-  let body = paragraphs.join(parbreak())
+  // The bold of Fira Sans is very black in the size of a title: its semibold is enough.
+  let heavy = if font != none and is-fira(font) { "semibold" } else { "bold" }
+  set text(size: size, fill: colour, weight: if bold { heavy } else { "regular" })
+  let body = in-font(font, paragraphs.join(parbreak()))
   align(vertical, if shrink { shrunk(body) } else { body })
 })
 

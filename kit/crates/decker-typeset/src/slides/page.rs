@@ -72,6 +72,15 @@ fn readable(chosen: Option<Color>, behind: Color) -> Option<Color> {
     Some(if contrast(WHITE) > contrast(BLACK) { WHITE } else { BLACK })
 }
 
+/// The call of a page with the font of its layout, which everything on it that names no
+/// font of its own is set in.
+pub(super) fn in_layout_font(call: Call, layout: &Layout) -> Call {
+    match &layout.style.font {
+        Some(font) => call.named("font", font.as_str()),
+        None => call,
+    }
+}
+
 impl Writer<'_> {
     /// Writes the pages of a slide: one, one a click, or its layers (see [`Pages`]).
     pub(super) fn write_slide(&mut self, index: usize, slide: &Slide, out: &mut Content) {
@@ -116,6 +125,7 @@ impl Writer<'_> {
                 Pages::Slides | Pages::Clicks | Pages::Layers => Call::new("slides.slide"),
             };
             // What the page holds comes last: see `on_last_page`.
+            let call = in_layout_font(call, &layout);
             out.value(call.named("background", background(&scene, slide)).named("marks", marks).arg(body));
             self.pages.push(PageOf { slide: slide.id, click, layer: None });
         }

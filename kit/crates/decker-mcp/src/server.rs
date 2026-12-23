@@ -20,6 +20,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use decker_host::Host;
+use decker_session::Settings;
 use serde_json::{json, Value};
 
 use crate::access;
@@ -27,6 +28,7 @@ use crate::consent::{Caller, Permission, Question};
 use crate::desk::Desk;
 use crate::link::reach::{self, Reach};
 use crate::outcome::{Outcome, Stop};
+use crate::prompts;
 use crate::protocol::{self, Form, Program, Said};
 use crate::rpc::{self, Failure, Message, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND};
 use crate::tools::{self, Tool};
@@ -105,6 +107,7 @@ pub fn serve<W: Write + Send + 'static>(input: impl BufRead, output: W, host: Ho
     let tools = Arc::new(tools::all());
     let (jobs, waiting) = mpsc::channel();
     let (answers, answered) = mpsc::channel();
+    let settings = host.library_settings();
     let worker = Worker {
         desk: Desk::alone(host),
         setup,
@@ -117,7 +120,7 @@ pub fn serve<W: Write + Send + 'static>(input: impl BufRead, output: W, host: Ho
         reach: Reach::default(),
     };
     let worker = thread::spawn(move || worker.work(&waiting));
-    let reader = Reader { tools, shared, jobs, answers, shaken: None };
+    let reader = Reader { tools, shared, jobs, answers, shaken: None, settings };
     let read = reader.read(input);
     // The reader is gone and with it the way to the worker, which ends after its last call.
     let _ = worker.join();
@@ -136,6 +139,8 @@ struct Reader<W: Write> {
     answers: Sender<(Value, Option<Value>)>,
     /// The program that shook hands, if one did.
     shaken: Option<Program>,
+    /// Where the person's library is named, for the prompts.
+    settings: Settings,
 }
 
 impl<W: Write> Reader<W> {
@@ -199,6 +204,10 @@ impl<W: Write> Reader<W> {
         match (method, program.form) {
             ("server/discover", Form::Alone) => Ok(Some(protocol::discovered())),
             ("tools/list", form) => Ok(Some(protocol::listed(form, &self.tools))),
+            ("prompts/list", form) => Ok(Some(protocol::kept(form, prompts::listed()))),
+            ("prompts/get", form) => {
+                prompts::got(&params, &self.settings).map(|got| Some(protocol::in_form(form, got)))
+            }
             ("tools/call", _) => {
                 self.check_call(&params)?;
                 locked(&self.shared.wanted).push(id.clone());

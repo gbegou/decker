@@ -10,6 +10,18 @@ use crate::{Engine, Files};
 /// The font Typst falls back to when none of those named can be found.
 const DEFAULT_FONT: &str = "Libertinus Serif";
 
+/// The families a person can choose for text, in alphabetical order: those decker comes with and
+/// those of the `fonts/` folder of the document. Fonts of formulas are left out: words set in one
+/// have no italic and no bold.
+pub fn families_for_text(engine: &Engine, files: &Files) -> Vec<String> {
+    let mut families = engine.font_families();
+    families.extend(files.fonts().iter().map(|font| font.info().family.clone()));
+    families.retain(|family| !family.ends_with(" Math"));
+    families.sort();
+    families.dedup();
+    families
+}
+
 /// A font a layout names that is not there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissingFont {
@@ -70,5 +82,17 @@ impl MissingFont {
             "The font \"{}\" is not available; \"{}\" is used instead. Put its file in the fonts folder of the document.",
             self.family, self.fallback
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fonts_offered_are_for_text() {
+        let offered = families_for_text(&Engine::new(), &Files::none());
+        assert!(offered.iter().any(|family| family == crate::SLIDE_FONT), "{offered:?}");
+        assert!(offered.iter().all(|family| !family.contains("Math")), "{offered:?}");
     }
 }

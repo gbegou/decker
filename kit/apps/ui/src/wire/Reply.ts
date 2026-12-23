@@ -16,6 +16,7 @@ import type { LibraryView } from "./LibraryView";
 import type { MacroConsent } from "./MacroConsent";
 import type { MacroList } from "./MacroList";
 import type { MacroReview } from "./MacroReview";
+import type { ManagerReply } from "./ManagerReply";
 import type { Measures } from "./Measures";
 import type { Metadata } from "./Metadata";
 import type { NotationLibraryView } from "./NotationLibraryView";
@@ -82,7 +83,7 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
 /**
  * Who saved the file last: their name signs the changes.
  */
@@ -128,4 +129,4 @@ revision: number,
 /**
  * The blocks, in order.
  */
-blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroNeedsConsent", "value": MacroConsent } | { "type": "Diagnosis", "value": DiagnosisReply } | { "type": "PdfTalk", "value": PdfTalk } | { "type": "PdfPage", "value": PageView | null };
+blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroNeedsConsent", "value": MacroConsent } | { "type": "Diagnosis", "value": DiagnosisReply } | { "type": "Manager", "value": ManagerReply } | { "type": "PdfTalk", "value": PdfTalk } | { "type": "PdfPage", "value": PageView | null };

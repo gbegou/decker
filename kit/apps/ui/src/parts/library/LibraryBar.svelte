@@ -42,6 +42,9 @@
 <div class="bar">
   <p class="path">{path ? say("library.path", { path }) : none}</p>
   <div class="tools">
+    {#if path}
+      <button type="button" class="main" onclick={() => void document.showLibrary(kind)}>{say("manager.open")}</button>
+    {/if}
     <button type="button" onclick={() => void choose()}>{say("library.choose")}</button>
     {#if path}
       <button type="button" onclick={() => void refresh(true)}>{say("library.reload")}</button>

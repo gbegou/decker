@@ -52,34 +52,35 @@ pub enum NotationsError {
 }
 
 /// What a change leaves to do besides writing the file.
-struct Applied {
+pub(crate) struct Applied {
     /// The undo menu's name for the step.
-    name: &'static str,
+    pub name: &'static str,
     /// The entry concerned.
-    entry: Option<String>,
+    pub entry: Option<String>,
     /// An entry that was renamed: the formulas and text follow.
-    renamed: Option<(String, String)>,
+    pub renamed: Option<(String, String)>,
     /// What an import added or replaced.
-    imported: Vec<String>,
+    pub imported: Vec<String>,
     /// What was copied from the master file.
-    copied: Vec<String>,
+    pub copied: Vec<String>,
     /// What clashed with it and was left.
-    clashes: Vec<String>,
+    pub clashes: Vec<String>,
     /// How many entries were removed.
-    count: usize,
+    pub count: usize,
     /// The name to put in the text at the caret, in the same step.
-    insert: Option<String>,
+    pub insert: Option<String>,
 }
 
 /// What a change may need besides the file it is made on.
-struct Context<'a> {
+#[derive(Default)]
+pub(crate) struct Context<'a> {
     /// The master notations file as last read.
-    library: Option<&'a NotationSource>,
+    pub library: Option<&'a NotationSource>,
     /// The names the document uses, formulas and acronyms.
-    used: HashSet<String>,
+    pub used: HashSet<String>,
     /// The entries of the document the text uses that the file lacks (see
     /// [`crate::notations::missing_from`]).
-    missing: Vec<String>,
+    pub missing: Vec<String>,
 }
 
 /// The entry named `name` of the set.
@@ -117,10 +118,14 @@ fn named(entry: Entry, name: &str) -> Entry {
 }
 
 /// Makes the change in the text of the file.
-fn apply(source: &mut NotationSource, change: NotationChange, context: &Context) -> Result<Applied, NotationError> {
+pub(crate) fn apply(
+    source: &mut NotationSource,
+    change: NotationChange,
+    context: &Context,
+) -> Result<Applied, NotationError> {
     let set = source.set()?;
     let mut applied = Applied {
-        name: "Change a notation",
+        name: "Change notation",
         entry: None,
         renamed: None,
         imported: vec![],
@@ -132,37 +137,37 @@ fn apply(source: &mut NotationSource, change: NotationChange, context: &Context)
     match change {
         NotationChange::Put { old, entry } => apply_put(source, (old, *entry), &set, context, &mut applied)?,
         NotationChange::Remove { name } => {
-            applied.name = "Delete a notation";
+            applied.name = "Delete notation";
             source.remove(&name)?;
         }
         NotationChange::Duplicate { name } => {
-            applied.name = "Duplicate a notation";
+            applied.name = "Duplicate notation";
             let copy = named(find(&set, &name)?, &set.free_name(&name));
             applied.entry = Some(copy.name().to_string());
             source.put(None, copy)?;
         }
         NotationChange::Move { name, before } => {
-            applied.name = "Move a notation";
+            applied.name = "Move notation";
             applied.entry = Some(name.clone());
             source.move_entry(&name, before.as_deref())?;
         }
         NotationChange::SetGroup { name, group } => {
-            applied.name = "Put a notation in a group";
+            applied.name = "Move to group";
             applied.entry = Some(name.clone());
             source.put(Some(&name), grouped(find(&set, &name)?, &group))?;
         }
         NotationChange::PutGroup { old, key, title } => {
-            applied.name = "Change a group";
+            applied.name = "Change group";
             let existing = set.groups.iter().find(|group| Some(&group.key) == old.as_ref());
             let kept = existing.map(|group| group.title.clone()).unwrap_or_default();
             source.put_group(old.as_deref(), Group { key, title: crate::notations::say(&kept, &title) })?;
         }
         NotationChange::SetLanguages { languages } => {
-            applied.name = "Change the languages";
+            applied.name = "Change languages";
             source.set_languages(languages)?;
         }
         NotationChange::RemoveGroup { key } => {
-            applied.name = "Delete a group";
+            applied.name = "Delete group";
             source.remove_group(&key)?;
         }
         library @ (NotationChange::FromLibrary { .. }
@@ -173,8 +178,30 @@ fn apply(source: &mut NotationSource, change: NotationChange, context: &Context)
             applied.name = "Import notations";
             applied.imported = import(source, items)?;
         }
+        NotationChange::Take { text, names, replace, insert } => {
+            apply_take(source, &text, &names, (replace, insert), &mut applied)?;
+        }
     }
     Ok(applied)
+}
+
+/// Puts in the entries that decker Library gives, written as a notation file.
+fn apply_take(
+    source: &mut NotationSource,
+    text: &str,
+    names: &[String],
+    (replace, insert): (bool, bool),
+    applied: &mut Applied,
+) -> Result<(), NotationError> {
+    applied.name = if insert { "Insert from library" } else { "Add from library" };
+    let given = NotationSource::parse(text);
+    let context = Context { library: Some(&given), ..Context::default() };
+    let policy = if replace { Clash::Take } else { Clash::Keep };
+    from_library(source, &context, names, (policy, policy), applied)?;
+    if insert && applied.clashes.is_empty() {
+        applied.insert = names.first().cloned();
+    }
+    Ok(())
 }
 
 /// Adds or changes one entry from the form, bringing along a group only the master file has.
@@ -193,7 +220,7 @@ fn apply_put(
             adopt_group(source, library, &group)?;
         }
     }
-    applied.name = if old.is_some() { "Change a notation" } else { "Add a notation" };
+    applied.name = if old.is_some() { "Change notation" } else { "Add notation" };
     applied.entry = Some(entry.name().to_string());
     if let Some(from) = old.as_deref().filter(|from| *from != entry.name()) {
         applied.renamed = Some((from.to_string(), entry.name().to_string()));
@@ -213,9 +240,9 @@ fn apply_library(
     match change {
         NotationChange::FromLibrary { names, replace, insert } => {
             applied.name = match (insert, replace) {
-                (true, _) => "Insert from the library",
-                (false, true) => "Update from the library",
-                (false, false) => "Add from the library",
+                (true, _) => "Insert from library",
+                (false, true) => "Update from library",
+                (false, false) => "Add from library",
             };
             let policy = if replace { Clash::Take } else { Clash::Keep };
             from_library(source, context, &names, (policy, policy), applied)?;
@@ -225,11 +252,11 @@ fn apply_library(
             }
         }
         NotationChange::UpdateFromLibrary { names } => {
-            applied.name = "Update from the library";
+            applied.name = "Update from library";
             from_library(source, context, &names, (Clash::Take, Clash::Keep), applied)?;
         }
         NotationChange::AddMissing => {
-            applied.name = "Add missing notations from the library";
+            applied.name = "Add missing notations";
             let names = context.missing.clone();
             from_library(source, context, &names, (Clash::Keep, Clash::Keep), applied)?;
         }
@@ -327,7 +354,7 @@ impl OpenDocument {
         let kept = before.as_deref().unwrap_or("") == after;
         if kept && applied.renamed.is_none() {
             let done = Done { revision: self.revision, caret: None };
-            return Ok(Self::changed_notations(done, applied));
+            return Ok(applied.told(done));
         }
         self.folder.write_beside(NOTATIONS_FILE, Some(&after))?;
         // What is put in the text is a step of its own, never joined to the typing before it.
@@ -345,19 +372,7 @@ impl OpenDocument {
         self.companions.read_notations(&self.folder);
         self.seen = self.stamps();
         let done = self.changed(None);
-        Ok(Self::changed_notations(done, applied))
-    }
-
-    /// What a change of the notations did, as the window is told.
-    fn changed_notations(done: Done, applied: Applied) -> NotationsChanged {
-        NotationsChanged {
-            done,
-            name: applied.entry,
-            imported: applied.imported,
-            copied: applied.copied,
-            clashes: applied.clashes,
-            count: applied.count,
-        }
+        Ok(applied.told(done))
     }
 
     /// The changes of the text that go with the file: the uses of a renamed entry, and the
@@ -374,6 +389,20 @@ impl OpenDocument {
             self.input(Input::Put(text))?;
         }
         Ok(())
+    }
+}
+
+impl Applied {
+    /// What a change of the notations did, as the window is told.
+    pub(crate) fn told(self, done: Done) -> NotationsChanged {
+        NotationsChanged {
+            done,
+            name: self.entry,
+            imported: self.imported,
+            copied: self.copied,
+            clashes: self.clashes,
+            count: self.count,
+        }
     }
 }
 

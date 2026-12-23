@@ -64,9 +64,9 @@ fn server_info() -> Value {
     json!({"name": "decker", "title": "decker", "version": env!("CARGO_PKG_VERSION")})
 }
 
-/// What this server can do. The list of tools does not change, so there is no news of it.
+/// What this server can do. Its lists do not change, so there is no news of them.
 fn capabilities() -> Value {
-    json!({"tools": {}})
+    json!({"tools": {}, "prompts": {}})
 }
 
 /// The name of a program from what it says of itself.
@@ -163,7 +163,11 @@ pub fn in_form(form: Form, result: Value) -> Value {
 
 /// The answer to `tools/list`. It comes in one piece: there are few tools.
 pub fn listed(form: Form, tools: &[Tool]) -> Value {
-    let mut result = json!({"tools": tools.iter().map(Tool::listed).collect::<Vec<Value>>()});
+    kept(form, json!({"tools": tools.iter().map(Tool::listed).collect::<Vec<Value>>()}))
+}
+
+/// A list that a program may keep, in a form.
+pub fn kept(form: Form, mut result: Value) -> Value {
     if form == Form::Alone {
         result["ttlMs"] = KEPT.into();
         result["cacheScope"] = "public".into();

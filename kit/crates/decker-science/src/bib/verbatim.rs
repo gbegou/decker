@@ -20,17 +20,19 @@
 //! ```
 
 use super::parse::{scan, Scanned};
+use super::personal::is_private;
 use super::source::{BibSource, Piece};
 use super::{BibEntry, BibError};
 
 /// Whether two entries are one work: the same type, key and fields, whatever the order of
-/// the fields and the spacing inside their values.
+/// the fields and the spacing inside their values. What a person keeps for themselves (their
+/// summary, their file) does not count: a document has the entry without it.
 pub fn same_entry(a: &BibEntry, b: &BibEntry) -> bool {
     let squeeze = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let fields = |entry: &BibEntry| {
         let mut fields: Vec<(String, String)> =
             entry.fields.iter().map(|field| (field.name.clone(), squeeze(&field.value))).collect();
-        fields.retain(|(_, value)| !value.is_empty());
+        fields.retain(|(name, value)| !value.is_empty() && !is_private(name));
         fields.sort();
         fields
     };

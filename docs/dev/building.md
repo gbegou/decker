@@ -56,14 +56,14 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 | `npm run check` | Checks the types of the front end (TypeScript, Svelte) |
 | `npm test` | Runs its unit tests |
 | `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
-| `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the three apps, then how much of each source file they ran |
-| `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the three apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
-| `npm run installers` (in `kit/apps/`) | Builds the three Tauri installers of the apps, one each. For trying Tauri's own bundler; not what is shipped |
+| `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the four apps, then how much of each source file they ran |
+| `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the four apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
+| `npm run installers` (in `kit/apps/`) | Builds the four Tauri installers of the apps, one each. For trying Tauri's own bundler; not what is shipped |
 
 `npm run e2e` needs `cargo build -p decker-cli` first, and a browser for Playwright
 (`npx playwright install chromium`, once).
 
-`npm run smoke` (in `write/`, `stage/` or `talk/`) starts the real app in its own window,
+`npm run smoke` (in `write/`, `stage/`, `talk/` or `library/`) starts the real app in its own window,
 with the web view of the system, and drives it through WebDriver
 (`apps/ui/smoke/driver.mjs`, shared). Each checks that the page loads without an error
 in the console, that a sample document or presentation shows its pages (pushed by the
@@ -88,8 +88,8 @@ The apps run in debug mode, with settings and logs in a folder of their own.
 itself ([how to read it](diagnosing.md)). It needs:
 
 - the apps built with their pages inside: `npm run build` in `kit/apps`, then in `kit`
-  `cargo build -p decker-write -p decker-stage -p decker-talk --features
-  decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol`;
+  `cargo build -p decker-write -p decker-stage -p decker-talk -p decker-library --features
+  decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol,decker-library/custom-protocol`;
 - `tauri-driver` (`cargo install tauri-driver`), `WebKitWebDriver` (package
   `webkit2gtk-driver`), `xdotool`, `xclip` and `xvfb-run`; without a screen the script starts
   itself under `xvfb-run`. Talk's script also needs `ffmpeg` to make its video.
@@ -109,7 +109,7 @@ The smoke runs are not part of `check.sh`: they need a screen and the system web
 3. **Corpus cases** are data, one case per file under `tests/corpus/`. See below.
 4. **Front-end unit tests** sit beside the file they test, as `name.test.ts`. They cover
    the logic that needs no window (which key means what, how pages are merged).
-5. **End-to-end tests**, in `kit/apps/{write,stage,talk}/e2e/`, start the real program and a browser,
+5. **End-to-end tests**, in `kit/apps/{write,stage,talk,library}/e2e/`, start the real program and a browser,
    and do what a person does: click, type, save. They check the window and the file.
    Three rules keep them steady on a busy machine. Wait for the result, never for a time:
    `until(check)` polls until the window or the file says so (a bar that closes, a count
@@ -197,7 +197,7 @@ ticked, it keeps the pictures of the app windows and the logs even when everythi
 | check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licences and known faults of the libraries) |
 | check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
 | app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
-| app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the three apps); `npm run e2e`; the time budgets of a release build |
+| app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the four apps); `npm run e2e`; the time budgets of a release build |
 | macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |
 | check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only when the workflow is started by hand |
 

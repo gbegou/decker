@@ -17,8 +17,7 @@ The quickest ways need no manager:
 - **Drop** a `.bib` file on the page, or choose it with **Insert, Works from a .bib file…**: all its works can be
   cited with **@**.
 
-decker does not look anything up on the network, so a DOI or an arXiv number alone brings no work: copy the
-BibTeX from the page of the paper.
+From a DOI or an arXiv number, [your library](../library/bibliography.md#looking-up-a-doi) can fetch the entry.
 
 In the manager:
 
@@ -55,3 +54,6 @@ The library must be known to the document before you type its keys: works of the
 the list that opens after **@** until they have been cited or added once.
 
 What you change in the library is written to its file at once, and is not undone by Ctrl+Z.
+
+**Open library** shows the library in [its own window](../library/bibliography.md), with filters, summaries,
+duplicates and exports. When you put the cursor on a citation, the panel on the right shows your summary of it.

@@ -155,6 +155,9 @@ pub enum Event {
     /// The ink drawn over a slide or page changed (decker Talk's pen). Sent by the host, as
     /// [`Event::Presenting`] is.
     Ink(InkChange),
+    /// A library changed, whoever changed it: the one this session is, or the person's own
+    /// that a document looks at (sent by the host, see `decker-host/src/manager/`).
+    Library(crate::MasterKind),
     /// What a macro run from this window is doing (see [`MacroEvent`]). Sent by the host, not
     /// by the session.
     Macro(MacroEvent),

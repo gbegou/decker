@@ -38,10 +38,14 @@
     known?: KeywordCount[];
     /** What the file puts between keywords, for a work that has fewer than two. */
     separator?: string;
+    /** Whether the key may be left empty: whoever saves makes one. */
+    makesKey?: boolean;
+    /** The fields that are edited elsewhere (the summary, in decker Library). */
+    hidden?: string[];
     onsave: (work: WorkEdit) => void;
     oncancel: () => void;
   }
-  let { work, old, taken, keywords = [], known = [], separator = ", ", onsave, oncancel }: Props = $props();
+  let { work, old, taken, keywords = [], known = [], separator = ", ", makesKey = false, hidden = [], onsave, oncancel }: Props = $props();
 
   /** The keywords being edited as chips. */
   // The form starts from the keywords it is given and is then its own, like `edit`.
@@ -60,9 +64,14 @@
     [
       ...formFields(edit.kind),
       ...edit.fields.map((field) => field.name).filter((name) => !formFields(edit.kind).includes(name)),
-    ].filter((name) => name !== "keywords"),
+    ].filter((name) => name !== "keywords" && !hidden.includes(name)),
   );
-  const usable = $derived(isUsableKey(edit.key.trim()) && !taken.includes(edit.key.trim()));
+  const usable = $derived(
+    edit.key.trim() === "" ? makesKey : isUsableKey(edit.key.trim()) && !taken.includes(edit.key.trim()),
+  );
+
+  /** Whether a field needs several lines: a line would lose the ends of those it has. */
+  const isLong = (name: string): boolean => ["abstract", "comment", "annotation", "annote", "review"].includes(name) || valueOf(work, name).includes("\n");
 
   /** What is in the form now, as one text: to tell whether anything was typed in it. */
   const written = (): string => JSON.stringify([$state.snapshot(edit), $state.snapshot(chips)]);
@@ -110,7 +119,7 @@
   <label>
     <span>{say("bibliography.key")}</span>
     <span class="key">
-      <input bind:this={keyField} bind:value={edit.key} aria-invalid={!usable} spellcheck="false" />
+      <input bind:this={keyField} bind:value={edit.key} aria-invalid={!usable} spellcheck="false" placeholder={makesKey ? say("bibliography.keyMade") : ""} />
       <button type="button" onclick={() => (edit.key = suggestKey(edit, taken.filter((key) => key !== old)))}>
         {say("bibliography.suggestKey")}
       </button>
@@ -122,7 +131,11 @@
   {#each names as name (name)}
     <label>
       <span>{fieldLabel(name)}{isRequired(edit.kind, name) ? " *" : ""}</span>
-      <input value={valueOf(edit, name)} oninput={(event) => set(name, event.currentTarget.value)} />
+      {#if isLong(name)}
+        <textarea rows="4" value={valueOf(edit, name)} oninput={(event) => set(name, event.currentTarget.value)}></textarea>
+      {:else}
+        <input value={valueOf(edit, name)} oninput={(event) => set(name, event.currentTarget.value)} />
+      {/if}
     </label>
   {/each}
   <KeywordChips items={chips} {known} onchange={(items) => (chips = items)} />
@@ -165,6 +178,7 @@
     font-size: var(--text-small);
   }
   label > select,
+  label > textarea,
   label > input {
     font-size: var(--text);
   }

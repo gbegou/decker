@@ -12,6 +12,9 @@
   import type { ReferenceForm } from "../../wire/ReferenceForm";
   import type { Words } from "../../words/en";
   import { say } from "../../words/words";
+  import type { Spelled } from "../../wire/Spelled";
+  import type { Work } from "../../wire/Work";
+  import SummaryText from "../library/SummaryText.svelte";
   import Formula from "./Formula.svelte";
   import IndexPanel from "./IndexPanel.svelte";
 
@@ -25,8 +28,20 @@
     latex?: (source: string) => Promise<string | null>;
     /** What can complete a name in a formula. */
     names?: (typed: string) => Promise<Offer[]>;
+    /** What is known of the entries cited, and how their formulas are drawn. */
+    library?: { works: () => Promise<Work[]>; draw: (symbols: Spelled[]) => Promise<(string | null)[]> };
   }
-  let { atom, onchange, ondone, names, latex }: Props = $props();
+  let { atom, onchange, ondone, names, latex, library }: Props = $props();
+
+  /** The entries of the citation that have a summary in the person's library. */
+  let summaries: Work[] = $state.raw([]);
+  $effect(() => {
+    const keys = atom.type === "Citation" ? atom.value.items.map((item) => item.key) : [];
+    let late = false;
+    if (keys.length === 0) summaries = [];
+    else void library?.works().then((all) => late || (summaries = all.filter((work) => keys.includes(work.key) && work.summary !== "")));
+    return () => (late = true);
+  });
 
   let formula: Formula | undefined = $state();
   let index: IndexPanel | undefined = $state();
@@ -95,6 +110,12 @@
       />
     </label>
   {/each}
+  {#each summaries as work (work.key)}
+    <section class="about" aria-label={say("citation.summary")}>
+      <h3>{work.title || work.key}</h3>
+      {#if library}<SummaryText text={work.summary} draw={library.draw} />{/if}
+    </section>
+  {/each}
 {:else if atom.type === "Reference"}
   {@const reference = atom.value}
   <h2>{say("inspector.reference")}</h2>
@@ -119,6 +140,14 @@
 {/if}
 
 <style>
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line);
+  }
   .keys {
     margin: 0;
     font-family: var(--mono);

@@ -67,13 +67,13 @@ impl OpenPresentation {
     /// undone: a work nobody cites is not printed.
     fn copy_from_library(&mut self, key: &str) -> Result<(), EditError> {
         let said = |error: &dyn std::fmt::Display| EditError::File(error.to_string());
-        let Some(work) = self.library.source().and_then(|library| library.entry_text(key)).map(str::to_string) else {
+        let Some(work) = self.library.source().and_then(|library| library.public_text(key)) else {
             return Ok(());
         };
         self.add_works(|source| source.put_text(&work).map(|_| true).map_err(|error| said(&error)))
     }
 
-    /// Adds the works of a text (BibTeX, or CSL-JSON) to the presentation's `.bib` file:
+    /// Adds the works of a text (BibTeX, CSL-JSON or RIS) to the presentation's `.bib` file:
     /// they can then be cited on its slides. Works that are there already are left. Gives
     /// what a document's bibliography manager is told of the same change.
     ///

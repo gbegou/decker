@@ -5,6 +5,7 @@ import type { CommandId } from "../commands/registry";
 import type { IconName } from "./icons";
 
 export const COMMAND_ICONS: Partial<Record<CommandId, IconName>> = {
+  openBibliography: "library",
   undo: "undo",
   redo: "redo",
   zoomIn: "zoomIn",

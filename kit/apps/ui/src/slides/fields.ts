@@ -187,7 +187,7 @@ export const PARAGRAPHS: Group[] = [
         ],
       },
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
-      { kind: "text", path: "font", words: "inspect.font", hint: "inspect.themeFont", nullable: true },
+      { kind: "font", path: "font", words: "inspect.font", hint: "inspect.themeFont", nullable: true },
     ],
   },
 ];
@@ -200,7 +200,7 @@ export const DESIGN: Group[] = [
   {
     title: "inspect.design",
     fields: [
-      { kind: "text", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
+      { kind: "font", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
       { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
       { kind: "color", path: "style.color", words: "inspect.textColor" },
       { kind: "color", path: "style.accent", words: "inspect.accent" },
@@ -225,7 +225,7 @@ export const PLACE_FIELDS: Group = {
   title: "inspect.design",
   fields: [
     { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
-    { kind: "text", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
+    { kind: "font", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
     { kind: "color", path: "style.color", words: "inspect.textColor" },
     { kind: "check", path: "style.bold", words: "place.bold" },
     { kind: "check", path: "style.bullets", words: "place.bullets" },

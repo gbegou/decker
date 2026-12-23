@@ -75,15 +75,15 @@ fn programs() -> Check {
     let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else {
         return Check::missing(WHAT, "the system does not say where this program is");
     };
-    let names = ["decker-write", "decker-stage", "decker-talk", "decker"];
+    let names = ["decker-write", "decker-stage", "decker-talk", "decker-library", "decker"];
     let absent: Vec<&str> = names
         .into_iter()
         .filter(|name| !folder.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)).is_file())
         .collect();
     if absent.is_empty() {
-        Check::good(WHAT, format!("the three apps and the command line are in {}", folder.display()))
+        Check::good(WHAT, format!("the four apps and the command line are in {}", folder.display()))
     } else {
-        let why = "Stage presents with its own simple mode when Talk is not beside it";
+        let why = "Stage needs Talk beside it to present with it, and Write and Stage need Library to open one";
         Check::missing(WHAT, format!("not in {}: {} ({why})", folder.display(), absent.join(", ")))
     }
 }

@@ -15,6 +15,7 @@ import { cellOf, emptyTable, tableCommand, type TableAction, mergeAt, widerMerge
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
 import { formatCommands, type FormatWindow } from "$ui/commands/format";
+import { libraryCommands } from "$ui/library/commands";
 import { insertCommands, type InsertWindow } from "./insertCommands";
 import { languageCommands, type LanguageWindow } from "./languageCommands";
 
@@ -271,6 +272,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "toggleVersions", run: () => ((window.versions = !window.versions), window.entered("versions")), active: () => window.versions },
     // The bibliography manager.
     { id: "toggleBibliography", run: () => (window.panels.show("bibliography"), window.entered("bibliography")), active: () => window.panels.isDocked("bibliography") },
+    ...libraryCommands(document),
     { id: "newWork", run: () => window.panels.create("bibliography") },
     // The notation manager.
     { id: "toggleNotations", run: () => (window.panels.show("notations"), window.entered("notations")), active: () => window.panels.isDocked("notations") },

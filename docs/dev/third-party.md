@@ -54,6 +54,22 @@ itself), unmodified, with its `NOTICE` (in the notices file):
 | New Computer Modern 10 and New Computer Modern Math | GUST Font License 1.0 |
 | DejaVu Sans Mono (four styles) | Bitstream Vera licence, DejaVu changes in the public domain |
 
+Added by decker for slides, in `kit/crates/decker-typeset/fonts/`, unmodified, each with its
+licence beside it (`OFL.txt`, in the notices file):
+
+| Font | Licence | From |
+| --- | --- | --- |
+| Fira Sans 4.203: regular, italic, semibold, semibold italic, bold, bold italic | SIL Open Font License 1.1 | `github.com/google/fonts`, `ofl/firasans` (22 December 2026) |
+| Fira Math 0.3.4 | SIL Open Font License 1.1 | the release `v0.3.4` of `github.com/firamath/firamath` |
+
+They are 3.1 MB in each program that typesets, about 0.8 MB of the installer for each. The regular
+and the italic are for the words, the semibold for titles (the bold is very black in that size),
+the bold for what is stressed among the words. Fira Mono was looked at and left out: DejaVu Sans
+Mono has letters of nearly the same height as Fira Sans, and code reads well beside it. Of
+the formulas, Fira Math draws the Latin and Greek letters, the operators, roots, brackets and accents; it has
+no script or Fraktur letters and few rare relations. Those come from New Computer Modern Math one by one, and so does
+the nu, which in Fira Math cannot be told from a v (`template/slides.typ`, `math-faces`).
+
 ## JavaScript in the windows
 
 The pages of the three apps are compiled by Vite; what they carry from npm, all under MIT
@@ -152,6 +168,20 @@ nothing is fetched. Nothing is carried in the repository.
 
 The test PDFs of `kit/apps/talk/e2e/pdf/` are made here, with their sources beside them
 (Beamer with pdflatex; a PowerPoint deck written by python-pptx and exported by LibreOffice).
+
+## Papers and DOIs (`decker-papers`)
+
+The text of a PDF attached to an entry is read with `hayro-interpret` 0.6 (Apache-2.0 or MIT,
+pure Rust). It is a second version beside the 0.4 of decker Talk: only 0.6 gives the letter a
+glyph stands for, and 0.7 needs a newer compiler than the one the kit is built with.
+
+"Look up DOI" is the one thing in decker that asks a service of the internet (sharing a document
+talks to the git address the person gives, through libgit2). It is made with `ureq` 3
+(MIT or Apache-2.0), `rustls` 0.23 (Apache-2.0, ISC or MIT) over `ring` 0.17 (Apache-2.0 and
+ISC), and the certificates of the system (`rustls-native-certs`, Apache-2.0, ISC or MIT). The
+reasons: no OpenSSL to carry, nothing in C++, no CMake, and `ring` comes with its assembly for
+Windows GNU, MSVC, macOS and Linux. The ISC licence is the two-clause BSD licence in fewer
+words; `deny.toml` lists it for these crates.
 
 ## Packaging tools (not carried, needed to build the installer)
 

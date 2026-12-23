@@ -143,7 +143,7 @@ impl Engine {
     pub fn with_fonts(more: Vec<Vec<u8>>) -> Engine {
         let mut book = FontBook::new();
         let mut fonts = Vec::new();
-        let bundled = typst_assets::fonts().map(Bytes::new);
+        let bundled = crate::bundled::fonts().map(Bytes::new);
         for data in bundled.chain(more.into_iter().map(Bytes::new)) {
             // A file can hold several fonts (a collection).
             for font in Font::iter(data) {

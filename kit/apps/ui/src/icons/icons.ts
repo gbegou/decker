@@ -106,6 +106,8 @@ const drawings = {
   folder: { lines: "M2 3.6h4.2l1.5 1.7H14v7.5H2z" },
   import: { lines: "M8 2.4v7.2 M5 6.8l3 3 3-3 M2.6 10.4v3h10.8v-3" },
   layouts: { lines: `${FRAME} M2.4 6.2h11.2 M7 6.4v6.2` },
+  library: { lines: "M2.6 3h2.6v10H2.6z M5.2 3h2.6v10H5.2z M9 3.6l2.4-.7 2.5 9.6-2.4.7z" },
+  note: { lines: "M3 2.6h10v7.6L9.8 13.4H3z M13 10.2H9.8v3.2 M5.4 5.6h5.2 M5.4 8h3.4" },
   people: { lines: "M3.8 5.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0z M2 13c.2-2.6 1.7-4 4-4s3.8 1.4 4 4 M10.4 3.2a2.2 2.2 0 0 1 0 4 M11.4 9.3c1.6.4 2.5 1.7 2.6 3.7" },
 } satisfies Record<string, Drawing>;
 

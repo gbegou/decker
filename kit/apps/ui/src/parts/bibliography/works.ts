@@ -8,6 +8,7 @@ import type { WorkEdit } from "../../wire/WorkEdit";
 import type { WorkField } from "../../wire/WorkField";
 import { en, type Words } from "../../words/en";
 import { say } from "../../words/words";
+import { fold } from "./keywords";
 
 /** A kind of work, with the fields its form shows. The same list as `decker-science` (`TYPES`). */
 export interface EntryType {
@@ -68,22 +69,46 @@ export interface Listed {
   container?: string;
   fields?: WorkField[];
   uses?: unknown[];
+  /** The person's own notes about it. */
+  summary?: string;
 }
 
-/** Everything of a work a search looks in, in lower case (keywords too). */
+/** The places a word of a search can be looked for in: `author:roe`, `year:2001`. */
+const PLACES: Record<string, (work: Listed) => string> = {
+  author: (work) => [...work.authors, ...fieldsNamed(work, "author", "editor")].join(" "),
+  year: (work) => work.year,
+  type: (work) => work.kind,
+  keyword: (work) => work.keywords.join(" "),
+  key: (work) => work.key,
+  title: (work) => work.title,
+};
+
+/** The values of some fields of a work. */
+function fieldsNamed(work: Listed, ...names: string[]): string[] {
+  return (work.fields ?? []).filter((field) => names.includes(field.name)).map((field) => field.value);
+}
+
+/** Everything of a work a search looks in: keywords, the summary and every field too. */
 function haystack(work: Listed): string {
   const values = (work.fields ?? []).map((field) => field.value);
   const own = [work.key, work.kind, ...work.authors, work.year, work.title, work.container ?? "", ...work.keywords];
-  return [...own, ...values].join(" ").toLowerCase();
+  return fold([...own, ...values, work.summary ?? ""].join(" "));
 }
 
-/** The works every word of `query` is found in (capitals do not count); all when it is empty. */
+/**
+ * The works every word of `query` is found in (capitals and accents do not count); all when it
+ * is empty. A word may say where to look: `author:roe`.
+ */
 export function filterWorks<T extends Listed>(works: T[], query: string): T[] {
-  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
+  const words = fold(query).split(/\s+/).filter((word) => word !== "");
   if (words.length === 0) return works;
   return works.filter((work) => {
     const text = haystack(work);
-    return words.every((word) => text.includes(word));
+    return words.every((word) => {
+      const at = word.indexOf(":");
+      const place = at > 0 ? PLACES[word.slice(0, at)] : undefined;
+      return place ? fold(place(work)).includes(word.slice(at + 1)) : text.includes(word);
+    });
   });
 }
 

@@ -1,11 +1,11 @@
 // Which lines of the front ends the browser tests run: `npm run e2e:coverage` in kit/apps.
 //
-// It runs the browser tests of the three apps with the count of Chromium on, brings the
+// It runs the browser tests of the four apps with the count of Chromium on, brings the
 // counts back from the built scripts to the sources with their source maps, and prints, for
 // each folder and for the least covered files, the share of the lines that ran at least once.
 // A line counts when some code of it is in the built script: comments and types do not.
 //
-//   npm run e2e:coverage              the three apps
+//   npm run e2e:coverage              the four apps
 //   npm run e2e:coverage -- write     one of them
 
 import { spawnSync } from "node:child_process";
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { decodedMappings, TraceMap } from "@jridgewell/trace-mapping";
 
 const apps = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const wanted = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["write", "stage", "talk"];
+const wanted = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["write", "stage", "talk", "library"];
 
 /** The lines of each source file, by path: whether each ran. */
 const lines = new Map();

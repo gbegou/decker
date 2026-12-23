@@ -14,6 +14,10 @@ slide made on that theme: "Title slide", "Title and content". Change one, and ev
 - The **variables** are filled in on each slide: `{{slide}}` is its number, `{{section}}` its section.
 - Under **Look**: font, size, colours, background.
 
+A new presentation is in **Fira Sans**, a font made to be read on a screen, and its formulas in Fira Math. To
+change it, click a theme in this view and choose another **Font**: the list has those that come with decker and those
+of the `fonts` folder of the presentation.
+
 **New layout** and **New theme** start another. To change the layout of a slide, use the list at the top of its
 panel.
 

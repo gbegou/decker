@@ -40,6 +40,7 @@ use crate::clipboard::{LatexFormula, RichCopy};
 use crate::follow::Followed;
 // Finding the cause of a problem (see `diagnosis/`).
 use crate::diagnosis::{DiagnosisCall, DiagnosisReply};
+use crate::manager::{ManagerCall, ManagerReply};
 use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
@@ -89,6 +90,12 @@ pub enum Call {
     /// The layouts a document can start from (an article, a journal's page). Answered
     /// by [`Reply::Bases`].
     Bases,
+    /// The fonts a text of a document or a presentation can be set in: decker's, and those of
+    /// its `fonts` folder. Answered by [`Reply::Fonts`].
+    Fonts {
+        /// The session.
+        session: SessionId,
+    },
     /// Sign the tracked changes and the comments made from now on with another name:
     /// the person changed it in the settings.
     SetAuthor {
@@ -426,6 +433,9 @@ pub enum Call {
     /// The log, the debug mode, the diagnostics: answered by [`Reply::Diagnosis`], or as the
     /// call it carries says. Never waits for another call.
     Diagnosis(DiagnosisCall),
+    /// What the window of a library asks (see `manager/`): answered by [`Reply::Manager`], or as
+    /// the call it carries says.
+    Manager(ManagerCall),
     /// Make a new presentation: a `.dks` file when the path ends so, otherwise a folder,
     /// which is made if it is not there. It has a theme of the name given, its usual
     /// layouts, and a title slide. Answered by [`Reply::Done`]; the window then opens it
@@ -1111,6 +1121,8 @@ pub enum Reply {
     Review(Box<Review>),
     /// The layouts a document can start from, the usual one first.
     Bases(Vec<Layout>),
+    /// The names of fonts, in alphabetical order.
+    Fonts(Vec<String>),
     /// The path of a file, relative to the document's folder.
     Path(String),
     /// The versions of the document. Boxed because it is large.
@@ -1234,6 +1246,8 @@ pub enum Reply {
     MacroNeedsConsent(MacroConsent),
     /// What a window asked for a diagnosis. Boxed because the state is large.
     Diagnosis(Box<DiagnosisReply>),
+    /// What the window of a library is answered.
+    Manager(Box<ManagerReply>),
 
     // The replies of decker Talk (see `talk.rs`).
     /// The pages and notes of a PDF opened to be presented. Boxed because it is large.

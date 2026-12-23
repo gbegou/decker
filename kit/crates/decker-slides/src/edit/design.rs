@@ -109,14 +109,16 @@ impl Editor<'_> {
         self.commit(transaction("Change layout", operations), selection.clone())
     }
 
-    /// Adds a theme with the usual placeholders, after the others.
+    /// Adds a theme with the usual placeholders, after the others. It is in the font of the
+    /// first theme, so that a new look does not change the letters of the talk.
     ///
     /// # Errors
     ///
     /// [`EditError::NameTaken`] when a layout or a theme has the name.
     pub fn add_theme(&mut self, selection: &Selection, name: &str) -> Result<Change, EditError> {
         self.check_free(name)?;
-        let theme = Theme::standard(name, self.presentation.settings.size);
+        let mut theme = Theme::standard(name, self.presentation.settings.size);
+        theme.style.font = self.presentation.themes().first().and_then(|first| first.style.font.clone());
         let index = self.presentation.themes().len();
         let operations = vec![Operation::InsertTheme { index, theme }];
         self.commit(transaction("New theme", operations), selection.clone())

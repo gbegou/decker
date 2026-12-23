@@ -32,6 +32,12 @@ export type Field =
    * `null` rather than an empty text.
    */
   | (Common & { kind: "text"; hint?: keyof Words; nullable?: boolean })
+  /**
+   * The name of a font: a text, with the fonts there are offered as it is typed (see
+   * `fonts.svelte.ts`). Any other name can be typed: the document may be meant for a
+   * computer that has it.
+   */
+  | (Common & { kind: "font"; hint?: keyof Words; nullable?: boolean })
   /** Several lines of code (Typst markup, a formula), in a box of `rows` lines, kept as typed. */
   | (Common & { kind: "code"; rows: number })
   /** One of a few values; `null` may be one of them ("none"). */
@@ -140,7 +146,7 @@ export const LAYOUT: Group[] = [
   {
     title: "layout.text",
     fields: [
-      { kind: "text", path: "text.font", words: "layout.font" },
+      { kind: "font", path: "text.font", words: "layout.font" },
       { kind: "text", path: "text.size", words: "layout.size", hint: "layout.sizeHint" },
       { kind: "decimal", path: "text.leading", words: "layout.leading", min: 0.8, max: 3 },
       { kind: "text", path: "text.indent", words: "layout.indent", hint: "layout.lengthHint" },
@@ -163,7 +169,7 @@ export const LAYOUT: Group[] = [
   {
     title: "layout.headings",
     fields: [
-      { kind: "text", path: "headings.font", words: "layout.headingFont" },
+      { kind: "font", path: "headings.font", words: "layout.headingFont" },
       { kind: "text", path: "headings.sizes.0", words: "layout.headingSize1", hint: "layout.sizeHint" },
       { kind: "text", path: "headings.sizes.1", words: "layout.headingSize2", hint: "layout.sizeHint" },
       { kind: "text", path: "headings.sizes.2", words: "layout.headingSize3", hint: "layout.sizeHint" },

@@ -38,8 +38,10 @@ mod script;
 mod source;
 mod spell;
 
+pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibliographyError, WorkChanged};
 pub use input::{Copied, Input, Key, Selection, Shown};
+pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};
 pub use notations::{NotationsChanged, NotationsError};
 pub use pages::{Delta, EchoDelta};
 pub use source::SourceError;

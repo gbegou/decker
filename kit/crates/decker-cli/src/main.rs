@@ -21,6 +21,9 @@
 //! decker serve                                   lets a front end in a browser open documents
 //! decker host                                    speaks the host protocol on standard input and output, for scripts
 //! decker mcp                                     gives an assistant the tools to work on documents
+//! decker bibliography                            opens your .bib library in decker Library
+//! decker bibliography refs.bib                   opens another .bib file there
+//! decker notations                               opens your notation library
 //! decker diagnose                                prints what is needed to find the cause of a problem
 //! decker diagnose report.dkw -o problem.zip      the same about a document, with the logs, in a file to send
 //! decker doctor                                  checks the installation
@@ -40,6 +43,7 @@ mod export_slides;
 mod host;
 mod import;
 mod info;
+mod library;
 mod mcp;
 mod media;
 mod place;
@@ -52,6 +56,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use decker_host::diagnosis;
+use decker_session::MasterKind;
 
 /// The arguments of the command line.
 ///
@@ -90,6 +95,10 @@ enum Command {
     /// Speaks the host protocol on standard input and output, one JSON message a line: how
     /// the Python package (`decker-kit`) edits documents.
     Host(host::Arguments),
+    /// Opens a bibliography in decker Library: a `.bib` file, or your own library.
+    Bibliography(library::Arguments),
+    /// Opens notations in decker Library: a notation file, or your own library.
+    Notations(library::Arguments),
     /// Tells what is needed to find the cause of a problem: versions, the computer, the
     /// installation, a document by its shape, the last problems, the end of the log. No text of
     /// a document.
@@ -128,6 +137,8 @@ fn main() -> ExitCode {
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),
         Command::Mcp(arguments) => mcp::run(&arguments),
+        Command::Bibliography(arguments) => library::run(MasterKind::Bibliography, &arguments),
+        Command::Notations(arguments) => library::run(MasterKind::Notations, &arguments),
         Command::Diagnose(arguments) => diagnose::run(&arguments),
         Command::Doctor => doctor::run(),
     };

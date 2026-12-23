@@ -128,9 +128,12 @@ impl<'a> Parser<'a> {
                 break;
             }
         }
+        // A value on several lines is the same value in a file of Windows; `render.rs` writes it
+        // with the line ends of the file.
+        let lines = |text: &str| text.replace("\r\n", "\n");
         match single {
-            Some(text) if parts == 1 => Some((text, false)),
-            _ => Some((self.text[start..self.at].trim().to_string(), true)),
+            Some(text) if parts == 1 => Some((lines(&text), false)),
+            _ => Some((lines(self.text[start..self.at].trim()), true)),
         }
     }
 

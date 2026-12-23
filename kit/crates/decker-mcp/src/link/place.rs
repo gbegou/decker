@@ -55,7 +55,7 @@ pub(super) fn folder() -> PathBuf {
 
 /// Makes the folder, for the person alone.
 #[cfg(unix)]
-fn private(folder: &Path) -> io::Result<()> {
+pub(super) fn private(folder: &Path) -> io::Result<()> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     // One that was there may be open to others. Changing it fails when it is not the person's,
@@ -65,7 +65,7 @@ fn private(folder: &Path) -> io::Result<()> {
 
 /// Makes the folder, inside the person's profile.
 #[cfg(not(unix))]
-fn private(folder: &Path) -> io::Result<()> {
+pub(super) fn private(folder: &Path) -> io::Result<()> {
     std::fs::create_dir_all(folder)
 }
 
@@ -100,6 +100,11 @@ pub(super) fn listen_in(folder: &Path) -> io::Result<(Listener, Note, Address)> 
 /// The apps that say they are running.
 pub fn running() -> Vec<Address> {
     running_in(&folder()).into_iter().map(|(_, address)| address).collect()
+}
+
+/// The apps that say so in a given folder.
+pub(super) fn running_at(folder: &Path) -> Vec<Address> {
+    running_in(folder).into_iter().map(|(_, address)| address).collect()
 }
 
 /// The files of a folder that say where an app is.

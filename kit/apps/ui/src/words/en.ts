@@ -5,6 +5,7 @@
 // the compiler say which ones are missing).
 
 import { diagnosis } from "./diagnosis";
+import { manager } from "./manager";
 import { slides } from "./slides";
 import { talk } from "./talk";
 
@@ -15,6 +16,7 @@ export const en = {
   ...diagnosis,
   // So are the later words of the slides (slides.ts).
   ...slides,
+  ...manager,
   // Commands: the name on the button or in the menu, then what it does.
   "bold": "Bold",
   "bold.help": "Make the selected text bold, or type in bold.",
@@ -1122,6 +1124,7 @@ export const en = {
   "bibliography.kind": "Kind of work",
   "bibliography.key": "Key",
   "bibliography.suggestKey": "Suggest a key",
+  "bibliography.keyMade": "Made from the entry",
   "bibliography.keyNote": "Citations of the old key follow the new one.",
   "bibliography.moreFields": "Other fields",
   "bibliography.addField": "Add a field",
@@ -1156,6 +1159,8 @@ export const en = {
   "bibliography.field.institution": "Institution",
   "bibliography.field.howpublished": "How published",
   "bibliography.field.note": "Note",
+  "bibliography.field.abstract": "Abstract",
+  "bibliography.field.eprint": "arXiv id",
   "bibliography.kind.article": "Article",
   "bibliography.kind.book": "Book",
   "bibliography.kind.inproceedings": "Paper in proceedings",

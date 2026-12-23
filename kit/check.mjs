@@ -78,7 +78,7 @@ run(apps, "npm", ["run", "--silent", "manual:keys", "--", "--check"]);
 run(apps, "npm", ["run", "--silent", "check"]);
 run(apps, "npm", ["run", "--silent", "test"]);
 // The built pages go into the apps: the Rust side of an app does not compile without its page.
-for (const app of ["write", "stage", "talk"]) run(apps, "npm", ["run", "--silent", "build", "--workspace", app]);
+for (const app of ["write", "stage", "talk", "library"]) run(apps, "npm", ["run", "--silent", "build", "--workspace", app]);
 
 step(2, "Formatting (cargo fmt)");
 run(kit, "cargo", ["fmt", "--all", "--check"]);

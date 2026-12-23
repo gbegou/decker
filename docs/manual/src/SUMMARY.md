@@ -40,6 +40,11 @@
 - [Pen, pointer and covers](talk/pen.md)
 - [Presenting a PDF](talk/pdf.md)
 
+# decker Library
+
+- [Your bibliography library](library/bibliography.md)
+- [Your notation library](library/notations.md)
+
 # More
 
 - [Macros](macros.md)

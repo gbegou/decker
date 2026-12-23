@@ -16,7 +16,10 @@ ts-rs.workspace = true
 schemars.workspace = true
 thiserror = "2"
 toml = { version = "0.9", features = ["preserve_order"] }
+serde_json = "1"
 decker-text.workspace = true
+# The text of a PDF attached to an entry.
+decker-papers.workspace = true
 decker-science.workspace = true
 decker-doc.workspace = true
 decker-slides.workspace = true

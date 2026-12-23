@@ -5,6 +5,7 @@
 -->
 <script lang="ts" generics="T">
   import { colorOf, decimalOf, GREY, type Group, hexOf, type Rgb, valueAt, withValue } from "../../document/fields";
+  import { fonts } from "../../document/fonts.svelte";
   import { say } from "../../words/words";
 
   interface Props {
@@ -16,10 +17,18 @@
   }
   let { of, groups, onchange }: Props = $props();
 
+  /** What the list of fonts is called, for the fields that offer it: several panels can be shown. */
+  const unique = $props.id();
+
   /** A line as a stroke field shows it: a colour and a width. */
   type Line = { color: Rgb; width: number };
 </script>
 
+{#if groups.some((group) => group.fields.some((field) => field.kind === "font"))}
+  <datalist id="{unique}-fonts">
+    {#each fonts.names as name}<option value={name}></option>{/each}
+  </datalist>
+{/if}
 {#each groups as group}
   <fieldset>
     <legend>{say(group.title)}</legend>
@@ -154,6 +163,7 @@
           <input
             value={String(value ?? "")}
             data-field={field.path}
+            list={field.kind === "font" ? `${unique}-fonts` : undefined}
             placeholder={field.hint ? say(field.hint) : ""}
             spellcheck="false"
             onchange={(event) => {

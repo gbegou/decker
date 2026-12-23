@@ -21,19 +21,32 @@ export const target = process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_T
 /** Where the finished installer is written, and the work folders of the scripts. */
 export const out = join(target, "installer");
 
-/** The three apps: `bin` is the program Cargo builds (`kit/apps/<id>/src-tauri`), `macros` is
- *  whether the app runs macros and so needs the Python package. */
+/** The four apps: `bin` is the program Cargo builds (`kit/apps/<id>/src-tauri`), `macros` is
+ *  whether the app runs macros and so needs the Python package. `entries` are its entries in
+ *  the menu of the system when there is more than one: a name, the word the program is started
+ *  with, which is also the name of the icon (`icons/<word>.png` and `.ico`). */
 export const apps = [
   { id: "write", name: "decker Write", bin: "decker-write", macros: true, text: "Write documents" },
   { id: "stage", name: "decker Stage", bin: "decker-stage", macros: true, text: "Make slides" },
   { id: "talk", name: "decker Talk", bin: "decker-talk", macros: false, text: "Present a talk" },
+  {
+    id: "library",
+    name: "decker Library",
+    bin: "decker-library",
+    macros: false,
+    text: "Manage references and notations",
+    entries: [
+      { name: "decker Bibliography", word: "bibliography", text: "Manage references" },
+      { name: "decker Notations", word: "notations", text: "Manage symbols and acronyms" },
+    ],
+  },
 ];
 
 /** Whether this computer is Windows (programs end in `.exe` there). */
 export const windows = process.platform === "win32";
 
 /** The version of the whole: `version` under `[workspace.package]` in `kit/Cargo.toml`.
- *  The three `tauri.conf.json` have no version of their own, so Tauri takes this one too. */
+ *  The `tauri.conf.json` files have no version of their own, so Tauri takes this one too. */
 export function version() {
   const text = readFileSync(join(kit, "Cargo.toml"), "utf8");
   const section = text.slice(text.indexOf("[workspace.package]"));
@@ -68,7 +81,7 @@ function checkToolchain() {
   console.log(`Rust builds for ${host ?? "an unknown host (is rustc on the PATH?)"}`);
 }
 
-/** Builds the four programs in release mode: the command line and the three apps, with their
+/** Builds the programs in release mode: the command line and the four apps, with their
  *  pages inside (`custom-protocol`; the pages come from `npm run build`, which
  *  `npm run installer` runs first). Cargo does nothing when they are up to date. */
 export function buildPrograms() {

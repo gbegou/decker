@@ -46,6 +46,10 @@ test("the theme's elements are moved on the canvas and its font set in its panel
   await page.keyboard.press("Escape");
   // The first: the places of the theme have a font each, after its own.
   const font = page.locator('[data-design-panel="Ocean"] [data-field="style.font"]').first();
+  // The fonts decker comes with are offered; those only for formulas are not.
+  const offered = `datalist#${await font.getAttribute("list")} option`;
+  await until(async () => (await page.locator(`${offered}[value="Fira Sans"]`).count()) === 1, "the fonts to be offered");
+  assert.equal(await page.locator(`${offered}[value="Fira Math"]`).count(), 0);
   await font.fill("Fira Sans");
   await font.press("Enter");
   const saved = page.locator("[data-status=saved]");

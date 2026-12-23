@@ -31,6 +31,8 @@ function work(key: string, authors: string[], year: string, title: string, uses 
     differs: false,
     fields: [{ name: "title", value: title, raw: false }],
     missing: [],
+    summary: "",
+    attached: [],
     uses: Array.from({ length: uses }, () => ({ key, at, context: key })),
   };
 }
@@ -48,6 +50,8 @@ describe("the list", () => {
     expect(filterWorks(WORKS, "PRESS").length).toBe(3);
     expect(filterWorks(WORKS, "  ")).toBe(WORKS);
     expect(filterWorks(WORKS, "nothing like it")).toEqual([]);
+    expect(filterWorks(WORKS, "author:KNÙTH year:19").map((one) => one.key)).toEqual(["knuth1984"]);
+    expect(filterWorks(WORKS, "title:knuth")).toEqual([]);
   });
 
   it("is sorted by author, year, title, key or number of uses, without changing the list it was given", () => {

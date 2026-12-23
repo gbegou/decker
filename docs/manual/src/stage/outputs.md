@@ -12,6 +12,11 @@ In the File menu:
 | **The slides as pictures** (PNG, SVG) | A folder with one picture for each slide. |
 | **As a Typst project** | A folder that Typst alone can typeset. |
 
+A PDF carries its fonts and looks the same everywhere. A PowerPoint file only names them: on a computer without
+Fira Sans, PowerPoint shows another font (usually Calibri or Arial), and lines may break elsewhere. Fira Sans is free, at
+[fonts.google.com](https://fonts.google.com/specimen/Fira+Sans); install it there, or choose Arial as the font of the theme
+before exporting.
+
 PowerPoint cannot print citations nor lists of references: a message says on which slides, and their keys are
 written instead. Look at the file before you send it.
 

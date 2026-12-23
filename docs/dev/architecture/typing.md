@@ -152,7 +152,7 @@ What `decker-typeset` does, in the order of its modules:
    the font files of `fonts/`, read again when they change); modules made for the run
    (the notations, `definitions.typ`, the layout's template: their text is given in
    `Options`, so a mistake in them names its file and line, `Diagnostic::file`); and
-   what decker carries (the fonts of `typst-assets`, and the Typst packages of
+   what decker carries (the fonts of `typst-assets` and those of slides, `src/bundled.rs`; the Typst packages of
    `packages/preview/`, embedded by `build.rs` and read in `src/packages.rs`). A package
    that is not carried is refused with a message, never fetched.
    `definitions.typ` is imported by the source (`#import "definitions.typ": *`) and its

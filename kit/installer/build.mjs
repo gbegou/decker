@@ -1,4 +1,4 @@
-// Builds the installer of the three apps, for the platform this runs on.
+// Builds the installer of the four apps, for the platform this runs on.
 //
 //   npm run installer        (in kit/apps; it first builds the pages of the apps)
 //

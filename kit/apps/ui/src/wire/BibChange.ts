@@ -16,7 +16,19 @@ work: WorkEdit, } } | { "type": "Remove", "value": {
 /**
  * Its key.
  */
-key: string, } } | { "type": "Duplicate", "value": { 
+key: string, } } | { "type": "RemoveMany", "value": { 
+/**
+ * Their keys.
+ */
+keys: Array<string>, } } | { "type": "AddKeyword", "value": { 
+/**
+ * The keys of the entries.
+ */
+keys: Array<string>, 
+/**
+ * The keyword.
+ */
+keyword: string, } } | { "type": "Duplicate", "value": { 
 /**
  * The key of the work to copy.
  */
@@ -56,4 +68,52 @@ replace: boolean,
 /**
  * Whether to put a citation of them at the caret, in the same step of undo.
  */
-cite: boolean, } } | { "type": "RemoveUncited" };
+cite: boolean, } } | { "type": "RemoveUncited" } | { "type": "Take", "value": { 
+/**
+ * The entries, as BibTeX.
+ */
+text: string, 
+/**
+ * Whether they take the place of entries of the same key.
+ */
+replace: boolean, 
+/**
+ * Whether to put a citation of them at the caret, in the same step of undo.
+ */
+cite: boolean, } } | { "type": "Merge", "value": { 
+/**
+ * The key that stays.
+ */
+into: string, 
+/**
+ * The keys that go.
+ */
+from: Array<string>, 
+/**
+ * What the entry becomes.
+ */
+work: WorkEdit, } } | { "type": "MakeKeys", "value": { 
+/**
+ * The entries.
+ */
+keys: Array<string>, 
+/**
+ * The pattern.
+ */
+pattern: string, } } | { "type": "SetSummary", "value": { 
+/**
+ * The key of the entry.
+ */
+key: string, 
+/**
+ * The summary, in Markdown.
+ */
+text: string, } } | { "type": "Attach", "value": { 
+/**
+ * The key of the entry.
+ */
+key: string, 
+/**
+ * The path of the file, as it is written in the entry.
+ */
+path: string, } };

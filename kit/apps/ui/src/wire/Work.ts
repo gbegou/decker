@@ -59,4 +59,13 @@ missing: Array<string>,
 /**
  * Where it is cited, in reading order.
  */
-uses: Array<CitationUse>, };
+uses: Array<CitationUse>, 
+/**
+ * The person's summary, in Markdown; empty for none. A document's entry has none of its
+ * own: it is the one of the library's entry of the same key.
+ */
+summary: string, 
+/**
+ * The files attached to it, as written, PDF files first.
+ */
+attached: Array<string>, };

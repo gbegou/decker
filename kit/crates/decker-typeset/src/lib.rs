@@ -21,6 +21,7 @@
 //! A drawing in a document (a figure whose picture is a presentation of one slide) is
 //! typeset as a presentation and put on the page as an SVG picture (`drawing.rs`).
 
+mod bundled;
 mod compile;
 mod damaged;
 mod drawing;
@@ -28,6 +29,7 @@ mod echo;
 mod engine;
 mod files;
 mod fonts;
+mod formatted;
 mod formulas;
 mod geometry;
 mod mend;
@@ -41,13 +43,15 @@ mod timing;
 mod typeset;
 mod write;
 
+pub use bundled::{slide_font_files, SLIDE_FONT, SLIDE_MATH_FONT};
 pub use drawing::{typeset_drawing, DrawingTypeset};
 pub use echo::{Echo, EchoPage, Ground, PagePiece, PageStrip};
 pub use engine::{
     slides_template, template, CompileError, Compiled, Diagnostic, Engine, FileProblem, MAIN_FILE, TEMPLATE_FILE,
 };
 pub use files::{Files, FONTS_FOLDER};
-pub use fonts::{missing_document_fonts, missing_fonts, missing_presentation_fonts, MissingFont};
+pub use fonts::{families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, MissingFont};
+pub use formatted::formatted;
 pub use formulas::draw_formulas;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};

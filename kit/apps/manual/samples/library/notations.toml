@@ -1,0 +1,41 @@
+version = 1
+languages = ["en", "fr"]
+
+[groups.motion]
+title = { en = "Motion", fr = "Mouvement" }
+
+[groups.air]
+title = { en = "Air", fr = "Air" }
+
+[notations.period]
+symbol = "T"
+description = { en = "Period", fr = "Période" }
+units = "s"
+group = "motion"
+
+[notations.length]
+symbol = { typst = "ell", latex = "\\ell" }
+description = { en = "Length of the pendulum", fr = "Longueur du pendule" }
+units = "m"
+group = "motion"
+
+[notations.amplitude]
+symbol = { typst = "theta_0", latex = "\\theta_0" }
+description = { en = "Amplitude of the swing", fr = "Amplitude de l'oscillation" }
+units = "rad"
+group = "motion"
+
+[notations.temperature]
+symbol = "T"
+description = { en = "Temperature of the air", fr = "Température de l'air" }
+units = "K"
+group = "air"
+
+[notations.drag]
+symbol = { typst = "C_d", latex = "C_d" }
+description = { en = "Drag coefficient", fr = "Coefficient de traînée" }
+group = "air"
+
+[acronyms.agm]
+short = "AGM"
+long = "arithmetic-geometric mean"

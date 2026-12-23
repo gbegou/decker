@@ -163,8 +163,8 @@ The panel is `apps/ui/src/parts/bibliography/`; its logic (search, sort, keys, f
 entry type) is in `works.ts` and the typing-time logic of keywords (suggestions, filter) in
 `keywords.ts`, with tests; the components only draw it. A long list is drawn in pages of
 100 rows. Hayagriva `.yml`
-files are listed by key for completion but not edited. Fetching a work by DOI or arXiv is
-not done (it needs the network), and decker Stage has no manager. The panel is a manager
+files are listed by key for completion but not edited. A library by itself, in the windows
+of decker Library, and fetching an entry by its DOI are on [a page of their own](managers.md). The panel is a manager
 window of its own by default (see "Windows on one session").
 
 ## The notation manager

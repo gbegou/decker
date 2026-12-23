@@ -13,6 +13,8 @@
 //! it opened or follows ([`crate::frame::Heard`]), so following is also how a second page
 //! starts to hear.
 
+use std::path::PathBuf;
+
 use decker_session::{Event, PlaceInk, Presenting, Request, WindowRequest};
 use serde::Serialize;
 use ts_rs::TS;
@@ -65,6 +67,14 @@ impl Host {
         match self.ask_slides(session, Box::new(folder)) {
             Reply::Path(path) => Reply::Followed(Followed { kind: OpenedKind::Presentation, path, presenting, ink }),
             other => other,
+        }
+    }
+
+    /// The folder of a document or a presentation that is open, or the answer that refuses.
+    pub(crate) fn folder_of(&self, session: SessionId) -> Result<PathBuf, Reply> {
+        match self.follow(session) {
+            Reply::Followed(followed) => Ok(PathBuf::from(followed.path)),
+            refused => Err(refused),
         }
     }
 

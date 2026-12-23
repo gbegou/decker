@@ -32,6 +32,7 @@ mod host;
 mod inside;
 mod library;
 mod macros;
+mod manager;
 mod messages;
 mod notations;
 pub mod pipes;
@@ -56,6 +57,9 @@ pub use follow::Followed;
 pub use host::Host;
 pub use inside::OpenedPlace;
 pub use macros::{random_word, Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
+pub use manager::{
+    Done as ErrandDone, Errand, Gift, ManagerCall, ManagerOptions, ManagerReply, Neighbors, OpenPlace, Shown,
+};
 pub use messages::{Call, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use notations::completed as completed_notations;
 pub use scripting::{fingerprint, schema_fingerprint, Measures, PROTOCOL};

@@ -3,7 +3,7 @@
 //! the same way, so what they share is here once.
 //!
 //! * the path is a per-person setting ([`Settings`]), chosen and cleared by a window;
-//! * the file is read when a panel opens and when asked, never watched, and kept parsed
+//! * the file is read when a panel opens, when asked and when it changed, and kept parsed
 //!   ([`Master::load`]) so that a window gets summaries of thousands of entries at once;
 //! * a change to the file reads it again first, changes only what it is about (so an edit
 //!   made by another program meanwhile is not lost) and writes it whole or not at all
@@ -12,13 +12,16 @@
 //!   ([`Presence`]).
 
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use decker_science::bib::BibSource;
 use decker_science::notations::{NotationSet, NotationSource};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::settings::{write_atomic, MasterKind, Settings};
+use crate::kept_text;
+use crate::manager::stamp;
+use crate::settings::{MasterKind, Settings};
 
 /// What a master file holds once read: made from its text, and able to give it back.
 pub trait MasterText: Sized {
@@ -86,6 +89,8 @@ struct Loaded<T> {
     path: PathBuf,
     /// What it holds.
     parsed: T,
+    /// When it was written, to notice that it changed.
+    stamp: Option<(SystemTime, u64)>,
 }
 
 /// A master file of one kind: its setting, and what was last read from it.
@@ -128,20 +133,23 @@ impl<T: MasterText> Master<T> {
         self.error.as_deref()
     }
 
-    /// Reads the file again when `reload` is asked or the setting changed, else keeps what
-    /// was read. A file that cannot be read leaves nothing read and says why.
+    /// Reads the file again when `reload` is asked, the setting changed or the file did, else
+    /// keeps what was read. A file that cannot be read leaves nothing read and says why.
     pub fn load(&mut self, reload: bool) {
         let path = self.path();
-        let same = self.loaded.as_ref().map(|loaded| &loaded.path) == path.as_ref();
-        if same && !reload && self.loaded.is_some() {
+        let now = path.as_deref().and_then(stamp);
+        let same = |loaded: &Loaded<T>| Some(&loaded.path) == path.as_ref() && loaded.stamp == now;
+        if !reload && self.loaded.as_ref().is_some_and(same) {
             return;
         }
         self.loaded = None;
         self.error = None;
         let Some(path) = path else { return };
-        match std::fs::read_to_string(&path) {
-            Ok(text) => self.loaded = Some(Loaded { path, parsed: T::parse(&text) }),
-            Err(error) => self.error = Some(format!("{}: {error}", path.display())),
+        match kept_text::read(&path) {
+            Ok((text, _)) => {
+                self.loaded = Some(Loaded { path, parsed: T::parse(&text), stamp: now });
+            }
+            Err(error) => self.error = Some(error),
         }
     }
 
@@ -167,14 +175,15 @@ impl<T: MasterText> Master<T> {
     /// no. The file is then as it was.
     pub fn rewrite(&mut self, edit: impl FnOnce(&mut T) -> Result<usize, String>) -> Result<usize, String> {
         let path = self.path().ok_or("no library file is set")?;
-        let before = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let (before, encoding) = kept_text::read(&path)?;
         let mut parsed = T::parse(&before);
         let count = edit(&mut parsed)?;
         let after = parsed.kept();
         if after != before {
-            write_atomic(&path, &after).map_err(|error| error.to_string())?;
+            kept_text::write(&path, &after, encoding)?;
         }
-        self.loaded = Some(Loaded { path, parsed });
+        let stamp = stamp(&path);
+        self.loaded = Some(Loaded { path, parsed, stamp });
         self.error = None;
         Ok(count)
     }
@@ -197,13 +206,11 @@ mod tests {
     }
 
     #[test]
-    fn a_file_is_read_once_and_again_when_asked() {
+    fn a_file_is_read_again_when_it_changed_and_when_asked() {
         let (mut master, _place, file) = master("[notations.aa]\nsymbol = 'a'\n");
         assert_eq!(master.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 1);
         std::fs::write(&file, "[notations.aa]\nsymbol = 'a'\n[notations.bb]\nsymbol = 'b'\n").expect("written");
         master.load(false);
-        assert_eq!(master.parsed().expect("kept").set.as_ref().expect("a set").notations.len(), 1);
-        master.load(true);
         assert_eq!(master.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 2);
     }
 

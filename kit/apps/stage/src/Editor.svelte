@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
+  import { loadFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane, nobodyHasKeyboard } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import { Assistants } from "$ui/assistants/assistants.svelte";
@@ -82,6 +83,8 @@
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, presentation.session);
+  // svelte-ignore state_referenced_locally
+  void loadFonts(backend, presentation.session);
   // svelte-ignore state_referenced_locally
   const assistants = new Assistants(backend, presentation.session);
   // svelte-ignore state_referenced_locally
@@ -161,7 +164,7 @@
     {
       title: "menu.insert",
       items: [
-        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addWorks", "|",
+        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addWorks", "openBibliography", "openNotations", "|",
         "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
         "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
         "insertFreehand", "insertPath", "|",
@@ -479,7 +482,7 @@
     <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} />
     <Toolbar
       {commands}
-      items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "insertTypstFigure", "|"]}
+      items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "insertTypstFigure", "openBibliography", "|"]}
     />
     <Toolbar {commands} items={["zoomOut", "zoomIn", "|", "presentTalk"]} named={["presentTalk"]} />
   </div>

@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { CitationUse } from "../../wire/CitationUse";
   import type { Work } from "../../wire/Work";
+  import { firstWords } from "../../library/summary";
   import { say } from "../../words/words";
   import { authorsLine, kindLabel, marksOf } from "./works";
   import Icon from "../../icons/Icon.svelte";
@@ -42,6 +43,7 @@
     {authorsLine(work, say("bibliography.and"), say("bibliography.etAl"))}{work.year ? ` (${work.year})` : ""}
   </p>
   <p class="title">{work.title}{work.container ? ` — ${work.container}` : ""}</p>
+  {#if work.summary}<p class="line summary">{firstWords(work.summary)}</p>{/if}
   {#if work.keywords.length > 0}
     <p class="words">
       {#each work.keywords as keyword (keyword)}

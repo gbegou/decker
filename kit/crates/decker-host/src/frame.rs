@@ -20,6 +20,7 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 
 use crate::host::Host;
+use crate::manager::ManagerReply;
 use crate::messages::{Call, Push, Reply, SessionId};
 
 /// A call as a client sends it.
@@ -65,6 +66,11 @@ impl Heard {
         match (call, reply) {
             (_, Reply::Opened { session, .. }) => {
                 self.opened.insert(*session);
+            }
+            (_, Reply::Manager(said)) => {
+                if let ManagerReply::Opened { session, .. } = said.as_ref() {
+                    self.opened.insert(*session);
+                }
             }
             (Call::Follow { session }, Reply::Followed(_)) => {
                 self.followed.insert(*session);

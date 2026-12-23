@@ -12,6 +12,7 @@
 
 import { isReportCall, SLOW_CALL } from "../diagnosis/calls";
 import type { Call } from "../wire/Call";
+import type { ManagerCall } from "../wire/ManagerCall";
 import type { Reply } from "../wire/Reply";
 import { inOrder } from "./ordered";
 
@@ -31,10 +32,13 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
   "Join",
 ]);
 
+/** The questions about a library that take long: doi.org answers when it likes, a PDF is read. */
+const SLOW_QUESTIONS: ReadonlySet<ManagerCall["type"]> = new Set<ManagerCall["type"]>(["LookUp", "Show", "Places", "UsedIn", "Formatted"]);
+
 /** Whether a call goes at once, whatever is still waiting for its answer. */
 export function standsAside(call: Call): boolean {
   // What reports problems gets through even when a call before it does not answer.
-  return isReportCall(call) || ASIDE.has(call.type);
+  return isReportCall(call) || ASIDE.has(call.type) || (call.type === "Manager" && SLOW_QUESTIONS.has(call.value.type));
 }
 
 /** Makes the function that sends the calls of a window with `send`. */

@@ -64,17 +64,18 @@ impl Style {
 /// when it had one: its quotes or braces are kept.
 fn new_field(field: &BibField, style: &Style, like: Option<&str>) -> String {
     let equals = if style.tight { "=" } else { " = " };
+    let value = field.value.replace('\n', &style.eol);
     if field.raw {
-        return format!("{}{equals}{}", field.name, field.value);
+        return format!("{}{equals}{}", field.name, value);
     }
     let quoted = match like.and_then(|text| text.split_once('=')) {
         Some((_, old)) => old.trim().starts_with('"'),
         None => style.quotes,
     };
     if quoted && !field.value.contains('"') {
-        format!("{}{equals}\"{}\"", field.name, field.value)
+        format!("{}{equals}\"{}\"", field.name, value)
     } else {
-        format!("{}{equals}{{{}}}", field.name, field.value)
+        format!("{}{equals}{{{}}}", field.name, value)
     }
 }
 

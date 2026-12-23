@@ -8,7 +8,7 @@ that program chooses the model. decker gives it the tools, through a command cal
 share.)
 
 decker itself never talks to a model: it needs no key and no account, and it opens no
-connection to the network. What the assistant reads of your document does go to the model
+connection to the internet for this. What the assistant reads of your document does go to the model
 of the program you chose, as anything you show it does.
 
 ## Setting it up
@@ -101,6 +101,12 @@ talk (themes, layouts) and its title block cannot be proposed, only changed.
 What helps: say who the talk is for and how long it is; ask it to look at each slide after
 changing it; ask for a version before large changes.
 
+## Your library
+
+An assistant can also read the papers attached to your [bibliography library](library/bibliography.md), complete
+their entries and write a summary for you. It only proposes: you take each value or not, in decker Library.
+[An example, step by step](library/bibliography.md#with-an-assistant), with what leaves your computer.
+
 ## With the document open in decker
 
 Open the talk in decker Stage, or the paper in decker Write, and the assistant works **in
@@ -124,6 +130,8 @@ assistants cannot reach it.
 | | |
 |---|---|
 | Read, edit, comment and look at documents in the folders you gave; keep versions | without asking: undo and versions take it back |
+| Read your bibliography and notation libraries, and the papers attached to them; propose entries | without asking: nothing is written until you accept |
+| Read another library | asks |
 | Write a PDF, Word or PowerPoint file | asks |
 | Run one of your macros | asks, showing which; a macro can do anything on your computer |
 | Touch a document or a picture outside the folders | asks, for each one |

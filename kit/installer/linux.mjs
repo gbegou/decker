@@ -1,9 +1,10 @@
 // Linux: one Debian package, `decker_<version>_<arch>.deb`, for Debian, Ubuntu, Mint...
 //
 // What it installs (all under /usr, so that `apt remove decker` takes it all away):
-//   /usr/bin/decker, decker-write, decker-stage, decker-talk   the programs (on the PATH)
+//   /usr/bin/decker, decker-write, -stage, -talk, -library     the programs (on the PATH)
 //   /usr/lib/decker/python/decker/                              the Python package, once
-//   /usr/share/applications/decker-<app>.desktop                a menu entry per app
+//   /usr/share/applications/decker-<app>.desktop                a menu entry per app, two for
+//                                                              decker Library
 //   /usr/share/mime/packages/decker.xml                         the .dkw and .dks file types
 //   /usr/share/icons/hicolor/<size>/apps/decker-<app>.png       its icon
 //   /usr/share/doc/decker/                                      licences and notices
@@ -16,7 +17,7 @@ import { spawnSync } from "node:child_process";
 import { apps, copyPythonPackage, fail, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
 
 /** The menu category of each app (the freedesktop menu specification's names). */
-const categories = { write: "Office;WordProcessor;", stage: "Office;Presentation;", talk: "Office;Presentation;" };
+const categories = { write: "Office;WordProcessor;", stage: "Office;Presentation;", talk: "Office;Presentation;", library: "Office;Database;" };
 
 /** Puts a file in the package root, creating its folders; `mode` is the permissions (octal). */
 function put(root, from, to, mode) {
@@ -76,6 +77,23 @@ StartupWMClass=${app.bin}
 `;
 }
 
+/** A menu entry of decker Library, which has two: its bibliography and its notations. It names
+ *  no file type: where no program is set for `.bib` files, a desktop takes the first that names
+ *  them, and decker must not take them over from a text editor. `%f` keeps it in the list of
+ *  "Open with". */
+function libraryEntry(app, entry) {
+  return `[Desktop Entry]
+Type=Application
+Name=${entry.name}
+Comment=${entry.text}
+Exec=${app.bin} ${entry.word} %f
+Icon=decker-${entry.word}
+Terminal=false
+Categories=${categories[app.id]}
+StartupWMClass=${app.bin}
+`;
+}
+
 /** Lays the files out as they will be on the disk after installation. */
 function stage(root) {
   for (const name of ["decker", ...apps.map((app) => app.bin)]) {
@@ -84,6 +102,14 @@ function stage(root) {
   copyPythonPackage(join(root, "usr", "lib", "decker", "python"));
   text(root, join("usr", "share", "mime", "packages", "decker.xml"), mimeTypes);
   for (const app of apps) {
+    if (app.entries) {
+      for (const entry of app.entries) {
+        text(root, join("usr", "share", "applications", `decker-${entry.word}.desktop`), libraryEntry(app, entry));
+        const icon = join(kit, "apps", app.id, "src-tauri", "icons", `${entry.word}.png`);
+        put(root, icon, join("usr", "share", "icons", "hicolor", "512x512", "apps", `decker-${entry.word}.png`), 0o644);
+      }
+      continue;
+    }
     text(root, join("usr", "share", "applications", `${app.bin}.desktop`), desktopEntry(app));
     const icons = join(kit, "apps", app.id, "src-tauri", "icons");
     // The sizes the icon files have: 32, 128, 256 (the "@2x" file) and 512.
@@ -120,8 +146,9 @@ Installed-Size: ${size}
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0
 Recommends: python3 (>= 3.10)
 Homepage: https://github.com/gbegou/decker
-Description: decker Write, decker Stage and decker Talk, and the decker command
- Write documents (Write), make slides (Stage) and present them (Talk), with the
+Description: decker Write, Stage, Talk and Library, and the decker command
+ Write documents (Write), make slides (Stage), present them (Talk), keep
+ references and notations (Library), with the
  \`decker\` command to typeset and convert them. Macros need Python 3.10 or newer.
 `;
 }

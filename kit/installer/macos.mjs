@@ -1,9 +1,9 @@
-// macOS: one disk image, `decker-<version>.dmg`, that holds the three apps (drag them to
+// macOS: one disk image, `decker-<version>.dmg`, that holds the four apps (drag them to
 // Applications). Each `.app` is made here from the programs Cargo built: a folder with the
 // program, a property list (Info.plist) and the icon. That is all a Tauri bundle is, too.
 //
 // What it installs, and where:
-//   decker Write.app, decker Stage.app, decker Talk.app   in Applications (by dragging)
+//   decker Write.app, Stage.app, Talk.app, Library.app     in Applications (by dragging)
 //   decker Write.app/Contents/MacOS/decker                 the command line, inside Write
 //   Contents/Resources/python/decker in Write and Stage    the Python package for macros
 //     (macOS apps are self-contained: a copy in each of the two that run macros, 0.5 MB)
@@ -18,15 +18,20 @@ import { copyFileSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFile
 import { basename, join } from "node:path";
 import { apps, copyPythonPackage, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
 
-/** The Info.plist of an app: the facts macOS reads about it (name, program, icon, version).
- *  `NSHighResolutionCapable` is for sharp text on Retina screens. Document types: Write
- *  owns `.dkw`, Stage owns `.dks`, Talk opens `.dks` as a viewer, and all three accept
- *  folders. macOS hands a document to an app by an Apple event rather than
- *  its command line, and the apps only read the command line, so a double-click opens the app
- *  but not the file until that is handled (see docs/dev/installer.md). */
-function infoPlist(app) {
-  const own = { write: ["dkw", "decker document", "org.decker.write-document", "Owner"], stage: ["dks", "decker presentation", "org.decker.stage-presentation", "Owner"], talk: ["dks", "decker presentation", "org.decker.stage-presentation", "Viewer"] }[app.id];
-  const [ending, name, uti, role] = own;
+/** The files decker Library opens: named by their endings, since macOS has no type for `.bib`. */
+const LIBRARY_TYPES = `  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Library</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>CFBundleTypeExtensions</key><array><string>bib</string><string>toml</string></array>
+      <key>LSHandlerRank</key><string>Alternate</string>
+    </dict>
+  </array>
+`;
+
+/** The property list of an app, with what it says of the files it opens (`types`). */
+function propertyList(app, types) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -45,7 +50,26 @@ function infoPlist(app) {
   <key>LSMinimumSystemVersion</key><string>10.15</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
-  <key>CFBundleDocumentTypes</key>
+${types}</dict>
+</plist>
+`;
+}
+
+/** The Info.plist of an app: the facts macOS reads about it (name, program, icon, version).
+ *  `NSHighResolutionCapable` is for sharp text on Retina screens. Document types: Write
+ *  owns `.dkw`, Stage owns `.dks`, Talk opens `.dks` as a viewer, and all three accept
+ *  folders. decker Library opens `.bib` and `.toml` files as an alternative: it is offered under
+ *  "Open With" and takes no file over. macOS hands a document to an app by an Apple event rather than
+ *  its command line, and the apps only read the command line, so a double-click opens the app
+ *  but not the file until that is handled (see docs/dev/installer.md); decker Library does
+ *  handle it. */
+function infoPlist(app) {
+  if (app.id === "library") return propertyList(app, LIBRARY_TYPES);
+  const own = { write: ["dkw", "decker document", "org.decker.write-document", "Owner"], stage: ["dks", "decker presentation", "org.decker.stage-presentation", "Owner"], talk: ["dks", "decker presentation", "org.decker.stage-presentation", "Viewer"] }[app.id];
+  const [ending, name, uti, role] = own;
+  return propertyList(
+    app,
+    `  <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
       <key>CFBundleTypeName</key><string>${name}</string>
@@ -70,9 +94,8 @@ function infoPlist(app) {
       <dict><key>public.filename-extension</key><array><string>${ending}</string></array></dict>
     </dict>
   </array>
-</dict>
-</plist>
-`;
+`,
+  );
 }
 
 /** Makes `<disk>/<name>.app` for one app. */

@@ -39,6 +39,9 @@ allow = [
     "MPL-2.0",
     "Unlicense",
     "0BSD",
+    # rustls and its parts (the one HTTPS client, decker-papers): the terms of the BSD licence in
+    # fewer words.
+    "ISC",
 ]
 confidence-threshold = 0.9
 

@@ -1,8 +1,8 @@
-// Opens decker Write, Stage and Talk in a browser for the pictures of the manual.
+// Opens decker Write, Stage, Talk and Library in a browser for the pictures of the manual.
 //
 // It is the approach of the browser tests (`kit/apps/*/e2e/harness.mjs`): `decker serve`
 // holds the documents, the built page of an app is shown in Chromium, and nothing but the
-// Tauri window is missing. The differences: the three apps at once, a window of one size
+// Tauri window is missing. The differences: all the apps at once, a window of one size
 // seen at two pixels a point, and the sample paper and talk of the manual (`samples/`).
 //
 //   DECKER           the `decker` program (default: kit/target/debug/decker)
@@ -66,7 +66,7 @@ export async function start(config = {}) {
     serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
   });
   const sites = {};
-  for (const name of ["write", "stage", "talk"]) sites[name] = await serveApp(name, work);
+  for (const name of ["write", "stage", "talk", "library"]) sites[name] = await serveApp(name, work);
   const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
   let copies = 0;
 
@@ -103,6 +103,20 @@ export async function start(config = {}) {
       await page.goto(`${sites[app].address}?serve=${servePort}&addresses=keep${opened}${talk}${query}`);
       if (path !== null) await page.waitForSelector(app === "talk" ? "[data-screen=current] img" : ".sheet img");
       return page;
+    },
+    /**
+     * Opens decker Library on a copy of the sample library, which becomes the person's own.
+     * `kind` is `Bibliography` or `Notations`. Gives the page and the folder of the copy.
+     */
+    async library(kind, name) {
+      const folder = await this.copy("library");
+      const path = join(folder, name);
+      const page = await this.open("library", null, { query: `&kind=${kind}&path=${encodeURIComponent(path)}` });
+      await page.getByRole("button", { name: "Use as my library" }).click();
+      await page.getByText("My library", { exact: true }).waitFor();
+      // The sentence that says so would lie over the picture.
+      await page.locator(".toast button").click();
+      return { page, folder };
     },
     async stop() {
       await browser.close();

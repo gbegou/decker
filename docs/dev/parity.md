@@ -351,7 +351,7 @@ Kit paths are under `kit/`.
 | A `typst/` folder of modules importable by formulas | `formulas.md`, lines 25–44 | **partly**: files of the folder are readable by Typst (`decker-typeset/src/files.rs`); no import command |
 | Bundled CeTZ, cetz-plot, oxifmt | `formulas.md`, lines 46–60; `crates/deck-typst/packages` | **has**: `decker-typeset/packages/preview/` embedded by `build.rs`; `@preview/...` served from it only (`src/packages.rs`); a package not bundled is refused in words, never fetched |
 | `fonts/` folder of a document or presentation | `text.md`, lines 68–70 | **has**: `.ttf`, `.otf`, `.ttc`, `.otc` of `fonts/` are loaded per compilation (`Files::fonts`); a font a layout names that is missing is a warning naming it and the one used instead (`fonts.rs`) |
-| Bundled fonts (DejaVu Sans, Libertinus, New Computer Modern, DejaVu Sans Mono) | `text.md` | **has**: `decker-typeset/template`, `typst-assets` |
+| Bundled fonts (DejaVu Sans, Libertinus, New Computer Modern, DejaVu Sans Mono; the kit adds Fira Sans and Fira Math) | `text.md` | **has**: `decker-typeset/template`, `typst-assets` |
 | Bibliography: `.bib` read, mended when Typst refuses an entry | `papers.md`, lines 379–383 | **has**: `decker-typeset/src/mend.rs` |
 | Hayagriva `.yml` bibliography | `citations.md`, line 9 | **has**: its keys are read for completion and checks (`decker-science/src/bib/keys.rs`); Typst reads the file |
 | Citation styles by name; a CSL file | `citations.md` | **has**: `decker-science/src/csl.rs` |

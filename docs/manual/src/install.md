@@ -1,6 +1,6 @@
 # Install
 
-One installer brings the three apps and the `decker` command. There is no public download page
+One installer brings the four apps and the `decker` command. There is no public download page
 yet: ask the person who gave you decker for the file, or [build it](#building-it-yourself).
 
 | Computer | File | What was tried |
@@ -16,8 +16,9 @@ Double-click the file. The installer asks nothing and needs no administrator.
 decker is not signed yet, so Windows may say "Windows protected your PC". Click **More info**, then
 **Run anyway**.
 
-The Start menu then has decker Write, decker Stage and decker Talk. A double-click on a `.dkw` file
-opens Write, on a `.dks` file Stage.
+The Start menu then has decker Write, decker Stage, decker Talk, decker Bibliography and decker Notations (the last
+two are the windows of decker Library). A double-click on a `.dkw` file opens Write, on a `.dks` file Stage. Your
+`.bib` files keep the program they have; decker Library is under "Open with".
 
 To remove decker: Settings, Apps, decker, Uninstall. Your documents and your settings stay.
 
@@ -31,10 +32,10 @@ The apps are then in your menu. Remove them with `sudo apt remove decker`.
 
 ## macOS
 
-Open the `.dmg` and drag the three apps to Applications. The first time, right-click each app and
+Open the `.dmg` and drag the four apps to Applications. The first time, right-click each app and
 choose **Open**: macOS refuses apps that are not signed when you double-click them.
 
-A double-click on a decker file does not open it yet on a Mac. Use **File, Open…** in the app.
+A double-click on a `.dkw` or `.dks` file does not open it yet on a Mac. Use **File, Open…** in the app.
 
 ## Is it all there?
 

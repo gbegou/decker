@@ -1,4 +1,5 @@
-; The Windows installer of decker Write, decker Stage, decker Talk and the `decker` command.
+; The Windows installer of decker Write, decker Stage, decker Talk, decker Library and
+; the `decker` command.
 ; Made by windows.mjs: `makensis -DVERSION=.. -DSTAGING=.. -DOUT=.. -DICON=.. windows.nsi`.
 ; NSIS documentation: https://nsis.sourceforge.io/Docs/
 ;
@@ -8,14 +9,17 @@
 ;  - installs for the current person only (no administrator needed) into
 ;    %LOCALAPPDATA%\Programs\decker, which it owns completely: the uninstaller deletes the
 ;    whole folder, so the folder is not a choice;
-;  - puts the files of ${STAGING} there: the four programs, `python\decker`, the notices;
-;  - makes a Start menu entry for each app (its icon is the one inside the program);
+;  - puts the files of ${STAGING} there: the five programs, `python\decker`, the notices;
+;  - makes a Start menu entry for each app (its icon is the one inside the program), and two for
+;    decker Library: "decker Bibliography" and "decker Notations", with their own icons;
 ;  - adds the install folder to the person's PATH, so `decker` works in a terminal;
 ;  - makes `.dkw` files (documents) open in decker Write and `.dks` files (presentations)
 ;    in decker Stage when double-clicked, with the app's icon, and adds decker Talk to the
 ;    "Open with" list of `.dks`; a document may still be a folder, so the right-click menu of
 ;    folders gets "Open folder with decker Write" and "... Stage" (not Talk: a folder of
 ;    notes is not told from a presentation, and Talk is reached through "Open with");
+;  - adds decker Library to the "Open with" list of `.bib` files and of `.toml` files, and
+;    leaves the program that opens them on a double-click as it is;
 ;  - lists itself in "Apps & features" with an uninstaller.
 ; It never touches the person's config (%APPDATA%\decker) or their documents.
 ; It needs WebView2 (the web view the apps draw their windows with). Windows 11 and an
@@ -96,6 +100,10 @@ Section "decker"
   CreateShortCut "$SMPROGRAMS\decker Stage.lnk" "$INSTDIR\decker-stage.exe"
   CreateShortCut "$SMPROGRAMS\decker Talk.lnk" "$INSTDIR\decker-talk.exe"
 
+  ; decker Library has two: the word it is started with says which library to show.
+  CreateShortCut "$SMPROGRAMS\decker Bibliography.lnk" "$INSTDIR\decker-library.exe" "bibliography" "$INSTDIR\bibliography.ico"
+  CreateShortCut "$SMPROGRAMS\decker Notations.lnk" "$INSTDIR\decker-library.exe" "notations" "$INSTDIR\notations.ico"
+
   ; Double-click a document or a presentation file.
   !insertmacro FileKind ".dkw" "decker.write.document" "decker document" "decker-write.exe"
   !insertmacro FileKind ".dks" "decker.stage.presentation" "decker presentation" "decker-stage.exe"
@@ -103,6 +111,15 @@ Section "decker"
   WriteRegStr HKCU "Software\Classes\Applications\decker-talk.exe\shell\open\command" "" '"$INSTDIR\decker-talk.exe" "%1"'
   WriteRegStr HKCU "Software\Classes\Applications\decker-talk.exe\SupportedTypes" ".dks" ""
   WriteRegStr HKCU "Software\Classes\.dks\OpenWithList\decker-talk.exe" "" ""
+
+  ; decker Library too, for the files of a library. Only offered: the default value of `.bib` is
+  ; not written, so the program the person uses for these files keeps them.
+  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe" "FriendlyAppName" "decker Library"
+  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe\shell\open\command" "" '"$INSTDIR\decker-library.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe\SupportedTypes" ".bib" ""
+  WriteRegStr HKCU "Software\Classes\Applications\decker-library.exe\SupportedTypes" ".toml" ""
+  WriteRegStr HKCU "Software\Classes\.bib\OpenWithList\decker-library.exe" "" ""
+  WriteRegStr HKCU "Software\Classes\.toml\OpenWithList\decker-library.exe" "" ""
 
   ; Right-click a folder: open it with Write or Stage.
   !insertmacro FolderVerb "decker.write" "Open folder with decker Write" "decker-write.exe"
@@ -138,6 +155,8 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\decker Write.lnk"
   Delete "$SMPROGRAMS\decker Stage.lnk"
   Delete "$SMPROGRAMS\decker Talk.lnk"
+  Delete "$SMPROGRAMS\decker Bibliography.lnk"
+  Delete "$SMPROGRAMS\decker Notations.lnk"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\decker.write"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\decker.stage"
   DeleteRegKey HKCU "Software\Classes\.dkw"
@@ -145,6 +164,14 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Classes\decker.write.document"
   DeleteRegKey HKCU "Software\Classes\decker.stage.presentation"
   DeleteRegKey HKCU "Software\Classes\Applications\decker-talk.exe"
+  DeleteRegKey HKCU "Software\Classes\Applications\decker-library.exe"
+  ; Other programs write under `.bib` and `.toml`: only what is decker's goes.
+  DeleteRegKey HKCU "Software\Classes\.bib\OpenWithList\decker-library.exe"
+  DeleteRegKey /ifempty HKCU "Software\Classes\.bib\OpenWithList"
+  DeleteRegKey /ifempty HKCU "Software\Classes\.bib"
+  DeleteRegKey HKCU "Software\Classes\.toml\OpenWithList\decker-library.exe"
+  DeleteRegKey /ifempty HKCU "Software\Classes\.toml\OpenWithList"
+  DeleteRegKey /ifempty HKCU "Software\Classes\.toml"
 
   ; Take the install folder out of the PATH again.
   System::Call 'Kernel32::SetEnvironmentVariable(t "DECKER_DIR", t "$INSTDIR")'

@@ -10,6 +10,7 @@
   import { report } from "$ui/diagnosis/lines";
   import { OpenDocument } from "$ui/document/open.svelte";
   import type { PanelWindows } from "$ui/panels/windows";
+  import { showLibrary } from "$ui/library/open.svelte";
   import KeyFields from "$ui/parts/KeyFields.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
@@ -134,6 +135,16 @@
     document?.setAuthor(name);
   }
 
+  /** Shows the person's bibliography, in decker Library. */
+  async function openLibrary(): Promise<void> {
+    failure = null;
+    try {
+      await showLibrary(backend, "Bibliography");
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+    }
+  }
+
   // The app may have been started for a document. `onMount` runs once, when this
   // component is first shown.
   onMount(async () => {
@@ -184,6 +195,7 @@
       { name: say("start.open"), icon: "file", run: choose },
       { name: say("start.openFolder"), icon: "folder", run: chooseFolder },
       { name: say("start.import"), icon: "import", run: importFile },
+      { name: say("openBibliography"), icon: "library", run: openLibrary },
       { name: say("start.join"), icon: "people", run: () => (joining = !joining) },
     ]}
     {lately}

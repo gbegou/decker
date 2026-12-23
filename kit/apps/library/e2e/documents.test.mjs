@@ -1,0 +1,110 @@
+// decker Library and decker Write at once, on one host: an entry goes from the person's library
+// to the document and is cited there, "Cited in" follows the document, its summary shows beside
+// the citation, and a notation is inserted.
+
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+import { LIBRARY, NOTATIONS } from "./samples.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+/** Saves the document, once its window knows that something changed. */
+async function saved(paper) {
+  const said = () => paper.locator("[data-status=saved]").innerText();
+  await until(async () => (await said()) !== "Saved", "the change in the document");
+  await paper.keyboard.press("Control+s");
+  await until(async () => (await said()) === "Saved", "the save");
+}
+
+const TEXT = "+++\ntitle = \"Bores\"\n+++\n\nA first paragraph.\n\nA second one.\n";
+
+test("an entry is cited in the document that is open, and the document keeps its own copy", async () => {
+  const { page: paper, folder } = await rig.document(TEXT);
+  const { page, file } = await rig.open(LIBRARY);
+  await page.getByText("Use as my library").click();
+  await page.getByText("My library", { exact: true }).waitFor();
+  await page.locator(".entries [role=option]").filter({ hasText: "Tidal bores" }).first().click();
+  await paper.locator(".sheet img").first().click({ position: { x: 300, y: 200 } });
+  await paper.keyboard.press("Control+End");
+  await button(page, "Cite").click();
+  await page.getByText(/^Cited in/).last().waitFor();
+  await paper.locator(".sheet img").first().click({ position: { x: 300, y: 700 } });
+  await saved(paper);
+  await until(async () => (await readFile(join(folder, "document.md"), "utf8")).includes("@roe2001"), "the citation");
+  const subset = await readFile(join(folder, "references.bib"), "utf8");
+  assert.ok(subset.includes("Journal of Nowhere") && !subset.includes("comment") && !subset.includes("jon"), subset);
+
+  // The library is reduced to what the document cites.
+  await page.getByRole("navigation", { name: "Filters" }).getByRole("button", { name: /^decker-e2e-paper/ }).click();
+  await until(async () => (await page.locator(".entries [role=option]").count()) === 1, "the entry cited");
+
+  // One that the document has with another content is asked about.
+  await writeFile(join(folder, "references.bib"), subset.replace("Tidal bores", "TIDAL BORES"));
+  await until(async () => {
+    await button(page, "Add to document").click();
+    return page.getByText(/with other content/).isVisible();
+  }, "the question");
+  await button(page, "Keep document version").click();
+
+  // The summary of the library shows beside the citation in the text.
+  await paper.bringToFront();
+  await paper.keyboard.press("Control+End");
+  await paper.keyboard.press("Shift+ArrowLeft");
+  await paper.getByRole("region", { name: "Summary from your library" }).getByText("the bore keeps").waitFor();
+
+  // A change of the library shows in its own window, and in the manager of the document.
+  await paper.getByRole("menuitem", { name: "View", exact: true }).click();
+  const [manager] = await Promise.all([paper.waitForEvent("popup"), paper.locator("[data-menu-command=toggleBibliography]").click()]);
+  await manager.getByRole("button", { name: "Library", exact: true }).click();
+  await manager.getByRole("article", { name: "poe2002" }).waitFor();
+  await writeFile(file, LIBRARY.replace("Channels of Made-Up Islands", "Channels Elsewhere"));
+  await manager.getByText("Channels Elsewhere").waitFor();
+  await page.getByRole("button", { name: /^All entries/ }).click();
+  await page.getByText("Channels Elsewhere").waitFor();
+  await paper.close();
+  await page.close();
+});
+
+test("without the program, the button of the document says why no window opens", async () => {
+  const { page } = await rig.document(TEXT);
+  await page.getByRole("button", { name: "Bibliography library" }).first().click();
+  await page.getByText(/Could not open decker Library/).waitFor();
+  await page.close();
+});
+
+test("the notations of a file are listed, changed, exported and inserted", async () => {
+  const { page: paper, folder } = await rig.document(TEXT);
+  await paper.locator(".sheet img").first().click({ position: { x: 300, y: 200 } });
+  await paper.keyboard.press("Control+End");
+  const { page, file } = await rig.open(NOTATIONS, { kind: "Notations" });
+  const panel = page.getByRole("region", { name: "Notations" });
+  await panel.getByText("Same symbol, different meanings: depth, enthalpy.").waitFor();
+  assert.equal(await panel.getByText("Unused").count(), 0, "no document says so");
+  await panel.getByRole("article", { name: "Fr" }).getByRole("button", { name: "Insert" }).click();
+  await page.getByText(/^Inserted in/).waitFor();
+  await saved(paper);
+  await until(async () => (await readFile(join(folder, "notations.toml"), "utf8").catch(() => "")).includes("[notations.Fr]"), "the notation in the document");
+  await panel.getByRole("article", { name: "enthalpy" }).getByRole("button", { name: "Delete" }).click();
+  await until(async () => !(await readFile(file, "utf8")).includes("enthalpy"), "the change on the disk");
+  await button(page, "Undo").click();
+  await until(async () => (await readFile(file, "utf8")) === NOTATIONS, "the file as it was");
+
+  await button(page, "Export…").click();
+  const target = join(folder, "symbols.tex");
+  page.on("dialog", (dialog) => dialog.accept(target));
+  const box = page.getByRole("dialog", { name: "Export" });
+  await box.getByLabel("Group").selectOption("Flow");
+  await box.getByRole("button", { name: "Export", exact: true }).click();
+  await until(async () => (await readFile(target, "utf8").catch(() => "")).includes("\\mathrm{Fr}"), "the preamble");
+  assert.ok(!(await readFile(target, "utf8")).includes("nthalpy"));
+  await paper.close();
+  await page.close();
+});

@@ -25,6 +25,9 @@ decker-layout.workspace = true
 decker-typeset.workspace = true
 decker-session.workspace = true
 decker-spell.workspace = true
+decker-science.workspace = true
+# The record of a DOI, when the person asks for it.
+decker-papers.workspace = true
 decker-slides.workspace = true
 decker-history.workspace = true
 # A document or presentation as one file: unpacked into a working folder, packed on save.

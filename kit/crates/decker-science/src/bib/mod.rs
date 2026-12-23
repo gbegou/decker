@@ -33,6 +33,11 @@
 //! | `keys.rs` | [`bib_keys`]: the keys of a bibliography file, BibTeX or Hayagriva |
 //! | `source.rs`, `render.rs`, `import.rs` | [`BibSource`]: a file edited without touching what is not edited, and importing into it |
 //! | `keywords.rs` | [`Keywords`]: the `keywords` field, near-duplicates, [`BibSource::change_keyword`] |
+//! | `identity.rs` | [`Known`], [`duplicates`]: records of the same work |
+//! | `patterns.rs` | [`key_by`]: citation keys made by a pattern |
+//! | `personal.rs` | the person's summary and files of an entry, which a document does not get |
+//! | `ris.rs` | reading RIS |
+//! | `strings.rs` | the abbreviations of a file, written out in an entry that leaves it |
 //! | `verbatim.rs` | entries copied between files as text, [`same_entry`] |
 //! | `plain.rs` | [`plain()`]: BibTeX text without braces and accent commands |
 //!
@@ -52,26 +57,35 @@
 //! ```
 
 mod edit;
+mod identity;
 mod import;
 mod keys;
 mod keywords;
 #[cfg(test)]
 mod keywords_tests;
 mod parse;
+mod patterns;
+mod personal;
 mod plain;
 mod render;
+mod ris;
 mod source;
+mod strings;
 #[cfg(test)]
 mod tests;
 mod verbatim;
 mod write;
 
 pub use edit::BibProblem;
+pub use identity::{duplicates, Known};
 pub use import::{Duplicate, DuplicateReason, ImportReport};
 pub use keys::bib_keys;
 pub use keywords::{count_keywords, fold, keywords_of, near_duplicates, normal_form, Keywords};
+pub use patterns::{is_key_pattern, key_by, KEY_PARTS, KEY_PATTERN};
+pub use personal::{is_private, PRIVATE_FIELDS};
 pub use plain::plain;
 pub use source::BibSource;
+pub use strings::Abbreviations;
 pub use verbatim::same_entry;
 
 /// One field of an entry.
@@ -266,8 +280,11 @@ pub enum BibError {
     /// The entry has no type (`article`, `book`…).
     #[error("an entry needs a type")]
     NoType,
+    /// A field with a brace that does not close, or was not opened.
+    #[error("the braces of the field {0} do not pair up: every {{ needs a }}")]
+    Unbalanced(String),
     /// No entry has the key.
-    #[error("there is no work with the key {0}")]
+    #[error("there is no entry with the key {0}")]
     NoSuchKey(String),
     /// A CSL-JSON text that is not valid JSON, or not a list of works.
     #[error("this is not CSL-JSON: {0}")]

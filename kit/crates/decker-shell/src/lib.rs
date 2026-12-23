@@ -1,7 +1,7 @@
-//! What decker Write, Stage and Talk share around their windows.
+//! What decker Write, Stage, Talk and Library share around their windows.
 //!
 //! Each app is a thin Tauri program (`apps/*/src-tauri/src/lib.rs`) that says which calls
-//! and windows it has. What is the same for the three is here, once:
+//! and windows it has. What is the same for all is here, once:
 //!
 //! - [`start`]: the log, the debug mode, the watch for failures, before anything else;
 //! - [`configured`], [`open_windows`], [`made_alike`]: how a window is made, driven by a test or
@@ -12,6 +12,7 @@
 //!
 //! Nothing here knows what a document is.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use decker_host::diagnosis::{self, debug_is_on, Frame, Platform, Start, AFTER_CRASH};
@@ -85,6 +86,13 @@ pub fn open_windows(app: &tauri::App) -> tauri::Result<()> {
     }
     OPENED.store(true, Ordering::Relaxed);
     Ok(())
+}
+
+/// Says that an app made its windows itself, as decker Library does (one for each file): the
+/// diagnostics look at them, and a failure is told in them from now on.
+pub fn windows_made(app: &AppHandle) {
+    watch_windows(app);
+    OPENED.store(true, Ordering::Relaxed);
 }
 
 /// Tells the diagnostics what they may ask of the windows' library.
@@ -189,10 +197,28 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
 /// Runs the app until its last window closes. When it cannot start at all (no web view
 /// installed, no screen), the reason is shown in a small window of the system.
 pub fn run(builder: tauri::Builder<tauri::Wry>, context: tauri::Context) {
+    run_opening(builder, context, |_, _| {});
+}
+
+/// Runs the app as [`run`] does, and tells it which files the system hands over while it runs:
+/// macOS gives a program the files to open that way, never on its command line.
+pub fn run_opening(
+    builder: tauri::Builder<tauri::Wry>,
+    context: tauri::Context,
+    open: impl Fn(&AppHandle, PathBuf) + 'static,
+) {
     match builder.build(configured(context)) {
-        Ok(app) => app.run(|_, event| {
-            if let RunEvent::Exit = event {
-                diagnosis::end();
+        Ok(app) => app.run(move |app, event| match event {
+            RunEvent::Exit => diagnosis::end(),
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                for file in urls.iter().filter_map(|address| address.to_file_path().ok()) {
+                    open(app, file);
+                }
+            }
+            // Other systems name the files on the command line.
+            _ => {
+                let _ = (&open, app);
             }
         }),
         Err(error) => {

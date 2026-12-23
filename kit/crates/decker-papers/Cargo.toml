@@ -1,0 +1,33 @@
+[package]
+name = "decker-papers"
+description = "What the bibliography learns from a paper: the text of its PDF, its DOI, and the record of a DOI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The letters of a PDF. The version Typst uses (0.4, in `decker-typeset`) draws pages but does
+# not say which letters it draws; this one does. With its fonts and tables (0.7 MB): a PDF that
+# names Helvetica without carrying it has no letters otherwise.
+hayro-interpret = "0.6"
+# The one HTTP client of decker, for the one question it may ask outside: the record of a DOI,
+# when the person asks. Blocking and small. Without its own TLS or list of certificates: the
+# next two are chosen here.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "gzip"] }
+# The cryptography is `ring`: assembled C that every toolchain we build with has a compiler
+# for (no C++, no CMake, no NASM, no OpenSSL).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# The certificates of the system, so that a university's own are trusted as in a browser.
+rustls-native-certs = "0.8"
+# The geometry of the places of the letters, in the version `hayro-interpret` speaks.
+kurbo = "0.13"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

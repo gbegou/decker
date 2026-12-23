@@ -20,7 +20,7 @@
 //! # Ok::<(), decker_science::BibError>(())
 //! ```
 
-use super::edit::is_usable_key;
+use super::edit::{is_balanced, is_usable_key};
 use super::parse::{scan, Read, Scanned};
 use super::render::{render, Style};
 use super::{BibEntry, BibError};
@@ -77,6 +77,28 @@ impl BibSource {
         })
     }
 
+    /// The first words of what starts like an entry and cannot be read as one (a brace that
+    /// never closes, a comment inside it). It is kept in the file as it is.
+    pub fn unread(&self) -> Vec<String> {
+        let gaps = self.pieces.iter().filter_map(|piece| match piece {
+            Piece::Gap(text) => Some(text.as_str()),
+            Piece::Entry { .. } => None,
+        });
+        let starts = |line: &&str| {
+            let kind: String = line.chars().skip(1).take_while(char::is_ascii_alphabetic).collect();
+            let known = ["string", "preamble", "comment"].contains(&kind.to_lowercase().as_str());
+            line.starts_with('@')
+                && !kind.is_empty()
+                && !known
+                && line[1 + kind.len()..].trim_start().starts_with(['{', '('])
+        };
+        gaps.flat_map(str::lines)
+            .map(str::trim_start)
+            .filter(starts)
+            .map(|line| line.chars().take(60).collect())
+            .collect()
+    }
+
     /// The first entry of key `key`.
     pub fn entry(&self, key: &str) -> Option<&BibEntry> {
         self.entries().find(|entry| entry.key == key)
@@ -104,7 +126,8 @@ impl BibSource {
     ///
     /// [`BibError::UnusableKey`] when the key is empty or holds a space, a comma, a brace
     /// or a quote; [`BibError::KeyUsed`] when another entry has it; [`BibError::NoType`]
-    /// when the entry has no type. The file is then unchanged.
+    /// when the entry has no type; [`BibError::Unbalanced`] when a brace of a field has no
+    /// pair. The file is then unchanged.
     pub fn put(&mut self, old: Option<&str>, entry: BibEntry) -> Result<(), BibError> {
         let key = entry.key.trim().to_string();
         if !is_usable_key(&key) {
@@ -116,6 +139,9 @@ impl BibSource {
         let kind = entry.kind.trim().to_lowercase();
         if kind.is_empty() {
             return Err(BibError::NoType);
+        }
+        if let Some(field) = entry.fields.iter().find(|field| !is_balanced(&field.value)) {
+            return Err(BibError::Unbalanced(field.name.clone()));
         }
         let entry = BibEntry { key, kind, fields: entry.fields };
         let file_style = Style { eol: self.eol.clone(), ..Style::of_file("") };

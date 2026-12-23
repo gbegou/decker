@@ -18,9 +18,14 @@
   (`NotationLibraryList.svelte`). Entries the document has that differ from their twin in
   the master file are marked, and can be updated from it or sent to it. The languages of the
   file are edited here too (`LanguagesEditor.svelte`).
+
+  decker Library shows a notation file by itself with this same component: `document` is then an
+  `OpenLibrary`, there is nothing to compare or count uses in, and "Insert" goes to a document
+  that is open elsewhere (`onuse`).
 -->
 <script lang="ts">
-  import type { OpenDocument } from "../../document/open.svelte";
+  import { OpenDocument } from "../../document/open.svelte";
+  import type { OpenLibrary } from "../../library/open.svelte";
   import type { EntryEdit } from "../../wire/EntryEdit";
   import type { ImportItem } from "../../wire/ImportItem";
   import type { NotationRow } from "../../wire/NotationRow";
@@ -41,7 +46,7 @@
   import { allTags, emptyEntry, filterLibrary, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
 
   interface Props {
-    document: OpenDocument;
+    document: OpenDocument | OpenLibrary;
     /** Grows when the person asks for a new notation (a command): the form opens. */
     newRequest?: number;
     /** Called after a click that goes to the pages, so that the app gives them the keyboard. */
@@ -50,8 +55,19 @@
     windowed?: boolean;
     /** Moves the manager between the side of the pages and a window of its own. */
     onplace?: () => void;
+    /** Puts entries in a document that is open elsewhere, at its caret with `insert`. */
+    onuse?: (names: string[], insert: boolean) => void;
+    /** Whether such a document is open. */
+    mayUse?: boolean;
+    /** The document open elsewhere, and the entries it uses. */
+    used?: { name: string; names: string[] } | null;
+    /** Exports entries: those listed, all of them, and those of each group. */
+    onexport?: (shown: string[], all: string[], groups: [string, string[]][]) => void;
   }
-  let { document, newRequest = 0, onwent, windowed = false, onplace }: Props = $props();
+  let { document, newRequest = 0, onwent, windowed = false, onplace, onuse, mayUse = false, used = null, onexport }: Props = $props();
+
+  /** The document whose notations these are; `null` for a library by itself. */
+  const inDocument = $derived(document instanceof OpenDocument ? document : null);
 
   let found = $state<Notations | null>(null);
   let query = $state("");
@@ -88,12 +104,17 @@
 
   /** Asks the library and the notations again (`reload` reads the library's file again). It is not watched. */
   async function refresh(reload = false): Promise<void> {
-    library = await document.notationLibrary(reload);
+    if (inDocument) library = await inDocument.notationLibrary(reload);
     found = await document.notations();
   }
   // The library is read when the panel opens.
   $effect(() => {
     void refresh(false);
+  });
+
+  // Its file was changed elsewhere: in decker Library, by another program.
+  $effect(() => {
+    if (inDocument && inDocument.libraryRevision > 0) void refresh(true);
   });
 
   // A request for a new notation (the command) opens the form.
@@ -206,9 +227,9 @@
   /** Writes an entry into the master file, with what it needs there. */
   async function send(row: NotationRow): Promise<void> {
     await change(async () => {
-      const done = await document.changeNotationLibrary({ type: "Send", value: { names: [row.entry.name] } });
+      const done = await inDocument?.changeNotationLibrary({ type: "Send", value: { names: [row.entry.name] } });
       await refresh(false);
-      return say("library.sent", { count: done.count });
+      return say("library.sent", { count: done?.count ?? 0 });
     });
   }
 
@@ -228,12 +249,22 @@
   }
 
   function insert(row: NotationRow): void {
-    document.input({ type: "Put", value: [insertionOf(row.entry)] });
+    if (!inDocument) return onuse?.([row.entry.name], true);
+    inDocument.input({ type: "Put", value: [insertionOf(row.entry)] });
     onwent?.();
   }
 
+  function exportRows(): void {
+    const groups = sectionsOf(rows, found?.groups ?? []).filter((section) => section.key !== "");
+    onexport?.(
+      filterRows(rows, query).map((row) => row.entry.name),
+      names,
+      groups.map((section): [string, string[]] => [section.title, section.rows.map((row) => row.entry.name)]),
+    );
+  }
+
   function go(use: NotationUse): void {
-    document.input({ type: "Select", value: { type: "Text", value: { anchor: use.at, focus: use.at } } });
+    inDocument?.input({ type: "Select", value: { type: "Text", value: { anchor: use.at, focus: use.at } } });
     onwent?.();
   }
 </script>
@@ -246,9 +277,11 @@
   busy={showLanguages || importing || grouping !== null || renaming !== null || editing !== null}
 >
   {#snippet head()}
-  <div class="tools tabs">
-    <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
-  </div>
+  {#if inDocument}
+    <div class="tools tabs">
+      <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
+    </div>
+  {/if}
   {/snippet}
   {#snippet detail()}
   {#if showLanguages}
@@ -310,8 +343,11 @@
     <button type="button" onclick={() => leaveForm(() => ((importing = !importing), (editing = null)))}>{say("notations.import")}</button>
     <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
     <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
+    {#if onexport}
+      <button type="button" disabled={rows.length === 0} onclick={exportRows}>{say("manager.export")}</button>
+    {/if}
   </div>
-  {#if source === "document"}
+  {#if source === "document" && inDocument}
     <div class="tools">
       {#if found && found.missing.length > 0}
         <button type="button" onclick={() => void addMissing()}>{say("notations.addMissing", { count: found.missing.length })}</button>
@@ -332,10 +368,13 @@
   {#if found && found.undefined.length > 0}
     <p class="said failed">{say("notations.undefined", { names: found.undefined.join(", ") })}</p>
   {/if}
+  {#each found?.conflicts ?? [] as group (group.join())}
+    <p class="said conflict">{say("manager.conflict", { names: group.join(", ") })}</p>
+  {/each}
   {#if found && !found.readable && rows.length === 0}<p class="said">{say("notations.noFile")}</p>{/if}
   <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
-  {#if source === "library"}
-    <NotationLibraryList {document} {library} shown={shownLibrary} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
+  {#if source === "library" && inDocument}
+    <NotationLibraryList document={inDocument} {library} shown={shownLibrary} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
   {:else}
     {#each sections as section (section.key)}
       <h3 style:padding-left="{section.depth * 10}px">{section.key === "" ? say("notations.ungrouped") : section.title}</h3>
@@ -343,7 +382,9 @@
         <NotationItem
           {row}
           draw={(symbols) => document.drawSymbols(symbols)}
-          oninsert={() => insert(row)}
+          oninsert={inDocument || mayUse ? () => insert(row) : undefined}
+          alone={!inDocument}
+          usedIn={used?.names.includes(row.entry.name) ? used.name : null}
           onedit={() => openForm(row.entry, row.entry.name)}
           onrename={() => leaveForm(() => ((editing = null), (renaming = { old: row.entry.name, name: row.entry.name })))}
           onduplicate={() => void change(() => document.changeNotations({ type: "Duplicate", value: { name: row.entry.name } }))}
@@ -374,6 +415,11 @@
   }
   .said.failed {
     color: var(--error);
+  }
+  .conflict {
+    padding: 4px 8px;
+    border-radius: var(--radius);
+    background: var(--warning-soft);
   }
   .empty {
     color: var(--ink-soft);

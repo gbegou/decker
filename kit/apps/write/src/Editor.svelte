@@ -7,6 +7,7 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import { loadFonts } from "$ui/document/fonts.svelte";
   import type { ExportFormat } from "$ui/wire/ExportFormat";
   import { enterPane, leavesPane, movePane } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
@@ -103,6 +104,8 @@
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
+  // svelte-ignore state_referenced_locally
+  void loadFonts(backend, document.session);
   // svelte-ignore state_referenced_locally
   const assistants = new Assistants(backend, document.session);
 
@@ -225,7 +228,7 @@
     {
       title: "menu.insert",
       items: [
-        "insertFormula", "insertEquation", "insertCitation", "addWorks", "insertNote", "|",
+        "insertFormula", "insertEquation", "insertCitation", "addWorks", "openBibliography", "openNotations", "insertNote", "|",
         "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
         "insertPageBreak", "insertAppendix", "|",
         "insertContents", "insertFigureList", "insertTableList", "insertIndex", "insertIndexEntry",
@@ -556,7 +559,7 @@
         {commands}
         items={[
           "|", "bold", "italic", "underline", "strike", "code", "superscript", "subscript", "highlight", "link", "|",
-          "insertFormula", "insertEquation", "|", "zoomOut", "zoomIn",
+          "insertFormula", "insertEquation", "openBibliography", "|", "zoomOut", "zoomIn",
         ]}
       />
     </div>

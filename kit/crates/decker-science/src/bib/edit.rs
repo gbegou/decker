@@ -23,6 +23,24 @@ pub(super) fn is_usable_key(key: &str) -> bool {
     !key.is_empty() && !key.chars().any(|c| c.is_whitespace() || NOT_IN_A_KEY.contains(c))
 }
 
+/// Whether the braces of a value pair up: a value whose braces do not would swallow the rest of
+/// the file, whatever is written around it.
+pub(super) fn is_balanced(value: &str) -> bool {
+    let mut depth = 0i32;
+    value.chars().all(|c| {
+        depth += i32::from(c == '{') - i32::from(c == '}');
+        depth >= 0
+    }) && depth == 0
+}
+
+/// A text from elsewhere (an abstract, a title) without the braces that do not pair up.
+pub(super) fn balanced(text: &str) -> String {
+    if is_balanced(text) {
+        return text.to_string();
+    }
+    text.chars().filter(|c| !"{}".contains(*c)).collect::<String>().trim().to_string()
+}
+
 impl BibEntry {
     /// The fields the entry type requires that the entry lacks or leaves empty. A book
     /// may have an editor instead of an author, a date instead of a year; biblatex calls

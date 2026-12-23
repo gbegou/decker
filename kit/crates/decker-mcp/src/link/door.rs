@@ -8,12 +8,13 @@ use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 use std::thread;
 
-use decker_host::Host;
+use decker_host::{Host, Neighbors};
 use decker_session::PersonSaid;
 use interprocess::local_socket::prelude::*;
 use interprocess::local_socket::{Listener, Stream};
 use serde_json::{json, Value};
 
+use super::neighbors::Apps;
 use super::place::{self, Address, Note};
 use super::{Asked, End, Given, Greeting};
 use crate::access;
@@ -29,6 +30,16 @@ const GREETING: u64 = 1024;
 pub struct Door {
     /// The file that says where the door is, removed with it.
     _note: Note,
+    /// Its name, by which the app knows itself among the others.
+    name: String,
+}
+
+impl Door {
+    /// The other apps of the person, for the host of the app this door belongs to.
+    #[must_use]
+    pub fn neighbors(&self) -> Arc<dyn Neighbors> {
+        Arc::new(Apps::besides(Some(self.name.clone())))
+    }
 }
 
 /// Opens the door of an app over what its windows have open. An app keeps the [`Door`] until it
@@ -49,9 +60,10 @@ pub fn open(host: &Host) -> io::Result<Door> {
 /// As [`open`].
 pub fn open_in(host: &Host, folder: &Path) -> io::Result<Door> {
     let (listener, note, address) = place::listen_in(folder)?;
+    let name = address.name.clone();
     watch(host.clone(), listener, address);
-    log::info!("the door for assistants is open");
-    Ok(Door { _note: note })
+    log::info!("the door for assistants and the other apps is open");
+    Ok(Door { _note: note, name })
 }
 
 /// Lets in those who know the word, each on a thread of its own.
@@ -79,7 +91,7 @@ fn welcome(host: &Host, stream: Stream, address: &Address, tools: &[Tool]) {
         log::warn!("a program without the right token was sent away from the assistants' door");
         return;
     }
-    log::info!("an assistant's program has come in");
+    log::debug!("an assistant's program or another app has come in");
     let guest = Guest { host, tools, id: greeting.id, granted: BTreeSet::new() };
     let (questions, waiting) = channel();
     let given_up = Arc::new(AtomicU64::new(0));
@@ -122,6 +134,7 @@ impl Guest<'_> {
             let wanted = || given_up.load(Ordering::SeqCst) < id;
             let given = match serde_json::from_value::<Asked>(asked) {
                 Ok(Asked::Has(path)) => Given::Has(Desk::of_windows(self.host.clone()).open_at(&path).is_some()),
+                Ok(Asked::Errand(errand)) => Given::Errand(self.host.errand(errand)),
                 Ok(Asked::Run { tool, arguments, caller }) if wanted() => {
                     Given::Ran(self.run(&tool, &arguments, caller, &wanted))
                 }
@@ -133,7 +146,7 @@ impl Guest<'_> {
                 break;
             }
         }
-        log::info!("an assistant's program has gone");
+        log::debug!("an assistant's program or another app has gone");
         self.host.assistant_leaves(&self.id);
     }
 

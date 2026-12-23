@@ -41,6 +41,21 @@ impl MasterKind {
             MasterKind::Notations => "notations_library",
         }
     }
+
+    /// The word that names it on a command line: `decker bibliography`.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            MasterKind::Bibliography => "bibliography",
+            MasterKind::Notations => "notations",
+        }
+    }
+
+    /// What such a word names.
+    #[must_use]
+    pub fn of_word(word: &str) -> Option<MasterKind> {
+        [MasterKind::Bibliography, MasterKind::Notations].into_iter().find(|kind| kind.word() == word)
+    }
 }
 
 /// Why the settings or the library could not be read or written.
@@ -141,13 +156,16 @@ impl Settings {
     /// [`SettingsError`] when there is no settings folder, the file is not TOML (it is then
     /// left alone) or cannot be written.
     pub fn set_library(&self, kind: MasterKind, path: Option<&Path>) -> Result<(), SettingsError> {
+        self.set(kind.key(), path.map(|path| toml::Value::String(path.to_string_lossy().into_owned())))
+    }
+
+    /// Writes one setting (`None` removes it), keeping the others.
+    pub(crate) fn set(&self, name: &str, value: Option<toml::Value>) -> Result<(), SettingsError> {
         let file = self.file().ok_or(SettingsError::NoFolder)?;
         let mut table = self.table()?;
-        match path {
-            Some(path) => {
-                table.insert(kind.key().to_string(), toml::Value::String(path.to_string_lossy().into_owned()))
-            }
-            None => table.remove(kind.key()),
+        match value {
+            Some(value) => table.insert(name.to_string(), value),
+            None => table.remove(name),
         };
         let text = toml::to_string(&table).map_err(|error| SettingsError::Io {
             path: file.to_string_lossy().into_owned(),
@@ -160,6 +178,11 @@ impl Settings {
 /// Writes a file whole or not at all: the text goes to a file beside it, which then takes its
 /// place. The folder of the file is made if it is not there.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), SettingsError> {
+    write_bytes(path, text.as_bytes())
+}
+
+/// The work of [`write_atomic`], for a file that is not in UTF-8.
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), SettingsError> {
     let io = |error: std::io::Error| SettingsError::Io {
         path: path.to_string_lossy().into_owned(),
         reason: error.to_string(),
@@ -170,7 +193,7 @@ pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), SettingsError>
     let mut beside = path.as_os_str().to_os_string();
     beside.push(".decker-new");
     let beside = PathBuf::from(beside);
-    std::fs::write(&beside, text).map_err(io)?;
+    std::fs::write(&beside, bytes).map_err(io)?;
     std::fs::rename(&beside, path).map_err(|error| {
         // Do not leave the half step behind.
         let _ = std::fs::remove_file(&beside);

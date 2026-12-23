@@ -3,8 +3,8 @@
 //!
 //! The tools are offered over the Model Context Protocol, which the programs that run
 //! assistants speak: the program starts `decker mcp` and talks to it on its standard input
-//! and output. decker never knows which model is behind, needs no key, and opens no
-//! connection to the network. `docs/manual/src/assistant.md` is the page for the person who sets it up;
+//! and output. decker never knows which model is behind, needs no key, and sends
+//! nothing over the network: a tool never looks up a DOI, which is the person's to do. `docs/manual/src/assistant.md` is the page for the person who sets it up;
 //! `docs/dev/architecture/programs.md` says how the pieces fit and what an assistant must not be able
 //! to do.
 //!
@@ -14,6 +14,7 @@
 //! |---|---|
 //! | `server` | the loop on standard input and output, and its threads |
 //! | `protocol` | the messages of the protocol, in its two forms (with and without a handshake) |
+//! | `prompts` | the requests ready written that a person picks in their program |
 //! | `rpc` | one message: a line of JSON |
 //! | [`consent`] | what must be asked of the person, and the answers they gave |
 //! | [`access`] | which files may be touched |
@@ -27,6 +28,7 @@ pub mod consent;
 pub mod desk;
 pub mod link;
 pub mod outcome;
+mod prompts;
 mod protocol;
 mod rpc;
 mod schema;

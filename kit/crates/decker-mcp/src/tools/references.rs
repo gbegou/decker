@@ -242,7 +242,7 @@ fn of_document(open: &OpenDocument, what: What) -> Result<Vec<String>, String> {
 }
 
 /// A notation or an acronym in a line.
-fn notation_line(entry: &EntryEdit) -> String {
+pub(super) fn notation_line(entry: &EntryEdit) -> String {
     let first = |words: &[Words]| words.first().map(|one| one.text.clone()).unwrap_or_default();
     match entry.kind {
         EntryKind::Notation => {

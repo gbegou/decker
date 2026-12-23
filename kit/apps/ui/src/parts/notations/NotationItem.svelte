@@ -15,7 +15,12 @@
     row: NotationRow;
     /** Draws symbols as they print. */
     draw: (symbols: Spelled[]) => Promise<(string | null)[]>;
-    oninsert: () => void;
+    /** Puts it in the text; without it there is no text to put it in. */
+    oninsert?: () => void;
+    /** Whether it is listed without a document: nothing can tell whether it is used. */
+    alone?: boolean;
+    /** Where else it is used: the name of a document open elsewhere. */
+    usedIn?: string | null;
     onedit: () => void;
     onrename: () => void;
     onduplicate: () => void;
@@ -28,7 +33,7 @@
     /** Writes this entry into the master file. Offered when a master file is set. */
     onsend?: () => void;
   }
-  let { row, draw, oninsert, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();
+  let { row, draw, oninsert, alone = false, usedIn = null, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();
 
   let showing = $state(false);
 </script>
@@ -37,7 +42,8 @@
   <div class="head">
     <strong class="name">{row.entry.name}</strong>
     <span class="kind">{say(`notations.kind.${row.entry.kind}`)}</span>
-    {#if isUnused(row)}<span class="badge" title={say("notations.unusedHelp")}>{say("notations.unused")}</span>{/if}
+    {#if !alone && isUnused(row)}<span class="badge" title={say("notations.unusedHelp")}>{say("notations.unused")}</span>{/if}
+    {#if usedIn}<span class="badge">{say("manager.usedIn", { name: usedIn })}</span>{/if}
     {#if row.differs}<span class="badge" title={say("library.differsFromLibrary")}>{say("library.differsFromLibrary")}</span>{/if}
     {#if row.in_library === false}<span class="note">{say("library.notInLibrary")}</span>{/if}
   </div>
@@ -46,7 +52,7 @@
   </p>
   {#if firstText(row.entry.description)}<p class="line">{firstText(row.entry.description)}</p>{/if}
   <div class="row">
-    <button type="button" onclick={oninsert}>{say("notations.insert")}</button>
+    {#if oninsert}<button type="button" onclick={oninsert}>{say("notations.insert")}</button>{/if}
     <button type="button" onclick={onedit}>{say("notations.edit")}</button>
     <button type="button" class="quiet icon" aria-label={say("notations.rename")} title={say("notations.rename")} onclick={onrename}><Icon name="rename" /></button>
     <button type="button" class="quiet icon" aria-label={say("notations.duplicate")} title={say("notations.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>

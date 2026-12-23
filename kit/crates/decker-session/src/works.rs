@@ -10,7 +10,7 @@ use ts_rs::TS;
 
 use crate::companions::Companions;
 use crate::library::{KeywordCount, Library};
-use decker_science::bib::{count_keywords, keywords_of, near_duplicates, same_entry};
+use decker_science::bib::{count_keywords, duplicates, keywords_of, near_duplicates, BibSource};
 
 /// One field of a work.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -35,6 +35,11 @@ pub struct WorkEdit {
 }
 
 impl WorkEdit {
+    /// An entry, as a window edits it.
+    pub fn of(entry: &BibEntry) -> WorkEdit {
+        WorkEdit { kind: entry.kind.clone(), key: entry.key.clone(), fields: fields_of(entry) }
+    }
+
     /// The entry this describes.
     pub fn entry(&self) -> BibEntry {
         let field = |field: &WorkField| BibField {
@@ -77,6 +82,11 @@ pub struct Work {
     pub missing: Vec<String>,
     /// Where it is cited, in reading order.
     pub uses: Vec<CitationUse>,
+    /// The person's summary, in Markdown; empty for none. A document's entry has none of its
+    /// own: it is the one of the library's entry of the same key.
+    pub summary: String,
+    /// The files attached to it, as written, PDF files first.
+    pub attached: Vec<String>,
 }
 
 /// The bibliography of a document, for its window.
@@ -97,6 +107,10 @@ pub struct Works {
     pub similar: Vec<Vec<String>>,
     /// What the file uses between keywords, for a form that writes them.
     pub separator: String,
+    /// Groups of keys that are records of one work (same DOI, or same title and year).
+    pub duplicates: Vec<Vec<String>>,
+    /// The first words of what starts like an entry in the file and cannot be read.
+    pub unread: Vec<String>,
 }
 
 /// The works of a document's bibliography files and where they are cited.
@@ -133,13 +147,31 @@ pub fn works_with(document: &Document, companions: &Companions, library: Option<
     found
 }
 
+/// The works of a bibliography file that is open by itself, without a document.
+pub fn works_of(name: &str, source: &BibSource) -> Works {
+    let counts = count_keywords(source.entries());
+    // A journal is often an abbreviation the file defines: the list shows its words.
+    let known = source.abbreviations();
+    let listed = |entry| Work { container: known.written_out(entry).container(), ..work(name, entry, &[], None) };
+    Works {
+        files: vec![name.to_string()],
+        works: source.entries().map(listed).collect(),
+        similar: near_duplicates(&counts),
+        keywords: counts.into_iter().map(|(keyword, count)| KeywordCount { keyword, count }).collect(),
+        separator: source.keyword_separator(),
+        duplicates: duplicates(source),
+        unread: source.unread(),
+        ..Works::default()
+    }
+}
+
 /// One entry as a work.
 fn work(file: &str, entry: &BibEntry, uses: &[CitationUse], library: Option<&Library>) -> Work {
     let twin = library.filter(|library| library.source().is_some()).map(|library| library.entry(&entry.key));
     Work {
         keywords: keywords_of(entry).items,
         in_library: twin.map(|twin| twin.is_some()),
-        differs: twin.flatten().is_some_and(|theirs| !same_entry(theirs, entry)),
+        differs: twin.flatten().is_some_and(|theirs| !library.is_some_and(|library| library.is_same(theirs, entry))),
         file: file.to_string(),
         key: entry.key.clone(),
         kind: entry.kind.clone(),
@@ -147,14 +179,21 @@ fn work(file: &str, entry: &BibEntry, uses: &[CitationUse], library: Option<&Lib
         year: entry.year(),
         title: plain(entry.get("title").unwrap_or("")),
         container: entry.container(),
-        fields: entry
-            .fields
-            .iter()
-            .map(|field| WorkField { name: field.name.clone(), value: field.value.clone(), raw: field.raw })
-            .collect(),
+        fields: fields_of(entry),
         missing: entry.missing(),
         uses: uses.iter().filter(|used| used.key == entry.key).cloned().collect(),
+        summary: match entry.summary() {
+            "" => twin.flatten().map(|theirs| theirs.summary().to_string()).unwrap_or_default(),
+            own => own.to_string(),
+        },
+        attached: entry.files(),
     }
+}
+
+/// The fields of an entry, for a form.
+fn fields_of(entry: &BibEntry) -> Vec<WorkField> {
+    let field = |field: &BibField| WorkField { name: field.name.clone(), value: field.value.clone(), raw: field.raw };
+    entry.fields.iter().map(field).collect()
 }
 
 /// The separator the first work with two keywords or more uses; `, ` when none does.
