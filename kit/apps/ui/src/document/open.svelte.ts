@@ -7,10 +7,12 @@
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn
 // again when it changes. That is why this file is called `.svelte.ts`.
 
+import { InOrder } from "./order";
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { say } from "../words/words";
+import type { LatexFormula } from "../wire/LatexFormula";
 import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
@@ -33,6 +35,7 @@ import type { ExportFormat } from "../wire/ExportFormat";
 import type { Received } from "../wire/Received";
 import type { VersionId } from "../wire/VersionId";
 import type { VersionList } from "../wire/VersionList";
+import type { Spelled } from "../wire/Spelled";
 import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
@@ -53,7 +56,9 @@ import type { WindowRequest } from "../wire/WindowRequest";
 import { nameOf } from "../settings/settings";
 import { base64Of, pictureName } from "../slides/pictures";
 import { planPaste, type PasteMode } from "./clipboard";
+import { readLatex } from "./latex";
 import { mergePages } from "./pages";
+import { cellOf } from "./tables";
 import { DocumentSpell } from "./spell.svelte";
 
 /**
@@ -63,6 +68,9 @@ import { DocumentSpell } from "./spell.svelte";
  */
 let copied: string | null = null;
 
+/** The most works that a paste cites at once: more is a bibliography, not a citation. */
+const MOST_CITED = 5;
+
 /** The locale of the system (`fr-CA`), which a new document takes its language and paper from. */
 function systemLocale(): string {
   return typeof navigator === "undefined" ? "" : (navigator.language ?? "");
@@ -71,6 +79,8 @@ function systemLocale(): string {
 export class OpenDocument {
   /** The pages. `undefined` where a page has not arrived yet. */
   pages = $state.raw<(PageView | undefined)[]>([]);
+  /** What was just done that does not show on the pages, as a sentence; `null` when nothing is to say. */
+  told = $state<string | null>(null);
   /** The selection as the session last described it: caret, boxes, style. */
   shown = $state.raw<Shown | null>(null);
   /** What there is to say about the document, the most serious first. */
@@ -138,9 +148,10 @@ export class OpenDocument {
 
   /**
    * Opens the document at a path. `author` signs tracked changes and comments.
-   * Throws `CallFailed` with the reason when it cannot be opened.
+   * Throws `CallFailed` with the reason when it cannot be opened, and with `notDocument`
+   * when the path is a presentation: its session is closed again.
    */
-  static async open(backend: Backend, path: string, author: string): Promise<OpenDocument> {
+  static async open(backend: Backend, path: string, author: string, notDocument: string): Promise<OpenDocument> {
     // The first pages may be pushed before the answer to "open" is handled: pushes
     // are kept from now, and those of this session are read once its number is known.
     const early: Push[] = [];
@@ -149,6 +160,10 @@ export class OpenDocument {
     stopEarly();
     if (reply.type !== "Opened") {
       throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+    }
+    if (reply.value.kind === "Presentation" || reply.value.kind === "Pdf") {
+      await backend.call({ type: "Close", value: { session: reply.value.session } });
+      throw new CallFailed(notDocument);
     }
     const open = new OpenDocument(backend, reply.value.session, path);
     open.recovery = reply.value.recovery;
@@ -227,9 +242,23 @@ export class OpenDocument {
     void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
   }
 
+  /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
+  readonly order = new InOrder(() => this.catchUp());
+
+  /** Asks the session where things stand now, ahead of the pages. */
+  private async catchUp(): Promise<void> {
+    const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
+    if (reply.type !== "Now") return;
+    const { shown, modified, undo, redo } = reply.value;
+    if (shown) this.shown = shown;
+    this.modified = modified;
+    this.undoName = undo;
+    this.redoName = redo;
+  }
+
   /** Passes on what the person did: a key, typed text, a click. */
   input(input: Input): void {
-    this.ask({ type: "Input", value: { session: this.session, input } });
+    this.order.send(() => this.ask({ type: "Input", value: { session: this.session, input } }));
   }
 
   /**
@@ -249,9 +278,11 @@ export class OpenDocument {
 
   /** Runs an editing command: what a panel or a menu does. */
   run(command: Command): void {
-    const selection = this.shown?.selection;
-    const before = selection?.type === "Text" ? selection.value.focus : null;
-    this.ask({ type: "Run", value: { session: this.session, command, before } });
+    this.order.send(() => {
+      const selection = this.shown?.selection;
+      const before = selection?.type === "Text" ? selection.value.focus : null;
+      this.ask({ type: "Run", value: { session: this.session, command, before } });
+    });
   }
 
   save(): void {
@@ -311,6 +342,7 @@ export class OpenDocument {
 
   /** Writes the pages as a PDF file. Resolves when the file is written. */
   async exportPdf(path: string): Promise<void> {
+    this.flush();
     const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
@@ -340,6 +372,11 @@ export class OpenDocument {
   async complete(typed: string, formula = false): Promise<Offer[]> {
     const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
     return reply.type === "Offers" ? reply.value : [];
+  }
+
+  /** Reads a formula written in LaTeX as Typst math. */
+  readLatex(latex: string): Promise<LatexFormula | null> {
+    return readLatex(this.backend, latex);
   }
 
   /** A block as it is now; `null` when the document has no such block any more. */
@@ -376,20 +413,49 @@ export class OpenDocument {
     const clip = this.backend.pastedRich
       ? await this.backend.pastedRich()
       : { text: await this.backend.pasted(), html: "", picture: null };
-    const plan = planPaste(clip, copied, mode);
+    const plan = planPaste(clip, copied, mode, cellOf(this.shown?.selection) !== null);
     if (plan.type === "input") this.input(plan.input);
     else if (plan.type === "html") this.ask({ type: "PasteHtml", value: { session: this.session, html: plan.html } });
     else if (plan.type === "picture") await this.pastePicture(plan.picture).catch(() => {});
+    else if (plan.type === "works") await this.importWorks(plan.text, true);
+    else if (plan.type === "latex") await this.pasteLatex(plan.text);
+  }
+
+  /** Puts a formula written in LaTeX at the caret: in the line, or as an equation when it is displayed. */
+  private async pasteLatex(latex: string): Promise<void> {
+    const formula = await this.readLatex(latex);
+    if (!formula) return;
+    const { source, numbered } = formula;
+    if (formula.display) this.input({ type: "PutBlock", value: { type: "Equation", value: { source, numbered } } });
+    else this.input({ type: "Put", value: [{ kind: { type: "Math", value: { source } }, revision: null, comments: [] }] });
   }
 
   /**
-   * Makes a picture of the clipboard part of the document (its file goes into the
+   * Adds the works of a bibliography file to the document, and says how many. `cite` also cites
+   * them at the caret: a record copied from a journal's page and pasted in a sentence.
+   */
+  async importWorks(text: string, cite = false): Promise<void> {
+    try {
+      const report = (await this.changeWorks({ type: "Import", value: { text } })).import;
+      const [added, there] = [report?.added ?? [], report?.duplicates ?? []];
+      this.told = say("works.imported", { added: added.length, there: there.length });
+      const keys = [...added, ...there.map((one) => one.of)];
+      if (!cite || keys.length === 0 || keys.length > MOST_CITED) return;
+      const items = keys.map((key) => ({ key, prefix: "", locator: "" }));
+      this.input({ type: "Put", value: [{ kind: { type: "Citation", value: { items, form: "Parenthetical" } }, revision: null, comments: [] }] });
+    } catch (error) {
+      this.refused = messageOf(error);
+    }
+  }
+
+  /**
+   * Makes a picture of the clipboard, or a file dropped (`name`), part of the document (its file goes into the
    * document's folder, as a dropped picture's does) and puts a figure with it where the
    * caret is. Throws `CallFailed` when the picture cannot be stored; `refused` says why.
    */
-  async pastePicture(picture: Blob): Promise<void> {
+  async pastePicture(picture: Blob, name = ""): Promise<void> {
     const bytes = new Uint8Array(await picture.arrayBuffer());
-    const source = await this.addPictureData(pictureName("", picture.type), base64Of(bytes));
+    const source = await this.addPictureData(pictureName(name, picture.type), base64Of(bytes));
     const pictures = [{ source, caption: [], label: null, alt: "", crop: null }];
     this.input({ type: "PutBlock", value: { type: "Figure", value: { pictures, caption: [], width: null } } });
   }
@@ -514,6 +580,12 @@ export class OpenDocument {
     const reply = await this.backend.call({ type: "ChangeNotations", value: { session: this.session, change } });
     if (reply.type === "NotationsChanged") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** Draws symbols as they print, each an SVG; `null` for one that cannot be drawn. */
+  async drawSymbols(symbols: Spelled[]): Promise<(string | null)[]> {
+    const reply = await this.backend.call({ type: "DrawSymbols", value: { symbols } });
+    return reply.type === "Drawn" ? reply.value : symbols.map(() => null);
   }
 
   /** Reads the macros and acronyms of a LaTeX preamble: what accepting each would do. */

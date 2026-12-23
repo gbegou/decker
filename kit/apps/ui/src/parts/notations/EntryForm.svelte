@@ -7,15 +7,18 @@
   A group or a tag the person's master file has and the document lacks is offered too: the
   group comes into the document's file along with the entry.
 
-  Changing the name renames the entry: its uses in formulas and text follow. The preview
-  shows the symbol's source: the host cannot typeset a snippet of a formula on its own yet.
+  Changing the name renames the entry: its uses in formulas and text follow. The symbol is
+  shown as it prints under its boxes.
 -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import type { EntryEdit } from "../../wire/EntryEdit";
   import type { EntryKind } from "../../wire/EntryKind";
   import type { GroupRow } from "../../wire/GroupRow";
+  import type { Spelled } from "../../wire/Spelled";
   import { say } from "../../words/words";
   import PerLanguage from "./PerLanguage.svelte";
+  import Symbol from "./Symbol.svelte";
   import SymbolFields from "./SymbolFields.svelte";
   import { allGroups, complete, emptyEntry, firstText, isWord, nameProblem, tagsOf } from "./notations";
 
@@ -34,10 +37,12 @@
     /** The languages of the file, the default first. */
     languages: string[];
     styles: string[];
+    /** Draws symbols as they print. */
+    draw: (symbols: Spelled[]) => Promise<(string | null)[]>;
     onsave: (entry: EntryEdit) => void;
     oncancel: () => void;
   }
-  let { entry, old, taken, groups, libraryGroups = [], tagChoices = [], languages, styles, onsave, oncancel }: Props = $props();
+  let { entry, old, taken, groups, libraryGroups = [], tagChoices = [], languages, styles, draw, onsave, oncancel }: Props = $props();
 
   const KINDS: EntryKind[] = ["Notation", "Acronym", "Abbreviation"];
 
@@ -51,6 +56,19 @@
   const ready = $derived(problem === null && complete(edit, languages[0] ?? "en"));
   const choices = $derived(allGroups(groups, libraryGroups));
   const word = $derived(isWord(edit.kind));
+
+  /** What is in the form now, as one text: to tell whether anything was typed in it. */
+  const written = (): string => JSON.stringify([$state.snapshot(edit), tags]);
+  const atFirst = written();
+
+  /** Whether the form holds something that closing it would lose. */
+  export function changed(): boolean {
+    return written() !== atFirst;
+  }
+
+  // The keyboard goes where the first thing is to be typed.
+  let nameField: HTMLInputElement | undefined = $state();
+  onMount(() => nameField?.focus());
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -69,7 +87,7 @@
   </label>
   <label>
     <span>{say("notations.name")}</span>
-    <input bind:value={edit.name} aria-invalid={problem !== null && edit.name !== ""} spellcheck="false" />
+    <input bind:this={nameField} bind:value={edit.name} aria-invalid={problem !== null && edit.name !== ""} spellcheck="false" />
   </label>
   {#if problem === "form"}<p class="note warn">{say("notations.nameForm")}</p>{/if}
   {#if problem === "taken"}<p class="note warn">{say("notations.nameTaken")}</p>{/if}
@@ -79,8 +97,7 @@
     <PerLanguage label={say("notations.long")} words={edit.long} {languages} onchange={(words) => (edit.long = words)} />
   {:else}
     <SymbolFields symbol={edit.symbol} {languages} onchange={(symbol) => (edit.symbol = symbol)} />
-    <p class="preview" aria-label={say("notations.preview")}>{edit.symbol[0]?.typst || edit.symbol[0]?.latex || "·"}</p>
-    <p class="note">{say("notations.previewNote")}</p>
+    <div class="preview" role="group" aria-label={say("notations.preview")}><Symbol entry={edit} {draw} /></div>
     <label>
       <span>{say("notations.arguments")}</span>
       <input type="number" min="0" max="9" bind:value={edit.arguments} />

@@ -12,6 +12,7 @@
 //! | `mod.rs` (this file) | the interface, and what the others share |
 //! | `authors.rs` | the authors and their institutions |
 //! | `front.rs` | the title, the authors, the abstract, the class |
+//! | `plain_front.rs` | the title block of LaTeX's own classes: institutions and addresses under the names, keywords |
 //! | `page.rs` | the page of LaTeX's own classes: paper, size of type, columns, spacing |
 //! | `geometry.rs` | the margins the preamble sets: `geometry`, `fullpage`, `\setlength` |
 //! | `preamble.rs` | what the preamble and the styles beside the source say of the page |
@@ -42,6 +43,7 @@ mod languages;
 mod macros;
 mod marked;
 mod page;
+mod plain_front;
 mod preamble;
 mod works;
 
@@ -184,6 +186,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     let notations = importer.acronym_file();
     importer.front(&tree);
     importer.body(&tree.body);
+    importer.keyword_line();
     match beside.bbl {
         Some(bbl) if biblatex::is_biblatex(bbl) => importer.entries = biblatex::bib_entries(bbl),
         Some(bbl) => importer.listed_works(&reader().read(bbl).nodes),

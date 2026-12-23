@@ -375,6 +375,10 @@ test("typing is tracked, listed, and taken back by rejecting it", async () => {
   const { page, file } = await rig.open(TEXT);
   await atEndOfMethod(page);
   await menu(page, "Review", "trackChanges");
+  // Nobody has said who they are yet: it is asked, and the text has the keyboard again after it.
+  await page.getByRole("dialog", { name: "Your name" }).waitFor();
+  await page.keyboard.type("Ana");
+  await page.keyboard.press("Enter");
   await page.keyboard.type(" added");
   await menu(page, "View", "toggleReview");
   const change = page.getByRole("article", { name: "Tracked change" });
@@ -389,6 +393,21 @@ test("typing is tracked, listed, and taken back by rejecting it", async () => {
   await page.getByText("No tracked change and no comment.").waitFor();
   await save(page);
   assert.doesNotMatch(await readFile(file, "utf8"), /added/);
+  await page.close();
+});
+
+test("a command given right after a key acts on what the key selected", async () => {
+  const { page } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  // No wait between the keys: the window has not heard of the selection yet.
+  await page.keyboard.press("Shift+Home");
+  await page.keyboard.press("Control+Alt+m");
+  await page.keyboard.type("Say which.");
+  // The letters went in the comment, not over the selected words.
+  const field = page.getByRole("textbox", { name: "Comment on the selected text" });
+  await until(async () => (await field.count()) === 1 && (await field.inputValue()) === "Say which.", "the comment");
+  await page.keyboard.press("Enter");
+  await page.getByRole("article", { name: "Comment" }).getByText("“Method”").waitFor();
   await page.close();
 });
 
@@ -585,7 +604,7 @@ test("words are copied and pasted, text from elsewhere is pasted plain, and a cu
 });
 
 test("words are found one after the other, and replaced one by one or all at once", async () => {
-  const { page, file } = await rig.open(TEXT);
+  const { page, file } = await rig.open(`+++\ntitle = "Tides"\n+++\n\n${TEXT}`);
   await page.locator(".sheet img").first().click();
   await page.keyboard.press("Control+f");
   const bar = page.getByRole("search", { name: "Find and replace" });
@@ -616,6 +635,11 @@ test("words are found one after the other, and replaced one by one or all at onc
   await until(async () => (await count.innerText()) === "0 of 2", "the finds");
   await bar.getByLabel("Capitals count").check();
   await until(async () => (await count.innerText()) === "Not found", "no find with these capitals");
+
+  // The title is not in the finds; the bar says so, and opens the panel where it is written.
+  await bar.getByRole("textbox", { name: "Find" }).fill("Tides");
+  await bar.getByRole("button", { name: "Also in the title or abstract" }).click();
+  await until(() => page.evaluate(() => document.activeElement?.closest("[data-pane=whole]") !== null), "the panel of the title");
   await page.close();
 });
 

@@ -119,6 +119,7 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
             Diagnostic::error("typeset.block", Place::Block(*block), message)
         })
         .collect();
+    diagnostics.extend(wrong_formulas(done));
     // What Typst refused inside a drawing, placed at its figure.
     diagnostics.extend(done.drawings.iter().cloned());
     if let Some(problem) = &done.notations_problem {
@@ -130,6 +131,15 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
     }
     diagnostics.extend(done.file_problems.iter().map(file_problem));
     diagnostics
+}
+
+/// The formulas inside texts that are shown as their source, each placed at its block.
+fn wrong_formulas(done: &Typeset) -> impl Iterator<Item = Diagnostic> + '_ {
+    done.written.texts.iter().flat_map(|text| {
+        let in_title = text.block == decker_typeset::TITLE_BLOCK;
+        let place = if in_title { Place::Document } else { Place::Block(text.block) };
+        text.wrong.iter().map(move |one| Diagnostic::error("typeset.formula", place.clone(), one.sentence()))
+    })
 }
 
 /// A file of the document that Typst refused (its definitions, its template), as a
@@ -180,11 +190,11 @@ mod tests {
     }
 
     #[test]
-    fn a_block_typst_refuses_is_a_diagnostic_and_the_pages_are_still_there() {
+    fn a_formula_typst_refuses_is_a_diagnostic_and_the_pages_are_still_there() {
         let engine = Engine::new();
         let mut view = View::default();
         let (pages, said) = refreshed(&mut view, &engine, "Sound.\n\nThe speed $speed = 1$.\n");
-        assert_eq!((pages, said), (vec![0], vec!["typeset.block"]));
+        assert_eq!((pages, said), (vec![0], vec!["typeset.formula"]));
         assert!(view.geometry().is_some() && view.compiled().is_some());
     }
 }

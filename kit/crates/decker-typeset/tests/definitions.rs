@@ -38,12 +38,13 @@ fn styles_of_ones_own_change_the_page() {
 fn a_function_of_the_definitions_is_used_in_a_formula() {
     let mut document = Document::new();
     let formula = Text::from_inlines(vec![Inline::math("double(2) + 1")]);
-    let id = document.push(BlockKind::Paragraph(Paragraph { text: formula }));
+    document.push(BlockKind::Paragraph(Paragraph { text: formula }));
     let engine = Engine::new();
     let without = typeset(&engine, &document, &Files::none(), &Options::default()).unwrap();
-    assert!(without.failed.contains_key(&id));
+    // Refused alone: the paragraph around it is typeset.
+    assert!(without.failed.is_empty() && !without.written.texts[0].wrong.is_empty());
     let with = typeset(&engine, &document, &Files::none(), &with("#let double(x) = 2 * x\n")).unwrap();
-    assert!(with.failed.is_empty(), "{:?}", with.failed);
+    assert!(with.failed.is_empty() && with.written.texts[0].wrong.is_empty(), "{:?}", with.failed);
 }
 
 #[test]

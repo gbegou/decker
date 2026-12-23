@@ -10,6 +10,7 @@
   import { macroFileName } from "../../macros/macros";
   import type { MacroScope } from "../../wire/MacroScope";
   import { say } from "../../words/words";
+  import { dialog } from "../dialog";
 
   interface Props {
     macros: Macros;
@@ -47,7 +48,7 @@
 
 {#if macros.consent}
   <div class="veil" role="presentation">
-    <div class="dialog box" role="dialog" aria-label={say("macros.consentTitle")}>
+    <div class="dialog box" role="dialog" aria-label={say("macros.consentTitle")} use:dialog={() => (macros.consent = null)}>
       <h2>{say("macros.consentTitle")}</h2>
       <p>{say("macros.consentLead")}</p>
       <p class="soft">{macros.consent.folder}</p>
@@ -63,7 +64,7 @@
 
 {#if macros.making}
   <div class="veil" role="presentation">
-    <div class="frame" role="dialog" aria-label={say("newMacro")}>
+    <div class="frame" role="dialog" aria-label={say("newMacro")} use:dialog={() => (macros.making = false)}>
     <form
       class="dialog box"
       onsubmit={(event) => {

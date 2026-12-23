@@ -46,7 +46,7 @@ export function letterCommand(key: string): LetterCommand | null {
 export const SPEAKER_KEYS: readonly { keys: string; does: string }[] = [
   { keys: "→ ↓ Space Page Down Enter", does: "talkNext" },
   { keys: "← ↑ Page Up Backspace", does: "talkPrevious" },
-  { keys: "Home / End", does: "talkFirst" },
+  { keys: "Home / End", does: "talk.help.ends" },
   { keys: "12 Enter", does: "talk.help.jump" },
   { keys: "R", does: "talkReturn" },
   { keys: "Tab, O", does: "talkOverview" },
@@ -57,7 +57,6 @@ export const SPEAKER_KEYS: readonly { keys: string; does: string }[] = [
   { keys: "P, D", does: "toolPen" },
   { keys: "H", does: "toolHighlighter" },
   { keys: "E", does: "toolEraser" },
-  { keys: "Ctrl+Z", does: "inkUndo" },
   { keys: "C", does: "inkClear" },
   { keys: "T", does: "timerToggle" },
   { keys: "S", does: "swapScreens" },

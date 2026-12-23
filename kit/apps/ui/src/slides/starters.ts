@@ -19,8 +19,9 @@ export function starter(what: Starter): string {
     case "figure":
       return [
         `#import "${CETZ}"`,
-        "#cetz.canvas({",
+        "#context cetz.canvas({",
         "  import cetz.draw: *",
+        "  set-style(stroke: text.fill)",
         "  circle((0, 0), radius: 1, fill: blue.lighten(70%))",
         '  line((-1.6, 0), (1.6, 0), mark: (end: ">"))',
         "  content((0, 1.5), [A drawing])",
@@ -31,7 +32,9 @@ export function starter(what: Starter): string {
         `#import "${CETZ}"`,
         `#import "${CETZ_PLOT}": plot`,
         "#set text(size: 14pt)",
-        "#cetz.canvas({",
+        "#context cetz.canvas({",
+        "  let ink = text.fill // the colour of the slide's text",
+        "  cetz.draw.set-style(axes: (stroke: ink, tick: (stroke: ink)))",
         "  plot.plot(size: (14, 8), x-label: $t$, y-label: $y$, x-tick-step: 1, y-tick-step: 0.5, {",
         "    plot.add(domain: (0, 2 * calc.pi), x => calc.sin(x))",
         "    plot.add(domain: (0, 2 * calc.pi), x => calc.cos(x))",

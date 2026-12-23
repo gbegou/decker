@@ -129,6 +129,7 @@ impl Editor<'_> {
                 operations.push(Operation::RemoveSlide { slide: slide.id });
             }
         }
+        let replaced = replaced_by(&kept_have, &kept_want);
         for (index, slide) in wanted.iter().enumerate() {
             if kept_want[index] {
                 continue;
@@ -136,9 +137,46 @@ impl Editor<'_> {
             let mut slide = slide.clone();
             slide.id = SlideId(self.presentation.fresh_id());
             refresh(self.presentation, &mut slide.elements);
+            if let Some(old) = replaced[index].and_then(|rank| self.presentation.slides().get(rank)) {
+                take_ids(old, &mut slide);
+            }
             operations.push(Operation::InsertSlide { index, slide });
         }
         operations
+    }
+}
+
+/// For each wanted slide that is new, the rank of the slide it is an edited copy of: in a
+/// stretch between two slides that were kept, the first taken out goes with the first put
+/// in, and so on. Someone who edits the source of a slide is still at that slide.
+fn replaced_by(kept_have: &[bool], kept_want: &[bool]) -> Vec<Option<usize>> {
+    let mut found = vec![None; kept_want.len()];
+    let mut have = 0;
+    for (want, kept) in kept_want.iter().enumerate() {
+        if *kept {
+            // On to the slide this one is, past those taken out before it.
+            while kept_have.get(have) == Some(&false) {
+                have += 1;
+            }
+            have += 1;
+        } else if kept_have.get(have) == Some(&false) {
+            found[want] = Some(have);
+            have += 1;
+        }
+    }
+    found
+}
+
+/// Gives an edited slide the id of the slide it replaces, and to its elements those of the
+/// elements of the same kind at the same ranks: the slide stays shown, and what was
+/// selected on it stays selected.
+fn take_ids(old: &Slide, slide: &mut Slide) {
+    slide.id = old.id;
+    for (element, before) in slide.elements.iter_mut().zip(&old.elements) {
+        // `discriminant` is which variant an enum is, without what it holds.
+        if std::mem::discriminant(&element.kind) == std::mem::discriminant(&before.kind) {
+            element.id = before.id;
+        }
     }
 }
 
@@ -200,6 +238,15 @@ fn common<T: PartialEq>(first: &[T], second: &[T]) -> (Vec<bool>, Vec<bool>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edited_slide_is_the_one_it_replaces() {
+        // The second of three was edited; the last was edited and one was added after it.
+        assert_eq!(replaced_by(&[true, false, true], &[true, false, true]), [None, Some(1), None]);
+        assert_eq!(replaced_by(&[true, false], &[true, false, false]), [None, Some(1), None]);
+        // One was taken out: nothing took its place.
+        assert_eq!(replaced_by(&[true, false, true], &[true, true]), [None, None]);
+    }
 
     #[test]
     fn the_longest_common_run_is_kept() {

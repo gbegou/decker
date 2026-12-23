@@ -115,7 +115,7 @@ nodes: Array<PathNode>,
 /**
  * Whether the last joins the first.
  */
-closed: boolean, } } | { "type": "AddStep", "value": Step } | { "type": "RemoveStep", "value": number } | { "type": "MoveStep", "value": { 
+closed: boolean, } } | { "type": "AppearNext" } | { "type": "AddStep", "value": Step } | { "type": "RemoveStep", "value": number } | { "type": "MoveStep", "value": { 
 /**
  * The rank of the step.
  */

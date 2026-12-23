@@ -5,7 +5,7 @@
 //! with their variables filled in, then the slide's own elements, the first at the back.
 
 use decker_slides::{Element, Layout, Slide, SlideId, Theme};
-use decker_text::{Inline, InlineKind, Text};
+use decker_text::{Color, Inline, InlineKind, Text};
 
 use super::variables::Variables;
 use super::{colour, PageOf, Pages, Writer};
@@ -50,11 +50,37 @@ pub(super) fn notes_in(text: &Text) -> usize {
     text.inlines().iter().map(of).sum()
 }
 
+/// White and black, for a text that must be read on any background.
+const WHITE: Color = Color { red: 255, green: 255, blue: 255 };
+/// See [`WHITE`].
+const BLACK: Color = Color { red: 0, green: 0, blue: 0 };
+
+/// The colour of a text on a background: the one chosen, unless it cannot be told from the
+/// background; then white or black. `None` stays `None` (black) where black is read.
+fn readable(chosen: Option<Color>, behind: Color) -> Option<Color> {
+    // The luminance and the contrast of the accessibility guidelines (WCAG 2). Below 2 to 1
+    // even large letters are lost; between 2 and 4.5 the choice of the person stands.
+    let light = |channel: u8| (f64::from(channel) / 255.0).powf(2.2);
+    let luminance = |color: Color| 0.2126 * light(color.red) + 0.7152 * light(color.green) + 0.0722 * light(color.blue);
+    let contrast = |color: Color| {
+        let (one, other) = (luminance(color) + 0.05, luminance(behind) + 0.05);
+        one.max(other) / one.min(other)
+    };
+    if contrast(chosen.unwrap_or(BLACK)) >= 2.0 {
+        return chosen;
+    }
+    Some(if contrast(WHITE) > contrast(BLACK) { WHITE } else { BLACK })
+}
+
 impl Writer<'_> {
     /// Writes the pages of a slide: one, one a click, or its layers (see [`Pages`]).
     pub(super) fn write_slide(&mut self, index: usize, slide: &Slide, out: &mut Content) {
         // `unwrap_or_default` gives an empty layout to a slide that names none.
-        let layout = self.presentation.layout_of(slide).unwrap_or_default();
+        let mut layout = self.presentation.layout_of(slide).unwrap_or_default();
+        // The text of a theme made for light slides is not seen on a dark layout, and black is
+        // not either: what has no colour of its own takes one that is read there.
+        let behind = slide.attrs.background.or(layout.background).unwrap_or(WHITE);
+        layout.style.color = readable(layout.style.color, behind);
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
         let variables = Variables::of(self.presentation, index, self.options.output);
         self.number_notes(&layout, slide);

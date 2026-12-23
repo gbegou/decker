@@ -106,7 +106,6 @@ export const FORMULA: Group[] = [
   {
     title: "inspect.formula",
     fields: [
-      { kind: "text", path: "source", words: "inspect.formulaSource" },
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
       { kind: "color", path: "color", words: "inspect.formulaColor" },
     ],
@@ -172,7 +171,7 @@ export const PARAGRAPHS: Group[] = [
         words: "inspect.align",
         choices: [
           { value: "Left", words: "inspect.left" },
-          { value: "Center", words: "inspect.center" },
+          { value: "Center", words: "table.center" },
           { value: "Right", words: "inspect.right" },
         ],
       },

@@ -147,7 +147,7 @@ impl Writer<'_> {
             ElementKind::Video(video) => super::kinds::video(video),
             ElementKind::Table(table) => self.table(scene, id, table, shown),
             ElementKind::Formula(formula) => super::kinds::formula(scene, formula, &shown.look),
-            ElementKind::Typst(typst) => self.typst(typst, shown),
+            ElementKind::Typst(typst) => self.typst(scene, typst, shown),
             ElementKind::Outline(outline) => self.plan(scene, outline),
             ElementKind::References(references) => self.references(scene, references),
             ElementKind::Group(group) => {

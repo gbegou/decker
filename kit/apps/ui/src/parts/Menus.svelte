@@ -7,6 +7,7 @@
   come from the command registry.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import type { CommandId, Registry } from "../commands/registry";
   import { onMac, shownShortcut } from "../commands/shortcut";
   import type { Words } from "../words/en";
@@ -64,6 +65,50 @@
     entry.run();
   }
 
+  let bar: HTMLElement | undefined = $state();
+
+  /** Gives the keyboard to a title of the bar, or, when its menu is open, to its first entry. */
+  function focusOn(rank: number): void {
+    const menu = bar?.children[rank];
+    const entry = open === rank ? menu?.querySelector<HTMLElement>(ENTRIES) : null;
+    (entry ?? menu?.querySelector<HTMLElement>(".title"))?.focus();
+  }
+  const ENTRIES = ".list button:not(:disabled)";
+
+  function show(rank: number): void {
+    open = rank;
+    menus[rank]?.onopen?.();
+    void tick().then(() => focusOn(rank));
+  }
+
+  /**
+   * The keys of a menu bar: left and right go to the next menu, down opens it, up and down go
+   * through its entries. Enter is a click on the entry: the browser does it. The keys are
+   * stopped here, so that the pages do not move.
+   */
+  function keyInBar(event: KeyboardEvent): void {
+    const rank = [...(bar?.children ?? [])].findIndex((menu) => menu.contains(event.target as Node));
+    if (rank < 0) return;
+    const entries = [...bar!.children[rank]!.querySelectorAll<HTMLElement>(ENTRIES)];
+    const at = entries.indexOf(event.target as HTMLElement);
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (step !== undefined) {
+      const next = (rank + step + menus.length) % menus.length;
+      if (open === null) focusOn(next);
+      else show(next);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (open !== rank) show(rank);
+      else entries.at((at + (event.key === "ArrowDown" ? 1 : at < 0 ? 0 : -1)) % entries.length)?.focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      entries.at(event.key === "Home" ? 0 : -1)?.focus();
+    } else if (event.key === "Escape") {
+      if (open === null) onclose?.();
+      else close();
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   function run(id: CommandId): void {
     close();
     commands.get(id).run();
@@ -77,10 +122,16 @@
   }}
   onkeydown={(event) => {
     if (event.key === "Escape") close();
+    // F10, as everywhere: the keyboard goes to the menus.
+    if (event.key === "F10" && !event.shiftKey && !event.defaultPrevented) {
+      event.preventDefault();
+      focusOn(0);
+    }
   }}
 />
 
-<div class="menus" role="menubar">
+<!-- svelte-ignore a11y_interactive_supports_focus -->
+<div class="menus" role="menubar" bind:this={bar} onkeydown={keyInBar}>
   {#each menus as menu, rank}
     <div class="menu">
       <!-- Once a menu is open, moving over another title opens that one, as menus do. -->
@@ -92,9 +143,11 @@
         aria-haspopup="menu"
         aria-expanded={open === rank}
         onmousedown={(event) => event.preventDefault()}
-        onclick={() => {
+        onclick={(event) => {
           if (open === rank) close();
           else {
+            // From the keyboard (a click without a pointer), its first entry takes the keyboard.
+            if (event.detail === 0) return show(rank);
             open = rank;
             menu.onopen?.();
           }

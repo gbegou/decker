@@ -7,7 +7,7 @@ use decker_text::{
     Revision, Script, Text,
 };
 
-use super::{language_call, math, Changes, Writer, DEFINITIONS_NAME};
+use super::{language_call, math, Changes, Writer, WrongFormula, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Origin, Value};
 
 /// What a tracked change makes of an element, for the way changes are shown.
@@ -101,8 +101,7 @@ impl Writer<'_> {
                 characters.text_from(&run.text, origin);
                 return styled(characters, &run.style, self.options.definitions.is_some());
             }
-            InlineKind::Math(formula) if math::is_sound(&formula.source) => atom.math(&formula.source, false),
-            InlineKind::Math(formula) => atom.value(Call::new("decker.broken-math").arg(formula.source.as_str())),
+            InlineKind::Math(formula) => self.formula(&formula.source, origin, &mut atom),
             InlineKind::Note(note) => {
                 let of = &self.texts[origin.text];
                 let (block, inside) = (of.block, Part::Note { of: Box::new(of.part.clone()), at: origin.offset });
@@ -140,6 +139,22 @@ impl Writer<'_> {
         let mut out = Content::new();
         out.atom(atom, origin);
         out
+    }
+
+    /// Writes a formula in a line. One that cannot be typeset is printed as its source,
+    /// and noted with what is wrong: the rest of the text is not touched.
+    fn formula(&mut self, source: &str, origin: Origin, out: &mut Content) {
+        let message = if math::is_sound(source) {
+            self.options.refused.get(source.trim()).cloned()
+        } else {
+            Some(String::from("it is empty, or something in it is left open"))
+        };
+        let Some(message) = message else {
+            out.math(source, false);
+            return;
+        };
+        out.value(Call::new("decker.broken-math").arg(source));
+        self.texts[origin.text].wrong.push(WrongFormula { source: source.to_string(), message });
     }
 
     /// Writes a citation: each work it cites, one after the other. Typst prints works

@@ -1,0 +1,44 @@
+// What stands for one place in a line of text and is not a letter: a formula, a citation,
+// a reference, an acronym, an index mark. The same in a document and on a slide.
+
+import type { AcronymForm } from "../wire/AcronymForm";
+import type { CitationForm } from "../wire/CitationForm";
+import type { Text } from "../wire/Text";
+import type { InlineKind } from "../wire/InlineKind";
+import type { ReferenceForm } from "../wire/ReferenceForm";
+import type { Words } from "../words/en";
+
+/** Whether an atom has a panel with something to change (a note is typed in on the page). */
+export function hasPanel(atom: InlineKind): boolean {
+  return ["Math", "Citation", "Reference", "IndexMark", "Acronym"].includes(atom.type);
+}
+
+/** An atom as a text of its own, to put at the caret. */
+export function textWith(kind: InlineKind): Text {
+  return [{ kind, revision: null, comments: [] }];
+}
+
+/** What a new formula is until something is typed: a formula cannot be empty. */
+export const NEW_FORMULA: InlineKind = { type: "Math", value: { source: "x" } };
+
+/** The ways to print a citation, with their words. */
+export const CITATION_FORMS: Record<CitationForm, keyof Words> = {
+  Parenthetical: "citation.parenthetical",
+  Narrative: "citation.narrative",
+  YearOnly: "citation.yearOnly",
+};
+
+/** The ways to print a cross-reference. */
+export const REFERENCE_FORMS: Record<ReferenceForm, keyof Words> = {
+  Full: "reference.full",
+  Number: "reference.number",
+  Page: "reference.page",
+};
+
+/** The ways to print an acronym. */
+export const ACRONYM_FORMS: Record<AcronymForm, keyof Words> = {
+  Auto: "acronym.auto",
+  Short: "acronym.short",
+  Long: "acronym.long",
+  Plural: "acronym.plural",
+};

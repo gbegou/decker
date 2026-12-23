@@ -9,6 +9,8 @@ describe("starters", () => {
     expect(starter("plot")).toContain("cetz-plot");
     expect(starter("plot")).toContain("plot.add");
     expect(starter("code")).toContain("```python");
+    // On a dark layout the axes are in the colour of its text, not black.
+    for (const what of ["figure", "plot"] as const) expect(starter(what)).toContain("text.fill");
   });
 
   it("write variables between double braces", () => {

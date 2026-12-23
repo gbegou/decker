@@ -21,6 +21,7 @@ const KEYS: Record<string, Key> = {
   Delete: "Delete",
   Enter: "Enter",
   Tab: "Tab",
+  Escape: "Escape",
 };
 
 /**
@@ -48,7 +49,7 @@ export function inputOf(pressed: Pressed, mac: boolean): Input | null {
   // Elsewhere, Control with Home or End goes to the start or the end of the document.
   if (!mac && pressed.ctrlKey && key === "LineStart") key = "DocumentStart";
   if (!mac && pressed.ctrlKey && key === "LineEnd") key = "DocumentEnd";
-  const moves = !["Backspace", "Delete", "Enter", "Tab"].includes(key);
+  const moves = !["Backspace", "Delete", "Enter", "Tab", "Escape"].includes(key);
   // Shift extends the selection when the key moves the caret. With Tab it goes
   // backwards (to the cell before, or one level out in a list), which the session
   // also reads from `extend`.

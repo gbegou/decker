@@ -44,7 +44,10 @@ export async function servePage(app) {
   return {
     address: site.resolvedUrls.local[0],
     async stop() {
-      await new Promise((resolve) => site.httpServer.close(resolve));
+      // `close` waits for the connections a browser keeps open for the next request: they are cut.
+      const closed = new Promise((resolve) => site.httpServer.close(resolve));
+      site.httpServer.closeAllConnections();
+      await closed;
       if (!process.env.DECKER_PAGE) await rm(outDir, { recursive: true, force: true });
     },
   };

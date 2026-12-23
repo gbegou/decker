@@ -25,10 +25,13 @@
 
   /** F8 shows or hides the panel of the debug mode, before anything else hears the key. */
   function keyDown(event: KeyboardEvent): void {
-    if (event.key !== "F8" || !diagnosis.state.debug || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key !== "F8" || event.ctrlKey || event.metaKey || event.altKey) return;
+    // In front of an audience, a key pressed by mistake shows nothing.
+    if (diagnosis.hidden && !diagnosis.state.debug) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    diagnosis.overlay = !diagnosis.overlay;
+    if (diagnosis.state.debug) diagnosis.overlay = !diagnosis.overlay;
+    else diagnosis.notice = { text: say("diagnosis.needsDebug"), failed: false };
   }
 
   // What was told goes by itself; a refusal stays until it is closed.

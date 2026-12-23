@@ -42,11 +42,11 @@ test("the menu of a slide duplicates, drafts and deletes it", async () => {
   assert.equal(four[1], second, "the copy comes after the slide");
 
   await rightClick(page, first);
-  await page.locator("[data-slide-menu] [data-command=draftSlide]").click();
+  await page.locator("[data-slide-menu] [data-command=visibilityDraft]").click();
   await page.locator(`[data-slide-item="${first}"].draft`).waitFor();
   // Its menu now says it is a draft; choosing again brings it back.
   await rightClick(page, first);
-  assert.equal(await page.locator("[data-slide-menu] [data-command=draftSlide]").getAttribute("aria-checked"), "true");
+  assert.equal(await page.locator("[data-slide-menu] [data-command=visibilityDraft]").getAttribute("aria-checked"), "true");
   await page.keyboard.press("Escape");
   await page.locator("[data-slide-menu]").waitFor({ state: "detached" });
 

@@ -1,0 +1,128 @@
+<!--
+  The panel of what is selected in a line of text: a formula, a citation, a reference, an
+  acronym, an index mark. Shared by a document and the text of a slide: it is given the
+  atom, and gives it back changed.
+-->
+<script lang="ts">
+  import { ACRONYM_FORMS, CITATION_FORMS, REFERENCE_FORMS } from "../../document/atoms";
+  import type { AcronymForm } from "../../wire/AcronymForm";
+  import type { CitationForm } from "../../wire/CitationForm";
+  import type { InlineKind } from "../../wire/InlineKind";
+  import type { Offer } from "../../wire/Offer";
+  import type { ReferenceForm } from "../../wire/ReferenceForm";
+  import type { Words } from "../../words/en";
+  import { say } from "../../words/words";
+  import Formula from "./Formula.svelte";
+  import IndexPanel from "./IndexPanel.svelte";
+
+  interface Props {
+    atom: InlineKind;
+    /** Called with the atom as it is to become. */
+    onchange: (atom: InlineKind) => void;
+    /** Called when the person is done: the keyboard goes back to the text. */
+    ondone: () => void;
+    /** Reads a formula written in LaTeX (see `Formula`). */
+    latex?: (source: string) => Promise<string | null>;
+    /** What can complete a name in a formula. */
+    names?: (typed: string) => Promise<Offer[]>;
+  }
+  let { atom, onchange, ondone, names, latex }: Props = $props();
+
+  let formula: Formula | undefined = $state();
+  let index: IndexPanel | undefined = $state();
+  let form: HTMLSelectElement | undefined = $state();
+
+  /** Gives the keyboard to the first field. */
+  export function focus(): void {
+    if (formula) formula.focus();
+    else if (index) index.focus();
+    else form?.focus();
+  }
+</script>
+
+{#snippet forms(title: keyof Words, now: string, all: Record<string, keyof Words>, choose: (form: string) => void)}
+  <label>
+    <span>{say(title)}</span>
+    <select
+      bind:this={form}
+      value={now}
+      onchange={(event) => {
+        choose(event.currentTarget.value);
+        ondone();
+      }}
+    >
+      {#each Object.entries(all) as [value, words]}
+        <option {value}>{say(words)}</option>
+      {/each}
+    </select>
+  </label>
+{/snippet}
+
+{#if atom.type === "Math"}
+  <h2>{say("inspector.formula")}</h2>
+  <Formula
+    bind:this={formula}
+    source={atom.value.source}
+    onchange={(source) => onchange({ type: "Math", value: { source } })}
+    {ondone}
+    {names}
+    {latex}
+  />
+{:else if atom.type === "Citation"}
+  {@const citation = atom.value}
+  <h2>{say("inspector.citation")}</h2>
+  <p class="keys">{citation.items.map((item) => item.key).join(", ")}</p>
+  {@render forms("citation.form", citation.form, CITATION_FORMS, (form) =>
+    onchange({ type: "Citation", value: { ...citation, form: form as CitationForm } }),
+  )}
+  {#each citation.items as item, rank}
+    <label>
+      <span>{say("citation.locator", { key: item.key })}</span>
+      <input
+        value={item.locator}
+        placeholder={say("citation.locatorHint")}
+        onchange={(event) => {
+          const locator = event.currentTarget.value;
+          const items = citation.items.map((other, at) => (at === rank ? { ...other, locator } : other));
+          onchange({ type: "Citation", value: { ...citation, items } });
+        }}
+        onkeydown={(event) => {
+          if (event.key === "Enter") {
+            event.currentTarget.blur();
+            ondone();
+          }
+        }}
+      />
+    </label>
+  {/each}
+{:else if atom.type === "Reference"}
+  {@const reference = atom.value}
+  <h2>{say("inspector.reference")}</h2>
+  <p class="keys">{reference.label}</p>
+  {@render forms("reference.form", reference.form, REFERENCE_FORMS, (form) =>
+    onchange({ type: "Reference", value: { ...reference, form: form as ReferenceForm } }),
+  )}
+{:else if atom.type === "Acronym"}
+  {@const acronym = atom.value}
+  <h2>{say("inspector.acronym")}</h2>
+  <p class="keys">{acronym.key}</p>
+  {@render forms("acronym.form", acronym.form, ACRONYM_FORMS, (form) =>
+    onchange({ type: "Acronym", value: { ...acronym, form: form as AcronymForm } }),
+  )}
+{:else if atom.type === "IndexMark"}
+  <IndexPanel
+    bind:this={index}
+    entry={atom.value.entry}
+    onchange={(entry) => onchange({ type: "IndexMark", value: { entry } })}
+    {ondone}
+  />
+{/if}
+
+<style>
+  .keys {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
+  }
+</style>

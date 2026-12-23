@@ -60,8 +60,10 @@ fn a_section_slide_starts_its_section_and_a_references_slide_lists_the_works() {
     let on = Selection::Slides(vec![slide]);
     let what = NewSlide::Section("Results".into());
     let (after, change) = run(&presentation, Command::AddPresetSlide { layout: Some("Content".into()), what }, &on);
-    let Selection::Slides(new) = &change.selection else { panic!("the new slide is selected") };
-    let made = after.slide(new[0]).expect("the slide");
+    // The title is selected whole, to be typed over.
+    let Selection::Text { from, to } = &change.selection else { panic!("the title is selected") };
+    assert_eq!((from.offset, to.offset), (0, 7));
+    let made = &after.slides()[1];
     assert_eq!((made.attrs.section.as_deref(), made.title()), (Some("Results"), "Results".to_string()));
     let what = NewSlide::References;
     let (after, change) = run(&presentation, Command::AddPresetSlide { layout: None, what }, &on);
@@ -138,4 +140,43 @@ fn a_locked_element_is_not_dragged_nudged_or_turned() {
         let (after, _) = run(&presentation, command, &chosen);
         assert_eq!(after, presentation);
     }
+}
+
+#[test]
+fn a_picture_takes_the_empty_text_place_and_a_second_shape_does_not_hide_the_first() {
+    let (presentation, slide) = sample();
+    let on = Selection::Slides(vec![slide]);
+    let (with_places, change) = run(&presentation, Command::AddSlide { layout: Some("Content".into()) }, &on);
+    let new = with_places.slides()[1].id;
+    let shown = Selection::on(Container::Slide(new));
+    assert!(change.selection != shown, "the caret is in the title");
+    let what = NewElement::Picture { source: "a.png".into(), size: Some(Size { width: 400.0, height: 100.0 }) };
+    let (after, _) = run(&with_places, Command::InsertElement { what, rect: None }, &shown);
+    let kinds: Vec<&str> = after.slide(new).unwrap().elements.iter().map(|element| element.kind.word()).collect();
+    assert_eq!(kinds, ["Text", "Picture"]);
+    let rect = after.slide(new).unwrap().elements[1].attrs.rect;
+    assert!((rect.width / rect.height - 4.0).abs() < 1e-9, "its own proportions: {rect:?}");
+    // Two shapes, one after the other.
+    let shape = || Command::InsertElement { what: NewElement::Shape(ShapeKind::Rectangle), rect: None };
+    let (one, _) = run(&presentation, shape(), &on);
+    let (two, _) = run(&one, shape(), &on);
+    let rects: Vec<_> = two.slide(slide).unwrap().elements.iter().map(|element| element.attrs.rect).collect();
+    let apart = rects[1].x >= rects[0].right()
+        || rects[1].right() <= rects[0].x
+        || rects[1].y >= rects[0].bottom()
+        || rects[1].bottom() <= rects[0].y;
+    assert!(apart, "{rects:?}");
+}
+
+#[test]
+fn elements_appear_together_at_the_click_after_the_last_in_one_step() {
+    let (mut presentation, slide) = sample();
+    let on = Container::Slide(slide);
+    let id = presentation.push_element(&on, Default::default(), ElementKind::Text(Default::default())).expect("a box");
+    let on = Selection::Elements { container: on, elements: vec![id] };
+    let (once, _) = run(&presentation, Command::AppearNext, &on);
+    let (twice, _) = run(&once, Command::AppearNext, &on);
+    let clicks: Vec<u32> = twice.element(id).expect("the box").attrs.steps.iter().map(|step| step.at).collect();
+    // Hidden once, then shown at the first click and at the one after.
+    assert_eq!(clicks, [0, 1, 2]);
 }

@@ -32,6 +32,7 @@ export const diagnosis = {
   "diagnosis.report": "The report: {path}",
   "diagnosis.close": "Close",
   "diagnosis.wrong": "Something is wrong?",
+  "diagnosis.needsDebug": "F8 shows the debug panel while the debug mode is on: Help, Debug mode.",
   "diagnosis.panel": "Debug panel (F8 closes it)",
   "diagnosis.lastKeys": "last keys",
   "diagnosis.lastCalls": "last calls",

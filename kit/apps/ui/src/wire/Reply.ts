@@ -9,6 +9,7 @@ import type { Followed } from "./Followed";
 import type { FoundMisspelt } from "./FoundMisspelt";
 import type { Interpreter } from "./Interpreter";
 import type { LanguageUse } from "./LanguageUse";
+import type { LatexFormula } from "./LatexFormula";
 import type { Layout } from "./Layout";
 import type { LibraryChanged } from "./LibraryChanged";
 import type { LibraryView } from "./LibraryView";
@@ -20,6 +21,7 @@ import type { Metadata } from "./Metadata";
 import type { NotationLibraryView } from "./NotationLibraryView";
 import type { Notations } from "./Notations";
 import type { NotationsChanged } from "./NotationsChanged";
+import type { Now } from "./Now";
 import type { Offer } from "./Offer";
 import type { OpenedKind } from "./OpenedKind";
 import type { OutlineEntry } from "./OutlineEntry";
@@ -72,7 +74,7 @@ kind: OpenedKind,
  * The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
  * file, its working folder. Pictures and videos are read from it.
  */
-folder: string, } } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "Whole", "value": { 
+folder: string, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */
@@ -80,7 +82,7 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
 /**
  * Who saved the file last: their name signs the changes.
  */
@@ -102,7 +104,7 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
 /**
  * The protocol the host speaks.
  */

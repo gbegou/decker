@@ -7,7 +7,7 @@
 // session (`decker-slides/src/edit/insert.rs`), so a script inserts the same.
 
 import type { Command, CommandId } from "$ui/commands/registry";
-import { findSlide } from "$ui/slides/model";
+import { findSlide, layoutAfter } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { starter, type Starter } from "$ui/slides/starters";
 import type { Field } from "$ui/wire/Field";
@@ -17,10 +17,18 @@ import type { Polygon } from "$ui/wire/Polygon";
 
 /** What these commands need from the window. */
 export interface InsertWindow {
+  /** Gives the keyboard to the text about to be made: what is typed right after goes in it. */
+  typeNext: () => void;
   /** Asks for a picture and puts it on the slide. */
   insertPicture: () => void;
   /** Asks for a video (or an animated picture) and puts it on the slide. */
   insertVideo: () => void;
+  /** Puts a formula at the caret of the text being typed, else on the slide in a box of its own. */
+  insertFormula: () => void;
+  /** Asks for a `.bib` file and adds its works to the presentation. */
+  addWorks: () => void;
+  /** Starts naming a work or an acronym in the text being typed. */
+  insertCitation: () => void;
 }
 
 /** The ready-made shapes, each with its command. */
@@ -47,11 +55,15 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
   const shown = (): boolean => presentation.slide !== null;
   /** Whether the canvas shows something to put elements on: a slide, a layout or a theme. */
   const onCanvas = (): boolean => shown() || presentation.design !== null;
+  /** Whether the caret is in a text: a formula or a citation then goes there. */
+  const typing = (): boolean => presentation.selection?.type === "Text";
   /** Puts something new on the slide shown, where its kind suits. */
   const insert = (what: NewElement) => () => presentation.run({ type: "InsertElement", value: { what, rect: null } });
-  /** Adds a slide made for a purpose after the slide shown, with the slide's layout. */
+  /** Adds a slide made for a purpose after the slide shown, with a layout that suits it. */
   const addSlide = (what: NewSlide) => () => {
-    const layout = findSlide(presentation.model, presentation.slide)?.attrs.layout ?? null;
+    // A theme may have a layout made for the start of a section, as the starting one has.
+    const own = what.type === "Section" ? presentation.model?.layouts.find((one) => /\bsection\b/i.test(one.name)) : undefined;
+    const layout = own?.name ?? layoutAfter(presentation.model, presentation.slide);
     presentation.run({ type: "AddPresetSlide", value: { layout, what } });
   };
   /** Whether the slide shown uses a layout (or a layout or theme is shown): fields go there. */
@@ -61,7 +73,7 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
   const field = (value: Field) => () => presentation.run({ type: "AddField", value });
 
   return [
-    { id: "insertTextBox", shortcut: "Mod+Shift+T", enabled: onCanvas, run: insert({ type: "Text" }) },
+    { id: "insertTextBox", shortcut: "Mod+Shift+T", enabled: onCanvas, before: window.typeNext, run: insert({ type: "Text" }) },
     { id: "insertRectangle", enabled: onCanvas, run: insert({ type: "Shape", value: "Rectangle" }) },
     { id: "insertEllipse", enabled: onCanvas, run: insert({ type: "Shape", value: "Ellipse" }) },
     { id: "insertLine", enabled: onCanvas, run: insert({ type: "Shape", value: "Line" }) },
@@ -70,7 +82,14 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
     { id: "insertPicture", enabled: onCanvas, run: window.insertPicture },
     { id: "insertVideo", enabled: onCanvas, run: window.insertVideo },
     { id: "insertSlideTable", enabled: onCanvas, run: insert({ type: "Table", value: { rows: 3, columns: 3 } }) },
-    { id: "insertFormulaBox", enabled: onCanvas, run: insert({ type: "Formula", value: { source: "E = m c^2" } }) },
+    {
+      id: "insertFormulaBox",
+      shortcut: "Mod+M",
+      enabled: onCanvas,
+      run: window.insertFormula,
+    },
+    { id: "addWorks", run: window.addWorks },
+    { id: "insertCitation", shortcut: "Mod+Shift+R", enabled: typing, run: window.insertCitation },
     ...TYPST.map(([id, what]): Command => ({ id, enabled: onCanvas, run: insert({ type: "Typst", value: { source: starter(what) } }) })),
     { id: "insertPlan", enabled: onCanvas, run: insert({ type: "Outline" }) },
     { id: "insertReferences", enabled: onCanvas, run: insert({ type: "References" }) },

@@ -81,6 +81,7 @@ mod preset;
 mod reuse;
 mod review;
 mod rewrite;
+mod room;
 mod selection;
 mod slides;
 mod sorter;
@@ -177,6 +178,9 @@ pub enum EditError {
     /// No comment has this id.
     #[error("the presentation has no comment {0:?}")]
     NoComment(CommentId),
+    /// A file beside the presentation (its bibliography) cannot be read or written.
+    #[error("{0}")]
+    File(String),
     /// A proposed change cannot be made any more.
     #[error(transparent)]
     Stale(#[from] Stale),

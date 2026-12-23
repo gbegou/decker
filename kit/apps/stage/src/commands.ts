@@ -8,16 +8,16 @@ import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import { Registry, type Command, type CommandId } from "$ui/commands/registry";
-import { designToEdit, findSlide } from "$ui/slides/model";
+import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
-import { chosenElements, chosenSlides, nothingIn } from "$ui/slides/selection";
+import { chosenElements, chosenSlides, isCaret, nothingIn } from "$ui/slides/selection";
 import type { Container } from "$ui/wire/Container";
 import type { SlideId } from "$ui/wire/SlideId";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
 import type { Visibility } from "$ui/wire/Visibility";
-import { toggledDraft } from "$ui/slides/visibility";
 import type { SlideLanguageTarget } from "$ui/slides/languageChoice";
+import { formatCommands, type FormatWindow } from "$ui/commands/format";
 import { arrangeCommands, REPEATABLE, type ArrangeWindow } from "./arrangeCommands";
 import { insertCommands, type InsertWindow } from "./insertCommands";
 import { languageCommands } from "./languageCommands";
@@ -26,7 +26,7 @@ import { pathCommands, type PathWindow } from "./pathCommands";
 import { reuseCommands, type ReuseWindow } from "./reuseCommands";
 
 /** What the commands need from the window besides the presentation. */
-export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWindow {
+export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWindow, FormatWindow {
   /** The macros of this presentation: the list, the run, the panel. */
   macros: Macros;
   zoom: number;
@@ -36,6 +36,10 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   notes: boolean;
   /** Whether the panel of what is selected shows. */
   inspector: boolean;
+  /** Takes the keyboard to that panel, which opens; from the panel, back to the slide. */
+  toggleProperties: () => void;
+  /** Takes the keyboard to the next panel of the window, or the one before. */
+  movePane: (forward: boolean) => void;
   /** Whether the comments and the proposed changes show. */
   review: boolean;
   /** Whether the remarks show. */
@@ -92,7 +96,7 @@ export function zoomStep(zoom: number, direction: 1 | -1): number {
 
 /** The registry of decker Stage's commands, for a presentation and its window. */
 export function commandsOf(presentation: OpenPresentation, window: Window): Registry {
-  const registry = new Registry();
+  const registry = new Registry(presentation.order);
   /** Whether a slide is shown. */
   const shown = (): boolean => presentation.slide !== null;
   /** Whether the canvas shows something to put elements on: a slide, a layout or a theme. */
@@ -126,7 +130,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   };
   /** A command that switches a yes-or-no style, such as bold: as Write's, on the text of a slide. */
   const toggle = (
-    id: "bold" | "italic" | "underline" | "strike",
+    id: "bold" | "italic" | "underline" | "strike" | "code",
     is: (style: CharStyle) => boolean,
     change: (on: boolean) => StyleChange,
     shortcut: string,
@@ -210,8 +214,9 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     {
       id: "newSlide",
       shortcut: "Mod+Shift+N",
+      before: window.typeNext,
       run: () => {
-        const layout = findSlide(presentation.model, presentation.slide)?.attrs.layout ?? null;
+        const layout = layoutAfter(presentation.model, presentation.slide);
         presentation.run({ type: "AddSlide", value: { layout } });
       },
     },
@@ -219,26 +224,33 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     toggle("italic", (style) => style.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
     toggle("underline", (style) => style.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
     toggle("strike", (style) => style.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
+    toggle("code", (style) => style.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
+    ...formatCommands(
+      {
+        style: () => presentation.text?.style,
+        enabled: styleable,
+        selected: () => styleable() && !isCaret(presentation.selection),
+        change: (value) => presentation.run({ type: "Restyle", value }),
+      },
+      window,
+    ),
     { id: "clearStyle", shortcut: "Mod+\\", enabled: styleable, run: () => presentation.run({ type: "Restyle", value: { type: "Clear" } }) },
     { id: "duplicateSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Duplicate" })) },
     { id: "deleteSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Delete" })) },
-    {
-      id: "draftSlide",
-      enabled: shown,
-      active: () => visibilityShown() === "Draft",
-      run: onSlides(() => setVisibility(toggledDraft(visibilityShown()))),
-    },
     visibilityCommand("visibilityEverywhere", "Everywhere"),
     visibilityCommand("visibilityTalkOnly", "TalkOnly"),
     visibilityCommand("visibilityHandoutOnly", "HandoutOnly"),
     visibilityCommand("visibilityDraft", "Draft"),
-    { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
+    { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },
     { id: "editLayouts", run: editLayouts, active: () => presentation.design !== null, enabled: () => presentation.model !== null },
     { id: "toggleSorter", run: () => (window.sorter = !window.sorter), active: () => window.sorter },
     { id: "toggleNotes", run: () => (window.notes = !window.notes), active: () => window.notes },
     { id: "toggleInspector", run: () => (window.inspector = !window.inspector), active: () => window.inspector },
+    { id: "properties", shortcut: "F4", run: () => window.toggleProperties(), everywhere: true },
+    { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true },
+    { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
     {

@@ -10,7 +10,7 @@ use ts_rs::TS;
 use decker_doc::Diagnostic;
 use decker_slides::edit::Selection;
 use decker_slides::{ElementId, Output, Rect, Size, SlideId};
-use decker_text::CharStyle;
+use decker_text::{CharStyle, InlineKind};
 use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
 
@@ -121,6 +121,9 @@ pub struct TextShown {
     /// The character style at the selection: that of its first letter, or the one
     /// typing would take at a bare caret. A toolbar shows it (bold is on).
     pub style: CharStyle,
+    /// The atom that is selected, when the selection is exactly one (a formula, a
+    /// citation, an acronym, a note): a window shows its panel, as for a document.
+    pub atom: Option<InlineKind>,
 }
 
 /// What a window needs to show the presentation as it is now, after what it showed

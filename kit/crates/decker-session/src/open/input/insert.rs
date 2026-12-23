@@ -2,21 +2,24 @@
 //! (formulas, citations), an atom edited in its panel, a whole block.
 
 use decker_doc::edit::{Command, EditError, Span};
-use decker_doc::{BlockKind, Part, Position};
-use decker_text::{
-    Acronym, AcronymForm, CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Note, Reference,
-    ReferenceForm, Text,
-};
+use decker_doc::{BlockAttrs, BlockId, BlockKind, Part, Position};
+use decker_text::{Inline, InlineKind, Note, Text};
 
 use super::{Offer, Offered, Selection};
+use crate::complete::formula_closed;
+use crate::labels::unlabelled;
+use crate::open::bibliography::BibChange;
 use crate::open::OpenDocument;
 
 impl OpenDocument {
     /// Puts text over the selection, or at the caret. Typing is this, and so is
     /// inserting a formula or a citation.
     pub(super) fn put(&mut self, text: Text) -> Result<bool, EditError> {
-        if text.is_empty() || matches!(self.selection, Selection::Block(_)) {
+        if text.is_empty() {
             return Ok(false);
+        }
+        if let Selection::Block(block) = self.selection {
+            return self.put_after(block, text);
         }
         // A selection inside one text is replaced in one command, so that undoing
         // brings back what was selected in one step.
@@ -27,6 +30,23 @@ impl OpenDocument {
         self.delete_range()?;
         let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
         self.command(Command::Insert { at, text })
+    }
+
+    /// Puts text while a whole block is selected (an equation just written, the list of
+    /// references at the end): in a paragraph after it, made in the same step unless an empty
+    /// one is there. Words are never lost, and never replace a block that Delete removes.
+    fn put_after(&mut self, block: BlockId, text: Text) -> Result<bool, EditError> {
+        let next = self.document.index_of(block).and_then(|rank| self.document.blocks().get(rank + 1));
+        let empty = next.filter(|next| matches!(&next.kind, BlockKind::Paragraph(found) if found.text.is_empty()));
+        let depth = self.history.depth();
+        match empty.map(|next| next.id) {
+            Some(next) => self.selection = Selection::caret(Position::body(next, 0)),
+            None => drop(self.command(super::paragraph_after(block))?),
+        }
+        let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
+        self.command(Command::Insert { at, text })?;
+        self.history.join_since(depth, "Typing");
+        Ok(true)
     }
 
     /// Puts a note at the caret and the caret in it, ready for its words. A note is
@@ -57,22 +77,61 @@ impl OpenDocument {
         if anchor != focus {
             return Ok(false);
         }
-        let name = offer.candidate.insert.clone();
-        let inline = match offer.kind {
-            Offered::Label => {
-                Inline::new(InlineKind::Reference(Reference { label: name, form: ReferenceForm::default() }))
-            }
-            Offered::Work => {
-                let items = vec![CitationItem { key: name, ..CitationItem::default() }];
-                Inline::new(InlineKind::Citation(Citation { items, form: CitationForm::default() }))
-            }
-            Offered::Acronym => Inline::new(InlineKind::Acronym(Acronym { key: name, form: AcronymForm::default() })),
-            // A notation is a name in a formula: in a line of text it is its letters.
-            Offered::Notation => Inline::run(&name, CharStyle::default()),
-        };
         let start = focus.offset.saturating_sub(back);
         let span = Span { block: focus.block, part: focus.part.clone(), start, end: focus.offset };
-        self.command(Command::Replace { span, text: Text::from_inlines(vec![inline]) })
+        if offer.kind == Offered::LibraryWork {
+            return self.cite_from_library(span, &offer.candidate.insert);
+        }
+        if offer.kind == Offered::Unlabelled {
+            return self.label_and_refer(span, offer);
+        }
+        self.command(Command::Replace { span, text: Text::from_inlines(vec![offer.inline()]) })
+    }
+
+    /// Copies a work of the person's library into the bibliography and cites it in the
+    /// place of what was typed (`span`), as one step of undo.
+    fn cite_from_library(&mut self, span: Span, key: &str) -> Result<bool, EditError> {
+        self.typing = None;
+        let depth = self.history.depth();
+        self.command(Command::Replace { span, text: Text::new() })?;
+        let change = BibChange::FromLibrary { keys: vec![key.to_string()], replace: false, cite: true };
+        let done = self.change_bibliography(None, change);
+        self.history.join_since(depth, "Cite from the library");
+        done.map(|_| true).map_err(|error| EditError::File(error.to_string()))
+    }
+
+    /// Refers to something that had no label, in the place of what was typed (`span`): it gets
+    /// the label that was offered, in the same step of undo.
+    fn label_and_refer(&mut self, span: Span, offer: &Offer) -> Result<bool, EditError> {
+        self.typing = None;
+        let depth = self.history.depth();
+        let wanted = &offer.candidate.insert;
+        let block = unlabelled(&self.document).into_iter().find(|(_, found)| found.insert == *wanted).map(|(id, _)| id);
+        let attrs = block.and_then(|block| self.document.block(block)).map(|block| block.attrs.clone());
+        self.command(Command::Replace { span, text: Text::from_inlines(vec![offer.inline()]) })?;
+        let after = self.selection.clone();
+        if let (Some(block), Some(attrs)) = (block, attrs) {
+            let attrs = BlockAttrs { label: Some(wanted.clone()), ..attrs };
+            self.command(Command::ChangeAttrs { block, attrs })?;
+        }
+        // Naming the block does not take the caret there: the sentence goes on.
+        self.selection = after;
+        self.history.join_since(depth, "Refer to it");
+        Ok(true)
+    }
+
+    /// Makes a formula of what is between two dollars, when a `$` was just typed after
+    /// the second (see [`formula_closed`]). It is a step of its own: undoing it gives the
+    /// dollars back.
+    pub(super) fn close_formula(&mut self) -> Result<(), EditError> {
+        let Selection::Text { focus, .. } = &self.selection else { return Ok(()) };
+        let found = self.document.text(focus.block, &focus.part).and_then(|text| formula_closed(text, focus.offset));
+        let Some((start, source)) = found else { return Ok(()) };
+        let span = Span { block: focus.block, part: focus.part.clone(), start, end: focus.offset };
+        self.typing = None;
+        self.command(Command::Replace { span, text: Text::from_inlines(vec![Inline::math(&source)]) })?;
+        self.typing = None;
+        Ok(())
     }
 
     /// The atom that is selected, with where it is: the selection covers exactly one

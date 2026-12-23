@@ -27,6 +27,7 @@ import type { SlideInput } from "./SlideInput";
 import type { SlideSelection } from "./SlideSelection";
 import type { SlidesPdf } from "./SlidesPdf";
 import type { SpellPlace } from "./SpellPlace";
+import type { Spelled } from "./Spelled";
 import type { VersionId } from "./VersionId";
 import type { WindowRequest } from "./WindowRequest";
 
@@ -109,6 +110,10 @@ take: boolean, } } | { "type": "ShowAll", "value": {
 /**
  * The session.
  */
+session: SessionId, } } | { "type": "Now", "value": { 
+/**
+ * The session.
+ */
 session: SessionId, } } | { "type": "Outline", "value": { 
 /**
  * The session.
@@ -174,7 +179,11 @@ session: SessionId,
 /**
  * The HTML of the clipboard, a fragment or a whole page.
  */
-html: string, } } | { "type": "Review", "value": { 
+html: string, } } | { "type": "ReadLatexFormula", "value": { 
+/**
+ * The formula, with or without its dollars or its environment.
+ */
+latex: string, } } | { "type": "Review", "value": { 
 /**
  * The session.
  */
@@ -578,7 +587,11 @@ session: SessionId,
 /**
  * What to do. Boxed because it is large.
  */
-change: NotationChange, } } | { "type": "ReadPreamble", "value": { 
+change: NotationChange, } } | { "type": "DrawSymbols", "value": { 
+/**
+ * The symbols. One without a Typst form is drawn from its LaTeX form.
+ */
+symbols: Array<Spelled>, } } | { "type": "ReadPreamble", "value": { 
 /**
  * The session.
  */

@@ -120,7 +120,8 @@ fn elements_are_inserted_where_they_suit_and_selected() {
     let shown = Selection::on(Container::Slide(ids.slides[0]));
     let (after, change) = run(&presentation, Command::InsertElement { what: NewElement::Text, rect: None }, &shown);
     let Selection::Text { from, .. } = &change.selection else { panic!("a new text box gets the caret") };
-    assert_eq!(after.element(from.element).unwrap().attrs.rect, Rect::new(96.0, 216.0, 768.0, 81.0));
+    assert_eq!(after.element(from.element).unwrap().attrs.rect, Rect::new(96.0, 206.55, 768.0, 81.0));
+    // (a little above the middle of the slide, where the shape there would touch it)
     let table = NewElement::Table { rows: 3, columns: 2 };
     let (after, change) = run(&presentation, Command::InsertElement { what: table, rect: None }, &shown);
     let Selection::Elements { elements, .. } = &change.selection else { panic!("the table is selected") };
@@ -398,7 +399,10 @@ fn slides_are_added_after_the_selection_moved_and_removed_but_not_the_last() {
     let (presentation, ids) = sample();
     let first = Selection::Slides(vec![ids.slides[0]]);
     let (after, change) = run(&presentation, Command::AddSlide { layout: Some("Content".into()) }, &first);
-    let Selection::Slides(new) = &change.selection else { panic!("the new slide is selected") };
+    // The caret is in the title of the new slide.
+    let Selection::Text { to: caret, .. } = &change.selection else { panic!("the caret is in the new slide") };
+    let new = change.selection.slides(&after);
+    assert_eq!(after.slide(new[0]).unwrap().elements[0].id, caret.element);
     assert_eq!((after.slide_index(new[0]), after.slide(new[0]).unwrap().elements.len()), (Some(1), 2));
     let order = |presentation: &Presentation| -> Vec<SlideId> { presentation.slides().iter().map(|s| s.id).collect() };
     let (moved, _) = run(&after, Command::MoveSlides { to: 9 }, &Selection::Slides(vec![ids.slides[0], new[0]]));

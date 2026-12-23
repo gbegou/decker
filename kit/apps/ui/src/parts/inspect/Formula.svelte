@@ -7,6 +7,9 @@
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { nameBefore, nextChoice } from "../../document/completion";
+  import { hasLatex } from "../../document/latex";
+  import type { Offer } from "../../wire/Offer";
   import { say } from "../../words/words";
 
   interface Props {
@@ -16,8 +19,12 @@
     onchange: (source: string) => void;
     /** Called when the person is done (Enter or Escape). */
     ondone: () => void;
+    /** What can complete a name being typed: the notations. Without it, nothing is offered. */
+    names?: (typed: string) => Promise<Offer[]>;
+    /** Reads a formula written in LaTeX as Typst math; `null` when it cannot. */
+    latex?: (source: string) => Promise<string | null>;
   }
-  let { source, onchange, ondone }: Props = $props();
+  let { source, onchange, ondone, names, latex }: Props = $props();
 
   /** How long after the last key the formula is sent, in milliseconds. */
   const PAUSE = 200;
@@ -28,6 +35,8 @@
   // svelte-ignore state_referenced_locally
   let typed = $state(source);
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the field was taken away. */
+  let gone = false;
 
   // The formula changed in the document (an undo, another formula selected): the
   // field shows it, unless this very text is on its way there.
@@ -45,17 +54,84 @@
     if (typed.trim() !== "") onchange(typed);
   }
 
+  /**
+   * Sends what is in the field, as the person leaves it. LaTeX, typed by habit or pasted, is
+   * first read as Typst math; while the answer is awaited `waiting` stays set, so that an older
+   * formula coming back from the document does not replace what is in the field.
+   */
+  async function finish(): Promise<void> {
+    if (!latex || !hasLatex(typed)) return send();
+    clearTimeout(waiting);
+    const held = (waiting = setTimeout(() => {}, 0));
+    const [asked, now] = [typed, await latex(typed)];
+    // More was typed since, or the panel now shows another formula: what is there is sent as it is.
+    if (gone || waiting !== held) return;
+    if (now !== null && typed === asked) typed = now;
+    send();
+  }
+
   function changed(): void {
     clearTimeout(waiting);
     waiting = setTimeout(send, PAUSE);
+    void offer();
+  }
+
+  /** The notations that fit the name before the caret, and the rank of the one Tab takes. */
+  let offers: Offer[] = $state([]);
+  let chosen = $state(0);
+  /** Whether the arrows chose one: only then does Enter take it, as it also ends the formula. */
+  let moved = $state(false);
+
+  /** Asks which notations the name before the caret can be the start of. */
+  async function offer(): Promise<void> {
+    const name = field ? nameBefore(typed, field.selectionStart) : "";
+    const found = names && name !== "" ? await names(name) : [];
+    // An answer that comes after more was typed is out of date.
+    if (!field || nameBefore(typed, field.selectionStart) !== name) return;
+    // A name already whole has nothing to complete.
+    offers = found.some((one) => one.candidate.insert === name) ? [] : found.slice(0, 8);
+    chosen = 0;
+    moved = false;
+  }
+
+  /** Puts the notation in the place of the start of its name. */
+  function accept(one: Offer): void {
+    if (!field) return;
+    const caret = field.selectionStart;
+    const start = caret - nameBefore(typed, caret).length;
+    field.setRangeText(one.candidate.insert, start, caret, "end");
+    typed = field.value;
+    offers = [];
+    field.focus();
+    clearTimeout(waiting);
+    waiting = setTimeout(send, 0);
   }
 
   function keyDown(event: KeyboardEvent): void {
+    if (offers.length > 0) {
+      const one = offers[chosen];
+      const takes = event.key === "Tab" || (event.key === "Enter" && moved);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        chosen = moved ? nextChoice(chosen, event.key, offers.length) : event.key === "ArrowUp" ? offers.length - 1 : 0;
+        moved = true;
+        return;
+      }
+      if (takes && one) {
+        event.preventDefault();
+        accept(one);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        offers = [];
+        return;
+      }
+    }
     // Enter ends the formula; with Shift it is a new line in the field.
     if ((event.key === "Enter" && !event.shiftKey) || event.key === "Escape") {
       event.preventDefault();
-      send();
-      ondone();
+      void finish().then(ondone);
     }
   }
 
@@ -65,7 +141,10 @@
     field?.select();
   }
 
-  onDestroy(send);
+  onDestroy(() => {
+    send();
+    gone = true;
+  });
 </script>
 
 <label>
@@ -79,9 +158,30 @@
     autocapitalize="off"
     oninput={changed}
     onkeydown={keyDown}
-    onblur={send}
+    onpaste={() => setTimeout(() => void finish())}
+    onblur={() => {
+      void finish();
+      offers = [];
+    }}
+    aria-describedby="formula-hint"
   ></textarea>
-  <small>{say("formula.hint")}</small>
+  {#if offers.length > 0}
+    <ul role="listbox" aria-label={say("formula.names")}>
+      {#each offers as one, rank}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <li
+          role="option"
+          aria-selected={rank === chosen}
+          class:chosen={rank === chosen}
+          onmousedown={(event) => event.preventDefault()}
+          onclick={() => accept(one)}
+        >
+          <b>{one.candidate.label}</b> <span class="detail">{one.candidate.detail}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  <small id="formula-hint">{say(offers.length > 0 ? "formula.takeName" : "formula.hint")}</small>
 </label>
 
 <style>
@@ -92,6 +192,29 @@
   }
   span {
     font-size: var(--text-small);
+  }
+  ul {
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  li {
+    padding: 2px 6px;
+    cursor: default;
+    border-radius: var(--radius);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  li.chosen {
+    background: var(--accent-soft);
+  }
+  .detail {
+    font-weight: normal;
+    color: var(--ink-soft);
   }
   small {
     color: var(--ink-soft);

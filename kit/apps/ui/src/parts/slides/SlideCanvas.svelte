@@ -83,6 +83,26 @@
   export function focus(): void {
     canvas?.focus();
   }
+
+  /** Gives the keyboard to the text about to be made. */
+  export function typeNext(): void {
+    canvas?.typeNext();
+  }
+
+  /** Selects the title of a presentation just made, to type over it. */
+  export function typeTitle(): void {
+    canvas?.typeTitle();
+  }
+
+  /** Takes a key pressed while nothing in the window has the keyboard. */
+  export function strayKey(event: KeyboardEvent): void {
+    canvas?.strayKey(event);
+  }
+
+  /** Starts naming a work or an acronym in the text being typed, as `@` does. */
+  export function name(): void {
+    canvas?.name();
+  }
 </script>
 
 {#snippet pathLayer(scale: number)}

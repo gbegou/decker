@@ -18,7 +18,9 @@ import type { Backend } from "../backend/backend";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
-import { textOf } from "../document/plain";
+import { InOrder } from "../document/order";
+import { readLatex } from "../document/latex";
+import { looksLikeWorks, textOf } from "../document/plain";
 import { nameOf } from "../settings/settings";
 import type { Call } from "../wire/Call";
 import type { Clipboard } from "../wire/Clipboard";
@@ -29,6 +31,7 @@ import type { ElementFrame } from "../wire/ElementFrame";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { ElementId } from "../wire/ElementId";
 import type { Event } from "../wire/Event";
+import type { Offer } from "../wire/Offer";
 import type { Outside } from "../wire/Outside";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
@@ -87,6 +90,8 @@ export class OpenPresentation implements SlideSource {
   revision = $state(0);
   /** Why the last thing asked was refused, until the next thing asked. */
   refused = $state<string | null>(null);
+  /** What the last thing asked did, when nothing on the slide shows it; until the person closes it. */
+  told = $state<string | null>(null);
   /** Whether unsaved work of an earlier run waits for the person to decide. */
   recovery = $state(false);
   /** What happened to the file outside decker, until the person has seen it. */
@@ -284,6 +289,11 @@ export class OpenPresentation implements SlideSource {
    * the slide it shows.
    */
   select(selection: SlideSelection): void {
+    this.order.send(() => this.selectNow(selection));
+  }
+
+  /** Selects, in its turn (see `order`). */
+  private selectNow(selection: SlideSelection): void {
     const shown = this.shown;
     if (shown && selection.type === "Elements" && selection.value.container.type === "Slide") {
       if (selection.value.container.value === shown.slide) this.shown = { ...shown, selection };
@@ -331,9 +341,30 @@ export class OpenPresentation implements SlideSource {
     this.select(onSlide(slide));
   }
 
+  /** Shows the slide after (1) or before (-1), if there is one. */
+  turn(by: 1 | -1): void {
+    const slides = this.model?.slides ?? [];
+    const next = slides[slides.findIndex((slide) => slide.id === this.slide) + by];
+    if (next && this.design === null && this.slide !== null) this.show(next.id);
+  }
+
+  /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
+  readonly order = new InOrder(() => this.catchUp());
+
+  /** Asks the session where things stand now, ahead of the slides. */
+  private async catchUp(): Promise<void> {
+    const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
+    if (reply.type !== "Now") return;
+    const { slides, modified, undo, redo } = reply.value;
+    if (slides) this.shown = slides;
+    this.modified = modified;
+    this.undoName = undo;
+    this.redoName = redo;
+  }
+
   /** Runs an editing command on what is selected. */
   run(command: SlideCommand): void {
-    this.ask({ type: "SlidesRun", value: { session: this.session, command } });
+    this.order.send(() => this.ask({ type: "SlidesRun", value: { session: this.session, command } }));
   }
 
   /**
@@ -341,19 +372,35 @@ export class OpenPresentation implements SlideSource {
    * as a selection is, so it is counted with the selections on their way.
    */
   input(input: SlideInput): void {
-    this.selecting += 1;
-    this.ask({ type: "SlidesInput", value: { session: this.session, input } }, () => {
-      this.selecting = Math.max(0, this.selecting - 1);
+    this.order.send(() => {
+      this.selecting += 1;
+      this.ask({ type: "SlidesInput", value: { session: this.session, input } }, () => {
+        this.selecting = Math.max(0, this.selecting - 1);
+      });
     });
+  }
+
+  /**
+   * What can complete a name being typed after `@` (works, acronyms), or in a formula
+   * (notations): the same as in a document.
+   */
+  async complete(typed: string, formula = false): Promise<Offer[]> {
+    const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
+    return reply.type === "Offers" ? reply.value : [];
+  }
+
+  /** Reads a formula written in LaTeX as Typst math; `null` when it cannot. */
+  async readLatex(latex: string): Promise<string | null> {
+    return (await readLatex(this.backend, latex))?.source ?? null;
   }
 
   undo(): void {
     this.flush();
-    this.ask({ type: "SlidesUndo", value: { session: this.session } });
+    this.order.send(() => this.ask({ type: "SlidesUndo", value: { session: this.session } }));
   }
 
   redo(): void {
-    this.ask({ type: "SlidesRedo", value: { session: this.session } });
+    this.order.send(() => this.ask({ type: "SlidesRedo", value: { session: this.session } }));
   }
 
   save(): void {
@@ -429,7 +476,9 @@ export class OpenPresentation implements SlideSource {
     const text = await this.backend.pasted();
     // A clipboard with no text may hold a picture: it goes in the middle of the slide.
     const picture = text === "" ? await this.backend.pastedPicture?.() : null;
-    if (picture) {
+    if (looksLikeWorks(text)) {
+      await this.importWorks(text);
+    } else if (picture) {
       // A refusal is kept in `refused` by `addPictureData`.
       await placePicture(this, picture, "", null).catch(() => {});
     } else if (copied && text === copied.plain) {
@@ -441,6 +490,19 @@ export class OpenPresentation implements SlideSource {
       const body = { paragraphs, align: "Top" as const, shrink: false };
       const kind = { type: "Text" as const, value: { placeholder: null, body, fill: null, stroke: null } };
       this.run({ type: "InsertElement", value: { what: { type: "Kind", value: kind }, rect: null } });
+    }
+  }
+
+  /**
+   * Adds the works of a text (BibTeX or CSL-JSON) to the presentation: they can then be
+   * cited after `@`. Says what was done in `told`, or why not in `refused`.
+   */
+  async importWorks(text: string): Promise<void> {
+    const reply = await this.backend.call({ type: "ChangeWorks", value: { session: this.session, file: null, change: { type: "Import", value: { text } } } });
+    if (reply.type === "Failed") this.refused = reply.value;
+    else if (reply.type === "WorksChanged") {
+      const { added = [], duplicates = [] } = reply.value.import ?? {};
+      this.told = say("works.imported", { added: added.length, there: duplicates.length });
     }
   }
 

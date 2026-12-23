@@ -120,6 +120,7 @@ export function arrangeCommands(presentation: OpenPresentation, window: ArrangeW
       active: () => window.snapping.grid !== null,
       run: () => (window.snapping = { ...window.snapping, grid: window.snapping.grid === null ? GRID : null }),
     },
+    { id: "appearNext", shortcut: "Mod+Shift+A", enabled: elements, run: () => presentation.run({ type: "AppearNext" }) },
     { id: "nextClick", shortcut: "Mod+Shift+PageDown", enabled: () => presentation.clicks > 0, run: () => presentation.stepClick(1) },
     { id: "previousClick", shortcut: "Mod+Shift+PageUp", enabled: () => presentation.viewedClick !== null, run: () => presentation.stepClick(-1) },
   ];

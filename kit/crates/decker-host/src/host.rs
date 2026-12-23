@@ -16,17 +16,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, Working};
 use decker_doc::{BlockKind, Part};
-use decker_session::{after_at, in_formula, Event, Folder, ProjectSession, Request, Session};
+use decker_session::{Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
 use crate::files::repacked_by;
 use crate::macros::Macros;
-use crate::messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
+use crate::messages::{Call, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 use crate::slides::OpenedSlides;
 use crate::versions;
-
-/// How many candidates of each kind a completion offers.
-const OFFERS: usize = 12;
 
 /// A session and what is kept beside it.
 struct Opened {
@@ -448,6 +445,18 @@ impl Host {
     fn ask(&self, call: Call) -> Reply {
         let (id, question): (SessionId, Question) = match call {
             Call::Outline { session } => (session, Box::new(outline)),
+            Call::Now { session } => (
+                session,
+                Box::new(|open| {
+                    Reply::Now(Box::new(Now {
+                        shown: Some(open.shown()),
+                        slides: None,
+                        modified: open.is_modified(),
+                        undo: open.undo_name().map(str::to_string),
+                        redo: open.redo_name().map(str::to_string),
+                    }))
+                }),
+            ),
             Call::Block { session, block } => {
                 (session, Box::new(move |open| Reply::Block(open.document().block(block).cloned().map(Box::new))))
             }
@@ -456,17 +465,6 @@ impl Host {
                 Box::new(|open| Reply::Whole {
                     meta: Box::new(open.document().meta.clone()),
                     layout: Box::new(open.document().layout.clone()),
-                }),
-            ),
-            Call::Complete { session, typed, formula } => (
-                session,
-                Box::new(move |open| {
-                    let (document, companions) = (open.document(), open.companions());
-                    Reply::Offers(if formula {
-                        in_formula(document, companions, &typed, OFFERS)
-                    } else {
-                        after_at(document, companions, &typed, OFFERS)
-                    })
                 }),
             ),
             Call::Source { session } => (

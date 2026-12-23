@@ -158,7 +158,7 @@ pub enum Event {
     /// The presentation as it is now: the pages of the slides that changed, what is
     /// selected, the diagnostics. What a presentation sends where a document sends
     /// [`Event::Delta`] (see [`crate::SlideSession`]).
-    SlideDelta(SlideDelta),
+    SlideDelta(Box<SlideDelta>),
     /// What is selected in a presentation moved, and nothing else changed: what to draw
     /// of it.
     SlideShown(SlideShown),

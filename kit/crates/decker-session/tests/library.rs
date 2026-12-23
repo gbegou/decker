@@ -5,7 +5,8 @@ use std::path::Path;
 
 use decker_doc::Position;
 use decker_session::{
-    works_with, BibChange, Input, LibraryChange, MasterKind, OpenDocument, Selection, DOCUMENT_FILE, SETTINGS_FILE,
+    works_with, BibChange, Input, LibraryChange, MasterKind, Offered, OpenDocument, Selection, DOCUMENT_FILE,
+    SETTINGS_FILE,
 };
 
 /// The library: two works, one with keywords, written by hand.
@@ -90,6 +91,21 @@ fn citing_from_the_library_copies_the_entry_as_written_and_cites_it_in_one_undo_
     assert!(cited(&rig.open).is_empty(), "the citation went with the entry");
     rig.open.redo(None).expect("redone");
     assert_eq!(cited(&rig.open), ["knuth1984"]);
+}
+
+#[test]
+fn a_work_of_the_library_is_offered_after_an_at_and_cited_in_one_undo_step() {
+    let mut rig = rig(DOC, "% mine\n");
+    caret(&mut rig.open);
+    rig.open.input(Input::Type("@knu".into())).expect("typed");
+    let offer = rig.open.names().after_at("knu", 5).remove(0);
+    assert_eq!((offer.kind, offer.candidate.insert.as_str()), (Offered::LibraryWork, "knuth1984"));
+    rig.open.input(Input::Complete { back: 4, offer }).expect("cited");
+    assert_eq!(cited(&rig.open), ["knuth1984"]);
+    assert!(text(&rig.place.path().join("r.bib")).contains("The TeXbook"));
+    rig.open.undo(None).expect("undone");
+    assert_eq!(text(&rig.place.path().join("r.bib")), "% mine\n");
+    assert!(rig.open.document().blocks()[0].kind.text(&decker_doc::Part::Body).unwrap().to_plain().contains("@knu"));
 }
 
 #[test]

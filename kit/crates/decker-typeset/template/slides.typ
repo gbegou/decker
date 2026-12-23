@@ -323,10 +323,12 @@
   header: 0,
   stroke: none,
   size: none,
+  colour: none,
   accent: none,
   caption: none,
 ) = {
   set text(size: size) if size != none
+  set text(fill: colour) if colour != none
   let accent = if accent == none { default-accent } else { accent }
   let cell-of(cell) = {
     let head = cell.row < header
@@ -359,13 +361,17 @@
 
 // Typst markup written by the person, in its box from the top left, made smaller if it
 // does not fit.
-#let typst-box(body) = fitted(body)
+#let typst-box(colour: none, body) = {
+  set text(fill: colour) if colour != none
+  fitted(body)
+}
 
 // The list of the works cited, in its box, smaller if it does not fit. `list` is the
 // call of Typst's `bibliography`, or none when another element shows it already or the
 // presentation has no bibliography.
-#let references(size: 18pt, list) = {
+#let references(size: 18pt, colour: none, list) = {
   set text(size: size)
+  set text(fill: colour) if colour != none
   if list == none {
     text(fill: default-other, style: "italic", [The list of references is shown once, where the presentation's bibliography is.])
   } else {
@@ -380,6 +386,10 @@
   let other = if colour == none { default-other } else { colour }
   let stressed = if highlight != none { highlight } else if accent != none { accent } else { default-accent }
   block(width: 100%, height: 100%, inset: text-inset, {
+    // Before the first section is named, the slide says what fills it rather than stay blank.
+    if entries.len() == 0 {
+      text(fill: other, size: 0.7em, style: "italic")[The sections of the presentation are listed here. A slide starts one with its field "Starts a section named", or Slide, New section.]
+    }
     for entry in entries {
       let shown = if entry.current { text(fill: stressed, weight: "bold", entry.title) } else {
         text(fill: other, entry.title)

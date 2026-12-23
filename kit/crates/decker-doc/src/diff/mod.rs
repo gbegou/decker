@@ -132,7 +132,12 @@ fn whole(block: &Block, change: Change, stamp: &Stamp) -> Draft {
 
 /// Calls `change` for each text of a kind of block, with which text it is.
 fn each_text(kind: &mut BlockKind, mut change: impl FnMut(&Part, &mut Text)) {
-    for part in kind.parts() {
+    let mut parts = kind.parts();
+    // The caption a lone picture lost must show as a change: `parts` leaves out an empty one.
+    if matches!(kind, BlockKind::Figure(_)) && !parts.contains(&Part::Picture(0)) {
+        parts.insert(0, Part::Picture(0));
+    }
+    for part in parts {
         if let Some(text) = kind.text_mut(&part) {
             change(&part, text);
         }

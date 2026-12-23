@@ -39,7 +39,7 @@
   async function open(path: string): Promise<void> {
     failure = null;
     try {
-      const opened = await OpenDocument.open(backend, path, name);
+      const opened = await OpenDocument.open(backend, path, name, say("start.notDocument"));
       await document?.close();
       document = opened;
       remember(localStorage, path);

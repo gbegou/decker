@@ -42,7 +42,7 @@ test("a work pasted as BibTeX is cited, listed on the page, renamed everywhere, 
   // Cite it at the caret: the reference list appears on the page.
   await atEndOfSecondParagraph(page);
   await work.getByRole("button", { name: "Cite", exact: true }).click();
-  await until(async () => (await work.innerText()).includes("1 citations"), "the use to be counted");
+  await until(async () => (await work.innerText()).includes("1 citation"), "the use to be counted");
   await until(async () => (await glyphs(page)) > before + 20, "the reference list on the page");
   await save(page);
   const cited = await readFile(file, "utf8");
@@ -188,5 +188,37 @@ test("the form suggests the keywords in use and writes the chosen one with the f
   await panel.getByRole("article", { name: "b" }).getByRole("button", { name: "heat" }).click();
   await panel.getByRole("article", { name: "c" }).waitFor({ state: "detached" });
   await panel.getByRole("article", { name: "a" }).waitFor();
+  await page.close();
+});
+
+test("the form follows the work chosen, and asks before it drops what was typed", async () => {
+  const bib = BOOK + "@article{airy1841,\n  author = {Airy, George},\n  title = {Tides and waves},\n  journal = {Encyclopaedia Metropolitana},\n  year = 1841\n}\n";
+  const { page, folder } = await rig.open(`+++\nbibliography = ["references.bib"]\n+++\n\n${TEXT}`, { "references.bib": bib });
+  const panel = page.getByRole("region", { name: "Bibliography" });
+  await menu(page, "View", "toggleBibliography");
+  const work = (key) => panel.getByRole("article", { name: key });
+  const form = panel.getByRole("form");
+  const title = form.getByLabel("Title *");
+  await work("airy1841").getByRole("button", { name: "Edit" }).click();
+  await until(async () => (await title.inputValue()) === "Tides and waves", "the fields of the first work");
+  // Nothing was typed: the other work takes its place at once.
+  await work("knuth1984").getByRole("button", { name: "Edit" }).click();
+  await until(async () => (await title.inputValue()).startsWith("The {TeX}book"), "the fields of the second work");
+  await panel.getByRole("button", { name: "New work" }).click();
+  await until(async () => (await title.inputValue()) === "", "an empty form for a new work");
+
+  // With something typed, the form stays until the person says so.
+  await title.fill("Half a title");
+  await work("airy1841").getByRole("button", { name: "Edit" }).click();
+  await panel.getByRole("button", { name: "Go on with it" }).click();
+  assert.equal(await title.inputValue(), "Half a title");
+  await work("airy1841").getByRole("button", { name: "Edit" }).click();
+  await panel.getByRole("button", { name: "Drop the changes" }).click();
+  await until(async () => (await title.inputValue()) === "Tides and waves", "the work asked for");
+  // What is saved is the work shown.
+  await title.fill("Tides");
+  await form.getByRole("button", { name: "Save" }).click();
+  await until(async () => (await read(folder, "references.bib")).includes("title = {Tides}"), "the change in the file");
+  assert.match(await read(folder, "references.bib"), /The \{TeX\}book: a long/);
   await page.close();
 });

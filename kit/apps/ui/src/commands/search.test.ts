@@ -22,3 +22,9 @@ test("letters in order are enough, case and spaces aside", () => {
   expect(found("Sel A")).toEqual(["Select all"]);
   expect(score("Undo", "od")).toBeNull();
 });
+
+test("a name typed whole comes before a longer one that starts like it", () => {
+  const all = ["Table of contents", "Table…", "Add a table row"].map((name) => ({ name }));
+  expect(matching(all, "table").map((item) => item.name)).toEqual(["Table…", "Table of contents", "Add a table row"]);
+  expect(matching(all, "table r").map((item) => item.name)).toEqual(["Add a table row"]);
+});

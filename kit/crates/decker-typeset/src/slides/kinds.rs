@@ -158,6 +158,9 @@ impl Writer<'_> {
             .named("header", table.header_rows)
             .named("stroke", stroke(table_box.stroke))
             .named("accent", maybe_colour(scene.layout.style.accent));
+        if let Some(chosen) = scene.layout.style.color {
+            call = call.named("colour", colour(chosen));
+        }
         if let Some(size) = table_box.size.or(scene.layout.style.size) {
             call = call.named("size", Value::Pt(size));
         }
@@ -221,7 +224,12 @@ impl Writer<'_> {
             Some(call) => Value::Call(call),
             None => Value::None,
         };
-        content_of(Call::new("slides.references").named("size", size).arg(list))
+        content_of(
+            Call::new("slides.references")
+                .named("size", size)
+                .named("colour", maybe_colour(scene.layout.style.color))
+                .arg(list),
+        )
     }
 }
 
@@ -259,7 +267,7 @@ impl Writer<'_> {
     /// revealed step by step, or its markup speaks of `step`, the variable is defined
     /// before it: how many of its steps have come (all of them on a page that plays no
     /// build). A preamble that defines a `step` of its own keeps it.
-    pub(super) fn typst(&self, typst: &TypstBox, shown: &Shown) -> Content {
+    pub(super) fn typst(&self, scene: &Scene, typst: &TypstBox, shown: &Shown) -> Content {
         let mut markup = Content::new();
         let speaks = typst.source.contains("step") && !self.presentation.settings.preamble.contains("let step");
         if shown.revealed_by.is_some() || speaks {
@@ -270,6 +278,12 @@ impl Writer<'_> {
             markup.pieces.push(Piece::Markup(format!("#let step = {}\n", shown.revealed.unwrap_or(all))));
         }
         markup.pieces.push(Piece::Markup(typst.source.clone()));
-        content_of(Call::new("slides.typst-box").arg(markup))
+        // Its words are in the font and colour of the slide's text, until it says otherwise: black
+        // letters would not be seen on a dark layout.
+        let mut call = Call::new("slides.typst-box");
+        if let Some(chosen) = scene.layout.style.color {
+            call = call.named("colour", colour(chosen));
+        }
+        content_of(call.arg(markup))
     }
 }

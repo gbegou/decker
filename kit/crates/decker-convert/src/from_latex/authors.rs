@@ -49,6 +49,8 @@ impl Importer<'_> {
         let journal = self.document.layout.output.latex_class.journal();
         let nodes = command.mandatory(0).unwrap_or_default();
         let beside = command.optional_text(0).unwrap_or_default();
+        // The first of the authors who wait for an institution.
+        let mut waiting = places.authors.len();
         // `split` cuts the list where the function says yes: at each `\and`.
         for one in nodes.split(|node| node.is_command("and") || node.is_command("And") || node.is_command("AND")) {
             let (names, lines) = names_and_lines(one);
@@ -57,9 +59,11 @@ impl Importer<'_> {
                 self.author(&person, &beside, journal, places);
             }
             if !lines.is_empty() && first < places.authors.len() {
-                // What is written under these names is theirs, not that of those before.
-                places.together = first;
+                // What is written under these names is theirs, and that of the names before with
+                // nothing under them: `Ada \and Ben \\ London`, one institution for both.
+                places.together = waiting;
                 self.lines(&lines, first, places);
+                waiting = places.authors.len();
             }
         }
     }
@@ -85,7 +89,12 @@ impl Importer<'_> {
         let address = |node: &Node| node.as_command().is_some_and(|inner| listed(&journal.reading.email, &inner.name));
         let email = find_all(nodes, &address).first().and_then(|node| node.as_command());
         let email = email.map(|email| trimmed(email.mandatory(0).unwrap_or_default())).unwrap_or_default();
+        let found = !email.is_empty();
         self.document.meta.authors.push(Author { name, orcid, email, ..Author::default() });
+        // Written plainly in a note of thanks: `\thanks{ada@example.org}`.
+        for note in nodes.iter().filter(|node| !found && node.is_command("thanks")).filter_map(Node::as_command) {
+            self.thanks(note);
+        }
         if places.placed {
             places.together = places.authors.len();
             places.placed = false;

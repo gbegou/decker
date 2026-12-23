@@ -18,8 +18,10 @@
     document: OpenDocument;
     /** Called after a comparison was asked: the window shows the tracked changes. */
     oncompared?: () => void;
+    /** Asks the person their name. */
+    onsign?: () => void;
   }
-  let { document, oncompared }: Props = $props();
+  let { document, oncompared, onsign }: Props = $props();
 
   /** The versions, as the session last listed them. */
   let list = $state<VersionList | null>(null);
@@ -89,6 +91,9 @@
       <input bind:value={note} aria-label={say("versions.note")} placeholder={say("versions.note")} />
       <button type="submit" disabled={busy || !worthSaving}>{say("versions.save")}</button>
     </form>
+    {#if document.author === "" && onsign}
+      <p class="soft">{say("versions.unsigned")} <button type="button" onclick={onsign}>{say("settings")}</button></p>
+    {/if}
     {#if list && list.versions.length > 0 && !worthSaving}
       <p class="soft">{say("versions.upToDate")}</p>
     {/if}

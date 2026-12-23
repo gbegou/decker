@@ -21,8 +21,7 @@ impl Reader {
             .filter(|text| is(*text, "t") || text.has_tag_name((WORD, "t")))
             .filter_map(|text| text.text())
             .collect();
-        // NFKC turns Word's mathematical letters (𝑥, 𝐮) into plain ones (x, u).
-        let characters: String = characters.nfkc().collect();
+        let characters: String = characters.chars().flat_map(plain_letter).collect();
         if characters.is_empty() {
             return String::new();
         }
@@ -111,6 +110,18 @@ impl Reader {
         };
         piece.to_string()
     }
+}
+
+/// A character of Word's mathematical alphabets (𝑥, 𝐮) as the plain letter (x, u), which NFKC,
+/// Unicode's rule for characters that mean the same, gives. It would also turn into plain
+/// letters symbols that mean something else in a formula: those are kept (ℓ is not l, ℝ is
+/// not R, ϕ is not φ). ℎ is no such symbol: it is the italic h, which Unicode put there.
+fn plain_letter(character: char) -> Vec<char> {
+    let symbol = matches!(character, '\u{2100}'..='\u{214f}') && character != 'ℎ';
+    if symbol || "ϵϕϑϱϖϰ".contains(character) {
+        return vec![character];
+    }
+    std::iter::once(character).nfkc().collect()
 }
 
 /// A word of letters: one letter as it is (upright when the run says), an operator by its

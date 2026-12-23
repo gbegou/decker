@@ -48,4 +48,9 @@ selected: Counts | null,
  * How long the section of the caret is, its sub-sections included; `None` without
  * a caret or a selected block.
  */
-section: Counts | null, };
+section: Counts | null, 
+/**
+ * Whether the caret is in a caption that has no words yet. Nothing on the page tells
+ * where it is: a window writes there that a caption is typed.
+ */
+empty_caption: boolean, };

@@ -1021,6 +1021,30 @@
         {
           "properties": {
             "type": {
+              "const": "Now",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Outline",
               "type": "string"
             },
@@ -1272,6 +1296,30 @@
               "required": [
                 "session",
                 "html"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ReadLatexFormula",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "latex": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "latex"
               ],
               "type": "object"
             }
@@ -2679,6 +2727,33 @@
               "required": [
                 "session",
                 "change"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DrawSymbols",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "symbols": {
+                  "items": {
+                    "$ref": "#/$defs/Spelled"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "symbols"
               ],
               "type": "object"
             }
@@ -7738,6 +7813,10 @@
         {
           "const": "Tab",
           "type": "string"
+        },
+        {
+          "const": "Escape",
+          "type": "string"
         }
       ]
     },
@@ -7802,6 +7881,31 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "LatexFormula": {
+      "properties": {
+        "display": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "numbered": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "display",
+        "numbered"
+      ],
       "type": "object"
     },
     "LayerPicture": {
@@ -9060,6 +9164,16 @@
             },
             "value": {
               "properties": {
+                "size": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Size"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "source": {
                   "type": "string"
                 }
@@ -9840,6 +9954,49 @@
       },
       "type": "object"
     },
+    "Now": {
+      "properties": {
+        "modified": {
+          "type": "boolean"
+        },
+        "redo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shown": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shown"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slides": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlideShown"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "undo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "modified"
+      ],
+      "type": "object"
+    },
     "Numbering": {
       "additionalProperties": false,
       "properties": {
@@ -9888,6 +10045,10 @@
           "type": "string"
         },
         {
+          "const": "Unlabelled",
+          "type": "string"
+        },
+        {
           "const": "Work",
           "type": "string"
         },
@@ -9897,6 +10058,10 @@
         },
         {
           "const": "Notation",
+          "type": "string"
+        },
+        {
+          "const": "LibraryWork",
           "type": "string"
         }
       ]
@@ -11425,6 +11590,22 @@
         {
           "properties": {
             "type": {
+              "const": "Now",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Now"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Outline",
               "type": "string"
             },
@@ -11580,6 +11761,22 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Formula",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/LatexFormula"
             }
           },
           "required": [
@@ -12023,6 +12220,28 @@
             },
             "value": {
               "$ref": "#/$defs/NotationsChanged"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Drawn",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -13201,6 +13420,9 @@
             }
           ]
         },
+        "empty_caption": {
+          "type": "boolean"
+        },
         "section": {
           "anyOf": [
             {
@@ -13241,7 +13463,8 @@
       "required": [
         "selection",
         "boxes",
-        "style"
+        "style",
+        "empty_caption"
       ],
       "type": "object"
     },
@@ -14272,6 +14495,18 @@
         {
           "properties": {
             "type": {
+              "const": "AppearNext",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddStep",
               "type": "string"
             },
@@ -15061,6 +15296,68 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Put",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Text"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Complete",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "back": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "offer": {
+                  "$ref": "#/$defs/Offer"
+                }
+              },
+              "required": [
+                "back",
+                "offer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetAtom",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/InlineKind"
+            }
+          },
+          "required": [
+            "type",
+            "value"
           ],
           "type": "object"
         }
@@ -16454,6 +16751,16 @@
     },
     "TextShown": {
       "properties": {
+        "atom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InlineKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "boxes": {
           "items": {
             "$ref": "#/$defs/Spot"

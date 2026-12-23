@@ -8,7 +8,7 @@ import type { CharStyle } from "../wire/CharStyle";
 import type { Text } from "../wire/Text";
 
 /** The style of characters with nothing special about them. */
-const PLAIN: CharStyle = {
+export const PLAIN: CharStyle = {
   bold: false,
   italic: false,
   underline: false,
@@ -42,4 +42,9 @@ export function plainOf(text: Text): string | null {
 export function textOf(characters: string): Text {
   if (characters === "") return [];
   return [{ kind: { type: "Run", value: { text: characters, style: PLAIN } }, revision: null, comments: [] }];
+}
+
+/** Whether a text pasted is works in BibTeX (`@article{airy1841, …}`): an entry at its start, and its end. */
+export function looksLikeWorks(text: string): boolean {
+  return /^\s*@[a-z]+\s*\{[^\s,{}]+,/i.test(text) && text.trimEnd().endsWith("}");
 }

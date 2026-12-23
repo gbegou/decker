@@ -8,12 +8,18 @@
 //! The lists themselves come from `decker_science::complete`; this module adds the
 //! labels of the document and puts the lists together.
 
-use decker_doc::{Block, BlockKind, Document, Part};
+use decker_doc::Document;
+use decker_science::bib::BibSource;
 use decker_science::{complete, Candidate};
+use decker_text::{
+    Acronym, AcronymForm, CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference,
+    ReferenceForm, Text,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::companions::Companions;
+use crate::labels::{labels, unlabelled};
 
 /// What an offer names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -21,12 +27,18 @@ pub enum Offered {
     /// Something of the document that has a label: choosing it inserts a
     /// cross-reference.
     Label,
+    /// Something of the document that could have a label and has none: choosing it gives
+    /// it the label offered, then inserts the cross-reference.
+    Unlabelled,
     /// A work of the bibliography: a citation.
     Work,
     /// An acronym of the notations.
     Acronym,
     /// A notation: its name, in a formula.
     Notation,
+    /// A work that is only in the person's master library: choosing it copies the work
+    /// into the bibliography, then cites it.
+    LibraryWork,
 }
 
 /// One thing the editor offers.
@@ -38,99 +50,95 @@ pub struct Offer {
     pub candidate: Candidate,
 }
 
-/// What can follow `@` when `typed` has been typed after it: the labels of the
-/// document, the acronyms, then the works, `limit` of each at most.
-///
-/// Labels come first: a document has few of them, and the person who types `@fig`
-/// wants the figures before the papers that have "fig" in their key.
-pub fn after_at(document: &Document, companions: &Companions, typed: &str, limit: usize) -> Vec<Offer> {
-    let language = document.meta.language.as_str();
-    let mut offers = offers_of(Offered::Label, complete::among(labels(document), typed, limit));
-    if let Some(notations) = &companions.notations {
-        offers.extend(offers_of(Offered::Acronym, complete::acronyms(notations, typed, language, limit)));
+impl Offer {
+    /// What choosing the offer puts in a text: a cross-reference, a citation, an acronym.
+    /// The same in a document and on a slide.
+    pub(crate) fn inline(&self) -> Inline {
+        let name = self.candidate.insert.clone();
+        match self.kind {
+            Offered::Label | Offered::Unlabelled => {
+                Inline::new(InlineKind::Reference(Reference { label: name, form: ReferenceForm::default() }))
+            }
+            Offered::Work | Offered::LibraryWork => {
+                let items = vec![CitationItem { key: name, ..CitationItem::default() }];
+                Inline::new(InlineKind::Citation(Citation { items, form: CitationForm::default() }))
+            }
+            Offered::Acronym => Inline::new(InlineKind::Acronym(Acronym { key: name, form: AcronymForm::default() })),
+            // A notation is a name in a formula: in a line of text it is its letters.
+            Offered::Notation => Inline::run(&name, CharStyle::default()),
+        }
     }
-    for bibliography in &companions.bibliography {
-        offers.extend(offers_of(Offered::Work, complete::references(&bibliography.file, typed, limit)));
-    }
-    offers
 }
 
-/// The notations whose name fits what is being typed in a formula.
-pub fn in_formula(document: &Document, companions: &Companions, typed: &str, limit: usize) -> Vec<Offer> {
-    let Some(notations) = &companions.notations else { return Vec::new() };
-    offers_of(Offered::Notation, complete::notations(notations, typed, &document.meta.language, limit))
+/// Where the names offered come from. A presentation has the same ones as a document,
+/// except labels: nothing on a slide is numbered.
+pub struct Names<'a> {
+    /// The document whose labels are offered; `None` for a presentation.
+    pub document: Option<&'a Document>,
+    /// The language descriptions are given in.
+    pub language: &'a str,
+    /// The notations and the bibliography.
+    pub companions: &'a Companions,
+    /// The person's master library of works, when there is one.
+    pub library: Option<&'a BibSource>,
+}
+
+impl Names<'_> {
+    /// What can follow `@` when `typed` has been typed after it: the labels of the
+    /// document, what could have one, the acronyms, the works, then the works that are only in the person's
+    /// library, `limit` of each at most.
+    ///
+    /// Labels come first: a document has few of them, and the person who types `@fig`
+    /// wants the figures before the papers that have "fig" in their key.
+    pub fn after_at(&self, typed: &str, limit: usize) -> Vec<Offer> {
+        let labels = self.document.map(labels).unwrap_or_default();
+        let mut offers = offers_of(Offered::Label, complete::among(labels, typed, limit));
+        let others = self.document.map(unlabelled).unwrap_or_default().into_iter().map(|(_, candidate)| candidate);
+        offers.extend(offers_of(Offered::Unlabelled, complete::among(others, typed, limit)));
+        if let Some(notations) = &self.companions.notations {
+            offers.extend(offers_of(Offered::Acronym, complete::acronyms(notations, typed, self.language, limit)));
+        }
+        let own = &self.companions.bibliography;
+        for bibliography in own {
+            offers.extend(offers_of(Offered::Work, complete::references(&bibliography.file, typed, limit)));
+        }
+        // With nothing typed, a library of thousands of works says nothing useful.
+        if let Some(library) = self.library.filter(|_| !typed.is_empty()) {
+            let others = library.entries().filter(|entry| own.iter().all(|file| file.file.entry(&entry.key).is_none()));
+            offers.extend(offers_of(Offered::LibraryWork, complete::works(others, typed, limit)));
+        }
+        offers
+    }
+
+    /// The notations whose name fits what is being typed in a formula.
+    pub fn in_formula(&self, typed: &str, limit: usize) -> Vec<Offer> {
+        let Some(notations) = &self.companions.notations else { return Vec::new() };
+        offers_of(Offered::Notation, complete::notations(notations, typed, self.language, limit))
+    }
+}
+
+/// The formula that a `$` just typed closes: where its first `$` is, and what is between
+/// the two. `None` when the `$` is only a dollar.
+///
+/// Many write formulas as `$x^2$` without thinking. A space beside a dollar on its inner
+/// side means money ("from $5 to $6"), as in Pandoc's Markdown.
+pub(crate) fn formula_closed(text: &Text, caret: usize) -> Option<(usize, String)> {
+    let before: Vec<char> = text.to_plain().chars().take(caret).collect();
+    let (last, inside) = before.split_last()?;
+    if *last != '$' {
+        return None;
+    }
+    let open = inside.iter().rposition(|letter| *letter == '$')?;
+    let source: String = inside[open + 1..].iter().collect();
+    // Something that is not a letter (a citation) cannot be in a formula.
+    let sound = !source.is_empty() && source.trim() == source && !source.contains(decker_text::ATOM);
+    let digits_only = source.chars().all(|letter| letter.is_ascii_digit() || ".,".contains(letter));
+    (sound && !digits_only).then_some((open, source))
 }
 
 /// Candidates as offers of one kind.
 fn offers_of(kind: Offered, candidates: Vec<Candidate>) -> Vec<Offer> {
     candidates.into_iter().map(|candidate| Offer { kind, candidate }).collect()
-}
-
-/// Every label of the document as a candidate, with what tells it apart: the kind of
-/// the block that has it and its first words.
-fn labels(document: &Document) -> Vec<Candidate> {
-    let mut found = Vec::new();
-    for block in document.blocks() {
-        let detail = describe_block(block);
-        if let Some(label) = &block.attrs.label {
-            found.push(Candidate { insert: label.clone(), label: label.clone(), detail: detail.clone() });
-        }
-        if let BlockKind::Figure(figure) = &block.kind {
-            for picture in &figure.pictures {
-                if let Some(label) = &picture.label {
-                    let detail = format!("{detail} ({})", first_words(&picture.caption.to_plain()));
-                    found.push(Candidate { insert: label.clone(), label: label.clone(), detail });
-                }
-            }
-        }
-    }
-    found
-}
-
-/// A block in a few words, to name it for a person: "Figure: A wave tank seen from…".
-pub fn describe_block(block: &Block) -> String {
-    let kind = match &block.kind {
-        BlockKind::Heading(_) => "Section",
-        BlockKind::Figure(_) => "Figure",
-        BlockKind::Table(_) => "Table",
-        BlockKind::Equation(_) => "Equation",
-        BlockKind::Code(_) => "Listing",
-        BlockKind::Theorem(_) => "Theorem",
-        BlockKind::Paragraph(_) => "Paragraph",
-        BlockKind::ListItem(_) => "List item",
-        BlockKind::Quote(_) => "Quotation",
-        _ => "Block",
-    };
-    // An equation is told apart by its formula; anything else by its caption, or its
-    // text when it has no caption.
-    let words = match &block.kind {
-        BlockKind::Equation(equation) => equation.source.clone(),
-        kind => {
-            let text = kind.text(&Part::Caption).or_else(|| kind.text(&Part::Body));
-            text.map(decker_text::Text::to_plain).unwrap_or_default()
-        }
-    };
-    if words.trim().is_empty() {
-        kind.to_string()
-    } else {
-        format!("{kind}: {}", first_words(&words))
-    }
-}
-
-/// The start of a text, cut at a few words, with "…" when something was cut.
-fn first_words(text: &str) -> String {
-    /// How many characters are shown at most.
-    const MOST: usize = 48;
-    // A formula or a citation is one odd character in the plain text: shown as "[…]".
-    let text = text.trim().replace(decker_text::ATOM, "[…]");
-    let text = text.as_str();
-    if text.chars().count() <= MOST {
-        return text.to_string();
-    }
-    let start: String = text.chars().take(MOST).collect();
-    // Cut at the last space, so as not to end in the middle of a word.
-    let cut = start.rfind(' ').unwrap_or(start.len());
-    format!("{}…", start[..cut].trim_end())
 }
 
 #[cfg(test)]
@@ -151,8 +159,11 @@ mod tests {
         companions.read_bibliography(&folder, &["r.bib".to_string()]);
         let text = "# Waves in deep water {#sec:waves}\n\n![The tank seen from above.](tank.png){#fig:tank}\n";
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
-        let mut offers = after_at(&document, &companions, typed, 10);
-        offers.extend(in_formula(&document, &companions, typed, 10));
+        let library = BibSource::parse("@book{waterhouse1900, title = {A}}\n@book{wake2001, title = {Wakes}}");
+        let (document, library) = (Some(&document), Some(&library));
+        let names = Names { document, language: "en", companions: &companions, library };
+        let mut offers = names.after_at(typed, 10);
+        offers.extend(names.in_formula(typed, 10));
         offers.into_iter().map(|offer| (offer.kind, offer.candidate.insert, offer.candidate.detail)).collect()
     }
 
@@ -160,7 +171,8 @@ mod tests {
     fn labels_acronyms_works_and_notations_are_offered_each_as_what_it_is() {
         let found = offered("w");
         let kinds: Vec<Offered> = found.iter().map(|(kind, ..)| *kind).collect();
-        assert_eq!(kinds, [Offered::Label, Offered::Acronym, Offered::Work, Offered::Notation]);
+        assert_eq!(kinds, [Offered::Label, Offered::Acronym, Offered::Work, Offered::LibraryWork, Offered::Notation]);
+        assert_eq!(found[3].1, "wake2001", "a work the document has is not offered again");
         assert_eq!(found[0].1, "sec:waves");
         assert_eq!(found[0].2, "Section: Waves in deep water");
         assert_eq!(found[2].2, "Waterhouse, 1900, On tanks");
@@ -173,8 +185,11 @@ mod tests {
     }
 
     #[test]
-    fn long_texts_are_cut_at_a_word() {
-        let cut = first_words("The quick brown fox jumps over the lazy dog and runs far away");
-        assert_eq!(cut, "The quick brown fox jumps over the lazy dog and…");
+    fn two_dollars_make_a_formula_but_not_two_prices() {
+        let closed = |typed: &str| formula_closed(&Text::plain(typed), typed.chars().count());
+        assert_eq!(closed("The energy $E = m c^2$"), Some((11, "E = m c^2".to_string())));
+        assert_eq!(closed("from $5 to $"), None);
+        assert_eq!(closed("$5$"), None);
+        assert_eq!(closed("one $"), None);
     }
 }

@@ -84,3 +84,12 @@ fn html_from_another_program_is_pasted_as_blocks_in_one_step() {
     call(&host, json!({"type": "Input", "value": {"session": session, "input": {"type": "Undo"}}}));
     assert_eq!(source(), "First.\n");
 }
+
+#[test]
+fn a_formula_of_latex_is_read_as_typst_math() {
+    let (host, _received) = host();
+    let latex = r"\begin{equation}\label{eq:power} P = \frac{\rho g}{2} \end{equation}";
+    let read = call(&host, json!({"type": "ReadLatexFormula", "value": {"latex": latex}}));
+    let formula = json!({"source": "P = (rho g)/2", "display": true, "numbered": true, "label": "eq:power"});
+    assert_eq!(read, json!({"type": "Formula", "value": formula}));
+}

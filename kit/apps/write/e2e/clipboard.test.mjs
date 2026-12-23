@@ -145,3 +145,44 @@ test("cells copied from a spreadsheet are written over the cells of a table, whi
   assert.match(await readFile(file, "utf8"), /\| a \| b \|\n\| --- \| --- \|\n\| c \| d \|\n/);
   await page.close();
 });
+
+test("BibTeX is cited, LaTeX is a formula and columns are a table when pasted in the text", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  await atEndOfSecondParagraph(page);
+  await put(page, { text: "@article{airy1841,\n  author = {Airy, G. B.},\n  title = {Tides and Waves},\n  year = {1841}\n}" });
+  await page.keyboard.press("Control+v");
+  await page.getByText("1 work added to the bibliography").waitFor();
+  await until(async () => (await readFile(join(folder, "references.bib"), "utf8").catch(() => "")).includes("airy1841"), "the work in the file");
+  await put(page, { text: "\\begin{equation} P = \\frac{\\rho g}{2} \\end{equation}" });
+  await page.keyboard.press("Control+v");
+  await until(async () => (await page.locator(".selected").count()) > 0, "the equation");
+  await put(page, { text: "Depth\tSpeed\n1\t2\n" });
+  await page.keyboard.press("Control+v");
+  await until(async () => (await status(page, "words")) !== "8 words", "the table");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /The second paragraph\. ?@airy1841|The second paragraph\.\[@airy1841\]/);
+  assert.match(text, /\$\$ P = \(rho g\)\/2 \$\$/);
+  assert.match(text, /\| *Depth *\| *Speed *\|/);
+  await page.close();
+});
+
+test("a bibliography and a picture dropped on a page go into the document", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  await atEndOfSecondParagraph(page);
+  await page.locator(".sheet").first().evaluate((sheet) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["@book{lamb1932,\n  title = {Hydrodynamics},\n  author = {Lamb, H.},\n  year = {1932}\n}\n"], "master.bib"));
+    transfer.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"/>'], "tank.svg", { type: "image/svg+xml" }));
+    const box = sheet.getBoundingClientRect();
+    const init = { dataTransfer: transfer, bubbles: true, cancelable: true, clientX: box.left + 200, clientY: box.top + 160 };
+    sheet.dispatchEvent(new DragEvent("drop", init));
+  });
+  await page.getByText("1 work added to the bibliography").waitFor();
+  await until(() => access(join(folder, "figures", "tank.svg")).then(() => true, () => false), "the picture to be stored");
+  await until(async () => (await page.locator(".selected, .caption-here").count()) > 0, "the figure");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\]\(figures\/tank\.svg\)/);
+  assert.match(await readFile(join(folder, "references.bib"), "utf8"), /lamb1932/);
+  await page.close();
+});

@@ -3,4 +3,4 @@
 /**
  * What an offer names.
  */
-export type Offered = "Label" | "Work" | "Acronym" | "Notation";
+export type Offered = "Label" | "Unlabelled" | "Work" | "Acronym" | "Notation" | "LibraryWork";

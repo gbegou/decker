@@ -21,7 +21,9 @@
     FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, TABLE, TEXT_BOX, TYPST, VIDEO,
   } from "../../slides/fields";
   import { say } from "../../words/words";
+  import type { Offer } from "../../wire/Offer";
   import Fields from "../inspect/Fields.svelte";
+  import Formula from "../inspect/Formula.svelte";
   import Builds from "./Builds.svelte";
   import CellPanel from "./CellPanel.svelte";
   import PictureCut from "./PictureCut.svelte";
@@ -36,8 +38,22 @@
     cell: CellPlace | null;
     /** Asks for the natural size of a picture. */
     measure: (source: string) => Promise<Size | null>;
+    /** What can complete a name in a formula. */
+    names?: (typed: string) => Promise<Offer[]>;
+    /** Reads a formula written in LaTeX (see `Formula`). */
+    latex?: (source: string) => Promise<string | null>;
+    /** Called when the person is done with a formula: the keyboard goes back to the canvas. */
+    onwent?: () => void;
   }
-  let { element, clicks, run, cell, measure }: Props = $props();
+  let { element, clicks, run, cell, measure, names, latex, onwent }: Props = $props();
+
+  let formula: Formula | undefined = $state();
+
+  /** Gives the keyboard to the field of the formula; says whether there is one. */
+  export function focusFormula(): boolean {
+    formula?.focus();
+    return formula !== undefined;
+  }
 
   /** The fields of each kind that has some. */
   const KINDS: Partial<Record<ElementKind["type"], Group[]>> = {
@@ -88,6 +104,17 @@
 <div class="panel" data-element-panel={element.id}>
   <Fields of={element.attrs} groups={PLACE} onchange={changeAttrs} />
   <label class="keep"><input type="checkbox" data-keep-ratio bind:checked={keepRatio} /> {say("inspect.keepRatio")}</label>
+  {#if element.kind.type === "Formula"}
+    {@const box = element.kind}
+    <Formula
+      bind:this={formula}
+      source={box.value.source}
+      onchange={(source) => changeKind({ ...box.value, source })}
+      ondone={() => onwent?.()}
+      {names}
+      {latex}
+    />
+  {/if}
   {#if kindFields.length > 0}
     <Fields of={element.kind.value} groups={kindFields} onchange={changeKind} />
   {/if}

@@ -9,12 +9,15 @@
 -->
 <script lang="ts">
   import { onMac } from "../../commands/shortcut";
+  import { Naming } from "../../document/naming.svelte";
+  import type { Line } from "../../document/place";
   import { centerOf, turned } from "../../slides/geometry";
   import type { SlideSource } from "../../slides/source";
   import { leavesText, typingInputOf } from "../../slides/typing";
   import type { ElementFrame } from "../../wire/ElementFrame";
   import type { ElementId } from "../../wire/ElementId";
   import { say } from "../../words/words";
+  import Offers from "../Offers.svelte";
 
   interface Props {
     source: SlideSource;
@@ -38,6 +41,28 @@
   /** Whether an input method is composing a character (an accent, Chinese…). */
   let composing = false;
 
+  /** What is being named after an `@`, as on the pages of a document. */
+  const naming = new Naming(
+    async (typed) => (await source.complete?.(typed)) ?? [],
+    (back, offer) => source.input({ type: "Complete", value: { back, offer } }),
+  );
+  /** The line of the caret in the window, for the list of offers. */
+  let line: Line | null = $state(null);
+
+  /** Starts naming something, as if `@` had been typed: what the Insert menu does. */
+  export function name(): void {
+    if (editing === null) return;
+    focus();
+    source.input({ type: "Type", value: "@" });
+    naming.typed("@");
+  }
+
+  /** Does what a key asks, after the commands asked before it (see `document/order.ts`). */
+  function inOrder(go: () => void, letters = ""): void {
+    if (source.order) source.order.send(go, letters);
+    else go();
+  }
+
   /** Gives the keyboard to the field. */
   export function focus(): void {
     field?.focus({ preventScroll: true });
@@ -55,11 +80,23 @@
     const at = turned({ x: caret.x, y: caret.top }, centerOf(frame.rect), frame.rotation);
     field.style.left = `${at.x * scale}px`;
     field.style.top = `${at.y * scale}px`;
+    const box = field.getBoundingClientRect();
+    line = { left: box.left, top: box.top, bottom: box.top + (caret.bottom - caret.top) * scale };
+  });
+
+  // The caret went somewhere else (a click in the text): what was being named is let go.
+  $effect(() => {
+    if (editing === null) naming.close();
   });
 
   /** A key in the text being typed: sent to the session, or Escape, which leaves. */
   function keyInText(event: KeyboardEvent): void {
     if (composing) return;
+    if (naming.key(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       event.preventDefault();
       event.stopPropagation();
@@ -78,14 +115,21 @@
       onleave();
     } else if (input) {
       event.preventDefault();
-      source.input(input);
+      inOrder(() => {
+        naming.pressed(event.key);
+        source.input(input);
+      });
     }
   }
 
   /** Sends what was typed into the field, and empties it. */
   function typed(): void {
     if (composing || !field || field.value === "") return;
-    source.input({ type: "Type", value: field.value });
+    const letters = field.value;
+    inOrder(() => {
+      naming.typed(letters);
+      source.input({ type: "Type", value: letters });
+    }, letters);
     field.value = "";
   }
 </script>
@@ -109,6 +153,9 @@
   onfocus={() => (focused = true)}
   onblur={() => (focused = false)}
 ></textarea>
+{#if line && focused && naming.pending}
+  <Offers {naming} {line} />
+{/if}
 
 <style>
   /* The field is there for the keyboard, not to be seen. */

@@ -30,6 +30,7 @@
   import type { Words } from "../../wire/Words";
   import { say } from "../../words/words";
   import ManagerFrame from "../library/ManagerFrame.svelte";
+  import UnsavedForm from "../library/UnsavedForm.svelte";
   import SourceTabs from "../library/SourceTabs.svelte";
   import EntryForm from "./EntryForm.svelte";
   import ImportPreamble from "./ImportPreamble.svelte";
@@ -56,6 +57,10 @@
   let query = $state("");
   /** The entry in the form, and the name it has in the file (`null` for a new one). */
   let editing: { entry: EntryEdit; old: string | null } | null = $state(null);
+  /** The form, asked whether it holds something not saved before it goes away. */
+  let form: EntryForm | undefined = $state();
+  /** What to do once the person agreed to drop what the form holds; `null`: nothing waits. */
+  let leaving: (() => void) | null = $state.raw(null);
   let importing = $state(false);
   /** The entry being renamed, and the name being typed. */
   let renaming: { old: string; name: string } | null = $state(null);
@@ -111,10 +116,23 @@
     return now === null ? null : nameProblem(now.name, names.filter((one) => one !== now.old));
   });
 
+  /** Does `next`, which takes the place of the form: asks first when the form holds something typed. */
+  function leaveForm(next: () => void): void {
+    if (editing !== null && form?.changed()) leaving = next;
+    else next();
+  }
+
+  /** Opens the form on an entry, or on an empty one (`old` is `null`). */
+  function openForm(entry: EntryEdit, old: string | null): void {
+    leaveForm(() => {
+      importing = false;
+      renaming = null;
+      editing = { entry, old };
+    });
+  }
+
   function newEntry(): void {
-    importing = false;
-    renaming = null;
-    editing = { entry: emptyEntry("Notation", languages[0]), old: null };
+    openForm(emptyEntry("Notation", languages[0]), null);
   }
 
   /** Runs a change; says what it did (the sentence it gives back), or why it could not be done. */
@@ -133,7 +151,10 @@
 
   async function save(entry: EntryEdit): Promise<void> {
     const old = editing?.old ?? null;
-    if (await change(() => document.changeNotations({ type: "Put", value: { old, entry } }))) editing = null;
+    if (await change(() => document.changeNotations({ type: "Put", value: { old, entry } }))) {
+      leaving = null;
+      editing = null;
+    }
   }
 
   async function rename(): Promise<void> {
@@ -257,9 +278,20 @@
     <p class="said">{say("notations.renameNote")}</p>
   {/if}
   {#if editing}
+    {#if leaving}
+      <UnsavedForm name={editing.old ?? ""} onstay={() => (leaving = null)} ondrop={() => {
+        const next = leaving;
+        leaving = null;
+        next?.();
+      }} />
+    {/if}
+    <!-- A form is made for one entry: another entry is another form, never the same one refilled. -->
+    {#key editing}
     <EntryForm
+      bind:this={form}
       entry={editing.entry}
       old={editing.old}
+      draw={(symbols) => document.drawSymbols(symbols)}
       taken={names.filter((one) => one !== editing?.old)}
       groups={found?.groups ?? []}
       libraryGroups={found?.library_groups ?? []}
@@ -267,14 +299,15 @@
       {languages}
       styles={found?.styles ?? []}
       onsave={(entry) => void save(entry)}
-      oncancel={() => (editing = null)}
+      oncancel={() => ((leaving = null), (editing = null))}
     />
+    {/key}
   {/if}
   {/snippet}
   {#snippet list()}
   <div class="tools">
     <button type="button" class="main" onclick={newEntry}>{say("notations.new")}</button>
-    <button type="button" onclick={() => ((importing = !importing), (editing = null))}>{say("notations.import")}</button>
+    <button type="button" onclick={() => leaveForm(() => ((importing = !importing), (editing = null)))}>{say("notations.import")}</button>
     <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
     <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
   </div>
@@ -309,9 +342,10 @@
       {#each section.rows as row (row.entry.name)}
         <NotationItem
           {row}
+          draw={(symbols) => document.drawSymbols(symbols)}
           oninsert={() => insert(row)}
-          onedit={() => ((importing = false), (editing = { entry: row.entry, old: row.entry.name }))}
-          onrename={() => (renaming = { old: row.entry.name, name: row.entry.name })}
+          onedit={() => openForm(row.entry, row.entry.name)}
+          onrename={() => leaveForm(() => ((editing = null), (renaming = { old: row.entry.name, name: row.entry.name })))}
           onduplicate={() => void change(() => document.changeNotations({ type: "Duplicate", value: { name: row.entry.name } }))}
           ondelete={() => void change(() => document.changeNotations({ type: "Remove", value: { name: row.entry.name } }))}
           onmove={(direction) => move(row, direction)}

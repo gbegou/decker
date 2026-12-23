@@ -1,8 +1,7 @@
 # References in the text
 
 Type **@** where you want to refer to something. A list opens with everything you can name: the
-equations, figures, tables and sections that have a label, your acronyms, and the works of your
-bibliography.
+equations, figures, tables and sections, your acronyms, and the works of your bibliography.
 
 ![The list that opens after @](../images/write-complete.png)
 
@@ -11,9 +10,12 @@ Type a few letters to shorten the list, choose with **↑** and **↓**, and pre
 
 ## Labels
 
-A thing can be referred to when it has a label. Click it (or put the caret in the heading) and write a
-label in the panel. It is a name only you see. A habit from LaTeX helps to find them: `eq:energy`,
-`fig:setup`, `tab:results`, `sec:method`.
+decker refers to a thing by its label, a name only you see. What has none yet is offered with one made from
+its words, such as `fig:the-wave-tank` or `sec:method`, and gets it when you choose it: you never have to
+write a label first.
+
+To choose the name yourself, click the thing (or put the caret in the heading) and write its **label** in the
+panel. The habit of LaTeX helps to find them: `eq:energy`, `fig:setup`, `tab:results`.
 
 ## Changing one
 
@@ -23,6 +25,10 @@ Double-click a reference or a citation to select it. The panel then offers:
 - for a **reference**: its form, for example the number alone.
 
 ## When it leads nowhere
+
+When nothing has the name you type after **@**, the list says so: a work must be in the
+[bibliography](bibliography.md) before it can be cited. Type a space to keep the text as it is, for example a
+user name.
 
 A reference to a label that does not exist, or a citation of an unknown work, is marked in the text
 and listed in **View, Remarks**. `decker check` lists them too, on

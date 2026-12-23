@@ -89,10 +89,10 @@
 </label>
 <div class="buttons" role="group" aria-label={say("table.cells")}>
   <button type="button" disabled={!widerMerge(table, cell, "right")} onclick={() => merge("right")}>
-    {say("table.mergeRight")}
+    {say("mergeRight")}
   </button>
   <button type="button" disabled={!widerMerge(table, cell, "down")} onclick={() => merge("down")}>
-    {say("table.mergeDown")}
+    {say("mergeDown")}
   </button>
   <button
     type="button"
@@ -102,7 +102,7 @@
       onwent?.();
     }}
   >
-    {say("table.unmerge")}
+    {say("splitCell")}
   </button>
 </div>
 <Placement attrs={block.attrs} hint="table.labelHint" onchange={(change) => onchange((copy) => change(copy.attrs))} />

@@ -231,6 +231,7 @@ impl Worker {
     fn handle(&mut self, request: SlideRequest) {
         match request {
             SlideRequest::Run(command) => {
+                let command = self.open.measured(&self.engine, command);
                 let done = self.open.run(command).map(|()| true).map_err(|error| error.to_string());
                 self.did(done);
             }
@@ -314,7 +315,7 @@ impl Worker {
             page_count: delta.slides.len(),
             diagnostics: delta.diagnostics.clone(),
         };
-        self.emit(Event::SlideDelta(delta));
+        self.emit(Event::SlideDelta(Box::new(delta)));
     }
 
     /// Asks whether the dictionaries being read have come. When one has, the pages are sent

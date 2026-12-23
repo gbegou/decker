@@ -137,10 +137,10 @@ test("spelling off hides every line, and the choice is kept", async () => {
   await page.close();
 });
 
-test("the language of the selected words is chosen from the Format menu", async () => {
+test("the language of the selected words is chosen from the Review menu", async () => {
   const { page, file } = await rig.open(TEXT);
   await selectLastWord(page);
-  await menu(page, "Format", "languageSelection");
+  await menu(page, "Review", "languageSelection");
   await page.locator("[data-line=fr]").click();
   await savedMatching(page, file, /\[paragraph\]\{lang="fr"\}/);
   // The status bar names the language at the caret.
@@ -152,10 +152,10 @@ test("the language of a paragraph is set and cleared", async () => {
   const { page, file } = await rig.open(TEXT);
   await page.getByRole("button", { name: "Method", exact: true }).click();
   await page.keyboard.press("ArrowDown");
-  await menu(page, "Format", "languageParagraph");
+  await menu(page, "Review", "languageParagraph");
   await page.locator("[data-line=zxx]").click();
   await savedMatching(page, file, /lang="zxx"/);
-  await menu(page, "Format", "languageParagraph");
+  await menu(page, "Review", "languageParagraph");
   await page.locator("[data-line=same]").click();
   const text = await savedMatching(page, file, /The second paragraph\./);
   assert.doesNotMatch(text, /zxx/);

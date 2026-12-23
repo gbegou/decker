@@ -334,9 +334,16 @@ A command is something the person asks for by a button or a shortcut: "Bold", "S
 3. Its place in a menu: its id in `menus`, in `kit/apps/write/src/Editor.svelte`. If it
    also has a button, its id in the `items` of a `Toolbar` there.
 4. A step in `kit/apps/write/e2e/write.test.mjs` that uses it.
-5. `npm run manual:keys` in `kit/apps`: the manual's page of keys is written from the commands.
+5. `npm run manual:keys` in `kit/apps`: the manual's page of keys is written from the commands. It
+   fails when two commands of an app have the same keys.
 
-Write's commands are in several files by subject (`insertCommands.ts`, `formatCommands.ts`…); put yours with its like.
+Write's commands are in several files by subject (`insertCommands.ts`, `languageCommands.ts`…); put yours with its
+like. The character formats are the same in Write and Stage: `kit/apps/ui/src/commands/format.ts`.
+
+A new **panel** goes in an element with `data-pane="its name"`: F6 then reaches it, and Escape in it gives the
+keyboard back to the text (`commands/panes.ts`). If it is opened to work in it, its command calls
+`window.entered("its name")`. A new **box** over the window takes `use:dialog={close}` (`parts/dialog.ts`), which
+does the same for its keys.
 
 The compiler refuses an id that has no words. What `run` does is usually one line:
 `document.input(…)` for what acts on the selection, `document.run(…)` for an editing

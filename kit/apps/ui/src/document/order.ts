@@ -1,0 +1,90 @@
+// Doing things in the order they were asked, though the session answers a moment later.
+//
+// A window does not know what a key did until the session says so. A command that looks at
+// the selection right after a key (Shift+End, then the shortcut of a comment) would see the
+// selection from before the key; Ctrl+Z right after a letter would find nothing to undo.
+// So, when something was sent since the window last knew where things stand, a command asks
+// first (`Call::Now`), and what is typed meanwhile waits behind it.
+
+import { tick } from "svelte";
+
+/** Something typed or pressed that waits for a command to be done. */
+interface Held {
+  /** Does it as it would have been done. */
+  go: () => void;
+  /** The letters it types, if it types some. */
+  letters: string;
+}
+
+export class InOrder {
+  /** Whether something was sent since the window last knew where things stand. */
+  private behind = false;
+  /** What waits for the command to be done; `null` when none is waited for. */
+  private held: Held[] | null = null;
+  /** Whether the command is being done: what it sends goes at once. */
+  private running = false;
+
+  constructor(
+    /** Asks the session where things stand and takes the answer in. */
+    private catchUp: () => Promise<void>,
+    /** Which field has the keyboard. */
+    private keyboard: () => unknown = () => (typeof document === "undefined" ? null : document.activeElement),
+    /** Types letters in the field that has the keyboard. */
+    private typeHere: (letters: string) => void = (letters) => void document.execCommand("insertText", false, letters),
+  ) {}
+
+  /** Sends something that may change the selection or the content; `letters`: what it types. */
+  send(go: () => void, letters = ""): void {
+    if (this.held && !this.running) {
+      this.held.push({ go: () => this.send(go, letters), letters });
+      return;
+    }
+    this.behind = true;
+    go();
+  }
+
+  /** Runs a command once the window knows what was done before it: now, when it does. */
+  run(command: () => void): void {
+    if (this.held && !this.running) {
+      this.held.push({ go: () => this.run(command), letters: "" });
+      return;
+    }
+    if (!this.behind || this.running) {
+      command();
+      return;
+    }
+    this.held = [];
+    // An answer that does not come must not leave the keyboard dead: `finally` runs anyway.
+    void this.catchUp()
+      .catch(() => {})
+      .finally(() => {
+        const before = this.keyboard();
+        this.behind = false;
+        this.running = true;
+        try {
+          command();
+        } finally {
+          this.running = false;
+          // A field the command opened has the keyboard once the window is drawn again. What
+          // waited goes there at once: a timer would let the next key in before it.
+          void tick().then(() => this.release(before));
+        }
+      });
+  }
+
+  /**
+   * Lets go what waited. When the command took the keyboard elsewhere (it opened the field
+   * of a comment), the letters typed meanwhile were meant for there: in the text, they
+   * would replace what is selected.
+   */
+  private release(before: unknown): void {
+    const waiting = this.held ?? [];
+    this.held = null;
+    if (this.keyboard() === before) {
+      waiting.forEach((one) => one.go());
+      return;
+    }
+    const letters = waiting.map((one) => one.letters).join("");
+    if (letters !== "") this.typeHere(letters);
+  }
+}

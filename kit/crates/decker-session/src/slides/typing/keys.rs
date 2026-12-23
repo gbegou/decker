@@ -8,6 +8,10 @@ use decker_text::Text;
 use crate::open::Key;
 use crate::slides::OpenPresentation;
 
+/// What Tab types in a paragraph without a bullet: an em space, as wide as the letters are
+/// high. (Typst makes one ordinary space of a tab character.)
+const WIDE_SPACE: &str = "\u{2003}";
+
 impl OpenPresentation {
     /// Does what a key asks. Gives whether the presentation changed.
     pub(super) fn key(&mut self, key: Key, extend: bool, word: bool) -> Result<bool, EditError> {
@@ -22,6 +26,8 @@ impl OpenPresentation {
             Key::Delete => return self.erase(&focus, true, word),
             Key::Enter => return self.quietly(Command::Split),
             Key::Tab => return self.tab(&focus, !extend),
+            // The window leaves the text on Escape, and selects its box.
+            Key::Escape => None,
         };
         if let Some(at) = target {
             self.selection = self.moved_to(at, extend);
@@ -147,8 +153,28 @@ impl OpenPresentation {
         }
     }
 
+    /// Goes from the title of a slide to its next place (its subtitle, its text) or back: the
+    /// whole of the text there is selected, ready to be typed over. Gives whether there was a
+    /// place to go to.
+    fn next_place(&mut self, from: ElementId, forward: bool) -> bool {
+        let slides = self.presentation.slides().iter();
+        let Some(slide) = slides.into_iter().find(|slide| slide.elements.iter().any(|one| one.id == from)) else {
+            return false;
+        };
+        let in_place =
+            |one: &&decker_slides::Element| matches!(&one.kind, ElementKind::Text(text) if text.placeholder.is_some());
+        let places: Vec<ElementId> = slide.elements.iter().filter(in_place).map(|one| one.id).collect();
+        let Some(rank) = places.iter().position(|place| *place == from) else { return false };
+        let next = if forward { places.get(rank + 1) } else { rank.checked_sub(1).and_then(|at| places.get(at)) };
+        let Some(next) = next.copied() else { return false };
+        let (Some(from), Some(to)) = (self.edge(next, true), self.edge(next, false)) else { return false };
+        self.selection = Selection::Text { from, to };
+        true
+    }
+
     /// Tab: the next cell of a table (`forward`) or the one before, its text selected;
-    /// a level deeper (or back) in a bulleted paragraph.
+    /// a level deeper (or back) in a bulleted paragraph; from a place of the slide without
+    /// bullets, such as its title, the next place; elsewhere a wide space.
     fn tab(&mut self, focus: &Position, forward: bool) -> Result<bool, EditError> {
         match &focus.part {
             Part::Cell { .. } => {
@@ -172,8 +198,14 @@ impl OpenPresentation {
                     _ => None,
                 };
                 let bullet = body.and_then(|body| body.paragraphs.get(*index)).and_then(|paragraph| paragraph.bullet);
-                if bullet.is_none() {
+                if bullet.is_none() && self.next_place(focus.element, forward) {
                     return Ok(false);
+                }
+                if bullet.is_none() {
+                    // Without a bullet there is no level to go to: a wide space is typed,
+                    // over nothing (selected words are not lost to a Tab).
+                    let bare = matches!(&self.selection, Selection::Text { from, to } if from == to);
+                    return if forward && bare { self.type_text(WIDE_SPACE) } else { Ok(false) };
                 }
                 let selection = self.selection.clone();
                 self.run(Command::Indent { deeper: forward })?;

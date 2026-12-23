@@ -14,6 +14,7 @@ Text.\end{document}
 === document
 +++
 title = "T"
+keywords = ["waves", "mixing"]
 affiliations = ["Analytical Society, London, UK", "Cambridge, UK"]
 abstract = "A."
 
@@ -34,7 +35,5 @@ affiliations = [1, 2]
 base = "JFM"
 base_version = 1
 +++
-
-**Keywords:** waves, mixing.
 
 Text.

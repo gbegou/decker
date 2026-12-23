@@ -24,6 +24,7 @@ impl OpenDocument {
             Key::Delete => return self.erase(true, word),
             Key::Enter => return self.enter(),
             Key::Tab => return self.tab(!extend),
+            Key::Escape => self.step_out(),
         }
         // The arrows move the selection and leave the document as it is.
         Ok(false)
@@ -44,6 +45,24 @@ impl OpenDocument {
         }
     }
 
+    /// Where an arrow up or down goes for a caption with nothing in it, which has no line on
+    /// the pages: into it, down from the last row of its table; out of it, to the text before
+    /// or after. `found` is where the lines of the pages lead.
+    fn by_empty_caption(&self, from: &Position, down: bool, found: Option<&Position>) -> Option<Stop> {
+        if !self.document.text(from.block, &Part::Caption).is_some_and(|caption| caption.is_empty()) {
+            return None;
+        }
+        if from.part == Part::Caption {
+            return self.document.step(&Stop::At(from.clone()), down);
+        }
+        let Some(BlockKind::Table(table)) = self.document.block(from.block).map(|block| &block.kind) else {
+            return None;
+        };
+        let last = matches!(from.part, Part::Cell { row, .. } if row + 1 == table.rows.len());
+        let leaves = found.is_none_or(|to| to.block != from.block);
+        (down && last && leaves).then_some(Stop::At(Position { block: from.block, part: Part::Caption, offset: 0 }))
+    }
+
     /// The up and down arrows: one line on the pages.
     fn vertical(&mut self, down: bool, extend: bool) {
         let Some(geometry) = self.view.geometry() else { return };
@@ -57,8 +76,9 @@ impl OpenDocument {
                 let column = self.column.or_else(|| geometry.caret(focus).map(|caret| caret.x));
                 self.column = column;
                 let found = column.and_then(|x| geometry.vertical(focus, down, x));
+                let caption = if extend { None } else { self.by_empty_caption(focus, down, found.as_ref()) };
                 // Past the first or the last line: the start or the end of the text.
-                Some(Stop::At(found.unwrap_or_else(|| self.document.text_edge(focus, !down))))
+                caption.or_else(|| Some(Stop::At(found.unwrap_or_else(|| self.document.text_edge(focus, !down)))))
             }
         };
         if let Some(stop) = target {
@@ -141,14 +161,48 @@ impl OpenDocument {
         match self.selection.clone() {
             Selection::Nothing => Ok(false),
             Selection::Block(block) => self.command(paragraph_after(block)),
-            // In a cell or a caption, Enter does nothing: they hold one paragraph.
-            Selection::Text { focus, .. } if focus.part != Part::Body => Ok(false),
+            Selection::Text { focus, .. } if focus.part != Part::Body => self.leave(&focus),
             Selection::Text { focus, .. } => self.command(Command::Split { at: focus }),
         }
     }
 
+    /// Enter in a text that holds one paragraph: it is finished, and the caret goes where
+    /// one writes next. From a cell, the cell below; from the last row or a caption, a new
+    /// paragraph after the block; from a note, the text after its mark.
+    fn leave(&mut self, from: &Position) -> Result<bool, EditError> {
+        let block = from.block;
+        match &from.part {
+            Part::Note { of, at } => {
+                self.selection = Selection::caret(Position { block, part: (**of).clone(), offset: at + 1 });
+                Ok(false)
+            }
+            Part::Cell { row, column } => {
+                let below = Part::Cell { row: row + 1, column: *column };
+                let Some(text) = self.document.text(block, &below) else {
+                    return self.command(paragraph_after(block));
+                };
+                let end = Position { block, part: below, offset: text.len() };
+                self.selection = Selection::Text { anchor: self.document.text_edge(&end, true), focus: end };
+                Ok(false)
+            }
+            _ => self.command(paragraph_after(block)),
+        }
+    }
+
+    /// Escape: out of the text inside a block. From a note, to the text after its mark; from a
+    /// caption or a cell, to the block as a whole, which can then be deleted or written after.
+    fn step_out(&mut self) {
+        let Some(from) = self.selection.focus().cloned() else { return };
+        self.selection = match from.part {
+            Part::Body => return,
+            Part::Note { of, at } => Selection::caret(Position { block: from.block, part: *of, offset: at + 1 }),
+            _ => Selection::Block(from.block),
+        };
+    }
+
     /// Tab: deeper in a list (`forward`) or back; the next or the previous cell in a
-    /// table.
+    /// table, whose last cell is followed by a new row. From the caption of a table, back to
+    /// its cells.
     fn tab(&mut self, forward: bool) -> Result<bool, EditError> {
         let Some(focus) = self.selection.focus().cloned() else { return Ok(false) };
         let kind = self.document.block(focus.block).map(|block| &block.kind);
@@ -159,7 +213,16 @@ impl OpenDocument {
                 self.selection = selection;
                 Ok(true)
             }
-            (Some(BlockKind::Table(_)), Part::Cell { .. }) => {
+            (Some(BlockKind::Table(table)), Part::Cell { row, column })
+                if forward && row + 1 == table.rows.len() && column + 1 == table.columns.len() =>
+            {
+                let at = row + 1;
+                self.command(Command::InsertRow { block: focus.block, at })?;
+                let first = Part::Cell { row: at, column: 0 };
+                self.selection = Selection::caret(Position { block: focus.block, part: first, offset: 0 });
+                Ok(true)
+            }
+            (Some(BlockKind::Table(_)), part) if matches!(part, Part::Cell { .. }) || !forward => {
                 // From the end of this cell forwards, from its start backwards: the
                 // step lands in the neighbouring text.
                 let edge = Stop::At(self.document.text_edge(&focus, !forward));

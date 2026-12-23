@@ -25,9 +25,7 @@ Decided or accepted, so that nobody hunts them as bugs. The bugs found by the au
 **Write**
 
 - A formula or a piece of Typst that fails sets its whole block aside, in red, until it is corrected.
-- A picture that is damaged (not missing) stops the whole document from being typeset: Typst gives no place for that
-  error.
-- Institutions of the authors and the LaTeX class are edited in the source; there is no field for them.
+- The LaTeX class is edited in the source; there is no field for it.
 - `definitions.typ` is edited in another program. The export as a Typst project leaves out `fonts/` and the
   template of the layout.
 - From a web page, pictures are dropped. Word's equations on the clipboard are not read (in a file they are).
@@ -35,7 +33,7 @@ Decided or accepted, so that nobody hunts them as bugs. The bugs found by the au
 
 **Stage and Talk**
 
-- A formula or a citation inside a text is written in the source, not on the slide.
+- Slides have no labels and nothing numbered, so nothing on a slide can be referred to by `@`.
 - Stage has no manager of works or notations: they come from the files of the presentation.
 - A video in a PDF is not played.
 - A build cannot be dragged in its timeline.

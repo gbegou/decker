@@ -1,13 +1,11 @@
-// The commands of the Format menu beyond bold and italic: raised and lowered text,
-// small capitals, highlight, colour, links, character styles of one's own.
-//
-// Kept apart from commands.ts so that each file stays short; `commandsOf` adds these
-// to the registry with the others.
+// The commands of the Format menu beyond bold and italic: raised and lowered text, small
+// capitals, highlight, colour, links, character styles of one's own. The same in decker Write
+// and decker Stage, with the same keys: each app says what its text is (`StyledText`).
 
-import type { Command } from "$ui/commands/registry";
-import { highlightChange, openable, scriptChange, type FormatMode } from "$ui/document/format";
-import type { OpenDocument } from "$ui/document/open.svelte";
-import type { CharStyle } from "$ui/wire/CharStyle";
+import { highlightChange, openable, scriptChange, type FormatMode } from "../document/format";
+import type { CharStyle } from "../wire/CharStyle";
+import type { StyleChange } from "../wire/StyleChange";
+import type { Command } from "./registry";
 
 /** What these commands need from the window. */
 export interface FormatWindow {
@@ -17,38 +15,48 @@ export interface FormatWindow {
   openAddress: (address: string) => void;
 }
 
-export function formatCommands(document: OpenDocument, window: FormatWindow): Command[] {
-  const style = (): CharStyle | undefined => document.shown?.style;
-  /** Whether text is selected, not a bare caret. */
-  const selected = (): boolean => {
-    const selection = document.shown?.selection;
-    if (selection?.type !== "Text") return false;
-    return JSON.stringify(selection.value.anchor) !== JSON.stringify(selection.value.focus);
-  };
+/** The text these commands act on. */
+export interface StyledText {
+  /** The style at the selection, as the session last told. */
+  style: () => CharStyle | undefined;
+  /** Whether there is a text to style now, a bare caret in one included. */
+  enabled: () => boolean;
+  /** Whether characters are selected, not a bare caret. */
+  selected: () => boolean;
+  /** Changes the style of what is selected, or of what is typed next. */
+  change: (change: StyleChange) => void;
+}
+
+export function formatCommands(text: StyledText, window: FormatWindow): Command[] {
+  const { style, enabled, selected, change } = text;
   return [
     {
       id: "superscript",
+      enabled,
       shortcut: "Mod+Shift++",
       active: () => style()?.script === "Superscript",
-      run: () => document.input({ type: "Style", value: scriptChange(style(), "Superscript") }),
+      run: () => change(scriptChange(style(), "Superscript")),
     },
     {
       id: "subscript",
+      enabled,
       shortcut: "Mod+=",
       active: () => style()?.script === "Subscript",
-      run: () => document.input({ type: "Style", value: scriptChange(style(), "Subscript") }),
+      run: () => change(scriptChange(style(), "Subscript")),
     },
     {
       id: "smallCaps",
+      enabled,
       shortcut: "Mod+Shift+K",
       active: () => style()?.small_caps ?? false,
-      run: () => document.input({ type: "Style", value: { type: "SmallCaps", value: !(style()?.small_caps ?? false) } }),
+      run: () => change({ type: "SmallCaps", value: !(style()?.small_caps ?? false) }),
     },
     {
       id: "highlight",
+      enabled,
       shortcut: "Mod+Shift+H",
       active: () => (style()?.highlight ?? null) !== null,
-      run: () => document.input({ type: "Style", value: highlightChange(style()) }),
+      run: () => change(highlightChange(style())),
     },
     { id: "textColor", enabled: selected, run: () => (window.format = "color") },
     {
@@ -70,13 +78,13 @@ export function formatCommands(document: OpenDocument, window: FormatWindow): Co
     {
       id: "removeLink",
       enabled: () => (style()?.link ?? null) !== null,
-      run: () => document.input({ type: "Style", value: { type: "Link", value: null } }),
+      run: () => change({ type: "Link", value: null }),
     },
     { id: "charStyle", enabled: selected, run: () => (window.format = "named") },
     {
       id: "clearCharStyle",
       enabled: () => (style()?.named ?? null) !== null,
-      run: () => document.input({ type: "Style", value: { type: "Named", value: null } }),
+      run: () => change({ type: "Named", value: null }),
     },
   ];
 }

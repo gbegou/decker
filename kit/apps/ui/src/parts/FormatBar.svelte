@@ -9,22 +9,24 @@
 <script lang="ts">
   import { addressOf, type FormatMode, openable, RED } from "../document/format";
   import { colorOf, hexOf } from "../document/fields";
-  import type { OpenDocument } from "../document/open.svelte";
+  import type { CharStyle } from "../wire/CharStyle";
   import type { StyleChange } from "../wire/StyleChange";
   import { say } from "../words/words";
   import Icon from "../icons/Icon.svelte";
 
   interface Props {
-    document: OpenDocument;
+    /** The style at the selection, as the session last told. */
+    style: CharStyle | undefined;
+    /** Gives the selected text a style. */
+    onchange: (change: StyleChange) => void;
     mode: FormatMode;
     /** Called when the bar is closed: the keyboard goes back to the pages. */
     onclose: () => void;
     /** Opens an address in the browser; without it, links have no Open button. */
     onopen?: (address: string) => void;
   }
-  let { document, mode, onclose, onopen }: Props = $props();
+  let { style, onchange, mode, onclose, onopen }: Props = $props();
 
-  const style = $derived(document.shown?.style);
   /** What the field starts with: the value at the selection when the bar opens. */
   function startValue(): string {
     if (mode === "link") return style?.link ?? "";
@@ -51,7 +53,7 @@
 
   function apply(): void {
     const asked = change();
-    if (asked) document.input({ type: "Style", value: asked });
+    if (asked) onchange(asked);
     onclose();
   }
 
@@ -59,7 +61,7 @@
   function remove(): void {
     const removed: StyleChange =
       mode === "link" ? { type: "Link", value: null } : mode === "color" ? { type: "Color", value: null } : { type: "Named", value: null };
-    document.input({ type: "Style", value: removed });
+    onchange(removed);
     onclose();
   }
 

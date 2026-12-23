@@ -8,8 +8,7 @@ done. A double click on a formula in a line, or a click on an equation, opens it
 
 ![An equation and its panel](../images/write-formula.png)
 
-After you press Enter the formula stays selected. Press **→** before you type on, or your words take
-its place. If that happens, **Ctrl+Z** brings the formula back.
+**Enter** ends the formula and takes you back to the text, just after it.
 
 ## How to write one
 
@@ -32,6 +31,12 @@ Two letters together are a name: write `a b` for a product, not `ab`. The
 
 When decker cannot read a formula, a red message takes the place of the whole paragraph until you correct it.
 This also happens for a moment while you type a long name. The rest of the document is still typeset. **View, Remarks** lists these places; a click goes there.
+
+## From LaTeX
+
+You can type or paste LaTeX in the field: `\frac{a}{b}` becomes `a/b` when you press Enter. A formula copied
+from a LaTeX file (`$…$`, `\[…\]`, `\begin{equation}…`) and pasted in the text becomes a formula of decker, on a
+line of its own when it was so in LaTeX.
 
 ## Numbers and labels
 

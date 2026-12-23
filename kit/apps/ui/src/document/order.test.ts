@@ -1,0 +1,51 @@
+import { expect, it } from "vitest";
+import { InOrder } from "./order";
+
+/** Waits until everything already due is done. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+it("a command waits for what was sent before it, and what is typed after waits for the command", async () => {
+  const did: string[] = [];
+  let answer = () => {};
+  const order = new InOrder(
+    () => new Promise((resolve) => (answer = () => (did.push("answer"), resolve()))),
+    () => "page",
+  );
+  order.run(() => did.push("copy"));
+  order.send(() => did.push("shift+end"));
+  // What the command itself sends goes with it, before what was typed after it.
+  order.run(() => order.send(() => did.push("comment")));
+  order.send(() => did.push("a"));
+  expect(did).toEqual(["copy", "shift+end"]);
+  answer();
+  await settled();
+  expect(did).toEqual(["copy", "shift+end", "answer", "comment", "a"]);
+});
+
+it("letters typed after a command that opens a field go in that field", async () => {
+  const did: string[] = [];
+  let keyboard = "page";
+  const order = new InOrder(
+    () => Promise.resolve(),
+    () => keyboard,
+    (letters) => did.push(`field: ${letters}`),
+  );
+  order.send(() => did.push("shift+home"));
+  order.run(() => (keyboard = "comment"));
+  order.send(() => did.push("W"), "W");
+  order.send(() => did.push("h"), "h");
+  await settled();
+  expect(did).toEqual(["shift+home", "field: Wh"]);
+});
+
+it("goes on when the answer fails", async () => {
+  const did: string[] = [];
+  const order = new InOrder(
+    () => Promise.reject(new Error("closed")),
+    () => "page",
+  );
+  order.send(() => did.push("a"));
+  order.run(() => did.push("save"));
+  await settled();
+  expect(did).toEqual(["a", "save"]);
+});

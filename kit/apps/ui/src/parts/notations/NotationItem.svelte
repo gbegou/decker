@@ -5,12 +5,16 @@
 <script lang="ts">
   import type { NotationRow } from "../../wire/NotationRow";
   import type { NotationUse } from "../../wire/NotationUse";
+  import type { Spelled } from "../../wire/Spelled";
   import { say } from "../../words/words";
   import { firstText, isUnused, symbolLine } from "./notations";
+  import Symbol from "./Symbol.svelte";
   import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     row: NotationRow;
+    /** Draws symbols as they print. */
+    draw: (symbols: Spelled[]) => Promise<(string | null)[]>;
     oninsert: () => void;
     onedit: () => void;
     onrename: () => void;
@@ -24,7 +28,7 @@
     /** Writes this entry into the master file. Offered when a master file is set. */
     onsend?: () => void;
   }
-  let { row, oninsert, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();
+  let { row, draw, oninsert, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();
 
   let showing = $state(false);
 </script>
@@ -37,7 +41,9 @@
     {#if row.differs}<span class="badge" title={say("library.differsFromLibrary")}>{say("library.differsFromLibrary")}</span>{/if}
     {#if row.in_library === false}<span class="note">{say("library.notInLibrary")}</span>{/if}
   </div>
-  <p class="symbol">{symbolLine(row.entry)}</p>
+  <p class="symbol">
+    {#if row.entry.kind === "Notation"}<Symbol entry={row.entry} {draw} />{:else}{symbolLine(row.entry)}{/if}
+  </p>
   {#if firstText(row.entry.description)}<p class="line">{firstText(row.entry.description)}</p>{/if}
   <div class="row">
     <button type="button" onclick={oninsert}>{say("notations.insert")}</button>

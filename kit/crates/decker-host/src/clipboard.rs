@@ -6,6 +6,7 @@
 //! strings: what to put on the clipboard, and the HTML it found there.
 
 use decker_convert::html;
+use decker_convert::math::from_latex::to_typst;
 use decker_session::{Copied, Input, Request};
 use serde::Serialize;
 use ts_rs::TS;
@@ -21,6 +22,30 @@ pub struct RichCopy {
     pub source: String,
     /// The selection as an HTML fragment, for Word, mail programs and browsers.
     pub html: String,
+}
+
+/// A formula of LaTeX, read as Typst math.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
+pub struct LatexFormula {
+    /// The formula in Typst's math, without `$`.
+    pub source: String,
+    /// Whether it stands on a line of its own: two dollars, an environment.
+    pub display: bool,
+    /// Whether it is numbered (`equation`, `align`…).
+    pub numbered: bool,
+    /// Its label, when it has one.
+    pub label: Option<String>,
+}
+
+/// Reads a formula of LaTeX. What has no equivalent is kept as text, which shows on the page.
+fn latex_formula(latex: &str) -> LatexFormula {
+    let read = to_typst(latex);
+    LatexFormula {
+        source: read.typst,
+        display: read.display,
+        numbered: read.numbered,
+        label: read.labels.into_iter().next(),
+    }
 }
 
 /// What the selection of a document is, as the two forms; `None` when nothing is selected.
@@ -43,6 +68,7 @@ impl Host {
     pub(crate) fn clipboard_call(&self, call: Call) -> Result<Reply, Call> {
         let reply = match call {
             Call::CopyRich { session } => self.question(session, Box::new(|open| Reply::CopiedRich(copied(open)))),
+            Call::ReadLatexFormula { latex } => Reply::Formula(latex_formula(&latex)),
             Call::PasteHtml { session, html } => {
                 let blocks = html::read_blocks(&html);
                 // HTML with no text in it (a picture, a hidden element) pastes nothing.

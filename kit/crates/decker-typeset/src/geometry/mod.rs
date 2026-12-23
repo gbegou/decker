@@ -147,10 +147,29 @@ impl Geometry {
         if let Some(anchor) = text.anchor {
             return Some(Caret { page: anchor.page, x: anchor.left, top: anchor.top, bottom: anchor.bottom });
         }
+        if position.part == Part::Caption {
+            return self.empty_caption(position.block);
+        }
         // A text that draws nothing: the caret is at the top left of its block.
         let first = self.block(position.block)?.boxes.first()?;
         let bottom = first.bottom.min(first.top + DEFAULT_CARET).max(first.top + 1.0);
         Some(Caret { page: first.page, x: first.left, top: first.top, bottom })
+    }
+
+    /// Where the caret stands in a caption without words, which nothing on the page shows: in
+    /// the middle of the room the caption will take. That is under a figure, and above a
+    /// table, as journals want it: in a cell the caret would seem to be in the cell.
+    fn empty_caption(&self, id: BlockId) -> Option<Caret> {
+        let boxes = &self.block(id)?.boxes;
+        let is_table = self.texts.iter().any(|text| text.block == id && matches!(text.part, Part::Cell { .. }));
+        let (Spot { page, left, right, .. }, top) = if is_table {
+            let first = boxes.first()?;
+            (*first, first.top - DEFAULT_CARET)
+        } else {
+            let last = boxes.last()?;
+            (*last, last.bottom)
+        };
+        Some(Caret { page, x: f64::midpoint(left, right), top, bottom: top + DEFAULT_CARET })
     }
 
     /// The boxes of a stretch of a text, one for each line it runs over: what is

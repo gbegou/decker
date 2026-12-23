@@ -27,6 +27,7 @@
   import type { Works } from "../../wire/Works";
   import { say } from "../../words/words";
   import ManagerFrame from "../library/ManagerFrame.svelte";
+  import UnsavedForm from "../library/UnsavedForm.svelte";
   import SourceTabs from "../library/SourceTabs.svelte";
   import KeywordsView from "./KeywordsView.svelte";
   import LibraryList from "./LibraryList.svelte";
@@ -57,6 +58,10 @@
   let sort: SortBy = $state("author");
   /** The work in the form, and the key it has in the file (`null` for a new one). */
   let editing: { work: WorkEdit; old: string | null; keywords: string[] } | null = $state(null);
+  /** The form, asked whether it holds something not saved before it goes away. */
+  let form: WorkForm | undefined = $state();
+  /** What to do once the person agreed to drop what the form holds; `null`: nothing waits. */
+  let leaving: (() => void) | null = $state.raw(null);
   /** Whose works are listed: this document's or the master library's. */
   let source: "document" | "library" = $state("document");
   /** Whether the list shows the works or their keywords. */
@@ -116,9 +121,23 @@
   );
   const keys = $derived((works?.works ?? []).map((work) => work.key));
 
+  /** Does `next`, which takes the place of the form: asks first when the form holds something typed. */
+  function leaveForm(next: () => void): void {
+    if (editing !== null && form?.changed()) leaving = next;
+    else next();
+  }
+
+  /** Opens the form on a work, or on an empty one (`old` is `null`). */
+  function openForm(work: WorkEdit, old: string | null, keywords: string[]): void {
+    leaveForm(() => {
+      pasting = false;
+      editing = { work, old, keywords };
+    });
+  }
+
   function newWork(): void {
-    pasting = false;
-    editing = { work: emptyWork(), old: null, keywords: [] };
+    source = "document";
+    openForm(emptyWork(), null, []);
   }
 
   /** Runs a change of the works; says what it did, or why it could not. */
@@ -154,7 +173,10 @@
       await document.changeWorks({ type: "Put", value: { old, work } }, file);
       return null;
     });
-    if (done) editing = null;
+    if (done) {
+      leaving = null;
+      editing = null;
+    }
   }
 
   async function importText(text: string): Promise<void> {
@@ -174,8 +196,7 @@
   }
 
   function edit(work: Work): void {
-    pasting = false;
-    editing = { work: editOf(work), old: work.key, keywords: work.keywords };
+    openForm(editOf(work), work.key, work.keywords);
   }
 
   function act(work: Work, job: () => Promise<unknown>): void {
@@ -292,14 +313,24 @@
       <PasteImport onimport={(text) => void importText(text)} oncancel={() => (pasting = false)} />
     {/if}
     {#if editing && source === "document"}
-      <WorkForm work={editing.work} old={editing.old} keywords={editing.keywords} {known} separator={works?.separator} taken={keys.filter((key) => key !== editing?.old)} onsave={(work) => void save(work)} oncancel={() => (editing = null)} />
+      {#if leaving}
+        <UnsavedForm name={editing.old ?? ""} onstay={() => (leaving = null)} ondrop={() => {
+          const next = leaving;
+          leaving = null;
+          next?.();
+        }} />
+      {/if}
+      <!-- A form is made for one work: another work is another form, never the same one refilled. -->
+      {#key editing}
+      <WorkForm bind:this={form} work={editing.work} old={editing.old} keywords={editing.keywords} {known} separator={works?.separator} taken={keys.filter((key) => key !== editing?.old)} onsave={(work) => void save(work)} oncancel={() => ((leaving = null), (editing = null))} />
+      {/key}
     {/if}
   {/snippet}
   {#snippet list()}
   {#if source === "document"}
     <div class="tools">
       <button type="button" class="main" onclick={newWork}>{say("bibliography.new")}</button>
-      <button type="button" onclick={() => ((pasting = !pasting), (editing = null))}>{say("bibliography.paste")}</button>
+      <button type="button" onclick={() => leaveForm(() => ((pasting = !pasting), (editing = null)))}>{say("bibliography.paste")}</button>
       <button type="button" onclick={() => fileField?.click()}>{say("bibliography.import")}</button>
       <input bind:this={fileField} type="file" accept=".bib,.json,.txt" hidden onchange={chosen} />
     </div>

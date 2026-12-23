@@ -10,6 +10,7 @@
 use decker_science::bib::BibSource;
 
 use super::OpenDocument;
+use crate::complete::Names;
 use crate::library::{Library, LibraryChange, LibraryChanged, LibraryView};
 use crate::notation_library::{NotationLibrary, NotationLibraryChange, NotationLibraryView};
 use crate::settings::{MasterKind, Settings};
@@ -18,6 +19,18 @@ impl OpenDocument {
     /// The person's library as last read (empty until a window asked for it).
     pub fn library(&self) -> &Library {
         &self.library
+    }
+
+    /// The names that can be offered while one is typed, those of the person's library
+    /// among them: it is read here the first time.
+    pub fn names(&mut self) -> Names<'_> {
+        self.library.load(false);
+        Names {
+            document: Some(&self.document),
+            language: &self.document.meta.language,
+            companions: &self.companions,
+            library: self.library.source(),
+        }
     }
 
     /// Takes the settings folder the library path is kept in, with the one for spelling

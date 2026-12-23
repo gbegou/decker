@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { afterKey, afterTyping, nextChoice, typedLength } from "./completion";
+import { afterKey, afterTyping, nameBefore, nextChoice, typedLength } from "./completion";
 
 test("an at sign opens the completion and the letters of a name extend it", () => {
   expect(afterTyping(null, "a")).toBeNull();
@@ -27,4 +27,12 @@ test("the arrows go round the list", () => {
   expect(nextChoice(2, "ArrowDown", 3)).toBe(0);
   expect(nextChoice(0, "ArrowUp", 3)).toBe(2);
   expect(nextChoice(0, "ArrowUp", 0)).toBe(0);
+});
+
+test("the name before the caret of a formula is what a notation can complete", () => {
+  expect(nameBefore("rho per", 7)).toBe("per");
+  expect(nameBefore("rho per", 3)).toBe("rho");
+  expect(nameBefore("x", 1)).toBe("");
+  expect(nameBefore("a_re2", 5)).toBe("re2");
+  expect(nameBefore("alpha + ", 8)).toBe("");
 });

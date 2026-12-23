@@ -166,11 +166,21 @@ export function symbolLine(entry: EntryEdit): string {
   return long ? `${short} — ${long}` : short;
 }
 
+/** The letters put for the arguments of a notation where it is shown. */
+const LETTERS = ["x", "y", "z", "u", "v", "w", "p", "q", "r"];
+
+/** The symbol of a notation as it can be drawn: letters for its arguments; `null` without one. */
+export function sampleOf(entry: Pick<EntryEdit, "symbol" | "arguments">): Spelled | null {
+  const symbol = entry.symbol[0];
+  if (!symbol || (symbol.typst.trim() === "" && symbol.latex.trim() === "")) return null;
+  const filled = (form: string) => form.replace(/#(\d)/g, (_, rank: string) => LETTERS[Number(rank) - 1] ?? "x");
+  return { language: symbol.language, typst: filled(symbol.typst), latex: filled(symbol.latex) };
+}
+
 /** The name as it is used in a formula: with placeholder arguments when it takes some. */
 export function formulaUse(entry: EntryEdit): string {
   if (entry.kind !== "Notation" || entry.arguments === 0) return entry.name;
-  const letters = ["x", "y", "z", "u", "v", "w", "p", "q", "r"];
-  return `${entry.name}(${letters.slice(0, entry.arguments).join(", ")})`;
+  return `${entry.name}(${LETTERS.slice(0, entry.arguments).join(", ")})`;
 }
 
 /** What is put in the text for an entry: a formula that uses it, or the acronym. */

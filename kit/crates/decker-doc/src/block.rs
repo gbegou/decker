@@ -330,14 +330,17 @@ impl BlockKind {
     }
 
     /// The parts the block has, in reading order. Notes are not listed: they are reached
-    /// through the text their mark stands in.
+    /// through the text their mark stands in. A picture alone in its figure has no caption
+    /// of its own beside the figure's, unless a file gave it one: typing never goes there.
     pub fn parts(&self) -> Vec<Part> {
         match self {
             BlockKind::Paragraph(_) | BlockKind::Heading(_) | BlockKind::ListItem(_) => vec![Part::Body],
             BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) => vec![Part::Body],
             BlockKind::Code(_) => vec![Part::Caption],
             BlockKind::Figure(figure) => {
-                let mut parts: Vec<Part> = (0..figure.pictures.len()).map(Part::Picture).collect();
+                let alone = figure.pictures.len() == 1;
+                let captioned = figure.pictures.iter().enumerate().filter(|(_, one)| !alone || !one.caption.is_empty());
+                let mut parts: Vec<Part> = captioned.map(|(rank, _)| Part::Picture(rank)).collect();
                 parts.push(Part::Caption);
                 parts
             }

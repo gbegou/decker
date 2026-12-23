@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
+  import { enterPane, leavesPane, movePane, nobodyHasKeyboard } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import { Assistants } from "$ui/assistants/assistants.svelte";
   import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
@@ -17,11 +18,13 @@
   import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
   import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
+  import FormatBar from "$ui/parts/FormatBar.svelte";
   import Help from "$ui/parts/Help.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import Source from "$ui/parts/Source.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
+  import { slideInSource } from "$ui/slides/inSource";
   import SlideReview from "$ui/parts/slides/SlideReview.svelte";
   import SlideStatus from "$ui/parts/slides/SlideStatus.svelte";
   import CanvasMenu from "$ui/parts/slides/CanvasMenu.svelte";
@@ -34,6 +37,7 @@
   import SlideCanvas from "$ui/parts/slides/SlideCanvas.svelte";
   import SlideInspector from "$ui/parts/slides/SlideInspector.svelte";
   import Sorter from "$ui/parts/slides/Sorter.svelte";
+  import { NEW_FORMULA, textWith } from "$ui/document/atoms";
   import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
   import { canvasMenu } from "./canvasMenu";
@@ -41,18 +45,20 @@
   import { Reuse } from "$ui/slides/reuse.svelte";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
-  import { shownNumber } from "$ui/slides/visibility";
+  import { isIn, shownNumber } from "$ui/slides/visibility";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { ExportFormat } from "$ui/wire/ExportFormat";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { commandsOf, type Window } from "./commands";
   import { onPresented, presentWithTalk } from "./talk";
 
   interface Props {
     backend: Backend;
     presentation: OpenPresentation;
+    /** Whether it was just made: its title is then selected, to be typed over. */
+    fresh?: boolean;
     /** Asks which presentation and opens it instead of this one. */
     onopen: () => void;
     /** Asks where and makes a new presentation, opened instead of this one. */
@@ -66,10 +72,12 @@
     /** Asks for a file of layouts and where, and makes a new presentation from it. */
     onlayouts: () => void;
   }
-  let { backend, presentation, onopen, oncreate, onopenat, onimport, onsettings, onlayouts }: Props = $props();
+  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, onimport, onsettings, onlayouts }: Props = $props();
 
   /** The canvas, to give it the keyboard back after a click elsewhere. */
   let canvas: SlideCanvas | undefined = $state();
+  /** The panel of properties, to give it the keyboard when a formula is put in a text. */
+  let inspector: SlideInspector | undefined = $state();
 
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   // svelte-ignore state_referenced_locally
@@ -94,6 +102,8 @@
     snapping: SNAPPING,
     presenting: false,
     pathTool: null,
+    format: null,
+    openAddress: (address) => void openAddress(address),
     language: null,
     open: () => onopen(),
     openFolder: () => void openFolder(),
@@ -102,6 +112,12 @@
     create: () => oncreate(),
     importFile: () => onimport(),
     settings: () => onsettings(),
+    movePane: (forward) => movePane(forward, () => canvas?.focus()),
+    toggleProperties: () => {
+      if (window.document.activeElement?.closest("[data-pane=inspector]")) return canvas?.focus();
+      view.inspector = true;
+      void tick().then(() => enterPane("inspector"));
+    },
     exportSlidesPdf: () => void exportPdf("Handout", `${presentation.name}.pdf`),
     exportClicksPdf: () => void exportPdf("Talk", `${presentation.name}-talk.pdf`),
     exportEverythingPdf: () => void exportPdf("Everything", `${presentation.name}-everything.pdf`),
@@ -110,8 +126,12 @@
     exportPng: () => void exportAs("Png", `${presentation.name}-png`),
     exportSvg: () => void exportAs("Svg", `${presentation.name}-svg`),
     exportTypst: () => void exportAs("TypstProject", `${presentation.name}-typst`),
+    typeNext: () => canvas?.typeNext(),
     insertPicture: () => void insertPicture(),
     insertVideo: () => void insertVideo(),
+    insertFormula,
+    insertCitation: () => canvas?.name(),
+    addWorks: () => worksField?.click(),
     createWithLayouts: () => onlayouts(),
     saveLayouts: () => void saveLayouts(),
     presentWithTalk: (fromHere) => void present(fromHere),
@@ -141,7 +161,7 @@
     {
       title: "menu.insert",
       items: [
-        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "|",
+        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addWorks", "|",
         "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
         "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
         "insertFreehand", "insertPath", "|",
@@ -153,7 +173,11 @@
     {
       title: "menu.format",
       items: [
-        "bold", "italic", "underline", "strike", "|", "clearStyle", "|",
+        "bold", "italic", "underline", "strike", "code", "|",
+        "superscript", "subscript", "smallCaps", "|",
+        "highlight", "textColor", "|",
+        "link", "openLink", "removeLink", "|",
+        "clearStyle", "|",
         "languageSelection", "languageTextBox", "languagePresentation", "toggleSpelling", "nextMisspelt", "previousMisspelt",
       ],
     },
@@ -172,7 +196,7 @@
         "bringToFront", "bringForward", "sendBackward", "sendToBack", "|", "groupElements", "ungroupElements", "|",
         "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom", "|",
         "distributeHorizontally", "distributeVertically", "alignToSlide", "|",
-        "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "editPoints", "|", "lockElements", "hideElements",
+        "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "editPoints", "|", "appearNext", "|", "lockElements", "hideElements",
       ],
     },
     {
@@ -184,14 +208,24 @@
     {
       title: "menu.view",
       items: [
-        "toggleSorter", "toggleNotes", "toggleInspector", "toggleSlideSource", "toggleReview", "toggleRemarks", "|",
+        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleRemarks", "|",
         "toggleSnapping", "toggleGrid", "|",
         "nextClick", "previousClick", "|",
+        "nextPane", "previousPane", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
     { title: "menu.help", items: ["help", "|", ...DIAGNOSIS_ITEMS] },
   ];
+
+  // A presentation just shown takes the keyboard, as a document does.
+  let ready = false;
+  $effect(() => {
+    if (ready || !canvas || !presentation.model || presentation.frames.length === 0) return;
+    ready = true;
+    if (fresh) canvas.typeTitle();
+    else if (nobodyHasKeyboard()) canvas.focus();
+  });
 
   // The diagnostics describe this presentation while it is open.
   $effect(() => diagnosis()?.describing(() => documentLines(presentation)));
@@ -201,6 +235,16 @@
     if (shown) shown.hidden = view.presenting;
   });
 
+  /**
+   * A message that only tells something done goes with the next key: nobody has to close it.
+   * One with remarks to read stays, until Escape or its button.
+   */
+  function dismiss(event: KeyboardEvent): void {
+    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+    presentation.told = null;
+    if (exported && (event.key === "Escape" || exported.remarks.length === 0)) exported = null;
+  }
+
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
   function keyDown(event: KeyboardEvent): void {
     // While presenting, the keys are the presentation's.
@@ -209,7 +253,10 @@
     // The hidden field of the canvas (`.field`), which takes the keys of a text typed on
     // the slide, is not a field of a panel: the shortcuts (bold, undo) work there.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
+    dismiss(event);
     if (commands.press(event, onMac(), inField)) event.preventDefault();
+    else if (nobodyHasKeyboard()) canvas?.strayKey(event);
+    else if (leavesPane(event)) canvas?.focus();
   }
 
   /** The menu of a word: where it opens, and which text and place the word is in. */
@@ -264,6 +311,15 @@
   /** Says why something the person asked could not be done. */
   function refuse(error: unknown): void {
     presentation.refused = String(error instanceof Error ? error.message : error);
+  }
+
+  /** Opens the address of a link in the browser, where the backend can. */
+  async function openAddress(address: string): Promise<void> {
+    try {
+      await backend.openAddress?.(address);
+    } catch (error) {
+      refuse(error);
+    }
   }
 
   /** Asks where, keeps a copy of the presentation there (a file, or a folder), and opens the copy. */
@@ -337,6 +393,35 @@
     canvas?.focus();
   }
 
+  /** The file input that asks for a `.bib` file; the command clicks it. */
+  let worksField: HTMLInputElement | undefined = $state();
+
+  /** Adds the works of the file chosen to the presentation. */
+  async function worksChosen(): Promise<void> {
+    const file = worksField?.files?.[0];
+    if (!worksField || !file) return;
+    await presentation.importWorks(await file.text());
+    // The same file can be chosen again.
+    worksField.value = "";
+    canvas?.focus();
+  }
+
+  /**
+   * Puts a formula at the caret of the text being typed, or on the slide in a box of its own
+   * when none is, and gives the keyboard to the field where it is written.
+   */
+  function insertFormula(): void {
+    if (presentation.selection?.type === "Text") {
+      presentation.input({ type: "Put", value: textWith(NEW_FORMULA) });
+      // Left selected by a step back with Shift: its panel shows.
+      presentation.input({ type: "Key", value: { key: "Left", extend: true, word: false } });
+    } else {
+      presentation.run({ type: "InsertElement", value: { what: { type: "Formula", value: { source: "E = m c^2" } }, rect: null } });
+    }
+    view.inspector = true;
+    void tick().then(() => inspector?.focusSoon());
+  }
+
   /** Asks for a video or an animated picture, makes it part of the presentation, and puts it on the slide. */
   async function insertVideo(): Promise<void> {
     const path = await (backend.chooseVideo?.() ?? backend.choosePicture());
@@ -353,7 +438,9 @@
   /** What the status bar counts: the slides, and which one is shown. */
   const counts = $derived.by(() => {
     const count = presentation.slides.length;
-    const slides = count === 1 ? say("slideStatus.slide") : say("slideStatus.slides", { count });
+    // "Slide 3 of 4" counts the talk: when some slides are not in it, that is said.
+    const talk = (presentation.model?.slides ?? []).filter((slide) => isIn(slide.attrs.visibility, "Talk")).length;
+    const slides = say(talk === count ? "slideStatus.slides" : "slideStatus.slidesTalk", { count, talk });
     const all = [{ name: "slides", text: slides }];
     // The talk's number, and the handout's when it differs (see `shownNumber`).
     const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.slide);
@@ -397,6 +484,26 @@
     <Toolbar {commands} items={["zoomOut", "zoomIn", "|", "presentTalk"]} named={["presentTalk"]} />
   </div>
 
+  {#if view.format}
+    <FormatBar
+      style={presentation.text?.style}
+      mode={view.format}
+      onchange={(value) => presentation.run({ type: "Restyle", value })}
+      onopen={(address) => void openAddress(address)}
+      onclose={() => {
+        view.format = null;
+        canvas?.focus();
+      }}
+    />
+  {/if}
+
+  <input bind:this={worksField} type="file" accept=".bib,.json" hidden data-works-file onchange={() => void worksChosen()} />
+  {#if presentation.told}
+    <div class="question" role="status">
+      {presentation.told}
+      <button type="button" onclick={() => (presentation.told = null)}>OK</button>
+    </div>
+  {/if}
   {#if presentation.recovery}
     <div class="question" role="alert">
       {say("recovery.question")}
@@ -438,7 +545,7 @@
 
   <div class="middle">
     {#if view.sorter}
-      <aside class="left">
+      <aside class="left" data-pane="sorter">
         <!-- While layouts and themes are edited, the strip lists them instead of the slides. -->
         {#if presentation.design}
           <DesignSorter {presentation} {commands} items={["newLayout", "newTheme"]} />
@@ -447,7 +554,7 @@
             {presentation}
             onadd={() => commands.get("newSlide").run()}
             {commands}
-            menuItems={["duplicateSlide", "draftSlide", "deleteSlide", "newSlide"]}
+            menuItems={["duplicateSlide", "deleteSlide", "newSlide"]}
             visibilityItems={["visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft"]}
             onaddWith={(layout) => presentation.run({ type: "AddSlide", value: { layout } })}
           />
@@ -455,12 +562,12 @@
       </aside>
     {/if}
     {#if view.source}
-      <section class="source"><Source document={presentation} markdown={false} title="slideSource.title" /></section>
+      <section class="source" data-pane="source"><Source document={presentation} markdown={false} title="slideSource.title" start={(text) => slideInSource(text, presentation.rank)} /></section>
     {/if}
     <main>
-      <div class="stage"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>
+      <div class="stage" data-pane="text"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>
       {#if view.notes}
-        <div class="notes"><Notes
+        <div class="notes" data-pane="notes"><Notes
             {presentation}
             oncontext={(x, y, site, offset) => (wordMenu = { x, y, site, offset, usual: false })}
           /></div>
@@ -469,16 +576,16 @@
     {#if view.inspector || view.review || view.remarks || macros.panel}
       <aside class="right">
         {#if view.inspector}
-          <div class="half"><SlideInspector {presentation} /></div>
+          <div class="half" data-pane="inspector"><SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} /></div>
         {/if}
         {#if view.review}
-          <div class="half"><SlideReview {presentation} {backend} /></div>
+          <div class="half" data-pane="review"><SlideReview {presentation} {backend} /></div>
         {/if}
         {#if macros.panel}
-          <div class="half"><MacroPanel {macros} /></div>
+          <div class="half" data-pane="macros"><MacroPanel {macros} /></div>
         {/if}
         {#if view.remarks}
-          <div class="half"><Remarks document={presentation} onwent={() => canvas?.focus()} /></div>
+          <div class="half" data-pane="remarks"><Remarks document={presentation} onwent={() => canvas?.focus()} /></div>
         {/if}
       </aside>
     {/if}

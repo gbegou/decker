@@ -23,5 +23,6 @@ test("delete, escape, tab and enter have their meaning; shortcuts are left to th
   expect(canvasAction(press("Tab", { shiftKey: true }))).toEqual({ type: "next", back: true });
   expect(canvasAction(press("Enter"))).toEqual({ type: "edit" });
   expect(canvasAction(press("ArrowLeft", { ctrlKey: true }))).toBeNull();
-  expect(canvasAction(press("a"))).toBeNull();
+  expect(canvasAction(press("a", { ctrlKey: true }))).toBeNull();
+  expect(canvasAction(press("a"))).toEqual({ type: "type" });
 });

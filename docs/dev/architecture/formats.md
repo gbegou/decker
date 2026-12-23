@@ -21,7 +21,8 @@ without a browser. The session knows nothing of HTML (it does not use `decker-co
 the host (`decker-host/src/clipboard.rs`) turns the selection the session gives
 (`OpenDocument::copied_parts`) into HTML, and HTML into blocks that go to the session as
 `Input::PasteBlocks`. The window only carries strings and bytes (`pastedRich`, `copyRich`
-of the backend; the decision what a paste does is `ui/src/document/clipboard.ts`).
+of the backend; the decision what a paste does is `ui/src/document/clipboard.ts`: it also knows BibTeX, one formula
+of LaTeX, which `ReadLatexFormula` turns into Typst math, and columns separated by tabs).
 
 PowerPoint is the one format for presentations: `pptx` writes a `decker_slides`
 presentation and `from_pptx` reads one, sharing with Word the zip, the XML, the

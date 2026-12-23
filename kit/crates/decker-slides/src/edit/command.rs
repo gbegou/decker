@@ -174,6 +174,8 @@ pub enum Command {
         /// Whether the last joins the first.
         closed: bool,
     },
+    /// [`Editor::appear_next`].
+    AppearNext,
     /// [`Editor::add_step`].
     AddStep(Step),
     /// [`Editor::remove_step`]: by its rank among the element's steps.
@@ -376,6 +378,7 @@ impl Editor<'_> {
     /// The commands on builds, the third part of [`Editor::run`].
     fn run_builds(&mut self, command: Command, selection: &Selection) -> Result<Change, EditError> {
         match command {
+            Command::AppearNext => self.appear_next(selection),
             Command::AddStep(step) => self.add_step(selection, &step),
             Command::RemoveStep(index) => self.remove_step(selection, index),
             Command::MoveStep { from, to } => self.move_step(selection, from, to),

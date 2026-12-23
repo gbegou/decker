@@ -123,7 +123,7 @@ fn what_is_wrong_with_the_document_comes_with_the_pages_the_most_serious_first()
     let mut open = open(place.path());
     let delta = open.refresh(&Engine::new());
     let codes: Vec<&str> = delta.diagnostics.iter().map(|one| one.code).collect();
-    assert_eq!(codes, ["typeset.block", "citation.unknown", "bibliography.mended"]);
+    assert_eq!(codes, ["typeset.formula", "citation.unknown", "bibliography.mended"]);
     assert_eq!(delta.page_count, 1, "the document is shown all the same");
 }
 

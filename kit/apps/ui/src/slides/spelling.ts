@@ -121,9 +121,10 @@ export interface Segment {
 
 /**
  * The notes cut into stretches, the misspelt words marked, for the field that draws them
- * behind the text. `caret` is an index in `value`: the word it is in or touches is not marked.
+ * behind the text; `place` is where the word is in the notes, when the field counts otherwise
+ * (a formula is one place there). `caret` is an index in `value`: the word it is in or touches is not marked.
  */
-export function segments(value: string, words: { start: number; end: number }[], caret: number | null): Segment[] {
+export function segments(value: string, words: { start: number; end: number; place?: number }[], caret: number | null): Segment[] {
   const found: Segment[] = [];
   let at = 0;
   const sorted = [...words].sort((a, b) => a.start - b.start);
@@ -133,7 +134,7 @@ export function segments(value: string, words: { start: number; end: number }[],
     if (start < at || end > value.length) continue;
     if (caret !== null && start <= caret && caret <= end) continue;
     if (start > at) found.push({ text: value.slice(at, start), wrong: false });
-    found.push({ text: value.slice(start, end), wrong: true, place: word.start });
+    found.push({ text: value.slice(start, end), wrong: true, place: word.place ?? word.start });
     at = end;
   }
   if (at < value.length) found.push({ text: value.slice(at), wrong: false });

@@ -12,7 +12,7 @@
 //   DECKER_CHROMIUM  the Chromium to use (default: the one Playwright installed)
 
 import { spawn } from "node:child_process";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,11 +49,14 @@ export async function start() {
     /**
      * Opens a fresh copy of the sample presentation in a new page of the browser. Gives
      * the page, the path of its presentation.toml and its folder. `scale` is the
-     * device scale factor (2 for screenshots); `prepare` is called with the page before it loads.
+     * device scale factor (2 for screenshots); `prepare` is called with the page before it loads;
+     * `change` gives the text of the presentation to open instead of the sample's.
      */
-    async open(scale = 1, prepare = async () => {}) {
+    async open(scale = 1, prepare = async () => {}, change = (text) => text) {
       const folder = await mkdtemp(join(tmpdir(), "decker-stage-e2e-"));
       await cp(sample, folder, { recursive: true });
+      const own = join(folder, "presentation.toml");
+      await writeFile(own, change(await readFile(own, "utf8")));
       const permissions = ["clipboard-read", "clipboard-write"];
       const page = await browser.newPage({ viewport: { width: 1300, height: 860 }, deviceScaleFactor: scale, permissions });
       // An error in the page fails the test that caused it.

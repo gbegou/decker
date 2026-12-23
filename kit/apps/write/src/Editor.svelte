@@ -8,6 +8,7 @@
   import { onDestroy, tick } from "svelte";
   import type { Backend } from "$ui/backend/backend";
   import type { ExportFormat } from "$ui/wire/ExportFormat";
+  import { enterPane, leavesPane, movePane } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
@@ -43,6 +44,7 @@
   import type { Span } from "$ui/wire/Span";
   import type { InlineKind } from "$ui/wire/InlineKind";
   import type { Input } from "$ui/wire/Input";
+  import { NEW_FORMULA, textWith } from "$ui/document/atoms";
   import { say } from "$ui/words/words";
   import { drawingFigure, drawingOf, figureCandidate } from "$ui/document/drawing";
   import { RAW, selectedWords } from "$ui/document/insert";
@@ -51,7 +53,7 @@
   import { PANEL_COMPONENTS } from "$ui/panels/registry";
   import type { PanelWindows } from "$ui/panels/windows";
   import { OpenPresentation } from "$ui/slides/open.svelte";
-  import { commandsOf, type Window } from "./commands";
+  import { commandsOf, TABLE_MENU, type Window } from "./commands";
   import { gotoMisspelt } from "./misspelt";
   import Drawing from "./Drawing.svelte";
 
@@ -138,7 +140,9 @@
     openFolder: () => void openFolder(),
     find: false,
     inspector: false,
-    insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
+    insertFormula: () => insert({ type: "Put", value: textWith(NEW_FORMULA) }, true),
+    insertCitation: () => pages?.name(),
+    addWorks: () => worksField?.click(),
     insertEquation: () =>
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
     language: null,
@@ -174,6 +178,8 @@
     openAddress: (address) => void openAddress(address),
     insertRaw: () => insert({ type: "PutBlock", value: RAW }, false),
     insertIndexEntry: () => void insertIndexEntry(),
+    entered: (pane) => void tick().then(() => enterPane(pane)),
+    movePane: (forward) => movePane(forward, () => pages?.focus()),
     toggleProperties: () => {
       if (inspector?.hasFocus()) pages?.focus();
       else if (view.inspector) inspector?.focusFirst();
@@ -199,42 +205,56 @@
     { title: "menu.help", items: DIAGNOSIS_ITEMS },
   ];
 
+  /** The file input that asks for a `.bib` file; the command clicks it. */
+  let worksField: HTMLInputElement | undefined = $state();
+
+  /** Adds the works of the file chosen to the bibliography. */
+  async function worksChosen(): Promise<void> {
+    const file = worksField?.files?.[0];
+    if (!worksField || !file) return;
+    await document.importWorks(await file.text());
+    // The same file can be chosen again.
+    worksField.value = "";
+    pages?.focus();
+  }
+
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
     { title: "menu.file", items: ["newDocument", "open", "openFolder", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     {
+      title: "menu.insert",
+      items: [
+        "insertFormula", "insertEquation", "insertCitation", "addWorks", "insertNote", "|",
+        "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
+        "insertPageBreak", "insertAppendix", "|",
+        "insertContents", "insertFigureList", "insertTableList", "insertIndex", "insertIndexEntry",
+        "insertSymbolList", "insertAcronymList", "|", "newWork", "newNotation",
+      ],
+    },
+    {
       title: "menu.format",
       items: [
+        "paragraph", "heading1", "heading2", "heading3", "bulletList", "numberList", "|",
         "bold", "italic", "underline", "strike", "code", "|",
         "superscript", "subscript", "smallCaps", "|",
         "highlight", "textColor", "|",
         "link", "openLink", "removeLink", "|",
         "charStyle", "clearCharStyle", "|",
-        "clearStyle", "|",
-        "languageSelection", "languageParagraph", "toggleSpelling", "nextMisspelt", "previousMisspelt",
-      ],
-    },
-    {
-      title: "menu.insert",
-      items: [
-        "insertFormula", "insertEquation", "insertNote", "insertIndexEntry", "|",
-        "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
-        "heading1", "heading2", "heading3", "paragraph", "|",
-        "insertPageBreak", "insertContents", "insertFigureList", "insertTableList", "insertIndex",
-        "insertSymbolList", "insertAcronymList", "|", "newWork", "newNotation",
+        "clearStyle",
       ],
     },
     {
       title: "menu.table",
-      items: ["insertTable", "|", "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn"],
+      items: ["insertTable", "|", ...TABLE_MENU],
     },
-    { title: "menu.review", items: ["trackChanges", "|", "addComment", "|", "acceptAll", "rejectAll"] },
+    { title: "menu.review", items: ["trackChanges", "|", "addComment", "|", "acceptAll", "rejectAll", "|", "nextMisspelt", "previousMisspelt", "toggleSpelling", "languageSelection", "languageParagraph"] },
     {
       title: "menu.view",
       items: [
         "toggleOutline", "toggleSource", "toggleInspector", "properties", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleRemarks",
         "|",
+        "nextPane", "previousPane", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
@@ -251,8 +271,6 @@
   // svelte-ignore state_referenced_locally
   const menus = document.sourceOnly ? projectMenus : documentMenus;
 
-  /** The formula a new one starts as: something to see on the page and to type over. */
-  const FORMULA: InlineKind = { type: "Math", value: { source: "x" } };
 
   /**
    * Puts something new in the document and opens its panel with the keyboard in it.
@@ -276,7 +294,17 @@
     // The mark goes after the words, which stay: the selection becomes a caret at its end.
     if (words) document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
     const mark: InlineKind = { type: "IndexMark", value: { entry: [words || say("index.new")] } };
-    insert({ type: "Put", value: [{ kind: mark, revision: null, comments: [] }] }, true);
+    insert({ type: "Put", value: textWith(mark) }, true);
+  }
+
+  /**
+   * A message that only tells something done goes with the next key: nobody has to close it.
+   * One with remarks to read stays, until Escape or its button.
+   */
+  function dismiss(event: KeyboardEvent): void {
+    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+    document.told = null;
+    if (exported && (event.key === "Escape" || exported.remarks.length === 0)) exported = null;
   }
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
@@ -287,7 +315,9 @@
     // The hidden field of the pages is the document itself; any other field (of a
     // panel, of the source editor) keeps the keys that mean something in a field.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
+    dismiss(event);
     if (commands.press(event, onMac(), inField)) event.preventDefault();
+    else if (leavesPane(event)) pages?.focus();
   }
 
   // The diagnostics describe this document while it is open.
@@ -408,6 +438,7 @@
     if (!path) return;
     try {
       await document.exportPdf(path);
+      exported = { path, remarks: [] };
     } catch (error) {
       refuse(error);
     }
@@ -538,12 +569,17 @@
         view.find = false;
         pages?.focus();
       }}
+      ontitleblock={() => {
+        view.whole = true;
+        void tick().then(() => enterPane("whole"));
+      }}
     />
   {/if}
 
   {#if view.format}
     <FormatBar
-      {document}
+      style={document.shown?.style}
+      onchange={(value) => document.input({ type: "Style", value })}
       mode={view.format}
       onopen={(address) => void openAddress(address)}
       onclose={() => {
@@ -553,6 +589,13 @@
     />
   {/if}
 
+  <input bind:this={worksField} type="file" accept=".bib,.json" hidden data-works-file onchange={() => void worksChosen()} />
+  {#if document.told}
+    <div class="question" role="status">
+      {document.told}
+      <button type="button" onclick={() => (document.told = null)}>OK</button>
+    </div>
+  {/if}
   {#if document.recovery}
     <div class="question" role="alert">
       {say("recovery.question")}
@@ -609,31 +652,31 @@
   {:else}
   <div class="middle">
     {#if view.outline && !document.sourceOnly}
-      <aside><Outline {document} onwent={() => pages?.focus()} /></aside>
+      <aside data-pane="outline"><Outline {document} onwent={() => pages?.focus()} /></aside>
     {/if}
     {#if view.source || document.sourceOnly}
-      <section class="source"><Source {document} /></section>
+      <section class="source" data-pane="source"><Source {document} /></section>
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
+    <main data-pane="text" ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.remarks}
-        <aside class="right"><div class="half"><Remarks {document} /></div></aside>
+        <aside class="right"><div class="half" data-pane="remarks"><Remarks {document} /></div></aside>
       {/if}
     {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || docked || macros.panel}
       <aside class="right">
         {#if view.inspector}
-          <div class="half">
+          <div class="half" data-pane="inspector">
             <Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} ondrawing={(source) => void editDrawing(source)} onaddpicture={choosePanel} />
           </div>
         {/if}
         {#if view.whole}
-          <div class="half"><DocumentPanel {document} /></div>
+          <div class="half" data-pane="whole"><DocumentPanel {document} /></div>
         {/if}
         {#if view.review}
-          <div class="half">
+          <div class="half" data-pane="review">
             <Review {document} {review} bind:commenting onwent={() => pages?.focus()} />
           </div>
         {/if}
@@ -641,19 +684,19 @@
         {#each DETACHABLE as panel (panel.id)}
           {@const Panel = PANEL_COMPONENTS[panel.id]}
           {#if panels.isDocked(panel.id) && Panel}
-            <div class="half">
+            <div class="half" data-pane={panel.id}>
               <Panel {document} newRequest={panels.creating[panel.id] ?? 0} onwent={() => pages?.focus()} onplace={() => panels.detach(panel.id)} />
             </div>
           {/if}
         {/each}
         {#if macros.panel}
-          <div class="half"><MacroPanel {macros} /></div>
+          <div class="half" data-pane="macros"><MacroPanel {macros} /></div>
         {/if}
         {#if view.versions}
-          <div class="half"><Versions {document} oncompared={() => (view.review = true)} /></div>
+          <div class="half" data-pane="versions"><Versions {document} onsign={onsettings} oncompared={() => (view.review = true)} /></div>
         {/if}
         {#if view.remarks}
-          <div class="half"><Remarks {document} onwent={() => pages?.focus()} /></div>
+          <div class="half" data-pane="remarks"><Remarks {document} onwent={() => pages?.focus()} /></div>
         {/if}
       </aside>
     {/if}

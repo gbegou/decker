@@ -61,8 +61,10 @@ impl Writer<'_> {
             return;
         }
         // A heading that starts the appendices changes how all that follows is numbered:
-        // the rule is written before it, outside anything that wraps the block.
-        if matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
+        // the rule is written before it, outside anything that wraps the block. Only the
+        // first starts them: another one marked so is the next appendix, not A again.
+        if !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
+            self.appendices = true;
             out.rule(Call::new("decker.appendices"));
         }
         // So does the first numbered section after front matter numbered i, ii, iii:

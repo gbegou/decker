@@ -1,0 +1,39 @@
+// What every box over the window does with the keyboard: it takes it when it shows, keeps Tab
+// inside, closes on Escape, and gives the keyboard back to what had it.
+//
+//   <div role="dialog" aria-label=… use:dialog={close}>
+
+import { FOCUSABLE } from "../commands/panes";
+
+/** A Svelte action for the element of a box. `close` is what Escape does. */
+export function dialog(node: HTMLElement, close: () => void): { destroy: () => void } {
+  const before = document.activeElement;
+  const fields = () => [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((one) => one.tabIndex >= 0);
+  node.setAttribute("aria-modal", "true");
+  if (!node.hasAttribute("tabindex")) node.tabIndex = -1;
+  (fields()[0] ?? node).focus();
+
+  function keyDown(event: KeyboardEvent): void {
+    // The shortcuts of the window behind are not for it.
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const all = fields();
+    const edge = event.shiftKey ? all[0] : all.at(-1);
+    if (document.activeElement !== edge && document.activeElement !== node) return;
+    event.preventDefault();
+    (event.shiftKey ? all.at(-1) : all[0])?.focus();
+  }
+
+  node.addEventListener("keydown", keyDown);
+  return {
+    destroy() {
+      node.removeEventListener("keydown", keyDown);
+      if (before instanceof HTMLElement && before.isConnected) before.focus();
+    },
+  };
+}

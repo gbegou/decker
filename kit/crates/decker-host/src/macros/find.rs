@@ -148,7 +148,8 @@ fn starter(title: &str, presentation: bool, from: Option<&str>) -> Result<String
             .iter()
             .find(|(known, _)| *known == id)
             .ok_or_else(|| format!("There is no example macro called {id}."))?;
-        return Ok((*source).to_string());
+        // It is the person's own now, under the name they gave it.
+        return Ok(source.replacen(&heading_of(source, id).name, title, 1));
     }
     let (variable, body) = if presentation { ("pres", PRESENTATION_BODY) } else { ("doc", DOCUMENT_BODY) };
     Ok(format!(
@@ -223,6 +224,15 @@ mod tests {
         );
         let nothing = heading_of("import decker\n", "check_numbers.py");
         assert_eq!(nothing, Heading { name: "Check numbers".into(), description: String::new() });
+    }
+
+    #[test]
+    fn an_example_copied_takes_the_name_given() {
+        for (id, source) in EXAMPLES {
+            let copy = starter("Word counts", false, Some(id)).expect("an example");
+            assert_eq!(heading_of(&copy, "word_counts.py").name, "Word counts", "{id}");
+            assert_eq!(heading_of(&copy, "").description, heading_of(source, "").description);
+        }
     }
 
     #[test]

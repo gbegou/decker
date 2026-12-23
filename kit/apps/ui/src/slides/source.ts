@@ -7,10 +7,12 @@
 // `OpenPresentation`; a drawing inside a document (a one-slide presentation with a
 // session of its own) gives it the same, opened by `OpenPresentation.openDrawing`.
 
+import type { InOrder } from "../document/order";
 import type { Container } from "../wire/Container";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
+import type { Offer } from "../wire/Offer";
 import type { PageView } from "../wire/PageView";
 import type { Size } from "../wire/Size";
 import type { Slide } from "../wire/Slide";
@@ -50,6 +52,8 @@ export interface SlideSource {
   element(id: ElementId): Element | null;
   /** Selects something else. */
   select(selection: SlideSelection): void;
+  /** Shows the slide after (1) or before (-1), if there is one. A source without it shows one slide. */
+  turn?(by: 1 | -1): void;
   /** Runs an editing command on what is selected. */
   run(command: SlideCommand): void;
   /**
@@ -57,20 +61,29 @@ export interface SlideSource {
    * text of an element of the slide shown; `null` otherwise.
    */
   readonly text: TextShown | null;
+  /** Keeps what is typed behind the commands asked before it. A source without it has no commands. */
+  readonly order?: InOrder;
   /** Sends a key or a click in the text of an element: the session moves the caret, types. */
   input(input: SlideInput): void;
+  /**
+   * What can complete a name being typed after `@` in a text (works, acronyms). A source
+   * without it offers nothing.
+   */
+  complete?(typed: string): Promise<Offer[]>;
   /**
    * Makes a picture given as bytes (base64) part of the presentation, and gives the
    * path an element names it by. A source without it takes no dropped pictures.
    */
   addPictureData?(name: string, data: string): Promise<string>;
+  /** Adds the works of a `.bib` file dropped on the canvas. A source without it takes none. */
+  importWorks?(text: string): Promise<void>;
   /** The rank of the slide shown among the slides, for asking where its misspelt words are. */
   readonly rank?: number | null;
   /** Spelling: the misspelt words and the calls about them. A source without it shows none. */
   readonly spell?: SlideSpell;
   /** Resolves when the session next describes the selection; see `OpenPresentation.nextShown`. */
   nextShown?(patience?: number): Promise<void>;
-}/** A tool of paths: drawing one by hand or point by point, or editing the points of one. */
+}
+
+/** A tool of paths: drawing one by hand or point by point, or editing the points of one. */
 export type PathTool = "freehand" | "points" | "edit";
-
-

@@ -10,6 +10,7 @@ use decker_text::{Color, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::room::room;
 use super::{transaction, Change, EditError, Editor, Position, Selection};
 use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::{Point, Rect, Size};
@@ -48,6 +49,11 @@ pub enum NewElement {
     Picture {
         /// The file, relative to the folder.
         source: String,
+        /// The size of the picture itself, so that its box has its proportions. The program
+        /// that has the files fills it in; `None` when nobody could tell.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        size: Option<Size>,
     },
     /// A video from a file of the presentation's folder.
     Video {
@@ -144,9 +150,9 @@ fn made(what: NewElement, size: Size, color: Color) -> (Rect, ElementKind) {
             (part_of(size, 0.5 - width / 2.0, 0.4, width, height), ElementKind::Shape(outline))
         }
         NewElement::Table { rows, columns } => table(rows, columns, size),
-        NewElement::Picture { source } => {
+        NewElement::Picture { source, size: own } => {
             let picture = Picture { source, ..Picture::default() };
-            (part_of(size, 0.25, 0.2, 0.5, 0.6), ElementKind::Picture(PictureBox { picture, ..PictureBox::default() }))
+            (picture_rect(own, size), ElementKind::Picture(PictureBox { picture, ..PictureBox::default() }))
         }
         NewElement::Video { source } => {
             // Half the slide across, at the 16:9 of most videos, in the middle.
@@ -169,9 +175,20 @@ fn made(what: NewElement, size: Size, color: Color) -> (Rect, ElementKind) {
     }
 }
 
+/// The rectangle of a picture in the middle of a slide: its own size, made smaller to take
+/// at most half the width and six tenths of the height.
+fn picture_rect(own: Option<Size>, slide: Size) -> Rect {
+    let most = part_of(slide, 0.25, 0.2, 0.5, 0.6);
+    let Some(own) = own.filter(|own| own.width > 0.0 && own.height > 0.0) else { return most };
+    let scale = (most.width / own.width).min(most.height / own.height).min(1.0);
+    let (width, height) = (own.width * scale, own.height * scale);
+    Rect::new((slide.width - width) / 2.0, (slide.height - height) / 2.0, width, height)
+}
+
 impl Editor<'_> {
     /// Adds an element in front of the others of the slide shown (or the layout, or the
-    /// theme), at `rect` or where its kind suits. The new element is selected after; a
+    /// theme), at `rect` or where there is room for it near where its kind suits (see
+    /// `room.rs`): a picture or a table takes the empty text place of the slide. The new element is selected after; a
     /// new text box gets the caret.
     ///
     /// # Errors
@@ -184,11 +201,13 @@ impl Editor<'_> {
         rect: Option<Rect>,
     ) -> Result<Change, EditError> {
         let container = selection.container(self.presentation).ok_or(EditError::Unfit("a slide to be shown"))?;
-        let index = self.presentation.elements(&container).map_or(0, <[_]>::len);
         let is_text = what == NewElement::Text;
         let color = accent(self.presentation, &container);
         let (suited, kind) = made(what, self.presentation.settings.size, color);
-        let attrs = ElementAttrs { rect: rect.unwrap_or(suited), ..ElementAttrs::default() };
+        // A person or a program that chose a place gets it; else the new element looks for one.
+        let (place, taken) =
+            rect.map_or_else(|| room(self.presentation, &container, &kind, suited), |rect| (rect, None));
+        let attrs = ElementAttrs { rect: place, ..ElementAttrs::default() };
         let element = self.presentation.new_element(attrs, kind);
         let id = element.id;
         let name = format!("Insert {}", element.kind.word().to_lowercase());
@@ -197,7 +216,10 @@ impl Editor<'_> {
         } else {
             Selection::elements(container.clone(), vec![id])
         };
-        let operations = vec![Operation::InsertElement { container, index, element }];
+        let mut operations: Vec<Operation> =
+            taken.into_iter().map(|element| Operation::RemoveElement { element }).collect();
+        let index = self.presentation.elements(&container).map_or(0, <[_]>::len) - operations.len();
+        operations.push(Operation::InsertElement { container, index, element });
         self.commit(transaction(&name, operations), after)
     }
 }

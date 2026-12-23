@@ -6,7 +6,6 @@ import {
   markOf,
   shownNumber,
   slideNumbers,
-  toggledDraft,
   VISIBILITIES,
 } from "./visibility";
 
@@ -52,13 +51,6 @@ test("a slide has a number in the talk and one in the handout, where it is shown
     [3, { talk: null, handout: null }],
     [4, { talk: 2, handout: 2 }],
   ]);
-});
-
-test("three visibilities have a mark of their own, and the draft toggles back to everywhere", () => {
-  const signs = VISIBILITIES.map((one) => markOf(one.value)?.sign ?? null);
-  expect(signs).toEqual([null, "T", "H", "D"]);
-  expect(toggledDraft("TalkOnly")).toBe("Draft");
-  expect(toggledDraft("Draft")).toBe("Everywhere");
 });
 
 test("the status bar gives the talk number, and the handout number beside when it differs", () => {

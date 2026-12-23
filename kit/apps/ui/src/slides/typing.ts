@@ -19,6 +19,7 @@ import type { Text } from "../wire/Text";
  * not an editing key (a letter, which arrives as typed text; a shortcut; Escape).
  */
 export function typingInputOf(pressed: Pressed, mac: boolean): SlideInput | null {
+  if (leavesText(pressed)) return null;
   const input = inputOf(pressed, mac);
   return input?.type === "Key" ? { type: "Key", value: input.value } : null;
 }
@@ -103,4 +104,14 @@ export function nextPress(last: Press | null, time: number, x: number, y: number
   const near = last !== null && time - last.time <= REPEAT_TIME && Math.hypot(x - last.x, y - last.y) <= REPEAT_REACH;
   const count = near && last.count < 3 ? last.count + 1 : 1;
   return { time, x, y, count };
+}
+
+/**
+ * The place of a layout an element fills while it has no text yet (`title`, `body2`), else
+ * `null`: the canvas says there what to do, and a single click types in it.
+ */
+export function emptyPlace(element: Element | null | undefined): string | null {
+  if (element?.kind.type !== "Text") return null;
+  const { placeholder, body } = element.kind.value;
+  return body.paragraphs.every((paragraph) => paragraph.text.length === 0) ? placeholder : null;
 }

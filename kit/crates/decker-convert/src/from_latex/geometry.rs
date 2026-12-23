@@ -240,6 +240,8 @@ fn read_key(geometry: &mut Geometry, sheet: &mut Sheet, key: &str, value: &str) 
         "twocolumn" => sheet.page.two_columns = true,
         "onecolumn" => sheet.page.two_columns = false,
         "columnsep" => sheet.gutter = one(),
+        "paperwidth" => sheet.page.paper.0 = one().unwrap_or(sheet.page.paper.0),
+        "paperheight" => sheet.page.paper.1 = one().unwrap_or(sheet.page.paper.1),
         "paper" | "papername" => sheet.page.paper = paper(value).unwrap_or(sheet.page.paper),
         _ => {
             if let Some(found) = paper(key) {

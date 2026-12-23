@@ -12,14 +12,16 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { onMac } from "../commands/shortcut";
-  import { afterKey, afterTyping, nextChoice, typedLength, type Pending } from "../document/completion";
+  import { nobodyHasKeyboard } from "../commands/panes";
+  import { Naming } from "../document/naming.svelte";
+  import type { Line } from "../document/place";
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
   import { PageImages, PIXELS_PER_POINT } from "../document/pages";
   import { caretOf, underlines, visiblePages } from "../document/spelling";
-  import type { Offer } from "../wire/Offer";
-  import type { Words } from "../words/en";
+  import { isPicture } from "../slides/pictures";
   import { say } from "../words/words";
+  import Offers from "./Offers.svelte";
 
   interface Props {
     /** The document to show. */
@@ -43,6 +45,8 @@
   const scale = $derived(zoom * PIXELS_PER_POINT);
   const caret = $derived(document.shown?.caret ?? null);
   const boxes = $derived(document.shown?.boxes ?? []);
+  /** The box around the block selected as a whole, if one is: its first, when it goes over several pages. */
+  const selectedBox = $derived(document.shown?.selection.type === "Block" ? (boxes[0] ?? null) : null);
 
   /** The scrolling area, and the hidden field that receives what is typed. */
   let area: HTMLDivElement | undefined = $state();
@@ -54,51 +58,36 @@
   /** Whether an input method is composing a character (an accent, Chinese…). */
   let composing = false;
 
-  /** What was typed after an `@`, while the completion is open; `null` otherwise. */
-  let pending: Pending | null = $state(null);
-  /** What the session offers for it, and the rank of the offer that Enter takes. */
-  let offers: Offer[] = $state([]);
-  let chosen = $state(0);
+  /** What is being named after an `@`: a work, a figure, an acronym. */
+  const naming = new Naming(
+    (typed) => document.complete(typed),
+    (back, offer) => document.input({ type: "Complete", value: { back, offer } }),
+  );
 
-  // The offers are asked again whenever what was typed changes.
+  /** The line of the caret in the window, for the list of offers; moves as the pages scroll. */
+  let caretLine: Line | null = $state(null);
   $effect(() => {
-    const asked = pending;
-    if (asked === null) {
-      offers = [];
-      return;
-    }
-    void document.complete(asked.typed).then((found) => {
-      // An answer that comes after more was typed is out of date.
-      if (pending !== asked) return;
-      offers = found;
-      chosen = 0;
-    });
+    void naming.offers;
+    void naming.nothing;
+    placeList();
   });
 
-  /** Puts the chosen offer in the place of what was typed. */
-  function accept(offer: Offer): void {
-    if (pending === null) return;
-    document.input({ type: "Complete", value: { back: typedLength(pending), offer } });
-    pending = null;
+  /** Finds where the caret is in the window, while something is being named. */
+  function placeList(): void {
+    const sheet = naming.pending && caret && area?.querySelector<HTMLElement>(`[data-page="${caret.page}"]`);
+    if (!sheet || !caret) {
+      caretLine = null;
+      return;
+    }
+    const box = sheet.getBoundingClientRect();
+    caretLine = { left: box.left + caret.x * scale, top: box.top + caret.top * scale, bottom: box.top + caret.bottom * scale };
   }
 
-  /**
-   * Lets the completion take a key when it is open with something to offer. Returns
-   * whether it did; otherwise the key goes to the document as usual.
-   */
-  function completionKey(event: KeyboardEvent): boolean {
-    if (pending === null || offers.length === 0) return false;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      chosen = nextChoice(chosen, event.key, offers.length);
-    } else if (event.key === "Enter" || event.key === "Tab") {
-      const offer = offers[chosen];
-      if (offer) accept(offer);
-    } else if (event.key === "Escape") {
-      pending = null;
-    } else {
-      return false;
-    }
-    return true;
+  /** Starts naming something, as if `@` had been typed: what the Insert menu does. */
+  export function name(): void {
+    focus();
+    document.input({ type: "Type", value: "@" });
+    naming.typed("@");
   }
 
   /** The pages on screen, first and last; `null` until measured. Only these get red lines. */
@@ -193,10 +182,29 @@
     focus();
     dragging = true;
     // A click elsewhere ends what was being completed.
-    pending = null;
+    naming.close();
     const { x, y } = place(event, event.currentTarget as HTMLElement);
     // `detail` counts the clicks in a row: 2 for a double click.
     document.input({ type: "Click", value: { page, x, y, extend: event.shiftKey, count: event.detail } });
+  }
+
+  /**
+   * Files dropped on a page: pictures become figures after what they were dropped on, a
+   * bibliography gives its works to the document.
+   */
+  async function dropped(event: DragEvent, page: number): Promise<void> {
+    if (readonly) return;
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    const works = files.filter((file) => /\.bib$/i.test(file.name));
+    const pictures = files.filter((file) => isPicture(file.name, file.type));
+    if (works.length + pictures.length === 0) return;
+    event.preventDefault();
+    const { x, y } = place(event, event.currentTarget as HTMLElement);
+    if (pictures.length > 0) document.input({ type: "Click", value: { page, x, y, extend: false, count: 1 } });
+    for (const file of works) await document.importWorks(await file.text());
+    // A refusal is kept in `refused` by `addPictureData`.
+    for (const file of pictures) await document.pastePicture(file, file.name).catch(() => {});
+    focus();
   }
 
   function moved(event: MouseEvent, page: number): void {
@@ -221,7 +229,7 @@
       menuAtCaret();
       return;
     }
-    if (completionKey(event)) {
+    if (naming.key(event.key)) {
       event.preventDefault();
       return;
     }
@@ -230,16 +238,21 @@
     const input = inputOf(event, mac);
     if (input) {
       event.preventDefault();
-      pending = afterKey(pending, event.key);
-      document.input(input);
+      document.order.send(() => {
+        naming.pressed(event.key);
+        document.input(input);
+      });
     }
   }
 
   /** Sends what was typed into the hidden field, and empties it. */
   function typed(): void {
     if (composing || readonly || !field || field.value === "") return;
-    pending = afterTyping(pending, field.value);
-    document.input({ type: "Type", value: field.value });
+    const letters = field.value;
+    document.order.send(() => {
+      naming.typed(letters);
+      document.input({ type: "Type", value: letters });
+    }, letters);
     field.value = "";
   }
 
@@ -248,18 +261,22 @@
    * while the mouse is dragging a selection.
    */
   function keepCaretInView(force = false): void {
-    if (!caret || !area) return;
-    const sheet = area.querySelector<HTMLElement>(`[data-page="${caret.page}"]`);
+    // Without a caret (a block selected whole: an equation, a table of contents just put
+    // in), the first box around what is selected.
+    const place = caret ?? selectedBox;
+    if (!place || !area) return;
+    const sheet = area.querySelector<HTMLElement>(`[data-page="${place.page}"]`);
     if (!sheet) return;
     if (field) {
-      field.style.left = `${sheet.offsetLeft + caret.x * scale}px`;
-      field.style.top = `${sheet.offsetTop + caret.top * scale}px`;
+      field.style.left = `${sheet.offsetLeft + ("x" in place ? place.x : place.left) * scale}px`;
+      field.style.top = `${sheet.offsetTop + place.top * scale}px`;
     }
     if (dragging && !force) return;
     const view = area.getBoundingClientRect();
     const box = sheet.getBoundingClientRect();
-    const top = box.top + caret.top * scale;
-    const bottom = box.top + caret.bottom * scale;
+    const top = box.top + place.top * scale;
+    // Of a block taller than the window, the top.
+    const bottom = Math.min(box.top + place.bottom * scale, top + view.height / 2);
     const margin = 40;
     if (top < view.top + margin) area.scrollTop -= view.top + margin - top;
     else if (bottom > view.bottom - margin) area.scrollTop += bottom - (view.bottom - margin);
@@ -289,13 +306,6 @@
     if (nobodyHasKeyboard()) focus();
   });
 
-  /** Whether the keyboard is in no field, button or box of the window. */
-  function nobodyHasKeyboard(): boolean {
-    const page = window.document;
-    const nowhere = !page.activeElement || page.activeElement === page.body;
-    return nowhere && !page.querySelector("[role=dialog], dialog[open]");
-  }
-
   /**
    * A key pressed while nothing has the keyboard (after a click on the grey around the pages,
    * a button that went away) is for the document: it takes the keyboard back, and the key.
@@ -314,7 +324,7 @@
 <svelte:window onkeydown={strayKey} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="area" bind:this={area} onmouseup={() => (dragging = false)} onscroll={measure}>
+<div class="area" bind:this={area} onmouseup={() => (dragging = false)} onscroll={() => (measure(), placeList())}>
   <!-- The pages are centred when the area is wider than they are; when it is narrower
        this inner box is as wide as the widest page, and the area scrolls sideways. -->
   <div class="sheets">
@@ -330,6 +340,8 @@
         onmousedown={(event) => pressed(event, index)}
         onmousemove={(event) => moved(event, index)}
         oncontextmenu={(event) => void contextMenu(event, index)}
+        ondragover={(event) => !readonly && event.preventDefault()}
+        ondrop={(event) => void dropped(event, index)}
       >
         <img src={images.of(page)} alt="" draggable="false" decoding="sync" />
         {#each lines as line (line.key)}
@@ -366,35 +378,11 @@
               style:height="{(caret.bottom - caret.top) * scale}px"
             ></div>
           {/key}
-          {#if pending !== null && offers.length > 0}
-            <!-- The offers of the completion, under the caret. `onmousedown` is
-                 stopped so that a click on an offer is not a click on the page. -->
-            <ul
-              class="offers menu-box"
-              role="listbox"
-              aria-label={say("completion.title")}
-              style:left="{caret.x * scale}px"
-              style:top="{caret.bottom * scale + 4}px"
-              onmousedown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-            >
-              {#each offers as offer, rank}
-                <!-- svelte-ignore a11y_click_events_have_key_events -->
-                <li
-                  role="option"
-                  aria-selected={rank === chosen}
-                  class:chosen={rank === chosen}
-                  onmousemove={() => (chosen = rank)}
-                  onclick={() => accept(offer)}
-                >
-                  <span class="name">{offer.candidate.label}</span>
-                  <span class="detail">{offer.candidate.detail}</span>
-                  <span class="kind">{say(`completion.${offer.kind}` as keyof Words)}</span>
-                </li>
-              {/each}
-            </ul>
+          {#if document.shown?.empty_caption}
+            <!-- Nothing on the page says that the caret is in a caption: these words do. -->
+            <div class="caption-here" style:left="{caret.x * scale + 4}px" style:top="{caret.top * scale}px">
+              {say("caption.here")}
+            </div>
           {/if}
         {/if}
       </div>
@@ -428,6 +416,9 @@
     }}
   ></textarea>
 </div>
+{#if caretLine && focused}
+  <Offers {naming} line={caretLine} />
+{/if}
 
 <style>
   .area {
@@ -484,6 +475,14 @@
     background: var(--paper-accent);
     pointer-events: none;
   }
+  .caption-here {
+    position: absolute;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--ink-soft);
+    background: var(--panel);
+    pointer-events: none;
+  }
   .caret.blinking {
     animation: blink 1.1s steps(1) infinite;
   }
@@ -491,45 +490,6 @@
     50% {
       opacity: 0;
     }
-  }
-  .offers {
-    position: absolute;
-    z-index: 4;
-    width: 420px;
-    max-height: 260px;
-    overflow: auto;
-    margin: 0;
-    list-style: none;
-    cursor: default;
-    font-family: var(--font);
-    font-size: var(--text);
-    color: var(--ink);
-  }
-  .offers li {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0 12px;
-    padding: 4px 8px;
-    border-radius: var(--radius);
-  }
-  .offers li.chosen {
-    background: var(--accent-soft);
-  }
-  .offers .name {
-    font-family: var(--mono);
-  }
-  .offers .kind {
-    grid-row: 1;
-    grid-column: 2;
-    font-size: var(--text-small);
-    color: var(--ink-soft);
-  }
-  .offers .detail {
-    grid-column: 1 / -1;
-    color: var(--ink-soft);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   /* The field is there for the keyboard, not to be seen. */
   .field {

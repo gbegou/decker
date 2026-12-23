@@ -1,8 +1,8 @@
 <!--
   The speaker's notes of the slide shown, in a plain field under the canvas. What is
-  typed is sent after a short pause, and when the keyboard leaves (`SetNotes`). Notes
-  that hold more than plain words (a formula, a style) are shown, not edited: they are
-  edited in the source.
+  typed is sent after a short pause, and when the keyboard leaves (`SetNotes`). A
+  formula and a citation are shown as they are written, `$x^2$` and `[@key]`, and are made by
+  writing them so; a style is not shown, and is kept (see `slides/text.ts`).
 
   Misspelt words are underlined in red: the text is drawn again, in the same place and the
   same letters, behind the field (which is see-through), with a wavy line under the words the
@@ -13,7 +13,7 @@
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findSlide } from "../../slides/model";
   import { notesWords, segments } from "../../slides/spelling";
-  import { notesPlain, notesText } from "../../slides/text";
+  import { notesEdited, notesShown, placeInField } from "../../slides/text";
   import type { SlideSite } from "../../wire/SlideSite";
   import { say } from "../../words/words";
 
@@ -28,7 +28,7 @@
   const PAUSE = 500;
 
   const slide = $derived(findSlide(presentation.model, presentation.slide));
-  const plain = $derived(slide ? notesPlain(slide.notes) : "");
+  const plain = $derived(slide ? notesShown(slide.notes) : "");
 
   let field: HTMLTextAreaElement | undefined = $state();
   let mirror: HTMLDivElement | undefined = $state();
@@ -38,7 +38,13 @@
 
   /** The misspelt words of the notes, as the session last reported; none while the field holds what was not sent. */
   const wrong = $derived(
-    presentation.spell.on && plain !== null && value === plain && slide ? notesWords(presentation.spell.words.get(slide.id)) : [],
+    presentation.spell.on && value === plain && slide
+      ? notesWords(presentation.spell.words.get(slide.id)).map(({ start, end }) => ({
+          start: placeInField(slide.notes, start),
+          end: placeInField(slide.notes, end),
+          place: start,
+        }))
+      : [],
   );
   const pieces = $derived(segments(value, wrong, caret));
 
@@ -78,47 +84,44 @@
     const container = { type: "Slide" as const, value: typedFor };
     // The notes go to the slide they were typed for: it is shown (nothing chosen on it) first.
     if (presentation.slide !== typedFor) presentation.select({ type: "Elements", value: { container, elements: [] } });
-    presentation.run({ type: "SetNotes", value: notesText(field.value) });
+    const before = findSlide(presentation.model, typedFor)?.notes ?? [];
+    presentation.run({ type: "SetNotes", value: notesEdited(before, field.value) });
   }
 
   // The field shows the notes of the slide, unless the person is typing in it.
   $effect(() => {
     const text = plain;
-    if (field && document.activeElement !== field && text !== null) field.value = text;
+    if (field && document.activeElement !== field) field.value = text;
     look();
   });
 </script>
 
 <section class="notes" aria-label={say("notes.title")}>
-  {#if slide && plain === null}
-    <p>{say("notes.inSource")}</p>
-  {:else}
-    <div class="wrap">
-      <div class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece}{#if piece.wrong}<span class="wrong" data-squiggle data-place={piece.place}>{piece.text}</span>{:else}{piece.text}{/if}{/each}</div>
-      <textarea
-        bind:this={field}
-        data-notes
-        placeholder={say("notes.hint")}
-        disabled={!slide}
-        spellcheck="false"
-        oninput={() => {
-          typedFor = presentation.slide;
-          look();
-          clearTimeout(waiting);
-          waiting = setTimeout(send, PAUSE);
-        }}
-        onkeyup={look}
-        onclick={look}
-        onfocus={look}
-        oncontextmenu={context}
-        onscroll={() => mirror && field && (mirror.scrollTop = field.scrollTop)}
-        onblur={() => {
-          send();
-          look();
-        }}
-      ></textarea>
-    </div>
-  {/if}
+  <div class="wrap">
+    <div class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece}{#if piece.wrong}<span class="wrong" data-squiggle data-place={piece.place}>{piece.text}</span>{:else}{piece.text}{/if}{/each}</div>
+    <textarea
+      bind:this={field}
+      data-notes
+      placeholder={say("notes.hint")}
+      disabled={!slide}
+      spellcheck="false"
+      oninput={() => {
+        typedFor = presentation.slide;
+        look();
+        clearTimeout(waiting);
+        waiting = setTimeout(send, PAUSE);
+      }}
+      onkeyup={look}
+      onclick={look}
+      onfocus={look}
+      oncontextmenu={context}
+      onscroll={() => mirror && field && (mirror.scrollTop = field.scrollTop)}
+      onblur={() => {
+        send();
+        look();
+      }}
+    ></textarea>
+  </div>
 </section>
 
 <style>
@@ -164,10 +167,5 @@
   .wrong {
     text-decoration: underline wavy var(--error);
     text-decoration-thickness: 1px;
-  }
-  p {
-    margin: 0;
-    padding: 8px 12px;
-    color: var(--ink-soft);
   }
 </style>

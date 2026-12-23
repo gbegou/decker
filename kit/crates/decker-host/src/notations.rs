@@ -87,10 +87,21 @@ impl Host {
                 }),
             ),
             Call::ChangeNotations { session, change } => self.change_notations(session, *change),
+            Call::DrawSymbols { symbols } => Reply::Drawn(self.draw_symbols(&symbols)),
             Call::ReadPreamble { session, text } => self.read_preamble(session, text),
             other => return Err(other),
         };
         Ok(reply)
+    }
+
+    /// Draws symbols, from their Typst form, else from what their LaTeX form is in Typst.
+    fn draw_symbols(&self, symbols: &[Spelled]) -> Vec<Option<String>> {
+        let formulas: Vec<String> = symbols
+            .iter()
+            .map(|one| if one.typst.trim().is_empty() { to_typst(&one.latex).typst } else { one.typst.clone() })
+            .collect();
+        let formulas: Vec<&str> = formulas.iter().map(String::as_str).collect();
+        decker_typeset::draw_formulas(&self.engine, &formulas)
     }
 
     /// Changes the notations in the session, which sends its pages again if the document

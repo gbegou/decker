@@ -209,10 +209,51 @@ fn typst_markup_is_put_in_as_it_is() {
 }
 
 #[test]
+fn typst_markup_is_in_the_colour_of_the_slides_text() {
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Sea", presentation.settings.size);
+    theme.style.color = Some(Color { red: 27, green: 42, blue: 58 });
+    presentation.push_theme(theme);
+    let slide = presentation.push_slide(SlideAttrs { layout: Some("Sea".into()), ..SlideAttrs::default() });
+    let kind = ElementKind::Typst(TypstBox { source: "Words".into() });
+    presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..ElementAttrs::default() }, kind);
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(source.contains("slides.typst-box(colour: rgb(\"#1b2a3a\")"), "{source}");
+}
+
+#[test]
+fn a_damaged_picture_is_set_aside_and_the_other_elements_stay() {
+    let (presentation, _, id) = one(ElementKind::Picture(PictureBox {
+        picture: Picture { source: "cut.png".into(), ..Picture::default() },
+        ..PictureBox::default()
+    }));
+    let files = Files::none().with("cut.png", b"no picture at all".to_vec());
+    let done = typeset(&Engine::new(), &presentation, &files, &Options::default()).expect("the slide is typeset");
+    assert!(done.failed.get(&id).is_some_and(|said| said.contains("cut.png")), "{:?}", done.failed);
+}
+
+#[test]
+fn a_text_that_would_not_be_seen_on_a_dark_layout_is_white() {
+    let dark = Some(Color { red: 11, green: 61, blue: 92 });
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Sea", presentation.settings.size);
+    theme.style.color = Some(Color { red: 27, green: 42, blue: 58 });
+    presentation.push_theme(theme);
+    let on = |background| SlideAttrs { layout: Some("Sea".into()), background, ..SlideAttrs::default() };
+    for (background, expected) in [(dark, "#ffffff"), (None, "#1b2a3a")] {
+        let slide = presentation.push_slide(on(background));
+        let kind = ElementKind::Formula(decker_slides::Formula { source: "x".into(), ..Default::default() });
+        presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..Default::default() }, kind);
+        let source = sound(&presentation, &Options::default()).written.source;
+        assert!(source.contains(&format!("colour: rgb(\"{expected}\")")), "{source}");
+    }
+}
+
+#[test]
 fn references_print_the_bibliography_once_without_a_title() {
     let (mut presentation, _, _) = one(ElementKind::References(References::default()));
     let without = write(&presentation, &Options::default()).source;
-    assert!(without.contains("slides.references(size: 18pt, none)"), "{without}");
+    assert!(without.contains("slides.references(size: 18pt, colour: none, none)"), "{without}");
     sound(&presentation, &Options::default());
     presentation.meta.bibliography = vec!["works.bib".into()];
     let with = write(&presentation, &Options::default()).source;

@@ -10,6 +10,18 @@ printed at the end of the document, in the style of the [layout](layout.md).
 
 ## Adding works
 
+The quickest ways need no manager:
+
+- **Paste** the BibTeX of a paper in the sentence where you cite it: the work goes into the bibliography and the
+  citation at the caret.
+- **Drop** a `.bib` file on the page, or choose it with **Insert, Works from a .bib file…**: all its works can be
+  cited with **@**.
+
+decker does not look anything up on the network, so a DOI or an arXiv number alone brings no work: copy the
+BibTeX from the page of the paper.
+
+In the manager:
+
 - **Paste BibTeX**: copy the BibTeX of a paper from the site of the journal, paste, **Add the works**.
 - **Import a file…**: a whole `.bib` file. Works you already have are not added twice.
 - **New work**: fill in the form. The fields with a star are needed. **Suggest a key** makes one from

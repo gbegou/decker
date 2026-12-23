@@ -26,7 +26,7 @@ where you put it.
 ## A table
 
 **Insert, Table** makes three columns and three rows. Type in the cells: **Tab** goes to the next one,
-and after the last cell to the caption.
+and after the last cell makes a new row. **↓** from the last row goes to the caption.
 
 ![A table and its panel](../images/write-table.png)
 
@@ -50,5 +50,5 @@ Click **Done** to go back to the text. To change the drawing, double-click it, o
 
 ## Computer code
 
-**Insert, Code** makes a listing. Write the code in the panel, and the name of its language (`python`,
+**Insert, Code listing** makes a listing. Write the code in the panel, and the name of its language (`python`,
 `c`) to have it coloured.

@@ -4,17 +4,17 @@
 // menus read the registry. Their names and help are in the words table
 // (kit/apps/ui/src/words/en.ts) under the same id.
 
-import { Registry } from "$ui/commands/registry";
+import { Registry, type CommandId } from "$ui/commands/registry";
 import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import type { OpenDocument } from "$ui/document/open.svelte";
 import { passageOf } from "$ui/document/review";
 import type { Panels } from "$ui/panels/panels.svelte";
-import { cellOf, emptyTable, tableCommand, type TableAction } from "$ui/document/tables";
+import { cellOf, emptyTable, tableCommand, type TableAction, mergeAt, widerMerge } from "$ui/document/tables";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
-import { formatCommands, type FormatWindow } from "./formatCommands";
+import { formatCommands, type FormatWindow } from "$ui/commands/format";
 import { insertCommands, type InsertWindow } from "./insertCommands";
 import { languageCommands, type LanguageWindow } from "./languageCommands";
 
@@ -33,10 +33,18 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
    * the keyboard back to the page (the panel stays and follows the caret).
    */
   toggleProperties: () => void;
+  /** Gives the keyboard to a panel that was just opened, by the name of its pane (panes.ts). */
+  entered: (pane: string) => void;
+  /** Takes the keyboard to the next panel of the window, or the one before. */
+  movePane: (forward: boolean) => void;
   /** Puts a formula in the line and opens its panel. */
   insertFormula: () => void;
   /** Adds an equation and opens its panel. */
   insertEquation: () => void;
+  /** Asks for a `.bib` file and adds its works to the bibliography. */
+  addWorks: () => void;
+  /** Starts naming what to refer to at the caret, as `@` does. */
+  insertCitation: () => void;
   /** Whether the panel of the title block and the layout shows. */
   whole: boolean;
   /** Whether the list of tracked changes and comments shows. */
@@ -94,6 +102,11 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   settings: () => void;
 }
 
+/** The commands of the Table menu on the cell of the caret, in its order; `|` draws a line. */
+export const TABLE_MENU: (CommandId | "|")[] = [
+  "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn", "|", "mergeRight", "mergeDown", "splitCell",
+];
+
 /** The zoom steps: each "zoom in" goes to the next one. */
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3];
 
@@ -104,7 +117,7 @@ export function zoomStep(zoom: number, direction: 1 | -1): number {
 }
 
 export function commandsOf(document: OpenDocument, window: Window): Registry {
-  const registry = new Registry();
+  const registry = new Registry(document.order);
   /** The style at the selection, as the session last told. */
   const style = (): CharStyle | undefined => document.shown?.style;
   /** A command that switches a yes-or-no style, such as bold. */
@@ -127,6 +140,24 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     if (selection?.type !== "Text") return false;
     return JSON.stringify(selection.value.anchor) !== JSON.stringify(selection.value.focus);
   };
+
+  /** Whether words are selected, not a whole block. */
+  const inWords = (): boolean => document.shown?.selection.type === "Text" && selected();
+
+  /** Merges the cell of the caret with the next, or splits it: the table is asked for first. */
+  const joinCells = async (way: "right" | "down" | "split"): Promise<void> => {
+    const cell = cellOf(document.shown?.selection);
+    const kind = cell && (await document.block(cell.block))?.kind;
+    if (!cell || !kind || kind.type !== "Table") return;
+    if (way === "split") {
+      const merged = mergeAt(kind.value, cell);
+      if (merged) document.run({ type: "UnmergeCells", value: { block: cell.block, row: merged.row, column: merged.column } });
+      return;
+    }
+    const merge = widerMerge(kind.value, cell, way);
+    if (merge) document.run({ type: "MergeCells", value: { block: cell.block, merge } });
+  };
+  const inCell = (): boolean => cellOf(document.shown?.selection) !== null;
 
   /** A command of the Table menu: it needs the caret in a cell. */
   const inTable = (id: TableAction) => ({
@@ -171,6 +202,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       id: "redo",
       about: () => document.redoName,
       shortcut: "Mod+Shift+Z",
+      also: ["Mod+Y"],
       run: () => document.input({ type: "Redo" }),
       enabled: () => document.redoName !== null,
     },
@@ -187,10 +219,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     toggle("strike", (s) => s.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
     toggle("code", (s) => s.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
-    ...formatCommands(document, window),
+    ...formatCommands({ style, enabled: () => true, selected: inWords, change: (value) => document.input({ type: "Style", value }) }, window),
     ...languageCommands(document, window),
     { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
     { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
+    { id: "addWorks", run: window.addWorks },
+    { id: "insertCitation", shortcut: "Mod+Shift+R", run: window.insertCitation },
     { id: "insertNote", shortcut: "Mod+Alt+F", run: () => document.input({ type: "PutNote" }) },
     { id: "insertCode", run: window.insertCode },
     ...insertCommands(document, window),
@@ -204,10 +238,17 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     inTable("columnRight"),
     inTable("removeRow"),
     inTable("removeColumn"),
+    { id: "mergeRight", enabled: inCell, run: () => void joinCells("right") },
+    { id: "mergeDown", enabled: inCell, run: () => void joinCells("down") },
+    { id: "splitCell", enabled: inCell, run: () => void joinCells("split") },
     {
       id: "trackChanges",
       shortcut: "Mod+Shift+T",
-      run: () => document.run({ type: "SetTracking", value: !window.tracking }),
+      run: () => {
+        // Changes that nobody signs are of no use to who reviews them.
+        if (!window.tracking && document.author === "") window.settings();
+        document.run({ type: "SetTracking", value: !window.tracking });
+      },
       active: () => window.tracking,
     },
     {
@@ -226,13 +267,13 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       run: window.comment,
       enabled: () => passageOf(document.shown?.selection) !== null,
     },
-    { id: "toggleDocument", run: () => (window.whole = !window.whole), active: () => window.whole },
-    { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
+    { id: "toggleDocument", run: () => ((window.whole = !window.whole), window.entered("whole")), active: () => window.whole },
+    { id: "toggleVersions", run: () => ((window.versions = !window.versions), window.entered("versions")), active: () => window.versions },
     // The bibliography manager.
-    { id: "toggleBibliography", run: () => window.panels.show("bibliography"), active: () => window.panels.isDocked("bibliography") },
+    { id: "toggleBibliography", run: () => (window.panels.show("bibliography"), window.entered("bibliography")), active: () => window.panels.isDocked("bibliography") },
     { id: "newWork", run: () => window.panels.create("bibliography") },
     // The notation manager.
-    { id: "toggleNotations", run: () => window.panels.show("notations"), active: () => window.panels.isDocked("notations") },
+    { id: "toggleNotations", run: () => (window.panels.show("notations"), window.entered("notations")), active: () => window.panels.isDocked("notations") },
     { id: "newNotation", run: () => window.panels.create("notations") },
     ...macroCommands(window.macros),
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
@@ -247,6 +288,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     },
     // F4, as the properties of Visual Studio and others: see `toggleProperties`.
     { id: "properties", shortcut: "F4", run: () => window.toggleProperties(), everywhere: true },
+    { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true },
+    { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true },
     { id: "toggleOutline", run: () => (window.outline = !window.outline), active: () => window.outline },
     {
       id: "toggleSource",

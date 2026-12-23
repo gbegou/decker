@@ -37,11 +37,17 @@
   /** The words of an error, whatever was thrown. */
   const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-  async function open(path: string): Promise<void> {
+  /** Whether the open presentation was just made here. */
+  let fresh = $state(false);
+
+  async function open(path: string, made = false): Promise<void> {
+    // A file of layouts holds no slide to show: it is for making a presentation that has its look.
+    if (/\.dkl$/i.test(path)) return createFrom(path);
     failure = null;
     try {
       const opened = await OpenPresentation.open(backend, path, name, say("stage.notPresentation"));
       await presentation?.close();
+      fresh = made;
       presentation = opened;
       remember(localStorage, path);
     } catch (error) {
@@ -75,12 +81,12 @@
       failure = reason(error);
       return;
     }
-    await open(path);
+    await open(path, true);
   }
 
-  /** Asks for a file of layouts (or a presentation) and where, makes a new presentation with them, and opens it. */
-  async function createFrom(): Promise<void> {
-    const layouts = await backend.choosePresentation?.();
+  /** Makes a new presentation with the layouts of a file (asked for when not given), where asked, and opens it. */
+  async function createFrom(from?: string): Promise<void> {
+    const layouts = from ?? (await backend.choosePresentation?.());
     if (!layouts) return;
     const path = await backend.chooseNewDocument();
     if (!path) return;
@@ -91,7 +97,7 @@
       failure = reason(error);
       return;
     }
-    await open(path);
+    await open(path, true);
   }
 
   /** Asks for a PowerPoint file and a folder, reads the file as a new presentation there, and opens it. */
@@ -136,7 +142,7 @@
 {#if presentation}
   <!-- The key makes a fresh editor for another presentation. -->
   {#key presentation.session}
-    <Editor {backend} {presentation} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} onlayouts={createFrom} />
+    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
   {/key}
   {#if imported}
     <div class="toast" role="status">
@@ -162,7 +168,7 @@
     lead={say("stage.lead")}
     actions={[
       { name: say("stage.new"), icon: "newFile", run: create },
-      { name: say("stage.newFromLayouts"), icon: "layouts", run: createFrom },
+      { name: say("stage.newFromLayouts"), icon: "layouts", run: () => createFrom() },
       { name: say("stage.open"), icon: "file", run: choose },
       { name: say("stage.openFolder"), icon: "folder", run: chooseFolder },
       { name: say("stage.import"), icon: "import", run: importFile },

@@ -6,7 +6,8 @@ A build is what happens on a slide when you click: something appears, moves, cha
 
 ## Making one
 
-Select an element. Under **Builds** in the panel:
+Select an element, or several that come together, and choose **Arrange, Appear at the next click** (Ctrl+Shift+A).
+The panel has the rest, under **Builds**:
 
 - **Appear at the next click**, **Disappear**, **Move**, **Turn**, **Colour the text** each add a click.
 - For a text, the list **Comes** can be **One paragraph a click**; for a table, one row or one column.

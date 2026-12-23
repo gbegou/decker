@@ -155,6 +155,9 @@ fn formulas_written_for_word_come_back() {
         ("cases(1 & x > 0, 0 & x <= 0)", "cases(1 & x > 0, 0 & x ≤ 0)"),
         ("u_i^2", "u_i^2"),
         ("alpha + beta", "α + β"),
+        // Symbols that Unicode calls the same as a letter, and that are not.
+        ("ell + RR", "ℓ + ℝ"),
+        ("epsilon + epsilon.alt + phi.alt", "ε + ϵ + ϕ"),
     ] {
         let read = back(source);
         assert_eq!(read, expected, "{source}");

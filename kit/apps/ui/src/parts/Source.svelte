@@ -43,8 +43,10 @@
     markdown?: boolean;
     /** What the editor is called, for a screen reader. */
     title?: keyof Words;
+    /** Where the editor opens in the text it is given: at what the window shows. Default: the start. */
+    start?: (text: string) => number;
   }
-  let { document, markdown: isMarkdown = true, title = "source.title" }: Props = $props();
+  let { document, markdown: isMarkdown = true, title = "source.title", start = () => 0 }: Props = $props();
 
   /** How long after the last key the text is sent, in milliseconds. */
   const PAUSE = 300;
@@ -109,7 +111,11 @@
         }),
       ],
     });
-    void fill();
+    void fill().then(() => {
+      if (!view) return;
+      const at = Math.min(start(view.state.doc.toString()), view.state.doc.length);
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 8 }) });
+    });
     // A save asked while the text waits for a pause takes the text as it is.
     document.holdsUnsent(send);
   });

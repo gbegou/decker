@@ -266,3 +266,29 @@ fn latex_typesets_the_exported_folder() {
     }
     assert!(to.join("main.pdf").exists());
 }
+
+#[test]
+fn what_the_export_writes_the_importer_reads_back() {
+    // The title block of `article` has no command for an institution, an address or keywords:
+    // both sides must agree on how they are written. The paper of the manual has them all.
+    let source = include_str!("../../../../apps/manual/samples/pendulum/document.md");
+    let notations = include_str!("../../../../apps/manual/samples/pendulum/notations.toml");
+    let before = decker_doc::format::read(source, &std::collections::BTreeSet::new()).expect("a document");
+    let set = decker_science::notations::NotationSet::from_toml(notations).expect("notations");
+    let written = write(&before, Some(&set));
+    // What the file of the notations defines.
+    let defined = "\\newcommand{\\period}{T}\\newcommand{\\length}{\\ell}\\newcommand{\\amplitude}{\\theta_0}\
+                   \\DeclareAcronym{agm}{short = {AGM}, long = {arithmetic-geometric mean}}";
+    let after = crate::from_latex::read(&written.tex.replace("\\input{notations}", defined), "main.tex");
+    assert!(after.diagnostics.iter().all(|one| one.code == "latex.unknown-work"), "{:?}", after.diagnostics);
+    let meta = &after.document.meta;
+    assert_eq!(meta.affiliations, before.meta.affiliations);
+    assert_eq!(meta.keywords, before.meta.keywords);
+    let people = |meta: &decker_doc::Metadata| -> Vec<(String, String, Vec<usize>)> {
+        meta.authors.iter().map(|one| (one.name.clone(), one.email.clone(), one.affiliations.clone())).collect()
+    };
+    assert_eq!(people(meta), people(&before.meta));
+    // The page too, to a tenth of a point.
+    let sheet = |document: &decker_doc::Document| decker_layout::resolve(&document.layout, "en").page.width;
+    assert!((sheet(&after.document) - sheet(&before)).abs() < 0.1);
+}

@@ -50,6 +50,16 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step && menu) {
+      // The arrows go from one line to the next, round at the ends, as in every menu.
+      const lines = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+      const at = lines.indexOf(document.activeElement as HTMLButtonElement);
+      lines[(at + step + lines.length) % lines.length]?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();

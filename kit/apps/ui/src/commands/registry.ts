@@ -20,8 +20,15 @@ export interface Command {
   about?: () => string | null;
   /** Its keyboard shortcut, if it has one: "Mod+B". */
   shortcut?: string;
+  /** Other shortcuts that do it too, not shown: the keys another program gives to it. */
+  also?: string[];
   /** Does it. */
   run: () => void;
+  /**
+   * What its shortcut does at once, before the command waits for what was typed before it:
+   * a command that opens a text gives it the keyboard here, so that no letter is lost.
+   */
+  before?: () => void;
   /** Whether it can be done now (default: yes). A button is greyed otherwise. */
   enabled?: () => boolean;
   /** Whether it is "on" now, for commands that switch something (bold). */
@@ -41,6 +48,12 @@ export type CommandId = {
 
 export class Registry {
   private commands = new Map<CommandId, Command>();
+
+  /**
+   * `order` runs a command once what was typed before it is known to be done (see
+   * `document/order.ts`); without it, a command runs at once.
+   */
+  constructor(private order: { run(command: () => void): void } = { run: (command) => command() }) {}
 
   /** Adds commands. A command added twice replaces the first. */
   add(...commands: Command[]): void {
@@ -79,9 +92,13 @@ export class Registry {
   press(pressed: Pressed, mac: boolean, inField = false): boolean {
     const shortcut = shortcutOf(pressed, mac);
     if (!shortcut) return false;
-    const command = this.all().find((candidate) => candidate.shortcut === shortcut);
+    const command = this.all().find((candidate) => candidate.shortcut === shortcut || candidate.also?.includes(shortcut));
     if (!command || (inField && !command.everywhere)) return false;
-    if (command.enabled?.() !== false) command.run();
+    // Whether it can be done is asked then too: a letter typed just now can be undone.
+    if (command.enabled?.() !== false) command.before?.();
+    this.order.run(() => {
+      if (command.enabled?.() !== false) command.run();
+    });
     return true;
   }
 }

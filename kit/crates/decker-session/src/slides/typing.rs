@@ -15,18 +15,20 @@
 //! if it were not turned, so the click is first turned back about the centre of the
 //! element's frame ([`decker_typeset::slides::Frame::unturn`]).
 
+mod atoms;
 mod keys;
 
 use decker_doc::word_around;
-use decker_slides::edit::{stretches, Command, EditError, Position, Selection};
+use decker_slides::edit::{stretches, Command, EditError, Editor, Position, Selection, SlideChange, Stamp};
 use decker_slides::{Container, ElementId, ElementKind, Part, Point, SlideId};
-use decker_text::{CharStyle, Inline, StyleChange, Text};
+use decker_text::{CharStyle, Inline, InlineKind, StyleChange, Text};
 use decker_typeset::slides::{frames, Frame};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::shown::TextShown;
 use super::OpenPresentation;
+use crate::complete::Offer;
 use crate::open::Key;
 
 /// What a person did on the canvas while typing in an element.
@@ -72,6 +74,19 @@ pub enum SlideInput {
     },
     /// Selects the whole text of the element: every paragraph of a box, or the cell.
     SelectAll,
+    /// Put this text in the place of the selection: a formula, a citation.
+    Put(Text),
+    /// Chose an offer of the completion: the characters typed since `@` (`back` of them,
+    /// the `@` included) are replaced by what the offer names, as in a document.
+    Complete {
+        /// How many characters before the caret the offer replaces.
+        back: usize,
+        /// The offer that was chosen.
+        offer: Offer,
+    },
+    /// Give the selected atom (a formula, a citation) a new content, and keep it
+    /// selected: what its panel does while the person edits it.
+    SetAtom(InlineKind),
 }
 
 impl OpenPresentation {
@@ -83,12 +98,57 @@ impl OpenPresentation {
     ///
     /// [`EditError`] when a command does not apply; nothing is changed then.
     pub fn input(&mut self, input: SlideInput) -> Result<bool, EditError> {
+        let named = self.section_of_title();
+        let changed = self.act(input)?;
+        if let Some(slide) = named.filter(|_| changed) {
+            self.rename_section(slide)?;
+        }
+        Ok(changed)
+    }
+
+    /// The slide shown, when it starts a section called as its title.
+    fn section_of_title(&self) -> Option<SlideId> {
+        let slide = self.presentation.slide(self.shown_slide()?)?;
+        (slide.attrs.section.as_ref()? == &slide.title()).then_some(slide.id)
+    }
+
+    /// Gives the section a slide starts the words its title has now: they were the same
+    /// before the key, so the person renames both. It is undone with the letters typed. A
+    /// title just emptied leaves the section its name.
+    fn rename_section(&mut self, slide: SlideId) -> Result<(), EditError> {
+        let Some(found) = self.presentation.slide(slide) else { return Ok(()) };
+        let title = found.title();
+        if title.trim().is_empty() || found.attrs.section.as_ref() == Some(&title) {
+            return Ok(());
+        }
+        let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
+        let on = Selection::Slides(vec![slide]);
+        let change = Editor::new(&mut self.presentation, stamp)
+            .run(Command::ChangeSlides(SlideChange::Section(Some(title))), &on)?;
+        self.history.did(change.undo, self.selection.clone(), true);
+        let typing = self.typing.take();
+        self.changed();
+        self.typing = typing;
+        Ok(())
+    }
+
+    /// Does what [`OpenPresentation::input`] says, whatever it means for the section.
+    fn act(&mut self, input: SlideInput) -> Result<bool, EditError> {
         self.selection = self.selection.kept(&self.presentation);
         // The column the up and down arrows follow is kept only between such moves.
         let keeps_column = matches!(input, SlideInput::Key { key: Key::Up | Key::Down, .. });
         let changed = match input {
             SlideInput::Key { key, extend, word } => self.key(key, extend, word)?,
-            SlideInput::Type(text) => self.type_text(&text)?,
+            SlideInput::Type(text) => {
+                let changed = self.type_text(&text)?;
+                if text == "$" {
+                    self.close_formula()?;
+                }
+                changed
+            }
+            SlideInput::Put(text) => self.put(text)?,
+            SlideInput::Complete { back, offer } => self.complete(back, &offer)?,
+            SlideInput::SetAtom(kind) => self.set_atom(kind)?,
             SlideInput::Click { x, y, extend, count } => {
                 self.click(Point { x, y }, extend, count);
                 false
@@ -122,7 +182,8 @@ impl OpenPresentation {
         let boxes = letters.map_or_else(Vec::new, |letters| {
             ranges.iter().flat_map(|(part, start, end)| letters.stretch(part, *start, *end)).collect()
         });
-        Some(TextShown { element: from.element, caret, boxes, style })
+        let atom = self.selected_atom();
+        Some(TextShown { element: from.element, caret, boxes, style, atom })
     }
 
     /// The style letters typed at the selection take: the one set at this very caret
@@ -169,7 +230,7 @@ impl OpenPresentation {
     }
 
     /// Types characters over the selection, in the style of the letter before.
-    fn type_text(&mut self, typed: &str) -> Result<bool, EditError> {
+    pub(super) fn type_text(&mut self, typed: &str) -> Result<bool, EditError> {
         let Selection::Text { from, to } = &self.selection else { return Ok(false) };
         if typed.is_empty() {
             return Ok(false);

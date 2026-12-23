@@ -69,18 +69,20 @@
     <div class="crop" role="group" aria-label={say("figure.crop")}>
       <span>{say("figure.crop")}</span>
       {#each SIDES as side}
-        <input
-          type="number"
-          min="0"
-          step="any"
-          aria-label={say(`figure.${side}`)}
-          placeholder={say(`figure.${side}`)}
-          value={cropField(picture.crop, side)}
-          onchange={(event) => {
-            const typed = event.currentTarget.value;
-            changePicture(rank, (changed) => (changed.crop = cropWith(changed.crop, side, typed)));
-          }}
-        />
+        <label class="side">
+          <span>{say(`figure.${side}`)}</span>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            placeholder="0"
+            value={cropField(picture.crop, side)}
+            onchange={(event) => {
+              const typed = event.currentTarget.value;
+              changePicture(rank, (changed) => (changed.crop = cropWith(changed.crop, side, typed)));
+            }}
+          />
+        </label>
       {/each}
     </div>
     {#if figure.pictures.length > 1}
@@ -145,15 +147,18 @@
   }
   .crop {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* Two a line: the name of a side is never cut, nor the number under it. */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
-  .crop span {
+  .crop > span {
     grid-column: 1 / -1;
     color: var(--ink-soft);
     font-size: var(--text-small);
   }
   .crop input {
+    box-sizing: border-box;
+    width: 100%;
     min-width: 0;
   }
   .keys {

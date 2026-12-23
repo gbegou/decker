@@ -1,5 +1,5 @@
 //! The bibliography manager's calls: the list of works and changes to them. The master
-//! library has its own file (`library.rs`).
+//! library has its own file (`library.rs`). Also what completes a name being typed.
 //!
 //! What they do is in `decker-session` (`works.rs`, `open/bibliography.rs`); this file
 //! only carries the calls to a session and its answers back.
@@ -8,6 +8,9 @@ use decker_session::works_with;
 
 use crate::host::Host;
 use crate::messages::{Call, Reply};
+
+/// How many candidates of each kind a completion offers.
+const OFFERS: usize = 12;
 
 impl Host {
     /// Answers a call about the bibliography. Any other call is given back (`Err`), for the
@@ -20,10 +23,23 @@ impl Host {
                     Reply::Works(Box::new(works_with(open.document(), open.companions(), Some(open.library()))))
                 }),
             ),
+            Call::Complete { session, typed, formula } => self.offers(session, typed, formula),
             Call::ChangeWorks { session, file, change } => self.change_works(session, file, *change),
             other => return Err(other),
         };
         Ok(reply)
+    }
+
+    /// What can complete a name being typed, in a document or in the text of a slide: both
+    /// offer the same names.
+    fn offers(&self, session: crate::SessionId, typed: String, formula: bool) -> Reply {
+        let offered = move |names: &decker_session::Names| {
+            Reply::Offers(if formula { names.in_formula(&typed, OFFERS) } else { names.after_at(&typed, OFFERS) })
+        };
+        if self.is_presentation_session(session) {
+            return self.ask_slides(session, Box::new(move |open| offered(&open.names())));
+        }
+        self.in_library(session, move |open| offered(&open.names()))
     }
 
     /// Changes the works in the session, which sends its pages again if the document
@@ -34,6 +50,9 @@ impl Host {
         file: Option<String>,
         change: decker_session::BibChange,
     ) -> Reply {
+        if self.is_presentation_session(session) {
+            return self.change_works_of_slides(session, change);
+        }
         let answered = self.change_for(session, move |open| match open.change_bibliography(file.as_deref(), change) {
             Ok(changed) => {
                 let done = changed.done.clone();
@@ -42,5 +61,22 @@ impl Host {
             Err(error) => (Reply::Failed(error.to_string()), None),
         });
         answered.unwrap_or_else(|| crate::host::unknown(session))
+    }
+
+    /// Adds works to a presentation. Its works are otherwise edited in the document or the
+    /// library they come from: Stage has no manager of its own.
+    fn change_works_of_slides(&self, session: crate::SessionId, change: decker_session::BibChange) -> Reply {
+        let decker_session::BibChange::Import { text } = change else {
+            return Reply::Failed("the works of a presentation can only be added to".to_string());
+        };
+        self.change_slides(session, move |open| match open.import_works(&text) {
+            Ok(changed) => (Reply::WorksChanged(Box::new(changed)), true),
+            Err(why) => (Reply::Failed(why), false),
+        })
+    }
+
+    /// Whether a session is that of a presentation, and not of a document.
+    fn is_presentation_session(&self, session: crate::SessionId) -> bool {
+        self.presentations().contains_key(&session)
     }
 }

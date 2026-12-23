@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NOTATIONS_FILE;
-use decker_slides::{ElementId, Presentation};
+use decker_slides::{ElementId, ElementKind, Presentation};
 
 use super::{write, Options, Pages, Written};
 use crate::engine::{CompileError, Compiled, Engine};
 use crate::files::Files;
+use crate::typeset::formula_at;
 
 /// How many times a presentation is written again with what Typst refused set aside.
 /// Each round sets aside at least one more element (or the notations, or the preamble).
@@ -96,6 +97,11 @@ pub fn typeset(
             file_problems.push(problem);
             continue;
         }
+        if round < ROUNDS
+            && crate::damaged::set_aside(engine, files, &errors, pictures(presentation, &written), &mut options.failed)
+        {
+            continue;
+        }
         let first = || errors.0.first().map(|error| error.message.clone());
         // A mistake that is not in the source and comes with notations is taken to be
         // theirs: the presentation is typeset without them, once.
@@ -112,22 +118,44 @@ pub fn typeset(
                 continue;
             }
         }
-        let before = options.failed.len();
-        for error in &errors.0 {
-            if let Some(element) = error.source.as_ref().and_then(|range| element_at(&written, range.start)) {
-                // `entry(…).or_insert_with(…)` keeps the first thing said of an element.
-                options.failed.entry(element).or_insert_with(|| error.message.clone());
-            }
-        }
+        let before = options.failed.len() + options.texts.refused.len();
+        set_aside(&errors, &written, &mut options);
         // No element is to blame: it may be the notes, which are then written as plain
         // words, once.
-        if options.failed.len() == before && options.pages == Pages::Notes && !options.plain_notes {
+        if options.failed.len() + options.texts.refused.len() == before
+            && options.pages == Pages::Notes
+            && !options.plain_notes
+        {
             options.plain_notes = true;
             continue;
         }
         // Nothing more to set aside: the errors are the answer.
-        if options.failed.len() == before || round == ROUNDS {
+        if options.failed.len() + options.texts.refused.len() == before || round == ROUNDS {
             return Err(errors);
+        }
+    }
+}
+
+/// The pictures the presentation shows, each with its element; for a video, the picture shown
+/// before it plays.
+fn pictures<'a>(presentation: &'a Presentation, written: &'a Written) -> impl Iterator<Item = (ElementId, &'a str)> {
+    written.elements.iter().filter_map(|(_, one)| match &presentation.element(one.element)?.kind {
+        ElementKind::Picture(picture) => Some((one.element, picture.picture.source.as_str())),
+        ElementKind::Video(video) => Some((one.element, video.poster.as_deref()?)),
+        _ => None,
+    })
+}
+
+/// Notes in the options what Typst refused, each at its place: a formula alone, else the
+/// element around it.
+fn set_aside(errors: &CompileError, written: &Written, options: &mut Options) {
+    for error in &errors.0 {
+        let Some(at) = error.source.as_ref().map(|range| range.start) else { continue };
+        if let Some(formula) = formula_at(&written.source, &written.placed, at) {
+            options.texts.refused.entry(formula).or_insert_with(|| error.message.clone());
+        } else if let Some(element) = element_at(written, at) {
+            // `entry(…).or_insert_with(…)` keeps the first thing said of an element.
+            options.failed.entry(element).or_insert_with(|| error.message.clone());
         }
     }
 }
@@ -166,6 +194,7 @@ impl Typeset {
                     .with_hint("It is shown as a box with this message; the rest of the presentation is typeset."),
             );
         }
+        found.extend(self.wrong_formulas());
         if let Some(message) = &self.notations_problem {
             let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
             found.push(
@@ -185,5 +214,23 @@ impl Typeset {
             );
         }
         found
+    }
+
+    /// The formulas inside texts that are shown as their source, each placed at its
+    /// element. An element printed on several slides says it once.
+    fn wrong_formulas(&self) -> Vec<Diagnostic> {
+        let mut said = std::collections::BTreeSet::new();
+        let wrong = self.written.texts.iter().flat_map(|text| text.wrong.iter().map(move |one| (text.element, one)));
+        wrong
+            .filter(|(element, one)| said.insert((*element, one.source.clone())))
+            .map(|(element, one)| {
+                let slide = self.written.elements.iter().find(|(_, written)| written.element == element);
+                let place = slide.map_or(Place::Document, |(_, written)| Place::Slide {
+                    slide: written.slide.0,
+                    element: Some(element.0),
+                });
+                Diagnostic::error("typeset.formula", place, one.sentence())
+            })
+            .collect()
     }
 }

@@ -20,7 +20,7 @@ export interface InsertWindow {
 
 export function insertCommands(document: OpenDocument, window: InsertWindow): Command[] {
   /** A command that gives the paragraph of the caret a shape: a heading, a paragraph. */
-  const shape = (id: "heading1" | "heading2" | "heading3" | "paragraph", value: Shape, shortcut: string): Command => ({
+  const shape = (id: "heading1" | "heading2" | "heading3" | "paragraph" | "bulletList" | "numberList", value: Shape, shortcut: string): Command => ({
     id,
     shortcut,
     active: () => JSON.stringify(document.shown?.shape) === JSON.stringify(value),
@@ -41,5 +41,11 @@ export function insertCommands(document: OpenDocument, window: InsertWindow): Co
     shape("heading2", { type: "Heading", value: 2 }, "Mod+Alt+2"),
     shape("heading3", { type: "Heading", value: 3 }, "Mod+Alt+3"),
     shape("paragraph", { type: "Paragraph" }, "Mod+Alt+0"),
+    shape("bulletList", { type: "Item", value: { ordered: false } }, "Mod+Shift+L"),
+    shape("numberList", { type: "Item", value: { ordered: true } }, "Mod+Shift+O"),
+    {
+      id: "insertAppendix",
+      run: () => document.input({ type: "PutBlock", value: { type: "Heading", value: { level: 1, text: [], numbered: true, appendix: true } } }),
+    },
   ];
 }

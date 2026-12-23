@@ -45,7 +45,7 @@ test("a notation is added, used in a formula, renamed everywhere, and the rename
   // Use it in a formula at the caret: the page draws it, the files say so.
   await atEndOfSecondParagraph(page);
   await entry.getByRole("button", { name: "Insert" }).click();
-  await until(async () => (await entry.innerText()).includes("1 uses"), "the use to be counted");
+  await until(async () => (await entry.innerText()).includes("1 use"), "the use to be counted");
   await until(async () => (await glyphs(page)) > before, "the formula on the page");
   await save(page);
   assert.match(await readFile(file, "utf8"), /\$velocity\$/);
@@ -126,5 +126,30 @@ test("an entry of the library is added to the document with what it needs", asyn
   const text = await read(folder, "notations.toml");
   assert.match(text, /\[notations\.field\]/);
   assert.match(text, /\[styles\.vect\]/);
+  await page.close();
+});
+
+test("the form follows the notation chosen, and a rename reaches the uses with an index", async () => {
+  const notations = "languages = ['en']\n\n[notations.period]\nsymbol = 'T'\n\n[notations.depth]\nsymbol = 'h'\n";
+  const text = "# Method\n\nThe $period_0$ and $2period$.\n\n$$\nperiod_0^2 = depth\n$$\n";
+  const { page, file, folder } = await rig.open(text, { "notations.toml": notations });
+  const panel = page.getByRole("region", { name: "Notations" });
+  await menu(page, "View", "toggleNotations");
+  const name = panel.getByRole("form").getByLabel("Name", { exact: true });
+  const entry = (one) => panel.getByRole("article", { name: one });
+  await until(async () => (await entry("period").innerText()).includes("3 uses"), "every use to be counted");
+  await entry("depth").getByRole("button", { name: "Edit" }).click();
+  await until(async () => (await name.inputValue()) === "depth", "the first entry");
+  await entry("period").getByRole("button", { name: "Edit" }).click();
+  await until(async () => (await name.inputValue()) === "period", "the other entry");
+  await name.fill("duration");
+  await panel.getByRole("form").getByRole("button", { name: "Save" }).click();
+  await entry("duration").waitFor();
+  await save(page);
+  const saved = await readFile(file, "utf8");
+  assert.match(saved, /\$duration_0\$ and \$2duration\$/);
+  assert.match(saved, /duration_0\^2 = depth/);
+  assert.doesNotMatch(saved, /period/);
+  assert.match(await read(folder, "notations.toml"), /\[notations\.duration\]/);
   await page.close();
 });

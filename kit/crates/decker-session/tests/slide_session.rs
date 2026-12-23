@@ -30,7 +30,7 @@ fn until_delta(received: &Receiver<Event>) -> (Vec<Event>, SlideDelta) {
     let mut before = Vec::new();
     loop {
         match received.recv_timeout(Duration::from_secs(60)).expect("the session answers") {
-            Event::SlideDelta(delta) => return (before, delta),
+            Event::SlideDelta(delta) => return (before, *delta),
             other => before.push(other),
         }
     }

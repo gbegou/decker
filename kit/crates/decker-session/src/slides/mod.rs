@@ -53,7 +53,9 @@ use decker_typeset::Files;
 
 use crate::companions::Companions;
 use crate::folder::{Folder, FolderError};
+use crate::library::Library;
 use crate::open::Outside;
+use crate::settings::Settings;
 
 pub use carry::Carried;
 pub use create::create_presentation;
@@ -120,6 +122,8 @@ pub struct OpenPresentation {
     /// The step a script has open: the depth of the history when it began, and its name
     /// (see `script.rs`).
     step: Option<(usize, String)>,
+    /// The person's master library of works, read when a work is first looked for.
+    library: Library,
     /// The spell checking: what was found in each text, and what the window was told.
     spelling: SlideSpelling,
 }
@@ -156,6 +160,7 @@ impl OpenPresentation {
             column: None,
             caret_style: None,
             step: None,
+            library: Library::new(Settings::standard()),
             spelling: SlideSpelling::new(folder_path.as_path()),
         };
         open.seen = open.stamps();

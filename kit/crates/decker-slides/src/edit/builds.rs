@@ -10,6 +10,7 @@ use crate::element::{Element, ElementAttrs, ElementId};
 use crate::geometry::Rect;
 use crate::operation::Operation;
 use crate::reveal::Reveal;
+use crate::slide::Slide;
 
 /// How long a move made by dragging at a click takes, in seconds.
 const DRAGGED_SECONDS: f64 = 0.6;
@@ -82,6 +83,33 @@ impl Editor<'_> {
             operations.push(Operation::SetElementAttrs { element: id, attrs });
         }
         self.commit(transaction("Add build", operations), selection.clone())
+    }
+
+    /// Makes the elements selected appear together, at the click after the last of their
+    /// slide: each is hidden when the slide comes in, and fades in at that click.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no element is selected.
+    pub fn appear_next(&mut self, selection: &Selection) -> Result<Change, EditError> {
+        let ids = selection.element_ids();
+        if ids.is_empty() {
+            return Err(EditError::Unfit("elements to be selected"));
+        }
+        let holds = |slide: &&Slide| slide.elements.iter().any(|element| ids.contains(&element.id));
+        let click = self.presentation.slides().iter().find(holds).map_or(0, Slide::last_step) + 1;
+        let mut operations = Vec::new();
+        for id in ids {
+            let mut attrs = self.element(id)?.attrs.clone();
+            let hides = |step: &Step| step.at == 0 && step.changes.opacity == Some(0.0);
+            if !attrs.steps.iter().any(hides) {
+                let changes = Changes { opacity: Some(0.0), ..Changes::default() };
+                attrs.steps.insert(0, Step { changes, ..Step::default() });
+            }
+            attrs.steps.push(Step::appear(click));
+            operations.push(Operation::SetElementAttrs { element: id, attrs });
+        }
+        self.commit(transaction("Appear at the next click", operations), selection.clone())
     }
 
     /// Removes a step of the element selected, by its rank in the element's steps.

@@ -6,6 +6,7 @@
   name. Changing the key renames the work: the citations of the old key follow.
 -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import type { KeywordCount } from "../../wire/KeywordCount";
   import type { WorkEdit } from "../../wire/WorkEdit";
   import { say } from "../../words/words";
@@ -63,6 +64,19 @@
   );
   const usable = $derived(isUsableKey(edit.key.trim()) && !taken.includes(edit.key.trim()));
 
+  /** What is in the form now, as one text: to tell whether anything was typed in it. */
+  const written = (): string => JSON.stringify([$state.snapshot(edit), $state.snapshot(chips)]);
+  const atFirst = written();
+
+  /** Whether the form holds something that closing it would lose. */
+  export function changed(): boolean {
+    return written() !== atFirst;
+  }
+
+  // The keyboard goes where the first thing is to be typed.
+  let keyField: HTMLInputElement | undefined = $state();
+  onMount(() => keyField?.focus());
+
   function set(name: string, value: string): void {
     edit = withField(edit, name, value);
   }
@@ -96,7 +110,7 @@
   <label>
     <span>{say("bibliography.key")}</span>
     <span class="key">
-      <input bind:value={edit.key} aria-invalid={!usable} spellcheck="false" />
+      <input bind:this={keyField} bind:value={edit.key} aria-invalid={!usable} spellcheck="false" />
       <button type="button" onclick={() => (edit.key = suggestKey(edit, taken.filter((key) => key !== old)))}>
         {say("bibliography.suggestKey")}
       </button>

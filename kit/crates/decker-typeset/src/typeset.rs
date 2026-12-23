@@ -14,6 +14,7 @@ use decker_doc::{BlockId, Document};
 
 use crate::engine::{CompileError, Compiled, Engine, FileProblem};
 use crate::files::Files;
+use crate::source::Placed;
 use crate::write::{write, Options, Written, DEFINITIONS_FILE};
 
 /// How many times a document is written again with the blocks Typst refused set aside.
@@ -61,10 +62,14 @@ pub struct Typeset {
 /// document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("A sound paragraph.") }));
 /// // `speed` is not a name Typst's formulas know.
 /// let wrong = Text::from_inlines(vec![Inline::math("speed = 1")]);
-/// let id = document.push(BlockKind::Paragraph(Paragraph { text: wrong }));
+/// document.push(BlockKind::Paragraph(Paragraph { text: wrong }));
+/// let raw = decker_doc::Raw { typst: "#speed".into(), ..decker_doc::Raw::default() };
+/// let id = document.push(BlockKind::Raw(raw));
 ///
 /// let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default())?;
 /// assert_eq!(typeset.compiled.page_count(), 1);
+/// // The formula alone is shown as its source; the raw block is replaced by a box.
+/// assert_eq!(typeset.written.texts[1].wrong[0].message, "unknown variable: speed");
 /// assert_eq!(typeset.failed[&id], "unknown variable: speed");
 /// # Ok::<(), decker_typeset::CompileError>(())
 /// ```
@@ -113,6 +118,11 @@ pub fn typeset(
             file_problems.push(problem);
             continue;
         }
+        if round < ROUNDS
+            && crate::damaged::set_aside(engine, files, &errors, pictures(document, &written), &mut options.failed)
+        {
+            continue;
+        }
         // A mistake that is not in the source and comes with notations is taken to be
         // theirs: the document is typeset without them, once.
         if options.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
@@ -120,24 +130,42 @@ pub fn typeset(
             options.notations = None;
             continue;
         }
-        let before = options.failed.len();
-        // A block that refers to a block Typst refused fails too, only because the
-        // label is not on the page: it is set aside only when nothing else is wrong.
-        // Once the refused block is set aside, its references are written as missing.
-        let located = |error: &&crate::engine::Diagnostic| {
-            error.source.as_ref().and_then(|range| block_at(&written, range.start)).is_some()
-        };
-        let causes = errors.0.iter().filter(|error| !is_missing_label(&error.message)).filter(located).count();
-        let set_aside = errors.0.iter().filter(|error| causes == 0 || !is_missing_label(&error.message));
-        for error in set_aside {
-            if let Some(block) = error.source.as_ref().and_then(|range| block_at(&written, range.start)) {
-                // `entry(…).or_insert_with(…)` keeps the first thing said of a block.
-                options.failed.entry(block).or_insert_with(|| error.message.clone());
-            }
-        }
+        let before = options.failed.len() + options.refused.len();
+        set_aside(&errors, &written, &mut options);
         // Nothing more to set aside: the errors are the answer.
-        if options.failed.len() == before || round == ROUNDS {
+        if options.failed.len() + options.refused.len() == before || round == ROUNDS {
             return Err(errors);
+        }
+    }
+}
+
+/// The pictures the figures of the document show, each with its block.
+fn pictures<'a>(document: &'a Document, written: &'a Written) -> impl Iterator<Item = (BlockId, &'a str)> {
+    let figures = written.blocks.iter().filter_map(|(_, id)| match &document.block(*id)?.kind {
+        decker_doc::BlockKind::Figure(figure) => Some((*id, figure)),
+        _ => None,
+    });
+    // `flat_map` runs over the pictures of every figure as one list.
+    figures.flat_map(|(id, figure)| figure.pictures.iter().map(move |one| (id, one.source.as_str())))
+}
+
+/// Notes in the options what Typst refused, each at its place: a formula alone, else the
+/// block around it.
+fn set_aside(errors: &CompileError, written: &Written, options: &mut Options) {
+    // A block that refers to a block Typst refused fails too, only because the
+    // label is not on the page: it is set aside only when nothing else is wrong.
+    // Once the refused block is set aside, its references are written as missing.
+    let located = |error: &&crate::engine::Diagnostic| {
+        error.source.as_ref().and_then(|range| block_at(written, range.start)).is_some()
+    };
+    let causes = errors.0.iter().filter(|error| !is_missing_label(&error.message)).filter(located).count();
+    for error in errors.0.iter().filter(|error| causes == 0 || !is_missing_label(&error.message)) {
+        let Some(at) = error.source.as_ref().map(|range| range.start) else { continue };
+        if let Some(formula) = formula_at(&written.source, &written.placed, at) {
+            options.refused.entry(formula).or_insert_with(|| error.message.clone());
+        } else if let Some(block) = block_at(written, at) {
+            // `entry(…).or_insert_with(…)` keeps the first thing said of a block.
+            options.failed.entry(block).or_insert_with(|| error.message.clone());
         }
     }
 }
@@ -165,6 +193,16 @@ fn is_missing_label(message: &str) -> bool {
     message.starts_with("label `") && message.contains("does not exist in the document")
 }
 
+/// The source of the formula, inside a text, that holds a place of the Typst source: a
+/// formula being typed is set aside alone, and the paragraph around it stays readable.
+pub(crate) fn formula_at(source: &str, placed: &[Placed], at: usize) -> Option<String> {
+    let holding = placed.iter().filter(|one| one.atom && one.source.contains(&at));
+    // The innermost: a formula of a note is inside the atom of the note.
+    let atom = holding.min_by_key(|one| one.source.len())?;
+    let formula = source.get(atom.source.clone())?.strip_prefix('$')?.strip_suffix('$')?;
+    Some(formula.trim().to_string())
+}
+
 /// The block whose source holds a place of the source: the innermost one, when a block
 /// is inside another.
 fn block_at(written: &Written, at: usize) -> Option<BlockId> {
@@ -182,6 +220,39 @@ mod tests {
     /// A paragraph of plain text.
     fn paragraph(text: &str) -> BlockKind {
         BlockKind::Paragraph(Paragraph { text: Text::plain(text) })
+    }
+
+    /// A PNG of one pixel, whose data is cut short: its size can be read, not its colours.
+    const CUT_SHORT: &[u8] =
+        b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\x0dIDATx";
+
+    #[test]
+    fn a_damaged_picture_is_set_aside_alone() {
+        let damaged: [(&str, &[u8]); 7] = [
+            ("junk.png", b"no picture at all"),
+            ("cut.png", CUT_SHORT),
+            ("empty.png", b""),
+            ("junk.svg", b"<svg"),
+            ("junk.pdf", b"%PDF-1.7 and nothing"),
+            ("cut.jpg", b"\xff\xd8\xff\xe0\0\x10JFIF"),
+            ("notes.txt", b"words"),
+        ];
+        let noted = Options { notations: Some("#let c = $c$".to_string()), ..Options::default() };
+        for (name, content) in damaged {
+            let mut document = Document::new();
+            document.push(paragraph("Before."));
+            let figure =
+                Figure { pictures: vec![Picture { source: name.into(), ..Picture::default() }], ..Figure::default() };
+            let id = document.push(BlockKind::Figure(figure));
+            document.push(paragraph("After."));
+            let files = Files::none().with(name, content.to_vec());
+            let done = typeset(&Engine::new(), &document, &files, &noted);
+            let done = done.unwrap_or_else(|error| panic!("{name}: {error}"));
+            let said = done.failed.get(&id).unwrap_or_else(|| panic!("{name} is taken for sound"));
+            assert!(said.contains(name), "{said}");
+            // Neither the notations nor another file is blamed for it.
+            assert_eq!((done.notations_problem, done.file_problems.len()), (None, 0), "{name}");
+        }
     }
 
     #[test]
@@ -217,12 +288,31 @@ mod tests {
     }
 
     #[test]
+    fn an_unfinished_formula_leaves_the_words_around_it() {
+        let mut document = Document::new();
+        let text = Text::from_inlines(vec![
+            Inline::run("The period ", decker_text::CharStyle::default()),
+            Inline::math("per"),
+            Inline::run(" is long, and ", decker_text::CharStyle::default()),
+            Inline::math("sqrt("),
+            Inline::run(" too.", decker_text::CharStyle::default()),
+        ]);
+        document.push(BlockKind::Paragraph(Paragraph { text }));
+        let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
+        assert!(typeset.failed.is_empty());
+        assert!(typeset.written.source.contains("The period "));
+        let wrong: Vec<_> = typeset.written.texts.iter().flat_map(|text| &text.wrong).collect();
+        assert_eq!(wrong[0].sentence(), "The formula “per” cannot be typeset: unknown variable: per.");
+        assert_eq!(wrong[1].source, "sqrt(");
+    }
+
+    #[test]
     fn a_block_inside_another_is_set_aside_alone() {
         let mut document = Document::new();
         let theorem = document.push(BlockKind::Theorem(Theorem { text: Text::plain("Stated."), ..Theorem::default() }));
-        let wrong = Text::from_inlines(vec![Inline::math("speed")]);
         let attrs = decker_doc::BlockAttrs { continues: true, ..decker_doc::BlockAttrs::default() };
-        let inside = document.insert(usize::MAX, attrs, BlockKind::Paragraph(Paragraph { text: wrong }));
+        let raw = Raw { typst: "#speed".into(), latex: String::new() };
+        let inside = document.insert(usize::MAX, attrs, BlockKind::Raw(raw));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [inside]);
         assert!(!typeset.failed.contains_key(&theorem));

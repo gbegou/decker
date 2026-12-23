@@ -23,6 +23,11 @@ export function editedElement(selection: SlideSelection | null | undefined): Ele
   return selection?.type === "Text" ? selection.value.from.element : null;
 }
 
+/** Whether the selection is a bare caret in a text, no character of it selected. */
+export function isCaret(selection: SlideSelection | null | undefined): boolean {
+  return selection?.type === "Text" && JSON.stringify(selection.value.from) === JSON.stringify(selection.value.to);
+}
+
 /** A slide shown with nothing on it chosen. */
 export function onSlide(slide: SlideId): SlideSelection {
   return nothingIn({ type: "Slide", value: slide });

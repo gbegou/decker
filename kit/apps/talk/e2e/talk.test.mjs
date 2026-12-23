@@ -155,3 +155,14 @@ test("the start screen opens a presentation", async () => {
   await page.getByRole("heading", { name: "decker Talk" }).waitFor();
   assert.ok(await page.getByRole("button", { name: "Open a presentation or a PDF…" }).isVisible());
 });
+
+test("the presenter's window shows all its buttons on a small screen, and does not scroll", async () => {
+  const { page } = await rig.open();
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await placeIs(page, "Slide 1 of 3");
+  const box = await page.locator("[data-command=talkEnd]").boundingBox();
+  assert.ok(box.x + box.width <= 1024 && box.y + box.height <= 700, `the End button is at ${JSON.stringify(box)}`);
+  const [tall, wide] = await page.evaluate(() => [document.scrollingElement.scrollHeight, document.scrollingElement.scrollWidth]);
+  assert.deepEqual([tall, wide], [700, 1024]);
+  await page.close();
+});

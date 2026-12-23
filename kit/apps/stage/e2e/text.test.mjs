@@ -1,0 +1,210 @@
+// decker Stage from end to end: what can be put in a text of a slide besides letters. A
+// formula, a citation and an acronym, with the same gestures as in decker Write.
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** Opens the sample at its second slide, the caret at the end of its text. */
+async function typingIn() {
+  const opened = await rig.open();
+  const { page } = opened;
+  await page.locator("[data-slide-item]").nth(1).click();
+  const id = await page.locator("[data-slide-item]").nth(1).getAttribute("data-slide-item");
+  await page.waitForSelector(`.sheet[data-slide="${id}"] img`);
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 1, "the elements of the slide");
+  const box = await page.locator("rect.frame[data-element]").nth(1).boundingBox();
+  await page.mouse.dblclick(box.x + 60, box.y + 20);
+  await page.locator("textarea[data-editing]").waitFor({ state: "attached" });
+  await page.keyboard.press("Control+End");
+  return opened;
+}
+
+/** Saves with the keyboard and gives the text of the file. */
+async function saved(page, file) {
+  const state = page.locator("[data-status=saved]");
+  await until(async () => (await state.innerText()) === "Not saved", "the change to be shown");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await state.innerText()) === "Saved", "the presentation to be saved");
+  return readFile(file, "utf8");
+}
+
+test("a formula is put in a text of a slide and written in its panel", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" Here ");
+  await page.keyboard.press("Control+m");
+  const field = page.getByLabel("Typst math");
+  await until(async () => await field.evaluate((one) => one === document.activeElement).catch(() => false), "the field of the formula");
+  // The notations of the presentation are offered by their first letters.
+  await page.keyboard.type("vel");
+  await page.getByRole("listbox", { name: "Notations" }).getByRole("option").first().waitFor();
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(" = d/t");
+  await page.keyboard.press("Enter");
+  // Enter gives the keyboard back to the text, after the formula.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(" and $a^2$ too");
+  assert.match(await saved(page, file), /Here \$velocity = d\/t\$ and \$a\^2\$ too/);
+  await page.close();
+});
+
+test("an at sign in a text of a slide offers works and acronyms", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" @knu");
+  const offers = page.getByRole("listbox", { name: "What to refer to" }).getByRole("option");
+  await until(async () => (await offers.count()) === 1, "the work to be offered");
+  const [list, window] = [await page.getByRole("listbox", { name: "What to refer to" }).boundingBox(), page.viewportSize()];
+  assert.ok(list.x + list.width <= window.width && list.y + list.height <= window.height, "the whole list shows");
+  await page.keyboard.press("Enter");
+  // The Insert menu starts the same.
+  await page.keyboard.type(" ");
+  await page.keyboard.press("Control+Shift+R");
+  await page.keyboard.type("cf");
+  await until(async () => (await offers.count()) === 1, "the acronym to be offered");
+  await page.keyboard.press("Tab");
+  const text = await saved(page, file);
+  assert.match(text, /@knuth1984/);
+  assert.match(text, /@cfd/);
+  await page.close();
+});
+
+test("the works of a .bib file are added to a presentation and cited", async () => {
+  const { page, file, folder } = await typingIn();
+  await page.locator("[data-works-file]").setInputFiles({
+    name: "mine.bib",
+    mimeType: "text/plain",
+    buffer: Buffer.from("@article{airy1841, title = {Tides and waves}, author = {George Airy}, year = 1841}\n@book{knuth1984, title = {The TeXbook}, author = {Donald E. Knuth}, year = 1984}\n"),
+  });
+  await page.getByText("2 works added to the bibliography, 0 already there.").waitFor();
+  await page.keyboard.type(" @airy");
+  const offers = page.getByRole("listbox", { name: "What to refer to" }).getByRole("option");
+  await until(async () => (await offers.count()) === 1, "the work to be offered");
+  await page.keyboard.press("Enter");
+  assert.match(await saved(page, file), /@airy1841/);
+  assert.match(await readFile(`${folder}/references.bib`, "utf8"), /Tides and waves/);
+  await page.close();
+});
+
+test("a formula on the slide is written in its field as soon as it is there", async () => {
+  const { page, file } = await rig.open();
+  await page.locator("rect.frame[data-element]").first().waitFor({ state: "attached" });
+  await page.keyboard.press("Control+m");
+  await until(() => page.evaluate(() => document.activeElement?.tagName === "TEXTAREA" && document.activeElement.value === "E = m c^2"), "the field of the formula");
+  await page.keyboard.type("a = b/c");
+  await page.keyboard.press("Enter");
+  assert.match(await saved(page, file), /a = b\/c/);
+  await page.close();
+});
+
+test("what is typed right after a double click goes in the text", async () => {
+  const { page, file } = await rig.open();
+  const frame = page.locator("rect.frame[data-element]").first();
+  await frame.waitFor({ state: "attached" });
+  const box = await frame.boundingBox();
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press("End");
+  await page.keyboard.type(" at once");
+  // The formula goes in the text too, though the window may not know yet that one is typed.
+  assert.match(await saved(page, file), / at once/);
+  await page.close();
+});
+
+test("a new slide takes the layout of an ordinary slide, says what to do, and is typed in at once", async () => {
+  // The sample's ordinary layout has no places of its own: it is given those of its theme.
+  const places = ["title", "body"].map((name) => `[[layouts.placeholders]]\nname = "${name}"\n`).join("\n");
+  const ordinary = 'name = "Title and content"\ntheme = "Ocean"\n';
+  const { page, file } = await rig.open(1, undefined, (text) => text.replace(ordinary, `${ordinary}\n${places}`));
+  // The first slide of the sample is its title slide.
+  await page.locator("[data-slide-item]").first().click();
+  await page.locator("rect.frame[data-element]").first().waitFor({ state: "attached" });
+  await page.keyboard.press("Control+Shift+N");
+  // The caret is in the title: nothing to click.
+  await page.keyboard.type("Why waves");
+  await page.getByText("Click to add text").waitFor();
+  assert.equal(await page.getByText("Click to add a title").count(), 0);
+  // One click in the empty text types there.
+  const box = await page.locator("[data-empty-place]").boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + 20);
+  await page.keyboard.type("They carry energy");
+  const text = await saved(page, file);
+  assert.match(text, /Why waves/);
+  assert.match(text, /They carry energy/);
+  await page.close();
+});
+
+test("a formula typed in the notes is a formula, and the notes stay editable where they are", async () => {
+  const { page, file } = await rig.open();
+  await page.locator("[data-slide-item]").first().click();
+  const notes = page.locator("textarea[data-notes]");
+  await until(async () => (await notes.inputValue()).startsWith("Start"), "the notes of the slide");
+  await notes.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" Say that $E = m c^2$ first.");
+  // Saved with one sentence a line, as everywhere.
+  assert.match(await saved(page, file), /notes = """\nStart with the photograph\.\nSay that \$E = m c\^2\$ first\."""/);
+  // Still written as it was typed, and still open to the keyboard.
+  assert.equal(await notes.inputValue(), "Start with the photograph. Say that $E = m c^2$ first.");
+  await page.close();
+});
+
+test("a letter typed on the canvas starts the title, Tab goes to the next place, F4 to the properties", async () => {
+  const { page, file } = await rig.open();
+  await page.locator(".sheet img").first().waitFor();
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 0, "the elements of the slide");
+  await page.keyboard.type("Zq");
+  await page.locator("textarea[data-editing]").waitFor({ state: "attached" });
+  await page.keyboard.press("F4");
+  const pane = () => page.evaluate(() => document.activeElement?.closest("[data-pane]")?.dataset.pane ?? "");
+  await until(async () => (await pane()) === "inspector", "the keyboard in the properties");
+  await page.keyboard.press("Escape");
+  await until(async () => (await pane()) === "text", "the keyboard back on the slide");
+  assert.match(await saved(page, file), /Zq/);
+  await page.close();
+});
+
+test("letters of a slide are raised, linked and highlighted with the keys of a document", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" end");
+  for (let letter = 0; letter < 3; letter += 1) await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("Control+Shift+H");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Link" }).or(page.locator(".bar input")).first().waitFor();
+  await page.keyboard.type("example.org");
+  await page.keyboard.press("Enter");
+  const text = await saved(page, file);
+  assert.match(text, /https:\/\/example\.org/);
+  assert.match(text, /end/);
+  await page.close();
+});
+
+test("PageDown goes to the next slide, and what is selected appears at the next click from the menu", async () => {
+  const { page, file } = await rig.open();
+  const shown = () => page.locator("footer, .status").first().innerText();
+  // The presentation of the tests has builds of its own.
+  const hidden = (text) => text.split("opacity = 0").length - 1;
+  const already = hidden(await readFile(file, "utf8"));
+  await until(async () => /Slide 1 of/.test(await shown()), "the first slide");
+  await page.keyboard.press("PageDown");
+  await until(async () => /Slide 2 of/.test(await shown()), "the second slide");
+  // With nothing selected the arrows do the same.
+  await page.keyboard.press("ArrowUp");
+  await until(async () => /Slide 1 of/.test(await shown()), "the first slide again");
+  await page.keyboard.press("Tab");
+  await page.locator("[data-element-panel]").waitFor();
+  await page.getByRole("menuitem", { name: "Arrange", exact: true }).click();
+  await page.locator("[data-menu-command=appearNext]").click();
+  await page.locator("[data-builds] [data-step]").waitFor();
+  assert.equal(hidden(await saved(page, file)), already + 1);
+  // One undo takes both the hiding and the showing back.
+  await page.keyboard.press("Control+z");
+  await page.locator("[data-builds] [data-step]").waitFor({ state: "detached" });
+  assert.equal(hidden(await saved(page, file)), already);
+  await page.close();
+});

@@ -3,4 +3,4 @@
 /**
  * A key that is not a character.
  */
-export type Key = "Left" | "Right" | "Up" | "Down" | "LineStart" | "LineEnd" | "DocumentStart" | "DocumentEnd" | "Backspace" | "Delete" | "Enter" | "Tab";
+export type Key = "Left" | "Right" | "Up" | "Down" | "LineStart" | "LineEnd" | "DocumentStart" | "DocumentEnd" | "Backspace" | "Delete" | "Enter" | "Tab" | "Escape";

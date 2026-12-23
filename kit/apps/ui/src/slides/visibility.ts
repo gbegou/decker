@@ -1,7 +1,7 @@
 // Visibility: whether a slide is in the talk, the handout, both, or neither (a draft).
 // The model is in Rust (`decker_slides::Visibility`); these are the few things the
 // windows need of it: which slides are presented, which number the editor shows (in the
-// sorter and in the status bar), the mark of a thumbnail, and the toggle of a draft.
+// sorter and in the status bar) and the mark of a thumbnail.
 
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
@@ -21,10 +21,10 @@ export function isIn(visibility: Visibility, output: Output): boolean {
 
 /** The four visibilities, in the order they are offered, with their words. */
 export const VISIBILITIES: { value: Visibility; words: keyof Words }[] = [
-  { value: "Everywhere", words: "visibility.everywhere" },
-  { value: "TalkOnly", words: "visibility.talkOnly" },
-  { value: "HandoutOnly", words: "visibility.handoutOnly" },
-  { value: "Draft", words: "visibility.draft" },
+  { value: "Everywhere", words: "visibilityEverywhere" },
+  { value: "TalkOnly", words: "visibilityTalkOnly" },
+  { value: "HandoutOnly", words: "visibilityHandoutOnly" },
+  { value: "Draft", words: "visibilityDraft" },
 ];
 
 /** The numbers of one slide: in the talk and in the handout; `null` where it is not shown. */
@@ -99,9 +99,4 @@ export function markOf(
     default:
       return null;
   }
-}
-
-/** The visibility the "Draft" command gives: a draft goes back to everywhere, any other becomes a draft. */
-export function toggledDraft(visibility: Visibility): Visibility {
-  return visibility === "Draft" ? "Everywhere" : "Draft";
 }

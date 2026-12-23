@@ -7,6 +7,8 @@
 //! it does not apply, and a picture a script draws again replaces the file of its name.
 //! They are here so that each file is read in one go.
 
+use std::sync::Arc;
+
 use decker_slides::edit::Command as SlideCommand;
 
 use crate::host::{unknown, Host};
@@ -61,9 +63,13 @@ impl Host {
     /// Runs a command on a presentation on the spot, so that a command that does not apply is
     /// a failure of the call (a window hears of it by a push, as it does not wait).
     pub(crate) fn slides_run_checked(&self, session: SessionId, command: SlideCommand) -> Reply {
-        self.slides_change(session, move |open| match open.run(command) {
-            Ok(()) => (Reply::Done, true),
-            Err(error) => (Reply::Failed(error.to_string()), false),
+        let engine = Arc::clone(&self.engine);
+        self.slides_change(session, move |open| {
+            let command = open.measured(&engine, command);
+            match open.run(command) {
+                Ok(()) => (Reply::Done, true),
+                Err(error) => (Reply::Failed(error.to_string()), false),
+            }
         })
     }
 

@@ -19,10 +19,12 @@
 //! A drawing in a document (a figure whose picture is a presentation of one slide) is
 //! typeset as a presentation and put on the page as an SVG picture (`drawing.rs`).
 
+mod damaged;
 mod drawing;
 mod engine;
 mod files;
 mod fonts;
+mod formulas;
 mod geometry;
 mod mend;
 mod output;
@@ -40,6 +42,7 @@ pub use engine::{
 };
 pub use files::{Files, FONTS_FOLDER};
 pub use fonts::{missing_document_fonts, missing_fonts, missing_presentation_fonts, MissingFont};
+pub use formulas::draw_formulas;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError};
@@ -47,5 +50,6 @@ pub use packages::bundled as bundled_packages;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, Typeset};
 pub use write::{
-    write, AcronymForms, Changes, Options, UserTemplate, Written, WrittenText, DEFINITIONS_FILE, TITLE_BLOCK,
+    write, AcronymForms, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
+    TITLE_BLOCK,
 };

@@ -34,8 +34,8 @@ export function documentCounts(
   section: number | null = null,
 ): { name: string; text: string }[] {
   const counts = [
-    { name: "pages", text: pages === 1 ? say("status.page") : say("status.pages", { count: pages }) },
-    { name: "words", text: words === 1 ? say("status.word") : say("status.words", { count: words }) },
+    { name: "pages", text: say("status.pages", { count: pages }) },
+    { name: "words", text: say("status.words", { count: words }) },
   ];
   if (selected !== null) counts.push({ name: "selected", text: say("status.selected", { count: selected }) });
   // A section as long as the document says nothing more than the document does.

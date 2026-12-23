@@ -4,7 +4,7 @@
 use std::time::Instant;
 
 use decker_doc::Diagnostic;
-use decker_slides::edit::{Clipboard, Command, EditError, Editor, Selection, Stamp};
+use decker_slides::edit::{Clipboard, Command, EditError, Editor, NewElement, Selection, Stamp};
 use decker_slides::{format, Container, OperationError, SlideId};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
@@ -32,6 +32,18 @@ pub enum SlideSourceError {
 }
 
 impl OpenPresentation {
+    /// A command as it was asked, a new picture with the size it has in its file, so that its
+    /// box has its proportions. A file that cannot be read is left without: the page says so.
+    #[must_use]
+    pub fn measured(&mut self, engine: &Engine, mut command: Command) -> Command {
+        if let Command::InsertElement { what: NewElement::Picture { source, size: size @ None }, rect: None } =
+            &mut command
+        {
+            *size = self.picture_size(engine, source);
+        }
+        command
+    }
+
     /// Runs an editing command on what is selected. The selection is then what the
     /// command left selected.
     ///

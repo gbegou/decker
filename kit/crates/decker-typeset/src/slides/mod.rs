@@ -144,6 +144,8 @@ pub struct SlideText {
     pub part: Option<Part>,
     /// How many places it has.
     pub len: usize,
+    /// The formulas in it that are printed as their source, with what is wrong.
+    pub wrong: Vec<crate::write::WrongFormula>,
 }
 
 /// The source of a presentation and the way back from it.
@@ -301,6 +303,7 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
         element: ElementId(text.block.0),
         part: parts.get(&number).cloned(),
         len: text.len,
+        wrong: text.wrong,
     });
     Written {
         source: rendered.text,

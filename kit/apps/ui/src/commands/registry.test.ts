@@ -17,6 +17,20 @@ test("a shortcut runs its command, unless the command cannot be done now", () =>
   expect(ran).toEqual(["save"]);
 });
 
+test("what a command does before it waits its turn is done at once, when it can run", () => {
+  const did: string[] = [];
+  const waiting: (() => void)[] = [];
+  const registry = new Registry({ run: (command) => void waiting.push(command) });
+  const pressed = (key: string) => ({ key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false });
+  registry.add({ id: "save", shortcut: "Mod+S", before: () => did.push("before"), run: () => did.push("run") });
+  registry.add({ id: "undo", shortcut: "Mod+Z", before: () => did.push("never"), run: () => {}, enabled: () => false });
+  registry.press(pressed("z"), false);
+  registry.press(pressed("s"), false);
+  expect(did).toEqual(["before"]);
+  waiting.forEach((command) => command());
+  expect(did).toEqual(["before", "run"]);
+});
+
 test("in a field, only the commands that work everywhere take their shortcut", () => {
   const ran: string[] = [];
   const registry = new Registry();

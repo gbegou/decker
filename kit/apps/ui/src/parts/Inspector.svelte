@@ -11,16 +11,14 @@
   import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
   import type { Block } from "../wire/Block";
-  import type { CitationForm } from "../wire/CitationForm";
-  import type { ReferenceForm } from "../wire/ReferenceForm";
-  import type { Words } from "../words/en";
   import { say } from "../words/words";
+  import { hasPanel } from "../document/atoms";
+  import AtomPanel from "./inspect/AtomPanel.svelte";
   import FigurePanel from "./inspect/FigurePanel.svelte";
   import Formula from "./inspect/Formula.svelte";
   import HeadingPanel from "./inspect/HeadingPanel.svelte";
   import ItemPanel from "./inspect/ItemPanel.svelte";
   import TablePanel from "./inspect/TablePanel.svelte";
-  import IndexPanel from "./inspect/IndexPanel.svelte";
   import RawPanel from "./inspect/RawPanel.svelte";
 
   interface Props {
@@ -78,12 +76,12 @@
 
   /** The field of the code of a block of code, to give it the keyboard. */
   let codeField: HTMLTextAreaElement | undefined = $state();
-  /** The panels of raw Typst and of an index mark, to give them the keyboard. */
+  /** The panel of raw Typst, and that of a formula, a citation or an index mark in a line. */
   let rawPanel: RawPanel | undefined = $state();
-  let indexPanel: IndexPanel | undefined = $state();
+  let atomPanel: AtomPanel | undefined = $state();
 
   /** Whether a panel with a field to give the keyboard to shows. */
-  const hasField = (): boolean => Boolean(formula || codeField || rawPanel || indexPanel);
+  const hasField = (): boolean => Boolean(formula || codeField || rawPanel || atomPanel);
 
   /** Whether the keyboard is wanted in the panel as soon as its field is there. */
   let wanted = false;
@@ -121,7 +119,7 @@
     formula?.focus();
     codeField?.focus();
     rawPanel?.focus();
-    indexPanel?.focus();
+    atomPanel?.focus();
   }
 
   // Runs when the field of the formula appears.
@@ -129,16 +127,26 @@
     if (hasField() && wanted) take();
   });
 
-  const citationForms: Record<CitationForm, keyof Words> = {
-    Parenthetical: "citation.parenthetical",
-    Narrative: "citation.narrative",
-    YearOnly: "citation.yearOnly",
-  };
-  const referenceForms: Record<ReferenceForm, keyof Words> = {
-    Full: "reference.full",
-    Number: "reference.number",
-    Page: "reference.page",
-  };
+  /** What can complete the name being typed in a formula: the notations. */
+  const names = (typed: string) => document.complete(typed, true);
+  /** Reads a formula written in LaTeX. */
+  const latex = async (source: string) => (await document.readLatex(source))?.source ?? null;
+
+  /** Enter in any field of one line: it is done, and the keyboard goes back to the pages. */
+  function doneOnEnter(event: KeyboardEvent): void {
+    const field = event.target;
+    if (event.key !== "Enter" || event.defaultPrevented || !(field instanceof HTMLInputElement) || field.type === "checkbox") return;
+    event.preventDefault();
+    // Leaving the field is what sends it.
+    field.blur();
+    onwent?.();
+  }
+
+  /** The formula, the citation in the line is done: the caret goes after it, and one types on. */
+  function atomDone(): void {
+    document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
+    onwent?.();
+  }
 
   /** Changes fields of the selected block: `change` gets a copy to modify. */
   function changeBlock(change: (copy: Block) => void): void {
@@ -161,74 +169,16 @@
   }
 </script>
 
-<section class="pane inspector" aria-label={say("inspector.title")} bind:this={section} tabindex="-1">
-  {#if atom?.type === "Math"}
-    <h2>{say("inspector.formula")}</h2>
-    <Formula
-      bind:this={formula}
-      source={atom.value.source}
-      onchange={(source) => document.input({ type: "SetAtom", value: { type: "Math", value: { source } } })}
-      ondone={() => onwent?.()}
-    />
-  {:else if atom?.type === "Citation"}
-    {@const citation = atom.value}
-    <h2>{say("inspector.citation")}</h2>
-    <p class="keys">{citation.items.map((item) => item.key).join(", ")}</p>
-    <label>
-      <span>{say("citation.form")}</span>
-      <select
-        value={citation.form}
-        onchange={(event) => {
-          const form = event.currentTarget.value as CitationForm;
-          document.input({ type: "SetAtom", value: { type: "Citation", value: { ...citation, form } } });
-          onwent?.();
-        }}
-      >
-        {#each Object.entries(citationForms) as [form, words]}
-          <option value={form}>{say(words)}</option>
-        {/each}
-      </select>
-    </label>
-    {#each citation.items as item, rank}
-      <label>
-        <span>{say("citation.locator", { key: item.key })}</span>
-        <input
-          value={item.locator}
-          placeholder={say("citation.locatorHint")}
-          onchange={(event) => {
-            const items = citation.items.map((other, at) =>
-              at === rank ? { ...other, locator: event.currentTarget.value } : other,
-            );
-            document.input({ type: "SetAtom", value: { type: "Citation", value: { ...citation, items } } });
-          }}
-        />
-      </label>
-    {/each}
-  {:else if atom?.type === "Reference"}
-    {@const reference = atom.value}
-    <h2>{say("inspector.reference")}</h2>
-    <p class="keys">{reference.label}</p>
-    <label>
-      <span>{say("reference.form")}</span>
-      <select
-        value={reference.form}
-        onchange={(event) => {
-          const form = event.currentTarget.value as ReferenceForm;
-          document.input({ type: "SetAtom", value: { type: "Reference", value: { ...reference, form } } });
-          onwent?.();
-        }}
-      >
-        {#each Object.entries(referenceForms) as [form, words]}
-          <option value={form}>{say(words)}</option>
-        {/each}
-      </select>
-    </label>
-  {:else if atom?.type === "IndexMark"}
-    <IndexPanel
-      bind:this={indexPanel}
-      entry={atom.value.entry}
-      onchange={(entry) => document.input({ type: "SetAtom", value: { type: "IndexMark", value: { entry } } })}
-      ondone={() => onwent?.()}
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section class="pane inspector" aria-label={say("inspector.title")} bind:this={section} tabindex="-1" onkeydown={doneOnEnter}>
+  {#if atom && hasPanel(atom)}
+    <AtomPanel
+      bind:this={atomPanel}
+      {atom}
+      onchange={(kind) => document.input({ type: "SetAtom", value: kind })}
+      ondone={atomDone}
+      {names}
+      {latex}
     />
   {:else if block?.kind.type === "Raw"}
     <RawPanel
@@ -249,19 +199,9 @@
         changeBlock((copy) => {
           if (copy.kind.type === "Equation") copy.kind.value.source = source;
         })}
+      {names}
       ondone={() => onwent?.()}
     />
-    <label class="check">
-      <input
-        type="checkbox"
-        checked={equation.numbered}
-        onchange={(event) =>
-          changeBlock((copy) => {
-            if (copy.kind.type === "Equation") copy.kind.value.numbered = event.currentTarget.checked;
-          })}
-      />
-      <span>{say("equation.numbered")}</span>
-    </label>
     <label>
       <span>{say("block.label")}</span>
       <input
@@ -273,6 +213,17 @@
             copy.attrs.label = event.currentTarget.value.trim() || null;
           })}
       />
+    </label>
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={equation.numbered}
+        onchange={(event) =>
+          changeBlock((copy) => {
+            if (copy.kind.type === "Equation") copy.kind.value.numbered = event.currentTarget.checked;
+          })}
+      />
+      <span>{say("equation.numbered")}</span>
     </label>
   {:else if block?.kind.type === "Table" && cell}
     <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} {onwent} />
@@ -350,6 +301,7 @@
         value={block.attrs.label ?? ""}
         placeholder={say("theorem.labelHint")}
         spellcheck="false"
+        onkeydown={doneOnEnter}
         onchange={(event) =>
           changeBlock((copy) => {
             copy.attrs.label = event.currentTarget.value.trim() || null;
@@ -393,11 +345,6 @@
   .inspector :global(label > span) {
     color: var(--ink-soft);
     font-size: var(--text-small);
-  }
-  .keys {
-    font-family: var(--mono);
-    font-size: var(--text-small);
-    overflow-wrap: anywhere;
   }
   .empty {
     margin: 0;

@@ -10,9 +10,10 @@ use ts_rs::TS;
 
 use super::{
     add_preset_slide, add_slide, duplicate_slide, transaction, use_layout, Change, EditError, Editor, NewSlide,
-    Selection,
+    Position, Selection,
 };
-use crate::operation::Operation;
+use crate::element::ElementKind;
+use crate::operation::{Operation, Transaction};
 use crate::slide::{SlideAttrs, SlideId, Transition};
 use crate::visibility::Visibility;
 
@@ -66,8 +67,8 @@ impl Editor<'_> {
     }
 
     /// Adds a slide after those selected (at the end when none is), using a layout or a
-    /// theme by name: one empty text box for each of its placeholders. The new slide is
-    /// selected after.
+    /// theme by name: one empty text box for each of its placeholders. The caret is
+    /// then in the first of them (the title); a slide without any is selected.
     ///
     /// # Errors
     ///
@@ -78,7 +79,8 @@ impl Editor<'_> {
             Err(_) => self.presentation.slides().len(),
         };
         let (adding, slide) = add_slide(self.presentation, index, layout)?;
-        self.commit(adding, Selection::Slides(vec![slide]))
+        let selection = first_text(&adding).unwrap_or(Selection::Slides(vec![slide]));
+        self.commit(adding, selection)
     }
 
     /// Adds a slide made for a purpose (a plan, the start of a section, the references)
@@ -98,7 +100,19 @@ impl Editor<'_> {
             Err(_) => self.presentation.slides().len(),
         };
         let (adding, slide) = add_preset_slide(self.presentation, index, layout, what)?;
-        self.commit(adding, Selection::Slides(vec![slide]))
+        // The title of a section is there to be typed over; those of the others are right.
+        let title = first_text(&adding).filter(|_| matches!(what, NewSlide::Section(_)));
+        let selection = title.unwrap_or(Selection::Slides(vec![slide]));
+        let change = self.commit(adding, selection)?;
+        Ok(Change { selection: self.whole_paragraph(change.selection), ..change })
+    }
+
+    /// The selection stretched over the paragraph its caret is in; any other as it is.
+    fn whole_paragraph(&self, selection: Selection) -> Selection {
+        let Selection::Text { from, to } = selection else { return selection };
+        let text = self.presentation.element(to.element).and_then(|element| element.kind.text(&to.part));
+        let end = text.map_or(to.offset, |text| text.len());
+        Selection::Text { from: Position { offset: 0, ..from }, to: Position { offset: end, ..to } }
     }
 
     /// Copies the slides selected, each copy after its slide; the copies are selected
@@ -215,4 +229,11 @@ impl Editor<'_> {
         let operations = vec![Operation::ReplaceNotes { slide, start: 0, end, with: notes }];
         self.commit(transaction("Notes", operations), selection.clone())
     }
+}
+/// The caret in the first text box of the slide a transaction adds, which is its title on
+/// most layouts: what one does with a new slide is type.
+fn first_text(adding: &Transaction) -> Option<Selection> {
+    let Some(Operation::InsertSlide { slide, .. }) = adding.operations.first() else { return None };
+    let text = slide.elements.iter().find(|element| matches!(element.kind, ElementKind::Text(_)))?;
+    Some(Selection::caret(Position::paragraph(text.id, 0, 0)))
 }

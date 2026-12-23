@@ -2,6 +2,7 @@
 import type { ElementKind } from "./ElementKind";
 import type { Polygon } from "./Polygon";
 import type { ShapeKind } from "./ShapeKind";
+import type { Size } from "./Size";
 
 /**
  * What kind of element to add.
@@ -18,7 +19,12 @@ columns: number, } } | { "type": "Picture", "value": {
 /**
  * The file, relative to the folder.
  */
-source: string, } } | { "type": "Video", "value": { 
+source: string, 
+/**
+ * The size of the picture itself, so that its box has its proportions. The program
+ * that has the files fills it in; `None` when nobody could tell.
+ */
+size?: Size, } } | { "type": "Video", "value": { 
 /**
  * The file, relative to the folder.
  */

@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use decker_session::{create_presentation, Key, OpenPresentation, SlideInput};
-use decker_slides::edit::{Command, NewElement, Position, Selection};
+use decker_session::{create_presentation, Key, MasterKind, Offered, OpenPresentation, Settings, SlideInput};
+use decker_slides::edit::{Command, NewElement, NewSlide, Position, Selection};
 use decker_slides::{Container, ElementId, Part, Rect, SlideId};
-use decker_text::StyleChange;
+use decker_text::{InlineKind, Math, StyleChange};
 use decker_typeset::Engine;
 
 /// A folder with a new presentation in it ("Tides", theme "Ocean"), removed when the
@@ -196,7 +196,7 @@ fn a_double_click_on_a_picture_types_its_caption() {
     let (slide, _) = title(&open);
     open.select(&Selection::on(Container::Slide(slide)));
     let rect = Rect { x: 100.0, y: 100.0, width: 200.0, height: 150.0 };
-    let what = NewElement::Picture { source: "tank.png".into() };
+    let what = NewElement::Picture { source: "tank.png".into(), size: None };
     open.run(Command::InsertElement { what, rect: Some(rect) }).unwrap();
     let picture = open.selection().element_ids()[0];
     open.refresh(&Engine::new());
@@ -249,4 +249,88 @@ fn a_style_set_at_a_bare_caret_is_taken_by_the_letters_typed_next() {
     open.input(SlideInput::Type("x".into())).unwrap();
     let text = open.presentation().element(id).unwrap().kind.text(&Part::Paragraph(0)).unwrap().clone();
     assert!(!text.style_at(4).bold);
+}
+
+/// The formula or the citation at the end of the title, as the window's panel gets it.
+fn atom(open: &mut OpenPresentation) -> Option<InlineKind> {
+    open.shown().text.and_then(|text| text.atom)
+}
+
+#[test]
+fn a_formula_is_typed_between_dollars_and_edited_in_its_panel() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    for letter in " $x^2$".chars() {
+        open.input(SlideInput::Type(letter.into())).unwrap();
+    }
+    open.input(SlideInput::Key { key: Key::Left, extend: true, word: false }).unwrap();
+    assert_eq!(atom(&mut open), Some(InlineKind::Math(Math { source: "x^2".into() })));
+    // Its panel changes it, and it stays selected.
+    let edited = InlineKind::Math(Math { source: "x^3".into() });
+    assert!(open.input(SlideInput::SetAtom(edited.clone())).unwrap());
+    assert_eq!(atom(&mut open), Some(edited));
+    // The formula is a step of its own: undoing it gives back what was typed.
+    open.undo().unwrap();
+    open.undo().unwrap();
+    assert_eq!(paragraphs(&open), ["Tides $x^2$"]);
+}
+
+#[test]
+fn a_work_of_the_library_is_cited_on_a_slide_and_copied_beside_it() {
+    let place = folder();
+    let config = tempfile::tempdir().unwrap();
+    let master = config.path().join("master.bib");
+    std::fs::write(&master, "@book{knuth1984, title = {The TeXbook}, author = {Donald Knuth}, year = 1984}\n").unwrap();
+    Settings::at(Some(config.path().to_path_buf())).set_library(MasterKind::Bibliography, Some(&master)).unwrap();
+    let mut open = open(place.path());
+    open.use_config_folder(Some(config.path().to_path_buf()));
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    open.input(SlideInput::Type("@knu".into())).unwrap();
+    let offer = open.names().after_at("knu", 5).remove(0);
+    assert_eq!(offer.kind, Offered::LibraryWork);
+    assert!(open.input(SlideInput::Complete { back: 4, offer }).unwrap());
+    assert_eq!(open.presentation().meta.bibliography, ["references.bib"]);
+    let copied = std::fs::read_to_string(place.path().join("references.bib")).unwrap();
+    assert!(copied.contains("The TeXbook"), "{copied}");
+    let said = open.refresh(&Engine::new()).diagnostics;
+    assert!(said.is_empty(), "{said:?}");
+    assert_eq!(open.names().after_at("knu", 5)[0].kind, Offered::Work, "it is now one of its own");
+    open.undo().unwrap();
+    assert_eq!(paragraphs(&open), ["Tides@knu"]);
+}
+
+#[test]
+fn tab_goes_from_the_title_to_the_next_place_and_types_a_wide_space_after_the_last() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (slide, id) = title(&open);
+    let next = open.presentation().slide(slide).unwrap().elements[1].id;
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    assert!(!key(&mut open, Key::Tab), "nothing is typed");
+    open.input(SlideInput::Type("Ana Lopes".into())).unwrap();
+    assert!(key(&mut open, Key::Tab), "the last place: a wide space");
+    let kind = &open.presentation().element(next).unwrap().kind;
+    assert_eq!(kind.text(&kind.parts()[0]).unwrap().to_plain(), "Ana Lopes\u{2003}");
+    // Back to the title, whose text is selected: typing replaces it.
+    open.input(SlideInput::Key { key: Key::Tab, extend: true, word: false }).unwrap();
+    open.input(SlideInput::Type("Waves".into())).unwrap();
+    assert_eq!(paragraphs(&open), ["Waves"]);
+}
+
+#[test]
+fn a_new_section_takes_the_name_typed_as_its_title() {
+    let place = folder();
+    let mut open = open(place.path());
+    open.run(Command::AddPresetSlide { layout: None, what: NewSlide::Section("New section".into()) }).unwrap();
+    for letter in ["R", "e", "s"] {
+        open.input(SlideInput::Type(letter.into())).unwrap();
+    }
+    let section = |open: &OpenPresentation| open.presentation().slides()[1].attrs.section.clone();
+    assert_eq!(section(&open).as_deref(), Some("Res"));
+    // The letters and the name are one step of undo.
+    open.undo().unwrap();
+    assert_eq!(section(&open).as_deref(), Some("New section"));
 }

@@ -64,6 +64,8 @@
   .toolbar {
     display: flex;
     align-items: center;
+    /* On a narrow window the last buttons go to a second line, not out of reach. */
+    flex-wrap: wrap;
     gap: 1px;
   }
   .gap {

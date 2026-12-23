@@ -70,7 +70,7 @@ test("the notation manager opens in a window of its own and what it does shows i
   await until(async () => (await read(folder, "notations.toml")).includes("[notations.velocity]"), "the notation in the file");
   await atEndOfSecondParagraph(page);
   await entry.getByRole("button", { name: "Insert" }).click();
-  await until(async () => (await entry.innerText()).includes("1 uses"), "the use to be counted in the window");
+  await until(async () => (await entry.innerText()).includes("1 use"), "the use to be counted in the window");
   await save(page);
   assert.match(await readFile(file, "utf8"), /\$velocity\$/);
   // The window asked the main one to show the place and take the keyboard.
@@ -94,13 +94,13 @@ test("a work is cited from the bibliography's own window", async () => {
 
   await atEndOfSecondParagraph(page);
   await work.getByRole("button", { name: "Cite", exact: true }).click();
-  await until(async () => (await work.innerText()).includes("1 citations"), "the citation to be counted in the window");
+  await until(async () => (await work.innerText()).includes("1 citation"), "the citation to be counted in the window");
   await save(page);
   assert.match(await readFile(file, "utf8"), /@knuth1984/);
 
   // "Go to" a use: the main page takes the keyboard back, though the click was in the window.
   await page.locator("textarea").evaluate((field) => field.blur());
-  await work.getByRole("button", { name: /1 citations/ }).click();
+  await work.getByRole("button", { name: /1 citation/ }).click();
   await work.locator(".uses button").first().click();
   await until(() => page.evaluate(() => document.activeElement?.tagName === "TEXTAREA"), "the pages to have the keyboard");
   await page.close();

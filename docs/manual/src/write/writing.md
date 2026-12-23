@@ -13,8 +13,9 @@ You type on the pages as they will be printed.
 ## Kinds of paragraph
 
 The list at the left of the toolbar says what the paragraph is: ordinary text, a heading of three
-levels, a bulleted or numbered list, a quotation, a theorem, a definition, a proof… Headings and
-ordinary text also have keys: **Ctrl+Alt+1**, **2**, **3** and **0**.
+levels, a bulleted or numbered list, a quotation, a theorem, a definition, a proof… The usual ones are in the
+**Format** menu too, with keys: **Ctrl+Alt+1**, **2**, **3** for headings, **Ctrl+Alt+0** for ordinary text,
+**Ctrl+Shift+L** for bullets, **Ctrl+Shift+O** for a numbered list.
 
 - **Enter** starts a new paragraph. In a list it starts a new item; on an empty item it goes out one
   level, then leaves the list.
@@ -24,8 +25,9 @@ ordinary text also have keys: **Ctrl+Alt+1**, **2**, **3** and **0**.
 Headings, theorems, figures and equations are numbered by decker. Never type a number yourself: refer
 to things [by their label](references.md), and the numbers stay right.
 
-For a heading without a number, or for the first appendix, put the caret in it and look at the panel:
-**Numbered**, **Starts the appendices**.
+**Insert, Appendix** adds the title of an appendix: that section and those after it are lettered A, B…
+
+For a heading without a number, put the caret in it and look at the panel: **Numbered**.
 
 ## Styles
 
@@ -39,8 +41,8 @@ in Markdown, copy it and choose **Edit, Paste as Markdown**.
 
 ## Notes, contents, index
 
-- **Insert, Note** (Ctrl+Alt+F) puts a footnote at the caret; you then type in the note. A click in the
-  text brings you back.
+- **Insert, Footnote** (Ctrl+Alt+F) puts a footnote at the caret; you then type in the note. **Enter** or
+  **Escape** takes you back to the sentence.
 - **Insert, Table of contents**, **List of figures**, **List of tables** follow the document as it
   changes.
 - **Insert, Index entry** (Ctrl+Alt+X) marks a word for the index, and **Insert, Index** prints it.
@@ -48,14 +50,28 @@ in Markdown, copy it and choose **Edit, Paste as Markdown**.
 ## Copy and paste
 
 Copying from decker keeps everything. What you paste from Word or from a web page comes with its
-headings, lists and tables. **Ctrl+Shift+V** pastes the words alone.
+headings, lists and tables; cells copied from a spreadsheet become a table, a picture becomes a figure.
+[BibTeX](bibliography.md) and [LaTeX formulas](formulas.md) are read too. **Ctrl+Shift+V** pastes the words alone.
+
+A picture dropped on a page becomes a figure after the paragraph you drop it on.
 
 ## Finding
 
-**Ctrl+F** finds and replaces.
+**Ctrl+F** finds and replaces: type the words, **Enter** goes to the next one, **Tab** goes to what replaces
+them, where **Enter** replaces one and shows the next. **Escape** closes the bar.
 
 ![Finding a word](../images/write-find.png)
 
 **Ctrl+Shift+P** finds a command: type a few letters of its name.
 
 ![Finding a command](../images/write-palette.png)
+
+## Without the mouse
+
+- **F10** goes to the menus; the arrows move in them.
+- **F6** goes to the next panel, **Shift+F6** to the one before. A panel you open with a command has the
+  keyboard at once.
+- **Escape** in a panel takes you back to the text, where you were.
+- **Shift+F10** or the menu key opens the menu of the word at the caret.
+
+The same keys work in [decker Stage](../stage/slides.md).

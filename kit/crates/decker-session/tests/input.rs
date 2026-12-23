@@ -216,8 +216,15 @@ fn tab_goes_from_cell_to_cell_in_a_table_and_deeper_in_a_list() {
         focus: Position { block: table, part: cell(1, 0), offset: 1 },
     };
     assert_eq!(open.selection(), &whole, "the next cell, selected");
-    // Enter does nothing in a cell.
-    assert!(!press(&mut open, Key::Enter));
+    // From the last cell, a new row; Shift+Tab goes back, from the caption too.
+    press(&mut open, Key::Tab);
+    assert!(press(&mut open, Key::Tab));
+    let caret_in = |part, offset| Selection::caret(Position { block: table, part, offset });
+    assert_eq!(open.selection(), &caret_in(cell(2, 0), 0));
+    open.input(Input::Select(caret_in(Part::Caption, 0))).expect("selected");
+    open.input(Input::Key { key: Key::Tab, extend: true, word: false }).expect("back");
+    assert_eq!(open.selection(), &caret_in(cell(2, 1), 0));
+    open.input(Input::Undo).expect("the row goes");
 
     caret_at(&mut open, 2, 1);
     assert!(press(&mut open, Key::Tab));
@@ -228,6 +235,56 @@ fn tab_goes_from_cell_to_cell_in_a_table_and_deeper_in_a_list() {
     assert_eq!((level(&open), caret(&open)), (1, Some((2, 1))));
     open.input(Input::Key { key: Key::Tab, extend: true, word: false }).expect("back");
     assert_eq!(level(&open), 0);
+}
+
+#[test]
+fn the_arrows_reach_a_caption_with_nothing_in_it() {
+    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n\nText.\n");
+    let table = block(&open, 0);
+    let caret_in = |part| Selection::caret(Position { block: table, part, offset: 0 });
+    let cell = |row| Part::Cell { row, column: 1 };
+    // From the last row down: the caption, though it shows nothing on the page yet.
+    open.input(Input::Select(caret_in(cell(1)))).expect("selected");
+    press(&mut open, Key::Down);
+    assert_eq!(open.selection(), &caret_in(Part::Caption));
+    // From the caption: up to the cells, down to the text after the table.
+    press(&mut open, Key::Up);
+    assert!(matches!(open.selection().focus(), Some(at) if at.part == cell(1)), "{:?}", open.selection());
+    press(&mut open, Key::Down);
+    press(&mut open, Key::Down);
+    assert_eq!(caret(&open), Some((1, 0)));
+}
+
+#[test]
+fn enter_goes_where_one_writes_next() {
+    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n\nText.\n");
+    let table = block(&open, 0);
+    let cell = |row| Part::Cell { row, column: 1 };
+    let caret_in = |part, offset| Selection::caret(Position { block: table, part, offset });
+    // The cell below, whole; from the last row, a paragraph after the table.
+    open.input(Input::Select(caret_in(cell(0), 1))).expect("selected");
+    assert!(!press(&mut open, Key::Enter));
+    let below = |offset| Position { block: table, part: cell(1), offset };
+    assert_eq!(open.selection(), &Selection::Text { anchor: below(0), focus: below(1) });
+    assert!(press(&mut open, Key::Enter));
+    assert_eq!((open.document().blocks().len(), caret(&open)), (3, Some((1, 0))));
+
+    // A figure is put with the caret in its caption (a lone picture has no other); Enter ends it.
+    let picture = decker_doc::Picture { source: "tank.svg".into(), ..decker_doc::Picture::default() };
+    let figure = decker_doc::Figure { pictures: vec![picture], ..decker_doc::Figure::default() };
+    open.input(Input::PutBlock(Box::new(BlockKind::Figure(figure)))).expect("put");
+    open.input(Input::Type("The tank.".into())).expect("typed");
+    let BlockKind::Figure(figure) = &open.document().blocks()[1].kind else { panic!("a figure") };
+    assert_eq!(figure.caption.to_plain(), "The tank.");
+    assert!(press(&mut open, Key::Enter));
+    assert_eq!(caret(&open), Some((2, 0)));
+
+    // A note: Enter goes back to the text, after the mark.
+    caret_at(&mut open, 3, 5);
+    open.input(Input::PutNote).expect("put");
+    open.input(Input::Type("See there.".into())).expect("typed");
+    assert!(!press(&mut open, Key::Enter));
+    assert_eq!(caret(&open), Some((3, 6)));
 }
 
 #[test]
@@ -380,6 +437,22 @@ fn an_offer_of_the_completion_replaces_what_was_typed_after_the_at_sign() {
     type_in(&mut open, "@kn");
     assert!(open.input(Input::Complete { back: 3, offer: offer(Offered::Work, "knuth1984") }).expect("completed"));
     assert_eq!(open.source().expect("source"), "See @eq:one first and [@knuth1984].\n\n$$ x $$ {#eq:one}\n");
+}
+
+#[test]
+fn what_has_no_label_gets_one_when_it_is_referred_to() {
+    let (_place, mut open) = open("See .\n\n$$ x $$\n");
+    caret_at(&mut open, 0, 4);
+    type_in(&mut open, "@eq");
+    let offers = open.names().after_at("eq", 5);
+    assert_eq!(offers[0].candidate.insert, "eq:1");
+    assert!(open.input(Input::Complete { back: 3, offer: offers[0].clone() }).expect("completed"));
+    type_in(&mut open, " first");
+    assert_eq!(open.source().expect("source"), "See @eq:1 first.\n\n$$ x $$ {#eq:1}\n");
+    // The reference and the label are one step.
+    open.input(Input::Undo).expect("undone");
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(open.source().expect("source"), "See \\@eq.\n\n$$ x $$\n");
 }
 
 #[test]
@@ -582,4 +655,33 @@ fn blocks_read_from_html_are_pasted_in_one_step() {
     assert_eq!(bodies(&open), ["Deep ", "Shallow", "point", "water."]);
     open.input(Input::Undo).expect("undone");
     assert_eq!(bodies(&open), ["Deep water."]);
+}
+
+#[test]
+fn words_typed_with_a_block_selected_go_after_it() {
+    use decker_doc::Equation;
+    let equation = Box::new(BlockKind::Equation(Equation { source: "a = b".into(), numbered: true }));
+    let (_place, mut open) = open("One.\n");
+    caret_at(&mut open, 0, 4);
+    open.input(Input::PutBlock(equation)).expect("put");
+    type_in(&mut open, "Then two.");
+    assert_eq!(bodies(&open), ["One.", "<equation>", "Then two."]);
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(bodies(&open), ["One.", "<equation>"], "the paragraph and its words are one step");
+}
+
+#[test]
+fn escape_leaves_a_note_and_selects_the_block_of_a_caption() {
+    let (_place, mut open) = open("Waves.\n\n![Tank](t.png)\n");
+    caret_at(&mut open, 0, 5);
+    open.input(Input::PutNote).expect("a note");
+    type_in(&mut open, "Long ones");
+    press(&mut open, Key::Escape);
+    type_in(&mut open, " rise");
+    assert!(open.source().expect("source").contains("^[Long ones] rise."), "{}", open.source().expect("source"));
+    let figure = block(&open, 1);
+    let caption = Position { block: figure, part: Part::Caption, offset: 4 };
+    open.input(Input::Select(Selection::caret(caption))).expect("selected");
+    press(&mut open, Key::Escape);
+    assert_eq!(open.selection(), &Selection::Block(figure));
 }

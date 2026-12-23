@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import { LAYOUT, PAPERS, paperOf } from "../document/fields";
+  import { institutionsOf, setInstitutions } from "../document/authors";
   import { COMMON, isTag, languageName } from "../document/languages";
   import type { OpenDocument } from "../document/open.svelte";
   import { plainOf, textOf } from "../document/plain";
@@ -136,8 +137,24 @@
             class="quiet icon"
             title={say("whole.removeAuthor")}
             aria-label={say("whole.removeAuthor")}
-            onclick={() => changeMeta((copy) => copy.authors.splice(rank, 1))}><Icon name="close" size={14} /></button
+            onclick={() =>
+              changeMeta((copy) => {
+                // Without their institutions first, so that those only they had go too.
+                setInstitutions(copy, rank, "");
+                copy.authors.splice(rank, 1);
+              })}><Icon name="close" size={14} /></button
           >
+          <input
+            class="institutions"
+            value={institutionsOf(meta, rank)}
+            aria-label={say("whole.institutions")}
+            placeholder={say("whole.institutionsHint")}
+            autocomplete="off"
+            onchange={(event) => {
+              const typed = event.currentTarget.value;
+              changeMeta((copy) => setInstitutions(copy, rank, typed));
+            }}
+          />
         </div>
       {/each}
       <button
@@ -277,6 +294,9 @@
     display: grid;
     grid-template-columns: 1fr 1fr 24px;
     gap: 4px;
+  }
+  .institutions {
+    grid-column: 1 / 3;
   }
   button.add {
     align-self: flex-start;

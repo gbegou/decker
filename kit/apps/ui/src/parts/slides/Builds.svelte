@@ -3,14 +3,13 @@
   opened to change when it happens, how, and what it changes; and buttons that add one
   at the click after the last of the slide: appear, disappear, a colour of its text,
   a move, a quarter turn. A list, a table or a Typst drawing can come part by part
-  (Reveal.svelte). Each change is one command (`AddStep`, `ChangeStep`, `RemoveStep`,
+  (Reveal.svelte). Each change is one command (`AppearNext`, `AddStep`, `ChangeStep`, `RemoveStep`,
   `SetReveal`), so one step of undo.
 -->
 <script lang="ts">
   import type { Rgb } from "../../document/fields";
   import { isStartHide, made, stepWord } from "../../slides/builds";
   import { STEP, stepChanges } from "../../slides/fields";
-  import { appearSteps } from "../../slides/present";
   import type { Element } from "../../wire/Element";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { Step } from "../../wire/Step";
@@ -31,14 +30,6 @@
   let open = $state<number | null>(null);
   /** The colour the emphasis button gives. */
   let emphasis = $state<Rgb>({ red: 0xd0, green: 0x30, blue: 0x30 });
-
-  /** Makes the element appear at the click after the last of the slide. */
-  function appearNext(): void {
-    const [hide, show] = appearSteps(clicks + 1);
-    const hidden = element.attrs.steps.some(isStartHide);
-    if (!hidden) run({ type: "AddStep", value: hide });
-    run({ type: "AddStep", value: show });
-  }
 
   /** Adds a step at the click after the last of the slide. */
   function addNext(step: Step): void {
@@ -71,7 +62,7 @@
   {/each}
   <Reveal {element} {clicks} {run} />
   <div class="add">
-    <button type="button" data-build-next onclick={appearNext}>{say("inspect.appearNext")}</button>
+    <button type="button" data-build-next onclick={() => run({ type: "AppearNext" })}>{say("appearNext")}</button>
     <button type="button" data-build="disappear" onclick={() => addNext(made.disappear(clicks + 1))}>{say("builds.disappearNext")}</button>
     <button type="button" data-build="move" onclick={() => addNext(made.move(clicks + 1, element.attrs.rect))}>{say("builds.moveNext")}</button>
     <button type="button" data-build="spin" onclick={() => addNext(made.spin(clicks + 1, element.attrs.rotation))}>{say("builds.spinNext")}</button>

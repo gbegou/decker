@@ -27,8 +27,8 @@ test("a picture dropped near a side stays on the slide, and a small one keeps it
   expect(rect).toEqual({ x: 860, y: 0, width: 100, height: 50 });
 });
 
-test("a pasted picture of unknown size goes in the middle at 4:3", () => {
-  const rect = pictureRect(null, null, slide);
+test("a picture of unknown size is taken to be 4:3", () => {
+  const rect = pictureRect(null, { x: 480, y: 270 }, slide);
   expect(rect.width / rect.height).toBeCloseTo(4 / 3);
   expect(rect.x + rect.width / 2).toBe(480);
 });

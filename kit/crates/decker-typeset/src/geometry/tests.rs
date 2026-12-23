@@ -126,3 +126,14 @@ fn a_point_is_in_the_block_drawn_there_and_a_margin_in_none() {
     assert_eq!(geometry.block_at(0, second.x, inside), Some(ids[1]));
     assert_eq!(geometry.block_at(0, 1.0, 1.0), None);
 }
+
+#[test]
+fn the_caret_of_an_empty_caption_is_where_the_caption_will_be() {
+    let mut document = Document::new();
+    let table = document.push(BlockKind::Table(decker_doc::Table::new(2, 2)));
+    let geometry = geometry(&document);
+    let caret = geometry.caret(&Position { block: table, part: Part::Caption, offset: 0 }).unwrap();
+    let place = geometry.block(table).unwrap().boxes[0];
+    assert!(caret.bottom <= place.top + 0.01, "above the table: {caret:?} {place:?}");
+    assert!(caret.x > place.left && caret.x < place.right);
+}

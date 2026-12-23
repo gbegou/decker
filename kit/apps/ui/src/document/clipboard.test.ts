@@ -58,3 +58,22 @@ describe("hasContent", () => {
     expect(hasContent("<table><tr><td></td></tr></table>")).toBe(true);
   });
 });
+
+const text = (words: string) => clip({ text: words });
+
+it("a record of BibTeX and a formula of LaTeX are read as what they are, unless pasted as plain text", () => {
+  const record = "@article{airy1841,\n  title = {Tides}\n}";
+  expect(planPaste(text(record), null, "auto").type).toBe("works");
+  expect(planPaste(text(record), null, "plain").type).toBe("input");
+  expect(planPaste(text("\\[ a = b \\]"), null, "auto").type).toBe("latex");
+});
+
+it("columns separated by tabs become a table, except in a table", () => {
+  const columns = text("Depth\tSpeed\n1 < 2\t3\n");
+  expect(planPaste(columns, null, "auto")).toEqual({
+    type: "html",
+    html: "<table><tr><td>Depth</td><td>Speed</td></tr><tr><td>1 &lt; 2</td><td>3</td></tr></table>",
+  });
+  expect(planPaste(columns, null, "auto", true).type).toBe("input");
+  expect(planPaste(text("one\ttwo\nthree"), null, "auto").type).toBe("input");
+});

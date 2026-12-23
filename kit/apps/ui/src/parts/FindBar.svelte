@@ -10,6 +10,7 @@
   import { selectionOf } from "../document/review";
   import type { Query } from "../wire/Query";
   import type { Span } from "../wire/Span";
+  import { titleBlockHas } from "../document/titleBlock";
   import { say } from "../words/words";
   import Icon from "../icons/Icon.svelte";
 
@@ -17,8 +18,10 @@
     document: OpenDocument;
     /** Called when the bar is closed: the keyboard goes back to the pages. */
     onclose: () => void;
+    /** Opens the panel where the title block is written: the finds do not reach it. */
+    ontitleblock: () => void;
   }
-  let { document, onclose }: Props = $props();
+  let { document, onclose, ontitleblock }: Props = $props();
 
   let words = $state("");
   let replacement = $state("");
@@ -29,6 +32,7 @@
   /** The rank in `found` of the place last gone to; -1 before the first. */
   let at = $state(-1);
   let field: HTMLInputElement | undefined = $state();
+  let replaceField: HTMLInputElement | undefined = $state();
 
   const query = $derived<Query>({ words, match_case: matchCase, whole_words: wholeWords });
 
@@ -51,6 +55,16 @@
       if (step) go(step);
     });
   });
+  /** Whether the title, the abstract or the keywords have the words too: they are written in a panel. */
+  let inTitleBlock = $state(false);
+  $effect(() => {
+    void document.revision;
+    const asked = query;
+    void document.whole().then((whole) => {
+      if (asked === query) inTitleBlock = whole !== null && titleBlockHas(whole.meta, asked);
+    });
+  });
+
   // Other words: the count starts again before the first find.
   $effect(() => {
     void query;
@@ -110,6 +124,9 @@
     if (event.key === "Enter" && event.target === field) {
       event.preventDefault();
       go(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Enter" && event.target === replaceField) {
+      event.preventDefault();
+      replaceOne();
     }
   }
 
@@ -132,14 +149,18 @@
       {found.length === 0 ? say("find.none") : say("find.count", { at: at + 1, of: found.length })}
     {/if}
   </span>
-  <button type="button" class="quiet icon" title={say("find.previous")} aria-label={say("find.previous")} onclick={() => go(-1)}><Icon name="up" /></button>
-  <button type="button" class="quiet icon" title={say("find.next")} aria-label={say("find.next")} onclick={() => go(1)}><Icon name="down" /></button>
-  <label><input type="checkbox" bind:checked={matchCase} />{say("find.matchCase")}</label>
-  <label><input type="checkbox" bind:checked={wholeWords} />{say("find.wholeWords")}</label>
+  {#if inTitleBlock}
+    <button type="button" data-find="title-block" title={say("find.titleBlock.help")} onclick={ontitleblock}>{say("find.titleBlock")}</button>
+  {/if}
+  <!-- Enter and Shift+Enter do the same: Tab goes straight to what replaces the words. -->
+  <button type="button" tabindex="-1" class="quiet icon" title={say("find.previous")} aria-label={say("find.previous")} onclick={() => go(-1)}><Icon name="up" /></button>
+  <button type="button" tabindex="-1" class="quiet icon" title={say("find.next")} aria-label={say("find.next")} onclick={() => go(1)}><Icon name="down" /></button>
   <span class="gap"></span>
-  <input bind:value={replacement} aria-label={say("find.replacement")} placeholder={say("find.replacement")} spellcheck="false" />
+  <input bind:this={replaceField} bind:value={replacement} aria-label={say("find.replacement")} placeholder={say("find.replacement")} spellcheck="false" />
   <button type="button" disabled={found.length === 0} onclick={replaceOne}>{say("find.replace")}</button>
   <button type="button" disabled={found.length === 0} onclick={replaceAll}>{say("find.replaceAll")}</button>
+  <label><input type="checkbox" bind:checked={matchCase} />{say("find.matchCase")}</label>
+  <label><input type="checkbox" bind:checked={wholeWords} />{say("find.wholeWords")}</label>
   <button type="button" class="quiet icon close" title={say("find.close")} aria-label={say("find.close")} onclick={onclose}><Icon name="close" /></button>
 </form>
 

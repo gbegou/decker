@@ -24,9 +24,9 @@ use decker_session::{SlideSquiggle, Squiggle};
 // F7 in a document (see `spelling.rs`).
 use decker_session::FoundMisspelt;
 // The notation manager's types, apart from the others to keep the change small.
-use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
+use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged, Spelled};
 // What scripts add (see `scripting.rs`).
-use decker_session::{Selection, Settled};
+use decker_session::{Selection, Settled, Shown, SlideShown};
 // What macros add (see `macros/`).
 use crate::macros::{Interpreter, MacroConsent, MacroList, MacroScope};
 // What assistants add (see `assistants.rs`).
@@ -36,7 +36,7 @@ use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::clipboard::RichCopy;
+use crate::clipboard::{LatexFormula, RichCopy};
 use crate::follow::Followed;
 // Finding the cause of a problem (see `diagnosis/`).
 use crate::diagnosis::{DiagnosisCall, DiagnosisReply};
@@ -140,6 +140,14 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
+    /// What is selected and what can be undone at this moment, once everything asked before
+    /// is done, without waiting for the pages. Answered by [`Reply::Now`]. A window asks it
+    /// before a command that depends on the selection, when keys are still on their way: a
+    /// comment asked right after Shift+End is on the words Shift+End selected.
+    Now {
+        /// The session.
+        session: SessionId,
+    },
     /// The headings of the document, for an outline. Answered by [`Reply::Outline`].
     Outline {
         /// The session.
@@ -209,6 +217,12 @@ pub enum Call {
         session: SessionId,
         /// The HTML of the clipboard, a fragment or a whole page.
         html: String,
+    },
+    /// Read a formula written in LaTeX (typed by habit, or pasted) as Typst math. Needs no
+    /// open document. Answered by [`Reply::Formula`].
+    ReadLatexFormula {
+        /// The formula, with or without its dollars or its environment.
+        latex: String,
     },
     /// The tracked changes and the comments of the document, for the panel that lists
     /// them. Answered by [`Reply::Review`].
@@ -639,6 +653,12 @@ pub enum Call {
         /// What to do. Boxed because it is large.
         change: Box<NotationChange>,
     },
+    /// Draws symbols as they print, each alone. Answered by [`Reply::Drawn`]. It is about no
+    /// document in particular.
+    DrawSymbols {
+        /// The symbols. One without a Typst form is drawn from its LaTeX form.
+        symbols: Vec<Spelled>,
+    },
     /// Reads the definitions of a LaTeX preamble (pasted text, or the text of a `.tex` or
     /// `.sty` file) and says what accepting each would do. Answered by
     /// [`Reply::PreambleRead`]. Nothing is changed: accepting is `ChangeNotations`.
@@ -1050,6 +1070,8 @@ pub enum Reply {
         /// file, its working folder. Pictures and videos are read from it.
         folder: String,
     },
+    /// What is selected and what can be undone.
+    Now(Box<Now>),
     /// The headings of the document, in order.
     Outline(Vec<OutlineEntry>),
     /// A block; `None` when the document has no such block (any more).
@@ -1071,6 +1093,8 @@ pub enum Reply {
     Copied(Option<String>),
     /// The selection as source and as HTML; `None` when nothing is selected.
     CopiedRich(Option<RichCopy>),
+    /// A formula of LaTeX in Typst's math.
+    Formula(LatexFormula),
     /// The tracked changes and the comments. Boxed because it is large.
     Review(Box<Review>),
     /// The layouts a document can start from, the usual one first.
@@ -1138,6 +1162,8 @@ pub enum Reply {
     Notations(Box<Notations>),
     /// What a change of the notations did.
     NotationsChanged(Box<NotationsChanged>),
+    /// Symbols drawn, each as an SVG picture; `None` for one that cannot be.
+    Drawn(Vec<Option<String>>),
     /// The definitions of a preamble, each with what accepting it would do.
     PreambleRead(Vec<MacroReview>),
     /// The word at a place and its suggestions; `None` when there is no word there.
@@ -1211,4 +1237,20 @@ pub struct Push {
     pub session: SessionId,
     /// What it has to say.
     pub event: Event,
+}
+
+/// What is selected in an open document or presentation at a moment, and what can be done
+/// next: the answer to [`Call::Now`]. The pages may not show it yet.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct Now {
+    /// The selection of a document; `None` for a presentation.
+    pub shown: Option<Shown>,
+    /// The selection of a presentation; `None` for a document.
+    pub slides: Option<SlideShown>,
+    /// Whether there are changes that are not saved.
+    pub modified: bool,
+    /// The name of the command that can be undone, if any.
+    pub undo: Option<String>,
+    /// The name of the command that can be redone, if any.
+    pub redo: Option<String>,
 }

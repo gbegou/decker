@@ -30,7 +30,7 @@ impl Host {
 
     /// Runs `ask` on the open document of a session, outside undo; the answer, or the reply
     /// that says the session is not known.
-    fn in_library(
+    pub(crate) fn in_library(
         &self,
         session: SessionId,
         ask: impl FnOnce(&mut decker_session::OpenDocument) -> Reply + Send + 'static,

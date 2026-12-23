@@ -76,7 +76,8 @@ fn commands_change_the_presentation_and_only_the_slides_that_changed_are_sent_ag
 
     open.run(Command::AddSlide { layout: Some("Title and content".into()) }).expect("a slide");
     open.run(Command::AddSlide { layout: Some("Title and content".into()) }).expect("a slide");
-    assert_eq!(open.selection(), &Selection::Slides(vec![slide(&open, 2)]));
+    assert!(matches!(open.selection(), Selection::Text { .. }), "the caret is in the title of the new slide");
+    assert_eq!(open.selection().slides(open.presentation()), [slide(&open, 2)]);
     let delta = open.refresh(&engine);
     assert_eq!(delta.slides.len(), 3);
     let sent: Vec<SlideId> = delta.pages.iter().map(|page| page.slide).collect();
@@ -295,6 +296,12 @@ fn the_source_is_the_file_and_an_edited_source_is_one_step_of_undo() {
     assert_eq!(open.presentation().slides().len(), 2);
     assert_eq!(slide(&open, 0), first, "the slide that did not change keeps its id");
     assert!(!open.set_source(&added).expect("read"), "the same text changes nothing");
+    let edited = added.replace("Waves", "Long waves");
+    open.select(&Selection::Slides(vec![slide(&open, 1)]));
+    let shown = open.shown().slide;
+    assert!(open.set_source(&edited).expect("read"));
+    assert_eq!(open.shown().slide, shown, "the slide whose source is edited stays the one shown");
+    open.undo().expect("it applies");
     assert!(open.set_source("slides = [").is_err());
 
     assert!(open.undo().expect("it applies"));

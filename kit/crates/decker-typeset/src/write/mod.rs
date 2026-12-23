@@ -82,6 +82,10 @@ pub struct Options {
     /// The blocks Typst could not typeset, with what it said: they are written as a box
     /// that says so, so that the rest of the document is shown.
     pub failed: BTreeMap<BlockId, String>,
+    /// The formulas inside texts that Typst could not typeset, by their source, with what
+    /// it said: each is printed as its source, in red, and the text around it as usual.
+    /// By source, because the same formula is refused wherever it is.
+    pub refused: BTreeMap<String, String>,
 }
 
 /// The forms of an acronym: its short and long form in the document's language, and in
@@ -170,6 +174,25 @@ pub struct WrittenText {
     pub part: Part,
     /// How many places it has.
     pub len: usize,
+    /// The formulas in it that are printed as their source because Typst cannot read
+    /// them, each with what is wrong.
+    pub wrong: Vec<WrongFormula>,
+}
+
+/// A formula inside a text that cannot be typeset.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrongFormula {
+    /// Its source.
+    pub source: String,
+    /// What is wrong with it.
+    pub message: String,
+}
+
+impl WrongFormula {
+    /// The sentence that says so to the person.
+    pub fn sentence(&self) -> String {
+        format!("The formula \u{201c}{}\u{201d} cannot be typeset: {}.", self.source.trim(), self.message)
+    }
 }
 
 /// The id the texts of the title block are noted under, which no block has: the title
@@ -202,13 +225,15 @@ struct Writer<'a> {
     /// Whether the blocks being written are front matter with pages numbered i, ii,
     /// iii: so until the first numbered section, when the layout asks for it.
     front: bool,
+    /// Whether the appendices have started: the sections written now are lettered.
+    appendices: bool,
 }
 
 impl Writer<'_> {
     /// Gives a number to a text about to be written. Its length is noted when it is
     /// ([`Writer::text`]).
     fn text_number(&mut self, block: BlockId, part: Part) -> usize {
-        self.texts.push(WrittenText { block, part, len: 0 });
+        self.texts.push(WrittenText { block, part, len: 0, wrong: Vec::new() });
         self.texts.len() - 1
     }
 }
@@ -311,6 +336,7 @@ impl<'a> Writer<'a> {
             cited: false,
             listed: false,
             front: false,
+            appendices: false,
             notes: None,
         }
     }

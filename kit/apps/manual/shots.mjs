@@ -126,7 +126,7 @@ const pictures = {
   // decker Write
   "write-start": async (rig) => {
     const page = await rig.open("write");
-    return { page, clip: { x: 240, y: 240, width: 800, height: 320 } };
+    return { page, clip: { x: 240, y: 130, width: 800, height: 540 } };
   },
   "write-window": async (rig) => rig.open("write", await rig.copy("pendulum")),
   "write-first": async (rig) => {
@@ -177,18 +177,21 @@ const pictures = {
     await endOfPaper(page);
     await menu(page, "Insert", "insertTable");
     await settle(page);
-    for (const cell of ["Clock", "Swing", "Error", "Wall", "4°", "0.03 %", "Tower", "2°", "0.01 %"]) {
+    const cells = ["Clock", "Swing", "Error", "Wall", "4°", "0.03 %", "Tower", "2°", "0.01 %"];
+    for (const [rank, cell] of cells.entries()) {
+      // Tab after the last cell would add a row; the arrow goes on to the caption.
+      if (rank > 0) await page.keyboard.press("Tab");
       await page.keyboard.type(cell);
-      await page.keyboard.press("Tab");
       await settle(page, 200);
     }
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.type("Two clocks.");
     await menu(page, "View", "toggleInspector");
     await settle(page);
-    // Back into the cell "4°": the panel of tables shows while the caret is in a cell.
-    await page.mouse.click(644, 727);
+    // Back into a cell: the panel of tables shows while the caret is in one.
+    await page.keyboard.press("Shift+Tab");
     await settle(page);
-    if ((await page.getByText("Header rows").count()) === 0) throw new Error("no cell under the click");
+    if ((await page.getByText("Header rows").count()) === 0) throw new Error("the caret is in no cell");
     return page;
   },
   "write-drawing": async (rig) => {
@@ -344,7 +347,7 @@ const pictures = {
   // decker Stage
   "stage-start": async (rig) => {
     const page = await rig.open("stage");
-    return { page, clip: { x: 190, y: 240, width: 900, height: 320 } };
+    return { page, clip: { x: 240, y: 130, width: 800, height: 540 } };
   },
   "stage-window": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
@@ -387,7 +390,7 @@ const pictures = {
     await page.keyboard.press("Control+a");
     await openMenu(page, "Arrange");
     await settle(page, 400);
-    return { page, clip: { x: 0, y: 0, width: 1000, height: 600 } };
+    return { page, clip: { x: 0, y: 0, width: 1000, height: 790 } };
   },
   "stage-builds": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
@@ -447,7 +450,7 @@ const pictures = {
   // decker Talk
   "talk-start": async (rig) => {
     const page = await rig.open("talk");
-    return { page, clip: { x: 340, y: 270, width: 600, height: 270 } };
+    return { page, clip: { x: 240, y: 180, width: 800, height: 440 } };
   },
   "talk-presenter": async (rig) => {
     const page = await rig.open("talk", await rig.copy("pendulum-talk"));

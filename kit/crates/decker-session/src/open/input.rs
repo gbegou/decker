@@ -91,6 +91,8 @@ pub enum Key {
     Enter,
     /// Tab. With `extend` (Shift), the other way.
     Tab,
+    /// Escape: out of a note, a caption, a cell.
+    Escape,
 }
 
 /// What a person did.
@@ -209,6 +211,9 @@ pub struct Shown {
     /// How long the section of the caret is, its sub-sections included; `None` without
     /// a caret or a selected block.
     pub section: Option<Counts>,
+    /// Whether the caret is in a caption that has no words yet. Nothing on the page tells
+    /// where it is: a window writes there that a caption is typed.
+    pub empty_caption: bool,
 }
 
 /// How close to a line of text a click must be, in points, to put the caret in it
@@ -239,7 +244,13 @@ impl OpenDocument {
         let keeps_column = matches!(input, Input::Key { key: Key::Up | Key::Down, .. });
         let changed = match input {
             Input::Key { key, extend, word } => self.key(key, extend, word)?,
-            Input::Type(text) => self.put(Text::plain(&text))?,
+            Input::Type(text) => {
+                let changed = self.put(Text::plain(&text))?;
+                if text == "$" {
+                    self.close_formula()?;
+                }
+                changed
+            }
             Input::Put(text) => self.put(text)?,
             Input::PutNote => self.put_note()?,
             Input::Paste { text, source } => self.paste(&text, source)?,
@@ -303,7 +314,10 @@ impl OpenDocument {
         let (style, shape) = (self.selection_style(), self.selection_shape());
         let atom = self.selected_atom().map(|(_, kind)| kind);
         let (selected, section) = (self.selected_counts(), self.section_counts());
-        Shown { selection: self.selection.clone(), caret, boxes, style, shape, atom, selected, section }
+        let empty_caption = self.selection.focus().is_some_and(|focus| {
+            focus.part == Part::Caption && self.document.text(focus.block, &focus.part).is_none_or(Text::is_empty)
+        });
+        Shown { selection: self.selection.clone(), caret, boxes, style, shape, atom, selected, section, empty_caption }
     }
 
     /// The counts of the selected text (see [`Shown::selected`]).

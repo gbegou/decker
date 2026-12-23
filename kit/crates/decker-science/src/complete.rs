@@ -182,8 +182,13 @@ pub fn acronyms(set: &NotationSet, typed: &str, language: &str, limit: usize) ->
 /// assert_eq!(found[0].detail, "Knuth, 1984, The \\TeXbook");
 /// ```
 pub fn references(bib: &BibFile, typed: &str, limit: usize) -> Vec<Candidate> {
-    let all = bib.entries().map(|entry| Candidate::named(&entry.key, entry_detail(entry)));
-    ranked(all, typed, limit)
+    works(bib.entries(), typed, limit)
+}
+
+/// The works given whose key fits `typed`, `limit` at most, as [`references`] gives them:
+/// for works that are not all those of one file.
+pub fn works<'a>(entries: impl IntoIterator<Item = &'a BibEntry>, typed: &str, limit: usize) -> Vec<Candidate> {
+    ranked(entries.into_iter().map(|entry| Candidate::named(&entry.key, entry_detail(entry))), typed, limit)
 }
 
 #[cfg(test)]

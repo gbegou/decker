@@ -30,6 +30,17 @@ async function menusOf(app, constant, parts) {
   return new Function(...Object.keys(parts), `return ${found[1]};`)(...Object.values(parts));
 }
 
+/** Fails when two commands of an app have the same keys: only the first would ever run. */
+function oneEach(app, commands) {
+  const taken = new Map();
+  for (const { id, shortcut, also = [] } of commands) {
+    for (const keys of [shortcut, ...also].filter(Boolean)) {
+      if (taken.has(keys)) throw new Error(`${app}: ${keys} is both ${taken.get(keys)} and ${id}`);
+      taken.set(keys, id);
+    }
+  }
+}
+
 /** A cell of a table: a bar would end it. */
 const cell = (text) => text.replaceAll("|", "\\|");
 
@@ -54,6 +65,7 @@ try {
   const tables = async (app, constant) => {
     const { commandsOf } = await load(`${app}/src/commands.ts`);
     const commands = commandsOf(standIn, standIn);
+    oneEach(app, commands.all());
     return (await menusOf(app, constant, parts))
       .map(({ title, items }) => {
         const lines = items

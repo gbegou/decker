@@ -44,3 +44,12 @@ export function nextChoice(chosen: number, key: "ArrowUp" | "ArrowDown", count: 
   // The list goes round: up from the first offer is the last.
   return (chosen + (key === "ArrowDown" ? 1 : -1) + count) % count;
 }
+
+/**
+ * The name being typed just before the caret in a formula: letters and digits, starting
+ * with a letter; empty when there is none, or only one letter (every letter is a symbol).
+ */
+export function nameBefore(source: string, caret: number): string {
+  const name = /\p{L}[\p{L}\p{N}]*$/u.exec(source.slice(0, caret))?.[0] ?? "";
+  return name.length > 1 ? name : "";
+}

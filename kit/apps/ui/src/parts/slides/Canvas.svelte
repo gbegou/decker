@@ -61,10 +61,11 @@
   import { SNAPPING, snapMove, snapResize, targetsOf, type Guides, type Snapping } from "../../slides/snap";
   import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
-  import { enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
+  import { emptyPlace, enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
   import LayeredSlide from "./LayeredSlide.svelte";
   import Overlay from "./Overlay.svelte";
+  import EmptyPlaces from "./EmptyPlaces.svelte";
   import TypingField from "./TypingField.svelte";
 
   interface Props {
@@ -204,6 +205,16 @@
     else area?.focus({ preventScroll: true });
   }
 
+  /** Gives the keyboard to the text about to be made: the field keeps what is typed until it is there. */
+  export function typeNext(): void {
+    field?.focus();
+  }
+
+  /** Starts naming a work or an acronym in the text being typed, as `@` does. */
+  export function name(): void {
+    field?.name();
+  }
+
   /** The place of a mouse event on the slide, in points. */
   function pointOf(event: MouseEvent): Point {
     const box = sheet!.getBoundingClientRect();
@@ -270,6 +281,9 @@
     const element = source.element(hit.element);
     if (element && !(typable(hit.element) || element.kind.type === "Group")) return;
     source.input({ type: "Click", value: { x: point.x, y: point.y, extend: false, count: 2 } });
+    // The field takes the keyboard at once: what is typed before the session has answered
+    // goes to the text too.
+    if (element && typable(hit.element)) field?.focus();
   }
 
   /**
@@ -372,6 +386,12 @@
     if (done?.kind === "band") return bandReleased(band, event.shiftKey);
     if (!done?.begun || ghosts.length === 0) {
       ghosts = [];
+      // A click, not a drag: an empty place of the layout is typed in at once.
+      const clicked = done?.kind === "move" && done.frames.length === 1 ? done.frames[0] : null;
+      if (clicked && !event.shiftKey && emptyPlace(source.element(clicked.element)) !== null) {
+        source.input({ type: "Click", value: { ...pointOf(event), extend: false, count: 1 } });
+        field?.focus();
+      }
       return;
     }
     if (done.kind === "rotate") source.run({ type: "Rotate", value: done.angle });
@@ -402,6 +422,12 @@
 
   /** Pictures dropped on the canvas: each copied into the presentation and put where it was dropped. */
   async function dropped(event: DragEvent): Promise<void> {
+    const works = Array.from(event.dataTransfer?.files ?? []).find((file) => /\.bib$/i.test(file.name));
+    if (works && source.importWorks) {
+      event.preventDefault();
+      await source.importWorks(await works.text());
+      return;
+    }
     const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => isPicture(file.name, file.type));
     if (files.length === 0 || !sheet) return;
     event.preventDefault();
@@ -413,16 +439,50 @@
     }
   }
 
+  /**
+   * A letter pressed while no text is typed: typing starts at the end of the text of the box
+   * selected, or of the first one of the slide (its title). The field takes the keyboard before
+   * the browser gives it the letter, and keeps it until the caret is there.
+   */
+  function typeHere(): void {
+    const top = source.frames.filter((frame) => frame.group === null).map((frame) => frame.element);
+    const wanted = chosen.length === 0 ? top.find(typable) : chosen.length === 1 ? enteredBy(source.element(chosen[0]!))?.id : undefined;
+    if (wanted === undefined) return;
+    startTyping(wanted);
+    field?.focus();
+  }
+
+  /** Selects the whole text of the first box, the title of a presentation just made: typing replaces it. */
+  export function typeTitle(): void {
+    const first = source.frames.map((frame) => source.element(frame.element)).find((element) => element?.kind.type === "Text");
+    const to = first ? startOfTyping(first) : null;
+    if (!first || !to) return;
+    source.select({ type: "Text", value: { from: { ...to, part: { type: "Paragraph", value: 0 }, offset: 0 }, to } });
+    field?.focus();
+  }
+
+  /** A key pressed while nothing in the window has the keyboard is for the slide. */
+  export function strayKey(event: KeyboardEvent): void {
+    focus();
+    keyDown(event);
+  }
+
   function keyDown(event: KeyboardEvent): void {
     const slide = place;
     if (slide === null || editing !== null || over) return;
     const action = canvasAction(event);
     if (!action) return;
+    if (action.type === "type") return typeHere();
     event.preventDefault();
     const top = source.frames.filter((frame) => frame.group === null).map((frame) => frame.element);
     switch (action.type) {
       case "nudge":
+        // With nothing to move, the arrows go through the slides.
         if (chosen.length > 0) source.run({ type: "Nudge", value: action.by });
+        else source.turn?.(action.by.x + action.by.y > 0 ? 1 : -1);
+        break;
+      case "turn":
+        source.turn?.(action.by);
         break;
       case "delete":
         if (chosen.length > 0) source.run({ type: "Delete" });
@@ -553,6 +613,7 @@
         grid={snapping.grid}
         {places}
       />
+      <EmptyPlaces {source} {editing} {scale} />
       <TypingField
         bind:this={field}
         bind:focused

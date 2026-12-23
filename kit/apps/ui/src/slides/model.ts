@@ -9,6 +9,7 @@ import type { ElementId } from "../wire/ElementId";
 import type { Presentation } from "../wire/Presentation";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
+import { kindOf } from "./places";
 
 /** An element among some, those inside groups too; `null` when it is not there. */
 export function findIn(elements: readonly Element[], id: ElementId): Element | null {
@@ -70,4 +71,23 @@ export function freeName(model: Presentation | null, name: string): string {
   let free = name;
   for (let number = 2; taken.has(free); number += 1) free = `${name} ${number}`;
   return free;
+}
+
+/** Whether a layout has a place of a kind (`body2` is a `body`). */
+function hasPlace(layout: SlideLayout, kind: string): boolean {
+  return layout.placeholders.some((place) => kindOf(place.name) === kind);
+}
+
+/**
+ * The layout a slide added after another takes: the same one, except after a slide that
+ * opens something (a title slide, the start of a section: a title and a subtitle, no text),
+ * which is rarely followed by another. Then it is the first layout with a title and a text.
+ */
+export function layoutAfter(model: Presentation | null, slide: SlideId | null): string | null {
+  const used = findSlide(model, slide)?.attrs.layout ?? null;
+  const layout = model?.layouts.find((one) => one.name === used);
+  if (!model || (layout && !(hasPlace(layout, "subtitle") && !hasPlace(layout, "body")))) return used;
+  // On a slide without a layout, one was perhaps made so on purpose: the next is alike.
+  if (!layout && slide !== null) return used;
+  return model.layouts.find((one) => hasPlace(one, "title") && hasPlace(one, "body"))?.name ?? used;
 }

@@ -15,8 +15,12 @@ export type CanvasAction =
   | { type: "deselect" }
   /** Choose the next element of the slide, or the one before (`back`). */
   | { type: "next"; back: boolean }
+  /** Show the next slide (1), or the one before (-1). */
+  | { type: "turn"; by: 1 | -1 }
   /** Start typing in the text box selected. */
   | { type: "edit" }
+  /** Type this character in the text of what is selected, or of the first box when nothing is. */
+  | { type: "type" }
   /** Open the menu of what is selected. */
   | { type: "menu" };
 
@@ -44,6 +48,10 @@ export function canvasAction(pressed: Pressed): CanvasAction | null {
     case "Delete":
     case "Backspace":
       return { type: "delete" };
+    case "PageDown":
+      return { type: "turn", by: 1 };
+    case "PageUp":
+      return { type: "turn", by: -1 };
     case "Escape":
       return { type: "deselect" };
     case "Tab":
@@ -56,6 +64,6 @@ export function canvasAction(pressed: Pressed): CanvasAction | null {
     case "F10":
       return pressed.shiftKey ? { type: "menu" } : null;
     default:
-      return null;
+      return Array.from(pressed.key).length === 1 && pressed.key !== " " ? { type: "type" } : null;
   }
 }

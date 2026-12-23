@@ -50,13 +50,13 @@ pub mod wire;
 mod word;
 
 pub use address::address_to_open;
-pub use clipboard::RichCopy;
+pub use clipboard::{LatexFormula, RichCopy};
 pub use decker_container::Area;
 pub use follow::Followed;
 pub use host::Host;
 pub use inside::OpenedPlace;
 pub use macros::{random_word, Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
-pub use messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
+pub use messages::{Call, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use scripting::{fingerprint, schema_fingerprint, Measures, PROTOCOL};
 pub use sharing::Received;
 pub use talk::PdfTalk;

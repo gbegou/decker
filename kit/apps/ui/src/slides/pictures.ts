@@ -44,17 +44,16 @@ export function pictureName(name: string, type: string): string {
 
 /**
  * Where a picture goes: at most half the slide each way, at its own proportions (4:3
- * when they are not known), its middle at the point it was dropped (or the middle of
- * the slide), kept on the slide.
+ * when they are not known), its middle at the point it was dropped,
+ * kept on the slide.
  */
-export function pictureRect(natural: Size | null, at: Point | null, slide: Size): Rect {
+export function pictureRect(natural: Size | null, at: Point, slide: Size): Rect {
   const own = natural && natural.width > 0 && natural.height > 0 ? natural : { width: 4, height: 3 };
   // Never larger than the picture itself, in points: a small icon stays small.
   const fit = Math.min((slide.width * LARGEST) / own.width, (slide.height * LARGEST) / own.height, natural ? 1 : Infinity);
   const [width, height] = [own.width * fit, own.height * fit];
-  const middle = at ?? { x: slide.width / 2, y: slide.height / 2 };
-  const x = Math.min(Math.max(middle.x - width / 2, 0), slide.width - width);
-  const y = Math.min(Math.max(middle.y - height / 2, 0), slide.height - height);
+  const x = Math.min(Math.max(at.x - width / 2, 0), slide.width - width);
+  const y = Math.min(Math.max(at.y - height / 2, 0), slide.height - height);
   return { x, y, width, height };
 }
 
@@ -87,14 +86,15 @@ async function sizeOf(blob: Blob): Promise<Size | null> {
 
 /**
  * Makes a picture part of the presentation and puts it on the slide shown, its middle
- * at a point (`null`: the middle of the slide). Gives whether it was placed: a source
+ * at a point (`null`: where there is room for it). Gives whether it was placed: a source
  * that cannot take pictures as bytes places none.
  */
 export async function placePicture(source: SlideSource, blob: Blob, name: string, at: Point | null): Promise<boolean> {
   if (!source.addPictureData || (source.slide === null && !source.design)) return false;
   const [bytes, size] = await Promise.all([blob.arrayBuffer(), sizeOf(blob)]);
   const path = await source.addPictureData(pictureName(name, blob.type), base64Of(new Uint8Array(bytes)));
-  const rect = pictureRect(size, at, source.size);
+  // Without a point, the program finds the place, and measures the picture itself.
+  const rect = at && pictureRect(size, at, source.size);
   source.run({ type: "InsertElement", value: { what: { type: "Picture", value: { source: path } }, rect } });
   return true;
 }

@@ -2,6 +2,7 @@
 import type { Caret } from "./Caret";
 import type { CharStyle } from "./CharStyle";
 import type { ElementId } from "./ElementId";
+import type { InlineKind } from "./InlineKind";
 import type { Spot } from "./Spot";
 
 /**
@@ -29,4 +30,9 @@ boxes: Array<Spot>,
  * The character style at the selection: that of its first letter, or the one
  * typing would take at a bare caret. A toolbar shows it (bold is on).
  */
-style: CharStyle, };
+style: CharStyle, 
+/**
+ * The atom that is selected, when the selection is exactly one (a formula, a
+ * citation, an acronym, a note): a window shows its panel, as for a document.
+ */
+atom: InlineKind | null, };

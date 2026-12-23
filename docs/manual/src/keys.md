@@ -44,10 +44,43 @@ Ctrl and **⌥** for Alt.
 | Select all | `Ctrl+A` | Select the whole document. |
 | All commands… | `Ctrl+Shift+P` | Find a command by typing a few letters of its name. |
 
+### Insert
+
+| Command | Keys | What it does |
+|---|---|---|
+| Formula | `Ctrl+M` | Put a formula in the line of text, at the caret. |
+| Equation | `Ctrl+Shift+M` | Add an equation on a line of its own, with a number. |
+| Citation or cross-reference | `Ctrl+Shift+R` | Name a figure, a section, an acronym or a work to refer to it here. Typing @ does the same. |
+| Works from a .bib file… |  | Copy the works of a bibliography file (yours, or one from a journal) here, to cite them with @. Dropping the file does the same. |
+| Footnote | `Ctrl+Alt+F` | Add a note at the caret; it is printed at the foot of the page. |
+| Figure… |  | Add a figure: a picture with a caption and a number. |
+| Drawing |  | Add a figure that is a drawing, and draw it: text boxes, shapes, arrows, pictures and formulas. |
+| Edit the drawing |  | Draw in the drawing of the selected figure (or double-click the figure). |
+| Table |  | Add a table of three rows and three columns. |
+| Code listing |  | Add a block of code, printed as it is typed. |
+| Raw Typst |  | Add a block of Typst markup, printed as Typst reads it, with what the LaTeX export writes instead. |
+| Page break | `Ctrl+Enter` | Start a new page here: what follows is printed on the next page. |
+| Appendix |  | Add the title of an appendix here. This section and those after it are lettered: Appendix A, B… |
+| Table of contents |  | Add the table of contents here: the sections, with their pages. |
+| List of figures |  | Add the list of the figures here, with their captions and pages. |
+| List of tables |  | Add the list of the tables here, with their captions and pages. |
+| Index |  | Add the index here: the entries marked in the text, with their pages. |
+| Index entry | `Ctrl+Alt+X` | Mark this place for the index, under the selected words or an entry written in its panel. |
+| List of symbols |  | Add the list of the notations of the document here. |
+| List of acronyms |  | Add the list of the acronyms of the document here, with what they stand for. |
+| New work… |  | Add a work to the bibliography. |
+| New notation… |  | Add a notation or an acronym to the notations of the document. |
+
 ### Format
 
 | Command | Keys | What it does |
 |---|---|---|
+| Paragraph | `Ctrl+Alt+0` | Make the title or the list item of the caret an ordinary paragraph. |
+| Heading 1 | `Ctrl+Alt+1` | Make the paragraph of the caret a section title. |
+| Heading 2 | `Ctrl+Alt+2` | Make the paragraph of the caret a subsection title. |
+| Heading 3 | `Ctrl+Alt+3` | Make the paragraph of the caret a subsubsection title. |
+| Bulleted list | `Ctrl+Shift+L` | Make the paragraphs selected the items of a list; Tab puts an item a level deeper. |
+| Numbered list | `Ctrl+Shift+O` | Make the paragraphs selected the numbered items of a list. |
 | Bold | `Ctrl+B` | Make the selected text bold, or type in bold. |
 | Italic | `Ctrl+I` | Make the selected text italic, or type in italic. |
 | Underline | `Ctrl+U` | Underline the selected text. |
@@ -64,39 +97,6 @@ Ctrl and **⌥** for Alt.
 | Character style… |  | Give the selected text a character style of the document by its name (Keyword, Species). |
 | Remove the character style |  | Take the character style of one's own away from the selected text. |
 | Clear formatting | `Ctrl+\` | Remove bold, italic, colour and the like from the selected text. |
-| Language of selection… |  | Say which language the selected words are in, so that they are checked and hyphenated as that language. |
-| Language of paragraph… |  | Say which language the whole paragraph is in, when it is not the language of the document. |
-| Check spelling |  | Underline misspelt words in red, or stop doing so. The choice is kept for the next time. |
-| Next misspelt word | `F7` | Move the caret to the next misspelt word. |
-| Previous misspelt word | `Shift+F7` | Move the caret to the previous misspelt word. |
-
-### Insert
-
-| Command | Keys | What it does |
-|---|---|---|
-| Formula | `Ctrl+M` | Put a formula in the line of text, at the caret. |
-| Equation | `Ctrl+Shift+M` | Add an equation on a line of its own, with a number. |
-| Note | `Ctrl+Alt+F` | Add a note at the caret; it is printed at the foot of the page. |
-| Index entry | `Ctrl+Alt+X` | Mark this place for the index, under the selected words or an entry written in its panel. |
-| Figure… |  | Add a figure: a picture with a caption and a number. |
-| Drawing |  | Add a figure that is a drawing, and draw it: text boxes, shapes, arrows, pictures and formulas. |
-| Edit the drawing |  | Draw in the drawing of the selected figure (or double-click the figure). |
-| Table |  | Add a table of three rows and three columns. |
-| Code |  | Add a block of code, printed as it is typed. |
-| Raw Typst |  | Add a block of Typst markup, printed as Typst reads it, with what the LaTeX export writes instead. |
-| Heading 1 | `Ctrl+Alt+1` | Make the paragraph of the caret a section title. |
-| Heading 2 | `Ctrl+Alt+2` | Make the paragraph of the caret a subsection title. |
-| Heading 3 | `Ctrl+Alt+3` | Make the paragraph of the caret a subsubsection title. |
-| Paragraph | `Ctrl+Alt+0` | Make the title or the list item of the caret an ordinary paragraph. |
-| Page break | `Ctrl+Enter` | Start a new page here: what follows is printed on the next page. |
-| Table of contents |  | Add the table of contents here: the sections, with their pages. |
-| List of figures |  | Add the list of the figures here, with their captions and pages. |
-| List of tables |  | Add the list of the tables here, with their captions and pages. |
-| Index |  | Add the index here: the entries marked in the text, with their pages. |
-| List of symbols |  | Add the list of the notations of the document here. |
-| List of acronyms |  | Add the list of the acronyms of the document here, with what they stand for. |
-| New work… |  | Add a work to the bibliography. |
-| New notation… |  | Add a notation or an acronym to the notations of the document. |
 
 ### Table
 
@@ -109,6 +109,9 @@ Ctrl and **⌥** for Alt.
 | Column to the right |  | Add a column to the right of the one the caret is in. |
 | Remove the row |  | Remove the row the caret is in. |
 | Remove the column |  | Remove the column the caret is in. |
+| Merge with the cell on the right |  | Join the cell the caret is in with the one on its right. |
+| Merge with the cell below |  | Join the cell the caret is in with the one below. |
+| Split the merged cell |  | Make separate cells again of the merged cell the caret is in. |
 
 ### Review
 
@@ -118,6 +121,11 @@ Ctrl and **⌥** for Alt.
 | Comment… | `Ctrl+Alt+M` | Write a comment about the selected text. |
 | Accept all changes |  | Make every tracked change of the document final. |
 | Reject all changes |  | Take back every tracked change of the document. |
+| Next misspelt word | `F7` | Move the caret to the next misspelt word. |
+| Previous misspelt word | `Shift+F7` | Move the caret to the previous misspelt word. |
+| Check spelling |  | Underline misspelt words in red, or stop doing so. The choice is kept for the next time. |
+| Language of selection… |  | Say which language the selected words are in, so that they are checked and hyphenated as that language. |
+| Language of paragraph… |  | Say which language the whole paragraph is in, when it is not the language of the document. |
 
 ### View
 
@@ -133,9 +141,11 @@ Ctrl and **⌥** for Alt.
 | Notations |  | Open the notation manager in its own window (or bring it forward): add, edit, rename, insert and import notations and acronyms. Its Dock button puts it beside the pages, where this command shows and hides it. |
 | Versions |  | Show or hide the versions of the document: save one, compare with one, go back to one. |
 | Remarks |  | Show or hide what decker has to say about what is open. |
-| Zoom in | `Ctrl++` | Show the pages larger. |
-| Zoom out | `Ctrl+-` | Show the pages smaller. |
-| Actual size | `Ctrl+0` | Show the pages at the size they print. |
+| Go to the next panel | `F6` | Take the keyboard to the next panel of the window; Escape brings it back to the text. |
+| Go to the previous panel | `Shift+F6` | Take the keyboard to the panel before; Escape brings it back to the text. |
+| Zoom in | `Ctrl++` | Show the page or the slide larger. |
+| Zoom out | `Ctrl+-` | Show the page or the slide smaller. |
+| Actual size | `Ctrl+0` | Show the page or the slide at its real size. |
 
 ### Macros
 
@@ -151,7 +161,7 @@ Ctrl and **⌥** for Alt.
 
 | Command | Keys | What it does |
 |---|---|---|
-| Keys | `F1` | Show the page of keyboard shortcuts. |
+| Keyboard shortcuts | `F1` | Show the page of keyboard shortcuts. |
 | Copy diagnostics |  | Put on the clipboard what is needed to report a problem: versions, system, the last errors. No text of the document. |
 | Save a diagnostics file… |  | Write one file to send: the diagnostics, the logs and the reports of failures. No text of the document. |
 | Record a problem |  | Write everything decker does from now on; make the problem happen, then choose this again and save the file to send. |
@@ -183,7 +193,7 @@ Ctrl and **⌥** for Alt.
 | Export as a Typst project… |  | Write a folder with the Typst source and all it needs, that Typst alone can typeset. |
 | Present with decker Talk | `F5` | Present from the first slide with decker Talk: your notes and the time on your screen, the slides on the projector, the edits not yet saved included (F5). |
 | Present from this slide | `Shift+F5` | Present with decker Talk from the slide shown (Shift+F5). |
-| Present | `Ctrl+Enter` | Show the slides on the whole window, from the slide shown; a click or an arrow goes on, Escape leaves. |
+| Present in this window | `Ctrl+Enter` | Show the slides on the whole window, from the slide shown; a click or an arrow goes on, Escape leaves. |
 | Your name… | `Ctrl+,` | Set the name that signs your tracked changes and comments. |
 
 ### Edit
@@ -212,7 +222,9 @@ Ctrl and **⌥** for Alt.
 | Picture… |  | Add a picture to the slide: it is copied into the presentation's folder. |
 | Video… |  | Add a video or an animated picture (GIF) to the slide: it is copied into the presentation's folder, and plays when presenting. |
 | Table |  | Add a table of three rows and three columns to the slide. |
-| Formula |  | Add a formula to the slide, written in Typst's math. |
+| Formula | `Ctrl+M` | Put a formula in the text being typed or, when none is, on the slide in a box of its own. It is written in Typst's math. |
+| Citation or cross-reference | `Ctrl+Shift+R` | Name a figure, a section, an acronym or a work to refer to it here. Typing @ does the same. |
+| Works from a .bib file… |  | Copy the works of a bibliography file (yours, or one from a journal) here, to cite them with @. Dropping the file does the same. |
 | Rectangle |  | Add a rectangle to the slide. |
 | Ellipse |  | Add an ellipse to the slide. |
 | Line |  | Add a straight line to the slide. |
@@ -243,6 +255,15 @@ Ctrl and **⌥** for Alt.
 | Italic | `Ctrl+I` | Make the selected text italic, or type in italic. |
 | Underline | `Ctrl+U` | Underline the selected text. |
 | Strikethrough | `Ctrl+Shift+X` | Strike the selected text through. |
+| Code | `Ctrl+E` | Show the selected text as computer code. |
+| Superscript | `Ctrl+Shift++` | Raise the selected text above the line, as in x². Again to put it back on the line. |
+| Subscript | `Ctrl+=` | Lower the selected text below the line, as in H₂O. Again to put it back on the line. |
+| Small capitals | `Ctrl+Shift+K` | Set the selected text in small capitals. |
+| Highlight | `Ctrl+Shift+H` | Mark the selected text in yellow, as with a marker pen; again to take the mark away. |
+| Text colour… |  | Give the selected text a colour of its own. |
+| Link… | `Ctrl+K` | Make the selected words a link to an address, or change or remove the link the caret is in. |
+| Open the link |  | Open the address of the link the caret is in, in the browser or the mail program. |
+| Remove the link |  | Keep the words of the link the caret is in, without the link. |
 | Clear formatting | `Ctrl+\` | Remove bold, italic, colour and the like from the selected text. |
 | Language of selection… |  | Say which language the selected words are in, so that they are checked and hyphenated as that language. |
 | Language of text box… |  | Say which language every text of the selected box is in, when it is not the language of the presentation. |
@@ -255,9 +276,9 @@ Ctrl and **⌥** for Alt.
 
 | Command | Keys | What it does |
 |---|---|---|
-| New slide | `Ctrl+Shift+N` | Add a slide after the one shown, with the same layout. |
+| New slide | `Ctrl+Shift+N` | Add a slide after the one shown, with its layout (after a title slide, with that of an ordinary slide), and type its title. |
 | New plan slide |  | Add a slide titled Outline with the plan of the sections, after the slide shown. |
-| New section |  | Add a slide that starts a section, after the slide shown; name the section in its panel. |
+| New section |  | Add a slide that starts a section, after the slide shown; its title, which you type, names the section. |
 | New references slide |  | Add a slide titled References with the list of the works cited, after the slide shown. |
 | Slides from another presentation… |  | Choose slides of another presentation, or of a PowerPoint file, and put them after this one with their pictures, notations and references. |
 | Duplicate the slide |  | Copy the slide shown, after itself. |
@@ -312,6 +333,7 @@ Ctrl and **⌥** for Alt.
 | Mirror left to right |  | Mirror the elements selected left to right; several change places too. |
 | Mirror top to bottom |  | Mirror the elements selected top to bottom. |
 | Edit points |  | Move, add and remove the points of the path selected, and bend it with their handles. Double-click the line for a new point. |
+| Appear at the next click | `Ctrl+Shift+A` | Hide what is selected when the slide comes in, and show it at one more click (a build). |
 | Locked |  | Keep the elements selected where they are: they cannot be dragged, nudged or turned; their panel still changes them. |
 | Hide |  | Leave the elements selected out of the slide; the list of the slide's elements shows them again. |
 
@@ -332,6 +354,7 @@ Ctrl and **⌥** for Alt.
 | Slides |  | Show or hide the strip of slides. |
 | Notes |  | Show or hide the speaker's notes of the slide. |
 | Properties |  | Show or hide the panel of what is selected. |
+| Go to properties | `F4` | Show the panel of what is selected and give it the keyboard; again, give the keyboard back to the page. |
 | Source | `Ctrl+Alt+S` | Show or hide the presentation as its file, presentation.toml, beside the slide. |
 | Changes and comments |  | Show or hide the list of tracked changes and comments. |
 | Remarks |  | Show or hide what decker has to say about what is open. |
@@ -339,15 +362,17 @@ Ctrl and **⌥** for Alt.
 | Grid |  | Show a grid of 20-point squares on the slide, and snap to it. |
 | Next click on the canvas | `Ctrl+Shift+PageDown` | Show the slide as it is after its next click, on the canvas; its builds play. |
 | Previous click on the canvas | `Ctrl+Shift+PageUp` | Show the slide as it is a click before, then with everything on it. |
-| Zoom in | `Ctrl+=` | Show the pages larger. |
-| Zoom out | `Ctrl+-` | Show the pages smaller. |
-| Actual size | `Ctrl+0` | Show the pages at the size they print. |
+| Go to the next panel | `F6` | Take the keyboard to the next panel of the window; Escape brings it back to the text. |
+| Go to the previous panel | `Shift+F6` | Take the keyboard to the panel before; Escape brings it back to the text. |
+| Zoom in | `Ctrl++` | Show the page or the slide larger. |
+| Zoom out | `Ctrl+-` | Show the page or the slide smaller. |
+| Actual size | `Ctrl+0` | Show the page or the slide at its real size. |
 
 ### Help
 
 | Command | Keys | What it does |
 |---|---|---|
-| Keys | `F1` | Show the page of keyboard shortcuts. |
+| Keyboard shortcuts | `F1` | Show the page of keyboard shortcuts. |
 | Copy diagnostics |  | Put on the clipboard what is needed to report a problem: versions, system, the last errors. No text of the document. |
 | Save a diagnostics file… |  | Write one file to send: the diagnostics, the logs and the reports of failures. No text of the document. |
 | Record a problem |  | Write everything decker does from now on; make the problem happen, then choose this again and save the file to send. |
@@ -363,7 +388,7 @@ These keys work in the window of the speaker and in that of the audience, so a c
 |---|---|
 | → ↓ Space Page Down Enter | Next |
 | ← ↑ Page Up Backspace | Back |
-| Home / End | First slide |
+| Home / End | First slide, last slide |
 | 12 Enter | Go to the slide of that number |
 | R | Back to where I was |
 | Tab, O | Overview |
@@ -374,7 +399,6 @@ These keys work in the window of the speaker and in that of the audience, so a c
 | P, D | Pen |
 | H | Highlighter |
 | E | Eraser |
-| Ctrl+Z | Undo stroke |
 | C | Clear |
 | T | Start or pause |
 | S | Swap screens |

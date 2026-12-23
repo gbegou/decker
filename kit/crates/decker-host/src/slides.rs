@@ -21,7 +21,7 @@ use decker_session::{PictureFormat, SlidesPdf};
 use decker_typeset::Engine;
 
 use crate::host::Host;
-use crate::messages::{Call, ExportFormat, OpenedKind, Push, Reply, SessionId};
+use crate::messages::{Call, ExportFormat, Now, OpenedKind, Push, Reply, SessionId};
 
 /// A presentation's session and what is kept beside it.
 pub(crate) struct OpenedSlides {
@@ -138,13 +138,11 @@ impl Host {
             Call::SetSource { session, text } => self.send_slides(session, SlideRequest::SetSource(text)),
             Call::SetAuthor { session, author } => self.send_slides(session, SlideRequest::SetAuthor(author)),
             Call::Recover { session, take } => self.recover_slides(session, take),
-            Call::Source { session } => self.ask_slides(
-                session,
-                Box::new(|open| match open.source() {
-                    Ok(text) => Reply::Source(text),
-                    Err(error) => Reply::Failed(error.to_string()),
-                }),
-            ),
+            Call::Source { session } => {
+                let text = |open: &mut OpenPresentation| open.source().map_err(|error| error.to_string());
+                self.ask_slides(session, Box::new(move |open| text(open).map_or_else(Reply::Failed, Reply::Source)))
+            }
+            Call::Now { session } => self.ask_slides(session, Box::new(now)),
             Call::AddPicture { session, path } => self.ask_slides(
                 session,
                 Box::new(move |open| match open.folder().take_in(Path::new(&path)) {
@@ -274,6 +272,17 @@ impl Host {
     }
 }
 
+/// What is selected in a presentation now, and what can be undone.
+fn now(open: &mut OpenPresentation) -> Reply {
+    Reply::Now(Box::new(Now {
+        shown: None,
+        slides: Some(open.shown()),
+        modified: open.is_modified(),
+        undo: open.undo_name().map(str::to_string),
+        redo: open.redo_name().map(str::to_string),
+    }))
+}
+
 /// The session a call of documents names, for the calls that mean the same for a
 /// presentation; `None` for the others.
 fn shared_session(call: &Call) -> Option<SessionId> {
@@ -286,6 +295,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::SetAuthor { session, .. }
         | Call::Recover { session, .. }
         | Call::Source { session }
+        | Call::Now { session }
         | Call::AddPicture { session, .. }
         | Call::AddPictureData { session, .. }
         | Call::Versions { session }
