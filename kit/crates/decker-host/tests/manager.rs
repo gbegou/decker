@@ -219,7 +219,7 @@ fn a_library_has_one_window_whoever_asks() {
     managers.host.on_show(move |one| drop(told.send(one.clone())));
     show(vec![managers.host.clone()], &write);
     let asked = shown.try_recv().expect("the window that is there comes to the front");
-    assert_eq!((asked.from, asked.path), (Some(folder), Some(path.canonicalize().expect("there"))));
+    assert_eq!((asked.from, asked.path), (Some(folder), Some(decker_session::full_path(&path))));
     assert!(started.lock().expect("free").is_empty(), "no second program is started");
 
     // Nobody has the windows: the program is started.
