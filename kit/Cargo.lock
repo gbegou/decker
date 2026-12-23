@@ -1148,6 +1148,7 @@ dependencies = [
  "base64 0.22.1",
  "decker-container",
  "decker-convert",
+ "decker-corpus",
  "decker-disk",
  "decker-doc",
  "decker-history",

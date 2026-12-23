@@ -130,8 +130,8 @@ pub enum Scope {
 pub fn template() -> Result<String, String> {
     let mut text = decker_typeset::template().to_string();
     let changes = [
-        ("#counter(heading).display(it.numbering)]))", "#((it.numbering)())]))"),
-        ("[#counter(heading).display(it.numbering)#h(0.6em)]", "[#((it.numbering)())#h(0.6em)]"),
+        ("#words.chapter #heading-number(it)", "#words.chapter #((it.numbering)())"),
+        ("[#heading-number(it)#h(0.6em)]", "[#((it.numbering)())#h(0.6em)]"),
         ("#let figure-block(pictures,", "#let figure-block(number: none, pictures,"),
         ("    caption: caption,\n    kind: image,", "    caption: numbered-caption(number, caption),\n    numbering: none,\n    kind: image,"),
         ("#let table-block(\n", "#let table-block(\n  number: none,\n"),
@@ -146,8 +146,7 @@ pub fn template() -> Result<String, String> {
     }
     text.push_str(
         "\n#let fixed-equation(number, body) = block(width: 100%, above: 1.2em, below: 1em, {\n\
-           set math.equation(numbering: none)\n  place(end + horizon, number)\n  body\n})\n\
-         #let bare(body) = body\n",
+           set math.equation(numbering: none)\n  place(end + horizon, number)\n  body\n})\n",
     );
     // Typst reads a file from top to bottom: what the blocks call must come before them.
     let (head, tail) = text.split_once("// A figure. `pictures`").ok_or("the template changed: no figures")?;

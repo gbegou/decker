@@ -86,6 +86,9 @@ impl Writer<'_> {
             content = wrap(call, content);
         }
         if let Some(content) = with_change(content, block.attrs.revision.as_ref(), self.options.changes, true) {
+            if starts_page(block) {
+                self.start_page(out);
+            }
             out.region(content, tag);
         }
     }
@@ -184,7 +187,7 @@ impl Writer<'_> {
     pub(super) fn with_inside(&mut self, mut first: Content, inside: &[Block]) -> Content {
         if !inside.is_empty() {
             first.paragraph_break();
-            self.write_blocks(&without_continues(inside), &mut first);
+            self.write_inside(&without_continues(inside), &mut first);
         }
         first
     }
@@ -266,6 +269,16 @@ pub(super) fn without_continues(inside: &[Block]) -> Vec<Block> {
         block.attrs.continues = false;
     }
     blocks
+}
+
+/// Whether a block starts a page in a layout with chapters: a chapter, or a list, whose title
+/// looks like that of a chapter.
+fn starts_page(block: &Block) -> bool {
+    match &block.kind {
+        BlockKind::Heading(heading) => heading.level <= 1,
+        BlockKind::Listing(_) => true,
+        _ => false,
+    }
 }
 
 /// The call that prints a heading, without its title yet.

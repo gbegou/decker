@@ -508,8 +508,12 @@
   )
   set par.line(numbering: "1") if words-of-text.line-numbers
 
-  // Headings.
-  set heading(numbering: headings.numbering)
+  // Headings. A reference to one says what it is with the words of the Word file.
+  set heading(
+    numbering: headings.numbering,
+    // The level decker writes; the titles of lists, which nothing refers to, have none yet here.
+    supplement: it => if headings.chapters and it.at("level", default: auto) == 1 { words.chapter } else { words.section },
+  )
   // The number over a heading: all its levels, or its own only (`A.` in section II).
   let heading-number(it) = if headings.own-numbers.len() > 0 and not in-appendix.get() {
     numbering(headings.own-numbers.at(it.level - 1, default: headings.own-numbers.last()), counter(heading).get().last())
@@ -519,12 +523,11 @@
     set text(size: size, weight: if headings.bold { "bold" } else { "regular" })
     set text(font: headings.fonts) if headings.fonts.len() > 0
     set block(above: headings.above, below: headings.below)
-    if headings.chapters and it.level == 1 {
-      pagebreak(weak: true)
-      if it.numbering != none {
-        block(below: 0.6em, text(size: size * 0.7, [#words.chapter #heading-number(it)]))
-        block(it.body)
-      } else { it }
+    // The page a chapter starts on is asked for in the source, before the chapter
+    // (`write/mod.rs`): Typst refuses a page that starts inside a box.
+    if headings.chapters and it.level == 1 and it.numbering != none {
+      block(below: 0.6em, text(size: size * 0.7, [#words.chapter #heading-number(it)]))
+      block(it.body)
     } else if it.numbering != none {
       // The number stands clear of the title, whose next lines start under its first.
       let number = [#heading-number(it)#h(0.6em)]
@@ -549,11 +552,20 @@
     }
     it
   }
+  // A function in both cases: of a pattern, a reference drops the brackets, and the text would
+  // say Equation 3 of what the page numbers (3).
   set math.equation(
-    numbering: if numbers.equations-by-section { by-section("1)", before: "(") } else { "(1)" },
+    numbering: if numbers.equations-by-section { by-section("1)", before: "(") } else { number => "(" + str(number) + ")" },
     number-align: if numbers.equations-left { left } else { right },
     supplement: words.equation,
   )
+  // The number alone has no brackets: the text around it writes its own, as with `\ref` in LaTeX.
+  show ref.where(supplement: none): it => {
+    let formula = it.element
+    if formula == none or formula.func() != math.equation or formula.numbering == none { return it }
+    show regex("[()]"): none
+    it
+  }
   // A displayed formula keeps its distance from the text, as LaTeX's
   // `\abovedisplayskip` (one size of the text) does. Typst measures from the baseline
   // of the line above, LaTeX from the bottom of its letters: a fifth more above.

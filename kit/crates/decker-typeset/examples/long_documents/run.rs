@@ -24,7 +24,7 @@ pub const PLACES: [&str; 3] = ["start", "middle", "end"];
 pub fn open(way: Way, asked: &Asked) -> Result<Trial, String> {
     let long = thesis(asked.pages);
     let (mut files, options) = files(long);
-    files.push(("decker.typ".into(), crate::trial::plain_template().into_bytes()));
+    files.push(("decker.typ".into(), decker_typeset::template().as_bytes().to_vec()));
     files.push(("fixed.typ".into(), crate::numbers::template()?.into_bytes()));
     let mut document = document(long, asked.chapter, asked.by_chapter)?;
     asked.extras.iter().for_each(|extra| extra.add(&mut document));
@@ -93,6 +93,7 @@ pub fn run(way: Way, asked: &Asked) -> Result<(), String> {
             let mut done: Vec<Took> = Vec::new();
             for _ in 0..TIMES {
                 rank += 1;
+                trial.beside(asked.beside, rank)?;
                 let next = edited(&trial.document, at, edit, rank);
                 done.push(trial.settle(next)?);
             }

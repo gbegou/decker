@@ -208,6 +208,7 @@ fn words(writer: &Writer) -> Value {
     Value::dict([
         ("equation", Value::string(&words.equation)),
         ("listing", Value::string(&words.listing)),
+        ("section", Value::string(&words.section)),
         ("chapter", Value::string(&words.chapter)),
         ("appendix", Value::string(&words.appendix)),
         ("contents", Value::string(&words.contents)),

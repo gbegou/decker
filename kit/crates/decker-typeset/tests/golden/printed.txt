@@ -11,11 +11,11 @@ A4 article, US Letter article, Two-column article, Technical report, AMS article
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: [1] and [2] and [1].
   listed: [1] D. Knuth, The Book. P, 1984.
   listed: [2] L. Lamport, Another. P, 1994.
@@ -55,11 +55,11 @@ Elsevier article, Elsevier 1p, Elsevier 3p, Elsevier 5p
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: [1] and [2] and [1].
   listed: [1] D. Knuth, The Book, P, 1984.
   listed: [2] L. Lamport, Another, P, 1994.
@@ -77,11 +77,11 @@ IEEE journal
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: [1] and [2] and [1].
   listed: [1] D. Knuth, The Book. P, 1984.
   listed: [2] L. Lamport, Another. P, 1994.
@@ -99,11 +99,11 @@ APS (REVTeX)
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: [1] and [2] and [1].
   listed: [1] D. Knuth, The Book (P, 1984).
   listed: [2] L. Lamport, Another (P, 1994).
@@ -121,11 +121,11 @@ Springer LNCS
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: [1] and [2] and [1].
   listed: 1. Knuth, D.: The Book. P (1984).
   listed: 2. Lamport, L.: Another. P (1994).
@@ -143,11 +143,11 @@ Springer journal
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: [1] and [2] and [1].
   listed: 1. Knuth, D.: The Book. P (1984)
   listed: 2. Lamport, L.: Another. P (1994)
@@ -165,11 +165,11 @@ MNRAS, A&A, AAS journal, AAS preprint
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: (Knuth 1984) and (Lamport 1994) and (Knuth 1984).
   listed: Knuth D. 1984. The Book. P
   listed: Lamport L. 1994. Another. P
@@ -187,11 +187,11 @@ ACM, ACM small
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation 1
-  eq:b: (2) <- Equation 2
-  eq:c: (3) <- Equation 3
-  eq:d: (4) <- Equation 4
-  eq:e: (5) <- Equation 5
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
   cited: [1] and [2] and [1].
   listed: [1] Donald Knuth. 1984. The Book. P.
   listed: [2] Leslie Lamport. 1994. Another. P.

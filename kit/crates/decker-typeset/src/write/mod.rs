@@ -228,6 +228,10 @@ struct Writer<'a> {
     cited: bool,
     /// Whether the list of works cited was written: Typst allows one.
     listed: bool,
+    /// Whether a note was written that is printed with the others at the end.
+    endnoted: bool,
+    /// Whether the blocks being written are inside another, where a page cannot start.
+    nested: bool,
     /// The numbers of the notes when the caller counts them (a presentation); `None` when
     /// Typst does.
     notes: Option<NumberedNotes>,
@@ -294,7 +298,14 @@ pub fn write(document: &Document, options: &Options) -> Written {
     writer.write_blocks(document.blocks(), &mut content);
     // Works are cited and the document does not say where to list them: at the end.
     if writer.cited && !writer.listed {
+        writer.start_page(&mut content);
         content.value(writer.bibliography());
+        content.paragraph_break();
+    }
+    // The notes kept for the end come last, as Word prints them.
+    if writer.endnoted {
+        writer.start_page(&mut content);
+        content.value(Call::new("decker.listing").arg("notes"));
     }
     let rendered = content.render();
     Written {
@@ -351,6 +362,8 @@ impl<'a> Writer<'a> {
             blocks,
             cited: false,
             listed: false,
+            endnoted: false,
+            nested: false,
             front: false,
             appendices: false,
             notes: None,
@@ -463,6 +476,23 @@ impl Writer<'_> {
             out.paragraph_break();
             index = end;
         }
+    }
+
+    /// Starts a page for a chapter, or for a list whose title is one, when the layout has
+    /// chapters. It is written before the block: Typst refuses the whole document for a page
+    /// that starts inside a box, and a list or a tracked change is one.
+    fn start_page(&self, out: &mut Content) {
+        if self.layout.headings.chapters && !self.nested {
+            out.value(Call::new("pagebreak").named("weak", true));
+            out.paragraph_break();
+        }
+    }
+
+    /// Writes blocks that are inside another.
+    fn write_inside(&mut self, blocks: &[Block], out: &mut Content) {
+        let nested = std::mem::replace(&mut self.nested, true);
+        self.write_blocks(blocks, out);
+        self.nested = nested;
     }
 
     /// Notes a block as written and gives the tag of its region.

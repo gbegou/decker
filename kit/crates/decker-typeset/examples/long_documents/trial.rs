@@ -192,6 +192,15 @@ impl Trial {
         self.all()
     }
 
+    /// Typesets another document some times, as when someone types in a second window.
+    pub fn beside(&mut self, times: usize, rank: usize) -> Result<(), String> {
+        for time in 0..times {
+            self.bench.whole("other.typ", &format!("Another document, edit {rank}, {time}."), None)?;
+            comemo::evict(self.remember);
+        }
+        Ok(())
+    }
+
     /// The pages of all the document.
     pub fn pages(&self) -> Vec<Page> {
         self.parts.as_ref().map_or_else(|| self.whole.document.pages.clone(), |parts| parts.joined().pages)
@@ -333,24 +342,11 @@ pub fn rules(written: &Written, from: usize) -> String {
 fn whole_source(document: &Document, options: &Options, way: Way, numbers: &Numbers) -> String {
     let written = write(document, options);
     if !matches!(way, Way::Held | Way::Counted) {
-        return unwrapped(&written.source);
+        return written.source;
     }
     let mut source = preamble(&written).replacen("#import \"decker.typ\"", "#import \"fixed.typ\" as decker", 1);
     let everything = 0..document.blocks().len();
     source.push_str(&fixed(document, &written, &everything, numbers, Scope::Everything));
     let list = "#block(bibliography(";
-    unwrapped(&source.replacen(list, &format!("{}{list}", unseen_citations(numbers)), 1))
-}
-
-/// A source whose lists stand by themselves, not in a box. Their title is a title of level 1:
-/// in a document with chapters it starts a page, which Typst refuses in a box (decker then shows
-/// the table of contents and the list of works as blocks that cannot be typeset).
-pub fn unwrapped(source: &str) -> String {
-    let out = source.replace("#block(decker.listing(", "#decker.bare(decker.listing(");
-    out.replacen("#block(bibliography(", "#decker.bare(bibliography(", 1)
-}
-
-/// The template as the trials use it: decker's, with the function [`unwrapped`] writes.
-pub fn plain_template() -> String {
-    format!("{}\n#let bare(body) = body\n", decker_typeset::template())
+    source.replacen(list, &format!("{}{list}", unseen_citations(numbers)), 1)
 }
