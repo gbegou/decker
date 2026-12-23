@@ -59,6 +59,12 @@
   let rehearsed = $state.raw<number[] | null>(null);
   let help = $state(false);
   /**
+   * Whether the screens are known. Until then nothing of the talk is drawn: with one screen the
+   * audience is looking at this window, and must not see the presenter's view (the notes) before
+   * it gives way to the slide.
+   */
+  let placed = $state(false);
+  /**
    * When the pointer's key went down, and where the pointer was then: a short press that did
    * not point takes the laser; a longer one, or one the mouse moved during, points while held.
    */
@@ -122,6 +128,7 @@
     await screens.load();
     // With one screen, the window shows what the audience sees (V shows the presenter's view).
     if (screens.oneScreen) view.presenterShown = false;
+    placed = true;
     if (audienceAtStart) screens.place(deck.session, deck.folder);
   });
   onDestroy(() => windows.closeAudience());
@@ -211,6 +218,8 @@
     {say("talk.noSlides")}
     <button type="button" onclick={() => commands.get("talkEnd").run()}>{say("talkEnd")}</button>
   </div>
+{:else if !placed}
+  <div class="alone"></div>
 {:else if !view.presenterShown}
   <!-- One screen: the window is the audience's screen; the pen still draws on it. -->
   <div class="alone" data-one-screen>

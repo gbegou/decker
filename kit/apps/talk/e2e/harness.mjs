@@ -14,12 +14,10 @@
 
 import { spawn } from "node:child_process";
 import { cp, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
-import { build, preview } from "vite";
+import { freePort, launch, servePage } from "../../ui/e2e/page.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const app = join(here, "..");
@@ -59,17 +57,6 @@ placeholder = "title"
 text = "Questions"
 `;
 
-/** A port nothing listens on: the system picks one, and it is given back at once. */
-function freePort() {
-  return new Promise((resolve) => {
-    const server = createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
-
 /**
  * A fresh copy of the sample, its third slide in the handout only, then a draft and a
  * fourth slide. Gives its
@@ -101,16 +88,9 @@ export async function start() {
     serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
   });
 
-  // The page is built into a folder of its own. The test files of an app run at the
-  // same time (`node --test` runs files in parallel), each with its own build, and a
-  // build empties its folder first: in a shared `dist` a page could find its scripts
-  // gone while another file builds.
-  const outDir = await mkdtemp(join(tmpdir(), "decker-e2e-page-"));
-  await build({ root: app, logLevel: "warn", build: { outDir, emptyOutDir: true } });
-  const site = await preview({ root: app, logLevel: "warn", build: { outDir }, preview: { port: await freePort(), strictPort: true } });
-  const address = site.resolvedUrls.local[0];
-
-  const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
+  const site = await servePage(app);
+  const address = site.address;
+  const browser = await launch();
 
   return {
     /** The folder the host keeps the person's settings and the logs in during this run. */
@@ -134,6 +114,22 @@ export async function start() {
       await page.goto(`${address}?serve=${servePort}&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector("[data-screen=current] img");
       return { page, folder, servePort };
+    },
+    /**
+     * Opens a fresh copy of the sample as on a computer with one screen, whose window is what
+     * the audience sees. `prepare` is called with the page before it loads. Gives the page.
+     */
+    async openAlone(prepare) {
+      const folder = await copyOfSample();
+      const context = await browser.newContext({ viewport: { width: 1300, height: 820 }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      page.on("pageerror", (error) => {
+        throw error;
+      });
+      await prepare(page);
+      await page.goto(`${address}?serve=${servePort}&screens=1&open=${encodeURIComponent(folder)}`);
+      await page.waitForSelector("[data-screen=alone] img");
+      return page;
     },
     /**
      * Opens a file (a PDF) in the presenter's window. Gives the page and the port of
@@ -178,10 +174,9 @@ export async function start() {
     },
     async stop() {
       await browser.close();
-      await new Promise((resolve) => site.httpServer.close(resolve));
+      await site.stop();
       serve.kill();
       await rm(configFolder, { recursive: true, force: true });
-      await rm(outDir, { recursive: true, force: true });
     },
   };
 }

@@ -93,7 +93,8 @@ test("Beamer's notes on the second screen: the audience sees the left half", asy
   };
   // The page is twice as wide as a slide; the audience sees a slide (4:3).
   await until(async () => Math.abs((await ratio(audience, "audience")) - 4 / 3) < 0.05, "the left half");
-  assert.ok(await page.locator("[data-notes-page] img").count(), "the right half is the presenter's notes");
+  // The right half is the presenter's notes; its picture is asked for apart, and may come later.
+  await page.locator("[data-notes-page] img").waitFor();
 });
 
 test("the pen draws on the presenter's slide and the audience sees it; C clears it", async () => {

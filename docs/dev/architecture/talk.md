@@ -122,7 +122,9 @@ the presenter on the main screen and the audience full screen on the largest oth
 S swaps them, and the choice is remembered for that set of screens (their names and
 sizes), so the projector of a room is found again. With **one screen** the window shows
 what the audience sees, full screen, the pen still in hand; V shows the presenter's view.
-In a browser the screens are not known: the audience's window is a tab.
+Nothing of the talk is drawn before the screens are known: the audience must not see the
+notes for an instant while the talk opens. In a browser the screens are not known: the
+audience's window is a tab. `?screens=1` in the address says there is one, for the tests.
 
 **Rehearsal.** "Rehearse" counts the time spent on each slide (`ui/src/talk/rehearsal.ts`)
 and keeps it for that file (in the window's storage); at the next talk the bar says how

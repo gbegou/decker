@@ -36,7 +36,7 @@ export interface Windows {
 /** The address of the audience's page for a session: this page, with the session to follow. */
 export function audienceAddress(session: SessionId, folder: string): string {
   const query = new URLSearchParams(location.search);
-  for (const name of ["open", "follow", "from"]) query.delete(name);
+  for (const name of ["open", "follow", "from", "screens"]) query.delete(name);
   query.set("audience", String(session));
   query.set("folder", folder);
   return `${location.pathname}?${query.toString()}`;
@@ -65,8 +65,13 @@ export class BrowserWindows implements Windows {
   /** `port` is that of `decker serve`, which also serves the presentation's files. */
   constructor(private readonly port: string) {}
 
+  /**
+   * None: a browser cannot tell. With `?screens=1` in the address of the page it says it has
+   * one, as the app does on a laptop with no projector: that is how the tests see that mode.
+   */
   async screens(): Promise<ScreenInfo[]> {
-    return [];
+    if (new URLSearchParams(location.search).get("screens") !== "1") return [];
+    return [{ name: "the only one", x: 0, y: 0, width: screen.width, height: screen.height, primary: true }];
   }
 
   openAudience(session: SessionId, folder: string): void {
