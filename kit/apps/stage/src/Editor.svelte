@@ -32,6 +32,7 @@
   import CanvasMenu from "$ui/parts/slides/CanvasMenu.svelte";
   import SlideTextMenu from "$ui/parts/slides/SlideTextMenu.svelte";
   import Versions from "$ui/parts/Versions.svelte";
+  import SlidesCompare from "$ui/parts/slides/SlidesCompare.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import DesignSorter from "$ui/parts/slides/DesignSorter.svelte";
   import Notes from "$ui/parts/slides/Notes.svelte";
@@ -45,6 +46,7 @@
   import type { OpenPresentation } from "$ui/slides/open.svelte";
   import { canvasMenu } from "./canvasMenu";
   import { TABLE_MENU } from "./tableCommands";
+  import type { Version } from "$ui/wire/Version";
   import { Reuse } from "$ui/slides/reuse.svelte";
   import { slidesFinder } from "$ui/slides/finder";
   import { SNAPPING } from "$ui/slides/snap";
@@ -95,6 +97,8 @@
   const assistants = new Assistants(backend, presentation.session);
   // svelte-ignore state_referenced_locally
   const reuse = new Reuse(backend, presentation);
+  /** The version whose slides are compared with later ones, in a box, with all the versions. */
+  let compared = $state.raw<{ version: Version; versions: Version[] } | null>(null);
   const view: Window = $state({
     macros,
     reuse,
@@ -493,6 +497,16 @@
   <MacroLayer {macros} />
   <AssistantBar {assistants} />
   <ReuseLayer {reuse} onclose={() => canvas?.focus()} />
+  {#if compared}
+    <SlidesCompare
+      calls={presentation.versions}
+      {...compared}
+      onclose={() => {
+        compared = null;
+        canvas?.focus();
+      }}
+    />
+  {/if}
   <div class="bar">
     <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} named={["newSlide"]} />
     <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} />
@@ -607,7 +621,7 @@
           <div class="half" data-pane="review"><SlideReview {presentation} {backend} /></div>
         {/if}
         {#if view.versions}
-          <div class="half" data-pane="versions"><Versions of={presentation} onsign={onsettings} /></div>
+          <div class="half" data-pane="versions"><Versions of={presentation} oncompare={(version, versions) => (compared = { version, versions })} onsign={onsettings} /></div>
         {/if}
         {#if macros.panel}
           <div class="half" data-pane="macros"><MacroPanel {macros} /></div>

@@ -66,7 +66,7 @@ Elsevier article, Elsevier 1p, Elsevier 3p, Elsevier 5p
 
 IEEE journal
   sec:a: I
-  sec:b: I.A <- Section I.A
+  sec:b: A <- Section I.A
   sec:c: II <- Section II
   sec:d: A <- Appendix A
   fig:a: Figure 1 <- Figure 1
@@ -88,7 +88,7 @@ IEEE journal
 
 APS (REVTeX)
   sec:a: I
-  sec:b: I.A <- Section I.A
+  sec:b: A <- Section I.A
   sec:c: II <- Section II
   sec:d: A <- Appendix A
   fig:a: Figure 1 <- Figure 1

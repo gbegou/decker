@@ -63,3 +63,12 @@ place, **Shift+Enter** to the one before. **Replace all** is one step to undo.
 
 **View, Changes and comments** opens a panel where you or a co-author can leave comments on a slide or on an
 element.
+
+## Versions
+
+A version is the presentation as it was at one moment. **File, Versions** opens the panel: say what
+changed, and click **Save version**.
+
+- **Compare** lists the slides added, removed, changed or moved since that version, each with its page
+  before and after. **After** chooses a later version in place of the current state.
+- **Restore** returns the presentation to that version. The current state is saved as a version first.

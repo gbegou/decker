@@ -10,6 +10,23 @@ import type { Kind } from "./kinds";
 const language = "en";
 const plural = new Intl.PluralRules(language);
 
+/** Whether this window is of slides: a shared text then speaks of a presentation. */
+let slides = false;
+
+/**
+ * Says that this window is of slides (or not, for the page of the manual, which reads the words
+ * of all). Called once, before anything is drawn.
+ */
+export function speakOfSlides(yes = true): void {
+  slides = yes;
+}
+
+/** The text of a name here: the one for slides (presentation.ts) in a window of slides, if there is one. */
+function textOf(name: Name): string {
+  const ofSlides = `${name}@slides`;
+  return (slides && known(ofSlides) ? en[ofSlides] : en[name]).text;
+}
+
 /**
  * The words with a name, with `{holes}` filled: `say("status.pages", { count: 3 })`.
  *
@@ -21,7 +38,7 @@ const plural = new Intl.PluralRules(language);
  * may put the words in another order.
  */
 export function say(name: Name, values: Record<string, string | number> = {}): string {
-  return en[name].text
+  return textOf(name)
     .replace(/\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g, (_, key: string, one: string, many: string) =>
       plural.select(Number(values[key])) === "one" ? one : many,
     )

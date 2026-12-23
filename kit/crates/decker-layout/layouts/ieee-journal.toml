@@ -18,7 +18,8 @@ indent = "10pt"
 
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
-numbering = "I.A.1."
+numbering = "I.A.1)a)"
+own_number_only = true
 
 [numbering]
 roman_tables = true

@@ -197,21 +197,12 @@ fn heading_number(
             (counters.figures, counters.tables) = (0, 0);
         }
     }
-    let pattern = if counters.appendix { lettered(pattern) } else { pattern.clone() };
+    let pattern = if counters.appendix { Pattern::of_appendices() } else { pattern.clone() };
     let text = pattern.format(&counters.sections[..depth]);
     // "Section 2" and not "Section 2.": what the pattern prints after the last number is
     // for the heading, not for a reference to it.
     let text = text.trim_end_matches(['.', ' ', ':', ')']).to_string();
     Number { kind, text, count: counters.sections[depth - 1], word }
-}
-
-/// A numbering pattern whose first level is written in capital letters: the appendices.
-fn lettered(pattern: &Pattern) -> Pattern {
-    let mut lettered = pattern.clone();
-    if let Some(first) = lettered.levels.first_mut() {
-        first.1 = Numeral::UpperLetter;
-    }
-    lettered
 }
 
 impl Counters {

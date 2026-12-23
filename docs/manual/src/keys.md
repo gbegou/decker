@@ -185,7 +185,7 @@ Ctrl and **⌥** for Alt.
 | Save | `Ctrl+S` | Save the open file. |
 | Save as… | `Ctrl+Shift+S` | Save a copy with its versions under another name, and continue in the copy. |
 | Save as folder… |  | Save a copy as a folder, to keep it in git or edit its text by hand, and continue in the copy. |
-| Versions |  | Show or hide the versions of the document, to save, compare or restore one. |
+| Versions |  | Show or hide the versions of the presentation, to save, compare or restore one. |
 | Export handout (PDF)… | `Ctrl+Shift+E` | Save the slides of the handout as a PDF, one page per slide, with every build shown. |
 | Export talk (PDF)… |  | Save the slides of the talk as a PDF, one page per click, to present from a PDF viewer. |
 | Export all slides (PDF)… |  | Save every slide as a PDF, drafts included, one page per slide, to proofread. |
@@ -213,7 +213,7 @@ Ctrl and **⌥** for Alt.
 | Delete |  | Delete the selected elements or slides. |
 | Copy style | `Ctrl+Alt+C` | Copy the formatting of the selected element: fill, outline, alignment, size and font. |
 | Paste style | `Ctrl+Alt+V` | Apply the copied formatting to the selected elements. |
-| Find and replace… | `Ctrl+F` | Find text in the document and replace it. |
+| Find and replace… | `Ctrl+F` | Find text in the slides and the speaker notes and replace it. |
 | Select all | `Ctrl+A` | Select every element of the slide. |
 | Select same type |  | Select every element of the slide with the type of the selected one. |
 | All commands… | `Ctrl+Shift+P` | Find a command by its name. |
@@ -229,8 +229,8 @@ Ctrl and **⌥** for Alt.
 | Formula | `Ctrl+M` | Insert a formula in the text, or in a box of its own when no text is being edited. |
 | Citation or cross-reference | `Ctrl+Shift+R` | Cite an entry of the bibliography, or refer to a figure, an equation or a section. Typing @ does the same. |
 | Entries from .bib file… |  | Add the entries of a .bib file to the bibliography, to cite them with @. You can also drop the file on the window. |
-| Bibliography library |  | Open your bibliography in decker Library, to cite from it in this document. |
-| Notation library |  | Open your notations in decker Library, to use them in this document. |
+| Bibliography library |  | Open your bibliography in decker Library, to cite from it in this presentation. |
+| Notation library |  | Open your notations in decker Library, to use them in this presentation. |
 | Rectangle |  | Insert a rectangle. |
 | Ellipse |  | Insert an ellipse. |
 | Line |  | Insert a straight line. |
@@ -363,8 +363,8 @@ Ctrl and **⌥** for Alt.
 | Go to properties | `F4` | Show the properties of the selection and move the keyboard there, or back to the text. |
 | Source | `Ctrl+Alt+S` | Show or hide the source of the presentation (presentation.toml). |
 | Changes and comments |  | Show or hide the list of tracked changes and comments. |
-| Versions |  | Show or hide the versions of the document, to save, compare or restore one. |
-| Problems |  | Show or hide the errors and warnings about the document. |
+| Versions |  | Show or hide the versions of the presentation, to save, compare or restore one. |
+| Problems |  | Show or hide the errors and warnings about the presentation. |
 | Snap to guides |  | Snap dragged elements to the edges and centers of the slide and of other elements. Hold Alt to move freely. |
 | Grid |  | Show a 20-point grid on the slide and snap to it. |
 | Show next click | `Ctrl+Shift+PageDown` | Show the slide after its next click and play its builds. |
@@ -380,10 +380,10 @@ Ctrl and **⌥** for Alt.
 | Command | Keys | What it does |
 |---|---|---|
 | Keyboard shortcuts | `F1` | Show the keyboard shortcuts. |
-| Copy diagnostics |  | Copy what is needed to report a problem: versions, system, last errors. No text of the document is included. |
-| Save diagnostics… |  | Save one file to send, with the diagnostics, the logs and the crash reports. No text of the document is included. |
+| Copy diagnostics |  | Copy what is needed to report a problem: versions, system, last errors. No text of the presentation is included. |
+| Save diagnostics… |  | Save one file to send, with the diagnostics, the logs and the crash reports. No text of the presentation is included. |
 | Record problem |  | Record everything decker does. Make the problem happen, then choose this command again and save the file to send. |
-| Debug mode |  | Write a detailed log of everything decker does, until you turn it off. No text of the document is included. |
+| Debug mode |  | Write a detailed log of everything decker does, until you turn it off. No text of the presentation is included. |
 | Debug panel | `F8` | Show the keyboard focus, the last keys and the last calls. Needs the debug mode. |
 | Web inspector |  | Open the developer tools of this window. Needs the debug mode. |
 

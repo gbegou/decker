@@ -28,6 +28,7 @@
 
 mod assistant;
 mod carry;
+mod compare;
 mod create;
 mod drawing;
 mod edit;
@@ -60,6 +61,7 @@ use crate::saving::Saving;
 use crate::settings::Settings;
 
 pub use carry::Carried;
+pub use compare::{compare, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};
 pub use create::create_presentation;
 pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;

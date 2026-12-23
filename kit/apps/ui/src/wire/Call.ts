@@ -463,7 +463,19 @@ slide: SlideId, } } | { "type": "SlidesOverview", "value": {
 /**
  * The other presentation.
  */
-path: string, } } | { "type": "SlidesBring", "value": { 
+path: string, } } | { "type": "CompareSlides", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The version compared.
+ */
+version: VersionId, 
+/**
+ * The later one; `None` for the presentation as it is now.
+ */
+later: VersionId | null, } } | { "type": "SlidesBring", "value": { 
 /**
  * The session.
  */

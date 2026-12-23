@@ -92,6 +92,7 @@ pub use slides::{
     SlidesPdf, TextShown,
 };
 // Slides and layouts that go from one presentation to another (see `slides/reuse.rs`).
+pub use slides::{compare as compare_states, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};
 pub use slides::{create_with_layouts, Carried, OverviewSlide, ReuseError, SlidesOverview};
 // What decker Talk presents: the moment, the covers, the ink (see `slides/presenting.rs`).
 pub use requests::{Event, Request, Settled, Typeset};

@@ -16,6 +16,9 @@ const ACCENTED: [(char, &str, &str); 6] = [
 const LETTERS: [(&str, &str); 9] =
     [("ss", "ß"), ("o", "ø"), ("O", "Ø"), ("ae", "æ"), ("AE", "Æ"), ("aa", "å"), ("AA", "Å"), ("l", "ł"), ("L", "Ł")];
 
+/// The commands that are a name: `\TeX` is "TeX".
+const NAMES: [(&str, &str); 4] = [("TeX", "TeX"), ("LaTeX", "LaTeX"), ("LaTeXe", "LaTeX2ε"), ("BibTeX", "BibTeX")];
+
 /// The letter an accent gives on a base letter, if the table knows it.
 fn accented(accent: char, letter: char) -> Option<char> {
     let (_, bases, results) = ACCENTED.iter().find(|(mark, _, _)| *mark == accent)?;
@@ -41,8 +44,20 @@ pub fn plain(text: &str) -> String {
         let c = chars[at];
         at += 1;
         if c != '\\' {
-            if c != '{' && c != '}' {
-                out.push(c);
+            match c {
+                '{' | '}' => {}
+                // A space that does not break is a space in a list.
+                '~' => out.push(' '),
+                // `--` is an en dash, `---` an em dash.
+                '-' if out.ends_with('–') && chars.get(at.wrapping_sub(2)) == Some(&'-') => {
+                    out.pop();
+                    out.push('—');
+                }
+                '-' if chars.get(at) == Some(&'-') => {
+                    out.push('–');
+                    at += 1;
+                }
+                other => out.push(other),
             }
             continue;
         }
@@ -65,7 +80,7 @@ pub fn plain(text: &str) -> String {
         let end = chars[at..].iter().position(|ch| !ch.is_ascii_alphabetic()).map_or(chars.len(), |n| at + n);
         let word: String = chars[at..end].iter().collect();
         at = end;
-        if let Some((_, letter)) = LETTERS.iter().find(|(name, _)| *name == word) {
+        if let Some((_, letter)) = LETTERS.iter().chain(&NAMES).find(|(name, _)| *name == word) {
             out.push_str(letter);
         } else if word == "c" {
             // `\c c` and `\c{c}`: a cedilla on the letter after the space or the brace.
@@ -96,5 +111,7 @@ mod tests {
         assert_eq!(plain("\\'{e}cole {\\c c}a"), "école ça");
         assert_eq!(plain("Fran\\c{c}ois \\& {S}on"), "François & Son");
         assert_eq!(plain("\\emph{Deep} water"), "Deep water");
+        assert_eq!(plain("The {\\TeX}book and {\\LaTeX}"), "The TeXbook and LaTeX");
+        assert_eq!(plain("Tides--waves~I---on well-known seas"), "Tides–waves I—on well-known seas");
     }
 }

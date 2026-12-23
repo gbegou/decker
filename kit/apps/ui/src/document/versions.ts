@@ -4,6 +4,8 @@
 import { CallFailed, type Backend } from "../backend/backend";
 import type { Reply } from "../wire/Reply";
 import type { SessionId } from "../wire/SessionId";
+import type { SlidesCompared } from "../wire/SlidesCompared";
+import type { Version } from "../wire/Version";
 import type { VersionId } from "../wire/VersionId";
 import type { VersionList } from "../wire/VersionList";
 
@@ -15,6 +17,12 @@ export interface Versioned {
   author: string;
   /** Has what was typed and not sent yet sent now. */
   flush(): void;
+}
+
+/** Who saved a version and when, as one line: "Ana, 8 Dec 2026, 14:30". */
+export function signed(version: Version): string {
+  const when = new Date(version.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return [version.author, when].filter((part) => part !== "").join(", ");
 }
 
 /** The calls about the versions of one open document or presentation. */
@@ -49,6 +57,20 @@ export class VersionCalls {
     this.of.flush();
     const value = { session: this.of.session, version, signer: this.signer };
     return listOf(await this.backend.call({ type: "RestoreVersion", value }));
+  }
+
+  /**
+   * The slides that changed from a version to a later one, or to the presentation as it is now,
+   * for `null`. Throws `CallFailed` with the reason when a version cannot be read.
+   */
+  async compareSlides(version: VersionId, later: VersionId | null): Promise<SlidesCompared> {
+    this.of.flush();
+    // The comparison goes aside of the other calls, as it is long. One of them is waited for, so
+    // that what was typed is in the presentation compared.
+    await this.list();
+    const reply = await this.backend.call({ type: "CompareSlides", value: { session: this.of.session, version, later } });
+    if (reply.type === "SlidesCompared") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no comparison");
   }
 
   /** Who signs. */

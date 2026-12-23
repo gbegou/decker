@@ -145,7 +145,7 @@ fn number(printed: &str) -> &str {
 }
 
 /// What a layout prints, a line for each thing; every reference is checked on the way.
-fn digest(name: &str, text: &str) -> String {
+fn digest(name: &str, text: &str, own_numbers: bool) -> String {
     let mut out = String::new();
     let mut taken: BTreeMap<(&str, String), &str> = BTreeMap::new();
     for (label, beside) in PRINTED {
@@ -153,14 +153,22 @@ fn digest(name: &str, text: &str) -> String {
         assert!(!number(&there).is_empty(), "{name}: {label} has no number in\n{text}");
         // A section and an appendix, or two formulas, with one number: a reference says nothing.
         let kind = label.split(':').next().unwrap_or_default();
-        if let Some(other) = taken.insert((kind, number(&there).to_string()), label) {
+        // A heading that prints its own number only is told from the others by the one above it.
+        let place =
+            if own_numbers && *label == "sec:b" { format!("I.{}", number(&there)) } else { number(&there).to_string() };
+        if let Some(other) = taken.insert((kind, place), label) {
             panic!("{name}: {other} and {label} are both printed {there:?}");
         }
         let _ = write!(out, "  {label}: {there}");
         // The text names everything but its first section.
         if *label != "sec:a" {
             let said = reference(text, label).unwrap_or_else(|| panic!("{name}: no reference to {label} in\n{text}"));
-            assert_eq!(number(&said), number(&there), "{name}: the reference to {label} says {said:?}\n{text}");
+            // A heading may print its own number only: `A.` for what is named Section I.A.
+            let own = own_numbers && *label == "sec:b" && number(&said) == format!("I.{}", number(&there));
+            assert!(
+                own || number(&said) == number(&there),
+                "{name}: the reference to {label} says {said:?} for {there:?}\n{text}"
+            );
             let _ = write!(out, " <- {said}");
         }
         out.push('\n');
@@ -193,7 +201,7 @@ fn every_reference_prints_the_number_of_what_it_names_in_every_layout() {
     // The layouts that print the same are together.
     let mut same: Vec<(String, Vec<String>)> = Vec::new();
     for (name, layout) in layouts() {
-        let said = digest(&name, &printed(&engine, &layout));
+        let said = digest(&name, &printed(&engine, &layout), layout.headings.own_number_only);
         match same.iter_mut().find(|(known, _)| *known == said) {
             Some((_, names)) => names.push(name),
             None => same.push((said, vec![name])),

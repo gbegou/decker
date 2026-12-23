@@ -2,7 +2,7 @@
 //! function is called with.
 
 use decker_doc::Part;
-use decker_layout::{HeadPiece, ResolvedHeads};
+use decker_layout::{HeadPiece, ResolvedHeads, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Value};
@@ -80,6 +80,10 @@ fn layout(writer: &Writer) -> Value {
         ("paragraph-spacing", text.paragraph_spacing.into()),
         ("line-numbers", text.line_numbers.into()),
     ]);
+    // One pattern for each level that prints its own number only; none when all are printed.
+    let own = headings.numbering.as_ref().filter(|_| headings.own_number_only);
+    let own =
+        own.map_or(Vec::new(), |pattern| (0..HEADING_LEVELS).map(|level| pattern.own(level).to_string()).collect());
     let headings = Value::dict([
         ("fonts", strings(&headings.fonts)),
         ("sizes", Value::Array(headings.sizes.iter().map(|size| Value::Pt(*size)).collect())),
@@ -87,6 +91,7 @@ fn layout(writer: &Writer) -> Value {
         ("above", Value::Pt(headings.above)),
         ("below", Value::Pt(headings.below)),
         ("numbering", headings.numbering.as_ref().map_or(Value::None, |pattern| pattern.to_string().into())),
+        ("own-numbers", strings(&own)),
         ("chapters", headings.chapters.into()),
     ]);
     let numbering = Value::dict([

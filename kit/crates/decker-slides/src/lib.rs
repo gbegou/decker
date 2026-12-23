@@ -56,6 +56,7 @@
 
 mod animation;
 mod apply;
+mod compare;
 mod drawing;
 pub mod edit;
 mod element;
@@ -76,6 +77,7 @@ mod theme;
 mod visibility;
 
 pub use animation::{Changes, Easing, Look, Step, Trigger};
+pub use compare::{compare_slides, without_ids, SlidePair};
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};

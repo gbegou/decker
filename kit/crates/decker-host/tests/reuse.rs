@@ -113,3 +113,81 @@ fn a_picture_is_measured_as_typst_does() {
     let none = call(&host, "SlidesPictureSize", json!({"session": session, "source": "lost.png"}));
     assert_eq!(none["value"], json!(null));
 }
+
+/// Each change told as `before>after`, from ranks and what happened.
+fn told(compared: &Value) -> Vec<String> {
+    let rank = |slide: &Value| slide["rank"].as_u64().map_or("-".to_string(), |rank| rank.to_string());
+    let told = |change: &Value| {
+        let word = |name: &str| if change[name] == true { format!(" {name}") } else { String::new() };
+        format!("{}>{}{}{}", rank(&change["before"]), rank(&change["after"]), word("changed"), word("moved"))
+    };
+    let changes = compared["value"]["changes"].as_array().unwrap_or_else(|| panic!("{compared}"));
+    changes.iter().map(told).collect()
+}
+
+/// A slide with a title, and a picture when one is given.
+fn slide(title: &str, picture: Option<&Value>) -> String {
+    let text = format!(
+        "\n[[slides]]\n[[slides.elements]]\ntype = \"text\"\nrect = [40, 40, 600, 80]\n\
+         [[slides.elements.paragraphs]]\ntext = \"{title}\"\n"
+    );
+    let picture = picture
+        .map(|name| format!("[[slides.elements]]\ntype = \"picture\"\nrect = [40, 200, 90, 90]\nsource = {name}\n"));
+    text + &picture.unwrap_or_default()
+}
+
+#[test]
+fn the_slides_changed_since_a_version_are_told_with_their_pages() {
+    let home = tempfile::tempdir().expect("a folder");
+    let host = host(home.path());
+    let (_, talk) = talk(&host, home.path(), "Tides.dks", "Desert");
+    let picture = home.path().join("tank.svg");
+    let square = |side: u32| format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{side}\" height=\"9\"/>");
+    std::fs::write(&picture, square(9)).expect("written");
+    let added = call(&host, "AddPicture", json!({"session": talk, "path": picture}));
+    let first = source(&host, talk);
+    let set = |text: String| {
+        call(&host, "SetSource", json!({"session": talk, "text": text}));
+    };
+    let version = |note: &str| {
+        let signer = json!({"name": "Ana", "email": ""});
+        let saved = call(&host, "SaveVersion", json!({"session": talk, "note": note, "signer": signer}));
+        saved["value"]["versions"][0]["id"].clone()
+    };
+    let compare = |from: &Value, to: &Value| {
+        let compared = call(&host, "CompareSlides", json!({"session": talk, "version": from, "later": to}));
+        assert_eq!(compared["type"], "SlidesCompared", "{compared}");
+        compared
+    };
+    set(first.clone() + &slide("The moon pulls", None) + &slide("The tank", Some(&added["value"])));
+    let one = version("As sent");
+    assert_eq!(told(&compare(&one, &Value::Null)), Vec::<String>::new());
+
+    // A slide is added in the present state, which is not saved: it counts too.
+    set(first.clone()
+        + &slide("The sun pulls", None)
+        + &slide("Winds blow over all of this", None)
+        + &slide("The tank", Some(&added["value"])));
+    let compared = compare(&one, &Value::Null);
+    assert_eq!(told(&compared), ["1>1 changed", "->2"]);
+    assert_eq!(compared["value"]["design"], false, "{compared}");
+    let change = &compared["value"]["changes"][0];
+    assert_eq!(
+        (&change["before"]["title"], &change["after"]["title"]),
+        (&json!("The moon pulls"), &json!("The sun pulls"))
+    );
+    let svg = |side: &str| change[side]["page"]["svg"].as_str().expect("a page").to_string();
+    assert!(svg("before").contains("<svg") && svg("before") != svg("after"));
+
+    // Two versions, either way.
+    let two = version("After the meeting");
+    assert_eq!(told(&compare(&one, &two)), ["1>1 changed", "->2"]);
+    assert_eq!(told(&compare(&two, &one)), ["1>1 changed", "2>-"]);
+
+    let unknown = call(&host, "CompareSlides", json!({"session": talk, "version": "0000", "later": null}));
+    assert_eq!(unknown["type"], "Failed", "{unknown}");
+    // Nothing is left of the folders the versions were read in.
+    let left = std::fs::read_dir(home.path().join("area")).expect("the area").flatten();
+    let left = left.filter(|entry| entry.file_name().to_string_lossy().starts_with("scratch"));
+    assert_eq!(left.count(), 0);
+}

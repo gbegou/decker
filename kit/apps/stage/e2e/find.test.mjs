@@ -73,8 +73,6 @@ test("a version of a presentation is saved, and restored after changes", async (
   await versions.getByRole("button", { name: "Save version" }).click();
   await versions.getByText("As presented").waitFor();
   const before = await readFile(file, "utf8");
-  assert.equal(await versions.getByRole("button", { name: "Compare" }).count(), 0, "only a document is compared");
-
   await page.locator("textarea[data-notes]").fill("Say hello.");
   // The version takes the notes even before the pause after which they are sent.
   await versions.getByRole("button", { name: "Save version" }).click();
@@ -97,5 +95,45 @@ test("notes just typed are in the file that Ctrl+S writes", async () => {
   await until(async () => /Say hello\./.test(await readFile(file, "utf8")), "the notes in the file");
   await page.waitForTimeout(700);
   assert.equal(await page.locator("[data-status=saved]").innerText(), "Saved");
+  await page.close();
+});
+
+test("the slides that changed since a version are shown before and after", async () => {
+  const { page } = await rig.open();
+  await page.locator("svg.overlay").first().waitFor();
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.locator("[data-menu-command=toggleVersions]").click();
+  const versions = page.getByRole("region", { name: "Versions" });
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await versions.getByRole("article").waitFor();
+  const box = page.locator("[data-slides-compare]");
+  const compare = versions.getByRole("article").last().getByRole("button", { name: "Compare" });
+
+  await compare.click();
+  await box.getByText("No slide changed").waitFor();
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
+
+  // Notes just typed count, even before the pause after which they are sent.
+  await page.locator("textarea[data-notes]").fill("Say hello.");
+  await compare.click();
+  const changes = box.getByRole("listitem");
+  await changes.first().waitFor();
+  assert.equal(await changes.count(), 1);
+  assert.match(await changes.first().innerText(), /^Speaker notes changed/);
+  for (const side of ["before", "after"]) {
+    const image = changes.first().locator(`[data-side=${side}] img`);
+    await until(async () => await image.evaluate((one) => one.complete && one.naturalWidth > 0), `the page ${side}`);
+  }
+  await page.keyboard.press("Escape");
+
+  // Between two versions.
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await until(async () => (await versions.getByRole("article").count()) === 2, "the second version");
+  await compare.click();
+  await box.getByRole("combobox").selectOption({ index: 1 });
+  await changes.first().waitFor();
+  assert.equal(await changes.count(), 1);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.close();
 });

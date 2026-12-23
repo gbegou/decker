@@ -110,7 +110,8 @@ test("the works of a .bib file are added to a presentation and cited", async () 
     mimeType: "text/plain",
     buffer: Buffer.from("@article{airy1841, title = {Tides and waves}, author = {George Airy}, year = 1841}\n@book{knuth1984, title = {The TeXbook}, author = {Donald E. Knuth}, year = 1984}\n"),
   });
-  await page.getByText("2 entries added to the bibliography, 0 already there.").waitFor();
+  // The talk has the second one, whose title it writes `The {\TeX}book`: it is not added twice.
+  await page.getByText("1 entry added to the bibliography, 1 already there.").waitFor();
   await page.keyboard.type(" @airy");
   const offers = page.getByRole("listbox", { name: "Citations and cross-references" }).getByRole("option");
   await until(async () => (await offers.count()) === 1, "the work to be offered");

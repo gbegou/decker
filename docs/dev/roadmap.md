@@ -7,8 +7,8 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **The words of the interface**, rewritten by [the wording rules](wording.md),
   with a check.
-- **The bugs the audits left**: files over the size rule, the second level of IEEE and
-  APS headings, the numbering of captions in Word.
+- **The bugs the audits left**: files over the size rule, commands that no browser test
+  runs.
 - **One `decker` program with modes** in place of five programs that each carry
   Typst and the fonts.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and

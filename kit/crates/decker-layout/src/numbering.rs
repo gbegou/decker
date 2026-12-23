@@ -186,6 +186,31 @@ impl Pattern {
         written + &self.suffix
     }
 
+    /// The pattern of a level, from 0, for a number printed without those above it: `A.` for the
+    /// second of `I.A.1.`. What the pattern prints after the numeral goes with it.
+    ///
+    /// ```
+    /// use decker_layout::Pattern;
+    ///
+    /// let ieee = Pattern::parse("I.A.1)a)");
+    /// let own: Vec<String> = (0..4).map(|level| ieee.own(level).format(&[2])).collect();
+    /// assert_eq!(own, ["II.", "B.", "2)", "b)"]);
+    /// ```
+    #[must_use]
+    pub fn own(&self, depth: usize) -> Pattern {
+        let first = self.levels.first().map(|(before, _)| before.clone()).unwrap_or_default();
+        let before = if depth == 0 { first } else { String::new() };
+        let numeral = self.level(depth).map_or(Numeral::Arabic, |(_, numeral)| *numeral);
+        let suffix = self.levels.get(depth + 1).map_or(&self.suffix, |(after, _)| after).clone();
+        Pattern { levels: vec![(before, numeral)], suffix }
+    }
+
+    /// How the appendices are numbered, whatever the sections are: A, A.1, A.1.1.
+    #[must_use]
+    pub fn of_appendices() -> Pattern {
+        Pattern::parse("A.1")
+    }
+
     /// Writes the number of one item at a depth, from 0, by itself: what labels an item
     /// of a nested list. It has what the pattern prints before its first number and after
     /// its last.

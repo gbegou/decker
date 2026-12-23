@@ -45,7 +45,7 @@ use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
 // Slides and layouts from another presentation (see `reuse.rs`).
-use decker_session::{Carried, SlidesOverview};
+use decker_session::{Carried, SlidesCompared, SlidesOverview};
 use decker_slides::BroughtLook;
 // decker Talk's types (see `talk.rs`).
 use crate::talk::PdfTalk;
@@ -533,6 +533,16 @@ pub enum Call {
     SlidesOverview {
         /// The other presentation.
         path: String,
+    },
+    /// The slides that changed from a version of the presentation to another, or since a version:
+    /// each with its page before and after. Answered by [`Reply::SlidesCompared`].
+    CompareSlides {
+        /// The session.
+        session: SessionId,
+        /// The version compared.
+        version: VersionId,
+        /// The later one; `None` for the presentation as it is now.
+        later: Option<VersionId>,
     },
     /// Bring slides of another presentation after those selected, with their pictures,
     /// notations and works. Answered by [`Reply::SlidesBrought`].
@@ -1178,6 +1188,8 @@ pub enum Reply {
     SlidesLayers(Option<Box<SlideLayers>>),
     /// The slides of another presentation, to choose from. Boxed because it is large.
     SlidesOverview(Box<SlidesOverview>),
+    /// What changed between two versions of a presentation. Boxed because it is large.
+    SlidesCompared(Box<SlidesCompared>),
     /// The natural size of a picture, in points; `None` for a file that is no picture.
     PictureSize(Option<decker_slides::Size>),
     /// Slides or layouts were brought: what the person should know of it.

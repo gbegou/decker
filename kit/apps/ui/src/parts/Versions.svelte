@@ -5,12 +5,12 @@
   "Save version" (a git commit, made on the Rust side: decker-history). From the
   list, the person compares the document with a version (what changed since shows as
   tracked changes) or goes back to one (the present state is kept as a version first,
-  so that nothing is ever lost). Comparing and sharing are for documents: a presentation has
-  neither tracked changes nor a shared place.
+  so that nothing is ever lost). A presentation has no tracked changes: the window shows the
+  slides that changed instead (`oncompare`). Sharing is for documents.
 -->
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
-  import type { VersionCalls, Versioned } from "../document/versions";
+  import { signed, type VersionCalls, type Versioned } from "../document/versions";
   import type { Version } from "../wire/Version";
   import type { VersionList } from "../wire/VersionList";
   import { say } from "../words/words";
@@ -23,10 +23,12 @@
     document?: OpenDocument;
     /** Called after a comparison was asked: the window shows the tracked changes. */
     oncompared?: () => void;
+    /** Shows what changed since a version, where that is not in the document itself. */
+    oncompare?: (version: Version, versions: Version[]) => void;
     /** Asks the person their name. */
     onsign?: () => void;
   }
-  let { of, document, oncompared, onsign }: Props = $props();
+  let { of, document, oncompared, oncompare, onsign }: Props = $props();
 
   /** The versions, as the session last listed them. */
   let list = $state<VersionList | null>(null);
@@ -46,12 +48,6 @@
 
   /** Whether a new version would keep something. */
   const worthSaving = $derived(of.modified || (list?.changed ?? true));
-
-  /** Who and when, as one line: "Ana, 8 Dec 2026, 14:30". */
-  function signed(version: Version): string {
-    const when = new Date(version.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-    return [version.author, when].filter((part) => part !== "").join(", ");
-  }
 
   /** Does something that gives a new list, and shows why if it cannot be done. */
   async function attempt(work: () => Promise<VersionList | void>): Promise<void> {
@@ -74,7 +70,11 @@
     });
   }
 
-  function compare(document: OpenDocument, version: Version): void {
+  function compare(version: Version): void {
+    if (!document) {
+      oncompare?.(version, list?.versions ?? []);
+      return;
+    }
     void attempt(() => document.compareWith(version.id)).then(() => {
       if (refused === null) oncompared?.();
     });
@@ -113,8 +113,8 @@
       <p class="note">{version.note === "" ? say("versions.noNote") : version.note}</p>
       <p class="soft">{signed(version)}</p>
       <div class="row">
-        {#if document}
-          <button type="button" disabled={busy} data-tip={say("versions.compare.help")} onclick={() => compare(document, version)}>
+        {#if document || oncompare}
+          <button type="button" disabled={busy} data-tip={say("versions.compare.help")} onclick={() => compare(version)}>
             {say("versions.compare")}
           </button>
         {/if}

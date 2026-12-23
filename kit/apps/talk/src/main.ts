@@ -7,7 +7,9 @@ import { chooseBackend, chooseWindows } from "./backend";
 import { startDiagnosis } from "$ui/diagnosis/diagnosis.svelte";
 import DiagnosisLayer from "$ui/parts/diagnosis/DiagnosisLayer.svelte";
 import Tooltips from "$ui/tooltip/Tooltips.svelte";
+import { speakOfSlides } from "$ui/words/words";
 
+speakOfSlides();
 const target = document.getElementById("app");
 if (!target) throw new Error("the page has no #app element");
 

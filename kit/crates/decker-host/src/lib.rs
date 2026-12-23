@@ -23,6 +23,7 @@ mod address;
 mod assistants;
 mod bibliography;
 mod clipboard;
+mod compare;
 pub mod diagnosis;
 mod drawing;
 mod files;

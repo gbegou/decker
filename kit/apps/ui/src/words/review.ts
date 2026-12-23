@@ -1,7 +1,7 @@
 // The words of tracked changes, comments, versions, sharing, assistants.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, empty, error, heading, help, hint, label, status, type Table } from "./kinds";
+import { command, empty, error, heading, help, hint, label, option, status, type Table } from "./kinds";
 
 export const review = {
   "versions.title": heading("Versions"),
@@ -15,6 +15,19 @@ export const review = {
   "versions.compare.help": help("Show the changes since this version as tracked changes. Undo removes them."),
   "versions.restore": command("Restore"),
   "versions.restore.help": help("Return the document to this version. The current state is saved as a version first."),
+  "compare.title": heading("Compare versions"),
+  "compare.before": label("Before"),
+  "compare.after": label("After"),
+  "compare.now": option("Current state"),
+  "compare.reading": status("Comparing…"),
+  "compare.added": status("Added"),
+  "compare.removed": status("Removed"),
+  "compare.changed": status("Changed"),
+  "compare.moved": status("Moved"),
+  "compare.notes": status("Speaker notes changed"),
+  "compare.slide": label("Slide {number}: {title}"),
+  "compare.none": empty("No slide changed between these versions."),
+  "compare.design": hint("The layouts, the notations or the settings changed too. Other slides may look different."),
   "versions.elsewhere": hint("The versions of this folder are in its git repository, {path}."),
   "versions.version": heading("Version"),
   "sharing.title": heading("Sharing"),

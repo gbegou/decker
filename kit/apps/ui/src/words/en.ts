@@ -14,6 +14,7 @@ import { layout } from "./layout";
 import { library } from "./library";
 import { macros } from "./macros";
 import { notations } from "./notations";
+import { presentation } from "./presentation";
 import { review } from "./review";
 import { slides } from "./slides";
 import { spelling } from "./spelling";
@@ -38,10 +39,11 @@ export const en = {
   ...library,
   ...diagnosis,
   ...files,
+  ...presentation,
 };
 
 /** The files of the table, by the part of the apps they are for: for the check and its lists. */
-export const parts = { editing, write, layout, spelling, review, stage, inspect, slides, talk, macros, notations, bibliography, library, diagnosis, files };
+export const parts = { editing, write, layout, spelling, review, stage, inspect, slides, talk, macros, notations, bibliography, library, diagnosis, files, presentation };
 
 /** The name of a text. */
 export type Name = keyof typeof en;

@@ -510,6 +510,10 @@
 
   // Headings.
   set heading(numbering: headings.numbering)
+  // The number over a heading: all its levels, or its own only (`A.` in section II).
+  let heading-number(it) = if headings.own-numbers.len() > 0 and not in-appendix.get() {
+    numbering(headings.own-numbers.at(it.level - 1, default: headings.own-numbers.last()), counter(heading).get().last())
+  } else { counter(heading).display(it.numbering) }
   show heading: it => {
     let size = headings.sizes.at(calc.min(it.level, headings.sizes.len()) - 1)
     set text(size: size, weight: if headings.bold { "bold" } else { "regular" })
@@ -518,12 +522,12 @@
     if headings.chapters and it.level == 1 {
       pagebreak(weak: true)
       if it.numbering != none {
-        block(below: 0.6em, text(size: size * 0.7, [#words.chapter #counter(heading).display(it.numbering)]))
+        block(below: 0.6em, text(size: size * 0.7, [#words.chapter #heading-number(it)]))
         block(it.body)
       } else { it }
     } else if it.numbering != none {
       // The number stands clear of the title, whose next lines start under its first.
-      let number = [#counter(heading).display(it.numbering)#h(0.6em)]
+      let number = [#heading-number(it)#h(0.6em)]
       block(par(justify: false, first-line-indent: 0pt, hanging-indent: measure(number).width, number + it.body))
     } else { it }
   }

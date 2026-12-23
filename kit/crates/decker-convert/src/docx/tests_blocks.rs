@@ -143,7 +143,7 @@ fn tables_have_their_header_alignment_widths_and_merges() {
 #[test]
 fn references_show_the_numbers_worked_out() {
     let document = body(PAPER);
-    assert!(document.contains(" REF _Ref3_fig_tank \\h "), "{document}");
+    assert!(document.contains(" REF _Ref3_fig_tank \\h \\* CHARFORMAT "), "{document}");
     assert!(document.contains(">Figure 1</w:t>"), "{document}");
     assert!(document.contains(">Equation\u{a0}(</w:t>"), "{document}");
     assert!(document.contains(">Section\u{a0}</w:t>"), "{document}");
@@ -231,4 +231,24 @@ fn a_table_of_contents_is_a_field_word_fills() {
     assert!(document.contains(" TOC \\o &quot;1-3&quot; \\h \\z \\u "), "{document}");
     assert!(document.contains("<w:pStyle w:val=\"TOC2\"/>"), "{document}");
     assert!(part(&parts, "word/settings.xml").contains("<w:updateFields w:val=\"true\"/>"));
+}
+
+#[test]
+fn the_journals_of_roman_numerals_have_their_headings_and_captions_as_printed() {
+    let paper = "+++\n[layout]\nbase = \"IEEE journal\"\n[layout.headings]\nnumbering = \"I.A.1)a)\"\n\
+                 own_number_only = true\n[layout.numbering]\nroman_tables = true\n+++\n\n# One\n\n## Two {#sec:b}\n\n\
+                 | a |\n|---|\n| b |\n\n: T. {#tab:t}\n\nSee @sec:b and @tab:t.\n\n# Extra {.appendix}\n\n## More {#sec:m}\n\nSee @sec:m.\n";
+    let (_, parts) = exported(paper);
+    let numbering = part(&parts, "word/numbering.xml");
+    for (level, text) in ["%1.", "%2.", "%3)", "%4)"].iter().enumerate() {
+        let tied =
+            format!("<w:pStyle w:val=\"Heading{}\"/><w:suff w:val=\"space\"/><w:lvlText w:val=\"{text}\"/>", level + 1);
+        assert!(numbering.contains(&tied), "{numbering}");
+    }
+    let document = part(&parts, "word/document.xml");
+    assert!(document.contains("<w:rPr><w:caps/></w:rPr><w:t xml:space=\"preserve\">Table </w:t>"), "{document}");
+    assert!(document.contains(" SEQ Table \\* ROMAN "), "{document}");
+    assert!(document.contains(">Table I<"), "the reference is in small letters: {document}");
+    assert!(document.contains(">I.A<"), "a reference names the section too: {document}");
+    assert!(document.contains(">A.1<"), "the appendices are numbered as they print: {document}");
 }

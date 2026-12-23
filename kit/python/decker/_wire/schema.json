@@ -2591,6 +2591,44 @@
         {
           "properties": {
             "type": {
+              "const": "CompareSlides",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "later": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/VersionId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "version": {
+                  "$ref": "#/$defs/VersionId"
+                }
+              },
+              "required": [
+                "session",
+                "version"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SlidesBring",
               "type": "string"
             },
@@ -5806,6 +5844,33 @@
       },
       "type": "object"
     },
+    "ComparedSlide": {
+      "properties": {
+        "page": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rank",
+        "title"
+      ],
+      "type": "object"
+    },
     "Container": {
       "oneOf": [
         {
@@ -7530,6 +7595,10 @@
           "default": "1.1",
           "type": "string"
         },
+        "own_number_only": {
+          "default": false,
+          "type": "boolean"
+        },
         "sizes": {
           "default": [
             "14pt",
@@ -8584,6 +8653,7 @@
             "font": "",
             "numbered": true,
             "numbering": "1.1",
+            "own_number_only": false,
             "sizes": [
               "14pt",
               "12pt",
@@ -14171,6 +14241,22 @@
         {
           "properties": {
             "type": {
+              "const": "SlidesCompared",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlidesCompared"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "PictureSize",
               "type": "string"
             },
@@ -17340,6 +17426,45 @@
       ],
       "type": "object"
     },
+    "SlideDifference": {
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComparedSlide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComparedSlide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "moved": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "changed",
+        "notes",
+        "moved"
+      ],
+      "type": "object"
+    },
     "SlideId": {
       "format": "uint64",
       "minimum": 0,
@@ -18131,6 +18256,24 @@
         "start",
         "end",
         "boxes"
+      ],
+      "type": "object"
+    },
+    "SlidesCompared": {
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/SlideDifference"
+          },
+          "type": "array"
+        },
+        "design": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "changes",
+        "design"
       ],
       "type": "object"
     },
