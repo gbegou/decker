@@ -44,9 +44,11 @@ export function keyText(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | 
   const held = [event.ctrlKey && "Ctrl", event.metaKey && "Meta", event.altKey && "Alt", event.shiftKey && "Shift"];
   const shortcut = (event.ctrlKey || event.metaKey) && !(event.ctrlKey && event.altKey);
   const open = mode.text || shortcut;
-  const key = open || [...event.key].length > 1 ? event.key : kindOf(event.key);
+  // A field the browser fills by itself sends a key press that names no key.
+  const { key: pressed = "no key", code: from = "" } = event as Partial<KeyboardEvent>;
+  const key = open || [...pressed].length > 1 ? pressed : kindOf(pressed);
   // The code names the key pressed (`KeyA`), whatever the layout makes of it.
-  const code = open ? event.code : event.code.replace(/^(Key|Digit|Numpad)\w+$/, "$1…");
+  const code = open ? from : from.replace(/^(Key|Digit|Numpad)\w+$/, "$1…");
   const also = [event.repeat && "repeated", event.isComposing && "composing"].filter(Boolean).join(", ");
   return `${[...held.filter(Boolean), key].join("+")} (${code || "no code"}${also ? `, ${also}` : ""})`;
 }
@@ -108,7 +110,7 @@ export function watchInput(page: Window & typeof globalThis): void {
   for (const name of ["compositionstart", "compositionupdate", "compositionend"] as const) {
     hear(name, (event) => {
       if (name === "compositionend") seen.composed += 1;
-      if (mode.debug) note("Debug", "keys", `${name}, ${event.data.length} characters in ${elementText(event.target as Element)}`);
+      if (mode.debug) note("Debug", "keys", `${name}, ${event.data?.length ?? 0} characters in ${elementText(event.target as Element)}`);
     });
   }
   hear("focusin", (event) => mode.debug && note("Debug", "focus", `the keyboard is in ${elementText(event.target as Element)}`));

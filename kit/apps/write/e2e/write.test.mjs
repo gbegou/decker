@@ -139,7 +139,11 @@ function caretAwayFrom(page, before) {
   return until(async () => {
     const box = await page.locator(".caret").boundingBox();
     const moved = box && (!before || Math.abs(box.x - before.x) > 1 || Math.abs(box.y - before.y) > 1);
-    return moved ? box : null;
+    if (!moved) return null;
+    // A key sent before may still move it: it is there once a second look finds it there.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const again = await page.locator(".caret").boundingBox();
+    return again && Math.abs(again.x - box.x) < 0.5 && Math.abs(again.y - box.y) < 0.5 ? box : null;
   }, "the caret to move");
 }
 

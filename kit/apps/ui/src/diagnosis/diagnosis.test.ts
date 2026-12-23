@@ -67,6 +67,8 @@ test("a key typed is given by its kind, a shortcut whole", () => {
   // AltGr types a character: on Windows it holds Control and Alt.
   expect(keyText({ ...key, key: "@", code: "Digit0", ctrlKey: true, altKey: true })).toBe("Ctrl+Alt+a sign (Digit…)");
   expect(keyText({ ...key, key: "Dead", code: "BracketLeft" })).toBe("Dead (BracketLeft)");
+  // A field the browser fills by itself: following the keys never makes a failure of its own.
+  expect(keyText({ ...key, key: undefined, code: undefined } as unknown as KeyboardEvent)).toBe("no key (no code)");
 });
 
 test("a call that was not answered is reported, whatever the mode", async () => {
