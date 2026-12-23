@@ -9,7 +9,8 @@
 //     (macOS apps are self-contained: a copy in each of the two that run macros, 0.5 MB)
 // Uninstalling is dragging the apps to the Trash, as for any Mac app.
 //
-// WRITTEN, NEVER RUN: see docs/dev/installer.md, "First test on macOS". Needs macOS (it uses
+// CI makes the image and starts each app at each push; nobody has used them on a Mac yet: see
+// docs/dev/installer.md, "First test on macOS". Needs macOS (it uses
 // `hdiutil` and `codesign`, which come with the system). Builds for the Mac it runs on
 // (Apple silicon or Intel), not both.
 
@@ -20,7 +21,7 @@ import { apps, copyPythonPackage, freshFolder, kit, notices, out, program, run, 
 /** The Info.plist of an app: the facts macOS reads about it (name, program, icon, version).
  *  `NSHighResolutionCapable` is for sharp text on Retina screens. Document types: Write
  *  owns `.dkw`, Stage owns `.dks`, Talk opens `.dks` as a viewer, and all three accept
- *  folders. WRITTEN, NEVER RUN: macOS hands a document to an app by an Apple event rather than
+ *  folders. macOS hands a document to an app by an Apple event rather than
  *  its command line, and the apps only read the command line, so a double-click opens the app
  *  but not the file until that is handled (see docs/dev/installer.md). */
 function infoPlist(app) {

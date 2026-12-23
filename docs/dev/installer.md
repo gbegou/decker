@@ -8,7 +8,7 @@ file is: `kit/target/installer/`.
 |---|---|---|---|
 | Linux (Debian, Ubuntu, Mint) | `decker_<version>_<arch>.deb` | `/usr` | built and checked here, see below |
 | Windows 10/11 | `decker-<version>-setup.exe` (NSIS) | `%LOCALAPPDATA%\Programs\decker`, for the person, no administrator | built, installed, used and removed by CI at each push |
-| macOS 10.15 or newer | `decker-<version>.dmg` holding three `.app` | Applications, by dragging | **written, never run** |
+| macOS 10.15 or newer | `decker-<version>.dmg` holding three `.app` | Applications, by dragging | built and each app started by CI at each push; never used by a person |
 
 ## The choice, and why
 
@@ -60,7 +60,7 @@ presentation a `.dks` file, and a folder still works, so:
   and Talk is reached through `.dks`). The GNU toolchain path is unchanged (no Unix shell,
   `WebView2Loader.dll` beside the programs).
 - macOS: `Info.plist` declares the document types and the exported types (`org.decker.write-document`,
-  `org.decker.stage-presentation`). Written, not run; macOS hands a double-clicked file over
+  `org.decker.stage-presentation`). No test opens a file this way; macOS hands a double-clicked file over
   as an Apple event, which the apps do not handle yet, so File, Open in the app still applies.
 
 The apps need Rust 1.89 (the file lock is `File::try_lock` of the standard library).
@@ -218,7 +218,12 @@ what it prints, and the Windows Event Viewer entry "Application Error" if there 
 
 ## First test on macOS
 
-**Written, never run.** Needs the Xcode command line tools (`xcode-select --install`),
+CI (`macOS (check, disk image)`) passes the whole check on macOS, makes the disk image, verifies the signatures in it and starts
+each app, which must still be there after eight seconds. **Nobody has used them there**: no key was typed, no file
+opened, and the pages were not looked at. The image is kept by each run (`decker-installer-macos`, as for
+[Windows](building.md#builds-by-a-machine-ci)).
+
+To build it on a Mac: the Xcode command line tools (`xcode-select --install`),
 Rust (`rustup`) and Node 22+. In `kit/apps/`: `npm ci`, `npm run installer`. It makes
 `kit/target/installer/decker-0.1.0.dmg` for the Mac it runs on. Open it, drag the three apps
 to Applications, start each (first time: right-click, Open, as above). For the command

@@ -136,3 +136,39 @@ fn step(
     // What was selected may be gone (a slide the undo took away).
     Ok(Some(SlideStepped { name, selection: back.kept(presentation) }))
 }
+
+#[cfg(test)]
+mod tests {
+    use decker_slides::{Operation, SlideAttrs, SlideId};
+
+    use super::*;
+
+    /// Names a slide and records the command.
+    fn name(presentation: &mut Presentation, history: &mut SlideHistory, slide: SlideId, name: &str) {
+        let attrs = SlideAttrs { name: name.to_string(), ..SlideAttrs::default() };
+        let operations = vec![Operation::SetSlideAttrs { slide, attrs }];
+        let undo = presentation.apply_all(Transaction { name: name.to_string(), operations }).expect("it applies");
+        history.did(undo, Selection::default(), false);
+    }
+
+    #[test]
+    fn what_a_script_did_is_one_step_and_what_it_took_back_cannot_be_redone() {
+        let mut presentation = Presentation::new();
+        let slide = presentation.push_slide(SlideAttrs::default());
+        let mut history = SlideHistory::default();
+        name(&mut presentation, &mut history, slide, "a");
+        let depth = history.depth();
+        name(&mut presentation, &mut history, slide, "b");
+        name(&mut presentation, &mut history, slide, "c");
+        history.join_since(depth, "A script");
+        assert_eq!((history.depth(), history.undo_name()), (depth + 1, Some("A script")));
+        history.undo(&mut presentation, Selection::default()).expect("it applies");
+        assert_eq!(presentation.slides()[0].attrs.name, "a", "the last was undone first");
+        assert_eq!(history.redo_name(), Some("A script"));
+        history.forget_redo();
+        assert_eq!(history.redo(&mut presentation, Selection::default()), Ok(None));
+        // Nothing since the mark: nothing is joined, and what was there keeps its name.
+        history.join_since(depth, "Nothing");
+        assert_eq!(history.undo_name(), Some("a"));
+    }
+}

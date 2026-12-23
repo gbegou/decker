@@ -249,4 +249,24 @@ mod tests {
         type_in(&mut document, &mut history, block, 0, "b", false);
         assert_eq!(history.redo_name(), None);
     }
+
+    #[test]
+    fn what_a_script_did_is_one_step_and_what_it_took_back_cannot_be_redone() {
+        let (mut document, block) = document();
+        let mut history = History::default();
+        type_in(&mut document, &mut history, block, 0, "a", false);
+        let depth = history.depth();
+        type_in(&mut document, &mut history, block, 1, "b", false);
+        type_in(&mut document, &mut history, block, 2, "c", false);
+        history.join_since(depth, "A script");
+        assert_eq!((history.depth(), history.undo_name()), (depth + 1, Some("A script")));
+        let undone = history.undo(&mut document, None).expect("it applies").expect("there is a step");
+        assert_eq!((words(&document, block).as_str(), undone.caret), ("a", Some(Position::body(block, 1))));
+        assert_eq!(history.redo_name(), Some("A script"), "a step keeps its name");
+        history.forget_redo();
+        assert_eq!(history.redo(&mut document, None), Ok(None));
+        // Nothing since the mark: nothing is joined, and what was there keeps its name.
+        history.join_since(depth, "Nothing");
+        assert_eq!(history.undo_name(), Some("Typing"));
+    }
 }
