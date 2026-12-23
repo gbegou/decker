@@ -13,7 +13,7 @@
 // `hdiutil` and `codesign`, which come with the system). Builds for the Mac it runs on
 // (Apple silicon or Intel), not both.
 
-import { copyFileSync, mkdirSync, symlinkSync, writeFileSync, chmodSync } from "node:fs";
+import { copyFileSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, chmodSync } from "node:fs";
 import { basename, join } from "node:path";
 import { apps, copyPythonPackage, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
 
@@ -87,6 +87,15 @@ function makeApp(disk, app) {
   return contents;
 }
 
+/** How many bytes the files of a folder hold, in all (a link counts as itself). */
+function bytesIn(folder) {
+  const entries = readdirSync(folder, { withFileTypes: true });
+  return entries.reduce((sum, entry) => {
+    const path = join(folder, entry.name);
+    return sum + (entry.isDirectory() ? bytesIn(path) : lstatSync(path).size);
+  }, 0);
+}
+
 /** Builds the disk image; gives the path of the .dmg file. */
 export async function pack() {
   // The folder that becomes the contents of the disk image.
@@ -103,6 +112,9 @@ export async function pack() {
   // whole. It does not make the app trusted; see the first-run steps in installer.md.
   for (const app of apps) run("codesign", ["--force", "--deep", "--sign", "-", join(disk, `${app.name}.app`)]);
   const file = join(out, `decker-${version()}.dmg`);
-  run("hdiutil", ["create", "-volname", `decker ${version()}`, "-srcfolder", disk, "-ov", "-format", "UDZO", file]);
+  // The size is given: `hdiutil` guesses it from the folder, and guessed too little ("No space
+  // left on device" while it copied the last app).
+  const size = `${Math.ceil((bytesIn(disk) * 1.2) / 2 ** 20) + 40}m`;
+  run("hdiutil", ["create", "-size", size, "-volname", `decker ${version()}`, "-srcfolder", disk, "-ov", "-format", "UDZO", file]);
   return file;
 }
