@@ -39,6 +39,19 @@ const STORED: [&str; 24] = [
 /// that watches the folder (a synchroniser, a virus scanner) may hold the file for a moment.
 const RENAME_TRIES: u32 = 8;
 
+/// How much larger than the file itself the unpacked folder may be, before the file is taken
+/// for a trap: a few kilobytes made to fill the disk of who opens them (a "zip bomb"). Text
+/// packs ten or twenty times, tables of numbers a little more, pictures not at all.
+const MOST_TIMES: u64 = 200;
+
+/// What an unpacked folder may always hold, whatever the size of the file: a small file of
+/// very regular data (a long table of zeros) is no trap.
+const ALWAYS_ALLOWED: u64 = 256 * 1024 * 1024;
+
+/// How deep the folders of a document may be inside one another. A name with thousands of
+/// folders is made to break the program that reads it, never by a person.
+const DEEPEST: usize = 64;
+
 /// A file or a folder of the working folder, as the archive names it.
 pub(crate) struct Entry {
     /// The name in the archive: the path from the folder, with `/` on every system.
@@ -53,7 +66,10 @@ pub(crate) struct Entry {
 fn left_out(name: &str) -> bool {
     let last = name.rsplit('/').next().unwrap_or(name);
     let recovery = last.starts_with('.') && last.ends_with(".recovery");
-    let beside = last.ends_with(".decker-new") || last.ends_with(".decker-tmp");
+    // `.document.md.saving` is the text on its way to `document.md`: one stays when the
+    // program was stopped between the two (see `folder.rs` of decker-session).
+    let saving = last.starts_with('.') && last.ends_with(".saving");
+    let beside = saving || last.ends_with(".decker-new") || last.ends_with(".decker-tmp");
     let litter = matches!(last, ".DS_Store" | "Thumbs.db" | "desktop.ini");
     let git_lock = name.starts_with(".git/") && last.ends_with(".lock");
     // The name of the first entry belongs to the archive itself.
@@ -243,18 +259,31 @@ pub fn peek(file: &Path) -> Result<Kind, ContainerError> {
 ///
 /// # Errors
 ///
-/// As [`peek`]; also [`ContainerError::Damaged`] for an entry that cannot be read or whose
-/// name leads out of the folder (`../`, an absolute path).
+/// As [`peek`]; also [`ContainerError::Damaged`] for an entry that cannot be read, whose
+/// name leads out of the folder (`../`, an absolute path), or for a file that would unpack
+/// into far more than any document holds.
 pub fn unpack(file: &Path, folder: &Path) -> Result<Kind, ContainerError> {
+    let size = std::fs::metadata(file).map_err(|source| ContainerError::io(file, source))?.len();
+    unpack_at_most(file, folder, ALWAYS_ALLOWED.max(size.saturating_mul(MOST_TIMES)))
+}
+
+/// [`unpack`], refusing to write more than `most` bytes in all.
+pub(crate) fn unpack_at_most(file: &Path, folder: &Path, most: u64) -> Result<Kind, ContainerError> {
     let started = std::time::Instant::now();
+    let damaged = |why: String| ContainerError::Damaged { path: file.display().to_string(), why };
     let (mut archive, kind) = open_archive(file)?;
     std::fs::create_dir_all(folder).map_err(|source| ContainerError::io(folder, source))?;
+    // What may still be written. The sizes the archive announces are not believed: what is
+    // counted is what comes out.
+    let mut left = most;
     for index in 1..archive.len() {
         let mut entry = archive.by_index(index).map_err(|error| ContainerError::zip(file, &error))?;
         let Some(inside) = entry.enclosed_name() else {
-            let why = format!("the entry {} leads out of the folder", entry.name());
-            return Err(ContainerError::Damaged { path: file.display().to_string(), why });
+            return Err(damaged(format!("the entry {} leads out of the folder", entry.name())));
         };
+        if inside.components().count() > DEEPEST {
+            return Err(damaged("its folders are too deep".to_string()));
+        }
         let target = folder.join(inside);
         if entry.is_dir() {
             std::fs::create_dir_all(&target).map_err(|source| ContainerError::io(&target, source))?;
@@ -264,11 +293,24 @@ pub fn unpack(file: &Path, folder: &Path) -> Result<Kind, ContainerError> {
             std::fs::create_dir_all(parent).map_err(|source| ContainerError::io(parent, source))?;
         }
         let mut out = File::create(&target).map_err(|source| ContainerError::io(&target, source))?;
-        std::io::copy(&mut entry, &mut out).map_err(|source| ContainerError::io(&target, source))?;
+        // One byte more than allowed is asked for: getting it says that there is too much.
+        let wrote = std::io::copy(&mut (&mut entry).take(left.saturating_add(1)), &mut out);
+        let wrote = wrote.map_err(|source| unpacking_failed(file, &target, source))?;
+        left = left.checked_sub(wrote).ok_or_else(|| damaged("it unpacks into far too much".to_string()))?;
     }
     let entries = archive.len();
     log::debug!("unpacked {}: {entries} entries in {:.1} ms", file.display(), started.elapsed().as_secs_f64() * 1e3);
     Ok(kind)
+}
+
+/// What to say when an entry could not be unpacked: the archive is damaged when its bytes do
+/// not make sense, and otherwise the disk refused the file being written.
+fn unpacking_failed(file: &Path, target: &Path, source: std::io::Error) -> ContainerError {
+    use std::io::ErrorKind::{InvalidData, InvalidInput, UnexpectedEof};
+    if matches!(source.kind(), InvalidData | InvalidInput | UnexpectedEof) {
+        return ContainerError::Damaged { path: file.display().to_string(), why: source.to_string() };
+    }
+    ContainerError::io(target, source)
 }
 
 /// A small, fast, non-cryptographic hash (FNV-1a): it only has to notice that something

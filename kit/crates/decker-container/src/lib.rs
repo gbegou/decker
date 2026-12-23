@@ -50,6 +50,9 @@ mod kind;
 mod working;
 mod zipped;
 
+#[cfg(test)]
+mod tests_faults;
+
 pub use area::Area;
 pub use copy::copy_folder;
 pub use error::ContainerError;

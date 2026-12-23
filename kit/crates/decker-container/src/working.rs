@@ -264,9 +264,21 @@ impl Working {
         if self.viewing {
             return Err(ContainerError::ReadOnly { path: self.source.display().to_string() });
         }
-        pack(&self.tree, &self.source, self.kind)?;
-        let note = Note::of(&self.source, &self.tree)?;
-        self.note = Note { tree: self.note.tree.clone(), ..note };
+        self.pack_with(|| ())
+    }
+
+    /// Packs the folder over the file and notes what the file holds now. `meanwhile` runs
+    /// while the file is written: the tests change the folder there.
+    fn pack_with(&mut self, meanwhile: impl FnOnce()) -> Result<(), ContainerError> {
+        // The folder is looked at before it is packed, not after: what the session writes
+        // in it meanwhile may not be in the file, and must count as unsaved. The other way
+        // round, closing would remove a folder that holds the only copy of that work.
+        let before = Note::of(&self.source, &self.tree)?;
+        crate::zipped::pack_through(&self.tree, &self.source, self.kind, |file| {
+            meanwhile();
+            file
+        })?;
+        self.note = Note { tree: self.note.tree.clone(), opened: Stamp::of(&self.source), ..before };
         write_note(&self.root, &self.note)
     }
 
@@ -379,4 +391,30 @@ fn write_note(root: &Path, note: &Note) -> Result<(), ContainerError> {
     let text = serde_json::to_vec_pretty(note).unwrap_or_default();
     std::fs::write(&beside, text).map_err(|error| ContainerError::io(&beside, error))?;
     std::fs::rename(&beside, &path).map_err(|error| ContainerError::io(&path, error))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn work_written_while_the_file_is_being_packed_counts_as_unsaved() {
+        let home = tempfile::tempdir().expect("a folder");
+        let area = Area::at(&home.path().join("open"));
+        let file = home.path().join("paper.dkw");
+        let text = |folder: &Path| folder.join("document.md");
+        Working::create(&area, &file, Kind::Document, |folder| -> Result<(), ContainerError> {
+            std::fs::write(text(folder), "One.\n").map_err(|error| ContainerError::io(folder, error))
+        })
+        .expect("made");
+        let mut open = Working::open(&area, &file).expect("opened");
+        let late = text(open.folder()).with_file_name("notations.toml");
+        open.pack_with(|| std::fs::write(&late, "late = 1\n").expect("written")).expect("saved");
+        // The list of files was made before: the file does not hold the late one.
+        assert!(open.is_unsaved(), "what came too late for the file is not said to be saved");
+        assert_eq!(open.finish(), Finished::Kept, "and closing keeps it");
+        drop(open);
+        let again = Working::open(&area, &file).expect("opened again");
+        assert!(again.folder().join("notations.toml").exists());
+    }
 }
