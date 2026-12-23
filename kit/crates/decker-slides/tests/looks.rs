@@ -2,6 +2,7 @@
 //! placeholders of a layout are, the title a slide has in the lists. Written from what changes to
 //! the code no test noticed (mutation testing, December 2026).
 
+use decker_doc::Align;
 use decker_slides::{
     Container, ElementAttrs, ElementKind, Layout, Paragraph, Polygon, Presentation, Preset, Rect, Size, SlideAttrs,
     Step, TextBody, TextBox, Theme,
@@ -73,6 +74,15 @@ fn the_placeholders_of_every_layout_are_on_the_slide_and_apart() {
             }
         }
     }
+}
+
+#[test]
+fn a_title_page_is_centred_and_its_title_stands_out() {
+    let layout = Layout::preset("Title", Preset::Title, Size::default());
+    let looks: Vec<_> = layout.placeholders.iter().map(|one| &one.style).collect();
+    assert!(looks.iter().all(|look| look.align == Some(Align::Center)), "{looks:?}");
+    assert_eq!((looks[0].bold, looks[1].bold), (Some(true), Some(false)));
+    assert!(looks[0].size > looks[1].size && looks[1].size.is_some_and(|size| size >= 18.0), "{looks:?}");
 }
 
 #[test]

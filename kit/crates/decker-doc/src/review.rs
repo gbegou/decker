@@ -208,16 +208,21 @@ mod tests {
         let block = document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("Deep cold water.") }));
         let mut editor = Editor::new(&mut document, ana());
         // The first is on more words than the second, which cuts them in several runs.
-        let (wide, _) = editor.add_comment(&Span::body(block, 0, 15), "All of it?").expect("added");
-        let (narrow, _) = editor.add_comment(&Span::body(block, 5, 9), "How cold?").expect("added");
+        let (wide_id, _) = editor.add_comment(&Span::body(block, 0, 15), "All of it?").expect("added");
+        let (narrow_id, _) = editor.add_comment(&Span::body(block, 5, 9), "How cold?").expect("added");
         let found = review(&document);
         let seen: Vec<_> = found
             .comments
             .iter()
             .map(|one| (one.comment.id, one.comment.note.text.clone(), one.span.clone(), one.quoted.as_str()))
             .collect();
-        let wide = (wide, "All of it?".to_string(), Some(Span::body(block, 0, 15)), "Deep cold water");
-        assert_eq!(seen, [wide, (narrow, "How cold?".to_string(), Some(Span::body(block, 5, 9)), "cold")]);
+        let wide = (wide_id, "All of it?".to_string(), Some(Span::body(block, 0, 15)), "Deep cold water");
+        assert_eq!(seen, [wide, (narrow_id, "How cold?".to_string(), Some(Span::body(block, 5, 9)), "cold")]);
+
+        // The passage of the second goes: its comment stays, after the others.
+        Editor::new(&mut document, ana()).delete(&Span::body(block, 4, 10)).expect("deleted");
+        let seen: Vec<_> = review(&document).comments.into_iter().map(|one| (one.comment.id, one.span)).collect();
+        assert_eq!(seen, [(wide_id, Some(Span::body(block, 0, 9))), (narrow_id, None)]);
     }
 
     #[test]
