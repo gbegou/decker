@@ -9,6 +9,7 @@
   import type { Backend } from "$ui/backend/backend";
   import { report } from "$ui/diagnosis/lines";
   import { OpenDocument } from "$ui/document/open.svelte";
+  import { importInto } from "$ui/session/openFile.svelte";
   import type { PanelWindows } from "$ui/panels/windows";
   import { showLibrary } from "$ui/library/open.svelte";
   import KeyFields from "$ui/parts/KeyFields.svelte";
@@ -95,7 +96,7 @@
     if (!path) return;
     failure = null;
     try {
-      const remarks = await OpenDocument.importFrom(backend, source, path);
+      const remarks = await importInto(backend, source, path);
       await open(path);
       imported = remarks;
     } catch (error) {
