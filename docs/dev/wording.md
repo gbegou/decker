@@ -48,7 +48,7 @@ In menus, buttons, the palette and tooltips.
 | Not | But |
 |---|---|
 | Search the works | Search (as a field's placeholder: "Search…") |
-| Add a work to the bibliography. | Add reference |
+| Add a work to the bibliography. | Add entry |
 | Remove the row | Delete row |
 | Open the link | Open link |
 | Edit the note | Edit note |
@@ -102,9 +102,9 @@ it everywhere (`glossary.md`).
 
 Three words that must not be mixed:
 
-- **Reference**: one item of the bibliography ("Add reference"). Not "work",
-  not "entry".
-- **Citation**: the mark in the text that points to a reference ("Insert
+- **Entry**: one item of the bibliography ("Add entry"), as in BibTeX. Not
+  "work", not "reference".
+- **Citation**: the mark in the text that points to an entry ("Insert
   citation").
 - **Cross-reference**: a pointer to a figure, table, equation or section of
   the same document ("Insert cross-reference"). Never "reference" alone.
