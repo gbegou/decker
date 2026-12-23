@@ -66,6 +66,12 @@ pub(crate) fn repacked_by(call: &Call) -> Option<SessionId> {
     }
 }
 
+/// The reply when the session could not write its own files. Why it could not was said to the
+/// window by the session itself.
+fn not_saved() -> Reply {
+    Reply::Failed("the changes could not be written on the disk: nothing was saved".to_string())
+}
+
 /// Locks a mutex, taking it even when a thread that panicked left it: the data is still good.
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -206,19 +212,21 @@ impl Host {
         vec![("file".to_string(), working.file().display().to_string()), ("container".to_string(), working.state())]
     }
 
-    /// Waits until the session has done what it was sent before: a save asked a moment ago is
-    /// on the disk when this returns.
-    fn settled(&self, session: SessionId) {
-        if self.ask_for(session, |_| ()).is_none() {
-            let _ = self.ask_slides(session, Box::new(|_| Reply::Done));
-        }
+    /// Waits until the session has done what it was sent before, a save asked a moment ago,
+    /// and gives whether it still has changes that are not on the disk: a save it could not do.
+    fn settled(&self, session: SessionId) -> bool {
+        let presentation = || self.ask_slides_later(session, |open| open.is_modified())?.recv().ok();
+        self.ask_for(session, |open| open.is_modified()).or_else(presentation).unwrap_or(false)
     }
 
     /// Packs the file of a session after the session saved: the reply of the call that
     /// saved is given back, or says why the file was not written.
-    pub(crate) fn repack(&self, session: SessionId, reply: Reply) -> Reply {
+    /// With `whole`, the call was to save all there is: changes that are left are a failure.
+    pub(crate) fn repack(&self, session: SessionId, reply: Reply, whole: bool) -> Reply {
         let Some((owner, working)) = self.owner_of(session) else { return reply };
-        self.settled(session);
+        if self.settled(session) && whole {
+            return not_saved();
+        }
         let saved = locked(&working).save();
         match saved {
             Ok(()) => reply,
@@ -236,7 +244,9 @@ impl Host {
     fn save_over(&self, session: SessionId) -> Reply {
         let Some((_, working)) = self.owner_of(session) else { return Reply::Done };
         self.send(session, Request::Save);
-        self.settled(session);
+        if self.settled(session) {
+            return not_saved();
+        }
         let saved = locked(&working).save_over();
         saved.map_or_else(|error| Reply::Failed(error.to_string()), |()| Reply::Done)
     }
@@ -259,7 +269,10 @@ impl Host {
         // The files must hold the document as the person sees it: the session saves, then the
         // file of the session is packed (the session does what it is sent in order).
         self.send(session, Request::Save);
-        self.settled(session);
+        if self.settled(session) {
+            // A copy made now would be of the text before the changes.
+            return not_saved();
+        }
         if let Some((_, working)) = self.owner_of(session) {
             match locked(&working).save() {
                 Ok(()) => {}

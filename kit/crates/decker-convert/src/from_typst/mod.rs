@@ -41,11 +41,9 @@ use typst_syntax::{Source, SyntaxKind, SyntaxNode};
 
 use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
 use decker_text::markdown::Names;
+use decker_text::Text;
 
 use crate::{ConvertError, Imported};
-
-/// The name of the file of the text in a document's folder.
-const DOCUMENT_FILE: &str = "document.md";
 
 /// What the functions of this module share while a document is read.
 struct Importer<'a> {
@@ -91,6 +89,61 @@ struct Importer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn read(source: &str, file: &str) -> Imported {
+    // Typst's parser calls itself for each level of nesting, so it is given much room, and
+    // refused what would need more: a full stack ends the whole program.
+    let imported = if is_too_deep(source) {
+        None
+    } else {
+        std::thread::scope(|scope| {
+            let reading =
+                std::thread::Builder::new().stack_size(ROOM).spawn_scoped(scope, || read_within(source, file)).ok()?;
+            // A panic goes on in the caller, as if there were no thread.
+            Some(reading.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+        })
+    };
+    imported.unwrap_or_else(|| kept_as_code(source, file))
+}
+
+/// The stack Typst's parser is given, in bytes. The system only takes what is used.
+const ROOM: usize = 64 * 1024 * 1024;
+
+/// How many levels a source may have, or how many signs that may each make one.
+const DEEPEST: usize = 2_000;
+
+/// Whether a source has more levels than there is room for: brackets in brackets, or a
+/// paragraph with so many of the signs that nest (`*_^/`) that they may be levels.
+fn is_too_deep(source: &str) -> bool {
+    let (mut brackets, mut signs) = (0usize, 0usize);
+    let mut last = ' ';
+    for sign in source.chars() {
+        match sign {
+            '(' | '[' | '{' => brackets += 1,
+            ')' | ']' | '}' => brackets = brackets.saturating_sub(1),
+            '*' | '_' | '^' | '/' | '=' | '-' | '+' | '√' | '!' if sign != last => signs += 1,
+            '\n' if last == '\n' => signs = 0,
+            _ => {}
+        }
+        if brackets > DEEPEST || signs > 4 * DEEPEST {
+            return true;
+        }
+        last = sign;
+    }
+    false
+}
+
+/// A source that is not read, as a block of code: nothing of it is lost, and it is said.
+fn kept_as_code(source: &str, file: &str) -> Imported {
+    let mut document = Document::new();
+    let code = decker_doc::Code { source: source.to_string(), language: "typst".to_string(), caption: Text::new() };
+    document.insert(usize::MAX, BlockAttrs::default(), BlockKind::Code(code));
+    let place = Place::File { name: file.to_string(), line: None };
+    let message = "The source is nested too deeply to be read: it is kept as a block of code.".to_string();
+    let diagnostics = vec![Diagnostic::warning("typst.nesting", place, message)];
+    Imported { document, files: Vec::new(), made: Vec::new(), diagnostics }
+}
+
+/// Reads a source on the thread it is called on, which must have the room.
+fn read_within(source: &str, file: &str) -> Imported {
     let source = Source::detached(source);
     let mut importer = Importer {
         source: &source,
@@ -138,21 +191,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let folder = from.parent().unwrap_or(Path::new("."));
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let mut imported = read(&source, &name);
-    let text = decker_doc::format::write(&imported.document).map_err(|error| ConvertError::Io {
-        path: DOCUMENT_FILE.to_string(),
-        source: std::io::Error::other(error.to_string()),
-    })?;
-    crate::files::write(to, DOCUMENT_FILE, text.as_bytes())?;
-    for file in &imported.files {
-        match std::fs::read(folder.join(file)) {
-            Ok(content) => crate::files::write(to, file, &content)?,
-            Err(_) => imported.diagnostics.push(Diagnostic::warning(
-                "typst.missing-file",
-                Place::File { name: file.clone(), line: None },
-                format!("The file {file} is not beside the Typst source: it was not copied."),
-            )),
-        }
-    }
+    crate::files::bring(folder, to, &mut imported, "typst.missing-file", "Typst source")?;
     Ok(imported)
 }
 

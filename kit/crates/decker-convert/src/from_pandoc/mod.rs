@@ -69,9 +69,6 @@ use decker_doc::{Diagnostic, Document, Place};
 
 use crate::{ConvertError, Imported};
 
-/// The name of the file of the text in a document's folder.
-const DOCUMENT_FILE: &str = "document.md";
-
 /// A line of the body as decker reads it, after the pass over the blocks.
 struct Line {
     /// The text of the line.
@@ -164,21 +161,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let folder = from.parent().unwrap_or(Path::new("."));
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let mut imported = read(&source, &name);
-    let text = decker_doc::format::write(&imported.document).map_err(|error| ConvertError::Io {
-        path: DOCUMENT_FILE.to_string(),
-        source: std::io::Error::other(error.to_string()),
-    })?;
-    crate::files::write(to, DOCUMENT_FILE, text.as_bytes())?;
-    for file in &imported.files {
-        match std::fs::read(folder.join(file)) {
-            Ok(content) => crate::files::write(to, file, &content)?,
-            Err(_) => imported.diagnostics.push(Diagnostic::warning(
-                "pandoc.missing-file",
-                Place::File { name: file.clone(), line: None },
-                format!("The file {file} is not beside the Markdown file: it was not copied."),
-            )),
-        }
-    }
+    crate::files::bring(folder, to, &mut imported, "pandoc.missing-file", "Markdown file")?;
     Ok(imported)
 }
 

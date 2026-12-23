@@ -1,0 +1,396 @@
+//! Files made badly, or made to harm: every importer must end, soon, with a document or an
+//! error. Never a panic, never a hang, never a file written outside the folder it was given.
+//!
+//! A person opens files from anywhere (a co-author, a journal, a web page), and an assistant
+//! connected through `decker mcp` may be led to open one. A crash of an importer would take
+//! the open documents of the same program with it.
+//!
+//! A stack overflow cannot be caught: it ends the whole test program with "has overflowed its
+//! stack", which is a failure too. Each case runs on a thread of its own, with the stack a
+//! thread has by default (2 MB), as in the apps.
+#![allow(missing_docs, clippy::missing_docs_in_private_items)]
+
+use std::io::{Cursor, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::channel;
+use std::time::Duration;
+
+use decker_convert::{from_docx, from_latex, from_pandoc, from_pptx, from_typst, html};
+
+/// How long a small hostile file may take. Generous: what is caught is what never ends, or
+/// takes minutes, not what is a little slow on a busy machine.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// Runs some work on a thread of its own. It must end in time and without a panic.
+fn ends<T: Send + 'static>(what: &str, work: impl FnOnce() -> T + Send + 'static) -> T {
+    let (done, came) = channel();
+    let thread = std::thread::Builder::new().name(what.to_string()).spawn(move || {
+        let _ = done.send(work());
+    });
+    thread.expect("a thread");
+    match came.recv_timeout(PATIENCE) {
+        Ok(result) => result,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("{what}: still not done after {PATIENCE:?}"),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("{what}: it panicked"),
+    }
+}
+
+/// The samples of the typesetter: a document and a presentation with every kind of thing.
+fn samples() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../decker-typeset/tests/samples")
+}
+
+/// The sample document as a Word file, written by our own exporter.
+fn word_file() -> Vec<u8> {
+    let text = std::fs::read_to_string(samples().join("everything.md")).expect("the sample is there");
+    let document = decker_doc::format::read(&text, &Default::default()).expect("a document");
+    decker_convert::docx::write(&document, None, &samples()).expect("written").bytes
+}
+
+/// The sample presentation as a PowerPoint file, written by our own exporter.
+fn powerpoint_file() -> Vec<u8> {
+    let folder = samples().join("talk");
+    let text = std::fs::read_to_string(folder.join("presentation.toml")).expect("the sample is there");
+    let presentation = decker_slides::format::read(&text, &Default::default()).expect("a presentation");
+    decker_convert::pptx::write(&presentation, None, &folder).expect("written").bytes
+}
+
+/// The parts of an Office file, by name, in order.
+fn parts(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("a zip");
+    let mut found = Vec::new();
+    for rank in 0..archive.len() {
+        let mut file = archive.by_index(rank).expect("a part");
+        let mut content = Vec::new();
+        file.read_to_end(&mut content).expect("read");
+        found.push((file.name().to_string(), content));
+    }
+    found
+}
+
+/// An Office file made of these parts.
+fn office(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (name, content) in parts {
+        zip.start_file(name.as_str(), options).expect("started");
+        zip.write_all(content).expect("written");
+    }
+    zip.finish().expect("finished").into_inner()
+}
+
+/// A Word file whose body is this XML.
+fn word_with_body(body: &str) -> Vec<u8> {
+    let text = format!(
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" \
+         xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:body>{body}</w:body></w:document>"
+    );
+    office(&[("word/document.xml".to_string(), text.into_bytes())])
+}
+
+/// Numbers that look random and are the same in every run (a "xorshift" generator): a test
+/// that fails fails again.
+struct Dice(u64);
+
+impl Dice {
+    /// A number under `limit`.
+    fn under(&mut self, limit: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % limit.max(1) as u64) as usize
+    }
+}
+
+/// A text with some pieces cut out, doubled or swapped: still nearly right, which goes
+/// deeper into a reader than noise does.
+fn mangled(text: &[u8], dice: &mut Dice) -> Vec<u8> {
+    let mut out = text.to_vec();
+    for _ in 0..1 + dice.under(6) {
+        if out.is_empty() {
+            break;
+        }
+        let from = dice.under(out.len());
+        let to = (from + 1 + dice.under(60)).min(out.len());
+        match dice.under(4) {
+            0 => drop(out.drain(from..to)),
+            1 => {
+                let piece = out[from..to].to_vec();
+                let at = dice.under(out.len());
+                out.splice(at..at, piece);
+            }
+            2 => out.truncate(to),
+            _ => {
+                let signs = b"{}[]()$\\<>&\"'=#*_|`:\n";
+                out[from] = signs[dice.under(signs.len())];
+            }
+        }
+    }
+    out
+}
+
+/// A reader of a text, and its name.
+type Named<Reader> = (&'static str, Reader);
+
+/// A reader of an Office file: whether it could be read.
+type OfficeReader = fn(&[u8]) -> bool;
+
+/// Every reader of a text, on one text, whatever language it is written in. When one is slow
+/// it is named, for whoever looks for what makes this test slow.
+fn read_as_everything(source: &str) {
+    let readers: [Named<fn(&str)>; 7] = [
+        ("LaTeX", |source| drop(from_latex::read(source, "x.tex"))),
+        ("macros", |source| drop(from_latex::read_macros(source))),
+        ("pandoc", |source| drop(from_pandoc::read(source, "x.md"))),
+        ("Typst", |source| drop(from_typst::read(source, "x.typ"))),
+        ("HTML", |source| drop(html::read_blocks(source))),
+        ("document", |source| drop(decker_doc::format::read(source, &Default::default()))),
+        ("slides", |source| drop(decker_slides::format::read(source, &Default::default()))),
+    ];
+    for (name, read) in readers {
+        let start = std::time::Instant::now();
+        read(source);
+        if start.elapsed() > Duration::from_secs(1) {
+            eprintln!("{name} took {:?}", start.elapsed());
+        }
+    }
+}
+
+#[test]
+fn formulas_lists_and_braces_nested_without_end_are_read() {
+    // Each reader used to fill its stack before this.
+    let deep = 2_500;
+    let pairs = [
+        ("braces", "{", "}"),
+        ("brackets", "[", "]"),
+        ("parentheses", "$(", ")$"),
+        ("fractions", "\\frac{", "}"),
+        ("formula in a formula", "$\\text{", "}$"),
+        ("bold", "\\textbf{", "}"),
+        ("environments", "\\begin{itemize}\\item ", "\\end{itemize}"),
+        ("quotes", "> ", ""),
+        ("notes", "^[", "]"),
+        ("footnotes", "\\footnote{", "}"),
+        ("typst content", "#[", "]"),
+        ("typst calls", "#text(", ")"),
+        ("typst groups", "$(((", ")))$"),
+        ("divisions", "::: {.a}\n", ":::\n"),
+        ("pictures", "![", "](a.png)"),
+        ("emphasis", "*a **b ", "** *"),
+        ("html", "<div>", "</div>"),
+        ("html lists", "<ul><li>", "</li></ul>"),
+        ("html styles", "<b><i>", "</i></b>"),
+        ("html tables", "<table><tr><td>", "</td></tr></table>"),
+    ];
+    for (what, open, close) in pairs {
+        for wrap in ["", "$"] {
+            let source = format!("{wrap}{}x{}{wrap}\n", open.repeat(deep), close.repeat(deep));
+            eprintln!("nested {what} {wrap}");
+            ends(what, move || read_as_everything(&source));
+        }
+    }
+}
+
+#[test]
+fn a_text_cut_or_scrambled_anywhere_is_read_without_a_crash() {
+    let text = std::fs::read_to_string(samples().join("everything.md")).expect("the sample is there");
+    let document = decker_doc::format::read(&text, &Default::default()).expect("a document");
+    let latex = decker_convert::latex::write(&document, None).tex;
+    let pandoc = decker_convert::pandoc::write(&document, None).markdown;
+    let page = html::write_blocks(&document.blocks().iter().map(|block| block.kind.clone()).collect::<Vec<_>>());
+    let talk = std::fs::read_to_string(samples().join("talk/presentation.toml")).expect("the sample is there");
+    let typst = "#set page(width: 10cm)\n= Tides <a>\nThe *sea* $x^2 + sum_(i=0)^n a_i$ @a #figure(image(\"a.png\"), \
+                 caption: [A _tank_])\n#table(columns: 2, [a], [b])\n- one\n  + two\n```c\nint a;\n```\n#let f(x) = x + 1\n";
+    let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
+    for (what, source) in
+        [("LaTeX", latex), ("pandoc", pandoc), ("HTML", page), ("talk", talk), ("Typst", typst.into())]
+    {
+        assert!(source.len() > 100, "{what}: {source}");
+        // A piece of the source each time, so that many are tried in a short time.
+        for round in 0..60 {
+            let from = dice.under(source.len().saturating_sub(1_500));
+            let piece = &source.as_bytes()[from..(from + 1_500).min(source.len())];
+            let source = String::from_utf8_lossy(&mangled(piece, &mut dice)).into_owned();
+            let shown = source.clone();
+            let ended = std::panic::catch_unwind(|| ends(what, move || read_as_everything(&source)));
+            assert!(ended.is_ok(), "{what}, round {round}, on:\n{shown}");
+        }
+    }
+}
+
+#[test]
+fn an_office_file_cut_or_scrambled_anywhere_is_read_or_refused_without_a_crash() {
+    let mut dice = Dice(0x2545_f491_4f6c_dd1d);
+    let readers: [Named<OfficeReader>; 2] =
+        [("Word", |bytes| from_docx::read(bytes).is_ok()), ("PowerPoint", |bytes| from_pptx::read(bytes).is_ok())];
+    for ((what, read), file) in readers.into_iter().zip([word_file(), powerpoint_file()]) {
+        assert!(read(&file), "{what}: the whole file is read");
+        for at in 0..20 {
+            let cut = file[..file.len() * at / 20].to_vec();
+            assert!(!ends(what, move || read(&cut)), "{what}: a file cut at {at}/20 is refused");
+        }
+        let whole = parts(&file);
+        let xml: Vec<usize> = (0..whole.len()).filter(|rank| whole[*rank].0.ends_with(".xml")).collect();
+        for _ in 0..150 {
+            // One part scrambled in a sound archive: what the archive's sums cannot see.
+            let mut parts = whole.clone();
+            let rank = xml[dice.under(xml.len())];
+            parts[rank].1 = scrambled_xml(&parts[rank].1, &mut dice);
+            let bytes = office(&parts);
+            ends(what, move || read(&bytes));
+        }
+        for gone in 0..whole.len() {
+            let mut parts = whole.clone();
+            parts.remove(gone);
+            let bytes = office(&parts);
+            ends(what, move || read(&bytes));
+        }
+    }
+}
+
+/// XML that is still well formed, with an element taken out or put elsewhere, or a value
+/// changed: XML that is not well formed is refused at once and tests nothing more.
+fn scrambled_xml(xml: &[u8], dice: &mut Dice) -> Vec<u8> {
+    let text = String::from_utf8_lossy(xml).into_owned();
+    let Ok(tree) = roxmltree::Document::parse(&text) else { return mangled(xml, dice) };
+    let nodes: Vec<_> =
+        tree.descendants().filter(|node| node.is_element() && node.parent_element().is_some()).collect();
+    if nodes.is_empty() {
+        return mangled(xml, dice);
+    }
+    let node = nodes[dice.under(nodes.len())];
+    let other = nodes[dice.under(nodes.len())];
+    let mut out = text.clone();
+    match dice.under(4) {
+        0 => out.replace_range(node.range(), ""),
+        1 => out.insert_str(other.range().start, &text[node.range()]),
+        2 => out.replace_range(node.range(), &text[other.range()]),
+        _ => {
+            let values: Vec<_> = nodes.iter().flat_map(|node| node.attributes()).map(|one| one.range_value()).collect();
+            if !values.is_empty() {
+                let strange = ["", "-1", "99999999999999999999", "0", "NaN", "é", "../../x", "4294967296", "1e300"];
+                out.replace_range(values[dice.under(values.len())].clone(), strange[dice.under(strange.len())]);
+            }
+        }
+    }
+    out.into_bytes()
+}
+
+#[test]
+fn a_word_file_nested_without_end_is_read() {
+    let deep = 3_000;
+    let pairs = [
+        ("tables", "<w:tbl><w:tr><w:tc>", "</w:tc></w:tr></w:tbl>"),
+        ("content controls", "<w:sdt><w:sdtContent>", "</w:sdtContent></w:sdt>"),
+        ("insertions", "<w:ins>", "</w:ins>"),
+        ("fractions", "<w:p><m:oMath>", "</m:oMath></w:p>"),
+    ];
+    for (what, open, close) in pairs {
+        let body = format!("{}<w:p><w:r><w:t>x</w:t></w:r></w:p>{}", open.repeat(deep), close.repeat(deep));
+        let file = word_with_body(&body);
+        ends(what, move || drop(from_docx::read(&file)));
+    }
+    let math = format!(
+        "<w:p><m:oMath>{}<m:r><m:t>x</m:t></m:r>{}</m:oMath></w:p>",
+        "<m:rad><m:e>".repeat(deep),
+        "</m:e></m:rad>".repeat(deep)
+    );
+    let file = word_with_body(&math);
+    ends("roots", move || drop(from_docx::read(&file)));
+}
+
+#[test]
+fn a_small_archive_that_unpacks_into_a_huge_one_is_refused() {
+    // Two gigabytes of spaces, in two megabytes.
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let spaces = vec![b' '; 1 << 20];
+    for name in ["word/document.xml", "word/styles.xml"] {
+        zip.start_file(name, options).expect("started");
+        for _ in 0..600 {
+            zip.write_all(&spaces).expect("written");
+        }
+    }
+    let bomb = zip.finish().expect("finished").into_inner();
+    let refused = from_docx::read(&bomb).expect_err("refused").to_string();
+    assert!(refused.contains("far too much"), "{refused}");
+}
+
+#[test]
+fn macros_and_entities_that_grow_without_end_are_stopped() {
+    let mut macros = String::from("\\newcommand{\\a}{x}\n");
+    for (one, two) in ('a'..'y').zip('b'..='y') {
+        macros.push_str(&format!("\\newcommand{{\\{two}}}{{\\{one}\\{one}\\{one}\\{one}}}\n"));
+    }
+    macros.push_str("\\begin{document}\\y and $\\y$\\end{document}");
+    ends("macros that grow", move || read_as_everything(&macros));
+    ends("a macro that calls itself", || {
+        read_as_everything("\\def\\a{\\a b}\\begin{document}\\a $\\a$\\end{document}")
+    });
+    let mut entities = String::from("<!DOCTYPE a [<!ENTITY a0 \"xxxxxxxxxx\">");
+    for rank in 1..12 {
+        entities.push_str(&format!("<!ENTITY a{rank} \"{}\">", format!("&a{};", rank - 1).repeat(10)));
+    }
+    entities.push_str("]><w:document xmlns:w=\"x\">&a11;</w:document>");
+    let file = office(&[("word/document.xml".to_string(), entities.into_bytes())]);
+    ends("entities that grow", move || drop(from_docx::read(&file)));
+}
+
+/// A LaTeX paper in a folder of its own, with its files, imported into another.
+fn imported(folder: &Path, main: &str) -> (Result<decker_convert::Imported, decker_convert::ConvertError>, String) {
+    std::fs::create_dir_all(folder.join("paper")).expect("a folder");
+    std::fs::write(folder.join("paper/main.tex"), main).expect("written");
+    let to = folder.join("new");
+    let result = from_latex::import(&folder.join("paper/main.tex"), &to);
+    (result, std::fs::read_to_string(to.join("document.md")).unwrap_or_default())
+}
+
+#[test]
+fn a_file_that_puts_itself_in_twice_ends() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().to_path_buf();
+    let main = "\\begin{document}Hello \\input{main} \\input{main} there.\\end{document}";
+    let (result, _) = ends("a file in itself", move || imported(&path, main));
+    let said = result.expect("imported").diagnostics;
+    assert!(said.iter().any(|one| one.message.contains("too large all together")), "{said:?}");
+}
+
+#[test]
+fn a_paper_does_not_bring_other_files_of_the_computer_into_the_document() {
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("id_rsa"), "SECRET KEY").expect("written");
+    let whole = folder.path().join("id_rsa");
+    let main = format!(
+        "\\begin{{document}}Words.\\input{{../id_rsa}}\\input{{{}}}\\input{{/dev/zero}}\
+         \\includegraphics{{../id_rsa}}\\bibliography{{../id_rsa}}\\end{{document}}",
+        whole.display()
+    );
+    let (result, text) = imported(folder.path(), &main);
+    result.expect("imported");
+    assert!(text.contains("Words."), "{text}");
+    let mut left = vec![folder.path().join("new")];
+    while let Some(path) = left.pop() {
+        if path.is_dir() {
+            left.extend(std::fs::read_dir(&path).expect("listed").flatten().map(|entry| entry.path()));
+        } else {
+            let content = std::fs::read(&path).expect("read");
+            assert!(!String::from_utf8_lossy(&content).contains("SECRET"), "{}", path.display());
+        }
+    }
+}
+
+#[test]
+fn a_figure_from_the_folder_above_comes_with_the_paper() {
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::create_dir_all(folder.path().join("figs")).expect("a folder");
+    std::fs::create_dir_all(folder.path().join("other")).expect("a folder");
+    std::fs::write(folder.path().join("figs/tank.png"), "one").expect("written");
+    std::fs::write(folder.path().join("other/tank.png"), "two").expect("written");
+    let main = "\\begin{document}\\begin{figure}\\includegraphics{../figs/tank}\\caption{A}\\end{figure}\
+                \\begin{figure}\\includegraphics{../other/tank.png}\\caption{B}\\end{figure}\\end{document}";
+    let (result, text) = imported(folder.path(), main);
+    result.expect("imported");
+    assert!(text.contains("](pictures/tank.png)") && text.contains("](pictures/tank-2.png)"), "{text}");
+    let read = |name: &str| std::fs::read_to_string(folder.path().join("new/pictures").join(name)).expect("copied");
+    assert_eq!((read("tank.png").as_str(), read("tank-2.png").as_str()), ("one", "two"));
+}

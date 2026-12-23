@@ -159,8 +159,9 @@ impl Reader {
     }
 
     /// The text of what is inside an element, blocks joined by a space: a table cell.
-    pub(super) fn text_of(node: &NodeRef) -> Text {
+    pub(super) fn text_of(&self, node: &NodeRef) -> Text {
         let mut reader = Reader::default();
+        reader.depth = self.depth;
         reader.children(node, &CharStyle::default());
         reader.flush();
         let mut inlines = Vec::new();

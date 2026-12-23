@@ -5,6 +5,7 @@
 //! empty lines between them, and how a block that continues another is nested.
 
 use decker_text::markdown::{self, Attrs, Names};
+use decker_text::nesting::DEEPEST_TEXT;
 use decker_text::Text;
 
 use crate::block::{Block, BlockAttrs, BlockKind, ListItem, Paragraph};
@@ -19,9 +20,16 @@ pub(super) type Draft = (BlockAttrs, BlockKind);
 pub(super) struct Reader<'a> {
     /// The labels and acronyms of the document.
     pub names: &'a Names,
+    /// How many blocks the lines being read are inside of.
+    pub depth: usize,
 }
 
 impl Reader<'_> {
+    /// The reader for the inside of a block: one level deeper.
+    pub fn inside(&self) -> Reader<'_> {
+        Reader { names: self.names, depth: self.depth + 1 }
+    }
+
     /// Reads inline Markdown as a text.
     pub fn text(&self, source: &str) -> Text {
         markdown::read(source.trim(), self.names)
@@ -139,6 +147,10 @@ fn read_block(
     drafts: &mut Vec<Draft>,
 ) -> usize {
     let line = lines[at];
+    if reader.depth >= DEEPEST_TEXT {
+        // Nested without end: the signs are text (see `decker_text::nesting`).
+        return read_paragraph(reader, lines, at, drafts);
+    }
     // Each kind is known by how its first line starts.
     if text_blocks::starts_heading(line) {
         drafts.push(text_blocks::read_heading(reader, line));

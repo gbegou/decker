@@ -16,6 +16,7 @@
 mod inline;
 pub mod markdown;
 mod marks;
+pub mod nesting;
 mod revise;
 mod style;
 mod text;

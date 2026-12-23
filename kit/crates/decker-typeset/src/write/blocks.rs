@@ -7,10 +7,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{Block, BlockId, BlockKind, Code, Document, Equation, Figure, Heading, Listing, Part, Theorem};
+use decker_text::nesting::brackets;
 
 use super::inline::{with_change, wrap};
 use super::{language_call, math, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
+
+/// How many brackets inside one another raw Typst may have.
+const DEEPEST_RAW: usize = 200;
 
 /// The start of the labels that say which block a box on the page belongs to:
 /// `decker-b-12` is block 12.
@@ -131,6 +135,11 @@ impl Writer<'_> {
                     out.value(Call::new("block").arg(call));
                     out.label(&format!("{BLOCK_LABEL}{}", block.id.0));
                 }
+            }
+            // Nested without end, it would fill the stack of Typst's parser, which ends the
+            // whole program: it is shown as a block that cannot be typeset.
+            BlockKind::Raw(raw) if brackets(&raw.typst) > DEEPEST_RAW => {
+                out.value(Call::new("decker.broken-block").arg("its brackets are nested too deeply"));
             }
             BlockKind::Raw(raw) => out.pieces.push(Piece::Markup(raw.typst.clone())),
         }

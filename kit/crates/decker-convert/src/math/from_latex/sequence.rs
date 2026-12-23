@@ -7,6 +7,7 @@
 //! [`Item`]s, and a script is attached to the last item built.
 
 use decker_tex::{Command, Node, NodeKind, Span};
+use decker_text::nesting::DEEPEST_FORMULA;
 
 use super::items::{argument, is_operand, is_single, join, quoted, Item, Kind};
 use super::symbols::{delimiter_character, delimiter_command, symbol};
@@ -120,6 +121,10 @@ impl Converter {
         for (at, node) in nodes.iter().enumerate().skip(index + 1) {
             if node.is_command("left") {
                 depth += 1;
+                if depth > DEEPEST_FORMULA {
+                    // Nested without end: this one is read as its delimiter alone.
+                    break;
+                }
             } else if node.is_command("right") {
                 if depth == 0 {
                     close = Some(at);

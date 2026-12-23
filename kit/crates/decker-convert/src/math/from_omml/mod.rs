@@ -52,6 +52,10 @@ pub(crate) const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingm
 /// `Node<'a, 'input>` is a node of a tree read by `roxmltree`; its two lifetimes are those
 /// of the tree and of the text it was read from, which the node borrows.
 pub(crate) fn formula(node: Node<'_, '_>) -> String {
+    if is_too_deep(node) {
+        let characters = node.descendants().filter(Node::is_text).filter_map(|text| text.text());
+        return format!("\"{}\"", characters.collect::<String>().replace('\\', "\\\\").replace('"', "\\\""));
+    }
     let mut reader = Reader { aligning: false };
     let written = if is(node, "oMathPara") {
         let lines: Vec<String> = node.children().filter(|child| is(*child, "oMath")).map(|n| reader.row(n)).collect();
@@ -60,6 +64,20 @@ pub(crate) fn formula(node: Node<'_, '_>) -> String {
         reader.row(node)
     };
     text::tidy(&written)
+}
+
+/// Whether a formula has more elements inside one another than are safe to read: its
+/// characters alone are then kept. A fraction or a root takes three elements a level.
+fn is_too_deep(node: Node<'_, '_>) -> bool {
+    // The elements still to look at, with how deep each is.
+    let mut left = vec![(node, 0)];
+    while let Some((node, depth)) = left.pop() {
+        if depth > 3 * decker_text::nesting::DEEPEST_FORMULA {
+            return true;
+        }
+        left.extend(node.children().map(|child| (child, depth + 1)));
+    }
+    false
 }
 
 /// Whether a node is the OMML element of this name.

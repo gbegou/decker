@@ -226,7 +226,7 @@ impl ProjectSession {
     ) -> Result<ProjectSession, FolderError> {
         let project = OpenProject::open(file)?;
         let (requests, received) = channel();
-        let thread = std::thread::spawn(move || work(project, &engine, listener, &received));
+        let thread = crate::room::spawn(move || work(project, &engine, listener, &received));
         Ok(ProjectSession { requests, thread: Some(thread) })
     }
 

@@ -305,3 +305,54 @@ fn a_host_that_only_looks_opens_a_file_that_is_open_for_work() {
     assert!(!folder.exists(), "a private copy leaves nothing");
     close(&host, editing);
 }
+
+#[test]
+fn a_save_that_cannot_be_written_is_not_said_to_be_done_and_the_work_is_kept() {
+    for (name, making, text) in
+        [("notes.dkw", "Create", "document.md"), ("talk.dks", "CreatePresentation", "presentation.toml")]
+    {
+        let place = Place::new();
+        let (host, _received) = place.host();
+        let file = place.path(name);
+        let made = call(&host, json!({"type": making, "value": {"path": file, "title": "T", "theme": ""}}));
+        assert_eq!(made, json!({"type": "Done"}));
+        let opened = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
+        let session = opened["value"]["session"].as_u64().expect("a number");
+        let folder = PathBuf::from(opened["value"]["folder"].as_str().expect("a folder"));
+        // The text is first written beside itself: a folder of that name refuses it, as a full
+        // disk does.
+        let trap = folder.join(format!(".{text}.saving/inside"));
+        std::fs::create_dir_all(&trap).expect("made");
+        let before = source(&host, session);
+        let changed = before.replace("\"T\"", "\"Tides\"");
+        assert_ne!(changed, before, "{name}");
+        let saved = write(&host, session, &changed);
+        assert_eq!(saved["type"], "Failed", "{name}: {saved}");
+        let copy = place.path(&format!("copy {name}"));
+        let copied = call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": copy}}));
+        assert_eq!(copied["type"], "Failed", "{name}: {copied}");
+        assert!(!copy.exists(), "{name}: no copy of the old text passes for the new one");
+        // The cause gone, the same work is saved.
+        std::fs::remove_dir_all(trap.parent().expect("a folder")).expect("removed");
+        assert_eq!(call(&host, json!({"type": "Save", "value": {"session": session}}))["type"], "Done", "{name}");
+        close(&host, session);
+        let again = open(&host, &file);
+        assert_eq!(source(&host, again), changed, "{name}");
+    }
+}
+
+#[test]
+fn a_file_closed_after_a_save_that_failed_is_offered_again() {
+    let place = Place::new();
+    let (host, _received) = place.host();
+    let file = place.path("notes.dkw");
+    create(&host, &file);
+    let opened = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
+    let session = opened["value"]["session"].as_u64().expect("a number");
+    let folder = PathBuf::from(opened["value"]["folder"].as_str().expect("a folder"));
+    std::fs::create_dir_all(folder.join(".document.md.saving/inside")).expect("made");
+    write(&host, session, "Not on the disk.\n");
+    close(&host, session);
+    let opened = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
+    assert_eq!(opened["value"]["recovery"], true, "{opened}");
+}

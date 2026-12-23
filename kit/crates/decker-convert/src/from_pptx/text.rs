@@ -162,8 +162,7 @@ impl Reader<'_> {
     /// read what comes out, its text in quotes, reported.
     pub(super) fn formula_source(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> String {
         let source = crate::math::from_omml::formula(node);
-        let root = typst_syntax::parse_math(&source);
-        let Some(error) = root.errors().first().map(|error| error.message.to_string()) else { return source };
+        let Some(error) = crate::math::mistake(&source) else { return source };
         let short: String = source.chars().take(60).collect();
         let message = format!("A formula could not be read as Typst ({error}); its text is kept: {short}");
         self.warn(&sheet.place, "pptx.formula", &message);

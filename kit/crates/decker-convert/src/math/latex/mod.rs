@@ -164,6 +164,9 @@ type Notations<'a> = &'a dyn Fn(&str) -> Option<Arity>;
 
 /// The conversion behind the three public functions.
 fn run(source: &str, notation: Notations) -> Result<Converted, MathError> {
+    if decker_text::nesting::formula_is_too_deep(source) {
+        return Err(MathError::Formula(super::TOO_DEEP.to_string()));
+    }
     let root = typst_syntax::parse_math(source);
     if let Some(error) = root.errors().first() {
         return Err(MathError::Formula(format!("the formula is not valid Typst: {}", error.message)));

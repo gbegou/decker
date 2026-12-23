@@ -17,6 +17,9 @@ impl Reader<'_> {
     /// `[…](target)`, a span `[…]{attributes}`, or a citation `[@key]` when its inside
     /// cites. Anything else is a bracket, and its inside is read next as ordinary text.
     pub(super) fn bracket(&self, scope: &mut Scope, at: usize, end: usize) -> usize {
+        if scope.is_deepest() {
+            return self.literal(scope, "[", at + 1);
+        }
         let Some(close) = self.matching(at, end, '[', ']') else { return self.literal(scope, "[", at + 1) };
         match self.chars.get(close + 1).filter(|_| close + 1 < end) {
             Some('(') => {
@@ -24,7 +27,7 @@ impl Reader<'_> {
                     let target = self.unescaped(close + 2, paren);
                     scope.flush();
                     let style = CharStyle { link: Some(target), ..scope.style() };
-                    let inside = Scope::new(&style, &scope.revision, &scope.comments);
+                    let inside = Scope::new(&style, &scope.revision, &scope.comments).inside(scope);
                     scope.out.extend(self.parse(at + 1, close, &inside));
                     return paren + 1;
                 }
@@ -63,7 +66,7 @@ impl Reader<'_> {
             comments.sort_unstable();
             comments.dedup();
         }
-        let inside = Scope::new(&styled(scope.style(), attrs), &revision, &comments);
+        let inside = Scope::new(&styled(scope.style(), attrs), &revision, &comments).inside(scope);
         scope.out.extend(self.parse(start, close, &inside));
         if attrs.has("index") {
             // `[]{.index entry="tide!spring"}`; with no entry given, the words of the span

@@ -7,6 +7,7 @@
 
 use crate::inline::{Acronym, AcronymForm};
 use crate::inline::{Citation, CitationForm, CitationItem, Inline, InlineKind, Reference, ReferenceForm, Revision};
+use crate::nesting::DEEPEST_TEXT;
 use crate::style::{CharStyle, Script};
 use crate::text::Text;
 
@@ -27,6 +28,8 @@ pub(super) struct Scope {
     pub revision: Option<Revision>,
     /// The comments everything in the scope is part of the passage of.
     pub comments: Vec<u64>,
+    /// How many brackets the scope is inside of.
+    depth: usize,
     /// Whether `**` is open.
     bold: bool,
     /// Whether `*` is open.
@@ -46,11 +49,24 @@ impl Scope {
             base: base.clone(),
             revision: revision.clone(),
             comments: comments.to_vec(),
+            depth: 0,
             bold: false,
             italic: false,
             strike: false,
             script: None,
         }
+    }
+
+    /// The scope as one inside `outer`: what is in a bracket is one level deeper.
+    #[must_use]
+    pub fn inside(self, outer: &Scope) -> Scope {
+        Scope { depth: outer.depth + 1, ..self }
+    }
+
+    /// Whether brackets are read no more as links, spans and notes, because there are too
+    /// many around already.
+    pub fn is_deepest(&self) -> bool {
+        self.depth >= DEEPEST_TEXT
     }
 
     /// The style of the characters being read now: the base, plus what is open.
@@ -121,6 +137,7 @@ impl Reader<'_> {
     /// not looked at.
     pub fn parse(&self, start: usize, end: usize, around: &Scope) -> Vec<Inline> {
         let mut scope = Scope::new(&around.base, &around.revision, &around.comments);
+        scope.depth = around.depth;
         let mut at = start;
         while at < end {
             at = self.step(&mut scope, at, end);
@@ -301,11 +318,12 @@ impl Reader<'_> {
             return at + 1;
         }
         let next = self.chars.get(at + 1).filter(|_| at + 1 < end);
-        if next == Some(&'[') {
+        if next == Some(&'[') && !scope.is_deepest() {
             if let Some(close) = self.matching(at + 1, end, '[', ']') {
                 // A note starts afresh: it has neither the style nor the tracked change
                 // of the text its mark stands in.
-                let content = self.parse(at + 2, close, &Scope::new(&CharStyle::default(), &None, &[]));
+                let inside = Scope::new(&CharStyle::default(), &None, &[]).inside(scope);
+                let content = self.parse(at + 2, close, &inside);
                 scope.atom(Inline::note(Text::from_inlines(content)).kind);
                 return close + 1;
             }

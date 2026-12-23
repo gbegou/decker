@@ -18,3 +18,15 @@ pub mod from_omml;
 pub mod latex;
 pub mod omml;
 mod symbols;
+
+/// What is said of a formula with more levels than is safe to read.
+const TOO_DEEP: &str = "its parts are nested too deeply";
+
+/// What Typst says is wrong with a formula that an importer made, or `None` when it can be
+/// read as it is.
+pub(crate) fn mistake(source: &str) -> Option<String> {
+    if decker_text::nesting::formula_is_too_deep(source) {
+        return Some(TOO_DEEP.to_string());
+    }
+    typst_syntax::parse_math(source).errors().first().map(|error| error.message.to_string())
+}

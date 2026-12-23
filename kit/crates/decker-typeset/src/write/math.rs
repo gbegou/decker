@@ -1,5 +1,6 @@
 //! Formulas: whether Typst can read one before it is put in the source.
 
+use decker_text::nesting::formula_is_too_deep;
 use typst::syntax::{parse_math, SyntaxKind, SyntaxNode};
 
 /// Whether a formula can be put between dollars as it is.
@@ -7,10 +8,11 @@ use typst::syntax::{parse_math, SyntaxKind, SyntaxNode};
 /// A formula with a mistake in it would stop the whole document from being typeset; one
 /// that is not sound is shown as its source instead. A dollar or a comment in a formula
 /// would end it early in the source, so they make it unsound too.
+/// So does nesting without end, which would fill the stack of whoever reads it.
 ///
 /// *Written for Typst 0.14 (`typst::syntax::parse_math`).*
 pub(crate) fn is_sound(source: &str) -> bool {
-    if source.trim().is_empty() {
+    if source.trim().is_empty() || formula_is_too_deep(source) {
         return false;
     }
     let root = parse_math(source);

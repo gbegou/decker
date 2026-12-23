@@ -233,7 +233,7 @@ impl Session {
         let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now(), settled };
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
-        let thread = std::thread::spawn(move || worker.work(&received));
+        let thread = crate::room::spawn(move || worker.work(&received));
         Ok((Session { requests, thread: Some(thread) }, recovery))
     }
 

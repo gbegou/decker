@@ -133,7 +133,7 @@ pub(super) fn read_quote(reader: &Reader, lines: &[&str], at: usize, drafts: &mu
 /// Reads the inside of a block that holds others: its first paragraph is the block's own
 /// text, the rest continues it.
 fn read_body(reader: &Reader, inside: &[&str]) -> (Text, Vec<Draft>) {
-    let mut inner = read_blocks(reader, inside, true);
+    let mut inner = read_blocks(&reader.inside(), inside, true);
     let plain = BlockAttrs { continues: true, ..BlockAttrs::default() };
     match inner.first() {
         Some((attrs, BlockKind::Paragraph(_))) if *attrs == plain => {
@@ -194,7 +194,7 @@ fn listing_of(attrs: &Attrs, kind_class: Option<&String>) -> Option<Listing> {
 /// Reads a `:::` block that only carries attributes: they go to the first block inside.
 fn read_wrapper(reader: &Reader, inside: &[&str], attrs: &Attrs, numbers: &mut Numbers, drafts: &mut Vec<Draft>) {
     // The numbering of a list goes on through the wrapper of one of its items.
-    let mut inner = read_blocks_numbered(reader, inside, false, numbers);
+    let mut inner = read_blocks_numbered(&reader.inside(), inside, false, numbers);
     if let Some((block, _)) = inner.first_mut() {
         read_common(attrs, block);
     }

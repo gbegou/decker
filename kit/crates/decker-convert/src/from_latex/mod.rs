@@ -51,9 +51,6 @@ use decker_tex::{inline_inputs, Node, NodeKind, Reader, Span};
 
 use crate::ConvertError;
 
-/// The name of the file of the text in a document's folder.
-const DOCUMENT_FILE: &str = "document.md";
-
 /// How deep `\input` files may read other files before reading stops: a file that
 /// reads itself would otherwise never end.
 const INPUT_DEPTH: usize = 20;
@@ -216,9 +213,8 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let folder = from.parent().unwrap_or(Path::new("."));
     // LaTeX adds `.tex` to a name that has no extension.
     let input = |name: &str| {
-        std::fs::read_to_string(folder.join(name))
-            .or_else(|_| std::fs::read_to_string(folder.join(format!("{name}.tex"))))
-            .ok()
+        let file = |name: &str| crate::files::readable(folder, name).and_then(|path| std::fs::read(path).ok());
+        file(name).or_else(|| file(&format!("{name}.tex"))).map(decode)
     };
     let inlined = inline_inputs(&main, &input, INPUT_DEPTH);
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
@@ -229,7 +225,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let bbl = bbl.filter(|_| !has_bib(&inlined.text));
     let beside = Beside {
         picture: &|picture| picture_file(folder, picture),
-        file: &|name| std::fs::read(folder.join(name)).ok().map(decode),
+        file: &|name| crate::files::readable(folder, name).and_then(|path| std::fs::read(path).ok()).map(decode),
         bbl: bbl.as_deref(),
     };
     let mut imported = read_with(&inlined.text, &name, &beside);
@@ -241,21 +237,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
         let place = Place::File { name: name.clone(), line: Some(problem.line(&inlined.text)) };
         imported.diagnostics.push(Diagnostic::warning(problem.kind.code(), place, problem.message.clone()));
     }
-    let text = decker_doc::format::write(&imported.document).map_err(|error| ConvertError::Io {
-        path: DOCUMENT_FILE.to_string(),
-        source: std::io::Error::other(error.to_string()),
-    })?;
-    crate::files::write(to, DOCUMENT_FILE, text.as_bytes())?;
-    for file in &imported.files {
-        match std::fs::read(folder.join(file)) {
-            Ok(content) => crate::files::write(to, file, &content)?,
-            Err(_) => imported.diagnostics.push(Diagnostic::warning(
-                "latex.missing-file",
-                Place::File { name: file.clone(), line: None },
-                format!("The file {file} is not beside the LaTeX source: it was not copied."),
-            )),
-        }
-    }
+    crate::files::bring(folder, to, &mut imported, "latex.missing-file", "LaTeX source")?;
     Ok(imported)
 }
 
@@ -431,7 +413,7 @@ fn bib_files_exist(folder: &Path, source: &str) -> bool {
     let names = after.split('}').next().unwrap_or_default();
     names.split(',').map(str::trim).filter(|name| !name.is_empty()).all(|name| {
         let file = if name.ends_with(".bib") { name.to_string() } else { format!("{name}.bib") };
-        folder.join(file).is_file()
+        crate::files::readable(folder, &file).is_some()
     })
 }
 

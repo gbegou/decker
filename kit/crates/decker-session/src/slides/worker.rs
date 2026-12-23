@@ -107,7 +107,7 @@ impl SlideSession {
         // The first page does not wait for the spell checking.
         open.read_dictionaries_aside();
         let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now(), settled };
-        let thread = std::thread::spawn(move || worker.work(&received));
+        let thread = crate::room::spawn(move || worker.work(&received));
         Ok((SlideSession { requests, thread: Some(thread) }, recovery))
     }
 

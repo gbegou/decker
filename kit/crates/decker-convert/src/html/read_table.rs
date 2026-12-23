@@ -36,7 +36,7 @@ impl Reader {
         let mut caption = Text::new();
         let mut rows: Vec<Vec<Cell>> = Vec::new();
         let mut in_head = 0;
-        gather(node, &mut rows, &mut caption, &mut in_head);
+        gather(self, node, &mut rows, &mut caption, &mut in_head);
         if rows.is_empty() {
             return;
         }
@@ -47,27 +47,27 @@ impl Reader {
 }
 
 /// Goes through the elements of a table in the order of the page, nested tables excluded.
-fn gather(node: &NodeRef, rows: &mut Vec<Vec<Cell>>, caption: &mut Text, in_head: &mut usize) {
+fn gather(reader: &Reader, node: &NodeRef, rows: &mut Vec<Vec<Cell>>, caption: &mut Text, in_head: &mut usize) {
     for child in node.children() {
         let name = child.node_name().map(|name| name.to_lowercase()).unwrap_or_default();
         match name.as_str() {
-            "caption" => *caption = Reader::text_of(&child),
+            "caption" => *caption = reader.text_of(&child),
             "tr" => {
-                let cells: Vec<Cell> = child.children().iter().filter_map(cell_of).collect();
+                let cells: Vec<Cell> = child.children().iter().filter_map(|cell| cell_of(reader, cell)).collect();
                 // A `<thead>` row is a header row, whatever its cells are.
                 if node.node_name().is_some_and(|parent| parent.eq_ignore_ascii_case("thead")) {
                     *in_head += 1;
                 }
                 rows.push(cells);
             }
-            "thead" | "tbody" | "tfoot" => gather(&child, rows, caption, in_head),
+            "thead" | "tbody" | "tfoot" => gather(reader, &child, rows, caption, in_head),
             _ => {}
         }
     }
 }
 
 /// A `<td>` or a `<th>` read; `None` for any other element.
-fn cell_of(node: &NodeRef) -> Option<Cell> {
+fn cell_of(reader: &Reader, node: &NodeRef) -> Option<Cell> {
     let name = node.node_name()?.to_lowercase();
     if name != "td" && name != "th" {
         return None;
@@ -86,7 +86,7 @@ fn cell_of(node: &NodeRef) -> Option<Cell> {
         _ => Align::Left,
     };
     Some(Cell {
-        text: Reader::text_of(node),
+        text: reader.text_of(node),
         columns: span("colspan"),
         rows: span("rowspan"),
         header: name == "th",

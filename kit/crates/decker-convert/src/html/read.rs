@@ -58,7 +58,13 @@ pub(super) struct Reader {
     pub(super) roles: Vec<Role>,
     /// The lists open around the place being read, the innermost last.
     lists: Vec<ListState>,
+    /// How many elements the reading is inside of.
+    pub(super) depth: usize,
 }
+
+/// How many elements inside one another are read. Beyond, only their text is: each level
+/// takes some of the stack, and a full stack ends the program.
+const DEEPEST: usize = 128;
 
 /// Elements whose content is never text of the document.
 const SKIPPED: &[&str] = &[
@@ -127,6 +133,11 @@ pub fn read_blocks(html: &str) -> Vec<BlockKind> {
 impl Reader {
     /// Reads what is inside an element.
     pub(super) fn children(&mut self, node: &NodeRef, style: &CharStyle) {
+        if self.depth > DEEPEST {
+            self.text(&node.text(), style);
+            return;
+        }
+        self.depth += 1;
         for child in node.children() {
             if child.is_text() {
                 self.text(&child.text(), style);
@@ -134,6 +145,7 @@ impl Reader {
                 self.element(&child, style);
             }
         }
+        self.depth -= 1;
     }
 
     /// Reads one element: a block, a list, a table, or a look to put on its text.

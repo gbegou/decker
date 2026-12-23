@@ -17,6 +17,7 @@
 //!   is offered its text.
 
 use std::collections::BTreeSet;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -248,9 +249,7 @@ impl Folder {
     /// [`FolderError::Io`] when the file cannot be written; the file that was there is
     /// then left as it was.
     pub fn save_text(&self, text: &str) -> Result<(), FolderError> {
-        let beside = self.beside("saving");
-        std::fs::write(&beside, text).map_err(|source| self.io(&beside, source))?;
-        std::fs::rename(&beside, &self.file).map_err(|source| self.io(&self.file, source))?;
+        put_whole(&self.file, text.as_bytes(), true).map_err(|source| self.io(&self.file, source))?;
         self.forget_recovery();
         Ok(())
     }
@@ -280,7 +279,8 @@ impl Folder {
     /// [`FolderError::Io`] when it cannot be written.
     pub fn keep_recovery_text(&self, text: &str) -> Result<(), FolderError> {
         let copy = self.beside("recovery");
-        std::fs::write(&copy, text).map_err(|source| self.io(&copy, source))
+        // Written every few seconds: it does not wait for the disk.
+        put_whole(&copy, text.as_bytes(), false).map_err(|source| self.io(&copy, source))
     }
 
     /// When each file a document or a presentation reads was last written, as the
@@ -334,11 +334,7 @@ impl Folder {
                 _ => Ok(()),
             };
         };
-        let mut beside = path.clone().into_os_string();
-        beside.push(".decker-new");
-        let beside = PathBuf::from(beside);
-        std::fs::write(&beside, text).map_err(|source| self.io(&beside, source))?;
-        std::fs::rename(&beside, &path).map_err(|source| self.io(&path, source))
+        put_whole(&path, text.as_bytes(), true).map_err(|source| self.io(&path, source))
     }
 
     /// The path of a file named relative to the folder; an error for a name that is
@@ -423,7 +419,7 @@ impl Folder {
         let pictures = folder.join(PICTURES_FOLDER);
         std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
         let target = pictures.join(format!("{stem}{extension}"));
-        std::fs::write(&target, bytes).map_err(|source| self.io(&target, source))?;
+        put_whole(&target, bytes, true).map_err(|source| self.io(&target, source))?;
         Ok(written(target.strip_prefix(&folder).unwrap_or(&target)))
     }
 
@@ -443,7 +439,7 @@ impl Folder {
                 Err(_) => break target,
             }
         };
-        std::fs::write(&target, bytes).map_err(|source| self.io(&target, source))?;
+        put_whole(&target, bytes, true).map_err(|source| self.io(&target, source))?;
         Ok(written(target.strip_prefix(folder).unwrap_or(&target)))
     }
 
@@ -458,6 +454,28 @@ impl Folder {
     fn io(&self, path: &Path, source: std::io::Error) -> FolderError {
         FolderError::Io { path: path.display().to_string(), source }
     }
+}
+
+/// Writes a whole file in the place of another, or leaves the other as it was: the content goes
+/// to a hidden file beside it, which then takes its place. With `sure`, it waits until the disk
+/// has the content: without that, a power cut just after could leave an empty file under the
+/// name of the document.
+fn put_whole(path: &Path, content: &[u8], sure: bool) -> std::io::Result<()> {
+    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let beside = path.with_file_name(format!(".{}.saving", name.trim_start_matches('.')));
+    let written = std::fs::File::create(&beside).and_then(|mut file| {
+        file.write_all(content)?;
+        if sure {
+            file.sync_all()?;
+        }
+        Ok(())
+    });
+    let done = written.and_then(|()| std::fs::rename(&beside, path));
+    if done.is_err() {
+        // On a full disk, what was written of it takes the room the person needs.
+        let _ = std::fs::remove_file(&beside);
+    }
+    done
 }
 
 /// The stem and the extension (with its dot) a picture sent as bytes is written under: only
@@ -508,6 +526,24 @@ mod tests {
         let made = folder.read(&BTreeSet::new()).expect("read");
         assert_eq!(made.meta.language, "en-US");
         assert_ne!(&made.layout, letter);
+    }
+
+    #[test]
+    fn what_cannot_be_written_leaves_the_file_that_was_there_and_nothing_beside_it() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        // A folder in the place of the file refuses the last step, as a file held open by
+        // another program does on Windows.
+        let path = place.path().join("document.md");
+        std::fs::create_dir_all(path.join("inside")).expect("made");
+        assert!(put_whole(&path, b"new", true).is_err());
+        assert!(path.join("inside").is_dir());
+        assert_eq!(std::fs::read_dir(place.path()).expect("the folder").count(), 1, "nothing is left beside it");
+        // And in the place of the file beside it, the first step.
+        let path = place.path().join("refs.bib");
+        std::fs::write(&path, "old").expect("written");
+        std::fs::create_dir_all(place.path().join(".refs.bib.saving/inside")).expect("made");
+        assert!(put_whole(&path, b"new", true).is_err());
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), "old");
     }
 
     #[test]

@@ -38,6 +38,7 @@ mod notations;
 mod open;
 pub mod pdf_notes;
 mod project;
+mod room;
 mod settings;
 mod slides;
 mod spelling;

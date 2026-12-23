@@ -174,11 +174,11 @@ pub fn read_among(
     // `@name` is a cross-reference when a block has that label, so the labels must be
     // known before any text is read: the blocks are read once to find them, then again.
     let no_names = Names::default();
-    let mut labels = labels_of(&read_blocks(&Reader { names: &no_names }, &lines, false));
+    let mut labels = labels_of(&read_blocks(&Reader { names: &no_names, depth: 0 }, &lines, false));
     labels.extend(labels_among.iter().cloned());
     let names = Names { labels, acronyms: acronyms.clone() };
     let mut document = Document::new();
-    for (attrs, kind) in read_blocks(&Reader { names: &names }, &lines, false) {
+    for (attrs, kind) in read_blocks(&Reader { names: &names, depth: 0 }, &lines, false) {
         document.insert(usize::MAX, attrs, kind);
     }
     let (meta, layout, comments) = header::read(header, &names)?;

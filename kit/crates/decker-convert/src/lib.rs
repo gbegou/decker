@@ -82,6 +82,10 @@ pub enum ConvertError {
     /// A zip archive (a Word file is one) could not be made or read.
     #[error("the archive could not be made or read: {0}")]
     Zip(#[from] zip::result::ZipError),
+    /// The archive would unpack into more than anybody's document: it is damaged, or made to
+    /// fill the memory.
+    #[error("the file unpacks into far too much: it is damaged, or not a real document")]
+    TooLarge,
     /// The file read is not a Word document.
     #[error("the file is not a Word document: {0}")]
     NotWord(String),

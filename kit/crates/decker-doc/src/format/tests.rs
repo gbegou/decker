@@ -465,3 +465,16 @@ As Poincaré wrote, [la vie]{lang=\"fr\"}.\n\n\
     assert_eq!(content(&back), content(&document));
     assert_eq!(back.meta.language, "en-GB");
 }
+
+#[test]
+fn blocks_and_brackets_nested_without_end_are_read_and_keep_their_text() {
+    let deep = 3_000;
+    for (open, close) in [("> ", ""), ("^[", "]"), ("[", "](x)"), ("[", "]{.underline}"), ("::: {.a}\n", "\n:::")] {
+        let source = format!("{}words{}\n", open.repeat(deep), close.repeat(deep));
+        let document = read(&source, &BTreeSet::new()).expect("read");
+        let written = write(&document).expect("written");
+        assert!(written.contains("words"), "{open}");
+        // What was read as characters is written so that it stays characters.
+        assert_eq!(read(&written, &BTreeSet::new()).expect("read again"), document, "{open}");
+    }
+}

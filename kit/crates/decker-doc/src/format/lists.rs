@@ -127,7 +127,7 @@ pub(super) fn read(
     if first < lines.len() && scan::indent_of(lines[first]) >= depth && scan::marker(lines[first]).is_none() {
         let end = scan::indented_end(lines, first, depth);
         let inside: Vec<&str> = lines[first..end].iter().map(|line| scan::strip_indent(line, depth)).collect();
-        drafts.extend(read_blocks(reader, &inside, true));
+        drafts.extend(read_blocks(&reader.inside(), &inside, true));
         next = end;
     }
     next

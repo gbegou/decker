@@ -140,6 +140,9 @@ pub fn to_omml(source: &str, notation: &Lookup) -> Result<String, OmmlError> {
 
 /// The syntax tree of a formula, or the first error of Typst's parser.
 fn parse(source: &str) -> Result<SyntaxNode, String> {
+    if decker_text::nesting::formula_is_too_deep(source) {
+        return Err(super::TOO_DEEP.to_string());
+    }
     let root = typst_syntax::parse_math(source);
     match root.errors().first() {
         Some(error) => Err(error.message.to_string()),

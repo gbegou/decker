@@ -164,9 +164,10 @@ impl Host {
         };
         // A call that changes what the document keeps on the disk also packs the file.
         let saves = repacked_by(&call);
+        let whole = matches!(call, Call::Save { .. });
         let reply = self.dispatch_in_folder(call);
         match saves {
-            Some(session) if !matches!(reply, Reply::Failed(_)) => self.repack(session, reply),
+            Some(session) if !matches!(reply, Reply::Failed(_)) => self.repack(session, reply, whole),
             _ => reply,
         }
     }

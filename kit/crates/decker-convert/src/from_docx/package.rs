@@ -30,6 +30,9 @@ pub(super) const PIC: &str = "http://schemas.openxmlformats.org/drawingml/2006/p
 /// The namespace of the older drawings (VML, `v:`).
 pub(super) const V: &str = "urn:schemas-microsoft-com:vml";
 
+/// How many bytes the parts of a file may unpack into, all together.
+const LARGEST: u64 = 1024 * 1024 * 1024;
+
 /// The parts of a Word file, by their names (`word/document.xml`).
 pub(crate) struct Package {
     /// The content of each part.
@@ -73,14 +76,19 @@ impl Package {
     pub(crate) fn read(bytes: &[u8]) -> Result<Package, ConvertError> {
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
         let mut parts = HashMap::new();
+        let mut room = LARGEST;
         for rank in 0..archive.len() {
             let mut file = archive.by_index(rank)?;
             if file.is_dir() {
                 continue;
             }
             let mut content = Vec::new();
+            // `take` stops the reading after so many bytes: a small archive can unpack into more
+            // than the computer's memory. What the archive says of its sizes is not believed.
             // `read_to_end` comes from the `std::io::Read` trait imported above.
-            file.read_to_end(&mut content).map_err(|error| ConvertError::Zip(zip::result::ZipError::Io(error)))?;
+            let unpacked = (&mut file).take(room + 1).read_to_end(&mut content);
+            unpacked.map_err(|error| ConvertError::Zip(zip::result::ZipError::Io(error)))?;
+            room = room.checked_sub(content.len() as u64).ok_or(ConvertError::TooLarge)?;
             parts.insert(file.name().trim_start_matches('/').to_string(), content);
         }
         Ok(Package { parts })

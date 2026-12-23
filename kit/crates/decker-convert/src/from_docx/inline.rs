@@ -117,8 +117,7 @@ impl Importer<'_> {
 
     /// A formula that Typst reads, or its text in quotes, reported.
     pub(super) fn checked(&mut self, source: String) -> String {
-        let root = typst_syntax::parse_math(&source);
-        let Some(error) = root.errors().first().map(|error| error.message.to_string()) else { return source };
+        let Some(error) = crate::math::mistake(&source) else { return source };
         let short: String = source.chars().take(60).collect();
         self.warn(
             "docx.formula",

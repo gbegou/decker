@@ -49,13 +49,28 @@ pub struct Inlined {
 /// ```
 pub fn inline_inputs(source: &str, read: &dyn Fn(&str) -> Option<String>, max_depth: usize) -> Inlined {
     let mut problems = Vec::new();
-    let text = inline(source, read, max_depth, &mut problems);
+    let mut room = LARGEST;
+    let text = inline(source, read, max_depth, &mut room, &mut problems);
     Inlined { text, problems }
 }
 
-/// Inlines `source`, `depth` levels being still allowed. Problems in files below are
+/// How many bytes the files put in may make, all together: a file that inputs itself twice
+/// doubles at each level, and would fill the memory long before the depth ends it.
+const LARGEST: usize = 32 * 1024 * 1024;
+
+/// What an input takes of that room besides its bytes, so that files with next to nothing in
+/// them come to an end too.
+const EACH: usize = 1024;
+
+/// Inlines `source`, `depth` levels and `room` bytes being still allowed. Problems in files below are
 /// reported at the `\input` of `source` that leads to them.
-fn inline(source: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, problems: &mut Vec<Problem>) -> String {
+fn inline(
+    source: &str,
+    read: &dyn Fn(&str) -> Option<String>,
+    depth: usize,
+    room: &mut usize,
+    problems: &mut Vec<Problem>,
+) -> String {
     let tokens = tokenize(source, &mut Vec::new());
     let mut text = String::new();
     let mut copied = 0;
@@ -71,13 +86,23 @@ fn inline(source: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, pro
             problems.push(Problem::new(ProblemKind::InputDepthLimit, span, message));
             continue;
         }
+        if *room == 0 {
+            // Said once: what is left of a source that grows without end says nothing more.
+            continue;
+        }
         let Some(content) = read_file(&name, read) else {
             let message = format!("The file `{name}` named by `{}` could not be read.", span.slice(source));
             problems.push(Problem::new(ProblemKind::MissingFile, span, message));
             continue;
         };
+        *room = room.saturating_sub(content.len() + EACH);
+        if *room == 0 {
+            let message = format!("The files put in are too large all together: from `{name}` on they are left out.");
+            problems.push(Problem::new(ProblemKind::InputDepthLimit, span, message));
+            continue;
+        }
         let mut inner = Vec::new();
-        let content = inline(&content, read, depth - 1, &mut inner);
+        let content = inline(&content, read, depth - 1, room, &mut inner);
         problems.extend(inner.into_iter().map(|problem| Problem { span, ..problem }));
         text.push_str(&source[copied..span.start]);
         text.push_str(&content);
