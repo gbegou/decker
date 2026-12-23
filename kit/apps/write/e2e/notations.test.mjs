@@ -96,7 +96,7 @@ test("the macros of a LaTeX preamble are reviewed and the chosen ones are added"
   const text = await read(folder, "notations.toml");
   assert.ok(text.startsWith(kept), "what the file held is the same, byte for byte");
   assert.match(text, /arguments = 1/);
-  assert.match(text, /\|\| #1 \|\|/);
+  assert.match(text, /\|\|#1\|\|/);
   await page.close();
 });
 

@@ -5,7 +5,10 @@ name: Installers
 # toolchain on Windows. Artifacts are attached to the run.
 
 on:
+  # The new code has its own workflow (kit.yml): a push that changes nothing else does not
+  # build the old code again. A tag starts this always: GitHub looks at no path for tags.
   push:
+    paths-ignore: ["kit/**", "docs/**", ".github/workflows/kit.yml", ".github/actions/windows-gnu/**"]
   workflow_dispatch:
 
 # A tag `v1.2.3` also publishes a GitHub release with the installers.

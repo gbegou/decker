@@ -55,7 +55,8 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 |---|---|
 | `npm run check` | Checks the types of the front end (TypeScript, Svelte) |
 | `npm test` | Runs its unit tests |
-| `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk |
+| `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
+| `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the three apps, then how much of each source file they ran |
 | `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the three apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
 | `npm run installers` (in `kit/apps/`) | Builds the three Tauri installers of the apps, one each. For trying Tauri's own bundler; not what is shipped |
 
@@ -170,14 +171,15 @@ ticked, it keeps the pictures of the app windows and the logs even when everythi
 
 | Job | Machine | What it does |
 |---|---|---|
-| check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks |
+| check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licences and known faults of the libraries) |
 | check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
 | app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
 | app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the three apps); `npm run e2e` |
+| macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |
+| check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only when the workflow is started by hand |
 
 The Windows jobs take 30 to 60 minutes the first time; Cargo's and npm's caches make the
-next runs faster. macOS is not in CI yet (`kit/installer/installer.yml` is the draft of a
-macOS job).
+next runs faster.
 
 **Getting the Windows installer without building it.** Every run of the Windows app job
 keeps the installer it made: on the run's page (Actions, Kit, the run), under

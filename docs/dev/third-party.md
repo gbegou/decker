@@ -65,6 +65,15 @@ colours of the source editor use them; they were in the bundle before.
 The icons of the apps (`kit/apps/ui/src/icons/`) are drawn in this repository, under its own
 licence: none comes from a set.
 
+## Used by the tests only
+
+Nothing of these is in the programs, so the notices of the installer do not name them.
+
+- `proptest` 1 (MIT OR Apache-2.0): makes up documents, edits and broken files for the
+  tests that say what must hold for all of them.
+- `@vitest/coverage-v8` (MIT) and `@jridgewell/trace-mapping` (MIT): which lines of the front
+  ends the unit tests and the browser tests run ([Building](building.md)).
+
 ## Notices in the installer
 
 `kit/installer/third-party-notices.mjs` (plain Node, run by `build.mjs` after the programs

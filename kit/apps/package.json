@@ -15,6 +15,7 @@
     "installer": "npm run build && node ../installer/build.mjs",
     "installers": "npm run tauri --workspace write -- build && npm run tauri --workspace stage -- build && npm run tauri --workspace talk -- build",
     "e2e": "npm run e2e --workspace write && npm run e2e --workspace stage && npm run e2e --workspace talk",
+    "e2e:coverage": "node ui/e2e/coverage.mjs",
     "manual:pictures": "node manual/shots.mjs",
     "manual:keys": "node manual/keys.mjs",
     "e2e:write": "npm run e2e --workspace write",

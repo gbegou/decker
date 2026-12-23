@@ -1,9 +1,10 @@
 # CI of the Kit (the new codebase under kit/), on Linux and on Windows.
 #
-# What runs, in four jobs that start together:
+# What runs, in jobs that start together:
 #
 #   check (Linux)        node kit/check.mjs: svelte-check, vitest, fmt, clippy, cargo test,
-#                        cargo doc, pytest. The same checks as before a commit.
+#                        cargo doc, pytest. The same checks as before a commit. Then the
+#                        licences and the known flaws of the dependencies (cargo deny).
 #   check (Windows)      the same, built the way the owner builds on Windows: the conda
 #                        environment of conda/environment-windows.yml and Rust's GNU toolchain
 #                        (see .github/actions/windows-gnu). Path bugs show here.
@@ -16,6 +17,10 @@
 #                        `gh run download <run id> -n decker-installer-windows`.
 #   app (Linux)          the .deb installer, installed, its smoke tests (installer/verify-linux.sh)
 #                        and the tests of the three apps in a browser (npm run e2e).
+#   macOS                the same checks, then the disk image of the installer, opened and looked
+#                        at. No smoke test: WebDriver does not drive the web view of macOS.
+#   check (MSVC)         only when started by hand: the same checks with Microsoft's own
+#                        compiler, which people who build on Windows outside conda use.
 #
 # When: on a push to the branch `rebuild` that changes kit/, .cargo/, conda/ or this file;
 # and by hand: Actions tab, "Kit", "Run workflow" (or `gh workflow run kit.yml --ref rebuild`).
@@ -90,6 +95,12 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install pytest matplotlib numpy
       - run: node kit/check.mjs
+      # What kit/deny.toml allows: licences, sources, and no dependency with a known flaw.
+      - name: Licences and known flaws (cargo deny)
+        if: success() || failure()
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: kit/Cargo.toml
 
   check-windows:
     name: check (Windows, conda + Rust GNU)
@@ -348,3 +359,82 @@ jobs:
           name: smoke-linux
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+
+  macos:
+    name: macOS (check, disk image)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kit
+          key: check
+          cache-on-failure: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kit/apps/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest matplotlib numpy
+      - run: node kit/check.mjs
+      # Also when the check failed: whether the image can be made is another question.
+      - name: Build the disk image (npm run installer)
+        if: success() || failure()
+        working-directory: kit/apps
+        run: npm run installer
+      - name: Look at the disk image
+        if: success() || failure()
+        run: |
+          image=$(ls kit/target/installer/decker-*.dmg | head -1)
+          disk="$RUNNER_TEMP/decker-disk"
+          hdiutil attach "$image" -mountpoint "$disk" -nobrowse
+          for app in Write Stage Talk; do codesign --verify --deep --strict "$disk/decker $app.app"; done
+          "$disk/decker Write.app/Contents/MacOS/decker" --version
+          test -f "$disk/decker Stage.app/Contents/Resources/python/decker/__init__.py"
+          # Each app starts and is still there after a few seconds.
+          for app in Write Stage Talk; do
+            name=$(echo "decker-$app" | tr '[:upper:]' '[:lower:]')
+            "$disk/decker $app.app/Contents/MacOS/$name" & started=$!
+            sleep 8
+            kill -0 $started || { echo "decker $app stopped by itself"; exit 1; }
+            kill $started; wait $started || true
+          done
+          hdiutil detach "$disk" -force
+      - name: Keep the disk image
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: decker-installer-macos
+          path: kit/target/installer/*.dmg
+          if-no-files-found: ignore
+
+  check-msvc:
+    name: check (Windows, MSVC)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kit
+          key: check-msvc
+          cache-on-failure: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest matplotlib numpy
+      - run: node kit/check.mjs

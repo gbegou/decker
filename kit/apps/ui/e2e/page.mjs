@@ -1,0 +1,98 @@
+// What the browser tests of the three apps share to show the page: the built page behind an
+// address, and the browser.
+//
+// The page is built once for a whole run (`run.mjs`, which `npm run e2e` starts, gives the
+// folder in DECKER_PAGE). A test file started alone (`node --test e2e/one.test.mjs`) builds
+// its own, in a folder of its own: two files that build at the same time in one folder would
+// each find the other's scripts gone.
+//
+// With DECKER_COVERAGE set to a folder, what each page ran is written there, for
+// `coverage.mjs` (`npm run e2e:coverage` in kit/apps).
+
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { build, preview } from "vite";
+
+/** A port nothing listens on: the system picks one, and it is given back at once. */
+export function freePort() {
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+/** Builds the page of the app in the folder `app` and gives the folder it is built in. */
+export async function buildPage(app) {
+  const outDir = await mkdtemp(join(tmpdir(), "decker-e2e-page-"));
+  // The map from the built scripts to the sources is only needed to count what ran.
+  const sourcemap = process.env.DECKER_COVERAGE ? "inline" : false;
+  await build({ root: app, logLevel: "warn", build: { outDir, emptyOutDir: true, sourcemap } });
+  return outDir;
+}
+
+/** Shows the page of the app in the folder `app`. Gives its `address`, and `stop`. */
+export async function servePage(app) {
+  const outDir = process.env.DECKER_PAGE ?? (await buildPage(app));
+  const site = await preview({ root: app, logLevel: "warn", build: { outDir }, preview: { port: await freePort(), strictPort: true } });
+  return {
+    address: site.resolvedUrls.local[0],
+    async stop() {
+      await new Promise((resolve) => site.httpServer.close(resolve));
+      if (!process.env.DECKER_PAGE) await rm(outDir, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Starts the browser of the tests. Its `close` first writes what the pages ran, if asked to. */
+export async function launch() {
+  const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
+  return process.env.DECKER_COVERAGE ? counted(browser, process.env.DECKER_COVERAGE) : browser;
+}
+
+/** The browser, noting what each page it opens runs in files of the folder `into`. */
+function counted(browser, into) {
+  const pages = new Set();
+  const newContext = browser.newContext.bind(browser);
+  const close = browser.close.bind(browser);
+  const keep = async (page) => {
+    pages.delete(page);
+    // A page that is already closed has nothing left to say.
+    const ran = await page.coverage.stopJSCoverage().catch(() => []);
+    await mkdir(into, { recursive: true });
+    await writeFile(join(into, `${randomUUID()}.json`), JSON.stringify(ran));
+  };
+  // Playwright's own `newPage` goes through `newContext`, and so do the windows a page opens.
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    const newPage = context.newPage.bind(context);
+    // A window the page opens (the audience's of decker Talk) counts from when it is seen: what
+    // it ran before that is missing.
+    context.on("page", (page) => {
+      if (pages.has(page)) return;
+      pages.add(page);
+      void page.coverage.startJSCoverage({ resetOnNavigation: false }).catch(() => pages.delete(page));
+    });
+    context.newPage = async () => {
+      const page = await newPage();
+      const closePage = page.close.bind(page);
+      page.close = async (...given) => {
+        if (pages.has(page)) await keep(page);
+        return closePage(...given);
+      };
+      return page;
+    };
+    return context;
+  };
+  browser.close = async () => {
+    await Promise.all([...pages].map(keep));
+    return close();
+  };
+  return browser;
+}
