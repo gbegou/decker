@@ -87,8 +87,9 @@ looked at, what was found, what was fixed, what was left and why).
 
 ## The switch (stage 9, only on the owner's word)
 
-- Move `kit/` to the root and delete the old code; keep the root
-  `.cargo/config.toml`.
+- The old code and its workflows are deleted from `rebuild` (23 December 2026,
+  on the owner's word); `main` still holds them. Left: move `kit/` to the
+  root (keep the root `.cargo/config.toml`), and bring `rebuild` to `main`.
 - Continuous integration on Windows, macOS and Linux for every push.
 - Notices of bundled material in the installers.
 - Signed installers; release builds in public CI with checksums; the channels

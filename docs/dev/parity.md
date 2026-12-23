@@ -1,5 +1,8 @@
 # Parity of the Kit with the old decker
 
+The old code was removed from the branch `rebuild` on 23 December 2026 (it is on `main`
+and in the history); the paths of old files below are those it had.
+
 What a person or a script can do with the old code (root `crates/`, `apps/`, `python/`,
 `docs/src/`), and whether the Kit (`kit/`) can do it too. Written on 9 December 2026, at
 commit `2871387`, after stages 7 and 8; the rows of gaps 4, 5, 6, 7, 9 and most of 18 and 20 were

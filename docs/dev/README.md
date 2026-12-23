@@ -1,8 +1,9 @@
 # Developer guide
 
 For whoever maintains decker, and written for someone who knows programming but is new to
-Rust. It covers the **Kit**: the rebuilt code under `kit/`. (The old code under `crates/`
-and `apps/` stays as a reference until the switch and is not described here.)
+Rust. It covers the **Kit**: the code under `kit/`. (The first version of decker, once under
+`crates/`, `apps/` and `python/` at the root, was removed from this branch on 23 December
+2026; it is on the branch `main` and in the history.)
 
 ## Start here
 

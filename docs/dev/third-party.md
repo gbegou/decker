@@ -3,7 +3,7 @@
 What the Kit carries that is not its own code is listed here. The installer carries
 `THIRD-PARTY-NOTICES.txt`, the licence texts themselves, written at each build by
 `kit/installer/third-party-notices.mjs` (see "Notices in the installer" below); the root
-`THIRD-PARTY.md` belongs to the old code.
+`THIRD-PARTY.md` of the first version is gone with it.
 
 ## Checking the Rust dependencies
 
