@@ -178,7 +178,7 @@ impl Converter {
             _ => None,
         };
         if found.is_none() {
-            let message = "This is not a delimiter LaTeX can scale: it is left out.";
+            let message = "A delimiter that LaTeX cannot scale was left out.";
             self.problems.push(Problem::new(APPROXIMATED, None, message, span));
         }
         found

@@ -14,7 +14,7 @@ export const talkScenes = {
     await step("start", () => page.getByRole("heading", { name: "decker Talk" }).waitFor());
     await step("failed", async () => {
       answer(page, "/nowhere/at/all.dks");
-      await page.getByRole("button", { name: /^Open a presentation/ }).click();
+      await page.getByRole("button", { name: /^Open…/ }).click();
       await page.getByRole("alert").waitFor();
     });
   },

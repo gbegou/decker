@@ -48,7 +48,7 @@ impl Importer<'_> {
     pub(super) fn comments(&mut self) {
         let Some(text) = self.package.text("word/comments.xml") else { return };
         let Ok(tree) = roxmltree::Document::parse(&text) else {
-            self.warn("docx.comment", String::from("The comments of the file could not be read: they were left out."));
+            self.warn("docx.comment", String::from("Could not read the comments of the file: they were left out."));
             return;
         };
         let said: Vec<Said> = tree.root_element().children().filter(|node| is(*node, "comment")).map(said).collect();

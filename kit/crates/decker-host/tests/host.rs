@@ -96,7 +96,7 @@ fn a_panel_reads_a_block_changes_a_field_and_sends_it_back() {
     let command = json!({"type": "ChangeBlock", "value": {"block": 1, "kind": block["kind"]}});
     let run = json!({"type": "Run", "value": {"session": 1, "command": command, "before": null}});
     assert_eq!(call(&host, run), json!({"type": "Done"}));
-    assert_eq!(next(&received, "Delta")["undo"], "Change the block");
+    assert_eq!(next(&received, "Delta")["undo"], "Change block");
 
     let pdf = place.path().join("out.pdf");
     let export = call(&host, json!({"type": "ExportPdf", "value": {"session": 1, "path": pdf}}));
@@ -110,7 +110,7 @@ fn a_call_that_cannot_be_done_says_why() {
     let missing = call(&host, json!({"type": "Open", "value": {"path": "/nowhere/at/all", "author": ""}}));
     assert_eq!(missing["type"], "Failed");
     let unknown = call(&host, json!({"type": "Save", "value": {"session": 7}}));
-    assert_eq!(unknown, json!({"type": "Failed", "value": "No document is open under the number 7."}));
+    assert_eq!(unknown, json!({"type": "Failed", "value": "Document 7 is no longer open."}));
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn versions_are_saved_compared_with_and_brought_back() {
     let notes: Vec<_> =
         back["value"]["versions"].as_array().expect("a list").iter().map(|v| v["note"].clone()).collect();
     assert_eq!(notes.len(), 4, "{notes:?}");
-    assert!(notes[0].as_str().is_some_and(|note| note.starts_with("Back to the version of")), "{notes:?}");
+    assert!(notes[0].as_str().is_some_and(|note| note.starts_with("Restored the version of")), "{notes:?}");
     assert!(notes[0].as_str().is_some_and(|note| note.ends_with(": First draft")), "{notes:?}");
     assert_eq!(source(&host), "Deep water.\n");
 }

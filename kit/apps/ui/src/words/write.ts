@@ -147,7 +147,7 @@ export const write = {
   "theorem.nameHint": example("Pythagoras"),
   "theorem.labelHint": example("thm:main"),
   "figure.alt": label("Alt text"),
-  "figure.altHint": example("Describe the picture for people who cannot see it."),
+  "figure.altHint": example("Describe the picture"),
   "figure.width": label("Width (% of text)"),
   "figure.widthHint": example("Auto"),
   "figure.labelHint": example("fig:setup"),
@@ -217,7 +217,7 @@ export const write = {
   "recovery.take": command("Recover"),
   "recovery.drop": command("Discard"),
   "outside.reloaded": status("Reloaded: the document changed on disk"),
-  "outside.madeAgain": status("Saved again as {path}: the file was no longer there. If you moved or renamed it, there are now two copies"),
+  "outside.madeAgain": status("Saved again as {path} because the file was gone. If you moved it, you now have two copies."),
   "outside.reload": command("Reload from disk"),
   "page.label": status("Page {label}"),
 } satisfies Table;

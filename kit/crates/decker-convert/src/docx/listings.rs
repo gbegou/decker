@@ -90,7 +90,7 @@ impl Writer<'_> {
     /// (short and long forms), group by group, under its title: a table without borders.
     fn notation_list(&mut self, notations: bool) -> String {
         let Some(set) = self.notations else {
-            self.warn("docx.notations", String::from("The document has no notations: their list was left out."));
+            self.warn("docx.notations", String::from("The document has no notations: the list was left out."));
             return String::new();
         };
         // The lists are in the document's language, whatever the language of their block.

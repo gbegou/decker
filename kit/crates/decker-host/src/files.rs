@@ -102,7 +102,8 @@ impl Host {
         let folder = working.folder().display().to_string();
         let mut reply = match working.kind() {
             Kind::Layouts => Reply::Failed(format!(
-                "{}: this file holds layouts, not slides. Apply it to a presentation, or start a new one from it.",
+                "{} holds layouts, not slides. Apply the layouts to a presentation, or start a new presentation \
+                 from them.",
                 file.display()
             )),
             Kind::Document => self.open_document(&folder, author),
@@ -218,9 +219,9 @@ pub(crate) fn wrong_ending(path: &str, kind: Kind) -> Option<String> {
             let what = match kind {
                 Kind::Document => "A document",
                 Kind::Presentation => "A presentation",
-                Kind::Layouts => "A set of layouts",
+                Kind::Layouts => "A layout file",
             };
-            Some(format!("{path}: {what} is saved as a .{} file.", kind.extension()))
+            Some(format!("Could not save {path}. {what} needs a name that ends in .{}.", kind.extension()))
         }
     }
 }

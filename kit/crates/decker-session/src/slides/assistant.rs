@@ -12,7 +12,7 @@ use super::shown::SlidePage;
 use super::OpenPresentation;
 
 /// What is said of a slide the proposals leave out.
-const NO_PAGE: &str = "The slide is not there once the proposed changes are made.";
+const NO_PAGE: &str = "The proposed changes delete this slide.";
 
 impl OpenPresentation {
     /// Makes the changes of a draft of this presentation, as one step of undo called `name`, or

@@ -205,7 +205,7 @@ impl Pass<'_, '_> {
             return Some(next);
         }
         if is_rule(line) {
-            let message = "A horizontal rule was left out: decker has none.".to_string();
+            let message = "A horizontal rule was left out: decker does not support it.".to_string();
             self.importer.mention("rule", "pandoc.rule", self.number(at), message);
             return Some(at + 1);
         }
@@ -274,7 +274,7 @@ impl Pass<'_, '_> {
                 let format = if format == "tex" { "latex" } else { format };
                 return (format!("{{={format}}}"), None);
             }
-            let message = format!("Raw {format} is kept as code: decker shows it, but cannot use it.");
+            let message = format!("Raw {format} is kept as a block of code.");
             self.importer.remark_once(&format!("raw {format}"), "pandoc.raw", self.number(at), message);
             return (format.to_string(), None);
         }
@@ -357,7 +357,7 @@ impl Pass<'_, '_> {
             next += 1;
         }
         if paragraphs.len() > 1 {
-            let message = format!("The note [^{id}] has several paragraphs: they were joined into one.");
+            let message = format!("The footnote [^{id}] has several paragraphs: they were joined into one.");
             self.importer.remark("pandoc.note-paragraphs", self.number(at), message);
         }
         let text = paragraphs.iter().map(|lines| lines.join(" ")).collect::<Vec<_>>().join(" ");
@@ -435,7 +435,7 @@ impl Pass<'_, '_> {
         };
         let dropped = self.known_classes(&mut attrs);
         if !dropped.is_empty() {
-            let message = format!("The class {} of a div is not known: its content was kept.", dropped.join(", ."));
+            let message = format!("The div class {} is not supported: its content was kept.", dropped.join(", ."));
             self.importer.remark_once(&format!("div {}", dropped.join(" ")), "pandoc.div", self.number(at), message);
         }
         let kept = !attrs.is_empty();

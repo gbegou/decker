@@ -79,7 +79,7 @@ impl Host {
     ) -> Result<T, String> {
         let other = self.other(path)?;
         self.on_presentation(session, move |open| work(open, &other.open))
-            .ok_or_else(|| "The presentation was closed meanwhile.".to_string())
+            .ok_or_else(|| "The presentation was closed.".to_string())
     }
 
     /// Reads another presentation and answers with it, or says why it cannot be read.
@@ -97,7 +97,7 @@ impl Host {
         }
         let copy = match Home::of(path) {
             Home::File { kind: Kind::Document, .. } => {
-                return Err(format!("{}: this is a document, not a presentation.", path.display()));
+                return Err(format!("{} is a document, not a presentation.", path.display()));
             }
             Home::File { path, .. } => Some(Working::view(&self.area, &path).map_err(|error| error.to_string())?),
             Home::Folder(_) => None,

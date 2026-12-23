@@ -121,7 +121,7 @@ impl Importer<'_> {
         let short: String = source.chars().take(60).collect();
         self.warn(
             "docx.formula",
-            format!("A formula of Word could not be read as Typst ({error}); its text is kept: {short}"),
+            format!("Could not convert a Word formula to Typst ({error}). The formula text is kept: {short}"),
         );
         format!("\"{}\"", source.replace('\\', "\\\\").replace('"', "\\\""))
     }
@@ -228,7 +228,7 @@ impl Importer<'_> {
                 let id = attr(node, "id").unwrap_or_default().to_string();
                 match self.notes.get(&(endnote, id)).cloned() {
                     Some(content) => self.emit(line, InlineKind::Note(decker_text::Note { content })),
-                    None => self.once("docx.note", "A note's mark names no note of the file: it was left out."),
+                    None => self.once("docx.note", "A footnote mark without a footnote was left out."),
                 }
             }
             "drawing" => {

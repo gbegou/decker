@@ -18,12 +18,12 @@ use decker_slides::{Presentation, Slide, Visibility};
 
 use crate::place::Named;
 use crate::presentation;
+use crate::report::counted;
 
 /// The arguments of `decker info`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document or presentation: a `.dkw` or `.dks` file, a `document.md` or
-    /// `presentation.toml` file, or the folder that holds one.
+    /// Document or presentation: a `.dkw` or `.dks` file, or a folder
     document: PathBuf,
 }
 
@@ -39,7 +39,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let (open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
     let document = open.document();
     heading(&document.meta);
-    println!("{} words, {} blocks", count(document).words, document.blocks().len());
+    println!("{}, {}", counted(count(document).words, "word"), counted(document.blocks().len(), "block"));
     for block in document.blocks() {
         if let BlockKind::Heading(heading) = &block.kind {
             // Two spaces for each level: the outline.
@@ -62,7 +62,13 @@ fn heading(meta: &Metadata) {
 fn slides(presentation: &Presentation) {
     let size = presentation.settings.size;
     let clicks: u32 = presentation.slides().iter().map(Slide::last_step).sum();
-    println!("{} x {} points, {} slides, {clicks} clicks", size.width, size.height, presentation.slides().len());
+    println!(
+        "{} x {} points, {}, {}",
+        size.width,
+        size.height,
+        counted(presentation.slides().len(), "slide"),
+        counted(clicks as usize, "click")
+    );
     for (index, slide) in presentation.slides().iter().enumerate() {
         // `{:>3}` pads on the left to three characters, `{:<40}` on the right to forty.
         println!("{:>3}  {:<40}  {}", index + 1, slide.title(), details(slide));

@@ -316,7 +316,7 @@ test("what an assistant proposes waits for the person, who takes a part of it", 
   await page.locator(".entries [role=option]").filter({ hasText: "Channels of Made-Up" }).click();
   await button(page, "Review").click().catch((error) => assert.fail(`${said}\n${error}`));
   assert.equal(await read(file), LIBRARY, "nothing is written before");
-  const review = page.getByRole("form", { name: /^poe2002: changes from/ });
+  const review = page.getByRole("form", { name: "Proposed changes to poe2002" });
   await review.getByText("Read from the first page.").waitFor();
   assert.equal(await review.getByLabel("Use Publisher").isChecked(), false);
   await review.getByRole("textbox", { name: "Summary" }).fill("No bore in it.");

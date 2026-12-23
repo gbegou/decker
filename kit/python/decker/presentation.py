@@ -184,7 +184,7 @@ class Presentation:
         ``"theirs"`` brings their layouts and themes. What did not come along is in
         :attr:`not_brought`."""
         if look not in _LOOKS:
-            raise ValueError(f"look is one of {', '.join(_LOOKS)}")
+            raise ValueError(f"look must be one of: {', '.join(_LOOKS)}")
         path = str(Path(source).resolve())
         if slides is None:
             overview = self._host.call({"type": "SlidesOverview", "value": {"path": path}})["value"]
@@ -263,7 +263,7 @@ class Presentation:
         click), ``"everything"`` (drafts too) or ``"notes"`` (each slide with the speaker's
         notes under it)."""
         if of not in _PDFS:
-            raise ValueError(f"of is one of {', '.join(_PDFS)}")
+            raise ValueError(f"of must be one of: {', '.join(_PDFS)}")
         self._flush()
         self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=_PDFS[of])
 
@@ -277,7 +277,7 @@ class Presentation:
         ``"svg"`` (a folder with a picture of each slide of the handout) or ``"typst"`` (a
         folder). Gives what could not be written as it is."""
         if format not in _FORMATS:
-            raise ValueError(f"format is one of {', '.join(sorted(_FORMATS))}")
+            raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._flush()
         reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
         return [Diagnostic.of(one) for one in reply["value"]]
@@ -287,7 +287,7 @@ class Presentation:
         self._flush()
         ids = self.slide_ids
         if not 0 <= slide < len(ids):
-            raise IndexError(f"The presentation has {len(ids)} slides: {slide} is not one of them.")
+            raise IndexError(f"The presentation has {len(ids)} slides: there is no slide {slide}.")
         reply = self._call("SlidesPng", slide=ids[slide], click=click, pixels=dpi / 72.0)
         data = base64.b64decode(reply["value"])
         if path is not None:
@@ -351,14 +351,14 @@ class Presentation:
         for found in self._model()["slides"]:
             if found["id"] == slide:
                 return found  # type: ignore[no-any-return]
-        raise ElementGone(f"The slide #{slide} is not in the presentation any more.")
+        raise ElementGone(f"The slide #{slide} is no longer in the presentation.")
 
     def _new_slide(self, before: list[int]) -> Slide:
         """The slide that was added since the slides were `before`."""
         known = set(before)
         added = [one for one in self._slide_ids() if one not in known]
         if not added:
-            raise Refused("The program did not add the slide.")
+            raise Refused("Could not add the slide.")
         return Slide(self, added[0])
 
     def _take_picture(self, path: Path) -> str:

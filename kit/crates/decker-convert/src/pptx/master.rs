@@ -84,7 +84,11 @@ impl Writer<'_> {
         let mut layouts = Vec::new();
         for layout in presentation.layouts() {
             if layout.style != Style::default() {
-                self.once("pptx.layout-style", "PowerPoint layouts cannot change the fonts and colours of their theme: those of layouts are left out.");
+                self.once(
+                    "pptx.layout-style",
+                    "PowerPoint layouts cannot change theme fonts and colors: the \
+                 layout fonts and colors were left out.",
+                );
             }
             layouts.push(self.as_written(layout, master_name.as_deref()));
         }
@@ -108,7 +112,11 @@ impl Writer<'_> {
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
         match theme {
             Some(theme) if Some(theme.name.as_str()) != master => {
-                self.once("pptx.theme", "A PowerPoint file has one master, made from the first theme: the layouts of the other themes are written with their theme's look.");
+                self.once(
+                    "pptx.theme",
+                    "The PowerPoint file has one slide master, made from the first theme. The \
+                 layouts of other themes keep their formatting.",
+                );
                 let mut resolved = layout.resolved(Some(theme));
                 resolved.theme = master.map(String::from);
                 resolved

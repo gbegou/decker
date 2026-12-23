@@ -34,7 +34,7 @@ impl Editor<'_> {
     /// [`EditError::NoBlock`] when the document has no such block.
     pub fn change_block(&mut self, block: BlockId, kind: BlockKind) -> Result<Change, EditError> {
         self.find(block)?;
-        self.commit("Change the block", vec![Operation::SetKind { block, kind }], None)
+        self.commit("Change block", vec![Operation::SetKind { block, kind }], None)
     }
 
     /// Replaces the attributes of a block: its label, whether it is set across the
@@ -45,7 +45,7 @@ impl Editor<'_> {
     /// [`EditError::NoBlock`] when the document has no such block.
     pub fn change_attrs(&mut self, block: BlockId, attrs: BlockAttrs) -> Result<Change, EditError> {
         self.find(block)?;
-        self.commit("Change the block", vec![Operation::SetAttrs { block, attrs }], None)
+        self.commit("Change block", vec![Operation::SetAttrs { block, attrs }], None)
     }
 
     /// Sets the language of a whole block (a tag such as `fr`, or `zxx` for "do not
@@ -62,6 +62,6 @@ impl Editor<'_> {
     pub fn set_block_language(&mut self, block: BlockId, language: Option<String>) -> Result<Change, EditError> {
         let mut attrs = self.find(block)?.1.attrs.clone();
         attrs.language = language;
-        self.commit("Language of the block", vec![Operation::SetAttrs { block, attrs }], None)
+        self.commit("Change language", vec![Operation::SetAttrs { block, attrs }], None)
     }
 }

@@ -64,7 +64,7 @@
 
 {#if macros.making}
   <div class="veil" role="presentation">
-    <div class="frame" role="dialog" aria-label={say("newMacro")} use:dialog={() => (macros.making = false)}>
+    <div class="frame" role="dialog" aria-label={say("macros.newTitle")} use:dialog={() => (macros.making = false)}>
     <form
       class="dialog box"
       onsubmit={(event) => {
@@ -72,7 +72,7 @@
         make();
       }}
     >
-      <h2>{say("newMacro")}</h2>
+      <h2>{say("macros.newTitle")}</h2>
       <label>{say("macros.newName")} <input bind:value={name} /></label>
       <label>
         {say("macros.newScope")}

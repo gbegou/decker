@@ -49,7 +49,7 @@ impl Importer<'_> {
             figure.pictures.extend(self.drawn(environment));
         }
         if figure.pictures.is_empty() {
-            let message = "A figure holds no picture decker can read: it was left out.";
+            let message = "A figure without a readable picture was left out.";
             let span = environment.body.first().map_or(decker_tex::Span::new(0, 0), |node| node.span);
             return self.remark("latex.figure", span, message.to_string());
         }
@@ -124,8 +124,8 @@ impl Importer<'_> {
         );
         self.drawings.push((format!("drawings/drawing-{rank}.tex"), source));
         let message = format!(
-            "A figure is drawn in LaTeX itself: its source is in drawings/drawing-{rank}.tex. Typeset it with LaTeX \
-             to give the figure its picture, drawings/drawing-{rank}.pdf."
+            "A figure is a LaTeX drawing. To show it, typeset drawings/drawing-{rank}.tex with LaTeX into \
+             drawings/drawing-{rank}.pdf."
         );
         self.remark("latex.drawing", node.span, message);
         Some(Picture { source: format!("drawings/drawing-{rank}.pdf"), ..Picture::default() })
@@ -138,7 +138,7 @@ impl Importer<'_> {
             "#block(width: 100%, inset: 8pt, stroke: 0.5pt + gray)[A drawing in LaTeX, kept for the LaTeX export.]";
         let raw = Raw { typst: typst.to_string(), latex: node.span.slice(self.source).to_string() };
         self.add(BlockKind::Raw(raw), inside);
-        let message = "A drawing in LaTeX itself is kept for the LaTeX export: the page shows a note in its place.";
+        let message = "A LaTeX drawing is kept for the LaTeX export: the page shows a note in its place.";
         self.remark("latex.drawing", node.span, message.to_string());
     }
 
@@ -195,7 +195,7 @@ impl Importer<'_> {
         }
         self.pictures.push(source.clone());
         let pdf = format!("{stem}.pdf");
-        let message = format!("The picture {source} is in PostScript, which Typst cannot show: convert it to {pdf}.");
+        let message = format!("The picture {source} is in PostScript, which Typst cannot show. Convert it to {pdf}.");
         // The name of the file is the last argument; the optional ones may be left out.
         let span = command.arguments.last().map_or(decker_tex::Span::new(0, 0), |argument| argument.span);
         self.remark("latex.postscript-picture", span, message);
@@ -213,7 +213,7 @@ impl Importer<'_> {
                 .is_some_and(|inner| matches!(inner.name.as_str(), "tabular" | "tabular*" | "tabularx" | "longtable"))
         });
         let Some(tabular) = tabulars.first().and_then(|found| found.as_environment()) else {
-            let message = "A table holds no tabular: it was left out.";
+            let message = "A table without a tabular was left out.";
             return self.remark("latex.table", node.span, message.to_string());
         };
         self.tabular(tabular, Some(caption), inside);

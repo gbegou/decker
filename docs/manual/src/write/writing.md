@@ -27,21 +27,21 @@ to things [by their label](references.md), and the numbers stay right.
 
 **Insert, Appendix** adds the title of an appendix: that section and those after it are lettered A, B…
 
-For a heading without a number, put the caret in it and look at the panel: **Numbered**.
+For a heading without a number, put the cursor in it and look at the panel: **Numbered**.
 
 ## Styles
 
 **Ctrl+B** bold, **Ctrl+I** italic, **Ctrl+U** underlined; the Format menu has the others:
-superscript, small capitals, highlight, colour. **Ctrl+\\** clears them.
+superscript, small caps, highlight, color. **Ctrl+\\** clears them.
 
 **Ctrl+K** makes a link of the selected words. **Format, Open link** follows it.
 
 Text typed with Markdown signs stays as typed: `**bold**` is not made bold. To bring in text written
 in Markdown, copy it and choose **Edit, Paste as Markdown**.
 
-## Notes, contents, index
+## Footnotes, contents, index
 
-- **Insert, Footnote** (Ctrl+Alt+F) puts a footnote at the caret; you then type in the note. **Enter** or
+- **Insert, Footnote** (Ctrl+Alt+F) puts a footnote at the cursor; you then type in the footnote. **Enter** or
   **Escape** takes you back to the sentence.
 - **Insert, Table of contents**, **List of figures**, **List of tables** follow the document as it
   changes.
@@ -72,6 +72,6 @@ them, where **Enter** replaces one and shows the next. **Escape** closes the bar
 - **F6** goes to the next panel, **Shift+F6** to the one before. A panel you open with a command has the
   keyboard at once.
 - **Escape** in a panel takes you back to the text, where you were.
-- **Shift+F10** or the menu key opens the menu of the word at the caret.
+- **Shift+F10** or the menu key opens the menu of the word at the cursor.
 
 The same keys work in [decker Stage](../stage/slides.md).

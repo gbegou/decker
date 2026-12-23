@@ -34,7 +34,7 @@ pub struct Length(pub f64);
 
 /// A text that is not a length.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("`{0}` is not a length: write a number and a unit, such as 25mm, 11pt, 2.5cm or 1in")]
+#[error("`{0}` is not a length. Enter a number and a unit, such as 25mm, 11pt, 2.5cm or 1in.")]
 pub struct LengthError(pub String);
 
 impl Length {

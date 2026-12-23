@@ -82,10 +82,10 @@ fn in_fractions(nodes: &[PathNode], rect: Rect) -> Vec<PathNode> {
 fn fitted(nodes: &[PathNode], closed: bool) -> Result<(Rect, Vec<PathNode>), EditError> {
     let numbers = nodes.iter().flat_map(|node| [Some(node.point), node.before, node.after]).flatten();
     if !numbers.into_iter().all(|point| point.x.is_finite() && point.y.is_finite()) {
-        return Err(EditError::Unfit("points that are numbers"));
+        return Err(EditError::Unfit("The points of a path must be numbers."));
     }
     let rect = bounds(nodes, closed).filter(|rect| rect.width + rect.height > 0.0);
-    let rect = rect.ok_or(EditError::Unfit("a path of two points or more"))?;
+    let rect = rect.ok_or(EditError::Unfit("A path needs at least two points."))?;
     Ok((rect, in_fractions(nodes, rect)))
 }
 
@@ -98,7 +98,7 @@ impl Editor<'_> {
     ///
     /// [`EditError::Unfit`] when no slide is shown or the path has fewer than two points.
     pub fn draw_path(&mut self, selection: &Selection, nodes: &[PathNode], closed: bool) -> Result<Change, EditError> {
-        let container = selection.container(self.presentation).ok_or(EditError::Unfit("a slide to be shown"))?;
+        let container = selection.container(self.presentation).ok_or(EditError::Unfit("Open a slide first."))?;
         let (rect, path) = fitted(nodes, closed)?;
         let color = accent(self.presentation, &container);
         let (fill, stroke) = if closed { (Some(color), None) } else { (None, Some(Stroke { color, width: LINE })) };
@@ -118,12 +118,12 @@ impl Editor<'_> {
     /// [`EditError::Unfit`] when the selection is not one path, when it is in a group (whose
     /// elements have no points of their own), or when fewer than two points are left.
     pub fn set_path(&mut self, selection: &Selection, nodes: &[PathNode], closed: bool) -> Result<Change, EditError> {
-        let [id] = selection.element_ids()[..] else { return Err(EditError::Unfit("a path to be selected")) };
+        let [id] = selection.element_ids()[..] else { return Err(EditError::Unfit("Select a path first.")) };
         let element = self.element(id)?;
-        let ElementKind::Shape(shape) = &element.kind else { return Err(EditError::Unfit("a path to be selected")) };
+        let ElementKind::Shape(shape) = &element.kind else { return Err(EditError::Unfit("Select a path first.")) };
         let in_group = matches!(self.presentation.locate(id), Some((Container::Group(_), _)));
         if shape.kind != ShapeKind::Path || in_group {
-            return Err(EditError::Unfit("a path outside a group to be selected"));
+            return Err(EditError::Unfit("Could not edit points inside a group. Ungroup it first."));
         }
         let (rect, path) = fitted(nodes, closed)?;
         let mut attrs = element.attrs.clone();

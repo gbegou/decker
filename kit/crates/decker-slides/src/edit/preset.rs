@@ -116,9 +116,9 @@ pub fn add_preset_slide(
         }
     }
     adding.name = match what {
-        NewSlide::Plan => "New plan slide",
+        NewSlide::Plan => "New outline slide",
         NewSlide::Section(_) => "New section",
-        NewSlide::References => "New references slide",
+        NewSlide::References => "New bibliography slide",
     }
     .to_string();
     Ok((adding, id))

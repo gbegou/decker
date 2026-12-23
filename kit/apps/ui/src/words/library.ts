@@ -113,8 +113,9 @@ export const library = {
   // Comparing fields.
   "manager.compare.lookUp": heading("Record found"),
   "manager.compare.merge": heading("Merge into {key}"),
-  "manager.compare.new": heading("Entry from {by}"),
-  "manager.compare.change": heading("{key}: changes from {by}"),
+  "manager.compare.new": heading("Proposed entry"),
+  "manager.compare.change": heading("Proposed changes to {key}"),
+  "manager.compare.by": status("By {by}"),
   "manager.compare.hint": hint("Select the values to use. You can edit them first."),
   "manager.compare.same": status("No differences"),
   "manager.compare.now": heading("Current"),

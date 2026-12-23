@@ -36,7 +36,7 @@ struct Editing {
     label: String,
     /// The edits, made in this order. All are made, or none.
     edits: Vec<Edit>,
-    /// Whether to show the edits as changes the person accepts or refuses, instead of making
+    /// Whether to show the edits as changes the person accepts or rejects, instead of making
     /// them.
     #[serde(default)]
     propose: bool,
@@ -97,7 +97,7 @@ enum Edit {
     SetHead(Box<Head>),
     /// Changes the layout of the whole document.
     SetLayout {
-        /// The name of the layout to start from; `list_references` with `layouts` lists them.
+        /// The name of the template; `list_references` with `layouts` lists them.
         #[serde(default)]
         base: Option<String>,
         /// The options to change, as nested fields, as `list_references` with `layout` shows
@@ -161,7 +161,7 @@ struct Writer {
 pub(super) fn tool() -> Tool {
     Tool::new(
         "edit_document",
-        "Edit a document",
+        "Edit document",
         Effect::Changes,
         "Changes a document: adds, replaces, moves and removes blocks (text, figures, tables, formulas), changes words, \
          the title block, the layout. One call is one step the person can undo. Answers with the ids of what changed.",

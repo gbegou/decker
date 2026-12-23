@@ -88,7 +88,7 @@ impl Editor<'_> {
         let id = CommentId(self.presentation.review.next_id());
         let comment = Comment { id, note: self.signed(words), replies: Vec::new(), resolved: false };
         let change =
-            self.reviewed("Comment", selection, |review| review.comments.push(SlideComment { on, comment }))?;
+            self.reviewed("Add comment", selection, |review| review.comments.push(SlideComment { on, comment }))?;
         Ok((id, change))
     }
 
@@ -170,7 +170,10 @@ impl Editor<'_> {
             || own.meta != wanted.meta
             || own.settings != wanted.settings
         {
-            return Err(EditError::Unfit("changes of slides only: the design and the title block cannot be proposed"));
+            return Err(EditError::Unfit(
+                "Only changes to slides can be proposed, not changes to the design or the \
+             title block.",
+            ));
         }
         let mut review = own.review.clone();
         let (_, stale) = own.as_proposed();

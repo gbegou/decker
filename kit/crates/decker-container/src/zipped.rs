@@ -550,7 +550,7 @@ mod tests {
         zip.write_all(b"decker-file 9 document\n").expect("write");
         zip.finish().expect("finish");
         let error = peek(&newer).expect_err("too new").to_string();
-        assert!(error.contains("newer decker"), "{error}");
+        assert!(error.contains("newer version of decker"), "{error}");
         assert!(matches!(peek(&place.path().join("missing.dkw")), Err(ContainerError::Io { .. })));
     }
 

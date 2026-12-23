@@ -133,7 +133,7 @@ impl Importer<'_> {
         let parsed = match YamlLoader::load_from_str(&header.text) {
             Ok(parsed) => parsed,
             Err(error) => {
-                let message = format!("The YAML header cannot be read ({error}): it was left out.");
+                let message = format!("Could not read the YAML header ({error}): it was left out.");
                 self.remark("pandoc.header", header.number, message);
                 return;
             }
@@ -183,7 +183,7 @@ impl Importer<'_> {
             other => scalar(other),
         };
         if source.trim().contains("\n\n") {
-            let message = "A text of the header has several paragraphs: they were joined into one.".to_string();
+            let message = "A header text with several paragraphs was joined into one.".to_string();
             self.mention("paragraphs", "pandoc.paragraphs", number, message);
         }
         let rewritten = self.inline(source.trim(), number);

@@ -99,7 +99,7 @@ impl Reader<'_> {
             look.take(end.and_then(|end| number(end, "sz")).map(|size| size / 100.0), None);
         }
         if look.mixed {
-            let message = "A paragraph has characters of several sizes or fonts: it takes those of its first.";
+            let message = "A paragraph with several fonts or text sizes takes those of its first characters.";
             self.once(&sheet.place, "pptx.sizes", message);
         }
         Paragraph {
@@ -164,7 +164,7 @@ impl Reader<'_> {
         let source = crate::math::from_omml::formula(node);
         let Some(error) = crate::math::mistake(&source) else { return source };
         let short: String = source.chars().take(60).collect();
-        let message = format!("A formula could not be read as Typst ({error}); its text is kept: {short}");
+        let message = format!("Could not convert a formula to Typst ({error}). The formula text is kept: {short}");
         self.warn(&sheet.place, "pptx.formula", &message);
         format!("\"{}\"", source.replace('\\', "\\\\").replace('"', "\\\""))
     }

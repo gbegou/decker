@@ -90,7 +90,7 @@ def open(path: str | os.PathLike[str], author: str | None = None, recover: bool 
         if value["kind"] == "Presentation":
             return Presentation(host, session, named, folder=inside)
         host.call({"type": "Close", "value": {"session": session}})
-        raise Refused("A Typst project is not a decker document: it cannot be scripted.")
+        raise Refused("Could not open the Typst project: scripts work only on decker documents and presentations.")
     except BaseException:
         shared.release()
         raise

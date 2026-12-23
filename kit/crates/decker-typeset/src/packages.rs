@@ -44,7 +44,7 @@ pub(crate) fn read(spec: &PackageSpec, path: &str) -> Result<&'static [u8], File
 /// The refusal for a package that is not bundled.
 fn not_bundled(spec: &PackageSpec) -> FileError {
     let message = format!(
-        "the package {spec} is not bundled with decker, and decker never downloads packages; bundled: {}",
+        "the package {spec} is not included in decker, and decker never downloads packages; included: {}",
         bundled().join(", ")
     );
     FileError::Package(PackageError::Other(Some(message.into())))

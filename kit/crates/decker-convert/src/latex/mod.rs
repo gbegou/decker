@@ -168,7 +168,7 @@ pub fn export(
             Err(error) => written.diagnostics.push(Diagnostic::error(
                 "latex.notations",
                 decker_doc::Place::Document,
-                format!("The notations could not be written as LaTeX: {error}."),
+                format!("Could not convert the notations to LaTeX: {error}."),
             )),
         }
     }
@@ -185,7 +185,7 @@ pub fn export(
             Err(_) => written.diagnostics.push(Diagnostic::warning(
                 "latex.missing-file",
                 decker_doc::Place::File { name: name.clone(), line: None },
-                format!("The file {name} is not in the document's folder: it was not copied."),
+                format!("The file {name} is not in the document folder: it was not copied."),
             )),
         }
     }

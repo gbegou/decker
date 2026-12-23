@@ -58,10 +58,10 @@ pub(super) fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "read_review",
-            "Read the comments",
+            "Read comments",
             Effect::Reads,
-            "Lists the comments with their numbers, what each is about and its answers, and the changes that wait for \
-             the person to accept or refuse them.",
+            "Lists the comments with their numbers, what each is about and its answers, and the changes that wait \
+             for the person to accept or reject them.",
             |desk, caller, asked: Reviewing| {
                 let opened = desk.find(caller, &asked.document)?;
                 let all = asked.resolved;
@@ -80,7 +80,7 @@ pub(super) fn tools() -> Vec<Tool> {
             "comment",
             "Comment",
             Effect::Changes,
-            "Adds a comment on a block, a slide or an element, or answers one (`reply_to`) and marks it as dealt with. \
+            "Adds a comment on a block, a slide or an element, or answers one (`reply_to`) and marks it as resolved. \
              Comments are for the person: they are never printed.",
             comment,
         ),
@@ -90,7 +90,7 @@ pub(super) fn tools() -> Vec<Tool> {
 /// A comment in a few lines, after what it is about.
 fn told(comment: &Comment, about: &str) -> String {
     let said = |message: &Message| format!("{}: {}", signed(&message.author), message.text);
-    let done = if comment.resolved { ", dealt with" } else { "" };
+    let done = if comment.resolved { ", resolved" } else { "" };
     let mut lines = vec![format!("Comment {} on {about}{done} — {}", comment.id.0, said(&comment.note))];
     lines.extend(comment.replies.iter().map(|reply| format!("  answered by {}", said(reply))));
     lines.join("\n")

@@ -140,8 +140,8 @@ pub(crate) fn find(settings: &Settings, document: &Path, package: Option<&Path>,
 }
 
 /// The sentence for a computer with no Python at all.
-const NOT_FOUND: &str = "No Python was found. Macros need Python 3.10 or newer: install it from python.org (or \
-    with your system's package manager), then choose it in Macros, Python interpreter.";
+const NOT_FOUND: &str = "Python was not found. Macros need Python 3.10 or newer. Install it from python.org (or \
+ with the package manager of your system), then choose Macros ▸ Python interpreter.";
 
 /// A report of a Python that cannot run macros.
 fn unfit(problem: String, chosen: bool) -> Found {
@@ -205,18 +205,16 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
         .command(package)
         .args(["-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"])
         .output()
-        .map_err(|error| {
-            format!("{name} cannot be started ({error}). Choose another in Macros, Python interpreter.")
-        })?;
+        .map_err(|error| format!("Could not start {name} ({error}). Choose another in Macros ▸ Python interpreter."))?;
     if !output.status.success() {
-        return Err(format!("{name} does not run as Python should. Choose another in Macros, Python interpreter."));
+        return Err(format!("{name} is not a working Python. Choose another in Macros ▸ Python interpreter."));
     }
     let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let numbers: Vec<u32> = version.split('.').filter_map(|part| part.parse().ok()).collect();
     if numbers.len() < 2 || (numbers[0], numbers[1]) < OLDEST {
         return Err(format!(
-            "{name} is Python {version}; macros need Python {}.{} or newer. Install a newer one and choose it in \
-             Macros, Python interpreter.",
+            "{name} is Python {version}; macros need Python {}.{} or newer. Install a newer version, then choose \
+             Macros ▸ Python interpreter.",
             OLDEST.0, OLDEST.1
         ));
     }
@@ -227,7 +225,8 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
             let said = String::from_utf8_lossy(&done.stderr);
             let last = said.lines().last().unwrap_or("").trim();
             Err(format!(
-                "{name} (Python {version}) cannot import the decker package ({last}). decker's own copy was {}.",
+                "{name} (Python {version}) could not import the decker package ({last}). The copy included in \
+                 decker was {}.",
                 if package.is_some() {
                     "found but did not load"
                 } else {
@@ -235,7 +234,7 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
                 }
             ))
         }
-        Err(error) => Err(format!("{name} cannot be started ({error}).")),
+        Err(error) => Err(format!("Could not start {name} ({error}).")),
     }
 }
 

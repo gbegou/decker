@@ -59,9 +59,10 @@ impl Importer<'_> {
         let id = blip.and_then(|blip| blip.attribute((R, "embed")).or_else(|| blip.attribute((R, "link"))));
         let Some(part) = id.and_then(|id| self.relationships.get(id)).filter(|link| !link.external) else {
             let what = if node.descendants().any(|inner| inner.tag_name().name() == "chart") {
-                "Some charts were left out: their data is not a picture (paste them as pictures)."
+                "Some charts were left out. In Word, paste them as pictures, then import again."
             } else {
-                "Some drawings were left out: they are shapes or SmartArt, not pictures."
+                "Some drawings (shapes or SmartArt) were left out. In Word, paste them as pictures, then import \
+                 again."
             };
             self.once("docx.drawing", what);
             return None;
@@ -103,7 +104,7 @@ impl Importer<'_> {
     /// width in points; `None` when its file is not in the package.
     pub(super) fn picture(&mut self, drawing: &Drawing) -> Option<(Picture, f64)> {
         let Some(bytes) = self.package.bytes(&drawing.part).map(<[u8]>::to_vec) else {
-            self.once("docx.picture", "Some pictures are not in the file (they are linked to files elsewhere).");
+            self.once("docx.picture", "Some pictures are missing: the file only links to them.");
             return None;
         };
         let source = match self.written.get(&drawing.part) {
@@ -172,7 +173,7 @@ impl Importer<'_> {
         let before = text::trimmed(before);
         if !text::is_blank(&before) {
             self.push(BlockAttrs::default(), BlockKind::Paragraph(Paragraph { text: before }), Vec::new());
-            self.once("docx.picture-in-text", "Some pictures stood in the text of a paragraph: each is a figure now.");
+            self.once("docx.picture-in-text", "Some pictures inside paragraphs were converted to figures.");
         }
         let mut bookmarks = Some(bookmarks);
         for drawing in &line.drawings {
@@ -255,7 +256,7 @@ impl Importer<'_> {
 
     /// A caption that found nothing to go with: a paragraph, as it was.
     pub(super) fn lost_caption(&mut self, caption: Caption) {
-        self.once("docx.caption", "Some captions are not next to a figure or table: they are paragraphs.");
+        self.once("docx.caption", "Some captions without a figure or table were converted to paragraphs.");
         self.push(BlockAttrs::default(), BlockKind::Paragraph(Paragraph { text: caption.whole }), caption.bookmarks);
     }
 

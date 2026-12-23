@@ -32,12 +32,12 @@ pub fn address_to_open(address: &str) -> Result<String, String> {
     } else if !address.contains(':') && address.contains('.') {
         format!("https://{address}")
     } else {
-        return Err(format!("{address}: only web and mail addresses are opened."));
+        return Err(format!("Could not open {address}: decker opens only web and email addresses."));
     };
     // A space, a quote or a control character has no place in an address: it could be
     // read as a second argument by some openers.
     if target.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"') {
-        return Err(format!("{address}: this is not an address that can be opened."));
+        return Err(format!("Could not open {address}: the address is not valid."));
     }
     Ok(target)
 }

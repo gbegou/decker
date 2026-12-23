@@ -69,7 +69,7 @@ impl Host {
             }
             Call::DictionaryFolder { .. } => self.change_slides(session, |open| {
                 let reply = open.dictionary_folder().map_or_else(
-                    || Reply::Failed("the settings folder is not known".to_string()),
+                    || Reply::Failed("decker has no settings folder on this computer".to_string()),
                     |folder| Reply::Path(folder.display().to_string()),
                 );
                 (reply, false)

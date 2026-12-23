@@ -34,7 +34,7 @@ impl Reader<'_> {
         let blip = fill.and_then(|fill| child(fill, A, "blip"));
         let part = blip.and_then(|blip| relation(blip, "embed")).and_then(|id| self.part_of(sheet, id));
         let Some(part) = part else {
-            let message = "A picture whose file is not in the PowerPoint file (a link) is left out.";
+            let message = "A linked picture was left out: its file is not in the PowerPoint file.";
             self.warn(&sheet.place, "pptx.picture", message);
             return None;
         };
@@ -76,7 +76,7 @@ impl Reader<'_> {
                 self.warn(
                     &sheet.place,
                     "pptx.video",
-                    "A video outside the PowerPoint file is shown as its still picture.",
+                    "A linked video was replaced by its poster frame: its file is not in the PowerPoint file.",
                 );
                 None
             }

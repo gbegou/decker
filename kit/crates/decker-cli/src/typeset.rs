@@ -6,28 +6,26 @@ use decker_session::{is_presentation, pdf_notes, OpenDocument, SlidesPdf};
 use decker_typeset::{write, Engine};
 
 use crate::place::Named;
+use crate::report::counted;
 use crate::{presentation, report};
 
 /// The arguments of `decker typeset`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document or presentation: a `.dkw` or `.dks` file, a `document.md` or
-    /// `presentation.toml` file, or the folder that holds one.
+    /// Document or presentation: a `.dkw` or `.dks` file, or a folder
     document: PathBuf,
-    /// Where to write the PDF. Without it, next to the document, with `.pdf`.
+    /// Output file [default: beside the document, with `.pdf`]
     #[arg(short, long)]
     output: Option<PathBuf>,
-    /// Prints the Typst source instead of writing a PDF.
+    /// Print the Typst source instead of writing a PDF
     #[arg(long)]
     typst: bool,
-    /// For a presentation, which PDF: `handout` (one page a slide, the slides of the
-    /// handout), `talk` (one page a click, the slides of the talk), `everything` (one page
-    /// a slide, drafts too, to proofread), or `notes` (each slide of the talk with the
-    /// speaker's notes under it, to print).
+    /// Pages of a presentation: `handout` (one per slide), `talk` (one per click), `everything`
+    /// (one per slide, drafts included) or `notes` (slides with speaker notes)
     #[arg(long, value_enum, default_value = "handout")]
     of: Of,
-    /// For a presentation, also writes the speaker's notes beside the PDF, page by page
-    /// (`talk.notes.md` for `talk.pdf`): decker Talk shows them when it presents that PDF.
+    /// Also write the speaker notes of a presentation beside the PDF (`talk.notes.md` for
+    /// `talk.pdf`), for decker Talk
     #[arg(long)]
     notes: bool,
 }
@@ -80,7 +78,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     report::print(open.document(), &delta.diagnostics);
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
-    let pdf = open.pdf().ok_or("the document cannot be typeset")?.map_err(|error| error.to_string())?;
+    let pdf = open.pdf().ok_or("Could not typeset the document.")?.map_err(|error| error.to_string())?;
     let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().file().with_extension("pdf")));
     save(&output, &pdf, delta.page_count)
 }
@@ -110,6 +108,6 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
 /// Writes a PDF and says where, with its number of pages.
 fn save(output: &Path, pdf: &[u8], pages: usize) -> Result<(), String> {
     std::fs::write(output, pdf).map_err(|error| format!("{}: {error}", output.display()))?;
-    println!("{} ({pages} page{})", output.display(), if pages == 1 { "" } else { "s" });
+    println!("{} ({})", output.display(), counted(pages, "page"));
     Ok(())
 }

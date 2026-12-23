@@ -111,7 +111,7 @@ pub(super) fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "create_document",
-            "Create a document",
+            "Create document",
             Effect::Changes,
             "Makes a new document (.dkw) or presentation (.dks) and opens it. It never replaces a file.",
             create,
@@ -144,7 +144,7 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "save_version",
-            "Save a version",
+            "Save version",
             Effect::Changes,
             "Saves the document and keeps this state as a version to compare with and to come back to. Do it before \
              large changes.",
@@ -152,7 +152,7 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "restore_version",
-            "Go back to a version",
+            "Restore version",
             Effect::Overwrites,
             "Puts the whole document back as it was in a version. The state before is kept as a version too, so this \
              can be taken back the same way. Only when the person asks for it.",
@@ -160,7 +160,7 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "close_document",
-            "Close a document",
+            "Close document",
             Effect::Changes,
             "Closes a document this server opened. With edits that are not saved, say what to do with them.",
             close,

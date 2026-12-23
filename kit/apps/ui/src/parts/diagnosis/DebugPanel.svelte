@@ -51,10 +51,10 @@
 
 <div class="panel" data-debug-panel aria-hidden="true">
   <strong>{say("diagnosis.panel")}</strong>
-  <p>keyboard: {shown.keyboard}</p>
+  <p>{say("diagnosis.keyboard", { on: shown.keyboard })}</p>
   {#each shown.open as line}<p>{line}</p>{/each}
   <p>{frames}</p>
-  <p>edit to page: {shown.edits}</p>
+  <p>{say("diagnosis.edits", { time: shown.edits })}</p>
   <h4>{say("diagnosis.lastKeys")} ({shown.counts})</h4>
   {#each shown.keys as key}<p>{key}</p>{/each}
   <h4>{say("diagnosis.lastCalls")}</h4>

@@ -79,7 +79,7 @@ impl Writer<'_> {
             BlockKind::Listing(listing) => self.listing(*listing),
             BlockKind::Raw(raw) => {
                 if raw.latex.is_empty() && !raw.typst.is_empty() {
-                    let message = "A block written in Typst has no LaTeX beside it: it was left out.";
+                    let message = "A block of raw Typst has no LaTeX form: it was left out.";
                     self.diagnostics.push(Diagnostic::warning("latex.raw", Place::Block(block.id), message));
                 }
                 raw.latex.clone()

@@ -11,7 +11,7 @@ You choose the main file, then where to keep the new document. The first file is
 
 A message then lists what was left out, for example "The command \ac is not known: it was left out". Read
 it: the list is short for most papers, and tells you where to look. The layout of a known journal class is
-recognised.
+recognized.
 
 What usually needs a look after a LaTeX import: commands of your own that do something unusual, figures
 drawn in LaTeX (TikZ), and tables with much hand-made spacing.

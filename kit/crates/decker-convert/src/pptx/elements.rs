@@ -154,7 +154,7 @@ impl Writer<'_> {
             text_box.placeholder.as_deref().and_then(|name| layout.and_then(|layout| placeholder_tag(layout, name)));
         if let (Some(name), None) = (&text_box.placeholder, &tag) {
             let place = part.place.clone();
-            let message = format!("A text box fills the placeholder “{name}”, which its layout does not have.");
+            let message = format!("A text box uses the placeholder “{name}”, which its layout does not have.");
             self.warn(&place, "pptx.placeholder", &message);
         }
         let kind = match &tag {
@@ -184,7 +184,7 @@ impl Writer<'_> {
         if placeholder.prefix.is_empty() {
             return body;
         }
-        self.once("pptx.prefix", "The prefixes of placeholders are written in the text of each slide.");
+        self.once("pptx.prefix", "Placeholder prefixes were written in the text of each slide.");
         let (section, subsection) = self.presentation.section_of(rank);
         let prefix = placeholder
             .prefix
@@ -240,7 +240,10 @@ impl Writer<'_> {
             Ok(omml) => omml,
             Err(why) => {
                 let place = part.place.clone();
-                let message = format!("A formula could not be written as Office math: {why}. Its source is written.");
+                let message = format!(
+                    "Could not convert a formula to Office math: {why}. The formula source is \
+                 written instead."
+                );
                 self.warn(&place, "pptx.formula", &message);
                 return self.source_box(part, placed, &formula.source, formula.size);
             }
@@ -282,14 +285,14 @@ impl Writer<'_> {
     /// A Typst element, which is not typeset here: a framed placeholder that says so,
     /// its source in its description.
     fn typst(&mut self, part: &mut Part, placed: &Placed<'_>, typst: &TypstBox) -> String {
-        let message = "A Typst element cannot be drawn in PowerPoint: a placeholder stands in its place.";
+        let message = "PowerPoint cannot show a Typst element: a placeholder takes its place.";
         self.warn(&part.place.clone(), "pptx.typst", message);
         self.framed_stand_in(part, placed, "Typst drawing", &typst.source)
     }
 
     /// A list of references, which only Typst prints: a framed placeholder that says so.
     fn references(&mut self, part: &mut Part, placed: &Placed<'_>) -> String {
-        let message = "A list of references cannot be made in PowerPoint: a placeholder stands in its place.";
+        let message = "PowerPoint cannot show a bibliography: a placeholder takes its place.";
         self.warn(&part.place.clone(), "pptx.references", message);
         self.framed_stand_in(part, placed, "References", "References")
     }
@@ -314,7 +317,7 @@ impl Writer<'_> {
 
     /// A plan: the sections of the presentation as text, as they read on its slide.
     fn outline(&mut self, part: &mut Part, placed: &Placed<'_>, plan: &Outline) -> String {
-        self.once("pptx.plan", "A plan is written as the text it shows on its slide; it is not updated in PowerPoint.");
+        self.once("pptx.plan", "The outline was converted to text: PowerPoint does not update it.");
         let (current, _) = part.slide.map_or((None, None), |rank| self.presentation.section_of(rank));
         let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
         let mut paragraphs = Vec::new();
@@ -352,7 +355,7 @@ impl Writer<'_> {
             self.warn(
                 &place,
                 "pptx.build",
-                "PowerPoint builds a group as a whole: the builds of its elements are left out.",
+                "PowerPoint builds a group as a whole: the builds inside the group were left out.",
             );
         }
         let rotation = placed.element.attrs.rotation;

@@ -54,7 +54,7 @@ class Element:
         for element in self._presentation._slide_data(self._slide)["elements"]:
             if element["id"] == self.id:
                 return element  # type: ignore[no-any-return]
-        raise ElementGone(f"The element #{self.id} is not on its slide any more.")
+        raise ElementGone(f"The element #{self.id} is no longer on the slide.")
 
     @property
     def kind(self) -> str:
@@ -128,7 +128,7 @@ class Element:
         elif kind["type"] in ("Formula", "Typst"):
             value["source"] = words
         else:
-            raise TypeError(f"The text of a {kind['type'].lower()} cannot be set from a script.")
+            raise TypeError(f"Could not set the text of a {kind['type'].lower()}: scripts do not support it.")
         self._act({"type": "ChangeElement", "value": kind})
 
     def remove(self) -> None:
@@ -147,7 +147,7 @@ class Element:
     def appear(self, at: int, seconds: float = 0.3, after: bool = False, easing: str = "ease") -> None:
         """Hidden as the slide comes in, it fades in at click ``at`` (from 1)."""
         if not isinstance(at, int) or at < 1:
-            raise ValueError(f"An element appears at click 1, 2…, not {at!r}.")
+            raise ValueError(f"{at!r} is not a click. Use 1, 2…")
         show = _builds.step(at, seconds, after, easing, opacity=1.0)
         with self._presentation.step("Appear"):
             if not _builds.hidden_at_start(self.steps):
@@ -173,7 +173,7 @@ class Element:
         """Goes, at click ``at``, to a place (what is not given stays as it is then) and,
         with ``turn``, to an angle in degrees."""
         if (x, y, width, height, turn) == (None, None, None, None, None):
-            raise ValueError("Say where it goes: x, y, width, height or turn.")
+            raise ValueError("Give at least one of x, y, width, height or turn.")
         now = self.rect
         for step in self.steps:
             if step["at"] <= at and step["changes"].get("rect"):
@@ -181,7 +181,7 @@ class Element:
                 now = Rect(found["x"], found["y"], found["width"], found["height"])
         place = Rect(now.x if x is None else x, now.y if y is None else y, now.width if width is None else width, now.height if height is None else height)
         if place.width < 0 or place.height < 0:
-            raise ValueError("A width or a height is not below 0.")
+            raise ValueError("The width and the height cannot be negative.")
         moved = None if place == now else {"x": place.x, "y": place.y, "width": place.width, "height": place.height}
         self._add_step(_builds.step(at, seconds, after, easing, rect=moved, rotation=turn))
 
@@ -197,7 +197,7 @@ class Element:
         of a slide; with ``back_at``, it takes its own colour back at that later click."""
         made = _builds.color(color)
         if back_at is not None and back_at <= at:
-            raise ValueError("The colour goes back at a click after the one it comes at.")
+            raise ValueError("The click where the color ends must come after the click where it starts.")
         key = "fill" if fill else "color"
         with self._presentation.step("Colour"):
             self._add_step(_builds.step(at, seconds, False, "ease", **{key: made}))
@@ -313,7 +313,7 @@ class Slide:
     @visibility.setter
     def visibility(self, where: str) -> None:
         if where not in _VISIBILITY:
-            raise ValueError(f"visibility is one of {', '.join(_VISIBILITY)}")
+            raise ValueError(f"visibility must be one of: {', '.join(_VISIBILITY)}")
         self._act({"type": "ChangeSlides", "value": {"type": "Visibility", "value": _VISIBILITY[where]}})
 
     @property
@@ -339,7 +339,7 @@ class Slide:
                 return element
             if element.placeholder:
                 known.append(element.placeholder)
-        raise KeyError(f"No box of this slide fills {name!r}; it has {', '.join(known) or 'none'}.")
+        raise KeyError(f"The slide has no placeholder {name!r}. It has: {', '.join(known) or 'none'}.")
 
     # --- editing ---------------------------------------------------------------------
 
@@ -364,7 +364,7 @@ class Slide:
         picture, unless a place is given."""
         if isinstance(picture, (bytes, bytearray)):
             if not name or "." not in name:
-                raise ValueError("Give the picture a name that ends as a picture does: 'decay.svg'.")
+                raise ValueError("Give the picture a file name with an extension, such as 'decay.svg'.")
             source = self._presentation._put_picture(bytes(picture), name)
         else:
             source = self._presentation._take_picture(Path(picture))
@@ -397,7 +397,7 @@ class Slide:
         folder unless it is there. It plays when the slide is shown, in decker Talk."""
         path = Path(video)
         if not path.is_file():
-            raise FileNotFoundError(f"No video at {path}.")
+            raise FileNotFoundError(f"Could not find the video {path}.")
         source = self._presentation._take_picture(path)
         return self._insert({"type": "Video", "value": {"source": source}}, _place(x, y, width, height))
 
@@ -447,7 +447,7 @@ class Slide:
         presentation._flush()
         new = [element for element in self.elements if element.id not in before]
         if not new:
-            raise ElementGone("The program did not add the element.")
+            raise ElementGone("Could not add the element.")
         return new[-1]
 
     def _act(self, command: dict[str, Any]) -> None:

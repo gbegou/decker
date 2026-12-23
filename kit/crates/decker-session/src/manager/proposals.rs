@@ -133,7 +133,10 @@ impl Proposals {
 
     /// Writes the list; an empty one removes the file.
     fn write(&self, list: &[LibraryProposal]) -> Result<(), String> {
-        let file = self.file.as_ref().ok_or("There is no place to keep proposals on this computer.")?;
+        let file = self.file.as_ref().ok_or(
+            "Could not save the proposal: decker has no settings folder on this \
+         computer.",
+        )?;
         if list.is_empty() {
             return match std::fs::remove_file(file) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
@@ -236,7 +239,10 @@ impl OpenLibrary {
     /// then stays.
     pub fn answer(&mut self, settings: &Settings, id: u64, answer: ProposalAnswer) -> Result<Option<String>, String> {
         let proposals = Proposals::of(settings, &self.path);
-        let proposal = proposals.list().into_iter().find(|one| one.id == id).ok_or("This proposal is gone.")?;
+        let proposal = proposals.list().into_iter().find(|one| one.id == id).ok_or(
+            "This proposal no longer \
+         exists.",
+        )?;
         let done = match (proposal.what, answer) {
             (_, ProposalAnswer::Dismiss) => None,
             (ProposalKind::Entry { key: old, .. }, ProposalAnswer::Fields { kind, key, fields }) => {
@@ -245,7 +251,7 @@ impl OpenLibrary {
             (ProposalKind::Notation { old, .. }, ProposalAnswer::Notation(entry)) => {
                 self.change_notations(NotationChange::Put { old, entry })?.name
             }
-            _ => return Err("This answer does not suit the proposal.".to_string()),
+            _ => return Err("This answer does not match the proposal.".to_string()),
         };
         proposals.remove(id)?;
         Ok(done)

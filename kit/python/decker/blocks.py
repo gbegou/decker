@@ -75,7 +75,7 @@ class Block:
         kind = copy.deepcopy(self._data()["kind"])
         value = kind.get("value")
         if not isinstance(value, dict) or not isinstance(value.get("text"), list):
-            raise TypeError(f"A {self.kind} has no text of its own to set.")
+            raise TypeError(f"A {self.kind} has no text to set.")
         value["text"] = runs(words)
         self._change(kind)
 
@@ -94,7 +94,7 @@ class Block:
     def move(self, direction: str) -> None:
         """Moves the block one place ``"up"`` or ``"down"``."""
         if direction not in ("up", "down"):
-            raise ValueError('direction is "up" or "down"')
+            raise ValueError('direction must be "up" or "down"')
         self._document._run({"type": "MoveBlock", "value": {"block": self.id, "direction": direction.capitalize()}})
 
     def style(self, **switches: Any) -> None:
@@ -129,7 +129,7 @@ class Block:
         for field, part in (("text", "Body"), ("caption", "Caption")):
             if isinstance(value.get(field), list):
                 return {"block": self.id, "part": {"type": part}, "start": 0, "end": len(places(value[field]))}
-        raise TypeError(f"A {self.kind} has no words to comment on.")
+        raise TypeError(f"A {self.kind} has no text to comment on.")
 
     def _body_length(self) -> int:
         value = self._data()["kind"].get("value") or {}
@@ -176,7 +176,7 @@ class Heading(Block):
     @level.setter
     def level(self, level: int) -> None:
         if not 1 <= level <= 6:
-            raise ValueError("A heading's level is from 1 to 6.")
+            raise ValueError("The level of a heading must be from 1 to 6.")
         self._change(self._with(level=level))
 
 
@@ -333,7 +333,7 @@ class TableColumn:
     @align.setter
     def align(self, align: str) -> None:
         if align.lower() not in _ALIGNS:
-            raise ValueError('align is "left", "center" or "right"')
+            raise ValueError('align must be "left", "center" or "right"')
         column = copy.deepcopy(self._table.data["columns"][self.index])
         column["align"] = _ALIGNS[align.lower()]
         self._table._document._run(

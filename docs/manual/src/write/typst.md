@@ -5,7 +5,7 @@ button for, here is how far you can go.
 
 ## A piece of Typst in the text
 
-**Insert, Raw Typst** puts a block that is printed as Typst says. Write it in the panel. For example, a grey
+**Insert, Raw Typst** puts a block that is printed as Typst says. Write it in the panel. For example, a gray
 box:
 
 ```typst

@@ -38,12 +38,12 @@ pub fn save(folder: &Folder, modified: bool, note: &str, signer: &Signer) -> Rep
     if modified {
         // Saving the document was asked just before; it did not work, and the window
         // was told why.
-        return Reply::Failed("The document could not be saved, so no version was made.".to_string());
+        return Reply::Failed("Could not save the document, so no version was saved.".to_string());
     }
     let saved = Versions::start(folder.path()).and_then(|versions| versions.save(note, signer));
     match saved {
         Ok(Some(_)) => listed(folder),
-        Ok(None) => Reply::Failed("Nothing changed since the last version.".to_string()),
+        Ok(None) => Reply::Failed("No changes since the last version.".to_string()),
         Err(error) => Reply::Failed(error.to_string()),
     }
 }
@@ -62,7 +62,7 @@ pub fn text_at(folder: &Folder, version: &VersionId) -> Reply {
     let text = Versions::start(folder.path()).and_then(|versions| versions.file_at(version, &name));
     match text {
         Ok(Some(bytes)) => Reply::Source(String::from_utf8_lossy(&bytes).into_owned()),
-        Ok(None) => Reply::Failed("That version has no document.".to_string()),
+        Ok(None) => Reply::Failed("This version has no document.".to_string()),
         Err(error) => Reply::Failed(error.to_string()),
     }
 }
@@ -91,10 +91,10 @@ fn restored(folder: &Folder, version: &VersionId, signer: &Signer) -> Result<(),
     let wanted = wanted.ok_or_else(|| HistoryError::NoVersion(version.0.clone()))?;
     // The day of the version: the first ten letters of `2026-12-07T14:30:00Z`.
     let day = wanted.date.get(..10).unwrap_or(&wanted.date);
-    versions.save(&format!("Before going back to the version of {day}"), signer)?;
+    versions.save(&format!("Before restoring the version of {day}"), signer)?;
     versions.restore(version)?;
     let note = if wanted.note.is_empty() { String::new() } else { format!(": {}", wanted.note) };
-    versions.save(&format!("Back to the version of {day}{note}"), signer)?;
+    versions.save(&format!("Restored the version of {day}{note}"), signer)?;
     Ok(())
 }
 

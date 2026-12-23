@@ -88,13 +88,13 @@ impl Editor<'_> {
     /// The body of a text box or a shape, to change.
     pub(super) fn body_of(&self, element: ElementId) -> Result<TextBody, EditError> {
         let kind = &self.element(element)?.kind;
-        body(kind).cloned().ok_or(EditError::Unfit("a text box or a shape"))
+        body(kind).cloned().ok_or(EditError::Unfit("Select a text box or a shape first."))
     }
 
     /// The operation that gives a text box or a shape a new body.
     pub(super) fn set_body(&self, element: ElementId, new: TextBody) -> Result<Operation, EditError> {
         let kind = &self.element(element)?.kind;
-        let kind = with_body(kind, new).ok_or(EditError::Unfit("a text box or a shape"))?;
+        let kind = with_body(kind, new).ok_or(EditError::Unfit("Select a text box or a shape first."))?;
         Ok(Operation::SetKind { element, kind })
     }
 
@@ -267,7 +267,7 @@ impl Editor<'_> {
             }
         }
         if targets.is_empty() && !matches!(selection, Selection::Text { .. }) {
-            return Err(EditError::Unfit("text or elements to be selected"));
+            return Err(EditError::Unfit("Select text or an element first."));
         }
         let mut operations = Vec::new();
         for (element, part, start, end) in targets.into_iter().filter(|(_, _, start, end)| start < end) {

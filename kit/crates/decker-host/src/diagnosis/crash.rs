@@ -87,7 +87,8 @@ fn save(what: &str, trace: &str) -> Option<PathBuf> {
     let file = folder.join(format!("crash-{}-{run}.txt", clock::file_stamp()));
     std::fs::create_dir_all(&folder).ok()?;
     let text = format!(
-        "decker met a problem and wrote this report. It holds no text of a document.\n\n{}\n{} {}\n{what}\n\n{trace}\n",
+        "decker met a problem and wrote this report. The report contains no document text.\n\n{}\n{} \
+         {}\n{what}\n\n{trace}\n",
         clock::timestamp(std::time::SystemTime::now()),
         journal::run_name(),
         super::facts::version(),
@@ -123,8 +124,8 @@ pub(crate) fn met_here() -> bool {
 /// What a person is told after a panic that was caught.
 pub(crate) fn sentence() -> String {
     match &*locked(&LAST) {
-        Some(file) => format!("decker met a problem; a report was saved at {}.", file.display()),
-        None => "decker met a problem, and no report could be saved.".to_string(),
+        Some(file) => format!("decker met a problem. The report is in {}.", file.display()),
+        None => "decker met a problem and could not save a report.".to_string(),
     }
 }
 

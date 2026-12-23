@@ -65,7 +65,7 @@ pub fn permit(caller: &Caller, path: &Path, what: &str) -> Result<(), Stop> {
     caller.permit(
         Permission::Files,
         format!("{what} {shown}"),
-        format!("{} wants to {what} {shown}, which is outside the folders it was given. Allow it?", caller.name),
+        format!("Allow {} to {what} {shown}? It is outside the allowed folders.", caller.name),
     )
 }
 

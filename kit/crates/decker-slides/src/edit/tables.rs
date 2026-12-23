@@ -62,7 +62,7 @@ fn caret_in(table: &TableBox, caret: Position) -> Position {
 impl Editor<'_> {
     /// The table a selection is about, and its id.
     fn table_of(&self, selection: &Selection) -> Result<(ElementId, &TableBox), EditError> {
-        let [id] = selection.element_ids()[..] else { return Err(EditError::Unfit("a table to be selected")) };
+        let [id] = selection.element_ids()[..] else { return Err(EditError::Unfit("Select a table first.")) };
         match &self.element(id)?.kind {
             ElementKind::Table(table) => Ok((id, table)),
             _ => Err(EditError::NotATable(id)),
@@ -196,7 +196,7 @@ impl Editor<'_> {
     /// As [`Editor::insert_row`], and [`EditError::OutOfTable`] when the table has fewer
     /// rows.
     pub fn set_header_rows(&mut self, selection: &Selection, rows: usize) -> Result<Change, EditError> {
-        self.edit_table(selection, "Header rows", |table| {
+        self.edit_table(selection, "Change header rows", |table| {
             let fits = rows <= table.table.rows.len();
             if fits {
                 table.table.header_rows = rows;
@@ -218,7 +218,7 @@ impl Editor<'_> {
         column: usize,
         color: Option<Color>,
     ) -> Result<Change, EditError> {
-        self.edit_table(selection, "Cell colour", |table| {
+        self.edit_table(selection, "Change cell color", |table| {
             if table.table.cell(row, column).is_none() {
                 return false;
             }

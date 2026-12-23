@@ -60,7 +60,7 @@ impl Importer<'_> {
         for label in unknown {
             let span = self.references.get(&label).copied().unwrap_or_default();
             let message =
-                format!("Nothing has the label \"{label}\" a reference points at: it is written \"{UNPLACED}\".");
+                format!("The label \"{label}\" does not exist: cross-references to it are written \"{UNPLACED}\".");
             self.remark("latex.unknown-label", span, message);
         }
     }
@@ -86,13 +86,13 @@ impl Importer<'_> {
             .collect();
         if self.document.meta.bibliography.is_empty() {
             if let Some(span) = missing.values().min_by_key(|span| span.start) {
-                let message = "The document cites works but names no bibliography: its citations show their keys.";
+                let message = "The document has citations but no bibliography: citations show their keys.";
                 self.remark("latex.no-bibliography", *span, message.to_string());
             }
             return;
         }
         for (key, span) in missing {
-            let message = format!("The work \"{key}\" is cited but is in no bibliography of the document.");
+            let message = format!("The cited entry \"{key}\" is not in the bibliography.");
             self.remark("latex.unknown-work", span, message);
         }
     }

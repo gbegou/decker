@@ -52,7 +52,7 @@ pub(crate) fn bring(
     let mut taken: BTreeSet<String> = imported.files.iter().filter(|name| is_inside(name)).cloned().collect();
     for name in std::mem::take(&mut imported.files) {
         let Some(content) = readable(folder, &name).and_then(|path| std::fs::read(path).ok()) else {
-            let message = format!("The file {name} is not beside the {what}: it was not copied.");
+            let message = format!("Could not find the file {name} beside the {what}: it was not copied.");
             imported.diagnostics.push(Diagnostic::warning(
                 code,
                 Place::File { name: name.clone(), line: None },
@@ -150,6 +150,6 @@ pub(crate) fn definitions_remark(from: &Path, code: &'static str) -> Option<deck
         return None;
     }
     let place = decker_doc::Place::File { name: decker_typeset::DEFINITIONS_FILE.to_string(), line: None };
-    let message = "The Typst definitions of the document are left out: this format cannot use them.";
+    let message = "The Typst definitions of the document were left out: this format does not support them.";
     Some(decker_doc::Diagnostic::warning(code, place, message))
 }

@@ -160,7 +160,7 @@ fn a_pdf_becomes_an_entry_to_complete_or_joins_the_one_there_is() {
     assert!(text.text[0].contains("We measure."), "{text:?}");
     assert!(decker_session::read_paper(&paper, 2, 1).is_err());
     std::fs::remove_file(&paper).expect("removed");
-    assert!(open.pdf_of(&key).expect_err("gone").contains("not there any more"));
+    assert!(open.pdf_of(&key).expect_err("gone").contains("moved or deleted"));
 }
 
 /// A field proposed.

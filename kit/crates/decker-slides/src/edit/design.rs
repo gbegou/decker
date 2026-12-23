@@ -187,7 +187,7 @@ impl Editor<'_> {
     /// None in practice: replacing the settings always applies.
     pub fn set_settings(&mut self, selection: &Selection, settings: Settings) -> Result<Change, EditError> {
         let operations = vec![Operation::SetSettings { settings }];
-        self.commit(transaction("Settings", operations), selection.clone())
+        self.commit(transaction("Change settings", operations), selection.clone())
     }
 
     /// Replaces the title block.
@@ -197,6 +197,6 @@ impl Editor<'_> {
     /// None in practice: replacing the title block always applies.
     pub fn set_metadata(&mut self, selection: &Selection, meta: Metadata) -> Result<Change, EditError> {
         let operations = vec![Operation::SetMetadata { meta: Box::new(meta) }];
-        self.commit(transaction("Title block", operations), selection.clone())
+        self.commit(transaction("Change title block", operations), selection.clone())
     }
 }

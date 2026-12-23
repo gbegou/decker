@@ -16,5 +16,5 @@ Subfigures are panels.
 Both.
 :::
 === remarks
-latex.missing-file: The file a is not beside the LaTeX source: it was not copied.
-latex.missing-file: The file b is not beside the LaTeX source: it was not copied.
+latex.missing-file: Could not find the file a beside the LaTeX source: it was not copied.
+latex.missing-file: Could not find the file b beside the LaTeX source: it was not copied.

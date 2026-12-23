@@ -78,5 +78,5 @@ Centred text.
 
 # More {.appendix}
 === remarks
-latex.drawing: A drawing in LaTeX itself is kept for the LaTeX export: the page shows a note in its place.
-latex.unknown-command: The command \unknowncommand is not known: it was left out.
+latex.drawing: A LaTeX drawing is kept for the LaTeX export: the page shows a note in its place.
+latex.unknown-command: The command \unknowncommand is not supported: it was left out.

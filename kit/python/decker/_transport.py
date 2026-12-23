@@ -42,7 +42,7 @@ def find_program() -> str:
     named = os.environ.get("DECKER_BIN")
     if named:
         if not Path(named).is_file():
-            raise ProgramNotFound(f"DECKER_BIN names {named}, which is not a file.")
+            raise ProgramNotFound(f"DECKER_BIN is set to {named}, which is not a file.")
         return named
     on_path = shutil.which("decker")
     if on_path:
@@ -162,7 +162,7 @@ class Host(Link):
         try:
             self._process = subprocess.Popen([self.program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         except OSError as error:
-            raise ProgramNotFound(f"The decker program {self.program} cannot be started: {error}") from error
+            raise ProgramNotFound(f"Could not start the decker program {self.program}: {error}") from error
         assert self._process.stdout is not None and self._process.stdin is not None
         super().__init__(self._process.stdout, self._process.stdin, on_push)
 
@@ -192,7 +192,7 @@ class MacroLink(Link):
         try:
             self._socket = socket.create_connection((host, int(port)), timeout=10)
         except (OSError, ValueError) as error:
-            raise ConnectionLost(f"The macro cannot reach decker at {address}: {error}") from error
+            raise ConnectionLost(f"Could not reach decker at {address}: {error}") from error
         self._socket.settimeout(None)
         reader = self._socket.makefile("rb")
         writer = self._socket.makefile("wb")
@@ -226,7 +226,7 @@ def greet(host: Link) -> dict[str, Any]:
     if theirs["schema"] != SCHEMA_FINGERPRINT:
         raise VersionMismatch(
             f"This decker package ({__version__}) does not match the decker program ({theirs['decker']}): "
-            f"they were not built from the same messages. Install the same version of both "
+            f"the versions differ. Install the same version of both "
             f"(`pip install decker-kit=={theirs['decker']}`)."
         )
     return dict(theirs)

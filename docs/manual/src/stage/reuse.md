@@ -8,11 +8,11 @@ its slides. Click those you want.
 **Formatting** says how they come:
 
 - **Use current layouts**: they take the layouts of this talk that have the same names.
-- **Keep source formatting**: they keep their look, and bring their layouts with them.
+- **Keep source formatting**: they keep their formatting and their own layouts.
 
-The pictures, the notations and the works they cite come too.
+The pictures, the notations and the entries they cite come too.
 
 ## From PowerPoint
 
 **Import PowerPoint…**, on the start screen or in the File menu, makes a new presentation from a `.pptx`, with its
-layouts, notes, builds and transitions. A message lists what could not be brought.
+layouts, notes, builds and transitions. A message lists what could not be imported.

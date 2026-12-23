@@ -35,6 +35,7 @@ export const macros = {
   "macros.pythonAutomatic": command("Detect automatically"),
   "macros.examples": label("Template"),
   "macros.starter": option("Commented starter"),
+  "macros.newTitle": heading("New macro"),
   "macros.newName": label("Macro name"),
   "macros.newScope": label("Save in"),
   "macros.newPerson": option("My macros folder"),

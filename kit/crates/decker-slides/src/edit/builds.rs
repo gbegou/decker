@@ -47,7 +47,12 @@ fn change_at(attrs: &mut ElementAttrs, click: u32, changes: Changes) {
 impl Editor<'_> {
     /// The one element a build command acts on, with its attributes to change.
     fn steps_of(&self, selection: &Selection) -> Result<(ElementId, ElementAttrs), EditError> {
-        let [id] = selection.element_ids()[..] else { return Err(EditError::Unfit("one element to be selected")) };
+        let [id] = selection.element_ids()[..] else {
+            return Err(EditError::Unfit(
+                "Select a single element \
+         first.",
+            ));
+        };
         Ok((id, self.element(id)?.attrs.clone()))
     }
 
@@ -73,7 +78,7 @@ impl Editor<'_> {
     pub fn add_step(&mut self, selection: &Selection, step: &Step) -> Result<Change, EditError> {
         let ids = selection.element_ids();
         if ids.is_empty() {
-            return Err(EditError::Unfit("elements to be selected"));
+            return Err(EditError::Unfit("Select an element first."));
         }
         let mut operations = Vec::new();
         for id in ids {
@@ -94,7 +99,7 @@ impl Editor<'_> {
     pub fn appear_next(&mut self, selection: &Selection) -> Result<Change, EditError> {
         let ids = selection.element_ids();
         if ids.is_empty() {
-            return Err(EditError::Unfit("elements to be selected"));
+            return Err(EditError::Unfit("Select an element first."));
         }
         let holds = |slide: &&Slide| slide.elements.iter().any(|element| ids.contains(&element.id));
         let click = self.presentation.slides().iter().find(holds).map_or(0, Slide::last_step) + 1;
@@ -109,7 +114,7 @@ impl Editor<'_> {
             attrs.steps.push(Step::appear(click));
             operations.push(Operation::SetElementAttrs { element: id, attrs });
         }
-        self.commit(transaction("Appear at the next click", operations), selection.clone())
+        self.commit(transaction("Appear on next click", operations), selection.clone())
     }
 
     /// Removes a step of the element selected, by its rank in the element's steps.
@@ -167,7 +172,7 @@ impl Editor<'_> {
             change_at(&mut attrs, click, Changes { rect: Some(*rect), ..Changes::default() });
             operations.push(Operation::SetElementAttrs { element: *element, attrs });
         }
-        self.commit(transaction(if click == 0 { "Move" } else { "Move at a click" }, operations), selection.clone())
+        self.commit(transaction(if click == 0 { "Move" } else { "Move on click" }, operations), selection.clone())
     }
 
     /// Turns the elements selected to an angle as of a click, as [`Editor::place_at`]
@@ -179,7 +184,7 @@ impl Editor<'_> {
     pub fn rotate_at(&mut self, selection: &Selection, click: u32, degrees: f64) -> Result<Change, EditError> {
         let ids = selection.element_ids();
         if ids.is_empty() {
-            return Err(EditError::Unfit("elements to be selected"));
+            return Err(EditError::Unfit("Select an element first."));
         }
         let mut operations = Vec::new();
         for element in ids {
@@ -187,7 +192,7 @@ impl Editor<'_> {
             change_at(&mut attrs, click, Changes { rotation: Some(degrees), ..Changes::default() });
             operations.push(Operation::SetElementAttrs { element, attrs });
         }
-        self.commit(transaction("Turn at a click", operations), selection.clone())
+        self.commit(transaction("Rotate on click", operations), selection.clone())
     }
 
     /// Makes the element selected come part by part, or all at once again (`None`).
@@ -201,9 +206,9 @@ impl Editor<'_> {
         attrs.reveal = reveal;
         let tried = Element { id: element, attrs: attrs.clone(), kind: self.element(element)?.kind.clone() };
         if reveal.is_some() && tried.reveal_parts() == 0 {
-            return Err(EditError::Unfit("an element made of such parts"));
+            return Err(EditError::Unfit("This element has no such parts to reveal."));
         }
-        self.set_steps(selection, "Reveal part by part", element, attrs)
+        self.set_steps(selection, "Reveal by part", element, attrs)
     }
 
     /// Puts a step of the element selected in place of the one of that rank: its click,

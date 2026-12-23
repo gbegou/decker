@@ -123,7 +123,7 @@ impl Writer<'_> {
         let size = presentation.settings.size;
         let side = |length: f64| length.clamp(SIDES.0, SIDES.1);
         if side(size.width) != size.width || side(size.height) != size.height {
-            self.once("pptx.size", "PowerPoint takes slides of 1 to 56 inches a side: the size was brought within.");
+            self.once("pptx.size", "PowerPoint slides measure 1 to 56 inches a side: the slide size was adjusted.");
         }
         out.push_str(&format!(
             "<p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}</p:presentation>",

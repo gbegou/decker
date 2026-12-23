@@ -101,7 +101,7 @@ fn a_file_changed_by_someone_else_is_not_overwritten_unless_the_person_says_so()
     write(&open, "Mine, edited.\n");
     let refused = open.save().expect_err("the file changed");
     assert!(matches!(refused, ContainerError::Changed { .. }), "{refused}");
-    assert!(refused.to_string().contains("changed by someone else"));
+    assert!(refused.to_string().contains("changed on disk"));
     assert_eq!(read(&open), "Mine, edited.\n", "the working folder is untouched");
     assert!(open.is_unsaved());
 

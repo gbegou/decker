@@ -20,7 +20,7 @@ export const slides = {
   "previousClick.help": explain("Show the slide before its last click."),
   "sorter.builds": status("{count} {count|click|clicks}"),
   // An element that comes part by part.
-  "reveal.title": label("Appearance"),
+  "reveal.title": label("Reveal"),
   "reveal.whole": option("All at once"),
   "reveal.Paragraphs": option("By paragraph"),
   "reveal.Rows": option("By row"),
@@ -127,6 +127,6 @@ export const slides = {
   "design.newThemeName": name("New theme"),
   "design.itsTheme": label("Theme"),
   "design.noTheme": option("None"),
-  "design.ofTheme": option("Theme default"),
+  "design.ofTheme": heading("Theme elements"),
   "design.hideTheme": label("Hide theme elements"),
 } satisfies Table;

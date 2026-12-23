@@ -129,15 +129,11 @@ impl Reader<'_> {
                 // The tree's own properties, and extensions.
                 "nvGrpSpPr" | "grpSpPr" | "extLst" => None,
                 "contentPart" => {
-                    self.warn(&sheet.place, "pptx.ink", "Ink drawn on the slide is left out.");
+                    self.warn(&sheet.place, "pptx.ink", "Ink on the slide was left out.");
                     None
                 }
                 other => {
-                    self.warn(
-                        &sheet.place,
-                        "pptx.shape",
-                        &format!("A shape of a kind decker does not read ({other}) is left out."),
-                    );
+                    self.warn(&sheet.place, "pptx.shape", &format!("An unsupported shape ({other}) was left out."));
                     None
                 }
             };
@@ -250,7 +246,7 @@ impl Reader<'_> {
             "ellipse" => ShapeKind::Ellipse,
             "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "curvedConnector3" => ShapeKind::Line,
             other => {
-                let message = format!("A shape of PowerPoint's ({other}) is read as a rectangle.");
+                let message = format!("An unsupported shape ({other}) was converted to a rectangle.");
                 self.warn(&sheet.place, "pptx.geometry", &message);
                 ShapeKind::Rectangle
             }
@@ -310,7 +306,7 @@ impl Reader<'_> {
         } else if uri.contains("ole") {
             "An embedded object"
         } else {
-            "A graphic decker does not read"
+            "An unsupported graphic"
         };
         self.warn(&sheet.place, "pptx.graphic", &format!("{what} is left out."));
         None
@@ -362,11 +358,11 @@ impl Reader<'_> {
         let mut paths = custom.descendants().filter(|node| is(*node, A, "path"));
         let Some(path) = paths.next() else { return };
         if paths.next().is_some() {
-            self.warn(&sheet.place, "pptx.path", "A shape of several paths is read as its first path.");
+            self.warn(&sheet.place, "pptx.path", "Only the first path of a shape with several paths was kept.");
         }
         let (nodes, closed, arcs) = path_nodes(path);
         if arcs {
-            self.warn(&sheet.place, "pptx.path", "The arcs of a path are read as straight lines.");
+            self.warn(&sheet.place, "pptx.path", "Arcs in a path were converted to straight lines.");
         }
         shape.path = nodes;
         shape.closed = closed;

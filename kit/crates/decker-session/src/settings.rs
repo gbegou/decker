@@ -62,7 +62,7 @@ impl MasterKind {
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
     /// There is no settings folder on this computer.
-    #[error("there is no place to keep settings on this computer")]
+    #[error("Could not save the settings: decker has no settings folder on this computer.")]
     NoFolder,
     /// A file cannot be read or written.
     #[error("{path}: {reason}")]
@@ -73,7 +73,7 @@ pub enum SettingsError {
         reason: String,
     },
     /// The settings file is not TOML: it is left as it is rather than overwritten.
-    #[error("{path} is not valid TOML ({reason}); fix or remove it")]
+    #[error("{path} is not valid TOML ({reason}). Correct or delete the file.")]
     Invalid {
         /// The file.
         path: String,

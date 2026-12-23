@@ -20,7 +20,7 @@ pub mod omml;
 mod symbols;
 
 /// What is said of a formula with more levels than is safe to read.
-const TOO_DEEP: &str = "its parts are nested too deeply";
+const TOO_DEEP: &str = "the formula is nested too deeply";
 
 /// What Typst says is wrong with a formula that an importer made, or `None` when it can be
 /// read as it is.

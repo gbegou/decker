@@ -196,9 +196,12 @@ impl OpenPresentation {
     /// [`EditError`] when there is no word at the place or the edit does not apply.
     pub fn replace_word(&mut self, site: &SlideSite, offset: usize, with: &str) -> Result<(), EditError> {
         let (text, language) =
-            text_at(&self.presentation, site).ok_or(EditError::Unfit("a text of the presentation"))?;
+            text_at(&self.presentation, site).ok_or(EditError::Unfit("This text is no longer in the presentation."))?;
         let passage = Passage { text, language, main: &self.presentation.meta.language };
-        let (start, end) = self.spelling.range_in(&passage, offset).ok_or(EditError::Unfit("a word at the place"))?;
+        let (start, end) = self.spelling.range_in(&passage, offset).ok_or(EditError::Unfit(
+            "This word is no longer \
+         there.",
+        ))?;
         // The new word looks like the one it replaces (bold, a link).
         let new = Text::styled(with, text.style_at(start));
         let original = self.selection.clone();
@@ -212,7 +215,7 @@ impl OpenPresentation {
             }
             SlideSite::Notes { slide } => {
                 let mut notes = text.clone();
-                notes.replace(start..end, new).map_err(|_| EditError::Unfit("notes that can take the word"))?;
+                notes.replace(start..end, new).map_err(|_| EditError::Unfit("Could not change the speaker notes."))?;
                 self.selection = Selection::on(Container::Slide(*slide));
                 self.run(Command::SetNotes(notes))
             }

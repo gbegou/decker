@@ -4,11 +4,15 @@
 //   npm run words:check -- --count    how many texts break each rule, exceptions included
 //   npm run words:check -- --read     lists the hints and messages, for a person to read
 //
+// It also fails on a text written in the code of the interface instead of the table, and on
+// the spelling and the terms of the texts of the Rust and Python code (outside.mjs).
+//
 // The rules are in ui/src/words/rules.ts, the exceptions in ui/src/words/exceptions.ts.
 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { hardCoded, misworded } from "./outside.mjs";
 
 const apps = fileURLToPath(new URL("..", import.meta.url));
 
@@ -60,7 +64,11 @@ function check() {
   const wrong = found.filter((one) => !allowed(one));
   for (const { name, rule, text, why } of wrong) console.error(`${name}: “${text}”\n    ${rule}: ${why}`);
   for (const entry of idle()) console.error(`exceptions.ts: “${entry}” is not needed any more`);
-  if (wrong.length + idle().length === 0) return 0;
+  const coded = hardCoded(apps, (text) => text in en);
+  for (const { path, line, text } of coded) console.error(`${path}:${line}: “${text}”\n    written in the code: name it in ui/src/words/ and use say()`);
+  const outside = misworded(apps, rules.spelling);
+  for (const { path, line, text, why } of outside) console.error(`${path}:${line}: “${text}”\n    ${why}`);
+  if (wrong.length + idle().length + coded.length + outside.length === 0) return 0;
   console.error(`\nThe rules are in docs/dev/wording.md; a text that must break one is named in ui/src/words/exceptions.ts, with the reason.`);
   return 1;
 }

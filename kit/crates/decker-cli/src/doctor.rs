@@ -11,7 +11,7 @@ pub fn run() -> Result<(), String> {
     }
     let missing = checks.iter().filter(|check| check.health == Health::Broken).count();
     if missing > 0 {
-        return Err(format!("{missing} of these need mending"));
+        return Err(format!("{missing} of these need fixing"));
     }
     Ok(())
 }

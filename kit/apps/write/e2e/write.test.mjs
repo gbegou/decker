@@ -332,7 +332,7 @@ test("a table is added, filled with the keyboard, and given a column", async () 
   // Outside a table, its menu has nothing to do on rows and columns.
   await page.getByRole("menuitem", { name: "Table", exact: true }).click();
   assert.equal(await page.getByRole("menuitem", { name: "Insert row below" }).isDisabled(), true);
-  await page.getByRole("menuitem", { name: "Table", exact: true }).nth(1).click();
+  await page.getByRole("menuitem", { name: "Insert table" }).click();
 
   // The caret is in the first cell; Tab goes from cell to cell.
   for (const words of ["Name", "Value", "Unit", "depth", "2"]) {
@@ -523,13 +523,13 @@ test("the title block and the layout are set in the panel of the document", asyn
   await panel.getByRole("textbox", { name: "Title", exact: true }).fill("Deep water");
   await panel.getByRole("textbox", { name: "Title", exact: true }).press("Tab");
   await panel.getByRole("button", { name: "Add author" }).click();
-  await panel.getByRole("textbox", { name: "Name", exact: true }).fill("Ana Diaz");
-  await panel.getByRole("textbox", { name: "Name", exact: true }).press("Tab");
+  await panel.getByRole("textbox", { name: "Author name", exact: true }).fill("Ana Diaz");
+  await panel.getByRole("textbox", { name: "Author name", exact: true }).press("Tab");
   // The name of a choice holds the words of its options: it is not matched exactly.
   await panel.getByLabel("Columns").selectOption("2");
   await panel.getByLabel(/^Template/).selectOption("JFM");
   // Every field of the layout found its value: none shows a value that is not there.
-  await until(async () => (await panel.getByLabel("Size", { exact: true }).inputValue()) === "10pt", "the layout of the journal");
+  await until(async () => (await panel.getByLabel("Text size", { exact: true }).inputValue()) === "10pt", "the layout of the journal");
   for (const field of await panel.locator("fieldset input:not([type]), fieldset select").all()) {
     assert.notEqual(await field.inputValue(), "undefined");
   }
@@ -679,7 +679,7 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
 
   // Going back makes the document what it was, and keeps what it is as versions.
   await first.getByRole("button", { name: "Restore" }).click();
-  await versions.getByText("Back to the version of").waitFor();
+  await versions.getByText("Restored the version of").waitFor();
   await until(async () => (await status(page, "words")) === "8 words", "the old words");
   assert.equal(await readFile(file, "utf8"), TEXT);
   await page.close();
@@ -836,7 +836,7 @@ test("an export says what it could not write", async () => {
   page.once("dialog", (dialog) => dialog.accept(target));
   await menu(page, "File", "exportLatex");
   const remarks = page.getByRole("list", { name: "Parts not exported" });
-  await remarks.getByText("A formula could not be written as LaTeX").waitFor();
+  await remarks.getByText("Could not convert a formula to LaTeX").waitFor();
   await page.close();
 });
 

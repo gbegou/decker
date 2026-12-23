@@ -88,17 +88,15 @@ impl Converter {
         match name {
             "cases" | "dcases" | "rcases" => {
                 if name == "rcases" {
-                    let message = "The brace of `rcases` is on the left in Typst.";
+                    let message = "`rcases` has no Typst form: the brace is on the left.";
                     self.problems.push(Problem::new(APPROXIMATED, Some(&environment.name), message, span));
                 }
                 Item::atom(self.cases(&rows))
             }
             _ if ALIGNMENTS.contains(&name) => Item::atom(self.lines(&rows).join(" \\\n")),
             _ => {
-                let message = format!(
-                    "The environment `{}` is not one of LaTeX's mathematics known here: it is shown as it is.",
-                    environment.name
-                );
+                let message =
+                    format!("The math environment `{}` is not supported: it is shown as is.", environment.name);
                 self.problems.push(Problem::new(UNKNOWN_ENVIRONMENT, Some(&environment.name), message, span));
                 let begin = quoted(&format!("\\begin{{{}}}", environment.name));
                 let end = quoted(&format!("\\end{{{}}}", environment.name));

@@ -99,7 +99,7 @@ pub(super) fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "search_library",
-            "Search the library",
+            "Search library",
             Effect::Reads,
             "Finds entries of the person's bibliography library, or notations of their notation library, without any \
              document: a line each, with the key, what is missing, and whether a PDF or a summary is there.",
@@ -115,7 +115,7 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "read_paper",
-            "Read an attached paper",
+            "Read attached paper",
             Effect::Reads,
             "Reads the text of the PDF attached to an entry, page by page. Formulas and tables come as loose \
              letters: say so when a summary depends on one.",

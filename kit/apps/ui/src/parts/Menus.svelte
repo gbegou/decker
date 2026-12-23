@@ -19,6 +19,8 @@
     /** Its title, as a name of the words table. */
     title: keyof Words;
     items: (CommandId | "|")[];
+    /** What a command is called in this menu, when its usual name would repeat the title. */
+    names?: Partial<Record<CommandId, keyof Words>>;
     /**
      * Entries that are not commands of the registry but come from what the window knows
      * now (the macros found): shown after a line under `items`. Asked each time the menu opens.
@@ -175,7 +177,7 @@
                 onclick={() => run(item)}
               >
                 <span class="mark">{#if command.active?.()}<Icon name="check" />{/if}</span>
-                <span class="name">{commands.name(item)}</span>
+                <span class="name">{menu.names?.[item] ? say(menu.names[item]) : commands.name(item)}</span>
                 {#if command.shortcut}<kbd>{shownShortcut(command.shortcut, mac)}</kbd>{/if}
               </button>
             {/if}

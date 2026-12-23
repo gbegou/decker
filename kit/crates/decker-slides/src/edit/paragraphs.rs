@@ -60,7 +60,7 @@ impl Editor<'_> {
             }
         }
         if touched.is_empty() {
-            return Err(EditError::Unfit("text, or text boxes and shapes, to be selected"));
+            return Err(EditError::Unfit("Select text, a text box or a shape first."));
         }
         Ok(touched)
     }
@@ -87,7 +87,7 @@ impl Editor<'_> {
                 }
             }
             if Some(&new) != body(kind) {
-                let kind = with_body(kind, new).ok_or(EditError::Unfit("a text box or a shape"))?;
+                let kind = with_body(kind, new).ok_or(EditError::Unfit("Select a text box or a shape first."))?;
                 operations.push(Operation::SetKind { element: id, kind });
             }
         }

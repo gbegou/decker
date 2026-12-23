@@ -16,14 +16,14 @@ drag it aside.
 | **Freehand** | Draw with the button held. |
 | **Curve** | Click the points. **Arrange, Edit points** changes them. |
 | **Typst drawing**, **Plot** | A drawing made by code: see below. |
-| **Code listing** | With colours. |
+| **Code listing** | With colors. |
 | **Outline**, **Bibliography** | Follow your sections and your citations. |
 | **Slide number**, **Date**, **Footer** | Usually better in a [theme](layouts.md), once for all the slides. |
 
 ## The panel of an element
 
 A click selects an element. The panel shows its place and size in points (a slide is 960 by 540), its
-colours, and what is special to its kind.
+colors, and what is special to its kind.
 
 ![A shape and its panel](../images/stage-element.png)
 
@@ -35,7 +35,7 @@ the plot follows.
 ![A plot and its code](../images/stage-plot.png)
 
 The first one takes a few seconds. The axes are black: on a dark background, add
-`#set text(fill: white)` and a stroke of another colour to the code, or put the plot on a light
+`#set text(fill: white)` and a stroke of another color to the code, or put the plot on a light
 rectangle.
 
 For your data, a picture made by your usual program is often simpler. [Python](../python.md#figures) can make

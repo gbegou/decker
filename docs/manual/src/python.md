@@ -24,8 +24,8 @@ with decker.open("pendulum") as doc:
     print(doc.title)
     for figure in doc.figures():
         print(figure.label, figure.caption)
-    for remark in doc.diagnostics():
-        print(remark)
+    for problem in doc.diagnostics():
+        print(problem)
 ```
 
 A path can be a `.dkw` file, a folder, or its `document.md`.
@@ -100,6 +100,6 @@ with decker.open("pendulum-talk") as talk:
     talk.export_pdf("handout.pdf", of="handout")
 ```
 
-`talk.insert_from("old-talk.dks", [2, 5])` brings slides of another talk, and `talk.apply_layouts("lab.dkl")` a look.
+`talk.insert_from("old-talk.dks", [2, 5])` inserts slides of another talk, and `talk.apply_layouts("lab.dkl")` applies its layouts.
 
 The README of the package, `kit/python/README.md`, lists everything.

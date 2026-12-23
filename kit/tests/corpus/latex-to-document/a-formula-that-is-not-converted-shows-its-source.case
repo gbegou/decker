@@ -7,4 +7,4 @@ $$ a "\\unknowncommandzz{" b "}" $$
 
 Then $x >> 1$ for \$5.
 === remarks
-math.unknown-command: `\unknowncommandzz` is not a command of LaTeX's mathematics known here: it is shown as it is.
+math.unknown-command: The math command `\unknowncommandzz` is not supported: it is shown as is.

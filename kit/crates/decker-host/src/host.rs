@@ -535,7 +535,7 @@ impl Host {
 
 /// The answer to a call that names a session that is not open.
 pub(crate) fn unknown(session: SessionId) -> Reply {
-    Reply::Failed(format!("No document is open under the number {}.", session.0))
+    Reply::Failed(format!("Document {} is no longer open.", session.0))
 }
 
 /// Writes a picture sent as bytes in base64 into a folder (see
@@ -545,7 +545,7 @@ pub(crate) fn picture_from(folder: &Folder, name: &str, data: &str) -> Reply {
     use base64::Engine as _;
     let bytes = match base64::engine::general_purpose::STANDARD.decode(data) {
         Ok(bytes) => bytes,
-        Err(error) => return Reply::Failed(format!("The picture did not arrive whole: {error}")),
+        Err(error) => return Reply::Failed(format!("Could not read the picture: {error}")),
     };
     match folder.take_in_bytes(name, &bytes) {
         Ok(inside) => Reply::Path(inside),
@@ -604,7 +604,7 @@ fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFo
                 .map(|(written, _)| written.diagnostics)
         }
         ExportFormat::PowerPoint | ExportFormat::Svg | ExportFormat::Png => {
-            return Reply::Failed("A document cannot be written so: this format is for presentations.".to_string())
+            return Reply::Failed("This format is only for presentations.".to_string())
         }
     };
     match done {

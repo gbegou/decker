@@ -237,8 +237,8 @@ pub fn mirror(presentation: &Presentation, ids: &[ElementId], axis: Axis) -> Res
         }
     }
     let name = match axis {
-        Axis::Horizontal => "Flip horizontally",
-        Axis::Vertical => "Flip vertically",
+        Axis::Horizontal => "Flip horizontal",
+        Axis::Vertical => "Flip vertical",
     };
     Ok(transaction(name, operations))
 }

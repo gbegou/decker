@@ -41,16 +41,16 @@ def shape_kind(kind: str) -> dict[str, Any]:
     if key in POLYGONS:
         return {"type": "Polygon", "value": POLYGONS[key]}
     known = ", ".join([*SHAPES, *POLYGONS])
-    raise ValueError(f"No shape is called {kind!r}; the shapes are {known}.")
+    raise ValueError(f"{kind!r} is not a shape. Use one of: {known}.")
 
 
 def check_rows(rows: list[list[str]]) -> tuple[int, int]:
     """The size of a table of texts, checked: a list of rows, each of as many cells."""
     if not rows or not rows[0]:
-        raise ValueError("A table needs a row of one cell at least.")
+        raise ValueError("A table needs at least one cell.")
     width = len(rows[0])
     if any(len(row) != width for row in rows):
-        raise ValueError(f"Every row of the table needs {width} cells, as the first has.")
+        raise ValueError(f"Every row of the table needs {width} cells, like the first row.")
     return len(rows), width
 
 
@@ -68,23 +68,23 @@ def color(value: str | tuple[int, int, int]) -> dict[str, int]:
     if isinstance(value, str):
         found = re.fullmatch(r"#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", value.strip())
         if not found:
-            raise ValueError(f"{value!r} is not a colour: write it '#d03030'.")
+            raise ValueError(f"{value!r} is not a color. Write it like '#d03030'.")
         red, green, blue = (int(part, 16) for part in found.groups())
     else:
         red, green, blue = value
     if not all(0 <= part <= 255 for part in (red, green, blue)):
-        raise ValueError("Each part of a colour is from 0 to 255.")
+        raise ValueError("Each part of a color must be from 0 to 255.")
     return {"red": int(red), "green": int(green), "blue": int(blue)}
 
 
 def step(at: int, seconds: float, after: bool, easing: str, **changes: Any) -> dict[str, Any]:
     """A build at click ``at``, checked: what it changes, its length, when it starts."""
     if not isinstance(at, int) or at < 0:
-        raise ValueError(f"A build happens at a click: 0 (as the slide comes in), 1, 2…, not {at!r}.")
+        raise ValueError(f"{at!r} is not a click. Use 0 (when the slide appears), 1, 2…")
     if seconds < 0:
-        raise ValueError("A build takes no time or some seconds, not less.")
+        raise ValueError("The duration of a build cannot be negative.")
     if easing not in EASINGS:
-        raise ValueError(f"No pace is called {easing!r}; the paces are {', '.join(EASINGS)}.")
+        raise ValueError(f"{easing!r} is not an easing. Use one of: {', '.join(EASINGS)}.")
     made = {"rect": None, "rotation": None, "opacity": None, "fill": None, "color": None}
     made.update(changes)
     return {
@@ -115,16 +115,16 @@ REVEALS = {
 def reveal(by: str, start: int, steps: int | None, kind: str) -> dict[str, Any]:
     """How an element of a ``kind`` comes part by part (``SetReveal``), checked."""
     if by not in REVEALS:
-        raise ValueError(f"An element comes by {', '.join(REVEALS)}, not by {by!r}.")
+        raise ValueError(f"{by!r} is not a way to reveal an element. Use one of: {', '.join(REVEALS)}.")
     name, kinds = REVEALS[by]
     if kind not in kinds:
-        raise ValueError(f"A {kind} does not come by {by}: only a {' or a '.join(kinds)} does.")
+        raise ValueError(f"Could not reveal a {kind} by {by}: only a {' or a '.join(kinds)} can.")
     if not isinstance(start, int) or start < 0:
-        raise ValueError(f"The first part comes at click 0, 1, 2…, not {start!r}.")
+        raise ValueError(f"{start!r} is not a click. Use 0, 1, 2…")
     if (by == "steps") != (steps is not None):
-        raise ValueError("Say how many steps a Typst figure has, and only for one: steps=3.")
+        raise ValueError("Give the number of steps for a Typst figure, and only for that: steps=3.")
     if steps is None:
         return {"by": {"type": name}, "from": start}
     if not isinstance(steps, int) or steps < 1:
-        raise ValueError(f"A figure has 1 step or more, not {steps!r}.")
+        raise ValueError(f"{steps!r} is not a number of steps. Use 1 or more.")
     return {"by": {"type": name, "value": steps}, "from": start}

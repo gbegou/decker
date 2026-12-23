@@ -56,10 +56,8 @@ impl Marks {
         let mut next = 0;
         for comment in &document.comments {
             if !remaining.contains_key(&comment.id.0) {
-                let message = format!(
-                    "The comment \"{}\" is on words no longer in the text: it was left out.",
-                    short(&comment.note.text)
-                );
+                let message =
+                    format!("The comment \"{}\" is on deleted text: it was left out.", short(&comment.note.text));
                 diagnostics.push(Diagnostic::warning("docx.comment", Place::Document, message));
                 continue;
             }

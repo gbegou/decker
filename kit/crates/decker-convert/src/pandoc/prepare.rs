@@ -99,14 +99,14 @@ impl<'a> Preparer<'a> {
                 for picture in &figure.pictures {
                     let extension = picture.source.rsplit_once('.').map(|(_, after)| after.to_lowercase());
                     if !extension.is_some_and(|extension| PICTURES.contains(&extension.as_str())) {
-                        let message = format!("The picture {} is not an image pandoc can show.", picture.source);
-                        let hint = "Export it as PNG or SVG and put that file in the figure.";
+                        let message = format!("Pandoc cannot show the picture {}.", picture.source);
+                        let hint = "Convert the picture to PNG or SVG, then replace it in the figure.";
                         self.warn("pandoc.picture", place, message, hint);
                     }
                 }
             }
             BlockKind::Table(table) if !table.merges.is_empty() => {
-                let message = "Pandoc's tables cannot merge cells: the merged cells are written apart.";
+                let message = "Pandoc tables have no merged cells: merged cells were split.";
                 self.warn("pandoc.merged-cells", place, message.to_string(), "");
             }
             BlockKind::Listing(Listing::Contents) => self.contents = true,
@@ -204,8 +204,8 @@ impl<'a> Preparer<'a> {
 
     /// Reports a formula that could not be converted.
     fn unconverted(&mut self, place: &Place, why: &str) {
-        let message = format!("A formula could not be written as TeX math: {why}");
-        let hint = "Its Typst source is in the exported file, in a code span, to be rewritten by hand.";
+        let message = format!("Could not convert a formula to TeX math: {why}");
+        let hint = "The Typst source is in the exported file, as code. Rewrite it by hand.";
         self.warn("pandoc.formula", place, message, hint);
     }
 
@@ -223,7 +223,8 @@ impl<'a> Preparer<'a> {
         });
         let text = match (found, acronym.form) {
             (None, _) => {
-                let message = format!("The acronym {} is not in the notations: its key was written.", acronym.key);
+                let message =
+                    format!("The acronym {} is not in the notations: the key is written instead.", acronym.key);
                 self.warn("pandoc.acronym", place, message, "");
                 acronym.key.clone()
             }

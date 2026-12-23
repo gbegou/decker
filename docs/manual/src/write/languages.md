@@ -2,7 +2,7 @@
 
 ## The language of the document
 
-The status bar shows the language at the caret. The language of the whole document is in **View,
+The status bar shows the language at the cursor. The language of the whole document is in **View,
 Document and layout**, **Language**. It decides where words are cut at the end of lines, the
 quotation marks, the words decker prints ("Figure", "Contents"), and the dictionary.
 
@@ -17,7 +17,7 @@ Select the words and click the language in the status bar, or choose **Format, S
 ## Spelling
 
 Words that are not in the dictionary have a red line under them. Right-click one, or press **Shift+F10**
-with the caret in it.
+with the cursor in it.
 
 ![Suggestions for a word](../images/write-spelling.png)
 

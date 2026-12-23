@@ -84,11 +84,11 @@ impl Writer<'_> {
     pub(super) fn timing(&mut self, part: &Part, slide: &Slide, shapes: &[u32]) -> String {
         let changes_at_start = slide.elements.iter().flat_map(|element| &element.attrs.steps);
         if changes_at_start.filter(|step| step.at == 0).any(|step| !only_hides(step)) {
-            let message = "PowerPoint cannot change an element before the first click: that change is left out.";
+            let message = "PowerPoint cannot change an element before the first click: the change was left out.";
             self.warn(&part.place, "pptx.build", message);
         }
         if slide.elements.iter().any(|element| whole_reveal(element).is_some()) {
-            let message = "PowerPoint cannot show a table or a drawing part by part: it comes whole.";
+            let message = "PowerPoint cannot reveal a table or a drawing by part: it appears whole.";
             self.warn(&part.place, "pptx.reveal", message);
         }
         let size = self.presentation.settings.size;
@@ -123,7 +123,7 @@ impl Writer<'_> {
             Effect::Push => "<p:push dir=\"l\"/>",
         };
         if transition.duration < 0.0 {
-            self.warn(place, "pptx.transition", "A transition cannot take less than no time: it takes none.");
+            self.warn(place, "pptx.transition", "A transition with a negative duration was set to 0 s.");
         }
         let milliseconds = milliseconds(transition.duration);
         // Without the extension, PowerPoint knows three speeds only.

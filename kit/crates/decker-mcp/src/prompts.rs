@@ -16,9 +16,9 @@ pub fn listed() -> Value {
     json!({"prompts": [{
         "name": SUMMARIZE,
         "title": "Summarize paper",
-        "description": "Reads the PDF attached to an entry of your decker library, completes the entry and writes a \
-                        summary for you, from your research profile. You accept or change it in decker Library.",
-        "arguments": [{"name": "key", "title": "Citation key", "description": "The key of the entry.", "required": true}],
+        "description": "Reads the PDF attached to an entry of your decker library, completes the entry and writes \
+         a summary based on your research profile. You review and accept it in decker Library.",
+        "arguments": [{"name": "key", "title": "Citation key", "description": "The citation key of the entry.", "required": true}],
     }]})
 }
 

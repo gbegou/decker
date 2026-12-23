@@ -175,7 +175,7 @@ fn the_window_cannot_edit_while_a_macro_runs_and_stop_puts_the_document_back() {
     }
     let typed = on(&window.host, "Input", json!({"input": {"type": "Undo"}}));
     assert_eq!(typed["type"], "Failed", "{typed}");
-    assert!(typed["value"].as_str().is_some_and(|why| why.contains("is running")), "{typed}");
+    assert!(typed["value"].as_str().is_some_and(|why| why.contains("is already running")), "{typed}");
     // Reading is allowed.
     assert_eq!(on(&window.host, "Source", json!({}))["type"], "Source");
     let again = on(&window.host, "RunMacro", json!({"path": path, "consent": true}));

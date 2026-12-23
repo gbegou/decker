@@ -201,5 +201,5 @@ impl Host {
 
 /// The answer to a call that names nothing that can be presented.
 fn unknown(session: SessionId) -> Reply {
-    Reply::Failed(format!("Nothing to present is open under the number {}.", session.0))
+    Reply::Failed(format!("Presentation {} is no longer open.", session.0))
 }

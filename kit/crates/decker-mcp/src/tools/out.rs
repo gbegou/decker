@@ -90,7 +90,7 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "run_macro",
-            "Run a macro",
+            "Run macro",
             Effect::Overwrites,
             "Runs one of the person's Python macros on the document, as one step of undo, and answers with what it \
              printed. The person is asked to allow it, since a macro can do anything on their computer. There is no \
@@ -131,7 +131,7 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
         caller.permit(
             Permission::Export,
             format!("write {format:?} {}", to.display()),
-            format!("{} wants to write {}{known}. Allow it?", caller.name, to.display()),
+            format!("Allow {} to write {}{known}?", caller.name, to.display()),
         )?;
     }
     // What was edited just now must be in the pages.
@@ -197,7 +197,7 @@ fn run_macro(desk: &Desk, caller: &Caller, asked: Running) -> Answer {
         // The whole text: a yes is for what the macro is now, not for what it may become.
         format!("run {} {text}", entry.path),
         format!(
-            "{} wants to run the macro {} ({}) on {}. A macro can do anything on this computer. Allow it?",
+            "Allow {} to run the macro {} ({}) on {}? A macro can do anything on this computer.",
             caller.name,
             entry.file,
             path.display(),

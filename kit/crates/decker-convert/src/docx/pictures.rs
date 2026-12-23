@@ -51,7 +51,7 @@ impl Writer<'_> {
             Err(why) => {
                 self.warn(
                     "docx.picture",
-                    format!("The picture {} could not be put in the Word file: {why}.", picture.source),
+                    format!("Could not add the picture {} to the Word file: {why}.", picture.source),
                 );
                 plain_run("<w:i/>", &format!("[{}]", picture.source))
             }
@@ -100,7 +100,7 @@ impl Writer<'_> {
     /// and its size.
     fn media_of(&mut self, source: &str) -> Result<(usize, Size), String> {
         if !Path::new(source).components().all(|part| matches!(part, Component::Normal(_))) || source.is_empty() {
-            return Err(String::from("its file is not inside the document's folder"));
+            return Err(String::from("the file is outside the document folder"));
         }
         let extension = source.rsplit_once('.').map(|(_, extension)| extension.to_lowercase()).unwrap_or_default();
         let kind = match extension.as_str() {
@@ -111,13 +111,18 @@ impl Writer<'_> {
             other => return Err(format!("Word does not take .{other} pictures")),
         };
         if let Some(rank) = self.media.iter().position(|media| media.source == source) {
-            let size = size(&self.media[rank].bytes).ok_or("its size cannot be read")?;
+            let size = size(&self.media[rank].bytes).ok_or("the picture size could not be read")?;
             return Ok((rank + 1, size));
         }
-        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| format!("it cannot be read ({error})"))?;
-        let size = size(&bytes).ok_or("its size cannot be read")?;
+        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| {
+            format!(
+                "the file could not be read \
+         ({error})"
+            )
+        })?;
+        let size = size(&bytes).ok_or("the picture size could not be read")?;
         if size.width == 0 || size.height == 0 {
-            return Err(String::from("it is empty"));
+            return Err(String::from("the file is empty"));
         }
         let rank = self.media.len() + 1;
         self.media.push(Media { source: source.to_string(), name: format!("image{rank}.{kind}"), bytes });

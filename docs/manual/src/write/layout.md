@@ -1,7 +1,7 @@
 # Page layout and journals
 
 **View, Document and layout** opens the panel of the document. Its first part is the title, the authors,
-the abstract, the keywords and the language. The second is the look of the pages.
+the abstract, the keywords and the language. The second is the layout of the pages.
 
 ![The document in the layout of a journal](../images/write-layout.png)
 
@@ -14,7 +14,7 @@ The pages on the screen are close to the journal's, not the same: the journal ty
 When you [export to LaTeX](export.md), decker writes for the journal's own class, with its commands for
 authors and institutions.
 
-## Changing the look
+## Changing the layout
 
 Below that, everything can be changed: paper, margins, columns, font and size, line spacing, line numbers
 for reviewers, running heads, how sections, equations and lists are numbered, the style of citations. A field
@@ -25,7 +25,7 @@ Useful ones:
 - **Line numbers**.
 - **Line spacing**, for a double-spaced manuscript.
 - **Watermark**: "Draft".
-- **Chapters**, **Two-sided**, **Separate title page**.
+- **Chapter headings**, **Two-sided**, **Separate title page**.
 
 ## Authors and institutions
 

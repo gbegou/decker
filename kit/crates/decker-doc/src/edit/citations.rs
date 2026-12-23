@@ -34,6 +34,6 @@ impl Editor<'_> {
                 });
             }
         }
-        self.commit("Rename a work", operations, None)
+        self.commit("Rename citation key", operations, None)
     }
 }

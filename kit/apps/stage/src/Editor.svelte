@@ -192,7 +192,7 @@
         "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
       ],
     },
-    { title: "menu.table", items: ["insertSlideTable", "|", ...TABLE_MENU] },
+    { title: "menu.table", items: ["insertSlideTable", "|", ...TABLE_MENU], names: { insertSlideTable: "insertTable.inMenu" } },
     {
       title: "menu.arrange",
       items: [

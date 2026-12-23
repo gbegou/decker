@@ -128,16 +128,16 @@ pub enum EditError {
     #[error("the presentation has no slide {0:?}")]
     NoSlide(SlideId),
     /// No layout (nor theme) has this name.
-    #[error("the presentation has no layout {0:?}")]
+    #[error("Could not find the layout {0:?} in this presentation.")]
     NoLayout(String),
     /// No theme has this name.
-    #[error("the presentation has no theme {0:?}")]
+    #[error("Could not find the theme {0:?} in this presentation.")]
     NoTheme(String),
     /// The elements are not all in the same place (one slide, one group).
-    #[error("the elements are not all on the same slide or in the same group")]
+    #[error("Select elements of the same slide or the same group.")]
     Apart,
     /// The command needs more elements than were given.
-    #[error("this needs at least {0} elements")]
+    #[error("Select at least {0} elements first.")]
     TooFew(usize),
     /// The element is not a group.
     #[error("element {0:?} is not a group")]
@@ -145,12 +145,12 @@ pub enum EditError {
     /// An operation the command needs cannot be made (a text that has no such part).
     #[error(transparent)]
     Operation(#[from] OperationError),
-    /// What is selected is not what the command acts on: the words say what it needs.
-    #[error("this needs {0}")]
+    /// What is selected is not what the command acts on: the sentence says what to do.
+    #[error("{0}")]
     Unfit(&'static str),
     /// The command splits or joins paragraphs, and the caret is in another text (a cell,
     /// a caption).
-    #[error("this is done in a paragraph of a text box or a shape, not in {0:?}")]
+    #[error("This command works in the text of a text box or a shape, not in {0:?}.")]
     NotParagraph(Part),
     /// There is no paragraph to join this one with.
     #[error("element {0:?} has no paragraph to join this one with")]
@@ -170,10 +170,10 @@ pub enum EditError {
         index: usize,
     },
     /// The command would leave the presentation without a slide.
-    #[error("a presentation keeps at least one slide")]
+    #[error("A presentation needs at least one slide.")]
     LastSlide,
     /// A layout or a theme already has the name.
-    #[error("a layout or a theme is already named {0:?}")]
+    #[error("A layout or a theme named {0:?} already exists. Choose another name.")]
     NameTaken(String),
     /// No comment has this id.
     #[error("the presentation has no comment {0:?}")]
@@ -185,7 +185,7 @@ pub enum EditError {
     #[error(transparent)]
     Stale(#[from] Stale),
     /// The clipboard holds nothing.
-    #[error("there is nothing to paste")]
+    #[error("The clipboard is empty.")]
     EmptyClipboard,
 }
 

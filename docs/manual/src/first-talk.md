@@ -9,7 +9,7 @@ Click **New presentation…**. Choose where to keep it, for example
 
 ![decker Stage](images/stage-window.png)
 
-Here is the window with a talk under way. The slides are on the left, the slide you work on in the middle with your notes under it, and what
+Here is the window with a talk under way. The slides are on the left, the slide you work on in the middle with your speaker notes under it, and what
 you can change of it on the right.
 
 1. **Double-click the title** and type yours. Press **Escape** when done.
@@ -21,7 +21,7 @@ you can change of it on the right.
 ![Typing on a new slide](images/stage-text.png)
 
 4. Let the points come one at a time. Click the text once, so that it has a frame. In the panel,
-   under **Builds**, choose **By paragraph** in the list **Appearance**.
+   under **Builds**, choose **By paragraph** in the list **Reveal**.
 5. Click **Picture…** in the toolbar and choose a file. Drag it into place; it snaps to the
    other elements and to the middle of the slide.
 6. Under the slide, write what you want to say. Only you will see it.
@@ -35,6 +35,6 @@ alone.
 
 ## Next
 
-- [Builds](stage/builds.md): make things appear, move and change colour.
-- [Layouts and themes](stage/layouts.md): your own colours and logo.
+- [Builds](stage/builds.md): make things appear, move and change color.
+- [Layouts and themes](stage/layouts.md): your own colors and logo.
 - [Presenting](talk/presenting.md): rehearsing, two screens, jumping to a slide.

@@ -69,7 +69,7 @@ impl Host {
         let Some(place) = self.macro_place(session) else { return crate::host::unknown(session) };
         let file = PathBuf::from(path);
         let Ok(text) = std::fs::read_to_string(&file) else {
-            return Reply::Failed(format!("{path} cannot be read: is the macro still there?"));
+            return Reply::Failed(format!("Could not read {path}. Check that the macro still exists."));
         };
         let name = super::find::heading_of(&text, &file_name(&file)).name;
         let settings = self.macros.settings();
@@ -104,7 +104,7 @@ impl Host {
         let place = self.macro_place(session).ok_or("The document was closed.")?;
         let file = PathBuf::from(path);
         if !std::fs::read_to_string(&file).is_ok_and(|now| now == text) {
-            return Err(format!("{path} is not what it was when it was asked about: ask again."));
+            return Err(format!("{path} has changed since you allowed it. Run the macro again."));
         }
         let name = super::find::heading_of(text, &file_name(&file)).name;
         let run = self.launch(session, &place, &file, name)?;
@@ -119,7 +119,7 @@ impl Host {
         let package = self.macros.package();
         let found = self.macros.python_for(&place.folder);
         let Some(program) = found.program else {
-            return Err(found.report.problem.unwrap_or_else(|| "No Python was found.".to_string()));
+            return Err(found.report.problem.unwrap_or_else(|| "Python was not found.".to_string()));
         };
         let run = Arc::new(Run {
             name,
@@ -130,7 +130,7 @@ impl Host {
         {
             let mut runs = self.macros.runs();
             if runs.contains_key(&session) {
-                return Err("A macro is running on this document already: stop it first.".to_string());
+                return Err("A macro is already running on this document. Stop it first.".to_string());
             }
             runs.insert(session, Arc::clone(&run));
         }
@@ -180,7 +180,7 @@ impl Host {
             Ok(child) => child,
             Err(error) => {
                 let _ = self.dispatch(Call::EndStep { session, keep: false });
-                return Err(format!("{} cannot be started: {error}", program.path.display()));
+                return Err(format!("Could not start {}: {error}", program.path.display()));
             }
         };
         log::info!("macro on s{} started with {}", session.0, program.path.display());
@@ -355,7 +355,7 @@ impl Supervised {
             Some(0) => (MacroOutcome::Done, String::new()),
             Some(ABORTED) => (MacroOutcome::Aborted, last),
             Some(_) if !last.is_empty() => (MacroOutcome::Failed, last),
-            _ => (MacroOutcome::Failed, "The Python program ended unexpectedly.".to_string()),
+            _ => (MacroOutcome::Failed, "Python stopped unexpectedly.".to_string()),
         };
         let keep = outcome == MacroOutcome::Done;
         let ended = self.host.dispatch(Call::EndStep { session: self.session, keep });
@@ -363,7 +363,9 @@ impl Supervised {
         // may not be as it was, and the person is told so.
         let (outcome, message, restored) = match ended {
             Reply::Failed(why) if keep => (MacroOutcome::Failed, why, false),
-            Reply::Failed(why) => (outcome, format!("{message} (the document could not be put back: {why})"), false),
+            Reply::Failed(why) => {
+                (outcome, format!("{message} (Could not undo the changes of the macro: {why})"), false)
+            }
             _ => (outcome, message, !keep),
         };
         if let Some(selection) = &self.selection {

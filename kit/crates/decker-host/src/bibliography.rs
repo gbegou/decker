@@ -67,7 +67,7 @@ impl Host {
     /// library they come from: Stage has no manager of its own.
     fn change_works_of_slides(&self, session: crate::SessionId, change: decker_session::BibChange) -> Reply {
         let decker_session::BibChange::Import { text } = change else {
-            return Reply::Failed("the works of a presentation can only be added to".to_string());
+            return Reply::Failed("In a presentation, bibliography entries can only be added.".to_string());
         };
         self.change_slides(session, move |open| match open.import_works(&text) {
             Ok(changed) => (Reply::WorksChanged(Box::new(changed)), true),

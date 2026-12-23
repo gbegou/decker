@@ -93,9 +93,9 @@ impl Job {
             Ok(done) => done,
             Err(error) => {
                 let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
-                let message = format!("The document cannot be typeset: {}.", said.join("; "));
+                let message = format!("Could not typeset the document: {}.", said.join("; "));
                 let refusal = Diagnostic::error("typeset.refused", Place::Document, message)
-                    .with_hint("The pages shown are those from before the change.");
+                    .with_hint("The pages shown are from before the change.");
                 return Whole { number, state, laid: None, said: vec![refusal] };
             }
         };
@@ -120,7 +120,7 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
         .failed
         .iter()
         .map(|(block, message)| {
-            let message = format!("This block cannot be typeset: {message}.");
+            let message = format!("Could not typeset this block: {message}.");
             Diagnostic::error("typeset.block", Place::Block(*block), message)
         })
         .collect();
@@ -130,8 +130,8 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
     if let Some(problem) = &done.notations_problem {
         let place = Place::File { name: decker_science::notations::NOTATIONS_FILE.to_string(), line: None };
         diagnostics.push(
-            Diagnostic::error("typeset.notations", place, format!("The notations cannot be typeset: {problem}."))
-                .with_hint("The document is shown without them."),
+            Diagnostic::error("typeset.notations", place, format!("Could not typeset the notations: {problem}."))
+                .with_hint("The document is shown without notations."),
         );
     }
     diagnostics.extend(done.file_problems.iter().map(file_problem));

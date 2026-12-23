@@ -87,7 +87,7 @@ test("a table gets a column width, a landscape page, and two merged cells that a
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("End");
   await page.getByRole("menuitem", { name: "Table", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Table", exact: true }).nth(1).click();
+  await page.getByRole("menuitem", { name: "Insert table" }).click();
   await menu(page, "View", "toggleInspector");
   await panel.getByLabel("Column width (%)").fill("40");
   await panel.getByLabel("Column width (%)").press("Tab");

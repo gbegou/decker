@@ -99,7 +99,7 @@ fn web_view() -> Check {
         let version = places.iter().find_map(|place| registry(&format!("{place}{client}"), Some("pv")));
         return match version.filter(|version| version != "0.0.0.0") {
             Some(version) => Check::good(WHAT, format!("WebView2 {version}")),
-            None => Check::broken(WHAT, "WebView2 is not installed: the apps cannot open; get it from Microsoft"),
+            None => Check::broken(WHAT, "WebView2 is missing: the apps cannot open. Install it from Microsoft."),
         };
     }
     if cfg!(target_os = "macos") {
@@ -108,7 +108,11 @@ fn web_view() -> Check {
     let known = asked("ldconfig", &["-p"]).or_else(|| asked("/sbin/ldconfig", &["-p"])).unwrap_or_default();
     match known.lines().find(|line| line.contains("libwebkit2gtk-4.1")) {
         Some(line) => Check::good(WHAT, line.split("=>").last().unwrap_or(line).trim()),
-        None => Check::missing(WHAT, "WebKitGTK 4.1 was not found by ldconfig: without it the apps cannot open"),
+        None => Check::missing(
+            WHAT,
+            "WebKitGTK 4.1 is missing: the apps cannot open. Install it with the package \
+         manager.",
+        ),
     }
 }
 
@@ -122,13 +126,13 @@ fn writable(folder: &Path) -> Result<(), String> {
 /// The folder of the settings, the logs and the dictionaries of the person.
 fn config_folder() -> Check {
     /// What is looked at.
-    const WHAT: &str = "config folder";
+    const WHAT: &str = "settings folder";
     let Some(folder) = decker_spell::config_folder() else {
-        return Check::broken(WHAT, "the system names no home folder: settings and logs are not kept");
+        return Check::broken(WHAT, "no home folder: decker keeps no settings and no logs");
     };
     match writable(&folder) {
-        Ok(()) => Check::good(WHAT, format!("{} can be written", folder.display())),
-        Err(why) => Check::broken(WHAT, format!("{} cannot be written ({why})", folder.display())),
+        Ok(()) => Check::good(WHAT, format!("{} is writable", folder.display())),
+        Err(why) => Check::broken(WHAT, format!("{} is not writable ({why})", folder.display())),
     }
 }
 
@@ -141,10 +145,10 @@ fn working_folders() -> Check {
         Ok(()) => {
             let left = std::fs::read_dir(area.root())
                 .map_or(0, |entries| entries.flatten().filter(|one| one.path().is_dir()).count());
-            Check::good(WHAT, format!("{} can be written; {left} in use or left", area.root().display()))
+            Check::good(WHAT, format!("{} is writable; {left} in use or left over", area.root().display()))
         }
         Err(why) => {
-            Check::broken(WHAT, format!("{} cannot be written ({why}): files cannot be opened", area.root().display()))
+            Check::broken(WHAT, format!("{} is not writable ({why}): decker cannot open files", area.root().display()))
         }
     }
 }
@@ -181,14 +185,14 @@ fn fonts() -> Check {
     const WHAT: &str = "fonts";
     match Engine::new().font_families() {
         families if families.is_empty() => Check::broken(WHAT, "none: nothing can be typeset"),
-        families => Check::good(WHAT, format!("{} families come with decker", families.len())),
+        families => Check::good(WHAT, format!("{} font families included", families.len())),
     }
 }
 
 /// The programs the system opens `.dkw` and `.dks` files with.
 fn file_kinds() -> Check {
     /// What is looked at.
-    const WHAT: &str = "file kinds";
+    const WHAT: &str = "file types";
     let opened = |ending: &str, mime: &str| -> Option<String> {
         if cfg!(windows) {
             let kind = registry(&format!("HKCU\\Software\\Classes\\{ending}"), None)?;
@@ -205,7 +209,7 @@ fn file_kinds() -> Check {
         (Some(document), Some(presentation)) => {
             Check::good(WHAT, format!(".dkw opens with {document}, .dks with {presentation}"))
         }
-        _ => Check::missing(WHAT, "a double-click on a .dkw or .dks file does not open decker: install it again"),
+        _ => Check::missing(WHAT, "double-clicking a .dkw or .dks file does not open decker: reinstall it"),
     }
 }
 
@@ -221,9 +225,9 @@ fn macros() -> Check {
             Check::good(WHAT, format!("Python {} at {path}", version.unwrap_or_default()))
         }
         (Some(_), _, None) => {
-            Check::missing(WHAT, "Python is there but the decker package that comes with the apps is not")
+            Check::missing(WHAT, "Python is installed, but the decker package of the apps is missing")
         }
-        (None, _, _) => Check::missing(WHAT, found.problem.unwrap_or_else(|| "no Python was found".to_string())),
+        (None, _, _) => Check::missing(WHAT, found.problem.unwrap_or_else(|| "Python was not found".to_string())),
     }
 }
 

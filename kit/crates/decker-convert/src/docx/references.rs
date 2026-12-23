@@ -23,7 +23,8 @@ impl Writer<'_> {
         let found = self.numbers.labels.get(&reference.label).cloned();
         let bookmark = self.bookmarks.get(&reference.label).cloned();
         let (Some(target), Some(bookmark)) = (found, bookmark) else {
-            let message = format!("The reference to {} goes nowhere: no block has this label.", reference.label);
+            let message =
+                format!("The cross-reference to {} has no target: the label does not exist.", reference.label);
             self.warn("docx.reference", message);
             return self.words(&format!("??{}", reference.label));
         };
@@ -94,7 +95,7 @@ impl Writer<'_> {
             Some((form(&entry.short).unwrap_or_default(), form(&entry.long).unwrap_or_default(), entry.abbreviation))
         });
         let Some((short, long, abbreviation)) = found else {
-            let message = format!("The acronym {} is not in the notations: its name was written.", acronym.key);
+            let message = format!("The acronym {} is not in the notations: the name is written instead.", acronym.key);
             self.warn("docx.acronym", message);
             return self.words(&acronym.key);
         };

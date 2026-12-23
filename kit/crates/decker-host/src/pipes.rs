@@ -212,7 +212,7 @@ impl Remote {
                     return None;
                 }
                 Err(RecvTimeoutError::Disconnected) => {
-                    let said = "The program that holds the document has closed.";
+                    let said = "The program that holds the document was closed.";
                     return Some(json!({ "type": "Failed", "value": said }));
                 }
             }

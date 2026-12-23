@@ -60,10 +60,13 @@ fn design_of(presentation: &Presentation, selection: &Selection) -> Result<Conta
         Some(design @ (Container::Layout(_) | Container::Theme(_))) => Ok(design),
         Some(Container::Slide(id)) => {
             let slide = presentation.slide(id).ok_or(EditError::NoSlide(id))?;
-            let name = slide.attrs.layout.clone().ok_or(EditError::Unfit("a slide that uses a layout"))?;
+            let name = slide.attrs.layout.clone().ok_or(EditError::Unfit(
+                "This slide has no layout. Apply a layout \
+             first.",
+            ))?;
             Ok(if presentation.layout(&name).is_some() { Container::Layout(name) } else { Container::Theme(name) })
         }
-        _ => Err(EditError::Unfit("a slide to be shown")),
+        _ => Err(EditError::Unfit("Open a slide first.")),
     }
 }
 
@@ -84,7 +87,7 @@ impl Editor<'_> {
             _ => false,
         });
         if there {
-            return Err(EditError::Unfit("a layout without that field yet"));
+            return Err(EditError::Unfit("The layout already has this field."));
         }
         let index = elements.len();
         let size = self.presentation.settings.size;

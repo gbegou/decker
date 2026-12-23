@@ -85,7 +85,7 @@ pub struct PdfPages {
 
 /// Why a PDF could not be read.
 #[derive(Debug, thiserror::Error)]
-#[error("This file cannot be read as a PDF ({0}).")]
+#[error("This file is not a readable PDF ({0}).")]
 pub struct PdfReadError(String);
 
 impl PdfPages {

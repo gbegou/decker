@@ -43,7 +43,7 @@ fn open(path: &Path) -> Result<Paper, String> {
     let said = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
     let size = std::fs::metadata(path).map_err(|error| said(&error))?.len();
     if size > LARGEST {
-        return Err(said(&"the file is too large to be read"));
+        return Err(said(&"the file is too large"));
     }
     Paper::read(std::fs::read(path).map_err(|error| said(&error))?).map_err(|error| said(&error))
 }
@@ -57,7 +57,7 @@ pub fn read_paper(path: &Path, first: usize, count: usize) -> Result<PaperText, 
     let paper = open(path)?;
     let pages = paper.pages();
     if first == 0 || first > pages {
-        return Err(format!("{} has {pages} pages: there is no page {first}.", path.display()));
+        return Err(format!("{} has no page {first}: it has {pages} pages.", path.display()));
     }
     Ok(PaperText { pages, first, text: paper.text(first - 1..(first - 1 + count).min(pages)) })
 }
@@ -165,8 +165,8 @@ impl OpenLibrary {
         let places: Vec<PathBuf> = entry.files().iter().map(|written| self.place_of(written)).collect();
         match (places.iter().find(|place| place.is_file()), places.first()) {
             (Some(found), _) => Ok(found.clone()),
-            (None, Some(gone)) => Err(format!("The file is not there any more: {}.", gone.display())),
-            (None, None) => Err(format!("No PDF is attached to {key}.")),
+            (None, Some(gone)) => Err(format!("Could not find {}. It was moved or deleted.", gone.display())),
+            (None, None) => Err(format!("{key} has no PDF.")),
         }
     }
 
@@ -198,7 +198,7 @@ impl OpenLibrary {
         fields.extend(identifier::find(&first).iter().flat_map(identified));
         fields.retain(|field| !field.value.is_empty());
         let mut work = WorkEdit { kind: "article".to_string(), key: String::new(), fields };
-        let source = self.works().ok_or("This library holds notations: drop a PDF on a bibliography.")?;
+        let source = self.works().ok_or("This library holds notations. Drop the PDF on a bibliography.")?;
         if let Some((key, _)) = Known::of(source).same_as(&work.entry(), None) {
             self.attach(&key, file)?;
             return Ok((key, false));

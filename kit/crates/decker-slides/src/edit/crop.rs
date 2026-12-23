@@ -36,16 +36,16 @@ impl Editor<'_> {
     ///
     /// [`EditError::Unfit`] when the selection is not one picture, or nothing would be left.
     pub fn crop_picture(&mut self, selection: &Selection, crop: Crop, natural: Size) -> Result<Change, EditError> {
-        let [id] = selection.element_ids()[..] else { return Err(EditError::Unfit("a picture to be selected")) };
+        let [id] = selection.element_ids()[..] else { return Err(EditError::Unfit("Select a picture first.")) };
         let element = self.element(id)?;
         let ElementKind::Picture(picture) = &element.kind else {
-            return Err(EditError::Unfit("a picture to be selected"));
+            return Err(EditError::Unfit("Select a picture first."));
         };
         let sides = [crop.left, crop.bottom, crop.right, crop.top];
         let kept = (natural.width - crop.left - crop.right).min(natural.height - crop.top - crop.bottom);
         // Written so that a number that is none (NaN) is refused too.
         if !(kept >= LEAST && sides.iter().all(|cut| *cut >= 0.0)) {
-            return Err(EditError::Unfit("something of the picture to be left"));
+            return Err(EditError::Unfit("The crop must keep part of the picture."));
         }
         let (mut picture, mut attrs) = (picture.clone(), element.attrs.clone());
         attrs.rect = kept_rect(attrs.rect, attrs.rotation, seen(&picture), mirrored(crop, &picture), natural);

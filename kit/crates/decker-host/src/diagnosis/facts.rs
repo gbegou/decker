@@ -144,7 +144,7 @@ pub(crate) fn program() -> Vec<Fact> {
         fact("started with", if arguments.is_empty() { "nothing".to_string() } else { arguments.join(" ") }),
         fact("run", super::journal::run_name()),
         fact("debug mode", if super::mode::is_on() { "on" } else { "off" }),
-        fact("config folder", path(decker_spell::config_folder())),
+        fact("settings folder", path(decker_spell::config_folder())),
         fact("log", path(super::journal::file())),
     ]
 }

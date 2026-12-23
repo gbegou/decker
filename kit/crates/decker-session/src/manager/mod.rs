@@ -175,7 +175,7 @@ impl OpenLibrary {
     /// A sentence when there is a file already, or it cannot be written.
     pub fn create(path: &Path, kind: MasterKind) -> Result<(), String> {
         if path.exists() {
-            return Err(format!("{} exists already. Open it, or choose another name.", path.display()));
+            return Err(format!("{} already exists. Open it, or choose another name.", path.display()));
         }
         let text = match kind {
             MasterKind::Bibliography => "",
@@ -366,7 +366,7 @@ impl OpenLibrary {
         let (now, then) = if back { (&step.after, &step.before) } else { (&step.before, &step.after) };
         let end = step.at + now.len();
         if self.text.get(step.at..end) != Some(now.as_str()) {
-            return Err("The file was changed by another program since. The step cannot be undone.".to_string());
+            return Err("Could not undo: another program has changed the file since.".to_string());
         }
         let text = format!("{}{then}{}", &self.text[..step.at], &self.text[end..]);
         self.write(text)?;

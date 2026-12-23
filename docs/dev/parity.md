@@ -276,7 +276,7 @@ Kit paths are under `kit/`.
 
 | Capability | Old | Kit |
 |---|---|---|
-| Appear on click | `docs/src/steps.md` | **has**: `Builds.svelte` "Appear at the next click" |
+| Appear on click | `docs/src/steps.md` | **has**: `Builds.svelte` "Appear on next click" |
 | Disappear on click | `steps.md` | **has**: `Builds.svelte` "Disappear" |
 | Move, grow, spin, fill colour, text colour steps (drag at a click) | `steps.md`, lines 69–79 | **has**: a drag or a turn on the canvas viewed at a click (`SlideCanvas.svelte`, `PlaceAt`, `RotateAt`); buttons Move, Turn, Colour the text and the fields of a step |
 | Timeline: drag between clicks, order within a click | `steps.md`, lines 21–37 | **partly**: `Timeline.svelte` lists the builds click by click; a step's click and rank are fields; no dragging |

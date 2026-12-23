@@ -20,7 +20,7 @@ impl Writer<'_> {
     /// `None` (and a note in the export, once for each language) when there is none.
     fn babel_name(&mut self, tag: &str, place: Place) -> Option<&'static str> {
         if tag == NO_PROOFING {
-            let message = "No proofing has no LaTeX form: its text is written in the language around it.";
+            let message = "Text without spell check has no LaTeX form: it takes the language around it.";
             self.not_written(tag, place, message);
             return None;
         }
@@ -31,7 +31,7 @@ impl Writer<'_> {
             }
             None => {
                 let message =
-                    format!("babel has no name for the language {tag}: its text is written in the language around it.");
+                    format!("babel does not support the language {tag}: its text takes the language around it.");
                 self.not_written(tag, place, &message);
             }
         }
@@ -106,9 +106,9 @@ impl Writer<'_> {
             Some(name) => name,
             None => {
                 let message = if tag == NO_PROOFING {
-                    String::from("No proofing has no LaTeX form: the document is set as English.")
+                    String::from("A document without spell check has no LaTeX form: the language is set to English.")
                 } else {
-                    format!("babel has no name for the language {tag}: the document is set as English.")
+                    format!("babel does not support the language {tag}: the language is set to English.")
                 };
                 self.not_written(&tag, Place::Document, &message);
                 "english"

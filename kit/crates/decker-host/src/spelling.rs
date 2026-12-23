@@ -52,7 +52,7 @@ fn next_misspelt(
 /// The folder where the person can put a dictionary, as a reply.
 fn dictionary_folder(open: &mut decker_session::OpenDocument) -> (Reply, Option<decker_session::Done>) {
     let reply = open.dictionary_folder().map_or_else(
-        || Reply::Failed("the settings folder is not known".to_string()),
+        || Reply::Failed("decker has no settings folder on this computer".to_string()),
         |folder| Reply::Path(folder.display().to_string()),
     );
     (reply, None)

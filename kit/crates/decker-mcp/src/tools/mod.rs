@@ -184,11 +184,11 @@ a .dkw or .dks file, or of a document's folder; `list_documents` finds them.\n\
 same while the document is open and are not saved in the file.\n\
 - `edit_document` and `edit_presentation` take a list of edits made together, all or none, as one step the person can \
 undo. Give each call a short `label`: they see it.\n\
-- Look at what you made: `render` shows a page or a slide as a picture. Do it after changing the look of a slide. \
+- Look at what you made: `render` shows a page or a slide as a picture. Do it after changing the formatting of a slide. \
 `check` lists what is wrong.\n\
 - Text is Markdown; formulas are Typst math between dollar signs (`$a_1 / 2$`), not LaTeX.\n\
 - Edits are not saved until `save`. Before large changes, `save_version` keeps a version to come back to.\n\
-- When the person wants to decide themselves, set `propose`: the edits show as changes to accept or refuse.\n\
+- When the person wants to decide themselves, set `propose`: the edits show as changes to accept or reject.\n\
 - The person may leave comments on what to change: `read_review` lists them, `comment` answers.\n\
 - The person's libraries (bibliography, notations) need no document: `search_library`, `read_entries`, \
 `read_paper` for an attached PDF. You never write in a library: `propose_entry` and `propose_notation` leave a \

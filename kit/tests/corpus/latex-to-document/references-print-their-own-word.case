@@ -11,8 +11,8 @@ Cited \cite{knuth1984,lamport1994}, \citep[see][p.~3]{knuth1984} and Smith\citet
 See Fig. ??, Table ??, equation (??), Eqs. ?? and ??, Section -@sec:one, (??) and Fig. ??a.
 Cited [@knuth1984; @lamport1994], [see @knuth1984, p. 3] and Smith[]{}@lamport1994.
 === remarks
-latex.unknown-label: Nothing has the label "eq:ns" a reference points at: it is written "??".
-latex.unknown-label: Nothing has the label "eq:two" a reference points at: it is written "??".
-latex.unknown-label: Nothing has the label "fig:tank" a reference points at: it is written "??".
-latex.unknown-label: Nothing has the label "tab:runs" a reference points at: it is written "??".
-latex.no-bibliography: The document cites works but names no bibliography: its citations show their keys.
+latex.unknown-label: The label "eq:ns" does not exist: cross-references to it are written "??".
+latex.unknown-label: The label "eq:two" does not exist: cross-references to it are written "??".
+latex.unknown-label: The label "fig:tank" does not exist: cross-references to it are written "??".
+latex.unknown-label: The label "tab:runs" does not exist: cross-references to it are written "??".
+latex.no-bibliography: The document has citations but no bibliography: citations show their keys.

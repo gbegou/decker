@@ -215,7 +215,7 @@ impl Drafting {
         for id in ids {
             self.slide(*id)?;
             if self.presentation().slides().len() == 1 {
-                return Err("a presentation keeps at least one slide".to_string());
+                return Err("A presentation needs at least one slide.".to_string());
             }
             self.apply(Operation::RemoveSlide { slide: SlideId(*id) })?;
         }

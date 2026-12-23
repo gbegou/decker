@@ -53,7 +53,8 @@ pub(crate) const RECOVERY_EVERY: Duration = Duration::from_secs(15);
 
 /// What is said when the thread met a mistake of decker itself. The host, which writes the
 /// report of it, says where the report is instead.
-pub(crate) const PANICKED: &str = "decker met a problem and could not do this.";
+pub(crate) const PANICKED: &str = "Could not do this: decker met an internal problem. Choose Help ▸ Copy \
+ diagnostics to report it.";
 
 /// The function an app gives to receive the events. `FnMut` because it may keep
 /// something it changes at each call (a counter, a channel).
@@ -317,7 +318,7 @@ impl Worker {
                 match self.open.show_changes_since(&earlier) {
                     // The person asked to see changes: seeing none must not look like
                     // nothing happened.
-                    Ok(None) => self.emit(Event::Refused("Nothing differs from that version.".to_string())),
+                    Ok(None) => self.emit(Event::Refused("There are no differences from this version.".to_string())),
                     done => self.did(done.map_err(|error| error.to_string())),
                 }
             }
@@ -508,7 +509,7 @@ impl Worker {
         self.kept = Instant::now();
         log::trace!("recovery copy looked after");
         if let Err(error) = self.open.keep_recovery() {
-            self.emit(Event::Refused(format!("The recovery copy cannot be written: {error}")));
+            self.emit(Event::Refused(format!("Could not save the recovery copy: {error}")));
         }
     }
 

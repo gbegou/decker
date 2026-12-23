@@ -6,13 +6,13 @@ use decker_session::{is_presentation, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::place::Named;
+use crate::report::counted;
 use crate::{presentation, report};
 
 /// The arguments of `decker check`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document or presentation: a `.dkw` or `.dks` file, a `document.md` or
-    /// `presentation.toml` file, or the folder that holds one.
+    /// Document or presentation: a `.dkw` or `.dks` file, or a folder
     document: PathBuf,
 }
 
@@ -27,8 +27,13 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let delta = open.refresh(&Engine::new());
     let errors = report::print(open.document(), &delta.diagnostics);
     let words = delta.counts.words;
-    println!("{} page(s), {words} word(s), {} remark(s)", delta.page_count, delta.diagnostics.len());
-    outcome(errors, "the document has errors")
+    println!(
+        "{}, {}, {}",
+        counted(delta.page_count, "page"),
+        counted(words, "word"),
+        counted(delta.diagnostics.len(), "problem")
+    );
+    outcome(errors, "The document has errors.")
 }
 
 /// Runs the command on a presentation: what its companions and the typesetting have to
@@ -37,8 +42,8 @@ fn run_presentation(path: &Path) -> Result<(), String> {
     let mut open = presentation::open(path)?;
     let delta = open.refresh(&Engine::new());
     let errors = report::print_presentation(open.presentation(), &delta.diagnostics);
-    println!("{} slide(s), {} remark(s)", delta.slides.len(), delta.diagnostics.len());
-    outcome(errors, "the presentation has errors")
+    println!("{}, {}", counted(delta.slides.len(), "slide"), counted(delta.diagnostics.len(), "problem"));
+    outcome(errors, "The presentation has errors.")
 }
 
 /// The end of the command: a failure when an error was found.

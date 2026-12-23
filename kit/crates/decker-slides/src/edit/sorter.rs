@@ -60,7 +60,7 @@ impl Editor<'_> {
             }
         }
         if chosen.is_empty() {
-            return Err(EditError::Unfit("slides to be selected"));
+            return Err(EditError::Unfit("Select a slide first."));
         }
         chosen.sort_unstable();
         Ok(chosen)
@@ -224,10 +224,10 @@ impl Editor<'_> {
     /// [`EditError::Unfit`] when no slide is selected.
     pub fn set_notes(&mut self, selection: &Selection, notes: Text) -> Result<Change, EditError> {
         let chosen = self.chosen_slides(selection)?;
-        let Some(&(_, slide)) = chosen.first() else { return Err(EditError::Unfit("a slide to be selected")) };
+        let Some(&(_, slide)) = chosen.first() else { return Err(EditError::Unfit("Select a slide first.")) };
         let end = self.presentation.slide(slide).map_or(0, |found| found.notes.len());
         let operations = vec![Operation::ReplaceNotes { slide, start: 0, end, with: notes }];
-        self.commit(transaction("Notes", operations), selection.clone())
+        self.commit(transaction("Edit speaker notes", operations), selection.clone())
     }
 }
 /// The caret in the first text box of the slide a transaction adds, which is its title on

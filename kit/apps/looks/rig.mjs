@@ -1,4 +1,4 @@
-// What the walk needs around the pages: `decker serve`, the three apps built and served,
+// What the walk needs around the pages: `decker serve`, the four apps built and served,
 // a browser. Everything is kept in folders made for the run.
 
 import { spawn } from "node:child_process";
@@ -61,6 +61,7 @@ export async function start(names) {
     call: host.call,
     /**
      * A page of an app in a view, on what is at `path` (nothing: the start screen).
+     * decker Library takes a file and its kind: `{ kind: "Bibliography", path }`.
      * `stored` is put in the page's storage before it loads.
      */
     async page(app, view, path = null, stored = {}) {
@@ -77,7 +78,8 @@ export async function start(names) {
       await page.addInitScript((stored) => {
         for (const [key, value] of Object.entries(stored)) if (!localStorage.getItem(key)) localStorage.setItem(key, value);
       }, stored);
-      const open = path ? `&open=${encodeURIComponent(path)}` : "";
+      const file = path?.path ?? path;
+      const open = file ? `&${path.kind ? `kind=${path.kind}&path` : "open"}=${encodeURIComponent(file)}` : "";
       await page.goto(`${sites[app].resolvedUrls.local[0]}?serve=${port}&addresses=keep${open}`);
       return page;
     },

@@ -77,23 +77,23 @@ pub enum ConvertError {
     #[error(transparent)]
     Typeset(#[from] decker_typeset::CompileError),
     /// A file of the document would be written outside the folder of the export.
-    #[error("{0}: this path leads out of the folder")]
+    #[error("{0} points outside the folder.")]
     Outside(String),
     /// A zip archive (a Word file is one) could not be made or read.
-    #[error("the archive could not be made or read: {0}")]
+    #[error("Could not read or write the archive: {0}")]
     Zip(#[from] zip::result::ZipError),
     /// The archive would unpack into more than anybody's document: it is damaged, or made to
     /// fill the memory.
-    #[error("the file unpacks into far too much: it is damaged, or not a real document")]
+    #[error("The file is too large once unpacked. It is damaged, or it is not a document.")]
     TooLarge,
     /// The file read is not a Word document.
-    #[error("the file is not a Word document: {0}")]
+    #[error("The file is not a Word document: {0}")]
     NotWord(String),
     /// The file read is not a PowerPoint presentation.
-    #[error("the file is not a PowerPoint presentation: {0}")]
+    #[error("The file is not a PowerPoint presentation: {0}")]
     NotPowerPoint(String),
     /// The file to import is of no format decker reads.
-    #[error("{0}: only .tex, .md, .typ, .docx and .pptx files can be imported")]
+    #[error("Could not import {0}: decker imports .tex, .md, .typ, .docx and .pptx files.")]
     UnknownFormat(String),
     /// The file is a presentation, read with [`import_presentation`], not a document.
     #[error("{0} is a presentation, not a document")]
@@ -103,7 +103,7 @@ pub enum ConvertError {
     NotPresentation(String),
     /// The folder to import into holds a document already: an import is a new
     /// document, it never writes over one.
-    #[error("{0} already holds a document or a presentation")]
+    #[error("{0} already holds a document or a presentation. Choose another folder.. Choose another folder.")]
     Occupied(String),
 }
 

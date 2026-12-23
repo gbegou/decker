@@ -57,7 +57,7 @@ pub(crate) fn noted(session: SessionId, event: Event) -> Event {
         Event::Saved => log::info!("saved"),
         Event::Outside(outside) => log::info!("the files changed outside: {outside:?}"),
         Event::Delta(delta) => log::debug!(
-            "event Delta: revision {}, {} of {} pages changed, {} remarks",
+            "event Delta: revision {}, {} of {} pages changed, {} problems",
             delta.revision,
             delta.pages.len(),
             delta.page_count,
@@ -72,7 +72,7 @@ pub(crate) fn noted(session: SessionId, event: Event) -> Event {
         ),
         Event::Pages(pages) => log::debug!("event Pages: {} pictures", pages.len()),
         Event::SlideDelta(delta) => log::debug!(
-            "event SlideDelta: revision {}, {} of {} slides changed, {} remarks",
+            "event SlideDelta: revision {}, {} of {} slides changed, {} problems",
             delta.revision,
             delta.pages.len(),
             delta.slides.len(),

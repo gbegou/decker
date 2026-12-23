@@ -24,14 +24,19 @@ fn both_formats(mut spelling: Spelled, arguments: u8) -> Result<Spelled, String>
         return Ok(spelling);
     }
     if arguments > 0 || latex.contains('#') || typst.contains('#') {
-        return Err("A symbol with arguments needs both its Typst and its LaTeX form.".to_string());
+        return Err("A symbol with arguments needs a Typst form and a LaTeX form.".to_string());
     }
     if latex.is_empty() {
-        spelling.latex = to_latex(&typst).map_err(|error| format!("The Typst form has no LaTeX twin: {error}"))?;
+        spelling.latex = to_latex(&typst).map_err(|error| {
+            format!(
+                "Could not convert the Typst form to LaTeX: \
+         {error}"
+            )
+        })?;
     } else {
         let converted = to_typst(&latex);
         if let Some(problem) = converted.problems.first() {
-            return Err(format!("The LaTeX form has no Typst twin: {}", problem.message));
+            return Err(format!("Could not convert the LaTeX form to Typst. {}", problem.message));
         }
         spelling.typst = converted.typst;
     }

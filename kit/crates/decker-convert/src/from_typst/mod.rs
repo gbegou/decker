@@ -137,7 +137,7 @@ fn kept_as_code(source: &str, file: &str) -> Imported {
     let code = decker_doc::Code { source: source.to_string(), language: "typst".to_string(), caption: Text::new() };
     document.insert(usize::MAX, BlockAttrs::default(), BlockKind::Code(code));
     let place = Place::File { name: file.to_string(), line: None };
-    let message = "The source is nested too deeply to be read: it is kept as a block of code.".to_string();
+    let message = "The source is nested too deeply: it is kept as a block of code.".to_string();
     let diagnostics = vec![Diagnostic::warning("typst.nesting", place, message)];
     Imported { document, files: Vec::new(), made: Vec::new(), diagnostics }
 }
@@ -160,7 +160,7 @@ fn read_within(source: &str, file: &str) -> Imported {
         diagnostics: Vec::new(),
     };
     for error in source.root().errors() {
-        let message = format!("Typst cannot read this: {}.", error.message);
+        let message = format!("Could not read the Typst source: {}.", error.message);
         importer.remark("typst.syntax", importer.line(error.span), message);
     }
     if let Some(markup) = source.root().cast::<ast::Markup>() {
@@ -236,7 +236,7 @@ impl Importer<'_> {
         }
         self.push(BlockKind::Raw(decker_doc::Raw { typst, latex: String::new() }));
         self.after_raw = true;
-        let message = "What decker has no block for is kept as raw Typst: only Typst shows it.".to_string();
+        let message = "Unsupported content is kept as raw Typst: only Typst shows it.".to_string();
         self.mention("raw", "typst.raw", self.line(node.span()), message);
     }
 }

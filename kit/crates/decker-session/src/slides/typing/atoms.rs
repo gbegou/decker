@@ -58,7 +58,7 @@ impl OpenPresentation {
             self.copy_from_library(&offer.candidate.insert)?;
         }
         self.run(Command::Insert(Text::from_inlines(vec![offer.inline()])))?;
-        self.history.join_since(depth, "Cite");
+        self.history.join_since(depth, "Insert citation");
         Ok(true)
     }
 

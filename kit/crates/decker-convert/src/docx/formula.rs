@@ -104,7 +104,10 @@ impl Writer<'_> {
 
     /// Reports a formula that could not be written as Word math.
     pub(super) fn unwritten_formula(&mut self, why: &str) {
-        let message = format!("A formula could not be written as Word math: {why}. Its source is written instead.");
+        let message = format!(
+            "Could not convert a formula to Word math: {why}. The formula source is written \
+         instead."
+        );
         self.warn("docx.formula", message);
     }
 }

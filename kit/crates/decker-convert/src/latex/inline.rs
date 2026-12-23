@@ -117,8 +117,8 @@ impl Writer<'_> {
 
     /// Reports a formula that could not be written as LaTeX.
     pub(super) fn unwritten_formula(&mut self, block: BlockId, why: &str) {
-        let message = format!("A formula could not be written as LaTeX: {why}");
-        let hint = "Its source is in the exported file, to be rewritten by hand.";
+        let message = format!("Could not convert a formula to LaTeX: {why}");
+        let hint = "The formula source is in the exported file. Rewrite it by hand.";
         self.diagnostics.push(Diagnostic::warning("latex.formula", Place::Block(block), message).with_hint(hint));
     }
 
@@ -154,7 +154,7 @@ impl Writer<'_> {
     fn acronym(&mut self, acronym: &Acronym, block: BlockId) -> String {
         let known = self.notations.is_some_and(|set| set.acronyms.iter().any(|known| known.name == acronym.key));
         if !known {
-            let message = format!("The acronym {} is not in the notations: its name was written.", acronym.key);
+            let message = format!("The acronym {} is not in the notations: the name is written instead.", acronym.key);
             self.diagnostics.push(Diagnostic::warning("latex.acronym", Place::Block(block), message));
             return escape(&acronym.key);
         }

@@ -29,7 +29,7 @@ pub struct Paper {
 
 /// Why a PDF cannot be read.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("This file cannot be read as a PDF.")]
+#[error("This file is not a readable PDF.")]
 pub struct NotAPdf;
 
 /// What a PDF says of itself, when it does. Many say nothing, or the name of the file they were

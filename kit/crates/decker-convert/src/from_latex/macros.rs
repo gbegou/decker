@@ -74,7 +74,7 @@ fn stand_ins(latex: &str, count: usize) -> Vec<char> {
 fn typst_of(latex: &str, parameters: usize) -> Result<String, String> {
     let letters = stand_ins(latex, parameters);
     if letters.len() < parameters {
-        return Err("The body uses too many letters to tell its arguments apart.".to_string());
+        return Err("The body uses too many letters to tell the arguments apart.".to_string());
     }
     let mut body = latex.to_string();
     for (index, letter) in letters.iter().enumerate() {
@@ -140,11 +140,11 @@ pub fn read_macros(source: &str) -> Vec<ReadMacro> {
             problem: None,
         };
         if !definition.delimiters.is_empty() {
-            item.problem = Some("Its arguments are delimited (a \\def with more than #1#2).".to_string());
+            item.problem = Some("The arguments are delimited (a \\def with more than #1#2).".to_string());
         } else if definition.default.is_some() {
-            item.problem = Some("Its first argument is optional, which a notation cannot be.".to_string());
+            item.problem = Some("The first argument is optional, which notations do not support.".to_string());
         } else if !definition.rescan {
-            item.problem = Some("It is another name for a command (\\let).".to_string());
+            item.problem = Some("The macro only renames a command (\\let).".to_string());
         } else {
             match typst_of(&latex, definition.parameters) {
                 Ok(typst) => item.typst = typst,

@@ -35,7 +35,7 @@ impl Pass<'_, '_> {
             return Some(self.pipe_table(start, caption));
         }
         let kept = self.other_table(start)?;
-        let message = "A grid or simple table is kept as code: decker reads pipe tables.".to_string();
+        let message = "A grid or simple table is kept as code: decker reads only pipe tables.".to_string();
         self.importer.remark("pandoc.table", self.number(start), message);
         if let Some(caption) = caption {
             self.push(at, String::new());
@@ -134,7 +134,7 @@ impl Pass<'_, '_> {
         {
             return None;
         }
-        let message = "Definition lists are written as a term in bold and its definition.".to_string();
+        let message = "Definition lists were converted to paragraphs with the term in bold.".to_string();
         self.importer.mention("definitions", "pandoc.definition-list", self.number(at), message);
         self.push(at, format!("**{term}**"));
         let mut next = first;

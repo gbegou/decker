@@ -512,7 +512,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
     /// settings folder.
     pub fn add_to_dictionary(&mut self, word: &str) -> Result<(), SpellError> {
         let Some(folder) = &self.person else {
-            let reason = "decker does not know where to keep your settings on this computer".to_string();
+            let reason = "Could not save the settings: decker has no settings folder on this computer.".to_string();
             return Err(SpellError::Write { path: PathBuf::from(WORDS_FILE), reason });
         };
         let path = folder.join(WORDS_FILE);

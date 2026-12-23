@@ -270,7 +270,7 @@ fn framed(compiled: &Compiled, index: usize, svg: String) -> Option<PageView> {
 /// diagnostic at its line.
 pub(crate) fn file_problem(problem: &decker_typeset::FileProblem) -> Diagnostic {
     let place = Place::File { name: problem.file.clone(), line: problem.line };
-    let message = format!("{} cannot be used: {}.", problem.file, problem.message);
+    let message = format!("Could not use {}: {}.", problem.file, problem.message);
     Diagnostic::error("typeset.file", place, message).with_hint("The document is shown without this file.")
 }
 

@@ -91,7 +91,7 @@ fn a_file_open_twice_is_refused_and_a_file_changed_by_someone_else_is_not_overwr
 
     let refused = write(&host, session, "Our words.\n");
     assert_eq!(refused["type"], "Failed");
-    assert!(refused["value"].as_str().expect("a sentence").contains("changed by someone else"), "{refused}");
+    assert!(refused["value"].as_str().expect("a sentence").contains("changed on disk"), "{refused}");
     next(&received, "FileChanged");
 
     assert_eq!(call(&host, json!({"type": "SaveOver", "value": {"session": session}})), json!({"type": "Done"}));

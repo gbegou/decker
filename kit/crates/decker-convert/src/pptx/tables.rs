@@ -21,11 +21,11 @@ impl Writer<'_> {
     pub(super) fn table(&mut self, part: &mut Part, placed: &Placed<'_>, table: &TableBox) -> String {
         if placed.element.attrs.rotation != 0.0 {
             let place = part.place.clone();
-            self.warn(&place, "pptx.table", "PowerPoint cannot turn a table: it is written upright.");
+            self.warn(&place, "pptx.table", "PowerPoint cannot rotate a table: the rotation was left out.");
         }
         if !table.table.caption.is_empty() {
             let place = part.place.clone();
-            self.warn(&place, "pptx.caption", "PowerPoint tables have no caption: the caption is left out.");
+            self.warn(&place, "pptx.caption", "PowerPoint tables have no caption: the caption was left out.");
         }
         let grid: String = widths(table, placed.rect.width)
             .iter()

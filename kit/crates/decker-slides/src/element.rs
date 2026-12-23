@@ -187,8 +187,8 @@ impl ElementKind {
             ElementKind::Table(_) => "Table",
             ElementKind::Formula(_) => "Formula",
             ElementKind::Typst(_) => "Typst",
-            ElementKind::Outline(_) => "Plan",
-            ElementKind::References(_) => "References",
+            ElementKind::Outline(_) => "Outline",
+            ElementKind::References(_) => "Bibliography",
             ElementKind::Group(_) => "Group",
         }
     }

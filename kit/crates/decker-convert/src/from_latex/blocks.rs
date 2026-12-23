@@ -255,7 +255,7 @@ impl Importer<'_> {
             }
             name => {
                 if self.unknown_environments.insert(name.to_string()) {
-                    let message = format!("The environment {name} is not known: what it holds was read as text.");
+                    let message = format!("The environment {name} is not supported: its content was read as text.");
                     self.remark("latex.unknown-environment", node.span, message);
                 }
                 self.blocks(&environment.body, *inside);

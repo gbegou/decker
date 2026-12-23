@@ -11,10 +11,9 @@ use decker_host::diagnosis;
 /// The arguments of `decker diagnose`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document or the presentation the problem is with, if it is with one.
+    /// Document or presentation with the problem, if any
     document: Option<PathBuf>,
-    /// Writes a file instead of printing: a `.zip` that holds the logs and the reports of
-    /// failures too, or a `.txt` for the text alone.
+    /// Output file instead of printing: `.zip` with the logs and crash reports, or `.txt` with the text alone
     #[arg(short, long)]
     output: Option<PathBuf>,
 }
@@ -22,7 +21,7 @@ pub struct Arguments {
 /// Runs the command.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
     if let Some(document) = arguments.document.as_ref().filter(|document| !document.exists()) {
-        return Err(format!("there is no file or folder {}", document.display()));
+        return Err(format!("Could not find {}", document.display()));
     }
     let text = diagnosis::diagnose(arguments.document.as_deref())?;
     match &arguments.output {

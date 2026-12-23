@@ -10,10 +10,10 @@ Select an element, or several that come together, and choose **Arrange, Appear o
 The panel has the rest, under **Builds**:
 
 - **Appear on next click**, **Disappear**, **Move**, **Rotate**, **Change text color** each add a click.
-- For a text, the list **Appearance** can be **By paragraph**; for a table, one row or one column.
+- For a text, the list **Reveal** can be **By paragraph**; for a table, one row or one column.
 
 The builds of the element are listed there. Click one to change when it happens (on a click, with the one
-before, or after it), how long it takes, and its pace. **Remove** takes it away.
+before, or after it), how long it takes, and its easing. **Remove** takes it away.
 
 ## Seeing them
 

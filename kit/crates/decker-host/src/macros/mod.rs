@@ -187,7 +187,7 @@ impl Host {
         let path = path.map(|path| path.trim().to_string()).filter(|path| !path.is_empty());
         if let Some(path) = &path {
             if !Path::new(path).is_file() {
-                return Reply::Failed(format!("{path} is not a file: choose the Python program itself."));
+                return Reply::Failed(format!("{path} is not a file. Choose the Python program."));
             }
         }
         match self.macros.settings().set_python(path.as_deref().map(Path::new)) {
@@ -200,7 +200,11 @@ impl Host {
     fn new_macro(&self, session: SessionId, name: &str, scope: MacroScope, from: Option<&str>) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
         let Some(folder) = self.macro_folder(&place, scope) else {
-            return Reply::Failed("This computer has no place to keep your macros.".to_string());
+            return Reply::Failed(
+                "Could not find the macro folder: decker has no settings folder on this \
+             computer."
+                    .to_string(),
+            );
         };
         match find::make_new(&folder, name, place.presentation, from) {
             Ok(path) => Reply::Path(path.to_string_lossy().into_owned()),
@@ -212,7 +216,11 @@ impl Host {
     fn open_macro_folder(&self, session: SessionId, scope: MacroScope) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
         let Some(folder) = self.macro_folder(&place, scope) else {
-            return Reply::Failed("This computer has no place to keep your macros.".to_string());
+            return Reply::Failed(
+                "Could not find the macro folder: decker has no settings folder on this \
+             computer."
+                    .to_string(),
+            );
         };
         if let Err(error) = std::fs::create_dir_all(&folder) {
             return Reply::Failed(format!("{}: {error}", folder.display()));
@@ -248,7 +256,10 @@ impl Host {
     /// Why a session cannot be edited now: a macro runs on it. `None` when none does.
     pub fn kept_by_macro(&self, session: SessionId) -> Option<String> {
         let run = self.macros.runs().get(&session).cloned()?;
-        Some(format!("The macro \"{}\" is running: wait until it ends, or stop it from the Macros menu.", run.name))
+        Some(format!(
+            "The macro \"{}\" is already running. Wait until it ends, or stop it in the Macros menu.",
+            run.name
+        ))
     }
 }
 

@@ -225,7 +225,7 @@ impl Importer<'_> {
             ast::Expr::FuncCall(call) if callee(call) == "table.cell" => {
                 let (positional, args) = arguments(call);
                 if named(&args, "colspan").is_some() || named(&args, "rowspan").is_some() {
-                    let message = "A merged cell of a table is written as one cell.".to_string();
+                    let message = "A merged table cell was converted to a single cell.".to_string();
                     self.mention("merged", "typst.merged-cells", self.line(call.span()), message);
                 }
                 let exprs: Vec<ast::Expr> =

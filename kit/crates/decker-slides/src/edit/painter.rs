@@ -112,7 +112,7 @@ impl Editor<'_> {
         let look = look_of(&self.element(from)?.kind);
         let ids = selection.element_ids();
         if ids.is_empty() {
-            return Err(EditError::Unfit("elements to be selected"));
+            return Err(EditError::Unfit("Select an element first."));
         }
         let mut operations = Vec::new();
         for id in ids {
@@ -156,7 +156,7 @@ impl Editor<'_> {
     ) -> Result<Change, EditError> {
         let ids = selection.element_ids();
         if ids.is_empty() {
-            return Err(EditError::Unfit("elements to be selected"));
+            return Err(EditError::Unfit("Select an element first."));
         }
         let mut operations = Vec::new();
         for id in ids {

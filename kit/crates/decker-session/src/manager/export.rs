@@ -41,7 +41,7 @@ const IMPORTED: [&str; 4] = ["bib", "ris", "json", "txt"];
 pub fn read_references(path: &Path) -> Result<String, String> {
     let ending = path.extension().map(|ending| ending.to_string_lossy().to_lowercase()).unwrap_or_default();
     if !IMPORTED.contains(&ending.as_str()) {
-        return Err(format!("{} is not a .bib, .ris or .json file.", path.display()));
+        return Err(format!("Could not export to {}. Use a name that ends in .bib, .ris or .json.", path.display()));
     }
     kept_text::read(path).map(|(text, _)| text)
 }
@@ -67,7 +67,7 @@ impl OpenLibrary {
     pub fn export(&self, names: &[String], form: ExportForm, path: &Path) -> Result<(), String> {
         let full = crate::full_path(path);
         if full == self.path {
-            return Err("This is the library itself. Choose another name for the export.".to_string());
+            return Err("The library has this name. Choose another name for the export.".to_string());
         }
         kept_text::write(path, &self.exported(names, form)?, Encoding::Utf8)
     }

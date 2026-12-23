@@ -13,7 +13,7 @@
 - [Writing](write/writing.md)
 - [Formulas](write/formulas.md)
 - [Figures, tables and drawings](write/figures.md)
-- [References in the text](write/references.md)
+- [Cross-references and citations](write/references.md)
 - [The bibliography](write/bibliography.md)
 - [Notations and acronyms](write/notations.md)
 - [Languages and spelling](write/languages.md)

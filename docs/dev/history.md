@@ -274,7 +274,7 @@ Done:
   document tracked changes that say what changed since the version
   (`decker_doc::diff`, then `Editor::rewrite`). They are reviewed in the panel of
   changes like any other, and one undo takes the marks away.
-- decker Write: the Versions panel (File or View menu) with "Save a version",
+- decker Write: the Versions panel (File or View menu) with "Save version",
   "Compare" and "Go back"; a browser test covers the three.
 
 - Sharing (`decker-history/src/share.rs`, `decker-host/src/sharing.rs`): a document is

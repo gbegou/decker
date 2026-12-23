@@ -194,9 +194,9 @@ pub fn called(form: Form, outcome: &Outcome) -> Value {
 }
 
 /// The words of the two ways to say yes.
-const ONCE: &str = "Yes, this time";
+const ONCE: &str = "Allow once";
 /// See [`ONCE`].
-const WHILE_RUNNING: &str = "Yes, until this program ends";
+const WHILE_RUNNING: &str = "Allow until this program ends";
 
 /// A question for the person, as the program is asked to put it.
 pub fn asked(question: &Question) -> Value {
@@ -205,7 +205,7 @@ pub fn asked(question: &Question) -> Value {
         "message": question.sentence,
         "requestedSchema": {
             "type": "object",
-            "properties": {"allow": {"type": "string", "title": "Allow it?", "enum": [ONCE, WHILE_RUNNING]}},
+            "properties": {"allow": {"type": "string", "title": "Allow?", "enum": [ONCE, WHILE_RUNNING]}},
             "required": ["allow"],
         },
     })

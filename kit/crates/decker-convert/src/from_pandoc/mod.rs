@@ -230,7 +230,7 @@ impl Importer<'_> {
         match decker_doc::format::read(&markdown, &BTreeSet::new()) {
             Ok(document) => document,
             Err(error) => {
-                let message = format!("The text could not be read: {error}.");
+                let message = format!("Could not read the text: {error}.");
                 self.diagnostics.push(Diagnostic::error("pandoc.body", Place::Document, message));
                 Document::new()
             }

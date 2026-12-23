@@ -35,26 +35,26 @@ pub enum HistoryError {
     },
     /// The folder is inside a git repository that is not its own: its versions are
     /// those of that repository, which decker leaves alone.
-    #[error("this folder is part of the git repository at {0}: its versions are kept there, with git")]
+    #[error("This folder is part of the git repository at {0}. Its versions are kept there, with git.")]
     Inside(String),
     /// There is no version with this id.
-    #[error("there is no version {0}")]
+    #[error("Version {0} does not exist.")]
     NoVersion(String),
     /// Something about sharing needs a version, and none was saved yet.
-    #[error("save a version first: there is nothing to share yet")]
+    #[error("There is no version to share yet. Save a version first.")]
     NothingYet,
     /// The document is not shared: it was given no place to be sent to.
-    #[error("this document is not shared yet: say where to share it first")]
+    #[error("This document is not shared yet. Choose where to share it first.")]
     NotShared,
     /// The shared place has versions this folder has not received.
-    #[error("someone shared changes you do not have yet: receive them first, then send")]
+    #[error("Someone else sent changes. Receive them first, then send yours.")]
     Behind,
     /// The shared place holds a document that has nothing in common with this one.
-    #[error("the shared place holds another document, not an earlier or later state of this one")]
+    #[error("The address holds another document. Choose another address.")]
     Unrelated,
     /// The shared place asks who is there: a user name and an access token (or
     /// password) are needed, or those given were refused.
-    #[error("the shared place asks for a user name and an access token, or refused those given")]
+    #[error("The server refused the user name or the access token. Check them, then try again.")]
     Access,
 }
 

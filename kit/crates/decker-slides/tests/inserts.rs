@@ -51,7 +51,7 @@ fn a_plan_slide_has_its_title_and_the_plan_where_the_body_was() {
     assert_eq!(after.slide_index(new[0]), Some(1));
     assert_eq!(made.title(), "Outline");
     let kinds: Vec<&str> = made.elements.iter().map(|element| element.kind.word()).collect();
-    assert_eq!(kinds, ["Text", "Plan"]);
+    assert_eq!(kinds, ["Text", "Outline"]);
 }
 
 #[test]

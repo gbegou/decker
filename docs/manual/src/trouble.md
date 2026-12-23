@@ -5,7 +5,7 @@
 **A red message is in my page.** A formula or a piece of Typst cannot be read. Click it and correct it: the message
 says what is not understood. **View, Problems** lists all of them.
 
-**A citation or a reference shows no number.** Its key or its label does not exist: see **View, Problems**.
+**A citation or a cross-reference shows no number.** Its key or its label does not exist: see **View, Problems**.
 
 **I see nothing on my new slide.** Its places for text are empty. Double-click near the top.
 

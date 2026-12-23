@@ -59,7 +59,10 @@ impl Works {
         for name in &document.meta.bibliography {
             let place = Place::File { name: name.clone(), line: None };
             if !name.to_lowercase().ends_with(".bib") {
-                let message = format!("The bibliography {name} is not a BibTeX file: Word export reads only those.");
+                let message = format!(
+                    "The bibliography {name} is not a BibTeX file: the Word export reads only \
+                 BibTeX."
+                );
                 diagnostics.push(Diagnostic::warning("docx.bibliography", place, message));
                 continue;
             }
@@ -69,7 +72,7 @@ impl Works {
                     entries.extend(file.entries().map(|entry| (entry.key.clone(), entry.clone())));
                 }
                 Err(error) => {
-                    let message = format!("The bibliography {name} could not be read: {error}.");
+                    let message = format!("Could not read the bibliography {name}: {error}.");
                     diagnostics.push(Diagnostic::warning("docx.bibliography", place, message));
                 }
             }
@@ -129,7 +132,11 @@ impl Writer<'_> {
         let mut pieces = Vec::new();
         for item in &citation.items {
             if !self.works.entries.contains_key(&item.key) {
-                let message = format!("The work {} is not in the bibliography: its key was written.", item.key);
+                let message = format!(
+                    "The entry {} is not in the bibliography: the citation key is written \
+                 instead.",
+                    item.key
+                );
                 self.warn("docx.citation", message);
             }
             let before = if item.prefix.is_empty() { String::new() } else { format!("{} ", item.prefix) };

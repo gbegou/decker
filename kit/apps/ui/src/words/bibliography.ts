@@ -14,6 +14,7 @@ export const bibliography = {
   "form.stay": command("Continue editing"),
   "form.drop": command("Discard"),
   "bibliography.title": heading("Bibliography"),
+  "bibliography.hint": hint("Select an entry to edit, or add a new one."),
   "bibliography.count": status("{count} {count|entry|entries}"),
   "bibliography.search": command("Search…"),
   "bibliography.sort": label("Sort by"),
@@ -149,6 +150,5 @@ export const bibliography = {
   "keywords.changed": status("{count} {count|entry|entries} changed"),
   "panel.dock": command("Dock"),
   "panel.detach": command("Undock"),
-  "panel.hint": hint("Select an entry to edit, or add a new one."),
   "panel.closed": error("The document was closed. Open it again to use this window."),
 } satisfies Table;

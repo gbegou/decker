@@ -72,7 +72,7 @@ fn the_doctor_looks_at_each_thing_decker_needs() {
     let home = tempfile::tempdir().expect("a folder");
     let output = decker(home.path(), &["doctor"]);
     let printed = String::from_utf8_lossy(&output.stdout).into_owned();
-    for what in ["programs", "web view", "config folder", "dictionaries", "fonts", "file kinds", "macros"] {
+    for what in ["programs", "web view", "settings folder", "dictionaries", "fonts", "file types", "macros"] {
         assert!(printed.contains(what), "{what} in {printed}");
     }
 }

@@ -82,7 +82,7 @@ fn inline(
         };
         index += count;
         if depth == 0 {
-            let message = format!("`{}` is inside too many other inputs; it is left as it is.", span.slice(source));
+            let message = format!("`{}` is nested in too many inputs: it is left as is.", span.slice(source));
             problems.push(Problem::new(ProblemKind::InputDepthLimit, span, message));
             continue;
         }
@@ -91,13 +91,13 @@ fn inline(
             continue;
         }
         let Some(content) = read_file(&name, read) else {
-            let message = format!("The file `{name}` named by `{}` could not be read.", span.slice(source));
+            let message = format!("Could not read the file `{name}` of `{}`.", span.slice(source));
             problems.push(Problem::new(ProblemKind::MissingFile, span, message));
             continue;
         };
         *room = room.saturating_sub(content.len() + EACH);
         if *room == 0 {
-            let message = format!("The files put in are too large all together: from `{name}` on they are left out.");
+            let message = format!("The input files are too large together: from `{name}` on, they are left out.");
             problems.push(Problem::new(ProblemKind::InputDepthLimit, span, message));
             continue;
         }

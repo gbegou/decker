@@ -38,7 +38,7 @@ const LAYOUTS: [(&str, Preset); 7] = [
     (TITLE_LAYOUT, Preset::Title),
     ("Title and content", Preset::Content),
     (SECTION_LAYOUT, Preset::Section),
-    ("Two contents", Preset::TwoContents),
+    ("Two content", Preset::TwoContents),
     ("Comparison", Preset::Comparison),
     ("Title only", Preset::TitleOnly),
     ("Blank", Preset::Blank),

@@ -58,7 +58,7 @@ pub enum ReuseError {
     #[error(transparent)]
     Notations(#[from] decker_science::notations::NotationError),
     /// There was nothing to bring.
-    #[error("There is nothing to bring from this presentation.")]
+    #[error("This presentation has no slides or layouts to insert.")]
     Nothing,
     /// The presentation could not take it.
     #[error(transparent)]

@@ -33,7 +33,7 @@ export function starter(what: Starter): string {
         `#import "${CETZ_PLOT}": plot`,
         "#set text(size: 14pt)",
         "#context cetz.canvas({",
-        "  let ink = text.fill // the colour of the slide's text",
+        "  let ink = text.fill // the text color of the slide",
         "  cetz.draw.set-style(axes: (stroke: ink, tick: (stroke: ink)))",
         "  plot.plot(size: (14, 8), x-label: $t$, y-label: $y$, x-tick-step: 1, y-tick-step: 0.5, {",
         "    plot.add(domain: (0, 2 * calc.pi), x => calc.sin(x))",

@@ -313,7 +313,7 @@ fn a_small_archive_that_unpacks_into_a_huge_one_is_refused() {
     }
     let bomb = zip.finish().expect("finished").into_inner();
     let refused = from_docx::read(&bomb).expect_err("refused").to_string();
-    assert!(refused.contains("far too much"), "{refused}");
+    assert!(refused.contains("too large once unpacked"), "{refused}");
 }
 
 #[test]
@@ -352,7 +352,7 @@ fn a_file_that_puts_itself_in_twice_ends() {
     let main = "\\begin{document}Hello \\input{main} \\input{main} there.\\end{document}";
     let (result, _) = ends("a file in itself", move || imported(&path, main));
     let said = result.expect("imported").diagnostics;
-    assert!(said.iter().any(|one| one.message.contains("too large all together")), "{said:?}");
+    assert!(said.iter().any(|one| one.message.contains("too large together")), "{said:?}");
 }
 
 #[test]

@@ -51,12 +51,12 @@ impl Clipboard {
     /// [`EditError::Unfit`] when nothing, or a caret only, is selected.
     pub fn copy(presentation: &Presentation, selection: &Selection) -> Result<Clipboard, EditError> {
         match selection {
-            Selection::Nothing => Err(EditError::Unfit("something to be selected")),
+            Selection::Nothing => Err(EditError::Unfit("Select something first.")),
             Selection::Slides(ids) => {
                 let chosen = presentation.slides().iter().filter(|slide| ids.contains(&slide.id));
                 let slides: Vec<Slide> = chosen.cloned().collect();
                 if slides.is_empty() {
-                    return Err(EditError::Unfit("slides to be selected"));
+                    return Err(EditError::Unfit("Select a slide first."));
                 }
                 Ok(Clipboard::Slides(slides))
             }
@@ -68,7 +68,7 @@ impl Clipboard {
                     copies.push(copy);
                 }
                 if copies.is_empty() {
-                    return Err(EditError::Unfit("elements to be selected"));
+                    return Err(EditError::Unfit("Select an element first."));
                 }
                 Ok(Clipboard::Elements(copies))
             }
@@ -97,7 +97,7 @@ fn element_text(element: &Element) -> Option<String> {
 fn copy_text(presentation: &Presentation, selection: &Selection) -> Result<Clipboard, EditError> {
     let (from, to) = selection.text_range()?;
     if from == to {
-        return Err(EditError::Unfit("text to be selected"));
+        return Err(EditError::Unfit("Select text first."));
     }
     let element = presentation.element(from.element).ok_or(EditError::NoElement(from.element))?;
     let body = super::typing::body(&element.kind);
@@ -149,7 +149,7 @@ impl Editor<'_> {
             Selection::Slides(_) => self.remove_slides(selection, name),
             Selection::Elements { .. } => self.remove_elements(selection, name),
             Selection::Text { .. } => self.remove_text(selection, name),
-            Selection::Nothing => Err(EditError::Unfit("something to be selected")),
+            Selection::Nothing => Err(EditError::Unfit("Select something first.")),
         }
     }
 
@@ -197,7 +197,7 @@ impl Editor<'_> {
     /// would cover elements of the same rectangles (pasted twice, or where they were
     /// copied), they move a little to the right and down.
     fn paste_elements(&mut self, selection: &Selection, mut elements: Vec<Element>) -> Result<Change, EditError> {
-        let container = selection.container(self.presentation).ok_or(EditError::Unfit("a slide to be shown"))?;
+        let container = selection.container(self.presentation).ok_or(EditError::Unfit("Open a slide first."))?;
         let there: Vec<Rect> =
             self.presentation.elements(&container).unwrap_or_default().iter().map(|own| own.attrs.rect).collect();
         let mut steps = 0;

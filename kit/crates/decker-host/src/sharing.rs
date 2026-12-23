@@ -81,10 +81,10 @@ impl Host {
         // "received" is made of it.
         self.send(session, Request::Receive { base, theirs, author: version.author.clone() });
         self.send(session, Request::Save);
-        let note = format!("Received the changes of {}", version.author);
+        let note = format!("Received changes from {}", version.author);
         let concluded = self.ask_for(session, move |open| {
             if open.is_modified() {
-                return Err("The document could not be saved after receiving the changes.".to_string());
+                return Err("Could not save the document after receiving the changes. Save it again.".to_string());
             }
             let versions = Versions::start(open.folder().path()).map_err(|error| error.to_string())?;
             versions.conclude(&version.id, &note, &signer).map_err(|error| error.to_string())

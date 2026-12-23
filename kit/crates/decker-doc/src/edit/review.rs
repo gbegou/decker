@@ -107,7 +107,7 @@ impl Editor<'_> {
         let id = self.document.new_comment_id();
         let comment = Comment { id, note: self.note(words), replies: Vec::new(), resolved: false };
         let operations = vec![Operation::PutComment { comment }, replace_text(span, passage.with_comment(id.0))];
-        Ok((id, self.commit("Comment", operations, None)?))
+        Ok((id, self.commit("Add comment", operations, None)?))
     }
 
     /// Removes a comment, and its mark from the passage it was on.

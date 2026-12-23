@@ -85,7 +85,7 @@
   let source: "document" | "library" = $state("document");
   let library = $state<NotationLibraryView | null>(null);
   let showLanguages = $state(false);
-  /** Whether "Keep only used notations" waits for a yes. */
+  /** Whether "Remove unused notations" waits for a yes. */
   let sure = $state(false);
   /** What the last change said, or why it failed. */
   let said = $state("");
@@ -272,6 +272,7 @@
 <ManagerFrame
   title={say("notations.title")}
   count={say("notations.count", { count: rows.length })}
+  hint={say("notations.hint")}
   {windowed}
   {onplace}
   busy={showLanguages || importing || grouping !== null || renaming !== null || editing !== null}

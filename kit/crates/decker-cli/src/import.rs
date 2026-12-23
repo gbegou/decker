@@ -23,23 +23,18 @@ use decker_container::{Area, Home, Kind, Working};
 use decker_convert::{ConvertError, SourceFormat};
 use decker_doc::Diagnostic;
 
-use crate::report;
+use crate::report::{self, counted};
 
 /// The arguments of `decker import`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The file to read: the main `.tex` file of a LaTeX document, a pandoc Markdown
-    /// file (`.md`), a Typst file (`.typ`), a Word file (`.docx`) or a PowerPoint file
-    /// (`.pptx`, read as a presentation).
+    /// File to import: `.tex` (the main file), `.md`, `.typ`, `.docx` or `.pptx`
     source: PathBuf,
-    /// Where to write the document: a `.dkw` file (a `.dks` file for a presentation), or a
-    /// folder. Without it, a file: for LaTeX, next to the folder of the source and named
-    /// after it (`paper.dkw`); for a single file, next to it and named after it
-    /// (`thesis.docx` gives `thesis.dkw`, `talk.pptx` `talk.dks`).
+    /// Output file (`.dkw`, or `.dks` for a presentation) or folder [default: a file beside the
+    /// source; for LaTeX, beside the source folder]
     #[arg(short, long)]
     output: Option<PathBuf>,
-    /// Also print how many remarks there are of each kind, one kind a line
-    /// (`latex.unknown-command<TAB>3`): what the run over the arXiv set counts.
+    /// Also print the number of problems of each type, one type per line
     #[arg(long)]
     tally: bool,
 }
@@ -55,8 +50,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         None => default_file(source, format)?,
     };
     let diagnostics = write(source, format, &output)?;
-    let remarks = diagnostics.len();
-    println!("{} ({remarks} remark{})", output.display(), if remarks == 1 { "" } else { "s" });
+    println!("{} ({})", output.display(), counted(diagnostics.len(), "problem"));
     if arguments.tally {
         // A `BTreeMap` keeps its keys in order: the kinds are printed sorted.
         let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
@@ -78,8 +72,13 @@ fn write(source: &Path, format: SourceFormat, output: &Path) -> Result<Vec<Diagn
     let kind = if presentation { Kind::Presentation } else { Kind::Document };
     let into_file = matches!(Home::of(output), Home::File { .. });
     if into_file && Kind::of_path(output) != Some(kind) {
-        let what = if presentation { "A presentation is a .dks file" } else { "A document is a .dkw file" };
-        return Err(format!("{}: {what}.", output.display()));
+        let what = if presentation {
+            "a presentation needs a name that ends in .dks"
+        } else {
+            "a document needs a \
+         name that ends in .dkw"
+        };
+        return Err(format!("Could not write {}: {what}.", output.display()));
     }
     let mut remarks = Vec::new();
     // What is read is written into the folder `to`: the output itself, or a folder that is

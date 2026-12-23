@@ -99,7 +99,7 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
         Err(error) => preparer.diagnostics.push(Diagnostic::error(
             "pandoc.body",
             Place::Document,
-            format!("The text of the document could not be written: {error}."),
+            format!("Could not write the document text: {error}."),
         )),
     }
     Written { markdown, diagnostics: preparer.diagnostics }
@@ -150,7 +150,7 @@ pub fn export(
             Err(_) => written.diagnostics.push(Diagnostic::warning(
                 "pandoc.missing-file",
                 Place::File { name: companion.clone(), line: None },
-                format!("The file {companion} is not in the document's folder: it was not copied."),
+                format!("The file {companion} is not in the document folder: it was not copied."),
             )),
         }
     }
@@ -171,7 +171,7 @@ fn definitions(document: &Document, notations: Option<&NotationSet>, diagnostics
     let latex = match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &|_| None) {
         Ok(latex) => latex,
         Err(error) => {
-            let message = format!("The notations could not be written as TeX commands: {error}.");
+            let message = format!("Could not convert the notations to TeX commands: {error}.");
             diagnostics.push(Diagnostic::error("pandoc.notations", Place::Document, message));
             return String::new();
         }

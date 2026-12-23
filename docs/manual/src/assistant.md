@@ -117,8 +117,8 @@ your window**: no setting, `decker mcp` finds the app by itself. Both of you can
 - Each request is one step: the Edit menu shows "Undo: Helper: Split slide 3", with the name
   the program gives itself.
 - Nothing is written to the file until you save, or ask the assistant to.
-- What needs your permission is asked in that line: "Yes, this time", "Yes, until it ends",
-  "No".
+- What needs your permission is asked in that line: **Allow once**,
+  **Allow until disconnected**, **Deny**.
 
 When the document is not open, the assistant opens and saves the file itself. Open it in
 decker afterwards, and its next request goes to the window; if it had changes it did not
@@ -144,7 +144,7 @@ tool then refuses, and says what you can do instead. To allow something from the
 decker mcp --allow export            files may be written in the folders given
 decker mcp --allow export,macros     and macros run without asking
 decker mcp --root ~/talks            the folder it may work in
-decker mcp --propose                 edits only show as changes for you to accept or refuse
+decker mcp --propose                 edits only show as changes for you to accept or reject
 ```
 
 The assistant cannot run code of its own through decker, cannot accept its own proposals,

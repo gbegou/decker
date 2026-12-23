@@ -60,9 +60,9 @@ impl Edited {
         let errors: Vec<String> = problems.iter().filter(|one| one.is_error()).map(see::Problem::line).collect();
         self.errors = errors.iter().take(ERRORS).cloned().collect();
         self.next = if !self.errors.is_empty() {
-            "Mend the errors above (`edit` again, or `undo`).".to_string()
+            "Fix the errors above (`edit` again, or `undo`).".to_string()
         } else if self.proposed {
-            "The person accepts or refuses the proposal in decker. Call `save` to keep it in the file.".to_string()
+            "The person accepts or rejects the proposal in decker. Call `save` to keep it in the file.".to_string()
         } else {
             "Use `render` to look at the result; `save` when it is right.".to_string()
         };

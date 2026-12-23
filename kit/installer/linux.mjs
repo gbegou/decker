@@ -119,7 +119,7 @@ function stage(root) {
   }
   for (const file of notices) put(root, file, join("usr", "share", "doc", "decker", basename(file)), 0o644);
   text(root, join("usr", "share", "doc", "decker", "copyright"),
-    "decker is licensed under either of the MIT licence (LICENSE-MIT) or the Apache licence 2.0\n" +
+    "decker is licensed under either of the MIT license (LICENSE-MIT) or the Apache license 2.0\n" +
     "(LICENSE-APACHE), at your option; both texts are in this folder. What decker carries from\n" +
     "other authors is listed in third-party.md.\n");
 }

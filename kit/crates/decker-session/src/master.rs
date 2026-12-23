@@ -174,7 +174,7 @@ impl<T: MasterText> Master<T> {
     /// A sentence saying why: no file is set, it cannot be read or written, or `edit` said
     /// no. The file is then as it was.
     pub fn rewrite(&mut self, edit: impl FnOnce(&mut T) -> Result<usize, String>) -> Result<usize, String> {
-        let path = self.path().ok_or("no library file is set")?;
+        let path = self.path().ok_or("no library file is chosen")?;
         let (before, encoding) = kept_text::read(&path)?;
         let mut parsed = T::parse(&before);
         let count = edit(&mut parsed)?;

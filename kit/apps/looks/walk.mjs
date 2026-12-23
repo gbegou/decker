@@ -1,7 +1,7 @@
-// Walks through the three apps and takes a picture of every state worth judging, so that
+// Walks through the four apps and takes a picture of every state worth judging, so that
 // the looks can be compared before and after a change. Nothing is checked: a person looks.
 //
-//   node looks/walk.mjs <folder for the pictures> [--apps write,stage,talk]
+//   node looks/walk.mjs <folder for the pictures> [--apps write,stage,talk,library]
 //                       [--views light,dark,small,large,fine,finedark] [--only words]
 //
 // Run it in kit/apps, after `cargo build -p decker-cli`. DECKER_CHROMIUM names the browser,
@@ -12,6 +12,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { start } from "./rig.mjs";
+import { libraryScenes } from "./library.mjs";
 import { stageScenes } from "./stage.mjs";
 import { talkScenes } from "./talk.mjs";
 import { writeScenes } from "./write.mjs";
@@ -26,10 +27,10 @@ function option(name, usual) {
   const at = rest.indexOf(`--${name}`);
   return at < 0 ? usual : rest[at + 1].split(",");
 }
-const names = option("apps", ["write", "stage", "talk"]);
+const names = option("apps", ["write", "stage", "talk", "library"]);
 const views = option("views", ["light", "dark"]);
 const only = option("only", null);
-const scenes = { write: writeScenes, stage: stageScenes, talk: talkScenes };
+const scenes = { write: writeScenes, stage: stageScenes, talk: talkScenes, library: libraryScenes };
 
 const rig = await start(names);
 let failed = 0;

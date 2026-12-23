@@ -78,8 +78,7 @@ impl Importer<'_> {
     /// Says that a language name is not known, once for each name.
     fn unknown_language(&mut self, name: &str, span: Span) {
         if self.unknown.insert(format!("language {name}")) {
-            let message =
-                format!("The language {name} has no tag in decker's list: its text keeps the language around it.");
+            let message = format!("The language {name} is not supported: its text takes the language around it.");
             self.remark("latex.language", span, message);
         }
     }

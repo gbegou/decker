@@ -19,6 +19,7 @@ use decker_session::{is_presentation, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::place::Named;
+use crate::report::counted;
 use crate::typeset::Of;
 use crate::{export_slides, report};
 
@@ -61,21 +62,18 @@ impl Format {
 /// The arguments of `decker export`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document: a `.dkw` file, a `document.md` file, or the folder that holds one.
-    /// Or the presentation: a `.dks` file, a `presentation.toml` file, or the folder that
-    /// holds one.
+    /// Document or presentation: a `.dkw` or `.dks` file, or a folder
     pub document: PathBuf,
-    /// The format to write. A presentation is written as `powerpoint`, `svg`, `png` or
-    /// `typst`; a document as `latex`, `word`, `pandoc` or `typst`.
+    /// Format: `latex`, `word`, `pandoc` or `typst` for a document; `powerpoint`, `svg`, `png` or
+    /// `typst` for a presentation
     #[arg(long, value_enum)]
     pub to: Format,
-    /// For a presentation written as `svg`, `png` or `typst`, which pages: those of the
-    /// handout (one a slide), of the talk (one a click), or of everything, drafts too.
+    /// Pages of a presentation exported as `svg`, `png` or `typst`: `handout` (one per slide),
+    /// `talk` (one per click) or `everything` (drafts included)
     #[arg(long, value_enum, default_value = "handout")]
     pub of: Of,
-    /// The folder to write in (the file, for Word and PowerPoint). Without it, next to
-    /// the document, named after it and the format (`report-latex`, `report.docx`,
-    /// `talk.pptx`).
+    /// Output folder, or file for Word and PowerPoint [default: beside the document, such as
+    /// `report-latex` or `report.docx`]
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 }
@@ -125,10 +123,10 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
                 .map_err(|error| error.to_string())?
         }
         Format::Powerpoint | Format::Svg | Format::Png => {
-            return Err("a document is written as latex, word, pandoc or typst".to_string());
+            return Err("A document can be exported as latex, word, pandoc or typst.".to_string());
         }
     };
-    println!("{} ({} file{})", output.display(), files.len(), if files.len() == 1 { "" } else { "s" });
+    println!("{} ({})", output.display(), counted(files.len(), "file"));
     Ok(())
 }
 

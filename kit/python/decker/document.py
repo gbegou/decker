@@ -542,7 +542,7 @@ class Document:
         file), ``"pandoc"`` (a folder) or ``"typst"`` (a folder). Gives what could not be
         written as the document has it."""
         if format not in _FORMATS:
-            raise ValueError(f"format is one of {', '.join(sorted(_FORMATS))}")
+            raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._flush()
         reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
         return [Diagnostic.of(one) for one in reply["value"]]
@@ -611,13 +611,13 @@ class Document:
         """The wire's record of a block; raises :class:`~decker.errors.BlockGone`."""
         _, model = self._model()
         if block_id not in model:
-            raise BlockGone(f"The block #{block_id} is not in the document any more.")
+            raise BlockGone(f"The block #{block_id} is no longer in the document.")
         return model[block_id]
 
     def _index_of(self, block_id: int) -> int:
         order, _ = self._model()
         if block_id not in order:
-            raise BlockGone(f"The block #{block_id} is not in the document any more.")
+            raise BlockGone(f"The block #{block_id} is no longer in the document.")
         return order.index(block_id)
 
     def _handle(self, block_id: int) -> Block:
@@ -655,13 +655,13 @@ class Document:
         elif isinstance(picture, (bytes, bytearray)):
             data = bytes(picture)
             if "." not in name:
-                raise ValueError("Give the picture a name that ends as a picture does: 'decay.svg'.")
+                raise ValueError("Give the picture a file name with an extension, such as 'decay.svg'.")
         elif hasattr(picture, "savefig"):
             from .plot import svg_of
 
             data, name = svg_of(picture), (name if name.endswith(".svg") else name + ".svg")
         else:
-            raise TypeError("A picture is a path, bytes with a name, or a matplotlib figure.")
+            raise TypeError("A picture must be a path, bytes with a name, or a matplotlib figure.")
         encoded = base64.b64encode(data).decode("ascii")
         self._flush()
         return str(self._call("PutPicture", name=name, data=encoded)["value"])

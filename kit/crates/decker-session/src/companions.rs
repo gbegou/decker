@@ -111,14 +111,14 @@ impl Companions {
             // came from someone else cannot make decker read other files of the person's.
             let read = match folder.read_beside(name) {
                 Ok(Some(text)) => Ok(text),
-                Ok(None) => Err("it is not in the folder of the document".to_string()),
+                Ok(None) => Err("it is not in the document folder".to_string()),
                 Err(crate::folder::FolderError::Io { source, .. }) => Err(source.to_string()),
                 Err(error) => Err(error.to_string()),
             };
             let text = match read {
                 Ok(text) => text,
                 Err(why) => {
-                    let message = format!("The bibliography file {name} cannot be read: {why}.");
+                    let message = format!("Could not read the bibliography file {name}: {why}.");
                     self.bibliography_said.push(Diagnostic::error("bibliography.unreadable", place(), message));
                     continue;
                 }
@@ -127,7 +127,7 @@ impl Companions {
             for change in &mended.changes {
                 self.bibliography_said.push(
                     Diagnostic::note("bibliography.mended", place(), format!("{name}: {change}."))
-                        .with_hint("The file itself is not changed."),
+                        .with_hint("The file is not changed."),
                 );
             }
             self.bibliography.push(Bibliography {
@@ -191,8 +191,8 @@ impl Companions {
         if text.is_none() {
             let place = Place::File { name: name.to_string(), line: None };
             let said =
-                Diagnostic::error("template.missing", place, format!("The Typst template {name} cannot be read."));
-            self.notations_said.push(said.with_hint("The layout's own settings typeset the document."));
+                Diagnostic::error("template.missing", place, format!("Could not read the Typst template {name}."));
+            self.notations_said.push(said.with_hint("The document is typeset with the layout settings instead."));
         }
         text.map(|text| UserTemplate { file: name.to_string(), text })
     }

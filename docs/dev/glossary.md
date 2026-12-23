@@ -1,7 +1,7 @@
 # Glossary
 
-Three lists: the words of Rust that the code uses, explained for someone coming from another
-language; those of the front end; and decker's own vocabulary. The code's comments point here instead of explaining
+Four lists: the words of Rust that the code uses, explained for someone coming from another
+language; those of the front end; decker's own vocabulary; and the words of the interface. The code's comments point here instead of explaining
 a concept each time.
 
 ## Rust
@@ -160,3 +160,53 @@ message of a window, its answer, and what a session says by itself.
 **Project.** A document written directly in Typst (`.typ`), edited as source only.
 
 **Corpus, case.** The tests kept as data files; one of them.
+
+## Words of the interface
+
+One word for one thing, in the menus, the panels, the messages, the manual, the command line, the Python
+package and the tools for assistants. The rules are in [the words of the interface](wording.md); the texts
+are in `kit/apps/ui/src/words/`. The last column says what the word replaces, or how the code still calls it.
+
+| Word | What it is | Not |
+|---|---|---|
+| **Entry** | an item of the bibliography, as in BibTeX | work, reference; `Work` in the code |
+| **Citation** | the mark in the text that points to an entry | reference |
+| **Citation key** | the name an entry is cited by (`smith2020`) | key alone, where another key is near |
+| **Cross-reference** | a pointer to a figure, a table, an equation or a section of the document | reference |
+| **Bibliography** | the entries of a document, and their printed list | references (the usual title of the slide stays "References") |
+| **Library** | the person's own `.bib` or notations file, for all their documents | master, global library |
+| **Summary** | the person's notes on a paper, in the library | comment (the BibTeX field) |
+| **Notation**, **Acronym** | a symbol with its meaning and units; a short form with its long form | macro, command |
+| **Problem** | what a check found wrong in a document | remark; `Diagnostic` in the code |
+| **Outline** | the list of headings, and the element of a slide that shows the sections | plan |
+| **Footnote** | a note at the bottom of a page | note |
+| **Speaker notes** | what the speaker reads and the room does not see | notes, except where the panel names them |
+| **Alt text** | what a picture shows, for people who cannot see it | description |
+| **Caption** | the text under a figure or above a table | legend |
+| **Template** | the base layout a document takes its settings from | start from, base |
+| **Layout** | how a document looks; for slides, a kind of slide with its placeholders | master |
+| **Theme** | the fonts, the colors and the background the layouts of a presentation share | look |
+| **Placeholder** | a place of a layout that a slide fills | place, box |
+| **Style** | the fill, the outline and the other formatting of an element | look |
+| **Size and position** | where an element is on its slide | place and size |
+| **Lock aspect ratio** | keep width and height in proportion | keep proportions |
+| **Rotate**, **Flip**, **Distribute** | what PowerPoint calls so | turn, mirror, spread |
+| **Build** | what changes on a slide at a click | animation, step; `Step` in the code |
+| **With previous**, **After previous** | when a build starts without a click of its own | |
+| **Easing** | how the speed of a build changes | pace |
+| **Poster frame** | the picture shown before a video plays | still picture |
+| **Handout**, **Talk** | the PDF with a page per slide; the one with a page per click | |
+| **Visibility** | where a slide shows: Talk and handout, Talk only, Handout only, Draft | |
+| **Presenter view** | the window of the speaker, with the notes and the time | |
+| **Version** | a state of the document saved to compare with or to restore | |
+| **Restore** | put a version back | go back |
+| **Accept**, **Reject** | what is done to a tracked or a proposed change | refuse, take |
+| **Sharing** | sending versions to co-authors and receiving theirs | working with others |
+| **Match case** | find only the same capitals | capitals count |
+| **Undock**, **Dock** | show a panel in its own window, and back in the main one | open in its own window |
+| **Cursor** | where typing goes | caret |
+| **Settings folder** | where decker keeps settings, logs and macros | config folder |
+| **Page**, **Click** | what a PDF counts, what a talk counts | step, frame |
+
+American spelling throughout: color, center, gray, license, behavior. The language of a document is another
+matter: its dictionary is the one set for it.

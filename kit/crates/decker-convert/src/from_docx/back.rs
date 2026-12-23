@@ -91,8 +91,8 @@ fn through_word(
         .and_then(|file| read(&file.bytes).ok())
         .and_then(|imported| written(settled(imported.document)).ok());
     if seen.is_none() {
-        let message = "The document kept in the Word file could not be read: the file is compared with \
-                       the document as it is, and what Word does not keep may show as changes.";
+        let message = "Could not read the original document kept in the Word file. The file is compared with the \
+         current document, so details that Word does not keep may show as changes.";
         diagnostics.push(Diagnostic::warning("docx.base", Place::Document, message.to_string()));
     }
     seen

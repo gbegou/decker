@@ -186,7 +186,7 @@ impl Host {
     /// of a presentation, or of nothing.
     fn not_a_document(&self, session: SessionId) -> Reply {
         if self.presentations.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains_key(&session) {
-            Reply::Failed("This call is for documents: the number names a presentation.".to_string())
+            Reply::Failed("This call is for documents, not presentations.".to_string())
         } else {
             unknown(session)
         }
@@ -197,7 +197,7 @@ impl Host {
         use base64::Engine as _;
         let bytes = match base64::engine::general_purpose::STANDARD.decode(data) {
             Ok(bytes) => bytes,
-            Err(error) => return Reply::Failed(format!("The picture did not arrive whole: {error}")),
+            Err(error) => return Reply::Failed(format!("Could not read the picture: {error}")),
         };
         let write = move |open: &decker_session::OpenDocument| match open.folder().put_in_bytes(&name, &bytes) {
             Ok(inside) => Reply::Path(inside),

@@ -81,7 +81,7 @@ impl Writer<'_> {
         for (inline, language) in text.inlines().iter().zip(text.languages()) {
             if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
                 // The text as it now reads: what a tracked change took out is left out.
-                self.once("pptx.revision", "Tracked changes are not kept: the text is written as it now reads.");
+                self.once("pptx.revision", "Tracked changes were left out: the current text is written.");
                 continue;
             }
             self.atom_language = language.map(String::from);
@@ -100,19 +100,19 @@ impl Writer<'_> {
             InlineKind::LineBreak => format!("<a:br>{}</a:br>", self.properties(part, &plain, look)),
             InlineKind::Note(note) => {
                 let place = part.place.clone();
-                self.warn(&place, "pptx.note", "PowerPoint has no notes: the note is written in brackets.");
+                self.warn(&place, "pptx.note", "PowerPoint has no footnotes: the footnote is written in brackets.");
                 let content = note.content.to_plain();
                 self.styled(part, &format!(" [{content}]"), &plain, look)
             }
             InlineKind::Citation(citation) => {
                 let place = part.place.clone();
-                self.warn(&place, "pptx.citation", "PowerPoint cannot print citations: their keys are written.");
+                self.warn(&place, "pptx.citation", "PowerPoint has no citations: the citation keys are written.");
                 let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
                 self.styled(part, &format!("[{}]", keys.join("; ")), &plain, look)
             }
             InlineKind::Reference(reference) => {
                 let place = part.place.clone();
-                self.warn(&place, "pptx.reference", "A cross-reference has nothing to point at: its label is written.");
+                self.warn(&place, "pptx.reference", "A cross-reference has no target: the label is written.");
                 self.styled(part, &reference.label, &plain, look)
             }
             InlineKind::Acronym(acronym) => {
@@ -215,7 +215,7 @@ impl Writer<'_> {
             children.push_str(&format!("<a:hlinkClick r:id=\"{id}\"/>"));
         }
         if style.named.is_some() {
-            self.once("pptx.style", "PowerPoint has no character styles: their names are not kept.");
+            self.once("pptx.style", "PowerPoint has no character styles: the style names were left out.");
         }
         if children.is_empty() {
             format!("<a:rPr{attributes} dirty=\"0\"/>")
@@ -239,7 +239,10 @@ impl Writer<'_> {
             }
             Err(why) => {
                 let place = part.place.clone();
-                let message = format!("A formula could not be written as Office math: {why}. Its source is written.");
+                let message = format!(
+                    "Could not convert a formula to Office math: {why}. The formula source is \
+                 written instead."
+                );
                 self.warn(&place, "pptx.formula", &message);
                 self.plain_run(part, source, &code, look)
             }
@@ -267,7 +270,7 @@ impl Writer<'_> {
             Some((form(&entry.short).unwrap_or_default(), form(&entry.long).unwrap_or_default(), entry.abbreviation))
         });
         let Some((short, long, abbreviation)) = found else {
-            let message = format!("The acronym {key} is not in the notations: its name was written.");
+            let message = format!("The acronym {key} is not in the notations: the name is written instead.");
             self.warn(place, "pptx.acronym", &message);
             return key.to_string();
         };

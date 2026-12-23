@@ -170,7 +170,7 @@ impl Converter<'_> {
             '\\' => out.push("\\backslash"),
             '~' => out.push("\\sim"),
             '^' | '"' | '`' => {
-                return Err(MathError::Formula(format!("the character {c} has no LaTeX equivalent in maths")))
+                return Err(MathError::Formula(format!("the character {c} has no LaTeX equivalent in math")))
             }
             c if c.is_ascii_graphic() => out.push(c.encode_utf8(&mut buffer)),
             c => match symbols().get(&*c.encode_utf8(&mut buffer)) {

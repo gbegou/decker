@@ -75,9 +75,9 @@ impl SlideJob {
             Ok(done) => done,
             Err(error) => {
                 let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
-                let message = format!("The presentation cannot be typeset: {}.", said.join("; "));
+                let message = format!("Could not typeset the presentation: {}.", said.join("; "));
                 let refusal = Diagnostic::error("typeset.refused", Place::Document, message)
-                    .with_hint("The slides shown are those from before the change.");
+                    .with_hint("The slides shown are from before the change.");
                 return SlideWhole { state, presentation, laid: None, said: vec![refusal] };
             }
         };

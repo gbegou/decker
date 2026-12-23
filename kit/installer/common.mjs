@@ -27,16 +27,16 @@ export const out = join(target, "installer");
  *  with, which is also the name of the icon (`icons/<word>.png` and `.ico`). */
 export const apps = [
   { id: "write", name: "decker Write", bin: "decker-write", macros: true, text: "Write documents" },
-  { id: "stage", name: "decker Stage", bin: "decker-stage", macros: true, text: "Make slides" },
-  { id: "talk", name: "decker Talk", bin: "decker-talk", macros: false, text: "Present a talk" },
+  { id: "stage", name: "decker Stage", bin: "decker-stage", macros: true, text: "Create presentations" },
+  { id: "talk", name: "decker Talk", bin: "decker-talk", macros: false, text: "Present talks" },
   {
     id: "library",
     name: "decker Library",
     bin: "decker-library",
     macros: false,
-    text: "Manage references and notations",
+    text: "Manage bibliographies and notations",
     entries: [
-      { name: "decker Bibliography", word: "bibliography", text: "Manage references" },
+      { name: "decker Bibliography", word: "bibliography", text: "Manage bibliographies" },
       { name: "decker Notations", word: "notations", text: "Manage symbols and acronyms" },
     ],
   },

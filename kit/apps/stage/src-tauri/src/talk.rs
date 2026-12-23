@@ -53,7 +53,7 @@ pub fn present_with_talk(
     let looked = places(&stage);
     let Some(talk) = looked.iter().find(|place| place.is_file()) else {
         let places: Vec<String> = looked.iter().map(|place| place.display().to_string()).collect();
-        return Err(format!("decker Talk was not found beside decker Stage (looked for {}).", places.join(", ")));
+        return Err(format!("Could not find decker Talk (looked for {}). Reinstall decker.", places.join(", ")));
     };
     let mut command = Command::new(talk);
     command.arg("--follow").arg(session.to_string());
@@ -69,9 +69,9 @@ pub fn present_with_talk(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("decker Talk could not be started: {error}"))?;
+        .map_err(|error| format!("Could not start decker Talk: {error}"))?;
     let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
-        return Err("decker Talk could not be started: its pipes are missing.".to_string());
+        return Err("Could not start decker Talk: its pipes are missing.".to_string());
     };
     serve_child(host.inner().clone(), relay.inner(), BufReader::new(output), input);
     // The program is waited for when it ends, so that it leaves nothing behind.

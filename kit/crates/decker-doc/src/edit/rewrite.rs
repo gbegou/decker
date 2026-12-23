@@ -63,7 +63,7 @@ impl Editor<'_> {
     /// None is expected: the operations are made from the document itself. The
     /// `Result` is that of every command.
     pub fn rewrite(&mut self, wanted: &Document) -> Result<Change, EditError> {
-        self.rewrite_as("Edit the source", wanted)
+        self.rewrite_as("Edit source", wanted)
     }
 
     /// The same as [`Editor::rewrite`], under the name the Edit menu gives to the step.

@@ -18,6 +18,8 @@
     title: string;
     /** How much it holds, as words ("12 entries"). */
     count: string;
+    /** What the right side says while no form is open. */
+    hint: string;
     /** Whether it is in a window of its own (then the button docks it) or beside the pages. */
     windowed?: boolean;
     /** What the button does: dock the window, or open the docked panel in a window. */
@@ -31,7 +33,7 @@
     /** The right: the form of the entry being edited, an import being reviewed. */
     detail: Snippet;
   }
-  let { title, count, windowed = false, onplace, busy, head, list, detail }: Props = $props();
+  let { title, count, hint, windowed = false, onplace, busy, head, list, detail }: Props = $props();
 </script>
 
 <section class="manager" class:windowed aria-label={title}>
@@ -49,7 +51,7 @@
       {#if busy}
         {@render detail()}
       {:else}
-        <p class="hint">{say("panel.hint")}</p>
+        <p class="hint">{hint}</p>
       {/if}
     </div>
     <div class="list">{@render list()}</div>

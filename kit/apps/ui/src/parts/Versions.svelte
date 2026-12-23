@@ -2,7 +2,7 @@
   The versions of the document, in a list beside the pages.
 
   A version keeps the whole folder of the document as it was when the person chose
-  "Save a version" (a git commit, made on the Rust side: decker-history). From the
+  "Save version" (a git commit, made on the Rust side: decker-history). From the
   list, the person compares the document with a version (what changed since shows as
   tracked changes) or goes back to one (the present state is kept as a version first,
   so that nothing is ever lost).

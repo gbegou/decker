@@ -281,7 +281,14 @@ impl Importer<'_> {
     /// Notes a command that is not known, once for each name.
     fn unknown_command(&mut self, name: &str, span: Span) {
         if self.unknown.insert(name.to_string()) {
-            self.remark("latex.unknown-command", span, format!("The command \\{name} is not known: it was left out."));
+            self.remark(
+                "latex.unknown-command",
+                span,
+                format!(
+                    "The command \\{name} is not supported: it was left \
+             out."
+                ),
+            );
         }
     }
 }

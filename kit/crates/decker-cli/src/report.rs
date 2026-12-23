@@ -84,3 +84,8 @@ pub fn print(document: &Document, diagnostics: &[Diagnostic]) -> bool {
     }
     diagnostics.iter().any(|one| one.severity == Severity::Error)
 }
+
+/// A number with its noun: "1 page", "3 pages".
+pub fn counted(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}

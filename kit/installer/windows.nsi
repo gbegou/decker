@@ -83,7 +83,7 @@ Function CheckWebView2
   ${If} $0 == ""
   ${AndIf} $1 == ""
   ${AndIfNot} ${Silent}
-    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "WebView2 was not found on this computer. The decker apps need it to show their windows.$\n$\nInstall the Evergreen runtime from https://developer.microsoft.com/microsoft-edge/webview2/ (it is free).$\n$\nOK installs decker anyway; Cancel stops." IDOK +2
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "WebView2 is missing. The decker apps need it to open.$\n$\nInstall the Evergreen runtime from https://developer.microsoft.com/microsoft-edge/webview2/ (it is free).$\n$\nClick OK to install decker anyway, or Cancel to stop." IDOK +2
     Abort
   ${EndIf}
 FunctionEnd

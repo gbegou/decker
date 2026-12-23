@@ -9,7 +9,7 @@ use decker_session::MasterKind;
 /// The arguments of both commands.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The file to open; your own library when left out.
+    /// File to open [default: your library]
     file: Option<PathBuf>,
 }
 

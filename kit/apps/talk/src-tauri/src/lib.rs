@@ -97,7 +97,7 @@ fn call(window: WebviewWindow, sessions: State<'_, Sessions>, call: Value) -> Va
     let reply = match (serde_json::from_value::<Call>(call), own) {
         (Ok(Call::Diagnosis(call)), host) => decker_host::diagnosis::answer(call, host),
         (Ok(call), Some(host)) => decker_host::diagnosis::for_window(window.label(), || host.call(call)),
-        (Ok(_), None) => decker_host::Reply::Failed("decker Stage has closed.".to_string()),
+        (Ok(_), None) => decker_host::Reply::Failed("decker Stage was closed.".to_string()),
         (Err(error), _) => decker_host::Reply::Failed(format!("not a call: {error}")),
     };
     serde_json::to_value(reply).unwrap_or(Value::Null)

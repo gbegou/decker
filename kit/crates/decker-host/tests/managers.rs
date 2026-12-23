@@ -103,7 +103,7 @@ fn a_notation_given_in_one_language_gets_the_other_and_is_counted_where_it_is_us
         // the reason, and changes nothing.
         for (entry, reason) in [
             (notation("empty", "", " "), "needs a symbol"),
-            (notation("odd", "\\nosuchcommand{x}", ""), "no Typst twin"),
+            (notation("odd", "\\nosuchcommand{x}", ""), "Could not convert the LaTeX form"),
         ] {
             let refused = put(entry);
             assert_eq!(refused["type"], "Failed", "{refused}");

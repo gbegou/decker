@@ -320,7 +320,7 @@ mod tests {
         assert!(typeset.failed.is_empty());
         assert!(typeset.written.source.contains("The period "));
         let wrong: Vec<_> = typeset.written.texts.iter().flat_map(|text| &text.wrong).collect();
-        assert_eq!(wrong[0].sentence(), "The formula “per” cannot be typeset: unknown variable: per.");
+        assert_eq!(wrong[0].sentence(), "Could not typeset the formula “per”: unknown variable: per.");
         assert_eq!(wrong[1].source, "sqrt(");
     }
 

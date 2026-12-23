@@ -141,14 +141,19 @@ impl Selection {
     /// [`EditError::Unfit`] when the selection is not in a text, or its ends are in two
     /// elements or in texts that are not in an order (two cells).
     pub fn text_range(&self) -> Result<(Position, Position), EditError> {
-        let Selection::Text { from, to } = self else { return Err(EditError::Unfit("a caret in a text")) };
+        let Selection::Text { from, to } = self else {
+            return Err(EditError::Unfit(
+                "Place the cursor in a text \
+         first.",
+            ));
+        };
         if from.element != to.element {
-            return Err(EditError::Unfit("a selection inside one element"));
+            return Err(EditError::Unfit("Select text in a single element."));
         }
         match from.not_after(to) {
             Some(true) => Ok((from.clone(), to.clone())),
             Some(false) => Ok((to.clone(), from.clone())),
-            None => Err(EditError::Unfit("a selection inside one text, or across paragraphs")),
+            None => Err(EditError::Unfit("Select text in a single cell or caption, or across paragraphs.")),
         }
     }
 

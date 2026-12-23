@@ -119,7 +119,7 @@ pub(super) fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "render",
-            "Show a page or a slide",
+            "Show page or slide",
             Effect::Reads,
             "Gives a picture of a page of a document, or of a slide at a click, as it is now with the edits not saved \
              yet. Use it to judge how something looks: overlaps, sizes, empty space.",
@@ -129,7 +129,7 @@ pub(super) fn tools() -> Vec<Tool> {
             "check",
             "Check for problems",
             Effect::Reads,
-            "Lists what is wrong: pictures that are missing, citations and references that lead nowhere, formulas Typst \
+            "Lists the problems: missing pictures, citations and cross-references without a target, formulas Typst \
              refuses, with the id of the place.",
             |desk, caller, asked: Checking| {
                 let opened = desk.find(caller, &asked.document)?;

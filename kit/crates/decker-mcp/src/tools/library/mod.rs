@@ -37,7 +37,7 @@ pub(super) fn tools() -> Vec<Tool> {
     let mut tools = read::tools();
     tools.push(Tool::new(
         "research_profile",
-        "Read the research profile",
+        "Read research profile",
         Effect::Reads,
         "What the person looks for in a paper, in their words, and the keywords of their library. Read it before \
          you write a summary or propose keywords.",

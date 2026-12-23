@@ -61,7 +61,13 @@ pub(crate) fn set(on: bool) -> Result<(), String> {
     let Some(folder) = super::journal::folder() else { return Ok(()) };
     let mark = folder.join(MARK);
     let done = if on {
-        std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&mark, "Debug mode is on (Help, Debug mode).\n"))
+        std::fs::create_dir_all(&folder).and_then(|()| {
+            std::fs::write(
+                &mark,
+                "Debug mode is on (Help ▸ Debug \
+         mode).\n",
+            )
+        })
     } else if mark.exists() {
         std::fs::remove_file(&mark)
     } else {

@@ -34,7 +34,7 @@ struct Editing {
     label: String,
     /// The edits, made in this order. All are made, or none.
     edits: Vec<SlideEdit>,
-    /// Whether to show the edits as changes the person accepts or refuses, instead of making
+    /// Whether to show the edits as changes the person accepts or rejects, instead of making
     /// them: only edits of slides. They build on what was proposed before: read that with
     /// `proposed`.
     #[serde(default)]
@@ -101,7 +101,7 @@ pub(super) enum SlideEdit {
         #[serde(default)]
         behind: bool,
     },
-    /// Changes an element: where it is, its text, its look, the clicks it appears at.
+    /// Changes an element: where it is, its text, its formatting, the clicks it appears at.
     ChangeElement {
         /// The id of the element.
         element: u64,
@@ -152,7 +152,7 @@ pub(super) enum SlideEdit {
         /// The fields to change.
         set: Fields,
     },
-    /// Changes the look all the slides of a layout or a theme share.
+    /// Changes the formatting all the slides of a layout or a theme share.
     ChangeDesign {
         /// The name of the layout or the theme.
         name: String,
@@ -166,10 +166,10 @@ pub(super) fn tool() -> Tool {
     let one = "/properties/edits/items/oneOf";
     Tool::new(
         "edit_presentation",
-        "Edit a presentation",
+        "Edit presentation",
         Effect::Changes,
         "Changes a presentation: adds, changes, moves and removes slides and what is on them, builds (what appears at \
-         each click, part by part with `reveal`), speaker notes, the look. One call is one step the person can undo. Slides are 960 × 540 points \
+         each click, part by part with `reveal`), speaker notes, the formatting. One call is one step the person can undo. Slides are 960 × 540 points \
          unless `open_document` says otherwise. Answers with the ids of what changed; look at it with `render`.",
         edit,
     )

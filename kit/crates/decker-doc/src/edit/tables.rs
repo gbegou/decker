@@ -111,7 +111,7 @@ impl Editor<'_> {
     /// [`EditError::NotATable`], or [`EditError::OutOfTable`] when the table has fewer
     /// rows.
     pub fn set_header_rows(&mut self, block: BlockId, rows: usize) -> Result<Change, EditError> {
-        self.edit_table(block, "Header rows", |table| {
+        self.edit_table(block, "Change header rows", |table| {
             let fits = rows <= table.rows.len();
             if fits {
                 table.header_rows = rows;

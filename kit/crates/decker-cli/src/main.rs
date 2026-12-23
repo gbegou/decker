@@ -63,10 +63,9 @@ use decker_session::MasterKind;
 /// `clap` builds the reading of the arguments and the `--help` text from this
 /// structure: the `///` comments on the fields are the help the user reads.
 #[derive(Parser)]
-#[command(name = "decker", version, about = "Typesets and converts decker documents", long_about = None)]
+#[command(name = "decker", version, about = "Typeset, convert and check decker documents and presentations", long_about = None)]
 struct Arguments {
-    /// Writes everything the program does to `decker-debug.log`, in the folder `logs` of
-    /// decker's config folder. No text of a document goes there.
+    /// Write a detailed log to `logs/decker-debug.log` in the settings folder, without any document text
     #[arg(long, global = true)]
     debug: bool,
     /// What to do.
@@ -77,37 +76,32 @@ struct Arguments {
 /// The commands of `decker`.
 #[derive(Subcommand)]
 enum Command {
-    /// Typesets a document or a presentation to PDF.
+    /// Typeset a document or presentation to PDF
     Typeset(typeset::Arguments),
-    /// Writes a document in another format: LaTeX, Word, pandoc Markdown, a Typst
-    /// project; or a presentation as PowerPoint, pictures, a Typst project.
+    /// Export a document to LaTeX, Word, Pandoc Markdown or Typst, or a presentation to PowerPoint, pictures or Typst
     Export(export::Arguments),
-    /// Reads a LaTeX, Markdown, Typst or Word document as a decker document, or a
-    /// PowerPoint file as a decker presentation, in a new folder.
+    /// Import a LaTeX, Markdown, Typst or Word file as a document, or a PowerPoint file as a presentation
     Import(import::Arguments),
-    /// Lists what is wrong with a document or a presentation: works and labels that are not found,
-    /// missing pictures, what Typst refuses.
+    /// List the problems of a document or presentation: missing entries, labels and pictures, Typst errors
     Check(check::Arguments),
-    /// Says what a document or a presentation holds: its title, its outline or its slides.
+    /// Show the title, the authors and the outline of a document, or the slides of a presentation
     Info(info::Arguments),
-    /// Serves documents to a front end that runs in a browser (for development).
+    /// Serve documents to the interface in a browser (for development)
     Serve(serve::Arguments),
-    /// Speaks the host protocol on standard input and output, one JSON message a line: how
-    /// the Python package (`decker-kit`) edits documents.
+    /// Run the host protocol on standard input and output, one JSON message per line (for the
+    /// Python package `decker-kit`)
     Host(host::Arguments),
-    /// Opens a bibliography in decker Library: a `.bib` file, or your own library.
+    /// Open a bibliography in decker Library
     Bibliography(library::Arguments),
-    /// Opens notations in decker Library: a notation file, or your own library.
+    /// Open notations in decker Library
     Notations(library::Arguments),
-    /// Tells what is needed to find the cause of a problem: versions, the computer, the
-    /// installation, a document by its shape, the last problems, the end of the log. No text of
-    /// a document.
+    /// Collect diagnostics for a problem report: versions, system, installation, recent problems
+    /// and log, without any document text
     Diagnose(diagnose::Arguments),
-    /// Checks the installation: the programs, the web view, the fonts, the dictionaries, the
-    /// file types, the config folder, Python for the macros.
+    /// Check the installation: programs, web view, fonts, dictionaries, file types, settings folder, Python
     Doctor,
-    /// Lets an assistant read, edit and look at documents, in any program that speaks the Model
-    /// Context Protocol; that program starts this command.
+    /// Run a Model Context Protocol server, so that an assistant can read and edit documents
+    /// (started by the assistant's program)
     Mcp(mcp::Arguments),
 }
 

@@ -141,7 +141,7 @@ fn what_someone_else_wrote_is_read_when_nothing_is_lost_and_asked_about_otherwis
         next(&received, "FileChanged");
         let refused = call(&host, json!({"type": "Save", "value": {"session": session}}));
         assert_eq!(refused["type"], "Failed", "{name}");
-        assert!(refused["value"].as_str().unwrap_or_default().contains("changed by someone else"), "{refused}");
+        assert!(refused["value"].as_str().unwrap_or_default().contains("changed on disk"), "{refused}");
         assert_eq!(source(&host, session), mine, "{name}: nothing is lost here");
         assert_eq!(
             std::fs::read(text_file(&path)).expect("read"),

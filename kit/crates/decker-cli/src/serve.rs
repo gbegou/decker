@@ -47,10 +47,10 @@ const LARGEST_MESSAGE: usize = 64 << 20;
 /// The arguments of `decker serve`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The port to listen on.
+    /// Port to listen on
     #[arg(long, default_value_t = 4780)]
     port: u16,
-    /// Also lets assistants (`decker mcp`) work on what the pages have open, as the apps do.
+    /// Let assistants (`decker mcp`) use the documents open in the pages
     #[arg(long)]
     assistants: bool,
 }

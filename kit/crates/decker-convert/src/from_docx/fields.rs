@@ -153,13 +153,13 @@ impl Importer<'_> {
             "BIBLIOGRAPHY" => line.listing = Some(Listing::Bibliography),
             "CITATION" => {
                 let items = self.works.cite_tags(&instruction);
-                self.citation(line, field, items, "Some citations of Word's own manager name no source of the file");
+                self.citation(line, field, items, "Some Word citations have no source in the file");
             }
             "ADDIN" => self.add_in(line, field, &instruction),
             "PAGE" | "NUMPAGES" | "SECTIONPAGES" | "DATE" | "TIME" | "CREATEDATE" | "SAVEDATE" | "PRINTDATE"
             | "FILENAME" | "AUTHOR" | "TITLE" | "STYLEREF" | "" => self.show(line, field.shown),
             _ => {
-                self.once("docx.field", "Some fields of Word were not understood: what they showed is kept as text.");
+                self.once("docx.field", "Some Word fields are not supported: their displayed text is kept.");
                 self.show(line, field.shown);
             }
         }
@@ -169,7 +169,7 @@ impl Importer<'_> {
     fn add_in(&mut self, line: &mut Line, field: Field, instruction: &str) {
         if instruction.contains("CSL_CITATION") {
             let items = works::csl_citation(instruction).map(|works| self.works.cite(works)).unwrap_or_default();
-            self.citation(line, field, items, "Some citations of Zotero or Mendeley hold no works");
+            self.citation(line, field, items, "Some citations of Zotero or Mendeley hold no entries");
         } else if instruction.contains("EN.CITE.DATA") {
             // EndNote's data of a citation, stored apart: it belongs to the citation
             // around.
@@ -179,11 +179,17 @@ impl Importer<'_> {
         } else if instruction.contains("EN.CITE") {
             let whole = format!("{instruction}{}", field.data);
             let items = works::endnote(&whole).map(|works| self.works.cite(works)).unwrap_or_default();
-            self.citation(line, field, items, "Some citations of EndNote hold no works (export the library as BibTeX)");
+            self.citation(
+                line,
+                field,
+                items,
+                "Some citations of EndNote hold no entries (export the library as \
+             BibTeX)",
+            );
         } else if instruction.contains("BIBL") || instruction.contains("EN.REFLIST") {
             line.listing = Some(Listing::Bibliography);
         } else {
-            self.once("docx.field", "Some fields of Word were not understood: what they showed is kept as text.");
+            self.once("docx.field", "Some Word fields are not supported: their displayed text is kept.");
             self.show(line, field.shown);
         }
     }
@@ -192,7 +198,7 @@ impl Importer<'_> {
     /// be read, said with `message`.
     fn citation(&mut self, line: &mut Line, field: Field, items: Vec<decker_text::CitationItem>, message: &str) {
         if items.is_empty() {
-            self.warn("docx.citation", format!("{message}: what they show is kept as text."));
+            self.warn("docx.citation", format!("{message}: their displayed text is kept."));
             self.show(line, field.shown);
             return;
         }

@@ -123,8 +123,8 @@ impl Expander<'_> {
             return false;
         }
         self.stopped = true;
-        let message = "Macro expansion was stopped here: a macro seems to use itself without end. \
-            The rest of the text is read without expanding macros.";
+        let message = "Macro expansion stopped here: a macro seems to call itself endlessly. The rest of the text \
+         is read without expanding macros.";
         self.problems.push(Problem::new(ProblemKind::ExpansionLimit, span, message));
         true
     }

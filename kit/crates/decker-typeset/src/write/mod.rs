@@ -198,7 +198,7 @@ pub struct WrongFormula {
 impl WrongFormula {
     /// The sentence that says so to the person.
     pub fn sentence(&self) -> String {
-        format!("The formula \u{201c}{}\u{201d} cannot be typeset: {}.", self.source.trim(), self.message)
+        format!("Could not typeset the formula \u{201c}{}\u{201d}: {}.", self.source.trim(), self.message)
     }
 }
 

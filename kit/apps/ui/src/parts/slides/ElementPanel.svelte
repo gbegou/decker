@@ -123,17 +123,23 @@
     <div class="table">
       <span>{say("inspect.rows", { count: table.rows.length })}</span>
       <button type="button" onclick={() => run({ type: "InsertRow", value: { at: table.rows.length } })}>{say("inspect.addRow")}</button>
-      <button type="button" disabled={table.rows.length < 2} onclick={() => run({ type: "RemoveRow", value: { row: table.rows.length - 1 } })}>
-        {say("inspect.removeRow")}
+      <button
+        type="button"
+        aria-label={say("inspect.removeRow")}
+        disabled={table.rows.length < 2}
+        onclick={() => run({ type: "RemoveRow", value: { row: table.rows.length - 1 } })}
+      >
+        {say("inspect.removeLast")}
       </button>
       <span>{say("inspect.columns", { count: table.columns.length })}</span>
       <button type="button" onclick={() => run({ type: "InsertColumn", value: { at: table.columns.length } })}>{say("inspect.addColumn")}</button>
       <button
         type="button"
+        aria-label={say("inspect.removeColumn")}
         disabled={table.columns.length < 2}
         onclick={() => run({ type: "RemoveColumn", value: { column: table.columns.length - 1 } })}
       >
-        {say("inspect.removeColumn")}
+        {say("inspect.removeLast")}
       </button>
     </div>
     <CellPanel box={element.kind.value} {cell} {run} />

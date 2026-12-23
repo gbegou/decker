@@ -316,7 +316,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
 
 /// The answer to a call that names a presentation that is not open.
 fn unknown(session: SessionId) -> Reply {
-    Reply::Failed(format!("No presentation is open under the number {}.", session.0))
+    Reply::Failed(format!("Presentation {} is no longer open.", session.0))
 }
 
 /// Writes a presentation in another format. Gives what could not be written as the
@@ -339,7 +339,7 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
                 .map_err(|error| error.to_string())
         }
         ExportFormat::Latex | ExportFormat::Pandoc | ExportFormat::Word => {
-            Err("A presentation cannot be written so: this format is for documents.".to_string())
+            Err("This format is only for documents.".to_string())
         }
     };
     match done {

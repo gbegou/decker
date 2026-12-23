@@ -62,10 +62,7 @@ impl Importer<'_> {
         let mut lost = false;
         self.each_text(&mut |inline| tie(inline, &labels, &mut lost));
         if lost {
-            self.once(
-                "docx.reference",
-                "Some cross-references point at nothing of the document: their words are kept.",
-            );
+            self.once("docx.reference", "Some cross-references have no target: their text is kept.");
         }
     }
 

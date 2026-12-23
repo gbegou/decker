@@ -412,7 +412,7 @@ impl Editor<'_> {
             // The commands of the parts before. Each part hands on only what it does not
             // handle, so this arm is never reached; it answers rather than stopping.
             Command::Review(review) => self.run_review(review, selection),
-            _ => Err(EditError::Unfit("a command the editor knows")),
+            _ => Err(EditError::Unfit("The editor does not know this command.")),
         }
     }
 }

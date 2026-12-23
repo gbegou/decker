@@ -171,10 +171,10 @@ pub enum BibliographyError {
     #[error(transparent)]
     Edit(#[from] EditError),
     /// The file is not BibTeX (a Hayagriva `.yml` file): edit it by hand.
-    #[error("{0} is not a BibTeX file: decker edits only .bib files")]
+    #[error("{0} is not a BibTeX file. decker edits only .bib files.")]
     NotBibtex(String),
     /// The file is not one of the bibliography files of the document.
-    #[error("{0} is not a bibliography file of this document")]
+    #[error("{0} is not a bibliography file of this document.")]
     NotListed(String),
 }
 

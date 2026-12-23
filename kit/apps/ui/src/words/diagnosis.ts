@@ -36,6 +36,8 @@ export const diagnosis = {
   "diagnosis.wrong": heading("Report problem"),
   "diagnosis.needsDebug": hint("Turn on Help ▸ Debug mode to use the debug panel (F8)."),
   "diagnosis.panel": heading("Debug panel (F8)"),
+  "diagnosis.edits": status("Edit to page: {time}"),
+  "diagnosis.keyboard": status("Keyboard: {on}"),
   "diagnosis.lastKeys": heading("Last keys"),
   "diagnosis.lastCalls": heading("Last calls"),
 } satisfies Table;

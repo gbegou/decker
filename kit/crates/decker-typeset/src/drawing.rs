@@ -113,7 +113,7 @@ pub(crate) fn prepare(
 /// A drawing as the engine keeps it, typeset now if its file changed since.
 fn drawn(engine: &Engine, files: &Files, source: &str, fonts: &[String]) -> Result<Kept, String> {
     let file = drawing_file(source);
-    let bytes = files.read(Path::new(&file)).ok_or_else(|| format!("{file} is not in the document's folder"))?;
+    let bytes = files.read(Path::new(&file)).ok_or_else(|| format!("{file} is not in the document folder"))?;
     let text = std::str::from_utf8(&bytes).map_err(|_| format!("{file} is not text"))?;
     let folder: Option<PathBuf> = files.folder_path().map(Path::to_path_buf);
     let mut hasher = DefaultHasher::new();

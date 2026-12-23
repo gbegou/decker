@@ -64,7 +64,7 @@ pub struct Typeset {
 /// assert_eq!(typeset.compiled.page_count(), 1);
 /// assert_eq!(typeset.failed[&id], "unknown variable: speed");
 /// let said = &typeset.diagnostics(&presentation)[0];
-/// assert_eq!(said.message, "This element cannot be typeset: unknown variable: speed.");
+/// assert_eq!(said.message, "Could not typeset this element: unknown variable: speed.");
 /// assert_eq!(said.place, decker_doc::Place::Slide { slide: slide.0, element: Some(id.0) });
 /// # Ok::<(), decker_typeset::CompileError>(())
 /// ```
@@ -202,34 +202,41 @@ impl Typeset {
             // An element that was not written cannot have been refused; should it happen,
             // its label says which it is.
             let message = match &place {
-                Place::Slide { .. } => format!("This element cannot be typeset: {message}."),
+                Place::Slide { .. } => format!("Could not typeset this element: {message}."),
                 _ => {
                     let label = presentation.element(*element).map_or_else(String::new, |found| found.label());
-                    format!("{label} cannot be typeset: {message}.")
+                    format!("Could not typeset {label}: {message}.")
                 }
             };
             found.push(
                 Diagnostic::error("slides.element-refused", place, message)
-                    .with_hint("It is shown as a box with this message; the rest of the presentation is typeset."),
+                    .with_hint("A box with this message takes its place on the slide."),
             );
         }
         found.extend(self.wrong_formulas());
         if let Some(message) = &self.notations_problem {
             let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
             found.push(
-                Diagnostic::error("notations.refused", place, format!("Typst cannot read the notations: {message}."))
-                    .with_hint("The presentation is shown without its notations."),
+                Diagnostic::error("notations.refused", place, format!("Could not read the notations: {message}."))
+                    .with_hint("The presentation is shown without notations."),
             );
         }
         found.extend(self.file_problems.iter().map(|problem| {
             let place = Place::File { name: problem.file.clone(), line: problem.line };
-            let message = format!("{} cannot be used: {}.", problem.file, problem.message);
+            let message = format!("Could not use {}: {}.", problem.file, problem.message);
             Diagnostic::error("typeset.file", place, message).with_hint("The presentation is shown without this file.")
         }));
         if let Some(message) = &self.preamble_problem {
             found.push(
-                Diagnostic::error("slides.preamble-refused", Place::Document, format!("The preamble: {message}."))
-                    .with_hint("The presentation is shown without its preamble."),
+                Diagnostic::error(
+                    "slides.preamble-refused",
+                    Place::Document,
+                    format!(
+                        "Could not use the preamble: \
+                 {message}."
+                    ),
+                )
+                .with_hint("The presentation is shown without the preamble."),
             );
         }
         found

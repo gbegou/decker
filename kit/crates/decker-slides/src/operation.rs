@@ -192,10 +192,10 @@ pub enum OperationError {
     #[error("the presentation has no container {0:?}")]
     NoContainer(Container),
     /// No layout has this name.
-    #[error("the presentation has no layout {0:?}")]
+    #[error("Could not find the layout {0:?} in this presentation.")]
     NoLayout(String),
     /// No theme has this name.
-    #[error("the presentation has no theme {0:?}")]
+    #[error("Could not find the theme {0:?} in this presentation.")]
     NoTheme(String),
     /// The element has no such text.
     #[error("element {element:?} has no text {part:?}")]
@@ -218,7 +218,7 @@ pub enum OperationError {
     #[error("the presentation already has an element {0:?}")]
     ElementExists(ElementId),
     /// A layout or a theme would take a name that a layout or a theme has.
-    #[error("a layout or a theme is already named {0:?}")]
+    #[error("A layout or a theme named {0:?} already exists. Choose another name.")]
     NameTaken(String),
     /// A rank is past the end of its list.
     #[error("the rank {index} is past the end of a list of {length}")]

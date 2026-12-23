@@ -40,7 +40,7 @@ def test_a_file_changed_by_someone_else_is_not_overwritten_unless_asked(tmp_path
     with decker.create(file, title="Ours", author="Test") as doc:
         theirs.replace(file)
         doc.append_paragraph("Our words.")
-        with pytest.raises(decker.Refused, match="changed by someone else"):
+        with pytest.raises(decker.Refused, match="changed on disk"):
             doc.save()
         doc.save(overwrite=True)
     with decker.open(file) as again:

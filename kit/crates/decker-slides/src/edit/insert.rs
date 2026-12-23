@@ -200,7 +200,7 @@ impl Editor<'_> {
         what: NewElement,
         rect: Option<Rect>,
     ) -> Result<Change, EditError> {
-        let container = selection.container(self.presentation).ok_or(EditError::Unfit("a slide to be shown"))?;
+        let container = selection.container(self.presentation).ok_or(EditError::Unfit("Open a slide first."))?;
         let is_text = what == NewElement::Text;
         let color = accent(self.presentation, &container);
         let (suited, kind) = made(what, self.presentation.settings.size, color);

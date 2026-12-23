@@ -44,6 +44,8 @@
   /** Values offered for an entry, to be taken one by one. */
   interface Offer {
     title: string;
+    /** Who offers, when it is an assistant. */
+    by?: string;
     why: string;
     /** The entry there is; `null` for a new one. */
     old: string | null;
@@ -246,7 +248,8 @@
     const { key, new_key, kind, fields } = proposal.what.value;
     const now = all.find((work) => work.key === key) ?? null;
     offer({
-      title: key === null ? say("manager.compare.new", { by: proposal.by }) : say("manager.compare.change", { by: proposal.by, key }),
+      title: key === null ? say("manager.compare.new") : say("manager.compare.change", { key }),
+      by: proposal.by,
       why: proposal.why,
       old: key,
       rows: fields.map((field) => ({ ...field, take: field.now.trim() === "" })),
@@ -462,6 +465,7 @@
         {#key made}
           <FieldReview
             title={made.title}
+            by={made.by}
             why={made.why}
             rows={made.rows}
             kind={made.kind}

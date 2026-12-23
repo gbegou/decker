@@ -194,13 +194,13 @@ impl Converter {
             items.extend(self.items(first.unwrap_or(&[])));
         } else if name == "boxed" {
             items.extend(self.items(first.unwrap_or(&[])));
-            self.approximated(node, "`\\boxed` has no frame in Typst math: its content is shown without one.");
+            self.approximated(node, "`\\boxed` has no Typst form: its content is shown without a frame.");
         } else if matches!(name, "phantom" | "hphantom" | "vphantom") {
-            self.approximated(node, "The room a `\\phantom` keeps is not kept in Typst math.");
+            self.approximated(node, "`\\phantom` has no Typst form: its space was left out.");
         } else if matches!(name, "ref" | "eqref" | "autoref" | "cref" | "Cref" | "pageref") {
             let key = command.mandatory_text(0).unwrap_or_default();
             items.push(Item::atom(quoted(&key)));
-            let message = format!("A reference in a formula is written as its key, `{key}`.");
+            let message = format!("A cross-reference in a formula is written as its label, `{key}`.");
             self.problems.push(Problem::new(REFERENCE, Some(name), message, node.span));
         } else if name == "intertext" {
             items.push(Item::atom(quoted(&command.mandatory_text(0).unwrap_or_default())));
@@ -310,7 +310,7 @@ impl Converter {
         let Some(command) = node.as_command() else { return index + 1 };
         let star = if command.star { "*" } else { "" };
         let source = format!("\\{}{star}", command.name);
-        let message = format!("`{source}` is not a command of LaTeX's mathematics known here: it is shown as it is.");
+        let message = format!("The math command `{source}` is not supported: it is shown as is.");
         self.problems.push(Problem::new(UNKNOWN_COMMAND, Some(&command.name), message, node.span));
         let mut next = index + 1;
         let mut text = source;

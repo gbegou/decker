@@ -36,14 +36,10 @@ impl Writer<'_> {
             .is_some_and(|name| plan.layouts.get(layout_rank).is_some_and(|layout| layout.name != name))
         {
             let place = part.place.clone();
-            self.warn(
-                &place,
-                "pptx.layout",
-                "The slide names a layout that is not there: it is written on a blank one.",
-            );
+            self.warn(&place, "pptx.layout", "The slide layout does not exist: a blank layout is used.");
         }
         if slide.attrs.subsection.is_some() {
-            self.once("pptx.subsection", "PowerPoint's sections have no subsections: subsections are left out.");
+            self.once("pptx.subsection", "PowerPoint has no subsections: subsections were left out.");
         }
         let layout = plan.layouts.get(layout_rank);
         let (shapes, ids) = self.shapes(&mut part, &slide.elements, Rect::UNIT, layout);

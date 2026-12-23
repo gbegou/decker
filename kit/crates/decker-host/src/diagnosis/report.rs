@@ -24,7 +24,7 @@ const REPORT: usize = 80;
 /// What the text says of itself, first.
 const PROMISE: &str = "\
 What is in it: versions, the computer and its screens, the settings, the open documents
-described by numbers (blocks, words, pages, the kinds of remarks), counts and durations of
+described by numbers (blocks, words, pages, the kinds of problems), counts and durations of
 what the program did, the last problems, the end of the log.
 What is not in it: no text of a document, no content of a file, no picture. Your name and
 your home folder are taken out (~). The names of files and folders stay: read it before

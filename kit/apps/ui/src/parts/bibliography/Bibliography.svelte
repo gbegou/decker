@@ -299,6 +299,7 @@
 <ManagerFrame
   title={say("bibliography.title")}
   count={say("bibliography.count", { count: keys.length })}
+  hint={say("bibliography.hint")}
   {windowed}
   {onplace}
   busy={(editing !== null || pasting) && source === "document"}

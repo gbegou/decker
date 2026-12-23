@@ -45,7 +45,7 @@ fn start_again() {
             }
         }
     }
-    tell("decker met a problem and had to close. A report is in its folder of logs (crash-….txt).");
+    tell("decker met a problem and had to close. The report is in the log folder (crash-….txt).");
 }
 
 /// Shows a sentence in a small window made by the system itself: decker's own windows cannot

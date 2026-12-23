@@ -88,7 +88,10 @@ fn a_package_that_is_not_bundled_is_refused_with_a_clear_message() {
     let done = typeset(&engine, &document(), &Files::none(), &with("#import \"@preview/physica:0.9.3\": *\n")).unwrap();
     let problem = &done.file_problems[0];
     assert_eq!((problem.file.as_str(), problem.line), (DEFINITIONS_FILE, Some(1)));
-    assert!(problem.message.contains("not bundled") && problem.message.contains("cetz:0.5.2"), "{problem:?}");
+    assert!(
+        problem.message.contains("not included in decker") && problem.message.contains("cetz:0.5.2"),
+        "{problem:?}"
+    );
 }
 
 #[test]

@@ -7,6 +7,7 @@ use decker_typeset::Engine;
 
 use crate::export::{Arguments, Format};
 use crate::place::Named;
+use crate::report::counted;
 use crate::{presentation, report};
 
 /// Runs the command on a presentation: opens it as the app does, writes it, and prints what
@@ -35,7 +36,7 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
             Ok(())
         }
         Format::Latex | Format::Pandoc | Format::Word => {
-            Err("a presentation is written as powerpoint, svg, png or typst".to_string())
+            Err("A presentation can be exported as powerpoint, svg, png or typst.".to_string())
         }
     }
 }
@@ -62,5 +63,5 @@ fn pictures(open: &mut OpenPresentation, of: SlidesPdf, format: PictureFormat, t
 
 /// Says where files were written, and how many.
 fn said(to: &Path, files: usize) {
-    println!("{} ({files} file{})", to.display(), if files == 1 { "" } else { "s" });
+    println!("{} ({})", to.display(), counted(files, "file"));
 }

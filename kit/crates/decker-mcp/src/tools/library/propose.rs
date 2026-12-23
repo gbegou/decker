@@ -99,16 +99,16 @@ pub(super) fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "propose_entry",
-            "Propose a library entry",
+            "Propose library entry",
             Effect::Changes,
             "Proposes an entry for the person's bibliography library, or values, a summary, keywords for one that is \
              there. Nothing is written: the person sees each value beside what is there now and takes it or not. \
-             Several calls about one entry add up. It is refused when the work is in the library already.",
+             Several calls about one entry add up. It is refused when the library has the entry already.",
             propose,
         ),
         Tool::new(
             "propose_notation",
-            "Propose a notation",
+            "Propose notation",
             Effect::Changes,
             "Proposes a notation or an acronym for the person's notation library, or another content for one that is \
              there. Nothing is written until the person takes it.",
@@ -163,7 +163,7 @@ fn values(asked: &Entry, source: &BibSource) -> Result<Vec<FieldProposal>, Stop>
         let unknown: Vec<String> = cited(summary).into_iter().filter(|key| source.entry(key).is_none()).collect();
         if !unknown.is_empty() {
             return Err(refuse(format!(
-                "The summary cites entries the library does not have: {}. Name these works in words.",
+                "The summary cites entries the library does not have: {}. Name these papers in words.",
                 unknown.join(", ")
             )));
         }
@@ -199,7 +199,7 @@ fn refuse_known(source: &BibSource, fields: &[FieldProposal]) -> Result<(), Stop
     let entry = decker_science::bib::BibEntry { fields: fields.iter().map(field).collect(), ..Default::default() };
     match Known::of(source).same_as(&entry, None) {
         Some((key, _)) => {
-            Err(refuse(format!("The library has this work already: @{key}. Propose changes with `key`.")))
+            Err(refuse(format!("The library has this entry already: @{key}. Propose changes with `key`.")))
         }
         None => Ok(()),
     }

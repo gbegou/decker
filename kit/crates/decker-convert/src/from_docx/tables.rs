@@ -93,7 +93,7 @@ impl Importer<'_> {
         let mut lines = Vec::new();
         for paragraph in node.descendants().filter(|inner| is(*inner, "p")) {
             if paragraph.ancestors().filter(|up| is(*up, "tc")).count() > 1 {
-                self.once("docx.table", "Some tables stood inside the cells of others: their text is in the cell.");
+                self.once("docx.table", "Some nested tables were converted to text in their cell.");
             }
             lines.push(self.line(paragraph));
         }

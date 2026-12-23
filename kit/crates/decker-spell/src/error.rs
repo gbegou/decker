@@ -6,7 +6,7 @@ use std::path::PathBuf;
 #[derive(Debug, thiserror::Error)]
 pub enum SpellError {
     /// A file could not be read.
-    #[error("cannot read {}: {reason}", path.display())]
+    #[error("Could not read {}: {reason}", path.display())]
     Read {
         /// The file.
         path: PathBuf,
@@ -14,7 +14,7 @@ pub enum SpellError {
         reason: String,
     },
     /// A file could not be written.
-    #[error("cannot write {}: {reason}", path.display())]
+    #[error("Could not write {}: {reason}", path.display())]
     Write {
         /// The file.
         path: PathBuf,
@@ -22,7 +22,7 @@ pub enum SpellError {
         reason: String,
     },
     /// The files are not a Hunspell dictionary.
-    #[error("{origin} is not a usable dictionary: {reason}")]
+    #[error("{origin} is not a valid dictionary: {reason}")]
     Dictionary {
         /// Where the dictionary came from.
         origin: String,

@@ -13,6 +13,8 @@
 
   interface Props {
     title: string;
+    /** Who offers, when it is an assistant: shown under the title. */
+    by?: string;
     /** Why, in the words of who offers. */
     why?: string;
     rows: Comparison[];
@@ -27,7 +29,7 @@
     onleave: () => void;
     children?: Snippet;
   }
-  let { title, why = "", rows, kind = null, apply, leave, draw, onapply, onleave, children }: Props = $props();
+  let { title, by = "", why = "", rows, kind = null, apply, leave, draw, onapply, onleave, children }: Props = $props();
 
   // The rows are the person's to change from here on.
   // svelte-ignore state_referenced_locally
@@ -49,6 +51,7 @@
 
 <form class="review" aria-label={title} onsubmit={(event) => (event.preventDefault(), onapply($state.snapshot(mine), takeKind ? (kind?.value ?? null) : null))}>
   <h3>{title}</h3>
+  {#if by}<p class="hint">{say("manager.compare.by", { by })}</p>{/if}
   {#if why}<p class="why">{why}</p>{/if}
   {@render children?.()}
   {#if mine.length === 0 && !kind}

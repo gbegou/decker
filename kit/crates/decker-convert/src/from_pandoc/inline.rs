@@ -227,7 +227,7 @@ impl Importer<'_> {
                 scan.copy(&format!("^[{}]", rewritten.replace('\n', " ")), next);
             }
             _ => {
-                let message = format!("The note [^{id}] is not written anywhere: it was kept as text.");
+                let message = format!("The footnote [^{id}] has no text: the mark was kept as text.");
                 self.remark_once(&format!("note {id}"), "pandoc.note", scan.line(), message);
                 scan.copy(&scan.slice(scan.at, next), next);
             }

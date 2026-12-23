@@ -32,7 +32,7 @@ and after the last cell makes a new row. **↓** from the last row goes to the c
 
 A table with no text yet is hard to see: only its lines show. Type in the first cell and it grows.
 
-With the caret in a cell, the panel sets how the **column** is aligned and its width, how many **header
+With the cursor in a cell, the panel sets how the **column** is aligned and its width, how many **header
 rows** there are, and merges the cell with its neighbour. The **Table** menu adds and removes rows and
 columns.
 
@@ -51,4 +51,4 @@ Click **Done** to go back to the text. To change the drawing, double-click it, o
 ## Computer code
 
 **Insert, Code listing** makes a listing. Write the code in the panel, and the name of its language (`python`,
-`c`) to have it coloured.
+`c`) to have it colored.

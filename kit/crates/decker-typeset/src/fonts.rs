@@ -79,7 +79,8 @@ impl MissingFont {
     /// What to tell a person: the font, and the one used instead.
     pub fn message(&self) -> String {
         format!(
-            "The font \"{}\" is not available; \"{}\" is used instead. Put its file in the fonts folder of the document.",
+            "The font \"{}\" is missing: \"{}\" is used instead. To use it, add the font file to the fonts folder \
+             of the document.",
             self.family, self.fallback
         )
     }

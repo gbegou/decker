@@ -130,6 +130,7 @@ export const editing = {
   "closeDrawing": command("Close drawing"),
   "closeDrawing.help": help("Save the drawing and go back to the document."),
   "insertTable": command("Table"),
+  "insertTable.inMenu": command("Insert table"),
   "insertTable.help": help("Insert a table of three rows and three columns."),
   "rowAbove": command("Insert row above"),
   "rowAbove.help": help("Insert a row above the current one."),

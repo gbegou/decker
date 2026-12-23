@@ -22,7 +22,7 @@ pub(super) const COPY_OFFSET: f64 = 20.0;
 fn chosen(selection: &Selection) -> Result<Vec<ElementId>, EditError> {
     let ids = selection.element_ids();
     if ids.is_empty() {
-        return Err(EditError::Unfit("elements to be selected"));
+        return Err(EditError::Unfit("Select an element first."));
     }
     Ok(ids)
 }
@@ -31,7 +31,7 @@ fn chosen(selection: &Selection) -> Result<Vec<ElementId>, EditError> {
 fn only(selection: &Selection) -> Result<ElementId, EditError> {
     match selection.element_ids()[..] {
         [one] => Ok(one),
-        _ => Err(EditError::Unfit("one element to be selected")),
+        _ => Err(EditError::Unfit("Select a single element first.")),
     }
 }
 

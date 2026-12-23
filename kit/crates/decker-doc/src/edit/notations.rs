@@ -51,6 +51,6 @@ impl Editor<'_> {
                 });
             }
         }
-        self.commit("Rename a notation", operations, None)
+        self.commit("Rename notation", operations, None)
     }
 }

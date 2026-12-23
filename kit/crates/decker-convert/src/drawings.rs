@@ -61,7 +61,7 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
                     picture.source = name;
                 }
                 Err(why) => {
-                    let message = format!("The drawing {} could not be made into a picture: {why}.", picture.source);
+                    let message = format!("Could not convert the drawing {} to a picture: {why}.", picture.source);
                     pictured.diagnostics.push(Diagnostic::warning(code, Place::Block(block.id), message));
                 }
             }
@@ -85,12 +85,12 @@ fn extension(kind: Kind) -> &'static str {
 fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, kind: Kind) -> Result<Vec<u8>, String> {
     let file = from.join(drawing_file(source));
     let text =
-        std::fs::read_to_string(&file).map_err(|error| format!("{} cannot be read ({error})", file.display()))?;
+        std::fs::read_to_string(&file).map_err(|error| format!("{} could not be read ({error})", file.display()))?;
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let done = typeset_drawing(engine, &text, Some(from), source, &fonts)?;
     match kind {
         Kind::Pdf => done.compiled.pdf("", None).map_err(|error| error.to_string()),
-        Kind::Png => done.compiled.png(0, PIXELS_PER_POINT).ok_or_else(|| String::from("it cannot be painted")),
+        Kind::Png => done.compiled.png(0, PIXELS_PER_POINT).ok_or_else(|| String::from("it could not be drawn")),
     }
 }
 

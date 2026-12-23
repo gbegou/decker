@@ -170,7 +170,7 @@ fn a_file_changed_by_another_program_is_read_again_unless_work_would_be_lost() {
     // A save does not write over it, until the person says so.
     let on_disk = || std::fs::read_to_string(place.path().join(DOCUMENT_FILE)).expect("read");
     let refused = open.save().expect_err("someone else wrote it").to_string();
-    assert!(refused.contains("changed by someone else"), "{refused}");
+    assert!(refused.contains("changed on disk"), "{refused}");
     assert_eq!((on_disk().as_str(), open.is_modified()), ("Third, corrected.\n", true));
     open.reload().expect("the file is read");
     assert_eq!((words(&open).as_str(), open.look_outside()), ("Third, corrected.", Outside::Nothing));

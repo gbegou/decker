@@ -15,10 +15,10 @@ use crate::engine::Compiled;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PdfError {
     /// The layout asks for a PDF standard Typst does not know.
-    #[error("`{0}` is not a PDF standard decker knows (a-2b, a-3b, ua-1…)")]
+    #[error("`{0}` is not a supported PDF standard. Use a-2b, a-3b or ua-1, for example.")]
     UnknownStandard(String),
     /// The document does not meet the standard asked for, or Typst failed.
-    #[error("the PDF could not be written: {0}")]
+    #[error("Could not write the PDF: {0}")]
     Typst(String),
 }
 

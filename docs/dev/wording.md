@@ -26,6 +26,10 @@ Write the thing, with what qualifies it in front. No "the", "a", "its"; no
 
 - The panel already says what is selected: do not repeat it ("Language", not
   "Text language", in the panel of a text).
+- One bare noun is enough only when it can mean one thing where it stands. "Color" beside a
+  check box, "Gutter", "Size" or "Loop" leave the reader asking what: "Custom color",
+  "Column spacing", "Text size", "Loop video". A check box that replaces what the theme
+  gives says "Custom".
 - Units go in brackets after the label, abbreviated: `(pt)`, `(%)`, `(s)`,
   `(mm)`. What the percent is of goes in a hint only when it is not obvious.
 
@@ -168,6 +172,11 @@ stop after them or after a status of one sentence; too many words; a capital tha
 case does not want; "Yes", "No" or "OK" on a button; a colon at the end, "..." for "…" and
 British spelling anywhere; "work" for an entry; "reference" alone in a short text; a hint,
 an error, a question or a help that is not a sentence.
+
+The check also reads what is outside the table (`kit/apps/words/outside.mjs`). It fails on a
+text written in the code of the interface, which belongs in the table, and on British spelling
+or another word for an entry, a problem or a poster frame in the messages of the Rust and
+Python code. Those messages follow rule 8 like the others; a reader must judge the rest.
 
 A text may be exempted by name, with a reason, in `words/exceptions.ts`; an exemption that
 is not needed fails too. What a program cannot judge (is this the word of the trade? is

@@ -170,7 +170,7 @@ fn what_reaches_outside_is_asked_or_refused() {
     assert!(asked["inputRequests"]["permission"]["params"]["message"]
         .as_str()
         .is_some_and(|m| m.contains("talk.pptx")));
-    let yes = json!({"permission": {"action": "accept", "content": {"allow": "Yes, this time"}}});
+    let yes = json!({"permission": {"action": "accept", "content": {"allow": "Allow once"}}});
     let mut other = export.clone();
     other["to"] = "other.pptx".into();
     let with = |arguments: &Value, ticket: &Value, said: &Value| json!({"name": "export", "arguments": arguments, "requestState": ticket, "inputResponses": said});
@@ -238,7 +238,7 @@ fn a_program_that_shakes_hands_is_served_and_asked_directly() {
     server.write(&request(5, "tools/call", export));
     let asked = server.read();
     assert_eq!(asked["method"], "elicitation/create", "{asked}");
-    let answer = json!({"action": "accept", "content": {"allow": "Yes, until this program ends"}});
+    let answer = json!({"action": "accept", "content": {"allow": "Allow until this program ends"}});
     server.write(&json!({"jsonrpc": "2.0", "id": asked["id"], "result": answer}).to_string());
     let done = server.read();
     assert_eq!((&done["id"], &done["result"]["isError"]), (&json!(5), &json!(false)), "{done}");
@@ -333,7 +333,7 @@ fn a_talk_is_commented_and_changes_wait_for_the_person() {
     // The design cannot be proposed, and says so.
     let edits = json!([{"op": "change_presentation", "set": {"title": "Other"}}]);
     let refused = server.refusal("edit_presentation", json!({"document": "talk", "label": "Title", "edits": edits}));
-    assert!(refused.contains("cannot be proposed"), "{refused}");
+    assert!(refused.contains("Only changes to slides can be proposed"), "{refused}");
 
     server.text("comment", json!({"document": "talk", "on": slide, "text": "Is this too dense?"}));
     let answer = json!({"document": "talk", "reply_to": 3, "text": "No", "resolved": true});
@@ -342,7 +342,7 @@ fn a_talk_is_commented_and_changes_wait_for_the_person() {
     assert!(review.contains("a new slide, by Helper: \"Add the sun\""), "{review}");
     server.text("comment", answer);
     assert!(!server.text("read_review", json!({"document": "talk"})).contains("dense"));
-    assert!(server.text("read_review", json!({"document": "talk", "resolved": true})).contains("dealt with"));
+    assert!(server.text("read_review", json!({"document": "talk", "resolved": true})).contains("resolved"));
     server.text("save", json!({"document": "talk"}));
     let file = std::fs::read_to_string(home.path().join("talk/presentation.toml")).expect("saved");
     assert!(file.contains("[[proposals]]") && file.contains("[[comments]]"), "{file}");
@@ -403,6 +403,6 @@ fn slides_and_layouts_come_from_another_presentation() {
 
     // A presentation outside the folder is not read without a yes.
     let outside = json!({"document": "new.dks", "label": "x", "from": elsewhere.path().join("other"), "slides": [1]});
-    assert!(server.refusal("bring_slides", outside).contains("outside the folders"));
+    assert!(server.refusal("bring_slides", outside).contains("outside the allowed folders"));
     server.end();
 }

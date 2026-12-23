@@ -43,8 +43,8 @@ fn registry() -> &'static Registry {
 /// A record of the registry as an entry.
 fn record(text: &str) -> Result<WorkEdit, String> {
     let mut source = BibSource::default();
-    source.import(text).map_err(|error| format!("The registry answered something else than a record: {error}."))?;
-    let entry = source.entries().next().ok_or("The registry has no record of this work.")?;
+    source.import(text).map_err(|error| format!("doi.org did not send a valid record: {error}. Try again later."))?;
+    let entry = source.entries().next().ok_or("No record found for this identifier.")?;
     Ok(WorkEdit::of(entry))
 }
 
@@ -194,9 +194,7 @@ impl Host {
     /// Asks the registry for a record, when the person allowed it. The one use of the network.
     fn look_up(&self, text: &str) -> Reply {
         let Some(paper) = identifier::find(text) else {
-            return Reply::Failed(
-                "There is no DOI or arXiv id in this text. A DOI looks like 10.1000/xyz.".to_string(),
-            );
+            return Reply::Failed("No DOI or arXiv ID found. A DOI looks like 10.1000/xyz.".to_string());
         };
         if !self.library_settings().may_look_up() {
             return said(ManagerReply::MayNotLookUp);
@@ -245,7 +243,7 @@ impl Host {
         match self.send_out(Errand::Give(place.clone(), Gift { kind, text, names, replace, insert })) {
             Done::Given(clashes) => said(ManagerReply::Clashes(clashes)),
             Done::Failed(why) => Reply::Failed(why),
-            _ => Reply::Failed(format!("{} is not open any more.", place.display())),
+            _ => Reply::Failed(format!("{} is no longer open.", place.display())),
         }
     }
 
@@ -264,7 +262,7 @@ impl Host {
         }
         match self.libraries.neighbors.get() {
             Some(others) => done(others.start(&shown)),
-            None => Reply::Failed("The library window cannot be opened from here.".to_string()),
+            None => Reply::Failed("Could not open the library window from here.".to_string()),
         }
     }
 }
@@ -281,7 +279,7 @@ fn kept_paper(open: &mut OpenLibrary, name: &str, data: &str) -> Result<(String,
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
-        .map_err(|error| format!("The file did not arrive whole: {error}"))?;
+        .map_err(|error| format!("Could not read the file: {error}"))?;
     // The last part of the name alone: a name cannot lead out of the folder.
     let name = Path::new(name).file_name().ok_or("The file has no name.")?;
     let folder = open.path().parent().unwrap_or(Path::new(".")).join(PAPERS);

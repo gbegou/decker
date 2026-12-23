@@ -112,7 +112,7 @@ impl OpenPresentation {
                 PictureFormat::Svg => done.compiled.svg(index).map(String::into_bytes),
                 PictureFormat::Png => done.compiled.png(index, PIXELS),
             };
-            let picture = picture.ok_or_else(|| format!("{name} could not be drawn."))?;
+            let picture = picture.ok_or_else(|| format!("Could not draw {name}."))?;
             std::fs::write(to.join(&name), picture).map_err(|error| format!("{name}: {error}"))?;
             names.push(name);
         }

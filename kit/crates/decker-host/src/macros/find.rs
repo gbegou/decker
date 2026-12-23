@@ -147,7 +147,7 @@ fn starter(title: &str, presentation: bool, from: Option<&str>) -> Result<String
         let (_, source) = EXAMPLES
             .iter()
             .find(|(known, _)| *known == id)
-            .ok_or_else(|| format!("There is no example macro called {id}."))?;
+            .ok_or_else(|| format!("There is no example macro named {id}."))?;
         // It is the person's own now, under the name they gave it.
         return Ok(source.replacen(&heading_of(source, id).name, title, 1));
     }
@@ -174,7 +174,7 @@ for heading in doc.headings():
 
 # Changing the document: each of these is a command like the ones you give with the keyboard.
 # doc.append_markdown(\"## A new section\\n\\nSome words.\")
-# doc.replace_all(\"colour\", \"color\")
+# doc.replace_all(\"data is\", \"data are\")
 ";
 
 /// The lines of a new macro for a presentation, after the lines every macro has.
@@ -195,10 +195,10 @@ for slide in pres.slides:
 /// A sentence for the person when the title has no letters, a macro of that name exists, the
 /// example is not known or the file cannot be written.
 pub(crate) fn make_new(folder: &Path, title: &str, presentation: bool, from: Option<&str>) -> Result<PathBuf, String> {
-    let file = file_name_of(title).ok_or("Give the macro a name with at least one letter.")?;
+    let file = file_name_of(title).ok_or("Enter a name with at least one letter.")?;
     let path = folder.join(&file);
     if path.exists() {
-        return Err(format!("{} already exists: choose another name.", path.display()));
+        return Err(format!("{} already exists. Choose another name.", path.display()));
     }
     let text = starter(title.trim(), presentation, from)?;
     std::fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;

@@ -261,7 +261,7 @@ fn apply_library(
             from_library(source, context, &names, (Clash::Keep, Clash::Keep), applied)?;
         }
         NotationChange::KeepUsed => {
-            applied.name = "Keep only used notations";
+            applied.name = "Remove unused notations";
             applied.count = source.keep_only(&context.used)?.len();
         }
         _ => {}

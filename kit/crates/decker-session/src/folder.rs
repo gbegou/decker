@@ -69,14 +69,14 @@ pub enum FolderError {
         source: std::io::Error,
     },
     /// A new document was asked for where there is one already.
-    #[error("{path}: there is already a document here")]
+    #[error("{path} already holds a document. Choose another folder.")]
     Taken {
         /// The file of the document that is there.
         path: String,
     },
     /// Someone else wrote the file since it was read or written here: saving would erase what
     /// they did.
-    #[error("{path}: this file was changed by someone else since you opened it")]
+    #[error("{path} has changed on disk since you opened it.")]
     Changed {
         /// The file.
         path: String,
@@ -98,7 +98,7 @@ pub enum FolderError {
         source: decker_slides::format::FormatError,
     },
     /// A file given as a picture does not have the name of one (`.png`, `.jpg`…).
-    #[error("{0}: this is not a picture decker can show (png, jpg, gif, webp, svg or pdf)")]
+    #[error("{0} is not a supported picture. Use PNG, JPEG, GIF, WebP, SVG or PDF.")]
     NotPicture(String),
 }
 
@@ -331,7 +331,7 @@ impl Folder {
         let relative = Path::new(name);
         let climbs = relative.components().any(|part| !matches!(part, std::path::Component::Normal(_)));
         if name.is_empty() || climbs {
-            let source = std::io::Error::new(std::io::ErrorKind::InvalidInput, "the name leads out of the folder");
+            let source = std::io::Error::new(std::io::ErrorKind::InvalidInput, "the name points outside the folder");
             return Err(self.io(relative, source));
         }
         Ok(self.folder.join(relative))

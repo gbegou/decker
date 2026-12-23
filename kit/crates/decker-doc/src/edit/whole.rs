@@ -15,7 +15,7 @@ impl Editor<'_> {
     ///
     /// None today; the `Result` is that of every command.
     pub fn set_metadata(&mut self, meta: Metadata) -> Result<Change, EditError> {
-        self.commit("Change the title block", vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
+        self.commit("Change title block", vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
     }
 
     /// Starts or stops recording edits as tracked changes.
@@ -65,6 +65,6 @@ impl Editor<'_> {
     ///
     /// None today; the `Result` is that of every command.
     pub fn set_layout(&mut self, layout: Layout) -> Result<Change, EditError> {
-        self.commit("Change the layout", vec![Operation::SetLayout { layout: Box::new(layout) }], None)
+        self.commit("Change layout", vec![Operation::SetLayout { layout: Box::new(layout) }], None)
     }
 }

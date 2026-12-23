@@ -103,11 +103,11 @@ fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     for atom in atoms(checked.document) {
         let InlineKind::Citation(citation) = atom.kind else { continue };
         for item in citation.items.iter().filter(|item| !works.contains(item.key.as_str())) {
-            let message = format!("The work \"{}\" is not in the bibliography.", item.key);
+            let message = format!("The entry \"{}\" is not in the bibliography.", item.key);
             let hint = if named {
-                "Add it to a bibliography file, or correct the key."
+                "Add the entry to a bibliography file, or correct the citation key."
             } else {
-                "The document names no bibliography file: add one in the title block."
+                "The document has no bibliography file. Add one in the Document panel."
             };
             found.push(Diagnostic::error("citation.unknown", atom.place(), message).with_hint(hint));
         }
@@ -120,7 +120,7 @@ fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     for atom in atoms(checked.document) {
         let InlineKind::Reference(reference) = atom.kind else { continue };
         if !labels.contains(&reference.label) {
-            let message = format!("Nothing has the label \"{}\".", reference.label);
+            let message = format!("The label \"{}\" does not exist.", reference.label);
             found.push(Diagnostic::error("reference.unknown", atom.place(), message));
         }
     }
@@ -141,7 +141,7 @@ fn labels_used_twice(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
                 let message = format!("The label \"{label}\" is used more than once.");
                 found.push(
                     Diagnostic::warning("label.twice", Place::Block(block.id), message)
-                        .with_hint("References to it point at the first block that has it."),
+                        .with_hint("Cross-references point to the first block with this label."),
                 );
             }
         }

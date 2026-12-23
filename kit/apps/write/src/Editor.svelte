@@ -250,6 +250,7 @@
     {
       title: "menu.table",
       items: ["insertTable", "|", ...TABLE_MENU],
+      names: { insertTable: "insertTable.inMenu" },
     },
     { title: "menu.review", items: ["trackChanges", "|", "addComment", "|", "acceptAll", "rejectAll", "|", "nextMisspelt", "previousMisspelt", "toggleSpelling", "languageSelection", "languageParagraph"] },
     {

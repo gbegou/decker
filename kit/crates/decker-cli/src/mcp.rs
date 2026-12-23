@@ -14,23 +14,22 @@ use decker_mcp::{access, Setup};
 /// The arguments of `decker mcp`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// A folder whose documents the assistant may work on without asking; may be given
-    /// several times. Without it, the folder the command is started in.
+    /// Folder with documents the assistant may use without asking; can be repeated [default: the current folder]
     #[arg(long, value_name = "FOLDER")]
     root: Vec<PathBuf>,
-    /// What the assistant may do without asking: `export` (write PDF, Word… files),
-    /// `macros` (run your macros, which can do anything on this computer), `files` (touch
-    /// files outside the folders); several are separated by commas.
+    /// What the assistant may do without asking, separated by commas: `export` (write PDF, Word
+    /// and other files), `macros` (run your macros, which can do anything on this computer),
+    /// `files` (use files outside the folders)
     #[arg(long, value_name = "WHAT", value_delimiter = ',', value_parser = permission)]
     allow: Vec<Permission>,
-    /// Shows every edit of a document as a change to accept or refuse, instead of making it.
+    /// Show every edit as a change to accept or reject, instead of making it
     #[arg(long)]
     propose: bool,
 }
 
 /// Reads one word of `--allow`.
 fn permission(word: &str) -> Result<Permission, String> {
-    Permission::of(word).ok_or_else(|| "it is one of export, macros, files".to_string())
+    Permission::of(word).ok_or_else(|| "use export, macros or files".to_string())
 }
 
 /// Runs the command: serves until standard input is closed.

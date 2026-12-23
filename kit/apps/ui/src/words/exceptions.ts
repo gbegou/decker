@@ -18,4 +18,8 @@ export const exceptions: Partial<Record<Name, Exception>> = {
     rules: ["length"],
     reason: "Figures and tables are numbered by section together: naming one of them only would be wrong.",
   },
+  "manager.compare.change": {
+    rules: ["length"],
+    reason: "The title of a proposal says that nothing is changed yet, and which entry it is about.",
+  },
 };

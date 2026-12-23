@@ -113,10 +113,13 @@ impl Proposed {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Stale {
     /// The slide it is about is gone.
-    #[error("the slide this change is about is no longer in the presentation")]
+    #[error("The slide of this change has been deleted.")]
     Gone,
     /// The same thing was changed since.
-    #[error("the same part of the slide was changed since this was proposed: refuse it, or undo that change first")]
+    #[error(
+        "This part of the slide has changed since the proposal. Reject the proposal, or undo the other change \
+     first."
+    )]
     Changed,
 }
 

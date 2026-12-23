@@ -162,18 +162,18 @@ fn seen(app: &AppHandle) -> Vec<Frame> {
 fn inspect(app: &AppHandle, label: &str) -> Result<(), String> {
     #[cfg(any(debug_assertions, not(target_os = "macos")))]
     {
-        let window = app.get_webview_window(label).ok_or("The window is gone.")?;
+        let window = app.get_webview_window(label).ok_or("The window was closed.")?;
         window.open_devtools();
         // A window keeps what it was made with: one made before the debug mode has none.
         if window.is_devtools_open() || cfg!(windows) {
             return Ok(());
         }
-        Err("The inspector opens in windows made in debug mode: close decker and start it again.".to_string())
+        Err("The inspector needs debug mode. Close decker, then start it again.".to_string())
     }
     #[cfg(not(any(debug_assertions, not(target_os = "macos"))))]
     {
         let _ = (app, label);
-        Err("The web inspector is not in this program on macOS.".to_string())
+        Err("The web inspector is not available on macOS.".to_string())
     }
 }
 
@@ -223,7 +223,7 @@ pub fn run_opening(
         }),
         Err(error) => {
             log::error!("could not start: {error}");
-            failure::tell(&format!("decker could not start: {error}"));
+            failure::tell(&format!("Could not start decker: {error}"));
             // The reason was told: the next start need not say it failed.
             diagnosis::end();
             std::process::exit(1);

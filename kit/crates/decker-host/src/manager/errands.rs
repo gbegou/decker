@@ -201,7 +201,7 @@ impl Host {
         let Gift { kind, text, names, replace, insert } = gift;
         let nowhere = |open: &mut decker_session::OpenDocument| (*open.selection() == Selection::Nothing, None);
         if insert && self.on_document(session, nowhere) == Some(true) {
-            return Done::Failed("Click in the text of the document first, where this goes.".to_string());
+            return Done::Failed("Place the cursor in the document first.".to_string());
         }
         let reply = match kind {
             MasterKind::Bibliography => {
@@ -225,7 +225,8 @@ impl Host {
     fn give_presentation(&self, session: SessionId, gift: Gift) -> Done {
         if gift.kind == MasterKind::Notations {
             return Done::Failed(
-                "decker Stage cannot add notations to a presentation yet. Export them, and add the file to its folder."
+                "Could not add notations to a presentation: decker Stage does not support it yet. Export the \
+                 notations, then add the file to the presentation folder."
                     .to_string(),
             );
         }

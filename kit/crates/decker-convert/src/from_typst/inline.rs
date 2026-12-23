@@ -154,8 +154,7 @@ impl Importer<'_> {
                 out.push_str(&format!("${}$", source_of(equation.body().to_untyped()).trim()));
             }
             ast::Expr::Label(label) => {
-                let message =
-                    format!("The label <{}> in a text labels nothing decker knows: it was left out.", label.get());
+                let message = format!("The label <{}> is on unsupported content: it was left out.", label.get());
                 self.remark("typst.label", self.line(label.span()), message);
             }
             ast::Expr::FuncCall(call) => self.inline_call(call, out),
@@ -174,7 +173,9 @@ impl Importer<'_> {
         let supplement = reference.supplement().map(|block| self.markdown(&block.body().exprs().collect::<Vec<_>>()));
         if self.names.labels.contains(target) {
             if supplement.is_some() {
-                let message = "The word given to a cross-reference is left out: decker writes its own.".to_string();
+                let message = "The custom word of a cross-reference was left out: decker writes the word \
+                 itself."
+                    .to_string();
                 self.mention("supplement", "typst.supplement", self.line(reference.span()), message);
             }
             out.push_str(&format!("@{target}"));
@@ -216,7 +217,7 @@ impl Importer<'_> {
             },
             "text" => self.text_call(call, &positional, &args),
             "box" | "lower" => {
-                let message = format!("The styles of #{name} are left out of the text; its words are kept.");
+                let message = format!("The styles of #{name} were left out: the text is kept.");
                 self.mention(&format!("call {name}"), "typst.styles", self.line(call.span()), message);
                 self.content(&positional)
             }
@@ -230,7 +231,7 @@ impl Importer<'_> {
     /// here: they are left out, and noted.
     fn text_call(&mut self, call: ast::FuncCall, positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> String {
         if args.iter().any(|(name, _)| name != "lang" && name != "region") {
-            let message = "The styles of #text are left out of the text; its words are kept.".to_string();
+            let message = "The styles of #text were left out: the text is kept.".to_string();
             self.mention("call text", "typst.styles", self.line(call.span()), message);
         }
         let words = self.content(positional);
@@ -246,7 +247,7 @@ impl Importer<'_> {
     /// Keeps a part of a text decker cannot hold as its source, and reports it.
     fn as_text(&mut self, node: &typst_syntax::SyntaxNode, out: &mut String) {
         let source = source_of(node);
-        let message = format!("This is kept as text: {}.", source.lines().next().unwrap_or_default());
+        let message = format!("Kept as text: {}.", source.lines().next().unwrap_or_default());
         self.remark("typst.kept-as-text", self.line(node.span()), message);
         out.push_str(&escaped(&source));
     }

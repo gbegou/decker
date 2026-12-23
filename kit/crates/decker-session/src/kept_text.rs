@@ -88,7 +88,7 @@ pub(crate) fn read(path: &Path) -> Result<(String, Encoding), String> {
 pub(crate) fn write(path: &Path, text: &str, encoding: Encoding) -> Result<(), String> {
     let bytes = encoding.write(text).map_err(|c| {
         format!(
-            "{} is an old file (Windows-1252), which cannot hold “{c}”. Nothing was written. Convert the file to \
+            "{} is an old file (Windows-1252), which cannot hold “{c}”. Nothing was saved. Convert the file to \
              UTF-8 first, or write the character as a LaTeX command.",
             path.display()
         )
@@ -116,7 +116,7 @@ mod tests {
         let path = place.path().join("old.bib");
         std::fs::write(&path, b"caf\xe9").expect("written");
         let refused = write(&path, "caf\u{e9} \u{3b1}", Encoding::Western).expect_err("no alpha");
-        assert!(refused.contains('α') && refused.contains("Nothing was written"), "{refused}");
+        assert!(refused.contains('α') && refused.contains("Nothing was saved"), "{refused}");
         assert_eq!(std::fs::read(&path).expect("read"), b"caf\xe9");
     }
 }

@@ -38,7 +38,10 @@ pub(crate) fn repacked_by(call: &Call) -> Option<SessionId> {
 /// The reply when the session could not write its own files. Why it could not was said to the
 /// window by the session itself.
 fn not_saved() -> Reply {
-    Reply::Failed("the changes could not be written on the disk: nothing was saved".to_string())
+    Reply::Failed(
+        "Could not save: the changes could not be written to the disk. Check the free space, then save again."
+            .to_string(),
+    )
 }
 
 /// The work of a session as it is now, to copy it elsewhere.

@@ -252,14 +252,14 @@ fn refused_names() -> Vec<(Operation, &'static str)> {
     vec![
         (
             Operation::InsertLayout { index: 0, layout: Layout { name: "Ocean".into(), ..Layout::default() } },
-            "already named \"Ocean\"",
+            "named \"Ocean\" already exists",
         ),
         (
             Operation::SetLayout { name: "Waves".into(), layout: Layout { name: "Ocean".into(), ..Layout::default() } },
-            "already named \"Ocean\"",
+            "named \"Ocean\" already exists",
         ),
-        (Operation::RemoveTheme { name: "Sand".into() }, "no theme \"Sand\""),
-        (Operation::RemoveLayout { name: "Sand".into() }, "no layout \"Sand\""),
+        (Operation::RemoveTheme { name: "Sand".into() }, "the theme \"Sand\""),
+        (Operation::RemoveLayout { name: "Sand".into() }, "the layout \"Sand\""),
     ]
 }
 

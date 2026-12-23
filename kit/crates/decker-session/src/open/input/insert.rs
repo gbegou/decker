@@ -96,7 +96,7 @@ impl OpenDocument {
         self.command(Command::Replace { span, text: Text::new() })?;
         let change = BibChange::FromLibrary { keys: vec![key.to_string()], replace: false, cite: true };
         let done = self.change_bibliography(None, change);
-        self.history.join_since(depth, "Cite from the library");
+        self.history.join_since(depth, "Cite from library");
         done.map(|_| true).map_err(|error| EditError::File(error.to_string()))
     }
 
@@ -116,7 +116,7 @@ impl OpenDocument {
         }
         // Naming the block does not take the caret there: the sentence goes on.
         self.selection = after;
-        self.history.join_since(depth, "Refer to it");
+        self.history.join_since(depth, "Insert cross-reference");
         Ok(true)
     }
 

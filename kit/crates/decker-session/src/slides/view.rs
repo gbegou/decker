@@ -268,7 +268,7 @@ impl SlideView {
             self.clicks = Some((asked.state, asked.typeset(&options)?));
         }
         // `as_ref` lends what is inside the `Option`; it was set just above if missing.
-        self.clicks.as_ref().map(|(_, done)| done).ok_or_else(|| String::from("The clicks were not typeset."))
+        self.clicks.as_ref().map(|(_, done)| done).ok_or_else(|| String::from("Could not typeset the builds."))
     }
 
     /// The pages of an output of the presentation. The talk's are those kept for presenting
@@ -289,10 +289,14 @@ impl SlideView {
         // An output of no slide would still be one empty page: Typst always makes one.
         match output {
             Some(Output::Talk) if slide_count(presentation.slides(), Output::Talk) == 0 => {
-                return Err(String::from("No slide is in the talk: each is a draft or in the handout only."));
+                return Err(String::from(
+                    "No slide is in the talk. Set the visibility of a slide to Talk and handout, or Talk only.",
+                ));
             }
             Some(Output::Handout) if slide_count(presentation.slides(), Output::Handout) == 0 => {
-                return Err(String::from("No slide is in the handout: each is a draft or in the talk only."));
+                return Err(String::from(
+                    "No slide is in the handout. Set the visibility of a slide to Talk and handout, or Handout only.",
+                ));
             }
             _ => {}
         }

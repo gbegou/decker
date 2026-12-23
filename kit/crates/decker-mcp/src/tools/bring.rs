@@ -38,7 +38,7 @@ struct Bringing {
     /// The id of the slide they go after; left out for the end.
     #[serde(default)]
     after: Option<u64>,
-    /// Whether the slides keep the look they had, instead of taking the look here.
+    /// Whether the slides keep their source formatting, instead of taking the layouts here.
     #[serde(default)]
     keep_look: bool,
 }
@@ -47,10 +47,10 @@ struct Bringing {
 pub(super) fn tool() -> Tool {
     Tool::new(
         "bring_slides",
-        "Bring slides from another presentation",
+        "Reuse slides",
         Effect::Changes,
-        "Copies slides of another presentation into this one with their pictures, notations and works, or takes only \
-         its layouts and themes. One step the person can undo.",
+        "Copies slides of another presentation into this one with their pictures, notations and bibliography \
+         entries, or only its layouts and themes. One step the person can undo.",
         bring,
     )
     .answering::<Edited>()
@@ -73,8 +73,8 @@ fn bring(desk: &Desk, caller: &Caller, asked: Bringing) -> Answer {
     let (step, own) = (step_name(caller, &asked.label), caller.propose);
     let (edited, carried) = desk.change_presentation_from(opened.session, &from, move |open, other| {
         if own || open.presentation().meta.track_changes {
-            return Err("Changes are proposed here, and slides of another presentation cannot be: ask the person to \
-                        bring them in decker Stage."
+            return Err("This server only proposes changes, and slides of another presentation cannot be proposed: \
+             ask the person to use Reuse slides in decker Stage."
                 .to_string());
         }
         let before = open.presentation().clone();

@@ -32,9 +32,9 @@ const LONGEST_SVG: usize = 500_000;
 #[derive(Deserialize, JsonSchema, Clone, Copy, PartialEq)]
 #[serde(rename_all = "snake_case")]
 enum What {
-    /// The works of the bibliography, with the key to cite each: `[@key]`.
+    /// The entries of the bibliography, with the key to cite each: `[@key]`.
     Works,
-    /// The labels that can be referred to: `@label`.
+    /// The labels a cross-reference can point to: `@label`.
     Labels,
     /// The notations and acronyms, with how each is written.
     Notations,
@@ -76,13 +76,13 @@ struct Editing {
 #[derive(Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Change {
-    /// Adds works to the bibliography. Those that are there already are skipped. Never invent
-    /// a work: use what the person gave or what you looked up.
+    /// Adds entries to the bibliography. Those that are there already are skipped. Never invent
+    /// an entry: use what the person gave or what you looked up.
     AddWorks {
-        /// The works, as BibTeX.
+        /// The entries, as BibTeX.
         bibtex: String,
     },
-    /// Removes a work from the bibliography.
+    /// Removes an entry from the bibliography.
     RemoveWork {
         /// Its key.
         key: String,
@@ -146,23 +146,25 @@ pub(super) fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "list_references",
-            "List works, labels, notations, layouts",
+            "List entries, labels, notations, layouts",
             Effect::Reads,
-            "Lists what the text can use: works to cite, labels to refer to, notations, layouts and their options, \
+            "Lists what the text can use: bibliography entries to cite, labels for cross-references, notations, \
+             layouts and their options, \
              pictures of the folder, macros.",
             list,
         ),
         Tool::new(
             "edit_references",
-            "Edit the bibliography or the notations",
+            "Edit bibliography or notations",
             Effect::Changes,
-            "Adds works to the bibliography from BibTeX, removes one, or sets a notation or an acronym. Citing is done \
+            "Adds entries to the bibliography from BibTeX, removes an entry, or sets a notation or an acronym. \
+             Citing is done \
              with `edit_document`: `[@key]`.",
             edit,
         ),
         Tool::new(
             "add_picture",
-            "Add a picture",
+            "Add picture",
             Effect::Changes,
             "Copies a picture into the document, or makes one from SVG text, and answers with the path to use: \
              `![Caption](figures/a.png)` in a document, `\"path\": \"figures/a.png\"` in a picture element of a slide.",
@@ -331,14 +333,15 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
     let opened = desk.find(caller, &asked.document)?;
     if caller.propose {
         return Err(refuse(
-            "This server only proposes changes (`--propose`), and works and notations cannot be proposed: tell the \
+            "This server only proposes changes (`--propose`), and bibliography entries and notations cannot be \
+             proposed: tell the \
              person what to add.",
         ));
     }
     let step = |what: &str| step_name(caller, what);
     match asked.change {
         Change::AddWorks { bibtex } => {
-            let step = step("add works");
+            let step = step("add entries");
             let report = if opened.kind == OpenedKind::Presentation {
                 let author = caller.name.clone();
                 desk.change_presentation(opened.session, move |open| import_for_slides(open, &bibtex, &step, &author))?
@@ -356,7 +359,7 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
             Err(refuse("For a presentation this is done in the app; here only `add_works` works."))
         }
         Change::RemoveWork { key } => {
-            let step = step("remove a work");
+            let step = step("remove an entry");
             desk.change_document(opened.session, move |open| {
                 let change = BibChange::Remove { key };
                 let done = open.change_bibliography(None, change).map_err(|error| error.to_string())?;
@@ -479,13 +482,13 @@ fn imported(report: Option<&ImportReport>) -> Result<String, Stop> {
         lines.push(format!("Added: cite with {}.", keys.join(", ")));
     }
     for (had, has) in &report.renamed {
-        lines.push(format!("The key {had} was taken: the work has the key {has}."));
+        lines.push(format!("The key {had} was taken: the entry has the key {has}."));
     }
     if !report.duplicates.is_empty() {
-        lines.push(format!("{} work(s) were there already and are left as they were.", report.duplicates.len()));
+        lines.push(format!("{} of the entries were there already and are left as they were.", report.duplicates.len()));
     }
     if lines.is_empty() {
-        return Err(refuse("There is no work in this text: it must be BibTeX, `@article{key, title = {…}, …}`."));
+        return Err(refuse("There is no entry in this text: it must be BibTeX, `@article{key, title = {…}, …}`."));
     }
     Ok(lines.join("\n"))
 }

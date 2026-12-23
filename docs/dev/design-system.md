@@ -103,7 +103,7 @@ cd kit && cargo build -p decker-cli && cd apps
 node looks/walk.mjs /tmp/looks --views light,dark,small
 ```
 
-This opens the three apps, goes through their menus, panels and dialogs, and writes a picture
+This opens the four apps, goes through their menus, panels and dialogs, and writes a picture
 of each step in the folder given (never one of the repository). `--apps stage` and
 `--only menus` make it shorter. Compare with the pictures of the day before.
 

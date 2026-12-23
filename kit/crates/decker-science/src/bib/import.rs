@@ -176,7 +176,7 @@ fn csl_json(text: &str) -> Result<Vec<BibEntry>, BibError> {
     let items = match value {
         Value::Array(items) => items,
         single @ Value::Object(_) => vec![single],
-        _ => return Err(BibError::NotCsl("expected a list of works".to_string())),
+        _ => return Err(BibError::NotCsl("expected a list of entries".to_string())),
     };
     Ok(items.iter().map(csl_entry).collect())
 }

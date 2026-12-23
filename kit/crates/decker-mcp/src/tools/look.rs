@@ -93,7 +93,7 @@ struct Searching {
     document: String,
     /// The words to find, as they are written.
     words: String,
-    /// Whether capitals count.
+    /// Whether to match case.
     #[serde(default)]
     match_case: bool,
 }
@@ -110,7 +110,7 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "open_document",
-            "Open a document",
+            "Open document",
             Effect::Reads,
             "Opens a document or presentation and says what it is, how long, and whether it is shown in a window. The \
              other tools open what they need: use this one first when you know nothing of it, or to settle what a \

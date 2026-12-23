@@ -137,7 +137,7 @@ pub fn start(shown: &Shown) -> Result<(), String> {
     let looked = places(&own);
     let Some(found) = looked.iter().find(|place| place.is_file()) else {
         let looked: Vec<String> = looked.iter().map(|place| place.display().to_string()).collect();
-        return Err(format!("decker Library is not installed: there is no {}.", looked.join(", nor ")));
+        return Err(format!("Could not find decker Library (looked for {}). Reinstall decker.", looked.join(" and ")));
     };
     let mut command = Command::new(found);
     command.args(arguments(shown));
@@ -146,7 +146,7 @@ pub fn start(shown: &Shown) -> Result<(), String> {
     }
     // It lives on its own, in no terminal.
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let mut child = command.spawn().map_err(|error| format!("decker Library cannot be started: {error}."))?;
+    let mut child = command.spawn().map_err(|error| format!("Could not start decker Library: {error}."))?;
     // Waited for when it ends, so that it leaves nothing behind.
     thread::spawn(move || log::debug!("the decker Library started here ended: {:?}", child.wait()));
     Ok(())

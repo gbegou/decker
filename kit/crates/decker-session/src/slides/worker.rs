@@ -419,7 +419,7 @@ impl Worker {
     fn keep_copy(&mut self) {
         self.kept = Instant::now();
         if let Err(error) = self.open.keep_recovery() {
-            self.emit(Event::Refused(format!("The recovery copy cannot be written: {error}")));
+            self.emit(Event::Refused(format!("Could not save the recovery copy: {error}")));
         }
     }
 

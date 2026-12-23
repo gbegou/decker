@@ -87,8 +87,9 @@ impl Writer<'_> {
     /// The command that includes one picture, at a size.
     fn picture(&mut self, block: &Block, picture: &Picture, size: &str) -> String {
         if picture.source.to_lowercase().ends_with(".svg") {
-            let message = format!("LaTeX does not read SVG pictures: {} has to be converted.", picture.source);
-            let hint = "Convert it to PDF (with Inkscape for instance) and change the name in the exported file.";
+            let message = format!("LaTeX does not support SVG pictures: {}.", picture.source);
+            let hint = "Convert the picture to PDF (with Inkscape, for example), then change the name in the \
+             exported file.";
             self.diagnostics.push(Diagnostic::warning("latex.svg", Place::Block(block.id), message).with_hint(hint));
         }
         let mut options = vec![size.to_string()];

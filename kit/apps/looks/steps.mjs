@@ -1,4 +1,4 @@
-// Steps the scenes of the three apps share.
+// Steps the scenes of the four apps share.
 
 /** Opens a menu of the menu bar. */
 export const openMenu = (page, title) => page.getByRole("menuitem", { name: title, exact: true }).click();

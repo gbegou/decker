@@ -95,7 +95,7 @@ impl Reader<'_> {
     pub(super) fn timing(&mut self, sheet: &Sheet, root: Node<'_, '_>, reads: &mut [Read]) {
         let Some(timing) = child(root, P, "timing") else { return };
         if timing.descendants().any(|node| node.attribute("nodeType") == Some("interactiveSeq")) {
-            self.warn(&sheet.place, "pptx.trigger", "Animations started by a click on a shape are left out.");
+            self.warn(&sheet.place, "pptx.trigger", "Animations started by a click on a shape were left out.");
         }
         let main = timing.descendants().find(|node| node.attribute("nodeType") == Some("mainSeq"));
         let Some(clicks) = main.and_then(|main| child(main, P, "childTnLst")) else { return };
@@ -137,7 +137,7 @@ impl Reader<'_> {
             read.attrs.reveal = element.attrs.reveal;
             return;
         }
-        let message = "Paragraphs that come in an order decker cannot play come together, at the first click of them.";
+        let message = "Paragraphs with an unsupported order of animation appear together, at the first click.";
         self.warn(&sheet.place, "pptx.paragraphs", message);
         if from > 0 {
             read.attrs.steps.insert(0, Step { changes: hidden(), ..Step::default() });
@@ -176,11 +176,11 @@ impl Reader<'_> {
                 .collect(),
         };
         if changes.is_empty() {
-            self.warn(&sheet.place, "pptx.animation", "An animation decker cannot play is left out.");
+            self.warn(&sheet.place, "pptx.animation", "An unsupported animation was left out.");
             return None;
         }
         if matches!(class, "entr" | "exit") && node.attribute("presetID") != Some("10") {
-            let message = "PowerPoint's entrances and exits are read as fades.";
+            let message = "Entrance and exit animations were converted to fades.";
             self.once(&sheet.place, "pptx.animation-kind", message);
         }
         let delay = child(node, P, "stCondLst")
@@ -209,7 +209,7 @@ impl Reader<'_> {
         let (mut order, mut last_rank) = (0, None);
         for effect in played {
             let Some(rank) = reads.iter().position(|read| read.id == effect.target) else {
-                let message = "An animation of a shape inside a group is left out: decker builds the group.";
+                let message = "An animation inside a group was left out: decker builds the whole group.";
                 self.warn(&sheet.place, "pptx.build", message);
                 continue;
             };
@@ -272,7 +272,14 @@ impl Reader<'_> {
             Some("fade") => Effect::Fade,
             Some("push") => Effect::Push,
             Some(other) => {
-                self.warn(&sheet.place, "pptx.transition", &format!("The transition “{other}” is read as a fade."));
+                self.warn(
+                    &sheet.place,
+                    "pptx.transition",
+                    &format!(
+                        "The transition “{other}” was converted to a \
+                 fade."
+                    ),
+                );
                 Effect::Fade
             }
         };

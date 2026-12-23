@@ -79,7 +79,7 @@ impl Host {
         use base64::Engine as _;
         let bytes = match base64::engine::general_purpose::STANDARD.decode(data) {
             Ok(bytes) => bytes,
-            Err(error) => return Reply::Failed(format!("The picture did not arrive whole: {error}")),
+            Err(error) => return Reply::Failed(format!("Could not read the picture: {error}")),
         };
         self.slides_change(session, move |open| match open.folder().put_in_bytes(&name, &bytes) {
             // The slides that show a file that changed are typeset again.

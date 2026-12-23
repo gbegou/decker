@@ -21,9 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m decker", description="Run decker macros from a terminal.")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="run a macro on a document or presentation")
-    run.add_argument("macro", help="the macro's .py file")
-    run.add_argument("folder", help="the .dkw or .dks file, or the folder, of the document or presentation")
-    run.add_argument("--dry-run", action="store_true", help="do not save what the macro changed")
+    run.add_argument("macro", help="macro file (.py)")
+    run.add_argument("folder", help="document or presentation: a .dkw or .dks file, or a folder")
+    run.add_argument("--dry-run", action="store_true", help="do not save the changes of the macro")
     arguments = parser.parse_args(argv)
     try:
         thing = open_folder(Path(arguments.folder))

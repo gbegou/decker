@@ -77,7 +77,7 @@ pub(crate) fn apply(source: &mut BibSource, change: BibChange, context: &Context
             applied.key = Some(source.duplicate(&key)?);
         }
         BibChange::Rename { key, new_key } => {
-            applied.name = "Rename entry";
+            applied.name = "Rename citation key";
             if key != new_key {
                 source.rename(&key, &new_key)?;
                 applied.renamed.push((key, new_key.clone()));
@@ -125,7 +125,7 @@ fn apply_bulk(
             }
         }
         BibChange::RemoveUncited => {
-            applied.name = "Keep only cited entries";
+            applied.name = "Remove uncited entries";
             let uncited: Vec<String> =
                 source.entries().map(|entry| entry.key.clone()).filter(|key| !context.cited.contains(key)).collect();
             applied.count = uncited.iter().filter(|key| source.remove(key)).count();

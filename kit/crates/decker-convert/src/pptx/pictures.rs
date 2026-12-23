@@ -28,14 +28,14 @@ impl Writer<'_> {
             Ok(found) => found,
             Err(why) => {
                 let place = part.place.clone();
-                let message = format!("The picture {source} could not be put in the PowerPoint file: {why}.");
+                let message = format!("Could not add the picture {source} to the PowerPoint file: {why}.");
                 self.warn(&place, "pptx.picture", &message);
                 return self.stand_in(part, placed, &format!("[{source}]"));
             }
         };
         if !picture.picture.caption.is_empty() {
             let place = part.place.clone();
-            self.warn(&place, "pptx.caption", "PowerPoint pictures have no caption: the caption is left out.");
+            self.warn(&place, "pptx.caption", "PowerPoint pictures have no caption: the caption was left out.");
         }
         let id = part.relations.id("image", &format!("../media/{name}"));
         let crop = picture.picture.crop.unwrap_or_default();
@@ -72,7 +72,7 @@ impl Writer<'_> {
         }
         let place = part.place.clone();
         let message = format!(
-            "The video {} is not put in the PowerPoint file: its still picture stands in its place.",
+            "The video {} was not added to the PowerPoint file: its poster frame takes its place.",
             video.source
         );
         self.warn(&place, "pptx.video", &message);
@@ -86,7 +86,7 @@ impl Writer<'_> {
     /// natural size in points.
     fn media_of(&mut self, source: &str) -> Result<(String, (f64, f64)), String> {
         if source.is_empty() || !Path::new(source).components().all(|part| matches!(part, Component::Normal(_))) {
-            return Err(String::from("its file is not inside the presentation's folder"));
+            return Err(String::from("the file is outside the presentation folder"));
         }
         let extension = source.rsplit_once('.').map(|(_, extension)| extension.to_lowercase()).unwrap_or_default();
         let kind = match extension.as_str() {
@@ -100,10 +100,15 @@ impl Writer<'_> {
             let natural = size(&media.bytes).map(|size| size.points()).unwrap_or_default();
             return Ok((media.name.clone(), natural));
         }
-        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| format!("it cannot be read ({error})"))?;
-        let natural = size(&bytes).ok_or("its size cannot be read")?.points();
+        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| {
+            format!(
+                "the file could not be read \
+         ({error})"
+            )
+        })?;
+        let natural = size(&bytes).ok_or("the picture size could not be read")?.points();
         if natural.0 <= 0.0 || natural.1 <= 0.0 {
-            return Err(String::from("it is empty"));
+            return Err(String::from("the file is empty"));
         }
         let name = format!("image{}.{kind}", self.media.len() + 1);
         self.media.push(Media { source: source.to_string(), name: name.clone(), bytes });

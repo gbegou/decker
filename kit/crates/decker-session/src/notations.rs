@@ -524,7 +524,7 @@ pub fn review_macro(found: &MacroRead, set: Option<&NotationSet>) -> MacroReview
         return blank(ReviewStatus::CannotConvert, problem, None);
     }
     if !decker_science::notations::valid_name(&found.name) {
-        let reason = "A name has two letters or more and no digit: it becomes a command in LaTeX.";
+        let reason = "Use two letters or more and no digits: the name becomes a LaTeX command.";
         return blank(ReviewStatus::CannotConvert, reason, None);
     }
     // The preamble is in one language, whichever it is: its symbol goes in the default one.
@@ -542,11 +542,11 @@ pub fn review_macro(found: &MacroRead, set: Option<&NotationSet>) -> MacroReview
         }
         Some(_) => {
             let typst = old_symbol.map(|symbol| symbol.typst.as_str()).unwrap_or_default();
-            let reason = format!("{} already stands for {typst}.", found.name);
+            let reason = format!("{} already stands for {typst}. Choose another name.", found.name);
             blank(ReviewStatus::Conflict, &reason, Some(entry))
         }
         None if set.is_some_and(|set| set.acronyms.iter().any(|one| one.name == found.name)) => {
-            blank(ReviewStatus::Conflict, "An acronym has this name already.", Some(entry))
+            blank(ReviewStatus::Conflict, "An acronym already has this name.", Some(entry))
         }
         None => blank(ReviewStatus::New, "", Some(entry)),
     }
@@ -564,7 +564,7 @@ pub fn review_acronym(name: &str, short: &str, long: &str, set: Option<&Notation
         entry,
     };
     if !decker_science::notations::valid_name(name) {
-        let reason = "A name has two letters or more and no digit.";
+        let reason = "Use two letters or more and no digits.";
         return blank(ReviewStatus::CannotConvert, reason, None);
     }
     let language = set.map_or("en", NotationSet::default_language);
@@ -576,9 +576,11 @@ pub fn review_acronym(name: &str, short: &str, long: &str, set: Option<&Notation
         Some(old) if said(&old.short, language) == short && said(&old.long, language) == long => {
             blank(ReviewStatus::Same, "", Some(entry))
         }
-        Some(_) => blank(ReviewStatus::Conflict, "An acronym of this name stands for something else.", Some(entry)),
+        Some(_) => {
+            blank(ReviewStatus::Conflict, "An acronym with this name already stands for something else.", Some(entry))
+        }
         None if set.is_some_and(|set| set.notations.iter().any(|one| one.name == name)) => {
-            blank(ReviewStatus::Conflict, "A notation has this name already.", Some(entry))
+            blank(ReviewStatus::Conflict, "A notation already has this name.", Some(entry))
         }
         None => blank(ReviewStatus::New, "", Some(entry)),
     }

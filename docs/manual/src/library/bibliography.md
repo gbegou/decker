@@ -139,7 +139,7 @@ form, your form stays, and is applied to the new file.
 ## With an assistant
 
 A program with an AI assistant, connected to decker as explained in
-[Working with an AI assistant](../assistant.md), can read your papers and fill in your library. You accept or refuse all of
+[Working with an AI assistant](../assistant.md), can read your papers and fill in your library. You accept or reject all of
 it. An example:
 
 1. In **Options**, write your **Research profile** in a few sentences: "I model tidal bores in shallow channels. In a
