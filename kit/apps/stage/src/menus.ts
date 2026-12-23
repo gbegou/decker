@@ -1,0 +1,88 @@
+// The menus of decker Stage: every command of the app is in one of these.
+//
+// A command is named by its id (commands.ts); `|` is a line between two groups. The manual's
+// page of keys is written in this order (kit/apps/manual/keys.mjs).
+
+import { DIAGNOSIS_ITEMS } from "$ui/diagnosis/commands";
+import type { Macros } from "$ui/macros/macros.svelte";
+import type { Menu } from "$ui/parts/Menus.svelte";
+import { TABLE_MENU } from "./tableCommands";
+
+/** The menu bar of a presentation; the menu of macros lists those of the presentation too. */
+export function menusOf(macros: Macros): Menu[] {
+  return [
+    {
+      title: "menu.file",
+      items: [
+        "newPresentation", "newFromLayouts", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "toggleVersions", "|",
+        "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportNotesPdf", "|",
+        "exportPowerPoint", "exportPng", "exportSvg", "exportTypst", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
+      ],
+    },
+    {
+      title: "menu.edit",
+      items: [
+        "undo", "redo", "repeatLast", "|", "cut", "copy", "paste", "duplicate", "deleteSelection", "|",
+        "copyStyle", "pasteStyle", "|", "find", "selectAllElements", "selectSameKind", "|", "palette",
+      ],
+    },
+    {
+      title: "menu.insert",
+      items: [
+        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addWorks", "openBibliography", "openNotations", "|",
+        "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
+        "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
+        "insertFreehand", "insertPath", "|",
+        "insertTypstFigure", "insertPlot", "insertCodeListing", "|",
+        "insertPlan", "insertReferences", "|",
+        "insertSlideNumber", "insertDateField", "insertFooterField",
+      ],
+    },
+    {
+      title: "menu.format",
+      items: [
+        "bold", "italic", "underline", "strike", "code", "|",
+        "superscript", "subscript", "smallCaps", "|",
+        "highlight", "textColor", "|",
+        "link", "openLink", "removeLink", "|",
+        "clearStyle", "|",
+        "languageSelection", "languageTextBox", "languagePresentation", "toggleSpelling", "nextMisspelt", "previousMisspelt",
+      ],
+    },
+    {
+      title: "menu.slide",
+      items: [
+        "newSlide", "newPlanSlide", "newSectionSlide", "newReferencesSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
+        "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
+        "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
+      ],
+    },
+    { title: "menu.table", items: ["insertSlideTable", "|", ...TABLE_MENU], names: { insertSlideTable: "insertTable.inMenu" } },
+    {
+      title: "menu.arrange",
+      items: [
+        "bringToFront", "bringForward", "sendBackward", "sendToBack", "|", "groupElements", "ungroupElements", "|",
+        "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom", "|",
+        "distributeHorizontally", "distributeVertically", "alignToSlide", "|",
+        "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "editPoints", "|", "appearNext", "|", "lockElements", "hideElements",
+      ],
+    },
+    {
+      title: "menu.macros",
+      items: ["newMacro", "openMacroFolder", "stopMacro", "toggleMacros", "macroInterpreter"],
+      more: () => macros.entries(),
+      onopen: () => void macros.refresh(),
+    },
+    {
+      title: "menu.view",
+      items: [
+        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleVersions", "toggleRemarks", "|",
+        "toggleSnapping", "toggleGrid", "|",
+        "nextClick", "previousClick", "|",
+        "nextPane", "previousPane", "|",
+        "zoomIn", "zoomOut", "zoomReset",
+      ],
+    },
+    { title: "menu.help", items: ["help", "|", ...DIAGNOSIS_ITEMS] },
+  ];
+}

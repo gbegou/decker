@@ -118,7 +118,7 @@ const blockOfCaret = () => {
 ```
 
 **7. Its place in the menu**: `"duplicateBlock"` among the `items` of `menu.edit`, in
-`kit/apps/write/src/Editor.svelte`.
+`kit/apps/write/src/menus.ts`.
 
 **8. Look at it**: [run decker Write in a browser](building.md#running-decker-write-while-working-on-it).
 
@@ -235,7 +235,7 @@ and applies them as one step of undo.
    test's own `Command` (with its arm in `run`) so that the property test undoes and
    redoes it among random commands.
 5. If a key does it: its rule in `kit/crates/decker-session/src/open/input/keys.rs`,
-   with a test in `tests/input.rs`.
+   with a test in `tests/input/`.
 
 6. The types of the window and of Python ([a changed type](#change-a-type-that-travels-to-a-window)).
 
@@ -332,8 +332,8 @@ A command is something the person asks for by a button or a shortcut: "Bold", "S
    `kit/apps/write/src/commands.ts`, with its `id`, what `run` does, a `shortcut` if it
    has one (`"Mod+Shift+K"`; Mod is Control, or Command on a Mac), and `enabled` or
    `active` if it can be greyed or "on".
-3. Its place in a menu: its id in `menus`, in `kit/apps/write/src/Editor.svelte`. If it
-   also has a button, its id in the `items` of a `Toolbar` there.
+3. Its place in a menu: its id in `kit/apps/write/src/menus.ts`. If it
+   also has a button, its id in the `items` of a `Toolbar` in `Editor.svelte`.
 4. A step in `kit/apps/write/e2e/write.test.mjs` that uses it.
 5. `npm run manual:keys` in `kit/apps`: the manual's page of keys is written from the commands. It
    fails when two commands of an app have the same keys.
@@ -360,7 +360,7 @@ The same steps, in decker Stage's files:
    an editing command for slides" for a new one in the session); `presentation.select(…)`
    changes the selection. A command that needs the window (a dialog, a panel) is a
    function of `Window` in the same file, written in `Editor.svelte`.
-3. Its id in `menus` in `kit/apps/stage/src/Editor.svelte`, and in a `Toolbar` if it has a
+3. Its id in `kit/apps/stage/src/menus.ts`, and in a `Toolbar` of `Editor.svelte` if it has a
    button.
 4. A step in `kit/apps/stage/e2e/stage.test.mjs` that uses it and reads the file.
 

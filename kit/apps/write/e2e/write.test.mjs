@@ -1,52 +1,24 @@
 // decker Write from end to end: what a person does in the window, and what it leaves
-// in the document's file.
+// in the document's file. What is put in a document, its drawings and the files of other formats
+// are in insert.test.mjs, drawing.test.mjs and formats.test.mjs.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
-import { firstSheet } from "../../ui/e2e/page.mjs";
+import { TEXT, atEndOfMethod, caretAtRest, menu, save, status } from "./steps.mjs";
 
 /** The text of a file inside a `.dkw` document file (a zip), read with the system `unzip`. */
 const inside = (file, name) => execFileSync("unzip", ["-p", file, name], { encoding: "utf8" });
-
-const TEXT = `# Introduction
-
-The first paragraph.
-
-## Method
-
-The second paragraph.
-`;
 
 let rig;
 before(async () => {
   rig = await start();
 });
 after(() => rig.stop());
-
-/** The text of the status bar's part with a name. */
-const status = (page, name) => page.locator(`[data-status=${name}]`).innerText();
-
-/**
- * Saves with the keyboard and waits for the file to be written. It first waits for the
- * window to know that there is something to save: what was just typed may still be
- * on its way to the session.
- */
-async function save(page) {
-  await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
-  await page.keyboard.press("Control+s");
-  await until(async () => (await status(page, "saved")) === "Saved", "the document to be saved");
-}
-
-/** Puts the caret at the end of the heading "Method", through the outline. */
-async function atEndOfMethod(page) {
-  await page.getByRole("button", { name: "Method" }).click();
-  await page.keyboard.press("End");
-}
 
 test("a document opens with its pages and its outline", async () => {
   const { page } = await rig.open(TEXT);
@@ -148,19 +120,6 @@ function caretAwayFrom(page, before) {
   }, "the caret to move");
 }
 
-/** The box of the caret once it has stopped moving: every key sent has been answered. */
-async function caretAtRest(page) {
-  let last = null;
-  return until(async () => {
-    const box = await page.locator(".caret").boundingBox();
-    const still = box && last && Math.abs(box.x - last.x) < 0.5 && Math.abs(box.y - last.y) < 0.5;
-    last = box;
-    // Looked at again after a moment longer than a key takes to come back.
-    if (!still) await new Promise((resolve) => setTimeout(resolve, 250));
-    return still ? box : null;
-  }, "the caret to rest");
-}
-
 test("a click puts the caret where the person points", async () => {
   const { page } = await rig.open(TEXT);
   // The caret is first put by the keyboard, to learn where the paragraph is on screen.
@@ -232,147 +191,6 @@ test("the document is edited as source, and the pages and the source follow each
   await page.keyboard.press("Control+Shift+z");
   await save(page);
   assert.match(await readFile(file, "utf8"), /## Results\n\nThree new words\./);
-  await page.close();
-});
-
-test("a formula is put in the line, written in its panel, and found again by a double click", async () => {
-  const { page, file } = await rig.open(TEXT);
-  await atEndOfMethod(page);
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("End");
-  await page.keyboard.type(" Here ");
-  await page.keyboard.press("Control+m");
-  // The panel has the keyboard, with the placeholder selected: typing replaces it.
-  const field = page.getByLabel("Typst math");
-  await until(() => field.evaluate((element) => element === document.activeElement), "the formula field");
-  await page.keyboard.type("E = m c^2");
-  await page.keyboard.press("Enter");
-  // Enter gives the keyboard back to the page, after the formula.
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.type(" holds.");
-  await save(page);
-  assert.match(await readFile(file, "utf8"), /Here \$E = m c\^2\$ holds\./);
-
-  // A double click on the formula selects it, and its panel shows it again.
-  // Seven steps back over " holds." put the caret just after the formula.
-  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowLeft");
-  const after = await caretAtRest(page);
-  await until(async () => (await field.count()) === 0, "the panel to be empty: nothing is selected");
-  await page.mouse.dblclick(after.x - 6, after.y + after.height / 2);
-  await until(async () => (await field.count()) === 1 && (await field.inputValue()) === "E = m c^2", "the panel");
-  await page.close();
-});
-
-test("an equation is added on its own line, with its number and a label", async () => {
-  const { page, file } = await rig.open(TEXT);
-  await atEndOfMethod(page);
-  await page.keyboard.press("Control+Shift+m");
-  const field = page.getByLabel("Typst math");
-  await until(() => field.evaluate((element) => element === document.activeElement).catch(() => false), "the field");
-  await page.keyboard.type("a^2 + b^2 = c^2");
-  await page.getByLabel("Label", { exact: true }).fill("eq:pythagoras");
-  await page.keyboard.press("Tab");
-  await save(page);
-  const text = await readFile(file, "utf8");
-  assert.match(text, /## Method\n\n\$\$\s*a\^2 \+ b\^2 = c\^2\s*\$\$ ?\{#eq:pythagoras\}/);
-  await page.close();
-});
-
-test("an at sign offers the labels and the works, and the chosen one is put in the line", async () => {
-  const { page, file, folder } = await rig.open(
-    `+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nSee .\n\n$$ x $$ {#eq:wave}\n`,
-    { "works.bib": "@book{knuth1984, title = {The TeXbook}, author = {Donald E. Knuth}, year = 1984}\n" },
-  );
-  assert.ok(folder);
-  await page.getByRole("button", { name: "Method" }).click();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowLeft");
-
-  // The label of the equation, found by its first letters and taken with Enter.
-  await page.keyboard.type("@eq");
-  const offers = page.getByRole("listbox", { name: "Citations and cross-references" }).getByRole("option");
-  await until(async () => (await offers.count()) === 1, "the label to be offered");
-  assert.match(await offers.first().innerText(), /eq:wave/);
-  await page.keyboard.press("Enter");
-  await until(async () => (await offers.count()) === 0, "the offers to close");
-
-  // A work of the bibliography, taken with a click.
-  await page.keyboard.type(" and @kn");
-  await until(async () => (await offers.count()) === 1, "the work to be offered");
-  assert.match(await offers.first().innerText(), /knuth1984[\s\S]*Knuth, 1984/);
-  await offers.first().click();
-
-  // Escape leaves what was typed as it is.
-  await page.keyboard.type(" @eq");
-  await until(async () => (await offers.count()) === 1);
-  await page.keyboard.press("Escape");
-  await page.keyboard.type("x");
-  await save(page);
-  // In the file, a citation followed by more text is written in brackets, and an at
-  // sign that is only a character is escaped.
-  assert.match(await readFile(file, "utf8"), /See @eq:wave and \[@knuth1984\] \\@eqx\./);
-  await page.close();
-});
-
-/**
- * Picks a command in a menu of the menu bar. The command is named by its id (see
- * src/commands.ts): what an item reads also holds its shortcut.
- */
-async function menu(page, title, command) {
-  await page.getByRole("menuitem", { name: title, exact: true }).click();
-  await page.locator(`[data-menu-command=${command}]`).click();
-}
-
-test("a table is added, filled with the keyboard, and given a column", async () => {
-  const { page, file } = await rig.open(TEXT);
-  await atEndOfMethod(page);
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("End");
-  // Outside a table, its menu has nothing to do on rows and columns.
-  await page.getByRole("menuitem", { name: "Table", exact: true }).click();
-  assert.equal(await page.getByRole("menuitem", { name: "Insert row below" }).isDisabled(), true);
-  await page.getByRole("menuitem", { name: "Insert table" }).click();
-
-  // The caret is in the first cell; Tab goes from cell to cell.
-  for (const words of ["Name", "Value", "Unit", "depth", "2"]) {
-    await page.keyboard.type(words);
-    await page.keyboard.press("Tab");
-  }
-  await page.keyboard.type("m");
-  await caretAtRest(page);
-  await menu(page, "Table", "columnRight");
-  await menu(page, "Table", "removeRow");
-  await save(page);
-  const text = await readFile(file, "utf8");
-  // Three columns were filled and a fourth added; the second row (depth) is gone.
-  assert.match(text, /\| *Name *\| *Value *\| *Unit *\| *\|/);
-  assert.doesNotMatch(text, /depth/);
-  await page.close();
-});
-
-test("a picture from elsewhere becomes a figure of the document", async () => {
-  const { page, file, folder } = await rig.open(TEXT);
-  // A picture somewhere else on the disk.
-  const elsewhere = await mkdtemp(join(tmpdir(), "decker-picture-"));
-  const picture = join(elsewhere, "tank.svg");
-  await writeFile(picture, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>');
-  await atEndOfMethod(page);
-  // In a browser the path is asked with a prompt: the test answers it.
-  page.once("dialog", (dialog) => dialog.accept(picture));
-  await menu(page, "Insert", "insertFigure");
-
-  // The panel of the figure shows; what the picture shows is written there.
-  const panel = page.getByRole("region", { name: "Properties" });
-  await panel.getByText("figures/tank.svg").waitFor();
-  await panel.getByLabel("Width (% of text)").fill("50");
-  await panel.getByLabel("Label", { exact: true }).fill("fig:tank");
-  await panel.getByLabel("Label", { exact: true }).press("Tab");
-  await save(page);
-  const text = await readFile(file, "utf8");
-  assert.match(text, /!\[\]\(figures\/tank\.svg\)\{#fig:tank width="50%"\}/);
-  // The picture was copied into the folder of the document.
-  assert.match(await readFile(join(folder, "figures", "tank.svg"), "utf8"), /<svg/);
   await page.close();
 });
 
@@ -460,18 +278,6 @@ test("the command palette finds a command by a few letters and runs it", async (
   await page.close();
 });
 
-test("the pages are written as a PDF", async () => {
-  const { page, folder } = await rig.open(TEXT);
-  const target = join(folder, "out.pdf");
-  // In a browser the path is asked with a prompt: the test answers it.
-  page.once("dialog", (dialog) => dialog.accept(target));
-  await page.getByRole("menuitem", { name: "File" }).click();
-  await page.getByRole("menuitem", { name: "Export as PDF…" }).click();
-  const pdf = await until(() => readFile(target).catch(() => null), "the PDF file");
-  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
-  await page.close();
-});
-
 test("a document that cannot be opened says why", async () => {
   const { page } = await rig.open(TEXT);
   await page.goto(page.url().replace(/open=[^&]*/, "open=/nowhere/at/all"));
@@ -539,38 +345,6 @@ test("the title block and the layout are set in the panel of the document", asyn
   assert.match(text, /title = "Deep water"/);
   assert.match(text, /Ana Diaz/);
   assert.match(text, /base = "JFM"/);
-  await page.close();
-});
-
-test("a note, a lemma and a block of code are added and written in the file", async () => {
-  const { page, file } = await rig.open(TEXT);
-  await atEndOfMethod(page);
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("End");
-  // The caret goes into the note as soon as it is there.
-  await menu(page, "Insert", "insertNote");
-  await page.keyboard.type("Seen twice.");
-  await save(page);
-  assert.match(await readFile(file, "utf8"), /The second paragraph\.\^\[Seen twice\.\]/);
-
-  // Back in the paragraph, which becomes a lemma, named in its panel.
-  await atEndOfMethod(page);
-  await page.keyboard.press("ArrowDown");
-  await page.locator(".bar select").selectOption({ label: "Lemma" });
-  await menu(page, "View", "toggleInspector");
-  const panel = page.getByRole("region", { name: "Properties" });
-  await panel.getByLabel("Name", { exact: true }).fill("Ana");
-  await panel.getByLabel("Name", { exact: true }).press("Tab");
-
-  await menu(page, "Insert", "insertCode");
-  await panel.getByLabel("Code", { exact: true }).fill("print(1)\n  # twice");
-  await panel.getByLabel("Language", { exact: true }).fill("python");
-  await panel.getByLabel("Language", { exact: true }).press("Tab");
-  await save(page);
-  const text = await readFile(file, "utf8");
-  assert.match(text, /lemma/);
-  assert.match(text, /Ana/);
-  assert.match(text, /```python\nprint\(1\)\n  # twice\n```/);
   await page.close();
 });
 
@@ -744,227 +518,6 @@ test("two people share a document: one joins, edits and sends, the other receive
   await hers.getByText("No new changes").waitFor();
   await ana.page.close();
   await ben.page.close();
-});
-
-test("a Typst project opens as source beside its pages, says where Typst stops, and is saved", async () => {
-  const { page, folder } = await rig.open(TEXT, { "main.typ": "= Waves\n\nDeep water.\n" });
-  const file = join(folder, "main.typ");
-  await page.goto(page.url().replace(/&open=[^&]*/, `&open=${encodeURIComponent(file)}`));
-  await page.waitForSelector(".sheet img");
-  // The source is there without asking; the menus of a document are not.
-  const source = page.getByRole("textbox", { name: "Document source" });
-  await source.getByText("Deep water.").waitFor();
-  assert.equal(await page.getByRole("menuitem", { name: "Review", exact: true }).count(), 0);
-  // A Typst project is not a document that can be kept as a file: no copy is offered, by a key either.
-  await page.getByRole("menuitem", { name: "File", exact: true }).first().click();
-  const copies = page.locator("[data-menu-command=saveAs]:enabled, [data-menu-command=saveAsFolder]:enabled");
-  assert.equal(await copies.count(), 0);
-  await page.keyboard.press("Escape");
-  let asked = false;
-  const answer = (dialog) => ((asked = true), dialog.dismiss());
-  page.on("dialog", answer);
-  await page.keyboard.press("Control+Shift+s");
-
-  // A mistake is typed at the end: Typst's words show, with the line.
-  await source.click();
-  await page.keyboard.press("Control+End");
-  await page.keyboard.type("#nothing()");
-  const remarks = page.getByRole("region", { name: "Problems" });
-  await remarks.getByText("unknown variable: nothing").waitFor();
-
-  // Mended, and saved with the keyboard still in the source.
-  for (let count = 0; count < "#nothing()".length; count += 1) await page.keyboard.press("Backspace");
-  await page.keyboard.type("Shallow too.");
-  await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
-  await page.keyboard.press("Control+s");
-  await until(async () => (await status(page, "saved")) === "Saved", "the project to be saved");
-  assert.equal(await readFile(file, "utf8"), "= Waves\n\nDeep water.\nShallow too.");
-  assert.equal(asked, false, "no place for a copy was asked for");
-  await page.close();
-});
-
-test("the document is exported as LaTeX", async () => {
-  const { page } = await rig.open(TEXT);
-  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");
-  page.once("dialog", (dialog) => dialog.accept(target));
-  await menu(page, "File", "exportLatex");
-  await page.getByText("Exported to").waitFor();
-  const tex = await readFile(join(target, "main.tex"), "utf8");
-  assert.match(tex, /\\documentclass/);
-  assert.match(tex, /The second paragraph\./);
-  await page.close();
-});
-
-test("the document is exported as pandoc Markdown", async () => {
-  const { page } = await rig.open(TEXT);
-  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-pandoc");
-  page.once("dialog", (dialog) => dialog.accept(target));
-  await menu(page, "File", "exportPandoc");
-  await page.getByText("Exported to").waitFor();
-  assert.match(await readFile(join(target, "main.md"), "utf8"), /# Introduction/);
-  await page.close();
-});
-
-test("the document is exported as a Word file", async () => {
-  const { page } = await rig.open(TEXT);
-  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper.docx");
-  page.once("dialog", (dialog) => dialog.accept(target));
-  await menu(page, "File", "exportWord");
-  await page.getByText("Exported to").waitFor();
-  // A Word file is a zip: it starts with the letters PK.
-  assert.equal((await readFile(target)).subarray(0, 2).toString(), "PK");
-  await page.close();
-});
-
-test("a Word file that comes back is merged, and says whose changes it brings", async () => {
-  const { page } = await rig.open(TEXT);
-  const target = join(await mkdtemp(join(tmpdir(), "decker-merge-")), "paper.docx");
-  // The same answer twice: where to write the Word file, then which file to merge.
-  const answer = (dialog) => dialog.accept(target);
-  page.on("dialog", answer);
-  await menu(page, "File", "exportWord");
-  await page.getByText("Exported to").waitFor();
-  await menu(page, "File", "mergeWord");
-  // Nobody changed the file: its last author is "Word", and no change comes with it.
-  await page.getByText("Merged the changes from Word.").waitFor();
-  page.off("dialog", answer);
-  await page.close();
-});
-
-test("a LaTeX file is imported as a new document, with what was not understood", async () => {
-  const { page } = await rig.open(TEXT);
-  const from = await mkdtemp(join(tmpdir(), "decker-import-"));
-  const source = join(from, "main.tex");
-  const tex = "\\documentclass{article}\n\\begin{document}\nImported words. \\nosuchcommand\n\\end{document}\n";
-  await writeFile(source, tex);
-  const target = join(from, "paper.dkw");
-  // Two questions, answered in turn: which file, then which folder.
-  const answers = [source, target];
-  const answer = (dialog) => dialog.accept(answers.shift());
-  page.on("dialog", answer);
-  await menu(page, "File", "importFile");
-  const remarks = page.getByRole("list", { name: "Parts not imported" });
-  await remarks.getByText("nosuchcommand").waitFor();
-  page.off("dialog", answer);
-  assert.match(inside(target, "document.md"), /Imported words\./);
-  await page.close();
-});
-
-test("an export says what it could not write", async () => {
-  const { page } = await rig.open("A formula $nope(1)$ that LaTeX is not told.\n");
-  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");
-  page.once("dialog", (dialog) => dialog.accept(target));
-  await menu(page, "File", "exportLatex");
-  const remarks = page.getByRole("list", { name: "Parts not exported" });
-  await remarks.getByText("Could not convert a formula to LaTeX").waitFor();
-  await page.close();
-});
-
-test("the document is exported as a Typst project with what it needs", async () => {
-  const { page } = await rig.open(TEXT);
-  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-typst");
-  // In a browser the place is asked with a prompt: the test answers it.
-  page.once("dialog", (dialog) => dialog.accept(target));
-  await menu(page, "File", "exportTypst");
-  await page.getByText("Exported to").waitFor();
-  assert.match(await readFile(join(target, "main.typ"), "utf8"), /The second paragraph\./);
-  assert.match(await readFile(join(target, "decker.typ"), "utf8"), /#let/);
-  await page.close();
-});
-
-/** The elements of the drawing being edited, back to front. */
-const drawn = (page) => page.locator("[data-testid=drawing] rect.frame[data-element]").evaluateAll((all) => all.map((one) => one.dataset.element));
-
-/** The text of the SVG picture of the first page of the document. */
-const firstPage = firstSheet;
-
-/**
- * The middle of an element of the drawing, in the page, once it has stopped moving. A
- * drawing that has just opened is first laid out at a guessed size, and the area that
- * holds it reports its real size a moment later: a place taken before that is no longer
- * the element's when the mouse comes there. So the box is read again at each frame until
- * three reads in a row agree.
- */
-async function middleOfDrawn(page, element) {
-  const frame = page.locator(`[data-testid=drawing] rect.frame[data-element="${element}"]`);
-  return frame.evaluate(
-    (one) =>
-      new Promise((resolve) => {
-        const read = () => {
-          const { x, y, width, height } = one.getBoundingClientRect();
-          return `${x},${y},${width},${height}`;
-        };
-        let last = "";
-        let same = 0;
-        const look = () => {
-          const now = read();
-          same = now === last ? same + 1 : 0;
-          last = now;
-          if (same < 3) return requestAnimationFrame(look);
-          const [x, y, width, height] = now.split(",").map(Number);
-          resolve({ x: x + width / 2, y: y + height / 2 });
-        };
-        look();
-      }),
-  );
-}
-
-test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and edited again with undo", async () => {
-  const { page, file, folder } = await rig.open(TEXT);
-  const drawingFile = join(folder, "figures", "drawing-1.drawing", "presentation.toml");
-  const before = await firstPage(page);
-  await atEndOfMethod(page);
-  await menu(page, "Insert", "insertDrawing");
-  const drawing = page.locator("[data-testid=drawing]");
-  await drawing.locator(".sheet img").waitFor();
-
-  // A rectangle, then a text box typed in on the canvas, as in decker Stage.
-  await drawing.locator("[data-command=insertRectangle]").click();
-  await until(async () => (await drawn(page)).length === 1, "the rectangle");
-  await drawing.locator("[data-command=insertTextBox]").click();
-  await page.locator("[data-editing]").waitFor();
-  await page.keyboard.type("Pump");
-  await page.keyboard.press("Escape");
-  await until(async () => (await drawn(page)).length === 2, "the text box");
-
-  // Done: the drawing is saved and the page shows it.
-  await drawing.locator("[data-command=closeDrawing]").click();
-  await drawing.waitFor({ state: "detached" });
-  await until(async () => (await firstPage(page)) !== before && (await firstPage(page)).includes("<image"), "the drawing on the page");
-  await until(async () => /text = "Pump"/.test(await readFile(drawingFile, "utf8")), "the drawing to be saved");
-  const toml = await readFile(drawingFile, "utf8");
-  assert.match(toml, /type = "shape"/);
-  assert.match(toml, /text = "Pump"/);
-  await save(page);
-  assert.match(await readFile(file, "utf8"), /!\[\]\(figures\/drawing-1\.drawing\)/);
-
-  // Opened again from the figure still selected: the rectangle is moved, the move
-  // undone and done again with the drawing's own undo.
-  await menu(page, "Insert", "editDrawing");
-  await drawing.locator(".sheet img").waitFor();
-  await until(async () => (await drawn(page)).length === 2, "the elements of the drawing");
-  const rectangle = (await drawn(page))[0];
-  const middle = await middleOfDrawn(page, rectangle);
-  await page.mouse.click(middle.x, middle.y);
-  const left = page.locator('[data-field="rect.x"]');
-  await left.waitFor();
-  const start = Number(await left.inputValue());
-  await page.mouse.move(middle.x, middle.y);
-  await page.mouse.down();
-  await page.mouse.move(middle.x - 60, middle.y + 20, { steps: 8 });
-  await page.mouse.up();
-  await until(async () => Number(await left.inputValue()) < start - 10, "the rectangle to move left");
-  const moved = Number(await left.inputValue());
-  await page.keyboard.press("Control+z");
-  await until(async () => Number(await left.inputValue()) === start, "the move to be undone");
-  await page.keyboard.press("Control+Shift+z");
-  await until(async () => Number(await left.inputValue()) === moved, "the move to be done again");
-  await drawing.locator("[data-command=closeDrawing]").click();
-  await drawing.waitFor({ state: "detached" });
-  // The field shows the place rounded; the file has it exact.
-  const lefts = async () => [...(await readFile(drawingFile, "utf8")).matchAll(/rect = \[([\d.-]+)/g)].map((found) => Number(found[1]));
-  await until(async () => (await lefts()).some((place) => Math.abs(place - moved) < 0.06), "the drawing to be saved");
-  await page.close();
 });
 
 test("a document kept as a file is saved as a folder and back, with a name typed without an ending", async () => {

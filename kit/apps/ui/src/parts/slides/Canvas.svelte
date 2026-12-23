@@ -32,33 +32,16 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
   import type { Container } from "../../wire/Container";
-  import type { ElementFrame } from "../../wire/ElementFrame";
   import type { ElementId } from "../../wire/ElementId";
   import type { Point } from "../../wire/Point";
   import type { Rect } from "../../wire/Rect";
-  import {
-    angleAt,
-    boundsOf,
-    centerOf,
-    contains,
-    turned,
-    handleAt,
-    hitAt,
-    moved,
-    onKnob,
-    rectBetween,
-    touchedBy,
-    resized,
-    resizedTurned,
-    scaledInto,
-    type Handle,
-    type Turned,
-  } from "../../slides/geometry";
+  import { CanvasDrag, HANDLE, STEM } from "../../slides/drag.svelte";
+  import { centerOf, contains, hitAt, turned } from "../../slides/geometry";
   import { canvasAction } from "../../slides/keys";
   import { SlideImages } from "../../slides/pages";
   import { isPicture, placePicture } from "../../slides/pictures";
-  import { afterBand, afterClick, chosenElements, editedElement, nextElement, nothingIn } from "../../slides/selection";
-  import { SNAPPING, snapMove, snapResize, targetsOf, type Guides, type Snapping } from "../../slides/snap";
+  import { afterClick, chosenElements, editedElement, nextElement, nothingIn } from "../../slides/selection";
+  import { SNAPPING, type Snapping } from "../../slides/snap";
   import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
   import { emptyPlace, enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
@@ -87,14 +70,6 @@
 
   /** The room around the slide, in pixels. */
   const MARGIN = 32;
-  /** The size of a handle, how near the mouse must be to take one, how far the knob is above the frame, how near a side snaps: in pixels. */
-  const HANDLE = 8;
-  const REACH = 7;
-  const STEM = 24;
-  const SNAP = 6;
-  /** How far the mouse must go before a press becomes a drag, in pixels. */
-  const START = 3;
-
   const images = new SlideImages();
   onDestroy(() => images.clear());
 
@@ -161,30 +136,24 @@
   /** The last press of the mouse, to count double and triple clicks. */
   let lastPress: Press | null = null;
 
-  /** A drag under way: what it does, where it started, what it moves as it was then. */
-  interface Drag {
-    kind: "move" | "resize" | "rotate" | "band";
-    /** Where the mouse was pressed, in pixels of the window. */
-    start: Point;
-    /** The handle dragged, for a resize. */
-    handle: Handle | null;
-    /** The frames moved, as they were. */
-    frames: ElementFrame[];
-    /** The box around them, as it was; for a rubber band, where it started (no size). */
-    box: Rect;
-    /** Whether the mouse has gone far enough to be a drag. */
-    begun: boolean;
-    /** The angle reached, for a turn. */
-    angle: number;
-  }
-  let drag: Drag | null = null;
-  /** Where what is dragged would go, drawn until the session has answered. */
-  let ghosts: Turned[] = $state([]);
-  let guides: Guides = $state({ xs: [], ys: [] });
-  /** The rubber band being drawn, in points; `null` when none is. */
-  let band: Rect | null = $state(null);
-  /** The revision the ghosts wait to see pass. */
-  let waitingFor = -1;
+  /** The drag of the mouse under way, and what it draws; it reads the canvas as it is when asked. */
+  const dragging = new CanvasDrag({
+    get source() {
+      return source;
+    },
+    get place() {
+      return place;
+    },
+    get chosen() {
+      return chosenFrames;
+    },
+    get scale() {
+      return scale;
+    },
+    get snapping() {
+      return snapping;
+    },
+  });
   /** Whether the person asked their system for less motion: a click viewed then shows at once. */
   const stillness = matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** The cursor over the slide: what a press there would do. */
@@ -192,12 +161,7 @@
 
   // Once the session has answered a drag (a new revision), the ghosts go: the frames
   // are where the ghosts were.
-  $effect(() => {
-    if (source.revision !== waitingFor) {
-      ghosts = [];
-      waitingFor = -1;
-    }
-  });
+  $effect(() => dragging.answered(source.revision));
 
   /** Gives the keyboard to the canvas: to the text, when one is typed. */
   export function focus(): void {
@@ -231,38 +195,6 @@
     const element = source.element(id);
     const at = element ? startOfTyping(element) : null;
     if (at) source.select({ type: "Text", value: { from: at, to: at } });
-  }
-
-  /** What a press at a point would take: a handle or the knob of what is selected. */
-  function grabbed(point: Point): { kind: "resize" | "rotate"; handle: Handle | null; frames: ElementFrame[] } | null {
-    const [reach, stem] = [REACH / scale, STEM / scale];
-    if (chosenFrames.length === 1) {
-      const frame = chosenFrames[0]!;
-      if (onKnob(frame, point, reach, stem)) return { kind: "rotate", handle: null, frames: [frame] };
-      const handle = handleAt(frame, point, reach);
-      if (handle) return { kind: "resize", handle, frames: [frame] };
-    } else if (chosenFrames.length > 1) {
-      const box = { rect: boundsOf(chosenFrames.map((frame) => frame.rect)), rotation: 0 };
-      const handle = handleAt(box, point, reach);
-      if (handle) return { kind: "resize", handle, frames: chosenFrames };
-    }
-    return null;
-  }
-
-  /** Starts a drag of some frames. */
-  function begin(kind: Drag["kind"], event: PointerEvent, frames: ElementFrame[], handle: Handle | null): void {
-    // A locked element stays where it is (the session would refuse to move it).
-    if (frames.some((frame) => source.element(frame.element)?.attrs.locked === true)) return;
-    const box = boundsOf(frames.map((frame) => frame.rect));
-    drag = { kind, start: { x: event.clientX, y: event.clientY }, handle, frames, box, begun: false, angle: frames[0]?.rotation ?? 0 };
-    sheet?.setPointerCapture(event.pointerId);
-  }
-
-  /** Starts a rubber band at a point of the slide. */
-  function beginBand(event: PointerEvent, point: Point): void {
-    const box = { x: point.x, y: point.y, width: 0, height: 0 };
-    drag = { kind: "band", start: { x: event.clientX, y: event.clientY }, handle: null, frames: [], box, begun: false, angle: 0 };
-    sheet?.setPointerCapture(event.pointerId);
   }
 
   /**
@@ -309,24 +241,22 @@
     const point = pointOf(event);
     if (pressedInText(event, point)) return;
     area?.focus({ preventScroll: true });
-    const grab = grabbed(point);
-    if (grab) return begin(grab.kind, event, grab.frames, grab.handle);
+    const grab = dragging.grabbed(point);
+    if (grab) return drag(event, dragging.begin(grab.kind, event, grab.frames, grab.handle));
     const hit = hitAt(source.frames, point);
     if (event.shiftKey || !hit) {
       source.select(afterClick(source.selection, slide, hit?.element ?? null, event.shiftKey));
-      if (!hit) beginBand(event, point);
-      return;
+      if (hit) return;
+      dragging.beginBand(event, point);
+      return drag(event, true);
     }
     if (!chosen.includes(hit.element)) source.select(afterClick(source.selection, slide, hit.element, false));
-    begin("move", event, chosen.includes(hit.element) ? chosenFrames : [hit], null);
+    drag(event, dragging.begin("move", event, chosen.includes(hit.element) ? chosenFrames : [hit], null));
   }
 
-  /** The cursor over a point, when no drag is under way. */
-  function cursorAt(point: Point): string {
-    const grab = grabbed(point);
-    if (grab?.kind === "rotate") return "grab";
-    if (grab?.handle) return ["n", "s"].includes(grab.handle) ? "ns-resize" : ["e", "w"].includes(grab.handle) ? "ew-resize" : ["ne", "sw"].includes(grab.handle) ? "nesw-resize" : "nwse-resize";
-    return hitAt(source.frames, point) ? "move" : "default";
+  /** Follows the mouse out of the slide too, when a drag began. */
+  function drag(event: PointerEvent, began: boolean): void {
+    if (began) sheet?.setPointerCapture(event.pointerId);
   }
 
   function movedOver(event: PointerEvent): void {
@@ -337,80 +267,19 @@
       else source.input({ type: "Drag", value: pointOf(event) });
       return;
     }
-    if (!drag) {
-      cursor = cursorAt(pointOf(event));
-      return;
-    }
-    const [dx, dy] = [(event.clientX - drag.start.x) / scale, (event.clientY - drag.start.y) / scale];
-    if (!drag.begun && Math.hypot(dx * scale, dy * scale) < START) return;
-    drag.begun = true;
-    if (drag.kind === "band") {
-      band = rectBetween(drag.box, pointOf(event));
-      return;
-    }
-    const ids = drag.frames.map((frame) => frame.element);
-    const targets = targetsOf(source.frames, ids, size, snapping.grid);
-    const reach = event.altKey || !snapping.on ? 0 : SNAP / scale;
-    if (drag.kind === "rotate") {
-      drag.angle = angleAt(centerOf(drag.box), pointOf(event), event.shiftKey);
-      ghosts = [{ rect: drag.box, rotation: drag.angle }];
-    } else if (drag.kind === "move") {
-      const snapped = snapMove(drag.box, dx, dy, targets, reach);
-      ghosts = drag.frames.map((frame) => ({ rect: moved(frame.rect, snapped.dx, snapped.dy), rotation: frame.rotation }));
-      guides = snapped.guides;
-    } else {
-      ghosts = resizing(drag, dx, dy, event.shiftKey, targets, reach);
-    }
-  }
-
-  /** Where the frames of a resize go: one turned element in its own directions, else snapped. */
-  function resizing(drag: Drag, dx: number, dy: number, keepRatio: boolean, targets: ReturnType<typeof targetsOf>, reach: number): Turned[] {
-    const handle = drag.handle!;
-    const how = { keepRatio, minimum: 4 };
-    const one = drag.frames.length === 1 ? drag.frames[0]! : null;
-    if (one && one.rotation !== 0) {
-      guides = { xs: [], ys: [] };
-      return [{ rect: resizedTurned(one, handle, dx, dy, how), rotation: one.rotation }];
-    }
-    const snapped = snapResize(resized(drag.box, handle, dx, dy, how), handle, targets, reach);
-    guides = snapped.guides;
-    const rects = scaledInto(drag.frames.map((frame) => frame.rect), drag.box, snapped.rect);
-    return rects.map((rect, rank) => ({ rect, rotation: drag.frames[rank]!.rotation }));
+    const point = pointOf(event);
+    if (dragging.underWay) dragging.follow(event, point);
+    else cursor = dragging.cursorAt(point);
   }
 
   function released(event: PointerEvent): void {
     selectingText = false;
-    const done = drag;
-    drag = null;
-    guides = { xs: [], ys: [] };
-    if (done?.kind === "band") return bandReleased(band, event.shiftKey);
-    if (!done?.begun || ghosts.length === 0) {
-      ghosts = [];
-      // A click, not a drag: an empty place of the layout is typed in at once.
-      const clicked = done?.kind === "move" && done.frames.length === 1 ? done.frames[0] : null;
-      if (clicked && !event.shiftKey && emptyPlace(source.element(clicked.element)) !== null) {
-        source.input({ type: "Click", value: { ...pointOf(event), extend: false, count: 1 } });
-        field?.focus();
-      }
-      return;
+    const clicked = dragging.release(event.shiftKey);
+    // A click, not a drag: an empty place of the layout is typed in at once.
+    if (clicked && !event.shiftKey && emptyPlace(source.element(clicked.element)) !== null) {
+      source.input({ type: "Click", value: { ...pointOf(event), extend: false, count: 1 } });
+      field?.focus();
     }
-    if (done.kind === "rotate") source.run({ type: "Rotate", value: done.angle });
-    else source.run({ type: "Place", value: done.frames.map((frame, rank) => [frame.element, ghosts[rank]!.rect]) });
-    // The ghosts stay until the session answers (or, if it refuses, for a moment).
-    const asked = source.revision;
-    waitingFor = asked;
-    setTimeout(() => {
-      if (waitingFor === asked) ghosts = [];
-    }, 3000);
-  }
-
-  /** A rubber band let go: what it touched is selected (with Shift, added). */
-  function bandReleased(drawn: Rect | null, add: boolean): void {
-    band = null;
-    const slide = place;
-    if (drawn === null || slide === null) return;
-    const touched = touchedBy(source.frames, drawn).map((frame) => frame.element);
-    source.select(afterBand(source.selection, slide, touched, add));
   }
 
   /** Whether a drag over the canvas carries files: the canvas takes pictures then. */
@@ -601,9 +470,9 @@
         {scale}
         frames={source.frames}
         chosen={editing === null && !over ? chosenFrames : []}
-        {ghosts}
-        {guides}
-        {band}
+        ghosts={dragging.ghosts}
+        guides={dragging.guides}
+        band={dragging.band}
         handle={HANDLE}
         stem={STEM}
         edited={editedFrame}

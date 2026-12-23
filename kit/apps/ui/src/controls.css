@@ -408,6 +408,13 @@
 :where(.question[role="alert"]) {
   background: var(--warning-soft);
 }
+:where(.question > button) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 3px 10px;
+  cursor: pointer;
+}
 :where(.question > ul) {
   flex-basis: 100%;
   margin: 0;
