@@ -13,6 +13,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import { receive } from "$ui/backend/handed";
   import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, recent, remember } from "$ui/settings/settings";
   import type { Deck } from "$ui/talk/deck";
@@ -105,6 +106,18 @@
   /** Stops hearing the files dropped on the window. */
   let stopDrop = () => {};
   onDestroy(() => stopDrop());
+  /** Stops hearing the files the system hands over. */
+  let stopReceiving = () => {};
+  onDestroy(() => stopReceiving());
+
+  /** Opens the files a Mac hands over, now and later. A talk given for decker Stage keeps its window. */
+  function receiveFiles(): void {
+    stopReceiving = receive(backend.handed, {
+      shown: () => shown?.path ?? (forStage ? "" : null),
+      open,
+      failed: (why) => (failure = why),
+    });
+  }
 
   // The app may have been started for a presentation, or by decker Stage. `onMount` runs
   // once, when this component is first shown.
@@ -115,12 +128,15 @@
     const stage = inApp ? await startFollowing() : null;
     const followed = stage?.session ?? (query.has("follow") ? Number(query.get("follow")) : null);
     if (followed !== null) {
+      forStage = true;
+      receiveFiles();
       const from = stage ? stage.slide : query.has("from") ? Number(query.get("from")) : null;
       await follow(followed, from);
       return;
     }
     const path = await backend.startDocument();
     if (path) await open(path);
+    receiveFiles();
   });
 </script>
 

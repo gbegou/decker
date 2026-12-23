@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::failure;
+use crate::handed::{self, FromSystem, Handed};
 use crate::identity;
 use decker_host::diagnosis::{self, debug_is_on, Frame, Platform, Start, AFTER_CRASH};
 use decker_mode::{App, Start as Asked};
@@ -196,28 +197,34 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
 }
 
 /// Runs the app until its last window closes. When it cannot start at all (no web view
-/// installed, no screen), the reason is shown in a small window of the system.
+/// installed, no screen), the reason is shown in a small window of the system. The files the system
+/// hands over go to the page (`handed.rs`): the app has its commands `take_handed` and `open_another`.
 pub fn run(app: App, builder: tauri::Builder<tauri::Wry>) {
-    run_opening(app, builder, |_, _| {});
+    run_opening(app, builder.manage(Handed::default()), handed::keep);
 }
 
 /// Runs the app as [`run`] does, and tells it which files the system hands over while it runs:
 /// macOS gives a program the files to open that way, never on its command line.
 pub fn run_opening(app: App, builder: tauri::Builder<tauri::Wry>, open: impl Fn(&AppHandle, PathBuf) + 'static) {
     match builder.build(configured(identity::context(app))) {
-        Ok(app) => app.run(move |app, event| match event {
-            RunEvent::Exit => diagnosis::end(),
-            #[cfg(target_os = "macos")]
-            RunEvent::Opened { urls } => {
-                for file in urls.iter().filter_map(|address| address.to_file_path().ok()) {
-                    open(app, file);
+        Ok(app) => {
+            let open = move |app: &AppHandle, file: PathBuf| {
+                log::info!("the system hands over {}", file.display());
+                open(app, file);
+            };
+            let mut files = FromSystem::new(std::env::args_os().skip(1));
+            app.run(move |app, event| match event {
+                RunEvent::Exit => diagnosis::end(),
+                RunEvent::Ready => files.ready().into_iter().for_each(|file| open(app, file)),
+                // It comes before `Ready` when the app is started for a file.
+                #[cfg(target_os = "macos")]
+                RunEvent::Opened { urls } => {
+                    let named = urls.iter().filter_map(|address| address.to_file_path().ok());
+                    files.take(named).into_iter().for_each(|file| open(app, file));
                 }
-            }
-            // Other systems name the files on the command line.
-            _ => {
-                let _ = (&open, app);
-            }
-        }),
+                _ => {}
+            });
+        }
         Err(error) => {
             log::error!("could not start: {error}");
             failure::tell(&format!("Could not start decker: {error}"));

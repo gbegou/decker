@@ -8,7 +8,6 @@
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -116,17 +115,7 @@ pub fn shown_by(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Opti
 pub fn start(shown: &Shown) -> Result<(), String> {
     let mut command = program::app("library", "decker Library")?;
     command.args(arguments(shown));
-    if decker_host::diagnosis::debug_is_on() {
-        command.arg("--debug");
-    }
-    // It lives on its own, in no terminal.
-    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let mut child = command.spawn().map_err(|error| {
-        format!("Could not start decker Library: {}.", decker_disk::why(command.get_program(), &error))
-    })?;
-    // Waited for when it ends, so that it leaves nothing behind.
-    thread::spawn(move || log::debug!("the decker Library started here ended: {:?}", child.wait()));
-    Ok(())
+    program::leave(command, "decker Library")
 }
 
 /// The sign that this program is the one that has the windows of the libraries. Keep it until

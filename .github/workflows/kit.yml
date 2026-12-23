@@ -202,6 +202,10 @@ jobs:
           $size = (Get-ChildItem $dir -Recurse -File -Exclude "decker-*.exe" | Measure-Object Length -Sum).Sum / 1MB
           Write-Output ("SIZE installer {0:N1} MB, installed {1:N1} MB" -f ($setup.Length / 1MB), $size)
           "DECKER_INSTALLED=$dir" >> $env:GITHUB_ENV
+      # Before anything else starts an app: the first start on a fresh machine is the slow one, and
+      # its line says whether the program, the web view or the page took the time.
+      - name: Start-up and memory
+        run: node kit/installer/measure.mjs "$env:DECKER_INSTALLED\decker-write.exe" "$env:DECKER_INSTALLED\decker-stage.exe" "$env:DECKER_INSTALLED\decker-talk.exe" "$env:DECKER_INSTALLED\decker-library.exe"
       # `decker.exe` in a real console, and ended by force.
       - name: The command in a terminal
         if: (success() || failure()) && steps.install.outcome == 'success'
@@ -436,35 +440,12 @@ jobs:
         if: success() || failure()
         working-directory: kit/apps
         run: npm run installer
+      # Signatures, each app started, and files opened as the Finder does.
       - name: Look at the disk image
         if: success() || failure()
-        run: |
-          image=$(ls kit/target/installer/decker-*.dmg | head -1)
-          disk="$RUNNER_TEMP/decker-disk"
-          hdiutil attach "$image" -mountpoint "$disk" -nobrowse
-          for app in Write Stage Talk Library; do codesign --verify --deep --strict "$disk/decker $app.app"; done
-          "$disk/decker Write.app/Contents/MacOS/decker" --version
-          test -f "$disk/decker Stage.app/Contents/Resources/python/decker/__init__.py"
-          echo "SIZE image $(du -m "$image" | cut -f1) MB, apps $(du -cm "$disk"/*.app | tail -1 | cut -f1) MB"
-          # Each app starts and is still there after a few seconds.
-          for app in write stage talk library; do
-            name="decker $(echo "${app:0:1}" | tr '[:lower:]' '[:upper:]')${app:1}"
-            "$disk/$name.app/Contents/MacOS/decker-$app" & started=$!
-            sleep 8
-            kill -0 $started || { echo "$name stopped by itself"; exit 1; }
-            kill $started; wait $started || true
-          done
-          # Without decker Write, which holds the library, an app says so.
-          mkdir "$RUNNER_TEMP/alone" && cp -R "$disk/decker Stage.app" "$RUNNER_TEMP/alone/"
-          said=$(DECKER_DRIVEN=1 "$RUNNER_TEMP/alone/decker Stage.app/Contents/MacOS/decker-stage" 2>&1) && { echo "started alone"; exit 1; }
-          echo "alone: $said"; grep -q "needs decker Write" <<< "$said"
-          # Opened as a person does, each is an app of its own for the system.
-          mkdir -p ~/Applications && cp -R "$disk"/*.app ~/Applications/
-          for app in Write Stage Talk Library; do open "$HOME/Applications/decker $app.app"; done; sleep 10
-          lsappinfo list | grep bundleID | grep decker
-          for app in write stage talk library; do lsappinfo list | grep -q "bundleID=\"org.decker.$app\""; done
-          pkill -f "MacOS/decker-" || true
-          hdiutil detach "$disk" -force
+        run: kit/installer/verify-macos.sh kit/target/installer/decker-*.dmg
+      - name: Start-up and memory
+        run: cd ~/Applications && for app in Write Stage Talk Library; do echo "$PWD/decker $app.app/Contents/MacOS/decker-$(tr '[:upper:]' '[:lower:]' <<< $app)"; done | tr '\n' '\0' | xargs -0 node "$GITHUB_WORKSPACE/kit/installer/measure.mjs"
       - name: Keep the disk image
         if: success() || failure()
         uses: actions/upload-artifact@v4

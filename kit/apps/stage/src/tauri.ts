@@ -15,6 +15,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { pngOf } from "$ui/backend/clipboard";
 import { exportFilter, fileFilter, folderFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
 import { inPlace } from "$ui/backend/aside";
+import type { HandedFiles } from "$ui/backend/handed";
 import { Pushes } from "$ui/backend/pushes";
 import { say } from "$ui/words/words";
 
@@ -45,6 +46,13 @@ export class TauriBackend implements Backend {
   startDocument(): Promise<string | null> {
     return invoke<string | null>("start_document");
   }
+
+  /** What a Mac hands over while the app runs (kit/crates/decker/src/handed.rs). */
+  readonly handed: HandedFiles = {
+    listen: (told) => listen("handed", told),
+    take: () => invoke<string[]>("take_handed"),
+    openAnother: (path) => invoke("open_another", { path }),
+  };
 
   async chooseDocument(): Promise<string | null> {
     // A presentation is one `.dks` file. The `presentation.toml` of a folder opens the folder.
