@@ -45,6 +45,6 @@ style: `kit/crates/decker-corpus`.
 | [Parity](parity.md) | what the old decker did, and whether this one does |
 | [Third-party material](third-party.md) | licences of what is bundled |
 | [How it was built](history.md) | the notes of each stage |
-| Audits: [docs](audits/2026-12-docs.md), [ergonomics](audits/2026-12-ergonomics.md), [looks](audits/2026-12-looks.md), [speed](audits/2026-12-speed.md), [tests](audits/2026-12-tests.md) | what each audit looked at and found |
+| Audits: [docs](audits/2026-12-docs.md), [ergonomics](audits/2026-12-ergonomics.md), [long documents](audits/2026-12-long-documents.md), [looks](audits/2026-12-looks.md), [speed](audits/2026-12-speed.md), [tests](audits/2026-12-tests.md) | what each audit looked at and found |
 
 Each crate documents itself: `cargo doc --workspace --no-deps --open`, in `kit/`, opens the reference in a browser.
