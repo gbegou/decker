@@ -79,7 +79,7 @@ run(apps, "npm", ["run", "--silent", "manual:keys", "--", "--check"]);
 run(apps, "npm", ["run", "--silent", "words:check"]);
 run(apps, "npm", ["run", "--silent", "check"]);
 run(apps, "npm", ["run", "--silent", "test"]);
-// The built pages go into the apps: the Rust side of an app does not compile without its page.
+// The built pages go into the program, which does not compile without them.
 for (const app of ["write", "stage", "talk", "library"]) run(apps, "npm", ["run", "--silent", "build", "--workspace", app]);
 
 step(2, "Formatting (cargo fmt)");
@@ -89,6 +89,12 @@ step(3, "Lints (cargo clippy): documentation, function length, no unwrap outside
 run(kit, "cargo", ["clippy", "--workspace", "--all-targets", "--quiet", "--", "-D", "warnings"]);
 
 step(4, "Tests (cargo test): unit tests, corpus, examples in the documentation");
+// First the command line without the windows, as a server or a container has it: it must build with
+// no part of Tauri. (Then the tests of the whole build the usual program again, at the same place.)
+const parts = spawnSync("cargo", ["tree", "-p", "decker", "--no-default-features", "-e", "normal,build", "--prefix", "none"], { cwd: kit, encoding: "utf8" });
+if (parts.status !== 0) stop(`\`cargo tree\` failed: ${parts.stderr}`);
+if (/^(tauri|wry|webkit2gtk|gtk) /m.test(parts.stdout)) stop("decker without its feature `apps` still needs Tauri or the web view");
+run(kit, "cargo", ["test", "-p", "decker", "--no-default-features", "--quiet"]);
 // `--no-fail-fast`: every crate's tests run even after one fails, so that one run (in CI,
 // where a run takes long) shows every failure.
 run(kit, "cargo", ["test", "--workspace", "--quiet", "--no-fail-fast"], doctestFlags());

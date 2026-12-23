@@ -1,6 +1,6 @@
 # The apps and their windows
 
-How the three programs are made on the side of the window: the folders of the front end, windows that share one
+How the apps are made on the side of the window: the folders of the front end, windows that share one
 document, and the two managers.
 
 ## The front end
@@ -12,14 +12,23 @@ Under `kit/apps/`, one npm workspace:
 - `stage/`: **decker Stage**, for slides.
 - `talk/`: **decker Talk**, for presenting.
 
-An app is a thin Tauri program: its Rust side (`write/src-tauri/src/lib.rs`, one
-command; `stage/src-tauri/src/lib.rs` is the same; `talk/src-tauri/src/lib.rs` adds the
-commands that list the screens and open and place the windows, and can send its calls to
-decker Stage's host through a pipe) passes messages between the window
-and sessions; it holds no document logic. Its front end (`write/src/`, `stage/src/`)
-says which parts of `ui/` it shows and which commands it has. Each also runs in a
-plain browser against `decker serve` (`?serve=port&open=path` in the address), which is
-how its tests in `e2e/` drive it.
+- `library/`: **decker Library**, for the bibliography and the notations of a person.
+
+The four are one program, `kit/crates/decker`, with the command line:
+
+| In `kit/crates/decker/src` | What it does |
+|---|---|
+| `lib.rs`, `main.rs` | Asks `decker-mode` which app or command is wanted, and starts it |
+| `identity.rs` | What makes the system see four apps: the name, the icon, the folder of the web view's data; where the page of each is |
+| `shell.rs`, `failure.rs` | What is the same for all: the log, how a window is made, the end, a failure of the thread that draws |
+| `apps/write.rs`, `stage.rs`, `talk.rs`, `library.rs` | What the windows of each may ask. Talk's lists the screens, opens and places the windows, and can send its calls to decker Stage's host through a pipe |
+| `apps/panels.rs`, `present.rs` | The windows of the managers; starting decker Talk |
+
+Each app started is a process of its own. The Rust side passes messages between the windows and the sessions; it holds no
+document logic. How an app is installed on each system: [the installer](../installer.md#one-program). The front end of an
+app (`write/src/`, `stage/src/`) says which parts of `ui/` it shows and which commands it has; the build puts the four in
+`kit/apps/dist/<app>`, inside the program. Each also runs in a plain browser against `decker serve`
+(`?serve=port&open=path` in the address), which is how its tests in `e2e/` drive it.
 
 Inside `ui/src/`:
 
@@ -97,9 +106,9 @@ and each window's size and place are kept per person in the storage of the web v
 `DETACHABLE`, its component to `PANEL_COMPONENTS` (it takes `PanelProps`), and let the
 Editor's command call `panels.show(id)`; no call, message, window or permission changes.
 
-**In the app.** `write/src-tauri/src/panels.rs` makes, finds and closes the windows
+**In the app.** `kit/crates/decker/src/apps/panels.rs` makes, finds and closes the windows
 (`open_panel`, `close_panel`, `close_panels_of`, `close_self`, `raise_self`), named
-`panel-<panel>-<session>`; the capability `default.json` covers `main` and `panel-*`; when
+`panel-<panel>-<session>`; the permissions of `write.json` cover the main window and `panel-*`; when
 the main window is destroyed so are they. `write/src/panelWindows.ts` is the front end's
 side, and keeps the size and place of the window it runs in (Tauri's move and resize
 events). Nothing needs a shell at build time.

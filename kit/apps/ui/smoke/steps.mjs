@@ -3,11 +3,10 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename } from "node:path";
 import { createInterface } from "node:readline";
 import * as desktop from "./desktop.mjs";
-import { KEYS, until } from "./driver.mjs";
+import { decker, KEYS, until } from "./driver.mjs";
 
 /**
  * Chooses a command of the menu bar by its id, as a person does: the menu is opened by its
@@ -48,13 +47,9 @@ const plain = (text) => text.replaceAll("\r\n", "\n").trim();
 /**
  * Starts `decker mcp` as the program of an assistant does, and checks that it finds the app's
  * window through the app's door (a socket, or a named pipe on Windows) and lists what is open
- * there. `program` is the app; the command line is beside it. `root` is the folder the assistant
- * may work in.
+ * there. `root` is the folder the assistant may work in.
  */
-export async function assistantSees(app, program, root) {
-  const decker = join(dirname(program), `decker${process.platform === "win32" ? ".exe" : ""}`);
-  // An app built alone has no command line beside it; an installed one always does.
-  if (!existsSync(decker)) return console.log("skipped: no `decker` beside the app");
+export async function assistantSees(app, root) {
   const helper = spawn(decker, ["mcp", "--root", root], {
     stdio: ["pipe", "pipe", "inherit"],
     env: { ...process.env, DECKER_CONFIG_FOLDER: app.configFolder },

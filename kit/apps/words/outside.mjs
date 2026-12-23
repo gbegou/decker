@@ -110,7 +110,7 @@ const TERMS = [
 /** The texts of the Rust and Python code that break the spelling or the terms. */
 export function misworded(apps, spelling) {
   const kit = join(apps, "..");
-  const rust = [join(kit, "crates"), ...["write", "stage", "talk", "library"].map((name) => join(apps, name, "src-tauri", "src"))];
+  const rust = [join(kit, "crates")];
   const sources = [...rust.flatMap((folder) => files(folder, ".rs")), ...files(join(kit, "python", "decker"), ".py")];
   return sources.flatMap((path) =>
     plain(readFileSync(path, "utf8"), path.endsWith(".py")).flatMap(({ line, text }) => {

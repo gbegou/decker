@@ -45,6 +45,10 @@ on:
         description: "Keep pictures of the app windows and the logs, even when all passes"
         type: boolean
         default: false
+      mac:
+        description: "The Mac to run on: macos-latest (Apple silicon), or macos-15-intel when GitHub has none of those free"
+        type: string
+        default: macos-latest
 
 # One run at a time on a branch. A run that has started finishes (the Windows jobs take long,
 # and a stopped job keeps no cache); of the pushes made meanwhile, only the last one runs
@@ -167,7 +171,7 @@ jobs:
           $setup = Get-ChildItem kit/target/installer/decker-*-setup.exe | Select-Object -First 1
           Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait
           $dir = "$env:LOCALAPPDATA\Programs\decker"
-          foreach ($f in "decker.exe","decker-write.exe","decker-stage.exe","decker-talk.exe","decker-library.exe","bibliography.ico","notations.ico","WebView2Loader.dll","python\decker\__init__.py","uninstall.exe") {
+          foreach ($f in "decker.exe","deckerw.exe","decker-write.exe","decker-stage.exe","decker-talk.exe","decker-library.exe","write.ico","stage.ico","talk.ico","bibliography.ico","notations.ico","WebView2Loader.dll","python\decker\__init__.py","uninstall.exe") {
             if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
           }
           & "$dir\decker.exe" --version
@@ -180,9 +184,28 @@ jobs:
             Write-Output "$key = $((Get-ItemProperty $key).'(default)')"
           }
           # decker Library is offered for .bib files, and does not take them over.
-          if (-not (Test-Path "HKCU:\Software\Classes\.bib\OpenWithList\decker-library.exe")) { throw "decker Library is not offered for .bib" }
-          if ((Get-Item "HKCU:\Software\Classes\.bib").GetValue("")) { throw "the installer took .bib files over" }
+          if ($null -eq (Get-Item "HKCU:\Software\Classes\.bib\OpenWithProgids").GetValue("decker.library.bibliography")) { throw "decker Library is not offered for .bib" }
+          foreach ($ending in ".bib", ".toml", ".dkl") {
+            if ((Get-Item "HKCU:\Software\Classes\$ending").GetValue("")) { throw "the installer took $ending files over" }
+          }
+          # The names of the apps are one file, not copies.
+          if (@(fsutil hardlink list "$dir\deckerw.exe").Count -ne 5) { throw "deckerw.exe does not have its five names" }
+          foreach ($name in "decker Write","decker Stage","decker Talk","decker Bibliography","decker Notations") {
+            if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$name.lnk")) { throw "no entry in the Start menu: $name" }
+          }
+          # What a script needs of a command: its output, and its exit code.
+          $said = & "$dir\decker.exe" --version
+          if ($said -notmatch "^decker \d") { throw "decker --version said '$said'" }
+          & "$dir\decker.exe" info no-such-document
+          if ($LASTEXITCODE -eq 0) { throw "a command that failed ended as if it had not" }
+          $global:LASTEXITCODE = 0
+          $size = (Get-ChildItem $dir -Recurse -File -Exclude "decker-*.exe" | Measure-Object Length -Sum).Sum / 1MB
+          Write-Output ("SIZE installer {0:N1} MB, installed {1:N1} MB" -f ($setup.Length / 1MB), $size)
           "DECKER_INSTALLED=$dir" >> $env:GITHUB_ENV
+      # `decker.exe` in a real console, and ended by force.
+      - name: The command in a terminal
+        if: (success() || failure()) && steps.install.outcome == 'success'
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File kit/installer/verify-terminal.ps1 "$env:DECKER_INSTALLED\decker.exe"
 
       # A macro run by the installed program, with the Python of the conda environment (as
       # the owner's), must import the `decker` package installed beside the programs.
@@ -217,7 +240,7 @@ jobs:
         working-directory: kit/apps/write
         run: |
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
-          $env:DECKER_WRITE = "$env:DECKER_INSTALLED\decker-write.exe"
+          $env:DECKER_PROGRAM = "$env:DECKER_INSTALLED\decker.exe"
           node e2e/app.smoke.mjs
       # Also when Write's failed, as long as the apps are installed.
       - name: Smoke test, decker Stage
@@ -225,7 +248,7 @@ jobs:
         working-directory: kit/apps/stage
         run: |
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
-          $env:DECKER_STAGE = "$env:DECKER_INSTALLED\decker-stage.exe"
+          $env:DECKER_PROGRAM = "$env:DECKER_INSTALLED\decker.exe"
           node e2e/app.smoke.mjs
 
       # Talk: two windows, a video through Tauri's asset protocol, a PDF. ffmpeg makes the video.
@@ -236,16 +259,16 @@ jobs:
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
           $env:PATH = "$env:ChocolateyInstall\bin;$env:PATH"
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
-          $env:DECKER_TALK = "$env:DECKER_INSTALLED\decker-talk.exe"
+          $env:DECKER_PROGRAM = "$env:DECKER_INSTALLED\decker.exe"
           node e2e/app.smoke.mjs
 
-      # Library: one program whoever starts it, and decker Write beside it.
+      # Library: it runs once whoever starts it, and decker Write beside it.
       - name: Smoke test, decker Library
         if: (success() || failure()) && steps.install.outcome == 'success'
         working-directory: kit/apps/library
         run: |
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
-          $env:DECKER_LIBRARY = "$env:DECKER_INSTALLED\decker-library.exe"
+          $env:DECKER_PROGRAM = "$env:DECKER_INSTALLED\decker.exe"
           node e2e/app.smoke.mjs
 
       # When a smoke test failed: the app started by hand, without WebDriver, with the
@@ -300,7 +323,9 @@ jobs:
         if: (success() || failure()) && steps.install.outcome == 'success'
         run: |
           Start-Process -FilePath "$env:DECKER_INSTALLED\uninstall.exe" -ArgumentList "/S", "_?=$env:DECKER_INSTALLED" -Wait
-          if (Test-Path "$env:DECKER_INSTALLED\decker.exe") { throw "decker.exe is still there after uninstall" }
+          foreach ($left in "$env:DECKER_INSTALLED\deckerw.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\decker Write.lnk", "HKCU:\Software\Classes\.dkw", "HKCU:\Software\Classes\decker.library.bibliography") {
+            if (Test-Path $left) { throw "still there after uninstall: $left" }
+          }
 
   app-linux:
     name: app (Linux package, smoke and browser tests)
@@ -383,8 +408,9 @@ jobs:
 
   macos:
     name: macOS (check, disk image)
-    runs-on: macos-latest
-    timeout-minutes: 90
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
+    # An Intel Mac takes 80.
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -419,14 +445,25 @@ jobs:
           for app in Write Stage Talk Library; do codesign --verify --deep --strict "$disk/decker $app.app"; done
           "$disk/decker Write.app/Contents/MacOS/decker" --version
           test -f "$disk/decker Stage.app/Contents/Resources/python/decker/__init__.py"
+          echo "SIZE image $(du -m "$image" | cut -f1) MB, apps $(du -cm "$disk"/*.app | tail -1 | cut -f1) MB"
           # Each app starts and is still there after a few seconds.
-          for app in Write Stage Talk Library; do
-            name=$(echo "decker-$app" | tr '[:upper:]' '[:lower:]')
-            "$disk/decker $app.app/Contents/MacOS/$name" & started=$!
+          for app in write stage talk library; do
+            name="decker $(echo "${app:0:1}" | tr '[:lower:]' '[:upper:]')${app:1}"
+            "$disk/$name.app/Contents/MacOS/decker-$app" & started=$!
             sleep 8
-            kill -0 $started || { echo "decker $app stopped by itself"; exit 1; }
+            kill -0 $started || { echo "$name stopped by itself"; exit 1; }
             kill $started; wait $started || true
           done
+          # Without decker Write, which holds the library, an app says so.
+          mkdir "$RUNNER_TEMP/alone" && cp -R "$disk/decker Stage.app" "$RUNNER_TEMP/alone/"
+          said=$(DECKER_DRIVEN=1 "$RUNNER_TEMP/alone/decker Stage.app/Contents/MacOS/decker-stage" 2>&1) && { echo "started alone"; exit 1; }
+          echo "alone: $said"; grep -q "needs decker Write" <<< "$said"
+          # Opened as a person does, each is an app of its own for the system.
+          mkdir -p ~/Applications && cp -R "$disk"/*.app ~/Applications/
+          for app in Write Stage Talk Library; do open "$HOME/Applications/decker $app.app"; done; sleep 10
+          lsappinfo list | grep bundleID | grep decker
+          for app in write stage talk library; do lsappinfo list | grep -q "bundleID=\"org.decker.$app\""; done
+          pkill -f "MacOS/decker-" || true
           hdiutil detach "$disk" -force
       - name: Keep the disk image
         if: success() || failure()

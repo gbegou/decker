@@ -63,7 +63,7 @@ export async function start(config = {}) {
   });
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
-    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
+    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker`)));
   });
   const sites = {};
   for (const name of ["write", "stage", "talk", "library"]) sites[name] = await serveApp(name, work);

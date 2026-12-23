@@ -64,12 +64,10 @@ pub(crate) struct Found {
 /// the Python package (the folder that *holds* `decker`). This list is the one place that knows
 /// the layout of every installer (`docs/dev/installer.md`):
 ///
-/// - `python`: Windows (the installer puts `python\` beside the programs) and a plain build;
-/// - `../lib/decker/python`: Linux (`/usr/bin/decker-write` and `/usr/lib/decker/python`, shared
-///   by the three apps and the command line);
-/// - `../Resources/python`: macOS (inside each `.app`, the programs are in `Contents/MacOS`);
-/// - `resources/python`: the layout of a Tauri bundle of one app.
-const INSTALLED_LAYOUTS: [&str; 4] = ["python", "../lib/decker/python", "../Resources/python", "resources/python"];
+/// - `python`: Windows (the installer puts `python\` beside the program) and a plain build;
+/// - `../lib/decker/python`: Linux (`/usr/bin/decker` and `/usr/lib/decker/python`);
+/// - `../Resources/python`: macOS (inside each `.app`, the program is in `Contents/MacOS`).
+const INSTALLED_LAYOUTS: [&str; 3] = ["python", "../lib/decker/python", "../Resources/python"];
 
 /// Where the package may be, in order of preference, for a program that sits in `program_folder`:
 /// the installed layouts, then a `python` folder in any folder above it (a checkout's `target`).
@@ -86,7 +84,9 @@ fn candidates_beside(program_folder: &Path) -> Vec<PathBuf> {
 pub(crate) fn package_folder(given: Option<&Path>) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = given.map(Path::to_path_buf).into_iter().collect();
     candidates.extend(std::env::var_os("DECKER_PYTHONPATH").map(PathBuf::from));
-    if let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
+    // The file itself, not a link to it (`/usr/local/bin/decker` on a Mac).
+    let own = std::env::current_exe().map(|exe| decker_session::full_path(&exe));
+    if let Some(folder) = own.ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
         candidates.extend(candidates_beside(&folder));
     }
     candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python"));

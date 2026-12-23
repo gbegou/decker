@@ -1,17 +1,12 @@
 [package]
 name = "decker-cli"
-description = "The decker command line"
+description = "The commands of decker: typeset, export, import, check, serve, mcp..."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-
-# The program is called `decker`, not `decker-cli`.
-[[bin]]
-name = "decker"
-path = "src/main.rs"
 
 [dependencies]
 # What a person is told when the system refuses a file.
@@ -46,6 +41,6 @@ log.workspace = true
 workspace = true
 
 [dev-dependencies]
-# Reads the file `decker diagnose -o` writes.
-zip = { version = "2", default-features = false, features = ["deflate"] }
-tempfile = "3.27.0"
+# The names of the commands, which the program knows before it reads the command line.
+decker-mode.workspace = true
+tempfile = "3"

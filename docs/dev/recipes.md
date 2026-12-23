@@ -85,7 +85,7 @@ The session and the host need nothing: they pass every `Command` on.
 ```text
 cargo run -p decker-host --example wire
 python3 python/tools/wire.py
-cargo build -p decker-cli
+cargo build -p decker
 ```
 
 **5. The words**, in `kit/apps/ui/src/words/editing.ts`:
@@ -313,7 +313,7 @@ the Rust type, then in `kit/`:
 ```text
 cargo run -p decker-host --example wire     the types of the windows, and the schema for Python
 python3 python/tools/wire.py                the types of Python
-cargo build -p decker-cli                   the program the Python tests talk to
+cargo build -p decker                   the program the Python tests talk to
 ```
 
 Commit the files they write. Without the second, the tests of Python fail with `VersionMismatch`. A new type that a window must see derives `Serialize`, `Deserialize` and `TS`

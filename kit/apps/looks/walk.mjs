@@ -4,7 +4,7 @@
 //   node looks/walk.mjs <folder for the pictures> [--apps write,stage,talk,library]
 //                       [--views light,dark,small,large,fine,finedark] [--only words]
 //
-// Run it in kit/apps, after `cargo build -p decker-cli`. DECKER_CHROMIUM names the browser,
+// Run it in kit/apps, after `cargo build -p decker`. DECKER_CHROMIUM names the browser,
 // as for the end-to-end tests. `--only` keeps the scenes whose name contains one of the
 // words (separated by commas). A step that fails is told and the walk goes on. Write the
 // pictures outside the repository.

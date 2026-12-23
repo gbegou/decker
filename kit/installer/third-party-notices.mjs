@@ -7,8 +7,8 @@
 // the three systems, and also covers what Cargo does not know of (the Typst packages, the
 // dictionaries, the JavaScript compiled into the pages). What it gathers:
 //
-// 1. The Rust crates linked into the four programs (`cargo metadata` for this computer's
-//    platform, from decker-cli and the three apps, normal dependencies only): each with its
+// 1. The Rust crates linked into the program (`cargo metadata` for this computer's
+//    platform, from decker and the small program of the terminal on Windows, normal dependencies only): each with its
 //    licence expression, and the licence, notice and copyright files of its package. A text
 //    used by several crates is written once, with their names.
 // 2. The Typst packages carried by decker-typeset (CeTZ and the others): their licence files.
@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 const kit = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The programs the installer carries, by Cargo package: what is linked into them is listed. */
-const PROGRAMS = ["decker-cli", "decker-write", "decker-stage", "decker-talk", "decker-library"];
+const PROGRAMS = ["decker", "decker-terminal"];
 
 /** The names of the files of a package that hold its licence or its notices. */
 const LICENCE_FILE = /^(licen[cs]e|copying|notice|copyright|unlicense|ofl|authors)([-._].*)?$/i;

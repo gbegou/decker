@@ -3,7 +3,7 @@
 // slide the talk stopped at.
 //
 // In the app, Stage starts the Talk program installed beside it, whose windows work on
-// Stage's own session through a pipe (src-tauri/src/talk.rs). In a browser (development,
+// Stage's own session through a pipe (kit/crates/decker/src/apps/present.rs). In a browser (development,
 // tests) Talk is another page: it is opened in a new tab, on the same `decker serve`, and
 // follows the session there (`?follow=3&from=12`). Either way Talk tells the session where it
 // stopped (`Presented`), and `onPresented` shows that slide here.

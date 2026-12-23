@@ -29,7 +29,7 @@ pip install "decker-kit[plot]"      # and matplotlib, for decker.plot
 
 The `decker` program must be installed too. The package looks for it in this order:
 the `DECKER_BIN` environment variable, `decker` on your `PATH`, then `kit/target/release` and
-`kit/target/debug` of a checkout of the repository (`cargo build -p decker-cli` makes it).
+`kit/target/debug` of a checkout of the repository (`cargo build -p decker` makes it).
 If it is nowhere, you get `decker.ProgramNotFound` with these instructions.
 
 The version of the package and of the program must match (they check each other when the
@@ -203,7 +203,7 @@ draw one curve more at each click (`if step >= 2 { plot.add(…) }`), in one ele
 ## Development
 
 ```
-cd kit && cargo build -p decker-cli        # the program the tests drive
+cd kit && cargo build -p decker        # the program the tests drive
 cd python && python3 -m pytest             # skipped, with a message, if it is not built
 ```
 

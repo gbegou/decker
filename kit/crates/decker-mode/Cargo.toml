@@ -1,0 +1,15 @@
+[package]
+name = "decker-mode"
+description = "Which app decker is this time, from how it was started"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

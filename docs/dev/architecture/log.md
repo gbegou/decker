@@ -17,8 +17,8 @@ There is one mechanism, for Rust and the windows, the apps and the command line
   and nothing is written.
 - **Panics.** Those of a call or of a session are caught (`watched`, `guarded` in the workers): the
   person is told, with the path of the report, and goes on; the session offers what was not saved.
-  One on the thread that draws ends the app, which `decker-shell` starts again once. An app that
+  One on the thread that draws ends the app, which `failure.rs` of the program starts again once. An app that
   vanished left its mark in `logs/running`, a file it holds locked while it runs: the next start sees it.
-- **`decker-shell`** holds what the three Tauri programs share around their windows: starting the log,
+- **`shell.rs`** (`kit/crates/decker/src`) holds what the apps share around their windows: starting the log,
   the inspector in debug mode, the events of the windows, the proper end. A new app calls
-  `decker_shell::start` and `decker_shell::run`.
+  `shell::start` and `shell::run`.

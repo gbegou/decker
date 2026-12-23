@@ -11,7 +11,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "e2e": "node ../ui/e2e/run.mjs --test-concurrency=1",
     "smoke": "node e2e/app.smoke.mjs",
-    "tauri": "tauri"
+    "tauri": "node ../tauri.mjs write"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.9.0",

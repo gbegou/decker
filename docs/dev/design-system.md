@@ -111,7 +111,7 @@ Who asked the system for less movement gets none.
 ## Looking at everything
 
 ```sh
-cd kit && cargo build -p decker-cli && cd apps
+cd kit && cargo build -p decker && cd apps
 node looks/walk.mjs /tmp/looks --views light,dark,small
 ```
 

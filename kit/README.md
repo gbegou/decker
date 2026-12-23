@@ -42,8 +42,8 @@ Start with the [developer documentation](../docs/dev/README.md). What is in this
 
 | Folder | What |
 |---|---|
-| `crates/` | everything that is not a window, in Rust: the documents, the typesetting, the conversions ([map](../docs/dev/architecture.md#the-crates)) |
-| `apps/` | the three programs and what they share ([README](apps/README.md)) |
+| `crates/` | everything in Rust: the documents, the typesetting, the conversions, the program itself ([map](../docs/dev/architecture.md#the-crates)) |
+| `apps/` | the windows of the four apps and what they share ([README](apps/README.md)) |
 | `python/` | the Python package, for macros and scripts ([README](python/README.md)) |
 | `tests/` | documents the tests read |
 | `installer/` | what makes the installers |

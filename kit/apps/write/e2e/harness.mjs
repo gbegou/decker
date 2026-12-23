@@ -4,7 +4,7 @@
 // The tests drive the real thing, from a key press in the browser to the file on
 // disk; only the Tauri window is replaced by a browser page.
 //
-// Run them with `npm run e2e` in kit/apps (after `cargo build -p decker-cli`).
+// Run them with `npm run e2e` in kit/apps (after `cargo build -p decker`).
 // The host is told to keep the person's settings (their word list, their dictionaries) in a
 // folder made for the run (DECKER_CONFIG_FOLDER), so that no test touches the real ones.
 // Links are never opened: the page is told `addresses=keep`, and notes in
@@ -38,7 +38,7 @@ export async function start() {
     // `decker serve` prints one line once it listens.
     await new Promise((resolve, reject) => {
       serve.stdout.once("data", resolve);
-      serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
+      serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker`)));
     });
   };
   await startServe();

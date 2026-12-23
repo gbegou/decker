@@ -23,7 +23,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     try:
         os.environ["DECKER_BIN"] = os.environ.get("DECKER_BIN") or find_program()
     except ProgramNotFound:
-        skip = pytest.mark.skip(reason="the decker program is not built: run `cargo build -p decker-cli` in kit/")
+        skip = pytest.mark.skip(reason="the decker program is not built: run `cargo build -p decker` in kit/")
         for item in items:
             if "needs_program" in item.keywords or "program" in getattr(item, "fixturenames", ()):
                 item.add_marker(skip)

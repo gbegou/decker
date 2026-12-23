@@ -18,11 +18,12 @@
 //!
 //! The apps use the same doors between them, for what one does for another ([`neighbors`]): an
 //! entry of the library put in the document that decker Write has open, the one window of a
-//! library brought to the front.
+//! library brought to the front. How one starts another is in [`program`].
 
 pub mod door;
 pub mod neighbors;
 pub mod place;
+pub mod program;
 pub mod reach;
 
 use std::io::{self, Read, Write};

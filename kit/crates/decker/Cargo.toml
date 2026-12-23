@@ -1,0 +1,90 @@
+[package]
+name = "decker"
+description = "decker, the one program: its apps (Write, Stage, Talk, Library) and its command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# The program and its library have one name: the reference (`cargo doc`) shows the library.
+[[bin]]
+name = "decker"
+path = "src/main.rs"
+doc = false
+test = false
+
+[features]
+default = ["apps"]
+# The four apps and their windows. Without it (`cargo build -p decker --no-default-features`) the
+# program is the command line alone: it needs no web view, neither to be built nor to run, for a
+# server, a container or a script. See "Without the windows" in docs/dev/building.md.
+apps = [
+  "dep:tauri",
+  "dep:tauri-build",
+  "dep:tauri-plugin-dialog",
+  "dep:tauri-plugin-clipboard-manager",
+  "dep:serde",
+  "dep:serde_json",
+  "dep:glib",
+]
+# A development build shows the pages served by `npm run dev`. With this feature the built pages
+# (`kit/apps/dist`) are put inside the program instead, as in a release. `npm run installer` asks
+# for it; to try the apps from a build of your own:
+# `cargo build -p decker --features custom-protocol`.
+custom-protocol = ["apps", "tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [], optional = true }
+
+[dependencies]
+# The windows, their web views, the messages between the pages and Rust.
+# `protocol-asset`: the audience's window of Talk plays the videos of a slide from their files
+# (`assetProtocol` in tauri.conf.json).
+tauri = { version = "2", features = ["protocol-asset"], optional = true }
+# The "open" and "save as" dialogs of the system.
+tauri-plugin-dialog = { version = "2", optional = true }
+# The clipboard of the system: text, and pictures pasted on a slide.
+tauri-plugin-clipboard-manager = { version = "2", optional = true }
+# The commands (`decker export`, `decker mcp`...).
+decker-cli.workspace = true
+# The sessions and the messages; the log, the reports of failures, the diagnostics.
+decker-host.workspace = true
+# The door by which assistants and the other apps come in.
+decker-mcp.workspace = true
+# Which app is asked for.
+decker-mode.workspace = true
+# What a library is.
+decker-session.workspace = true
+log.workspace = true
+# The size and place of a window, the screens, as the pages say and hear them.
+serde = { version = "1", features = ["derive"], optional = true }
+# Tauri carries the calls as JSON with serde_json. `float_roundtrip`: numbers read back
+# from JSON are the very numbers written. Without it, the rectangles of a presentation
+# sent and received can come back one bit off, and a slide the window sends back would
+# not be the slide the session has. (Asking for the feature here turns it on for the
+# serde_json Tauri uses: Cargo builds one serde_json with every feature asked for.)
+serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
+
+# `devtools`: the web inspector in a release build. It adds no crate and about 10 kB; a window
+# has it only in debug mode. Not on macOS, where it uses functions Apple does not document.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tauri = { version = "2", features = ["protocol-asset", "devtools"], optional = true }
+
+# The name the desktop knows the windows of an app by (the one GTK already uses).
+[target.'cfg(target_os = "linux")'.dependencies]
+glib = { version = "0.22", optional = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Reads the file `decker diagnose -o` writes.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tempfile = "3.27.0"
+# The messages of `decker host` and `decker mcp`.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# The names of the files and folders, which `decker-mode` must know too.
+decker-container.workspace = true
+decker-slides.workspace = true

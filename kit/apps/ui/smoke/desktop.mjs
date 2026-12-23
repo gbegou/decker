@@ -223,9 +223,12 @@ export function openWithSystem(path) {
   powershell(`Start-Process -FilePath ${quoted(path)}`);
 }
 
-/** The titles of the windows of the running programs of that name (`decker-write`), Windows only. */
-export function titlesOf(program) {
-  const script = `Get-Process -Name ${quoted(program)} -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowTitle }`;
+/** The names of the processes of the apps once installed on Windows: `decker-write`... */
+const PROGRAM = "decker-*";
+
+/** The titles of the windows of the apps that run, one for each process, Windows only. */
+export function titles() {
+  const script = `Get-Process -Name ${quoted(PROGRAM)} -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowTitle }`;
   return powershell(`[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${script}`).split(/\r?\n/).filter(Boolean);
 }
 
@@ -233,8 +236,8 @@ export function titlesOf(program) {
  * Whether a window whose title holds this text is on the screen: the title of the system's
  * window, not of the page (WebDriver gives that one).
  */
-export function windowTitled(text, program) {
-  if (process.platform === "win32") return titlesOf(program).some((title) => title.includes(text));
+export function windowTitled(text) {
+  if (process.platform === "win32") return titles().some((title) => title.includes(text));
   // Each window is asked: `search` looks at the older of a window's two names, which has no
   // room for a dash or an accent. A window that went meanwhile gives nothing.
   const windows = xdotool("search", "--onlyvisible", "--name", "").split("\n").filter(Boolean);
@@ -242,7 +245,7 @@ export function windowTitled(text, program) {
   return windows.some((window) => name(window).includes(text));
 }
 
-/** Ends the running programs of that name, Windows only. */
-export function stopAll(program) {
-  powershell(`Stop-Process -Name ${quoted(program)} -Force -ErrorAction SilentlyContinue`);
+/** Ends every app that runs, Windows only. */
+export function stopAll() {
+  powershell(`Stop-Process -Name ${quoted(PROGRAM)} -Force -ErrorAction SilentlyContinue`);
 }

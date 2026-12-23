@@ -25,7 +25,7 @@
 //
 //   npm run smoke          (in kit/apps/write)
 //
-// DECKER_WRITE names the program (default: kit/target/debug/decker-write);
+// DECKER_PROGRAM names the program (default: kit/target/debug/decker);
 // DECKER_SHOTS a folder for pictures of the window.
 
 import assert from "node:assert/strict";
@@ -33,13 +33,10 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as desktop from "../../ui/smoke/desktop.mjs";
 import { INVOKE, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
 import { assistantSees, copiesDiagnostics, menu } from "../../ui/smoke/steps.mjs";
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const program = process.env.DECKER_WRITE ?? join(here, "../../../target/debug/decker-write");
 const shots = process.env.DECKER_SHOTS;
 
 /** The script that reads the number of words in the status bar, as a number. */
@@ -126,7 +123,7 @@ async function folderRun() {
   const folder = await mkdtemp(join(tmpdir(), "decker-write-app-"));
   const file = join(folder, "document.md");
   await writeFile(file, "# Title\n\nSome words.\n");
-  const app = await startApp(program, [folder]);
+  const app = await startApp("write", [folder]);
   try {
     await app.watch();
     // The app was started for the document: its page is shown, as a push of the session.
@@ -148,7 +145,7 @@ async function folderRun() {
     await shot(app, "edited");
 
     await managerWindow(app);
-    await assistantSees(app, program, folder);
+    await assistantSees(app, folder);
     await copiesDiagnostics(app, () => menu(app, "Help", "copyDiagnostics"));
 
     // The clipboard, as text, through its plugin.
@@ -176,7 +173,7 @@ async function personRun() {
   const folder = join(await mkdtemp(join(tmpdir(), "decker-write-person-")), "Thèse été 2026");
   await mkdir(folder);
   const file = join(folder, "Mon essai.dkw");
-  const app = await startApp(program, []);
+  const app = await startApp("write", []);
   /** The number of words once typed: what the file must hold. */
   let words = 0;
   try {
@@ -197,7 +194,7 @@ async function personRun() {
     );
     assert.ok(existsSync(file), `the document is one file with its ending: ${file}`);
     // The system's window says which document it holds, in the title bar and the taskbar.
-    await until(async () => desktop.windowTitled("Mon essai", "decker-write"), "the title of the window");
+    await until(async () => desktop.windowTitled("Mon essai"), "the title of the window");
     const before = await app.run(WORDS);
     await shot(app, "new");
 
@@ -250,7 +247,7 @@ async function personRun() {
 
 /** Run 3: the `.dkw` file given on the command line, as a double-click on it does. */
 async function fileRun({ file, words }) {
-  const app = await startApp(program, [file]);
+  const app = await startApp("write", [file]);
   try {
     await app.watch();
     await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the page of the file");
@@ -270,10 +267,10 @@ async function fileRun({ file, words }) {
 async function associationRun({ file }) {
   desktop.openWithSystem(file);
   try {
-    await until(async () => desktop.titlesOf("decker-write").some((title) => title.includes("Mon essai")), "the window of the file", 60000);
+    await until(async () => desktop.titles().some((title) => title.includes("Mon essai")), "the window of the file", 60000);
   } finally {
     if (shots) desktop.screenshot(join(shots, "write-association.png"));
-    desktop.stopAll("decker-write");
+    desktop.stopAll();
   }
 }
 
@@ -281,7 +278,7 @@ async function associationRun({ file }) {
 async function firstKeyRun() {
   const folder = await mkdtemp(join(tmpdir(), "decker-write-first-"));
   await writeFile(join(folder, "document.md"), "# Title\n\nSome words.\n");
-  const app = await startApp(program, []);
+  const app = await startApp("write", []);
   try {
     await app.until("return document.querySelector('.start button.main') !== null", "the start screen");
     await app.run("localStorage.setItem('decker.recent', JSON.stringify([arguments[0]])); location.reload()", folder);
@@ -302,7 +299,7 @@ async function longRun() {
   const sentence = "The waves of a tank travel at a speed that depends on its depth $h$ alone. ";
   const section = (rank) => `# Section ${rank}\n\n${`${sentence.repeat(6)}\n\n`.repeat(4)}$$ c_${rank} = sqrt(g h) $$\n\n`;
   await writeFile(join(folder, "document.md"), Array.from({ length: 80 }, (_, rank) => section(rank + 1)).join(""));
-  const app = await startApp(program, [folder]);
+  const app = await startApp("write", [folder]);
   try {
     await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the first page");
     await app.until("return document.querySelectorAll('.sheet').length > 20", "all the pages");

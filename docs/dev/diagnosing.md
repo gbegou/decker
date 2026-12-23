@@ -48,7 +48,7 @@ of a shared folder, the person's name. The home folder is written `~`. How this 
   same mark in one window, another in the next;
 - a letter typed is `a letter (Key…)`; a shortcut is written whole;
 - tests type a secret word and look for it everywhere (`ui/e2e/diagnosis.mjs`,
-  `decker-cli/tests/diagnose.rs`).
+  `decker/tests/diagnose.rs`).
 
 decker sends nothing by itself: there is no network access in any of this.
 
@@ -84,7 +84,7 @@ Three ways to switch it on:
 
 - **Help, Debug mode**: stays on, for the three apps, until switched off. The status bar says so,
   with the path of the log.
-- `--debug`, for one run: `decker-write --debug report.dkw`, `decker --debug typeset report.dkw`.
+- `--debug`, for one run: `decker write --debug report.dkw`, `decker --debug typeset report.dkw`.
 - `DECKER_DEBUG=1`, for all that is started with it. `DECKER_DEBUG=0` keeps it off whatever was chosen.
   `DECKER_DEBUG=text` lets **the text of the document** in the log: only for a document of your own.
 

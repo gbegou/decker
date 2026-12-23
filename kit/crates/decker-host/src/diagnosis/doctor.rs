@@ -68,24 +68,19 @@ pub fn doctor() -> Vec<Check> {
     vec![programs(), web_view(), config_folder(), working_folders(), dictionaries(), fonts(), file_kinds(), macros()]
 }
 
-/// The programs of decker, beside the one that runs.
+/// The program of decker, and on Windows the small one beside it that a terminal starts
+/// (`kit/crates/decker-terminal`).
 fn programs() -> Check {
     /// What is looked at.
     const WHAT: &str = "programs";
-    let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else {
+    let Ok(own) = std::env::current_exe() else {
         return Check::missing(WHAT, "the system does not say where this program is");
     };
-    let names = ["decker-write", "decker-stage", "decker-talk", "decker-library", "decker"];
-    let absent: Vec<&str> = names
-        .into_iter()
-        .filter(|name| !folder.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)).is_file())
-        .collect();
-    if absent.is_empty() {
-        Check::good(WHAT, format!("the four apps and the command line are in {}", folder.display()))
-    } else {
-        let why = "Stage needs Talk beside it to present with it, and Write and Stage need Library to open one";
-        Check::missing(WHAT, format!("not in {}: {} ({why})", folder.display(), absent.join(", ")))
+    let installed_on_windows = own.file_name().is_some_and(|name| name.eq_ignore_ascii_case("deckerw.exe"));
+    if installed_on_windows && !own.with_file_name("decker.exe").is_file() {
+        return Check::missing(WHAT, "decker.exe is not there: `decker` does not work in a terminal; install it again");
     }
+    Check::good(WHAT, format!("one for everything, {}", own.display()))
 }
 
 /// The web view the apps are drawn with.

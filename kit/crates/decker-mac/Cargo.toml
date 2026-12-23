@@ -1,0 +1,26 @@
+[package]
+name = "decker-mac"
+description = "On a Mac, decker as the one library that its four apps share"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+# A library that a program in C can load (`libdecker_mac.dylib`).
+crate-type = ["cdylib"]
+
+[features]
+# The pages of the apps inside, as in a release (see the crate `decker`).
+custom-protocol = ["decker/custom-protocol"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+decker = { path = "../decker" }
+
+# The rules of the workspace, but for one: `unsafe_code` is refused here too, and the one function
+# of `lib.rs` that needs it says so and why. The workspace forbids it, which nothing can lift.
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "deny"

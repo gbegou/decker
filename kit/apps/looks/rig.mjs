@@ -44,7 +44,7 @@ export async function start(names) {
   });
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
-    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
+    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker`)));
   });
   const outs = [];
   const sites = {};

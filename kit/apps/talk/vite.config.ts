@@ -15,5 +15,7 @@ export default defineConfig({
   preview: { port: 1422, strictPort: true },
   resolve: { alias: { $ui: ui } },
   envPrefix: ["VITE_", "TAURI_ENV_*"],
-  build: { target: "es2022" },
+  // The one program holds the pages of all the apps, each in its folder: addresses are relative.
+  base: "./",
+  build: { target: "es2022", outDir: "../dist/talk", emptyOutDir: true },
 });

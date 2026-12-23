@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "decker",
+  "identifier": "org.decker",
+  "build": {
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../../apps/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "write",
+        "create": false,
+        "title": "decker Write",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 800,
+        "minHeight": 500,
+        "dragDropEnabled": false
+      },
+      {
+        "label": "stage",
+        "create": false,
+        "title": "decker Stage",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 900,
+        "minHeight": 560,
+        "dragDropEnabled": false
+      },
+      {
+        "label": "talk",
+        "create": false,
+        "title": "decker Talk",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 500
+      }
+    ],
+    "security": {
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/write/icon.ico", "icons/write/icon.png"]
+  }
+}

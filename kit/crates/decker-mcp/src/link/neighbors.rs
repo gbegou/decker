@@ -1,6 +1,6 @@
 //! The apps among themselves: asking an errand of the others, and the one decker Library.
 //!
-//! The windows of the libraries belong to one program, `decker-library`, which runs once
+//! The windows of the libraries belong to one process, decker Library, which runs once
 //! whoever starts it: the menu of the system, the command `decker bibliography`, a button in
 //! decker Write. So a file has one window, and two windows never write it in turns.
 //! [`take_turn`] is how a second start finds the first.
@@ -8,7 +8,7 @@
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,7 +19,7 @@ use decker_session::MasterKind;
 use serde_json::json;
 
 use super::reach::Reach;
-use super::{place, Asked, Given};
+use super::{place, program, Asked, Given};
 
 /// How long an app may take for an errand. Putting an entry in a long document takes longest.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -69,25 +69,6 @@ impl Neighbors for Apps {
     }
 }
 
-/// The name of the program of the libraries in its folder.
-fn program() -> String {
-    format!("decker-library{}", std::env::consts::EXE_SUFFIX)
-}
-
-/// Where the program of the libraries may be, given where this one is: beside it, or in the
-/// bundle `decker Library.app` beside this one's bundle.
-fn places(own: &Path) -> Vec<PathBuf> {
-    let mut places = Vec::new();
-    if let Some(folder) = own.parent() {
-        places.push(folder.join(program()));
-        // decker Write.app/Contents/MacOS/decker-write → decker Library.app/Contents/MacOS/decker-library
-        if let Some(apps) = folder.parent().and_then(Path::parent).and_then(Path::parent) {
-            places.push(apps.join("decker Library.app").join("Contents").join("MacOS").join(program()));
-        }
-    }
-    places
-}
-
 /// The arguments that show a library: what [`shown_by`] reads.
 fn arguments(shown: &Shown) -> Vec<std::ffi::OsString> {
     let mut arguments: Vec<std::ffi::OsString> = vec![shown.kind.word().into()];
@@ -99,7 +80,7 @@ fn arguments(shown: &Shown) -> Vec<std::ffi::OsString> {
     arguments
 }
 
-/// Reads the arguments of the program of the libraries: `bibliography` or `notations`, then a
+/// Reads the arguments of decker Library: `bibliography` or `notations`, then a
 /// file, which alone tells what it is by its end. `None` when they name nothing: the program
 /// then shows its start screen.
 #[must_use]
@@ -126,29 +107,23 @@ pub fn shown_by(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Opti
     said.then_some(shown)
 }
 
-/// Starts the program of the libraries on one. When it runs already, it hands the request over
+/// Starts decker Library on a library. When it runs already, it hands the request over
 /// and ends by itself.
 ///
 /// # Errors
 ///
-/// A sentence when it is not installed or the system refuses.
+/// A sentence when the system refuses.
 pub fn start(shown: &Shown) -> Result<(), String> {
-    let own = std::env::current_exe().and_then(|own| own.canonicalize()).map_err(|error| error.to_string())?;
-    let looked = places(&own);
-    let Some(found) = looked.iter().find(|place| place.is_file()) else {
-        let looked: Vec<String> = looked.iter().map(|place| place.display().to_string()).collect();
-        return Err(format!("Could not find decker Library (looked for {}). Reinstall decker.", looked.join(" and ")));
-    };
-    let mut command = Command::new(found);
+    let mut command = program::app("library", "decker Library")?;
     command.args(arguments(shown));
     if decker_host::diagnosis::debug_is_on() {
         command.arg("--debug");
     }
     // It lives on its own, in no terminal.
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("Could not start decker Library: {}.", decker_disk::why(found, &error)))?;
+    let mut child = command.spawn().map_err(|error| {
+        format!("Could not start decker Library: {}.", decker_disk::why(command.get_program(), &error))
+    })?;
     // Waited for when it ends, so that it leaves nothing behind.
     thread::spawn(move || log::debug!("the decker Library started here ended: {:?}", child.wait()));
     Ok(())
@@ -222,13 +197,6 @@ mod tests {
             from: Some(std::env::temp_dir().join("paper")),
         };
         assert_eq!(shown_by(arguments(&whole)), Some(whole));
-    }
-
-    #[test]
-    fn the_program_is_beside_the_others_and_in_its_bundle_on_a_mac() {
-        let found = places(Path::new("/Applications/decker Write.app/Contents/MacOS/decker-write"));
-        assert!(found[0].starts_with("/Applications/decker Write.app/Contents/MacOS"));
-        assert!(found[1].starts_with("/Applications/decker Library.app/Contents/MacOS"));
     }
 
     #[test]

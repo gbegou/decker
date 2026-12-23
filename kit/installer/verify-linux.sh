@@ -7,7 +7,7 @@
 # What it checks, in order:
 #   1. the package holds every file it should, with the right permissions;
 #   2. the menu entries are valid (`desktop-file-validate`, or a plain check without it);
-#   3. the programs are linked against libraries that exist (`ldd`);
+#   3. the program is linked against libraries that exist (`ldd`);
 #   4. the command line starts and says the version of the package;
 #   5. a macro run through the installed program imports the Python package from the
 #      installed place (/usr/lib/decker/python), not from a source checkout;
@@ -40,7 +40,7 @@ dpkg-deb -e "$deb" "$root/DEBIAN"
 version=$(dpkg-deb -f "$deb" Version)
 
 echo "1. files"
-for file in usr/bin/decker usr/bin/decker-write usr/bin/decker-stage usr/bin/decker-talk usr/bin/decker-library \
+for file in usr/bin/decker \
             usr/lib/decker/python/decker/__init__.py \
             usr/share/applications/decker-write.desktop usr/share/applications/decker-stage.desktop \
             usr/share/applications/decker-talk.desktop \
@@ -52,8 +52,10 @@ for file in usr/bin/decker usr/bin/decker-write usr/bin/decker-stage usr/bin/dec
             usr/share/doc/decker/copyright usr/share/doc/decker/LICENSE-MIT; do
   [ -f "$root/$file" ] || fail "missing from the package: $file"
 done
-for program in decker decker-write decker-stage decker-talk decker-library; do
-  [ -x "$root/usr/bin/$program" ] || fail "not executable: $program"
+[ -x "$root/usr/bin/decker" ] || fail "not executable: decker"
+# Each app is a link to the one program.
+for app in write stage talk library; do
+  [ "$(readlink "$root/usr/bin/decker-$app")" = decker ] || fail "decker-$app is not a link to decker"
 done
 # The package holds nothing outside /usr (and its own DEBIAN control files).
 outside=$(cd "$root" && ls -A | grep -v -e '^usr$' -e '^DEBIAN$' || true)
@@ -85,10 +87,8 @@ if grep -lE 'bibtex|application/toml' "$root"/usr/share/applications/*.desktop; 
 echo "   ok: file types .dkw and .dks"
 
 echo "3. libraries"
-for program in decker decker-write decker-stage decker-talk decker-library; do
-  if ldd "$root/usr/bin/$program" | grep "not found"; then fail "$program needs a library this computer lacks"; fi
-done
-echo "   ok: every library of the programs is found"
+if ldd "$root/usr/bin/decker" | grep "not found"; then fail "decker needs a library this computer lacks"; fi
+echo "   ok: every library of the program is found"
 
 echo "4. the command line"
 said=$("$root/usr/bin/decker" --version)
@@ -101,8 +101,7 @@ python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/
 
 echo "6. the four apps start (virtual screen)"
 for app in write stage talk library; do
-  variable=DECKER_$(echo "$app" | tr a-z A-Z)
-  (cd apps/$app && env "$variable=$root/usr/bin/decker-$app" npm run --silent smoke) || fail "decker-$app: the smoke test failed"
+  (cd apps/$app && env "DECKER_PROGRAM=$root/usr/bin/decker" npm run --silent smoke) || fail "decker $app: the smoke test failed"
 done
 
 if [ "$install" = yes ]; then
