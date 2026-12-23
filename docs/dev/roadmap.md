@@ -5,12 +5,43 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 ## In progress
 
+- **The words of the interface**, rewritten by [the wording rules](wording.md),
+  with a check.
+- **The bugs the audits left**: saving and recovery, a damaged picture, find and
+  replace and versions in Stage, tooltips, files over the size rule.
+- **One `decker` program with modes** in place of five programs that each carry
+  Typst and the fonts.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
-  windows. No MSVC and no macOS job.
-- The formats (below).
+  windows.
 
 ## Next
+
+### Long documents: what settles after a key
+
+A key shows at once ([speed](speed.md)), but the whole document is typeset again
+behind it, and a new heading or numbered formula takes 2.7 to 2.9 s to settle in 225
+pages, with 3.2 GB of memory. Two levers, asked for by the owner. **First an
+experiment** measuring both at 225 pages, before building either.
+
+- **Building by chapter.** Each chapter is a part that starts on a new page, so
+  nothing crosses its edge. Only the chapter being written is typeset; the
+  counters, labels and page numbers of the others come from the last whole build,
+  which runs on a longer pause and before any export. Two layers:
+  1. by itself, in one document and one file, with nothing to learn;
+  2. by choice, a main document that includes chapter files, each of which opens
+     and builds alone, with "build this chapter only" as LaTeX's `\includeonly`
+     (also where a LaTeX thesis using `\include` should land on import).
+  Limits to keep in view: it serves theses and books, not the sections of a paper;
+  numbers from other chapters and numbered citations are those of the last whole
+  build until the next one.
+- **Numbering on demand.** A setting: numbers and references are updated by
+  themselves (the default) or when asked, as Word updates a table of contents.
+  When asked: existing numbers are held, a new item gets a provisional mark, the
+  status bar says the numbers are out of date, and Update (F9) or any export
+  renumbers. The pages must still follow the typing, so the numbers are given to
+  Typst as fixed text; skipping the run would freeze the pages too. To verify:
+  that a structural change then costs about what a letter does.
 
 ### Working with an AI agent: what is left
 
