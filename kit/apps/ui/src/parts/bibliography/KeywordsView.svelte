@@ -45,7 +45,7 @@
       {say("keywords.similar", { keywords: group.join(", ") })}
       {#each group.slice(1) as other (other)}
         <button type="button" onclick={() => onrename(other, group[0] ?? other)}>
-          {say("keywords.mergeSimilar", { keyword: group[0] ?? "" })}: {other}
+          {say("keywords.mergeSimilar", { other, keyword: group[0] ?? "" })}
         </button>
       {/each}
     </p>

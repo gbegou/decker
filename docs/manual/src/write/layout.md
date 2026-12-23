@@ -7,7 +7,7 @@ the abstract, the keywords and the language. The second is the look of the pages
 
 ## Starting from a journal
 
-Choose a layout in **Start from**: JFM, Elsevier, IEEE, APS (REVTeX), Springer, MNRAS, A&A, AAS, ACM, AMS and
+Choose a layout in **Template**: JFM, Elsevier, IEEE, APS (REVTeX), Springer, MNRAS, A&A, AAS, ACM, AMS and
 others, or a plain article in A4 or US Letter. The pages change at once, and you can go back.
 
 The pages on the screen are close to the journal's, not the same: the journal typesets your paper itself.
@@ -22,10 +22,10 @@ left empty keeps what the layout says.
 
 Useful ones:
 
-- **Lines numbered, for reviewers**.
+- **Line numbers**.
 - **Line spacing**, for a double-spaced manuscript.
 - **Watermark**: "Draft".
-- **Chapters, for a thesis or a book**, **Printed on both sides**, **Title on a page of its own**.
+- **Chapters**, **Two-sided**, **Separate title page**.
 
 ## Authors and institutions
 

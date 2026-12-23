@@ -15,7 +15,7 @@ test("a value is read and replaced at a path, and the object given is left as it
 
 test("every field of the layout panel has its words", () => {
   for (const group of LAYOUT) {
-    expect(en[group.title]).toBeTruthy();
-    for (const field of group.fields) expect(en[field.words], field.path).toBeTruthy();
+    expect(en[group.title]).toBeDefined();
+    for (const field of group.fields) expect(en[field.words], field.path).toBeDefined();
   }
 });

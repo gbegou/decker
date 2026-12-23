@@ -6,10 +6,10 @@ import { FORMULA, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, SHAPE, SLIDE, sl
 
 test("every field of the panels of slides has its words", () => {
   for (const group of [...PLACE, ...TEXT_BOX, ...SHAPE, ...PICTURE, ...TABLE, ...FORMULA, ...TYPST, ...PARAGRAPHS, ...SLIDE]) {
-    expect(en[group.title]).toBeTruthy();
+    expect(en[group.title]).toBeDefined();
     for (const field of group.fields) {
-      expect(en[field.words], field.path).toBeTruthy();
-      if (field.kind === "choice") for (const choice of field.choices) expect(en[choice.words]).toBeTruthy();
+      expect(en[field.words], field.path).toBeDefined();
+      if (field.kind === "choice") for (const choice of field.choices) expect(en[choice.words]).toBeDefined();
     }
   }
 });

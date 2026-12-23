@@ -50,7 +50,7 @@ test("an entry is cited in the document that is open, and the document keeps its
   await writeFile(join(folder, "references.bib"), subset.replace("Tidal bores", "TIDAL BORES"));
   await until(async () => {
     await button(page, "Add to document").click();
-    return page.getByText(/with other content/).isVisible();
+    return page.getByText(/different content/).isVisible();
   }, "the question");
   await button(page, "Keep document version").click();
 
@@ -58,7 +58,7 @@ test("an entry is cited in the document that is open, and the document keeps its
   await paper.bringToFront();
   await paper.keyboard.press("Control+End");
   await paper.keyboard.press("Shift+ArrowLeft");
-  await paper.getByRole("region", { name: "Summary from your library" }).getByText("the bore keeps").waitFor();
+  await paper.getByRole("region", { name: "Library summary" }).getByText("the bore keeps").waitFor();
 
   // A change of the library shows in its own window, and in the manager of the document.
   await paper.getByRole("menuitem", { name: "View", exact: true }).click();
@@ -86,7 +86,7 @@ test("the notations of a file are listed, changed, exported and inserted", async
   await paper.keyboard.press("Control+End");
   const { page, file } = await rig.open(NOTATIONS, { kind: "Notations" });
   const panel = page.getByRole("region", { name: "Notations" });
-  await panel.getByText("Same symbol, different meanings: depth, enthalpy.").waitFor();
+  await panel.getByText("Same symbol, different meanings: depth, enthalpy").waitFor();
   assert.equal(await panel.getByText("Unused").count(), 0, "no document says so");
   await panel.getByRole("article", { name: "Fr" }).getByRole("button", { name: "Insert" }).click();
   await page.getByText(/^Inserted in/).waitFor();

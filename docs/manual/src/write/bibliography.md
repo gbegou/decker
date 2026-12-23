@@ -14,16 +14,16 @@ The quickest ways need no manager:
 
 - **Paste** the BibTeX of a paper in the sentence where you cite it: the work goes into the bibliography and the
   citation at the caret.
-- **Drop** a `.bib` file on the page, or choose it with **Insert, Works from a .bib file…**: all its works can be
+- **Drop** a `.bib` file on the page, or choose it with **Insert, Entries from .bib file…**: all its works can be
   cited with **@**.
 
 From a DOI or an arXiv number, [your library](../library/bibliography.md#looking-up-a-doi) can fetch the entry.
 
 In the manager:
 
-- **Paste BibTeX**: copy the BibTeX of a paper from the site of the journal, paste, **Add the works**.
-- **Import a file…**: a whole `.bib` file. Works you already have are not added twice.
-- **New work**: fill in the form. The fields with a star are needed. **Suggest a key** makes one from
+- **Paste BibTeX**: copy the BibTeX of a paper from the site of the journal, paste, **Add entries**.
+- **Import file…**: a whole `.bib` file. Works you already have are not added twice.
+- **New entry**: fill in the form. The fields with a star are needed. **Generate key** makes one from
   the author and the year.
 
 While a form is open, click **Save** or **Cancel** before you edit another work.
@@ -33,13 +33,13 @@ While a form is open, click **Save** or **Cancel** before you edit another work.
 In the text, type **@** and a few letters of the key, or click **Cite** in the manager. See
 [References in the text](references.md).
 
-The manager says how often each work is cited, and marks those that are not. **Keep only cited works**
+The manager says how often each work is cited, and marks those that are not. **Remove uncited entries**
 removes these from the document. If you change a key, the citations follow.
 
 ## Keywords
 
 Add keywords to a work at the bottom of its form. The **Keywords** button, at the top right, shows them
-all: **Show the works** that have one, **Rename** it everywhere, or **Merge into…** another when you
+all: **Show entries** that have one, **Rename** it everywhere, or **Merge into…** another when you
 have both "wave" and "waves".
 
 ## Your library

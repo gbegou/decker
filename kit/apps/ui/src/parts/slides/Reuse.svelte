@@ -36,11 +36,11 @@
 {#if reuse.carried}
   <div class="toast" role="status" data-reuse-carried>
     <div>
-      {#if reuse.carried.missing.length > 0}<p>{say("reuse.missing")} {reuse.carried.missing.join(", ")}</p>{/if}
-      {#if reuse.carried.notations.length > 0}<p>{say("reuse.notations")} {reuse.carried.notations.join(", ")}</p>{/if}
-      {#if reuse.carried.definitions.length > 0}<p>{say("reuse.definitions")} {reuse.carried.definitions.join(", ")}</p>{/if}
+      {#if reuse.carried.missing.length > 0}<p>{say("reuse.missing", { names: reuse.carried.missing.join(", ") })}</p>{/if}
+      {#if reuse.carried.notations.length > 0}<p>{say("reuse.notations", { names: reuse.carried.notations.join(", ") })}</p>{/if}
+      {#if reuse.carried.definitions.length > 0}<p>{say("reuse.definitions", { names: reuse.carried.definitions.join(", ") })}</p>{/if}
     </div>
-    <button type="button" onclick={() => (reuse.carried = null)}>OK</button>
+    <button type="button" onclick={() => (reuse.carried = null)}>{say("news.close")}</button>
   </div>
 {/if}
 

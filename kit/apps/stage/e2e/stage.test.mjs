@@ -416,7 +416,7 @@ test("exports write a PDF of the handout, of the talk and of the notes, a PowerP
     page.once("dialog", (dialog) => dialog.accept(path));
     await menu(page, "File", command);
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
-    await page.locator(".question", { hasText: path }).getByRole("button", { name: "OK" }).click();
+    await page.locator(".question", { hasText: path }).getByRole("button", { name: "Close" }).click();
   }
   // The PDF of the clicks has a page for every click: more pages than slides.
   const pagesOf = async (name) => ((await readFile(join(out, name), "latin1")).match(/\/Type\s*\/Page[^s]/g) ?? []).length;

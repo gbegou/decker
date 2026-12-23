@@ -267,7 +267,7 @@
       old: into.key,
       rows: compared(into.fields, mergedFields(into, others)).map((row) => (row.name === "file" ? { ...row, take: true } : row)),
       kind: null,
-      apply: say("manager.merge").replace("…", ""),
+      apply: say("manager.mergeTitle"),
       take: async (rows) => {
         const taken = takenOf(rows);
         const names = new Set(taken.map((field) => field.name));
@@ -438,7 +438,7 @@
           />
         {/key}
       {:else if side.type === "paste"}
-        <h2>{say("manager.import").replace("…", "")}</h2>
+        <h2>{say("manager.importTitle")}</h2>
         <div class="files">
           <button type="button" class="main" onclick={() => void backend.choosePapers().then(takeFiles)}>{say("manager.importFiles")}</button>
           <span class="hint">{say("manager.importFilesHint")}</span>

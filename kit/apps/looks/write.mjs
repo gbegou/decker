@@ -37,10 +37,10 @@ export const writeScenes = {
       for (let i = 0; i < 2; i += 1) await page.keyboard.press("Tab");
     });
     await step("hover", () => page.locator("button.recent").nth(1).hover());
-    await step("join", () => page.getByRole("button", { name: "Join a shared document…" }).click());
+    await step("join", () => page.getByRole("button", { name: "Join shared document…" }).click());
     await step("failed", async () => {
       answer(page, "/nowhere/at/all.dkw");
-      await page.getByRole("button", { name: "Open a document…" }).click();
+      await page.getByRole("button", { name: "Open…" }).click();
       await page.getByRole("alert").waitFor();
     });
   },
@@ -108,7 +108,7 @@ export const writeScenes = {
     const page = await paper(open);
     await step("panel", () => choose(page, "View", "toggleDocument"));
     const panel = page.getByRole("region", { name: "Document" });
-    for (const [label, name] of [["layout", "Margin, top"], ["further", "Head, centre"], ["end", "Tables are called"]]) {
+    for (const [label, name] of [["layout", "Top margin"], ["further", "Header center"], ["end", "Table name"]]) {
       await step(label, () => panel.getByLabel(name, { exact: true }).first().scrollIntoViewIfNeeded());
     }
   },
@@ -159,7 +159,7 @@ export const writeScenes = {
     await step("code", async () => {
       await page.keyboard.press("ArrowRight");
       await choose(page, "Insert", "insertCode");
-      await panel.getByLabel("The code").waitFor();
+      await panel.getByLabel("Code", { exact: true }).waitFor();
     });
   },
   async managers({ open, step }) {
@@ -211,7 +211,7 @@ export const writeScenes = {
       await page.keyboard.press("Shift+Home");
       await page.waitForTimeout(400);
       await choose(page, "Review", "addComment");
-      await page.getByRole("textbox", { name: "Comment on the selected text" }).fill("Should this say which series were discarded, and why?");
+      await page.getByRole("textbox", { name: "Comment", exact: true }).fill("Should this say which series were discarded, and why?");
       await page.keyboard.press("Enter");
     });
     await step("versions", async () => {
@@ -219,11 +219,11 @@ export const writeScenes = {
       await choose(page, "File", "toggleVersions");
       await page.keyboard.press("Control+s");
       const versions = page.getByRole("region", { name: "Versions" });
-      await versions.getByPlaceholder("What changed?").fill("First full draft");
-      await versions.getByRole("button", { name: "Save a version" }).click();
+      await versions.getByPlaceholder("Description (optional)").fill("First full draft");
+      await versions.getByRole("button", { name: "Save version" }).click();
       await versions.getByText("First full draft").waitFor();
     });
-    await step("versions-low", () => page.getByRole("region", { name: "Working with others" }).scrollIntoViewIfNeeded());
+    await step("versions-low", () => page.getByRole("region", { name: "Sharing" }).scrollIntoViewIfNeeded());
     await step("four-panels", async () => {
       for (const one of ["toggleReview", "toggleDocument", "toggleRemarks"]) await choose(page, "View", one);
     });
@@ -249,7 +249,7 @@ export const writeScenes = {
     const page = await paper(open);
     await step("source", async () => {
       await choose(page, "View", "toggleSource");
-      await page.getByLabel("Source of the document").waitFor();
+      await page.getByLabel("Document source").waitFor();
       await page.waitForTimeout(400);
     });
   },
@@ -257,7 +257,7 @@ export const writeScenes = {
     const page = await paper(open, (text) => text.replace("@munk1998", "@nobody2020").replace("$ {#eq:waves}", "+ nosuchthing $ {#eq:waves}"));
     await step("remarks", async () => {
       await page.waitForTimeout(600);
-      if (!(await page.getByRole("region", { name: "Remarks" }).count())) await choose(page, "View", "toggleRemarks");
+      if (!(await page.getByRole("region", { name: "Problems" }).count())) await choose(page, "View", "toggleRemarks");
     });
     await step("page", () => scroll(page, 900));
   },

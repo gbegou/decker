@@ -169,7 +169,7 @@ const pictures = {
     const sheet = await page.locator(".sheet img").first().boundingBox();
     await page.mouse.click(sheet.x + sheet.width * 0.5, sheet.y + sheet.height * 0.73);
     await settle(page);
-    if ((await page.getByText("What the picture shows").count()) === 0) throw new Error("no figure under the click");
+    if ((await page.getByLabel("Alt text").count()) === 0) throw new Error("no figure under the click");
     return page;
   },
   "write-table": async (rig) => {
@@ -225,7 +225,7 @@ const pictures = {
       .locator("textarea")
       .last()
       .fill("\\newcommand{\\vect}[1]{\\mathbf{#1}}\n\\newcommand{\\Rey}{\\mathrm{Re}}\n\\newacronym{cfd}{CFD}{computational fluid dynamics}");
-    await button(manager, "Read it").click();
+    await button(manager, "Read preamble").click();
     await settle(manager);
     return { page: manager, clip: { x: 0, y: 0, width: 920, height: 340 } };
   },
@@ -272,14 +272,14 @@ const pictures = {
   "write-versions": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await menu(page, "File", "toggleVersions");
-    await page.getByPlaceholder("What changed? (optional)").fill("First draft");
-    await button(page, "Save a version").click();
+    await page.getByPlaceholder("Description (optional)").fill("First draft");
+    await button(page, "Save version").click();
     await settle(page, 1500);
     await endOfPaper(page);
     await page.keyboard.type(" A longer rod helps.");
     await settle(page);
-    await page.getByPlaceholder("What changed? (optional)").fill("After the group meeting");
-    await button(page, "Save a version").click();
+    await page.getByPlaceholder("Description (optional)").fill("After the group meeting");
+    await button(page, "Save version").click();
     await settle(page, 1500);
     return page;
   },
@@ -287,9 +287,9 @@ const pictures = {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await menu(page, "View", "toggleOutline");
     await menu(page, "View", "toggleDocument");
-    await page.getByLabel("Start from").selectOption({ label: "IEEE journal" });
+    await page.getByLabel("Template").selectOption({ label: "IEEE journal" });
     await settle(page, 1500);
-    await page.getByLabel("Start from").scrollIntoViewIfNeeded();
+    await page.getByLabel("Template").scrollIntoViewIfNeeded();
     return page;
   },
   "write-export": async (rig) => {
@@ -396,9 +396,9 @@ const pictures = {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
     await slide(page, 3);
     await clickElement(page, 1);
-    await button(page, "Appear at the next click").click();
+    await button(page, "Appear on next click").click();
     await settle(page);
-    await page.getByText("Builds of the slide").scrollIntoViewIfNeeded();
+    await page.getByText("Slide builds").scrollIntoViewIfNeeded();
     await settle(page, 400);
     return page;
   },

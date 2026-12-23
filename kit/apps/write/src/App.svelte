@@ -176,14 +176,14 @@
           {/each}
         </ul>
       {/if}
-      <button type="button" onclick={() => (imported = null)}>OK</button>
+      <button type="button" onclick={() => (imported = null)}>{say("news.close")}</button>
     </div>
   {/if}
   {#if failure}
     <!-- Another document was asked for and could not be had: this one stays. -->
     <div class="toast" role="alert">
-      {say("start.failed")} {failure}
-      <button type="button" onclick={() => (failure = null)}>OK</button>
+      {say("start.failed", { why: failure })}
+      <button type="button" onclick={() => (failure = null)}>{say("news.close")}</button>
     </div>
   {/if}
 {:else}
@@ -200,7 +200,7 @@
     ]}
     {lately}
     onopen={open}
-    failure={failure && `${say("start.failed")} ${failure}`}
+    failure={failure && say("start.failed", { why: failure })}
     {name}
     onname={sign}
   >

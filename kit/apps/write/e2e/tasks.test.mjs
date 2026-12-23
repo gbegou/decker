@@ -32,7 +32,7 @@ test("after a figure is put in, its caption is typed at once, and Enter goes on 
   page.once("dialog", (dialog) => dialog.accept(picture));
   await command(page, "Figure");
   // The page says where the caret is: nothing is drawn yet for a caption without words.
-  await page.getByText("Type the caption").waitFor();
+  await page.getByText("Caption").waitFor();
   await page.keyboard.type("The wave tank.");
   await page.keyboard.press("Enter");
   await page.keyboard.type("It is long.");
@@ -83,9 +83,9 @@ test("a name that nothing has says so", async () => {
   const { page } = await rig.open(TEXT);
   await atEndOfMethod(page);
   await page.keyboard.type(" @airy");
-  await page.getByText("Nothing is called “airy”").waitFor();
+  await page.getByText("No match for “airy”").waitFor();
   await page.keyboard.type(" ");
-  await page.getByText("Nothing is called").waitFor({ state: "detached" });
+  await page.getByText("No match for").waitFor({ state: "detached" });
   await page.close();
 });
 

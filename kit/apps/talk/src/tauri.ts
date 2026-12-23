@@ -16,9 +16,10 @@ import type { ScreenInfo } from "$ui/talk/screens";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { audienceAddress, type Windows } from "./windows";
-import { exportFilter, withExtension } from "$ui/backend/files";
+import { exportFilter, fileFilter, folderFilter, withExtension } from "$ui/backend/files";
 import { inPlace } from "$ui/backend/aside";
 import { Pushes } from "$ui/backend/pushes";
+import { say } from "$ui/words/words";
 
 /** The backend of the app's windows: Tauri's commands, events and the dialog to open. */
 export class TauriBackend implements Backend {
@@ -52,16 +53,16 @@ export class TauriBackend implements Backend {
     // A presentation is one `.dks` file, or a PDF made elsewhere. The `presentation.toml` of
     // a folder opens the folder.
     const filters = [
-      { name: "Presentation or PDF (*.dks, *.pdf)", extensions: ["dks", "pdf"] },
-      { name: "PDF (*.pdf)", extensions: ["pdf"] },
-      { name: "decker presentation (*.dks)", extensions: ["dks"] },
-      { name: "Folder of a presentation (presentation.toml)", extensions: ["toml"] },
+      fileFilter("file.presentable", "dks", "pdf"),
+      fileFilter("file.pdf", "pdf"),
+      fileFilter("file.presentation", "dks"),
+      folderFilter("file.presentationFolder", "presentation.toml"),
     ];
     return open({ multiple: false, filters });
   }
 
   async chooseFolder(): Promise<string | null> {
-    return open({ multiple: false, directory: true, title: "Open a folder" });
+    return open({ multiple: false, directory: true, title: say("file.openFolder") });
   }
 
   async chooseNewFolder(): Promise<string | null> {

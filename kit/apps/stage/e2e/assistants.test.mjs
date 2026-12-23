@@ -69,7 +69,7 @@ test("an assistant works in the window, and the person undoes, answers and stops
   assert.ok(!added.isError, JSON.stringify(added));
   await until(async () => (await slides.count()) === 4, "the slide of the assistant");
   const line = page.locator("[data-assistant]");
-  await line.getByText("Last: Add a closing slide").waitFor();
+  await line.getByText("Last action: Add a closing slide").waitFor();
   if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "assistant.png") });
 
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
@@ -128,7 +128,7 @@ test("what an assistant proposes waits in the panel, and comments go both ways",
   await until(async () => (await slides.count()) === 4, "the slide that was accepted");
   await until(async () => (await waiting.count()) === 0, "nothing to wait");
 
-  const field = page.getByLabel("New comment");
+  const field = page.getByLabel("Comment", { exact: true });
   await field.fill("Too dense");
   await field.press("Enter");
   await page.getByLabel("Comment", { exact: true }).getByText("Too dense").waitFor();

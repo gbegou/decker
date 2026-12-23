@@ -116,7 +116,7 @@ async function managerWindow(app) {
   await app.switchTo((await app.windows()).find((handle) => handle !== main));
   await app.until("return document.title.startsWith('Notations')", "the title of the manager");
   // It works on the session of the document, and its search box has the keyboard.
-  await app.until("return document.activeElement?.getAttribute('aria-label') === 'Search the notations'", "the search box");
+  await app.until("return document.activeElement?.getAttribute('aria-label') === 'Search…'", "the search box");
   await shot(app, "notations");
   await app.switchTo(main);
 }

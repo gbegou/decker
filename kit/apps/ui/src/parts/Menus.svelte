@@ -169,7 +169,7 @@
                 type="button"
                 role="menuitem"
                 data-menu-command={item}
-                title={commands.help(item)}
+                title={commands.explanation(item)}
                 disabled={command.enabled?.() === false}
                 onmousedown={(event) => event.preventDefault()}
                 onclick={() => run(item)}

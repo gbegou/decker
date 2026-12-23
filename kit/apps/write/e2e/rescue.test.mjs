@@ -82,19 +82,19 @@ test("work taken back and lost again before a save is offered again; dropped, it
 test("a file changed outside is read again when nothing was typed here", async () => {
   const { page, file } = await rig.open(TEXT);
   await writeFile(file, "The tide moves water, says Ben.\n");
-  await page.getByText("The document changed on disk and was read again.").waitFor();
+  await page.getByText("Reloaded: the document changed on disk").waitFor();
   await until(async () => (await status(page, "words")) === "6 words", "the words of the co-author");
   await page.close();
 });
 
 test("a file changed outside while something is typed here: mine is kept, or theirs is read, as the person says", async () => {
-  for (const [answer, expected] of [["Keep mine", /^The tide moves water\.\sSand too\.\n$/], ["Read the file again", /^The tide moves water, says Ben\.\n$/]]) {
+  for (const [answer, expected] of [["Keep my version", /^The tide moves water\.\sSand too\.\n$/], ["Reload from disk", /^The tide moves water, says Ben\.\n$/]]) {
     const { page, file } = await rig.open(TEXT);
     await type(page, " Sand too.");
     await writeFile(file, "The tide moves water, says Ben.\n");
-    await page.getByText("The document changed on disk, and here too.").waitFor();
+    await page.getByText("The document changed on disk, and you have unsaved changes.").waitFor();
     await page.getByRole("button", { name: answer }).click();
-    if (answer === "Keep mine") {
+    if (answer === "Keep my version") {
       assert.match(await saved(page, file), expected);
     } else {
       await until(async () => (await status(page, "words")) === "6 words", "the words of the co-author");

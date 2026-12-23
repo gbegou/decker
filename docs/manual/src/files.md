@@ -16,7 +16,7 @@ already open.
 
 ## A folder instead of a file
 
-Any document can also be a folder: **File, Save as a folder…**. The apps, the command line and Python
+Any document can also be a folder: **File, Save as folder…**. The apps, the command line and Python
 open both. A folder is handy with git, or to edit the text with another program.
 
 A `.dkw` file is in fact a zip archive of such a folder. If decker is not at hand, any program that opens

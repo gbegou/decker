@@ -64,7 +64,7 @@ test("the list is walked through, searched and filtered without the mouse", asyn
   // Back to the search with "/", then the filters.
   await page.keyboard.press("/");
   assert.equal(await page.evaluate(() => document.activeElement?.type), "search");
-  await page.getByRole("button", { name: "To complete 1" }).click();
+  await page.getByRole("button", { name: "Incomplete 1" }).click();
   assert.deepEqual(await listed(page), ["Écoulement d'un canal"]);
   await page.getByRole("button", { name: "Duplicates 2" }).click();
   assert.equal(await rows(page).count(), 2);
@@ -144,8 +144,8 @@ test("two records of one work become one, with what each had", async () => {
   await button(page, "Merge…").click();
   const review = page.getByRole("form", { name: "Merge into roe2001" });
   // What only the other has is taken; what both have stays unless the person says.
-  assert.equal(await review.getByLabel("Take Number").isChecked(), true);
-  assert.equal(await review.getByLabel("Take Author").isChecked(), false);
+  assert.equal(await review.getByLabel("Use Number").isChecked(), true);
+  assert.equal(await review.getByLabel("Use Author").isChecked(), false);
   await review.getByRole("button", { name: "Merge", exact: true }).click();
   await entry(page, "roe2001").waitFor();
   const now = await read(file);
@@ -166,8 +166,8 @@ test("a DOI is looked up only once the person said yes, and nothing is replaced 
   const review = page.getByRole("form", { name: "Record found" });
   await review.waitFor();
   assert.deepEqual(rig.asked, [{ path: "/10.5555/tides.1", agent: "decker" }], "the identifier, and no more");
-  assert.equal(await review.getByLabel("Take Volume").isChecked(), false, "12 is not replaced by 13");
-  assert.equal(await review.getByLabel("Take Number").isChecked(), true);
+  assert.equal(await review.getByLabel("Use Volume").isChecked(), false, "12 is not replaced by 13");
+  assert.equal(await review.getByLabel("Use Number").isChecked(), true);
   await review.getByRole("button", { name: "Apply" }).click();
   await until(async () => /number\s*= \{4\}/.test(await read(file)), "the number");
   assert.match(await read(file), /volume {3}= \{12\}/);
@@ -184,10 +184,10 @@ test("a DOI is looked up only once the person said yes, and nothing is replaced 
   // And the choice can be taken back.
   await page.keyboard.press("Escape");
   await button(page, "Options").click();
-  await page.getByLabel("Look up DOIs at doi.org").uncheck();
+  await page.getByLabel("Allow doi.org lookups").uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await button(page, "Look up DOI…").click();
-  await page.getByLabel("DOI or arXiv id").fill("10.5555/tides.1");
+  await page.getByLabel("DOI or arXiv ID").fill("10.5555/tides.1");
   await page.keyboard.press("Enter");
   await question.waitFor();
   assert.equal(rig.asked.length, 2);
@@ -233,7 +233,7 @@ test("a part of the library is exported, without the person's notes unless asked
   for (const personal of [false, true]) {
     await button(page, "Export…").click();
     const box = page.getByRole("dialog", { name: "Export" });
-    if (personal) await box.getByLabel("Include summaries and PDF paths").check();
+    if (personal) await box.getByLabel("Summaries, PDF paths").check();
     await box.getByRole("button", { name: "Export", exact: true }).click();
     await box.waitFor({ state: "detached" });
   }
@@ -267,7 +267,7 @@ test("the keywords are renamed and merged from one list", async () => {
   const { page, file } = await rig.open(LIBRARY);
   await button(page, "Edit keywords").click();
   // "channel" and "channels" look like one keyword.
-  await page.getByRole("button", { name: /^Merge into channel/ }).click();
+  await page.getByRole("button", { name: /^Merge .* into channel/ }).click();
   await until(async () => (await read(file)).match(/keywords\s+= \{(\w+)\}/g)?.length === 2, "the keyword");
   const words = [...(await read(file)).matchAll(/keywords\s+= \{(channels?)\}/g)].map((found) => found[1]);
   assert.equal(new Set(words).size, 1);
@@ -288,7 +288,7 @@ test("the first time, a library is made or chosen; the profile is kept", async (
   await page.getByLabel("Research profile").fill("I model tidal bores.");
   await button(page, "Add focus").click();
   await page.getByLabel("Keyword", { exact: true }).fill("tides");
-  await page.getByLabel("What to look for").fill("Which depths?");
+  await page.getByLabel("Look for").fill("Which depths?");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("dialog", { name: "Options" }).waitFor({ state: "detached" });
   await page.keyboard.press("F1");
@@ -316,9 +316,9 @@ test("what an assistant proposes waits for the person, who takes a part of it", 
   await page.locator(".entries [role=option]").filter({ hasText: "Channels of Made-Up" }).click();
   await button(page, "Review").click().catch((error) => assert.fail(`${said}\n${error}`));
   assert.equal(await read(file), LIBRARY, "nothing is written before");
-  const review = page.getByRole("form", { name: /^Changes to poe2002 proposed by/ });
+  const review = page.getByRole("form", { name: /^poe2002: changes from/ });
   await review.getByText("Read from the first page.").waitFor();
-  assert.equal(await review.getByLabel("Take Publisher").isChecked(), false);
+  assert.equal(await review.getByLabel("Use Publisher").isChecked(), false);
   await review.getByRole("textbox", { name: "Summary" }).fill("No bore in it.");
   await review.getByRole("button", { name: "Apply" }).click();
   await until(async () => (await read(file)).includes("comment = {No bore in it.}"), "the summary, as the person left it");

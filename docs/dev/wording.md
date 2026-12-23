@@ -113,7 +113,8 @@ Three words that must not be mixed:
 
 The command's name as in the menu, then its shortcut: "Bold (Ctrl+B)". No
 sentence. A longer explanation only for a control with no conventional
-meaning, as a second line.
+meaning ("Draft", "Edit points", "Freeze"), as a second line. An item of a menu already shows its
+name and its shortcut: its tooltip is that second line, or nothing.
 
 ## 8. Messages
 
@@ -131,22 +132,44 @@ meaning, as a second line.
 
 ## 9. Length and form
 
-- A field label: at most three words before the unit. A command: at most
-  four. A heading: at most two. Longer means a hint is trying to live in a
-  label.
+- A field label: at most three words before the unit. A command, or a choice in a list: at
+  most four. A heading: at most two. Longer means a hint is trying to live in a label.
+  "and" and "or", what is in brackets and what a hole brings are not counted.
 - No abbreviation except units and names everyone uses (PDF, DOI).
 - One spelling throughout: American English (Color, Center, Behavior,
   License), the convention of the tools people come from. This is the
   interface only: a document is spell-checked in the language set for it.
 - Shown text never ends with a colon; the layout separates label and field.
+- A sentence is one text with `{holes}`, never two texts joined by the program: another
+  language may need another order. A number and its noun are written
+  `{count} {count|slide|slides}`.
 
-## 10. The check
+## 10. What each text is, and the check
 
-`npm run words:check` (in `kit/apps`) reads every entry of
-`ui/src/words/*.ts` and fails on: " of the ", " of its ", " of a " in a label
-or heading; a command starting with a verb followed by "the", "a", "an",
-"its", "this"; a label or command ending with a full stop; a label over the
-length limits; "its", "it", "one", "their" in a label; "Yes"/"No"/"OK" alone
-on a button. Hints and messages are exempt from the article rules and are
-listed for a human read instead. An entry may be exempted by name with a
-reason in `words/exceptions.ts`.
+Each text in `kit/apps/ui/src/words/` says what it is, by the function that makes it:
+`label("Left (pt)")`, `command("Delete slide")`. The kinds are in `kinds.ts`:
+
+| Kind | What | Rules |
+|---|---|---|
+| `heading` | the name of a panel, a group, a menu, a dialog | 2, 4, 9 |
+| `label` | what stands beside a field or a tick box | 1, 4, 9 |
+| `option` | a choice in a list | 1, 4, 9 |
+| `command` | a menu item, a button | 3, 4, 8, 9 |
+| `help` | what a command does, in one sentence that starts with a verb, for the list of commands of the manual | 5 |
+| `explain` | the same for a command whose name does not tell enough: also the second line of its tooltip | 5, 7 |
+| `hint` | a sentence under a field or a list | 5 |
+| `example` | the gray text of an empty field | 5 |
+| `status`, `error`, `question`, `empty` | messages | 8 |
+| `name` | a name or a word printed as it is ("decker Write", "et al.") | |
+
+`npm run words:check` (in `kit/apps`; part of `kit/check.sh`) fails on: an article in a
+heading, a label, an option or a command; "its", "it", "one", "their", "this" there; a full
+stop after them or after a status of one sentence; too many words; a capital that sentence
+case does not want; "Yes", "No" or "OK" on a button; a colon at the end, "..." for "…" and
+British spelling anywhere; "work" for an entry; "reference" alone in a short text; a hint,
+an error, a question or a help that is not a sentence.
+
+A text may be exempted by name, with a reason, in `words/exceptions.ts`; an exemption that
+is not needed fails too. What a program cannot judge (is this the word of the trade? is
+the hint needed?) is for a reader: `npm run words:check -- --read` lists the hints and the
+messages.

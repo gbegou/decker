@@ -3,9 +3,9 @@
 ## Common questions
 
 **A red message is in my page.** A formula or a piece of Typst cannot be read. Click it and correct it: the message
-says what is not understood. **View, Remarks** lists all of them.
+says what is not understood. **View, Problems** lists all of them.
 
-**A citation or a reference shows no number.** Its key or its label does not exist: see **View, Remarks**.
+**A citation or a reference shows no number.** Its key or its label does not exist: see **View, Problems**.
 
 **I see nothing on my new slide.** Its places for text are empty. Double-click near the top.
 
@@ -19,12 +19,12 @@ what to do for each thing that is missing.
 
 ## Something went wrong: what to send us
 
-1. **You can make it happen again.** Choose **Help, Record a problem**. The status bar says that it records. Make the
+1. **You can make it happen again.** Choose **Help, Record problem**. The status bar says that it records. Make the
    problem happen, then click **Stop and save** and send the file.
 
    ![Recording a problem](images/write-recording.png)
 
-2. **You cannot, or once was enough.** Choose **Help, Save a diagnostics file…** and send that file. Or **Copy
+2. **You cannot, or once was enough.** Choose **Help, Save diagnostics…** and send that file. Or **Copy
    diagnostics**, and paste into your message.
 
    ![Diagnostics in the Help menu](images/write-diagnostics.png)
@@ -38,7 +38,7 @@ Say also what you did, what you expected and what you saw.
 
 **What is in the file?** Versions, your system, what decker did and when, and the names of your files. Not your
 text, and not your name. A recording can also hold pictures of the window, which show your document: decker
-puts them in only if you choose **Save with the pictures**.
+puts them in only if you choose **Save with screenshots…**.
 
 decker never sends anything by itself.
 

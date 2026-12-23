@@ -2,12 +2,12 @@
   A row of buttons, one per command.
 
   The app says which commands, by their ids, with "|" for a gap between groups. The
-  name, the help and the shortcut of each button come from the command registry, its icon
+  name, the tooltip and the shortcut of each button come from the command registry, its icon
   from `icons/commands.ts`. A command without an icon shows its name.
 -->
 <script lang="ts">
   import type { CommandId, Registry } from "../commands/registry";
-  import { onMac, shownShortcut } from "../commands/shortcut";
+  import { onMac } from "../commands/shortcut";
   import { COMMAND_ICONS } from "../icons/commands";
   import Icon from "../icons/Icon.svelte";
 
@@ -21,12 +21,6 @@
   let { commands, items, named = [] }: Props = $props();
 
   const mac = onMac();
-
-  /** What the person reads when the mouse rests on a button. */
-  function tip(id: CommandId): string {
-    const shortcut = commands.get(id).shortcut;
-    return commands.help(id) + (shortcut ? ` (${shownShortcut(shortcut, mac)})` : "");
-  }
 </script>
 
 <div class="toolbar" role="toolbar">
@@ -46,7 +40,7 @@
         class:active={command.active?.() ?? false}
         aria-pressed={command.active ? command.active() : undefined}
         aria-label={commands.name(item)}
-        title={tip(item)}
+        title={commands.tip(item, mac)}
         disabled={command.enabled?.() === false}
         onmousedown={(event) => event.preventDefault()}
         onclick={() => command.run()}

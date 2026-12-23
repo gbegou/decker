@@ -504,7 +504,7 @@
   {#if presentation.told}
     <div class="question" role="status">
       {presentation.told}
-      <button type="button" onclick={() => (presentation.told = null)}>OK</button>
+      <button type="button" onclick={() => (presentation.told = null)}>{say("news.close")}</button>
     </div>
   {/if}
   {#if presentation.recovery}
@@ -516,8 +516,8 @@
   {/if}
   {#if exported}
     <div class="question" role="status">
-      {say("export.done")} {exported.path}
-      <button type="button" onclick={() => (exported = null)}>OK</button>
+      {say("export.done", { path: exported.path })}
+      <button type="button" onclick={() => (exported = null)}>{say("news.close")}</button>
       {#if exported.remarks.length > 0}
         <ul aria-label={say("export.remarks")}>
           {#each exported.remarks as remark}<li>{remark}</li>{/each}
@@ -542,7 +542,7 @@
   {:else if presentation.outside === "Reloaded"}
     <div class="question">
       {say("outside.reloaded")}
-      <button type="button" onclick={() => (presentation.outside = "Nothing")}>OK</button>
+      <button type="button" onclick={() => (presentation.outside = "Nothing")}>{say("news.close")}</button>
     </div>
   {/if}
 

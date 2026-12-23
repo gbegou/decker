@@ -1,0 +1,21 @@
+// The texts that may break a rule of docs/dev/wording.md, each with the reason.
+//
+// The check (`npm run words:check`) fails on a text that breaks a rule and is not here, and on
+// an exception that is no longer needed. Before adding one, try to write the text otherwise.
+
+import type { Name } from "./en";
+import type { Rule } from "./rules";
+
+/** Why a text may break the rules named. */
+export interface Exception {
+  rules: readonly Rule[];
+  reason: string;
+}
+
+/** The exceptions, by the name of the text. */
+export const exceptions: Partial<Record<Name, Exception>> = {
+  "layout.figuresBySection": {
+    rules: ["length"],
+    reason: "Figures and tables are numbered by section together: naming one of them only would be wrong.",
+  },
+};

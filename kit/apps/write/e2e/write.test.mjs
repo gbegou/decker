@@ -206,7 +206,7 @@ test("the document is edited as source, and the pages and the source follow each
   const { page, file } = await rig.open(TEXT);
   await page.getByRole("menuitem", { name: "View", exact: true }).click();
   await page.getByRole("menuitem", { name: "Source" }).click();
-  const source = page.getByLabel("Source of the document");
+  const source = page.getByLabel("Document source");
   await until(async () => (await source.innerText()).includes("## Method"), "the source to show");
 
   // Typed in the source: a new section at the end. The outline, made from the
@@ -269,7 +269,7 @@ test("an equation is added on its own line, with its number and a label", async 
   const field = page.getByLabel("Typst math");
   await until(() => field.evaluate((element) => element === document.activeElement).catch(() => false), "the field");
   await page.keyboard.type("a^2 + b^2 = c^2");
-  await page.getByLabel("Label, to refer to it").fill("eq:pythagoras");
+  await page.getByLabel("Label", { exact: true }).fill("eq:pythagoras");
   await page.keyboard.press("Tab");
   await save(page);
   const text = await readFile(file, "utf8");
@@ -290,7 +290,7 @@ test("an at sign offers the labels and the works, and the chosen one is put in t
 
   // The label of the equation, found by its first letters and taken with Enter.
   await page.keyboard.type("@eq");
-  const offers = page.getByRole("listbox", { name: "What to refer to" }).getByRole("option");
+  const offers = page.getByRole("listbox", { name: "Citations and cross-references" }).getByRole("option");
   await until(async () => (await offers.count()) === 1, "the label to be offered");
   assert.match(await offers.first().innerText(), /eq:wave/);
   await page.keyboard.press("Enter");
@@ -330,7 +330,7 @@ test("a table is added, filled with the keyboard, and given a column", async () 
   await page.keyboard.press("End");
   // Outside a table, its menu has nothing to do on rows and columns.
   await page.getByRole("menuitem", { name: "Table", exact: true }).click();
-  assert.equal(await page.getByRole("menuitem", { name: "Row below" }).isDisabled(), true);
+  assert.equal(await page.getByRole("menuitem", { name: "Insert row below" }).isDisabled(), true);
   await page.getByRole("menuitem", { name: "Table", exact: true }).nth(1).click();
 
   // The caret is in the first cell; Tab goes from cell to cell.
@@ -364,9 +364,9 @@ test("a picture from elsewhere becomes a figure of the document", async () => {
   // The panel of the figure shows; what the picture shows is written there.
   const panel = page.getByRole("region", { name: "Properties" });
   await panel.getByText("figures/tank.svg").waitFor();
-  await panel.getByLabel("Width, in percent of the text").fill("50");
-  await panel.getByLabel("Label, to refer to it").fill("fig:tank");
-  await panel.getByLabel("Label, to refer to it").press("Tab");
+  await panel.getByLabel("Width (% of text)").fill("50");
+  await panel.getByLabel("Label", { exact: true }).fill("fig:tank");
+  await panel.getByLabel("Label", { exact: true }).press("Tab");
   await save(page);
   const text = await readFile(file, "utf8");
   assert.match(text, /!\[\]\(figures\/tank\.svg\)\{#fig:tank width="50%"\}/);
@@ -394,7 +394,7 @@ test("typing is tracked, listed, and taken back by rejecting it", async () => {
   assert.match(tracked, /added/);
 
   await change.getByRole("button", { name: "Reject" }).click();
-  await page.getByText("No tracked change and no comment.").waitFor();
+  await page.getByText("No tracked changes or comments.").waitFor();
   await save(page);
   assert.doesNotMatch(await readFile(file, "utf8"), /added/);
   await page.close();
@@ -408,7 +408,7 @@ test("a command given right after a key acts on what the key selected", async ()
   await page.keyboard.press("Control+Alt+m");
   await page.keyboard.type("Say which.");
   // The letters went in the comment, not over the selected words.
-  const field = page.getByRole("textbox", { name: "Comment on the selected text" });
+  const field = page.getByRole("textbox", { name: "Comment" });
   await until(async () => (await field.count()) === 1 && (await field.inputValue()) === "Say which.", "the comment");
   await page.keyboard.press("Enter");
   await page.getByRole("article", { name: "Comment" }).getByText("“Method”").waitFor();
@@ -425,7 +425,7 @@ test("a comment is written on selected words, answered, and saved", async () => 
 
   await page.keyboard.press("Shift+Control+ArrowLeft");
   await menu(page, "Review", "addComment");
-  await page.getByRole("textbox", { name: "Comment on the selected text" }).fill("Which method?");
+  await page.getByRole("textbox", { name: "Comment" }).fill("Which method?");
   await page.keyboard.press("Enter");
   const comment = page.getByRole("article", { name: "Comment" });
   await comment.getByText("“Method”").waitFor();
@@ -438,7 +438,7 @@ test("a comment is written on selected words, answered, and saved", async () => 
   assert.match(text, /The usual one\./);
 
   await comment.getByRole("button", { name: "Delete" }).click();
-  await page.getByText("No tracked change and no comment.").waitFor();
+  await page.getByText("No tracked changes or comments.").waitFor();
   await page.close();
 });
 
@@ -475,7 +475,7 @@ test("a document that cannot be opened says why", async () => {
   const { page } = await rig.open(TEXT);
   await page.goto(page.url().replace(/open=[^&]*/, "open=/nowhere/at/all"));
   await page.getByRole("alert").waitFor();
-  assert.match(await page.getByRole("alert").innerText(), /could not be opened/);
+  assert.match(await page.getByRole("alert").innerText(), /Could not open/);
   await page.close();
 });
 
@@ -483,10 +483,10 @@ test("the start screen makes a new document, signed with the name given there", 
   const { page, folder } = await rig.open(TEXT);
   // The start screen: the page without a document to open.
   await page.goto(page.url().replace(/&open=[^&]*/, ""));
-  await page.getByLabel("Your name, to sign changes and comments").fill("Ana");
-  await page.getByLabel("Your name, to sign changes and comments").press("Tab");
+  await page.getByLabel("Your name", { exact: true }).fill("Ana");
+  await page.getByLabel("Your name", { exact: true }).press("Tab");
   // The document opened a moment ago is offered again.
-  await page.getByRole("navigation", { name: "Opened lately" }).getByText(folder).waitFor();
+  await page.getByRole("navigation", { name: "Recent" }).getByText(folder).waitFor();
 
   const fresh = join(await mkdtemp(join(tmpdir(), "decker-new-")), "tank");
   // In a browser the folder is asked with a prompt: the test answers it.
@@ -507,7 +507,7 @@ test("the start screen makes a new document, signed with the name given there", 
 
   // Back on the start screen, the new document comes first among those opened lately.
   await page.goto(page.url());
-  const lately = page.getByRole("navigation", { name: "Opened lately" }).getByRole("button");
+  const lately = page.getByRole("navigation", { name: "Recent" }).getByRole("button");
   assert.match(await lately.first().innerText(), /tank/);
   await lately.nth(1).click();
   await page.waitForSelector(".sheet img");
@@ -521,12 +521,12 @@ test("the title block and the layout are set in the panel of the document", asyn
   const panel = page.getByRole("region", { name: "Document" });
   await panel.getByRole("textbox", { name: "Title", exact: true }).fill("Deep water");
   await panel.getByRole("textbox", { name: "Title", exact: true }).press("Tab");
-  await panel.getByRole("button", { name: "Add an author" }).click();
-  await panel.getByRole("textbox", { name: "Name" }).fill("Ana Diaz");
-  await panel.getByRole("textbox", { name: "Name" }).press("Tab");
+  await panel.getByRole("button", { name: "Add author" }).click();
+  await panel.getByRole("textbox", { name: "Name", exact: true }).fill("Ana Diaz");
+  await panel.getByRole("textbox", { name: "Name", exact: true }).press("Tab");
   // The name of a choice holds the words of its options: it is not matched exactly.
-  await panel.getByLabel("Columns").selectOption("Two");
-  await panel.getByLabel("Start from").selectOption("JFM");
+  await panel.getByLabel("Columns").selectOption("2");
+  await panel.getByLabel(/^Template/).selectOption("JFM");
   // Every field of the layout found its value: none shows a value that is not there.
   await until(async () => (await panel.getByLabel("Size", { exact: true }).inputValue()) === "10pt", "the layout of the journal");
   for (const field of await panel.locator("fieldset input:not([type]), fieldset select").all()) {
@@ -558,13 +558,13 @@ test("a note, a lemma and a block of code are added and written in the file", as
   await page.locator(".bar select").selectOption({ label: "Lemma" });
   await menu(page, "View", "toggleInspector");
   const panel = page.getByRole("region", { name: "Properties" });
-  await panel.getByLabel("Name, printed after the number").fill("Ana");
-  await panel.getByLabel("Name, printed after the number").press("Tab");
+  await panel.getByLabel("Name", { exact: true }).fill("Ana");
+  await panel.getByLabel("Name", { exact: true }).press("Tab");
 
   await menu(page, "Insert", "insertCode");
-  await panel.getByLabel("The code").fill("print(1)\n  # twice");
-  await panel.getByLabel("Language, for the colours").fill("python");
-  await panel.getByLabel("Language, for the colours").press("Tab");
+  await panel.getByLabel("Code", { exact: true }).fill("print(1)\n  # twice");
+  await panel.getByLabel("Language", { exact: true }).fill("python");
+  await panel.getByLabel("Language", { exact: true }).press("Tab");
   await save(page);
   const text = await readFile(file, "utf8");
   assert.match(text, /lemma/);
@@ -624,7 +624,7 @@ test("words are found one after the other, and replaced one by one or all at onc
   await bar.getByRole("button", { name: "Replace", exact: true }).click();
   await until(async () => (await count.innerText()) === "1 of 1", "the find that is left");
   await bar.getByRole("button", { name: "Replace all" }).click();
-  await until(async () => (await count.innerText()) === "Not found", "nothing left to find");
+  await until(async () => (await count.innerText()) === "No results", "nothing left to find");
   await page.keyboard.press("Escape");
   // The bar goes when the window has drawn again, not at the key itself.
   await until(async () => (await bar.count()) === 0, "the bar to close");
@@ -637,12 +637,12 @@ test("words are found one after the other, and replaced one by one or all at onc
   await page.keyboard.press("Control+f");
   await bar.getByRole("textbox", { name: "Find" }).fill("SECTION");
   await until(async () => (await count.innerText()) === "0 of 2", "the finds");
-  await bar.getByLabel("Capitals count").check();
-  await until(async () => (await count.innerText()) === "Not found", "no find with these capitals");
+  await bar.getByLabel("Match case").check();
+  await until(async () => (await count.innerText()) === "No results", "no find with these capitals");
 
   // The title is not in the finds; the bar says so, and opens the panel where it is written.
   await bar.getByRole("textbox", { name: "Find" }).fill("Tides");
-  await bar.getByRole("button", { name: "Also in the title or abstract" }).click();
+  await bar.getByRole("button", { name: "Show in title block" }).click();
   await until(() => page.evaluate(() => document.activeElement?.closest("[data-pane=whole]") !== null), "the panel of the title");
   await page.close();
 });
@@ -651,19 +651,19 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
   const { page, file } = await rig.open(TEXT);
   await menu(page, "View", "toggleVersions");
   const versions = page.getByRole("region", { name: "Versions" });
-  await versions.getByText("No version yet").waitFor();
+  await versions.getByText("No versions yet").waitFor();
 
   // The first version, with a note.
-  await versions.getByPlaceholder("What changed?").fill("First draft");
-  await versions.getByRole("button", { name: "Save a version" }).click();
+  await versions.getByPlaceholder("Description").fill("First draft");
+  await versions.getByRole("button", { name: "Save version" }).click();
   await versions.getByText("First draft").waitFor();
-  await versions.getByText("Nothing changed since the last version.").waitFor();
+  await versions.getByText("No changes since the last version").waitFor();
 
   // Words are typed; the second version saves the document too.
   await atEndOfMethod(page);
   await page.keyboard.type("s and means");
   await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
-  await versions.getByRole("button", { name: "Save a version" }).click();
+  await versions.getByRole("button", { name: "Save version" }).click();
   await until(async () => (await versions.getByRole("article").count()) === 2, "the second version");
   assert.match(await readFile(file, "utf8"), /## Methods and means/);
 
@@ -674,10 +674,10 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
   await review.getByText("s and means").waitFor();
   // One undo takes the marks away.
   await page.keyboard.press("Control+z");
-  await review.getByText("No tracked change and no comment.").waitFor();
+  await review.getByText("No tracked changes or comments.").waitFor();
 
   // Going back makes the document what it was, and keeps what it is as versions.
-  await first.getByRole("button", { name: "Go back" }).click();
+  await first.getByRole("button", { name: "Restore" }).click();
   await versions.getByText("Back to the version of").waitFor();
   await until(async () => (await status(page, "words")) === "8 words", "the old words");
   assert.equal(await readFile(file, "utf8"), TEXT);
@@ -690,23 +690,23 @@ test("two people share a document: one joins, edits and sends, the other receive
   // Ana shares her document with a folder both reach, and sends it there.
   const ana = await rig.open(TEXT);
   await menu(ana.page, "View", "toggleVersions");
-  const hers = ana.page.getByRole("region", { name: "Working with others" });
-  await hers.getByPlaceholder("Address of a shared place").fill(shared);
+  const hers = ana.page.getByRole("region", { name: "Sharing" });
+  await hers.getByPlaceholder("Shared folder or URL").fill(shared);
   await hers.getByRole("button", { name: "Share", exact: true }).click();
-  await hers.getByText("Shared with").waitFor();
+  await hers.getByText("Shared at").waitFor();
   await hers.getByRole("button", { name: "Send" }).click();
-  await hers.getByText("Sent.").waitFor();
+  await hers.getByText("Sent", { exact: true }).waitFor();
 
   // Ben joins from the start screen: his copy goes in a folder of his.
   const ben = await rig.open(TEXT);
   await ben.page.goto(ben.page.url().replace(/&open=[^&]*/, ""));
-  await ben.page.getByLabel("Your name, to sign changes and comments").fill("Ben");
-  await ben.page.getByLabel("Your name, to sign changes and comments").press("Tab");
-  await ben.page.getByRole("button", { name: "Join a shared document…" }).click();
-  await ben.page.getByPlaceholder("Address of a shared place").fill(shared);
+  await ben.page.getByLabel("Your name", { exact: true }).fill("Ben");
+  await ben.page.getByLabel("Your name", { exact: true }).press("Tab");
+  await ben.page.getByRole("button", { name: "Join shared document…" }).click();
+  await ben.page.getByPlaceholder("Shared folder or URL").fill(shared);
   const copy = join(await mkdtemp(join(tmpdir(), "decker-ben-")), "paper.dkw");
   ben.page.once("dialog", (dialog) => dialog.accept(copy));
-  await ben.page.getByRole("button", { name: "Get my copy…" }).click();
+  await ben.page.getByRole("button", { name: "Download copy…" }).click();
   await ben.page.waitForSelector(".sheet img");
   assert.equal(inside(copy, "document.md"), TEXT);
 
@@ -715,13 +715,13 @@ test("two people share a document: one joins, edits and sends, the other receive
   await ben.page.keyboard.type("s and means");
   await until(async () => (await status(ben.page, "saved")) === "Not saved", "the change to be shown");
   await menu(ben.page, "View", "toggleVersions");
-  const his = ben.page.getByRole("region", { name: "Working with others" });
+  const his = ben.page.getByRole("region", { name: "Sharing" });
   await his.getByRole("button", { name: "Send" }).click();
-  await his.getByText("Sent.").waitFor();
+  await his.getByText("Sent", { exact: true }).waitFor();
 
   // Ana receives: Ben's words are a tracked change under his name, which she accepts.
   await hers.getByRole("button", { name: "Receive changes" }).click();
-  await hers.getByText("Received the changes of Ben.").waitFor();
+  await hers.getByText("Received the changes from Ben.").waitFor();
   const change = ana.page.getByRole("article", { name: "Tracked change" });
   await change.getByText("Methods and means").waitFor();
   assert.match(await change.first().innerText(), /Ben/);
@@ -730,7 +730,7 @@ test("two people share a document: one joins, edits and sends, the other receive
   assert.match(await readFile(ana.file, "utf8"), /## Methods and means/);
   // There is nothing more to receive.
   await hers.getByRole("button", { name: "Receive changes" }).click();
-  await hers.getByText("The others sent nothing new.").waitFor();
+  await hers.getByText("No new changes").waitFor();
   await ana.page.close();
   await ben.page.close();
 });
@@ -741,7 +741,7 @@ test("a Typst project opens as source beside its pages, says where Typst stops, 
   await page.goto(page.url().replace(/&open=[^&]*/, `&open=${encodeURIComponent(file)}`));
   await page.waitForSelector(".sheet img");
   // The source is there without asking; the menus of a document are not.
-  const source = page.getByRole("textbox", { name: "Source of the document" });
+  const source = page.getByRole("textbox", { name: "Document source" });
   await source.getByText("Deep water.").waitFor();
   assert.equal(await page.getByRole("menuitem", { name: "Review", exact: true }).count(), 0);
 
@@ -749,7 +749,7 @@ test("a Typst project opens as source beside its pages, says where Typst stops, 
   await source.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.type("#nothing()");
-  const remarks = page.getByRole("region", { name: "Remarks" });
+  const remarks = page.getByRole("region", { name: "Problems" });
   await remarks.getByText("unknown variable: nothing").waitFor();
 
   // Mended, and saved with the keyboard still in the source.
@@ -805,7 +805,7 @@ test("a Word file that comes back is merged, and says whose changes it brings", 
   await page.getByText("Exported to").waitFor();
   await menu(page, "File", "mergeWord");
   // Nobody changed the file: its last author is "Word", and no change comes with it.
-  await page.getByText("Merged the changes of Word.").waitFor();
+  await page.getByText("Merged the changes from Word.").waitFor();
   page.off("dialog", answer);
   await page.close();
 });
@@ -822,7 +822,7 @@ test("a LaTeX file is imported as a new document, with what was not understood",
   const answer = (dialog) => dialog.accept(answers.shift());
   page.on("dialog", answer);
   await menu(page, "File", "importFile");
-  const remarks = page.getByRole("list", { name: "What was not understood in the file" });
+  const remarks = page.getByRole("list", { name: "Parts not imported" });
   await remarks.getByText("nosuchcommand").waitFor();
   page.off("dialog", answer);
   assert.match(inside(target, "document.md"), /Imported words\./);
@@ -834,7 +834,7 @@ test("an export says what it could not write", async () => {
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");
   page.once("dialog", (dialog) => dialog.accept(target));
   await menu(page, "File", "exportLatex");
-  const remarks = page.getByRole("list", { name: "What could not be exported as it is" });
+  const remarks = page.getByRole("list", { name: "Parts not exported" });
   await remarks.getByText("A formula could not be written as LaTeX").waitFor();
   await page.close();
 });

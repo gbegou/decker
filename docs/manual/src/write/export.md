@@ -18,7 +18,7 @@ was.
 ## Sending to a journal
 
 1. Choose the journal's [layout](layout.md).
-2. **View, Remarks**: nothing should be left there.
+2. **View, Problems**: nothing should be left there.
 3. **Export as LaTeX…** and send the folder, zipped.
 
 decker does not come with the journals' classes: to typeset the folder yourself, you need a LaTeX

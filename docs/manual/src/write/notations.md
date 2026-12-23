@@ -13,13 +13,13 @@ An **acronym** prints in full the first time, and short after that.
 
 **New notation**, then:
 
-- **Kind**: notation, acronym or abbreviation.
+- **Type**: notation, acronym or abbreviation.
 - **Name**: what you will type. Letters only, without spaces.
-- **Symbol in Typst**: what is printed, written as [a formula](formulas.md). **Symbol in LaTeX** is used
+- **Typst symbol**: what is printed, written as [a formula](formulas.md). **LaTeX symbol** is used
   when you export.
-- **Number of arguments**: for a notation such as a vector, `#1` stands for what is between the
+- **Arguments**: for a notation such as a vector, `#1` stands for what is between the
   brackets: with the symbol `bold(#1)`, `vect(u)` prints a bold *u*.
-- **Units**, **What it stands for**: for the list of symbols.
+- **Units**, **Meaning**: for the list of symbols.
 
 ## Using them
 
@@ -43,7 +43,7 @@ printed. A text left empty takes that of the first language.
 ## From LaTeX
 
 **Import from LaTeX…** reads the `\newcommand` and the `\newacronym` of a preamble. Paste them, click
-**Read it**, tick what you want.
+**Read preamble**, tick what you want.
 
 ![Commands read from a LaTeX preamble](../images/write-notations-latex.png)
 

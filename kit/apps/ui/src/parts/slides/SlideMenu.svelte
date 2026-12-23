@@ -87,7 +87,7 @@
       role="menuitemcheckbox"
       aria-checked={command.active?.() ?? false}
       data-command={id}
-      title={commands.help(id)}
+      title={commands.explanation(id)}
       disabled={!(command.enabled?.() ?? true)}
       onclick={() => chose(command.run)}
     >
@@ -103,7 +103,7 @@
         role="menuitemradio"
         aria-checked={command.active?.() ?? false}
         data-command={id}
-        title={commands.help(id)}
+        title={commands.explanation(id)}
         disabled={!(command.enabled?.() ?? true)}
         onclick={() => chose(command.run)}
       >

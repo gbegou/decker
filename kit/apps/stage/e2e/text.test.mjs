@@ -58,9 +58,9 @@ test("a formula is put in a text of a slide and written in its panel", async () 
 test("an at sign in a text of a slide offers works and acronyms", async () => {
   const { page, file } = await typingIn();
   await page.keyboard.type(" @knu");
-  const offers = page.getByRole("listbox", { name: "What to refer to" }).getByRole("option");
+  const offers = page.getByRole("listbox", { name: "Citations and cross-references" }).getByRole("option");
   await until(async () => (await offers.count()) === 1, "the work to be offered");
-  const [list, window] = [await page.getByRole("listbox", { name: "What to refer to" }).boundingBox(), page.viewportSize()];
+  const [list, window] = [await page.getByRole("listbox", { name: "Citations and cross-references" }).boundingBox(), page.viewportSize()];
   assert.ok(list.x + list.width <= window.width && list.y + list.height <= window.height, "the whole list shows");
   await page.keyboard.press("Enter");
   // The Insert menu starts the same.
@@ -82,9 +82,9 @@ test("the works of a .bib file are added to a presentation and cited", async () 
     mimeType: "text/plain",
     buffer: Buffer.from("@article{airy1841, title = {Tides and waves}, author = {George Airy}, year = 1841}\n@book{knuth1984, title = {The TeXbook}, author = {Donald E. Knuth}, year = 1984}\n"),
   });
-  await page.getByText("2 works added to the bibliography, 0 already there.").waitFor();
+  await page.getByText("2 entries added to the bibliography, 0 already there.").waitFor();
   await page.keyboard.type(" @airy");
-  const offers = page.getByRole("listbox", { name: "What to refer to" }).getByRole("option");
+  const offers = page.getByRole("listbox", { name: "Citations and cross-references" }).getByRole("option");
   await until(async () => (await offers.count()) === 1, "the work to be offered");
   await page.keyboard.press("Enter");
   assert.match(await saved(page, file), /@airy1841/);

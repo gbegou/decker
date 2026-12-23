@@ -35,8 +35,7 @@ in one place:
 | `type:book` | the kind of entry |
 | `key:roe2001` | the citation key |
 
-The filters on the left do the same with a click: a keyword, a type, the entries **To complete**, those **Without
-summary**, the **Duplicates**, and under **Cited in** the entries that an open document cites (or any other
+The filters on the left do the same with a click: a keyword, a type, the entries **Incomplete**, those **No summary**, the **Duplicates**, and under **Cited in** the entries that an open document cites (or any other
 document you choose).
 
 ## Keyboard
@@ -60,7 +59,7 @@ document you choose).
 - **New entry** opens an empty form. What a type of entry needs has a star.
 
 A PDF gives an entry with the title and the authors written in the file, if any, and the DOI found in its first pages.
-It is marked **To complete**: with a DOI, **Complete from DOI** does the rest.
+It is marked **Incomplete**: with a DOI, **Complete from DOI** does the rest.
 If the DOI is one you have, the PDF is attached to that entry instead.
 
 An entry you already have is not added twice.
@@ -146,7 +145,7 @@ it. An example:
 1. In **Options**, write your **Research profile** in a few sentences: "I model tidal bores in shallow channels. In a
    paper I look for the friction law, the range of Froude numbers, and whether the data can be downloaded." Under
    **Focus**, add what matters for one keyword: for `numerics`, "the order of the scheme and the test cases".
-2. **Drop the PDF** of a paper on the window. An entry appears, **To complete**.
+2. **Drop the PDF** of a paper on the window. An entry appears, **Incomplete**.
 3. In the program of your assistant, choose the request **Summarize paper** of decker and give the key; or say: "Complete
    and summarize roe2001 in my library".
 4. The entry now says **Your assistant proposes changes**. Click **Review**.

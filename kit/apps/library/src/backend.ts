@@ -5,10 +5,11 @@
 // tests) they are pages, whose address says what to show: `?kind=Bibliography&path=/a/b.bib`.
 
 import type { Backend } from "$ui/backend/backend";
-import { withExtension } from "$ui/backend/files";
+import { askPath, fileFilter, withExtension } from "$ui/backend/files";
 import { SocketBackend } from "$ui/backend/socket";
 import type { MasterKind } from "$ui/wire/MasterKind";
 import { TauriBackend } from "./tauri";
+import { say } from "$ui/words/words";
 
 /** What a window is asked to show. */
 export interface Asked {
@@ -90,25 +91,25 @@ class BrowserBackend extends SocketBackend implements LibraryBackend {
   }
 
   async choosePapers(): Promise<string[]> {
-    const path = window.prompt("Path of the PDF, .bib or .ris file");
+    const path = askPath(fileFilter("file.papers", "pdf", "bib", "ris").name);
     return path ? [path] : [];
   }
 
   async choosePdf(): Promise<string | null> {
-    return window.prompt("Path of the PDF");
+    return askPath(fileFilter("file.pdf", "pdf").name);
   }
 
   async chooseNewLibrary(kind: MasterKind): Promise<string | null> {
-    const path = window.prompt("Path of the new library", NEW_FILE[kind]);
+    const path = askPath(say("file.libraries"), NEW_FILE[kind]);
     return path ? withExtension(path, kind === "Notations" ? "toml" : "bib") : null;
   }
 
   async chooseAnyLibrary(): Promise<string | null> {
-    return window.prompt("Path of the library (.bib or .toml)");
+    return askPath(fileFilter("file.libraries", "bib", "toml").name);
   }
 
   async chooseCiting(): Promise<string | null> {
-    return window.prompt("Path of the document or presentation");
+    return askPath(fileFilter("file.deckerFiles", "dkw", "dks").name);
   }
 
   closeSelf(): void {

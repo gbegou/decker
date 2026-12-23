@@ -82,7 +82,7 @@ test("slides chosen in another presentation come after the one shown, with their
   await page.keyboard.press("Space");
   assert.equal(await page.locator("[data-pick-bring]").innerText(), "Insert 2 slides");
   await page.locator("[data-pick-all]").click();
-  await page.getByLabel("As they are there").check();
+  await page.getByLabel("Keep source formatting").check();
   await shoot(page, "reuse-picker");
   await page.locator("[data-pick-bring]").click();
   await until(async () => (await count(page)) === 6, "the slides brought");
@@ -166,7 +166,7 @@ test("a layout is made, named, given a theme and removed", async () => {
   await name.press("Enter");
   await page.locator('[data-design-item="Layout:Results"][aria-current="true"]').waitFor();
   await page.locator("[data-design-theme]").selectOption("Ocean");
-  await page.locator('[data-design-item="Layout:Results"]', { hasText: "of Ocean" }).waitFor();
+  await page.locator('[data-design-item="Layout:Results"]', { hasText: "Theme: Ocean" }).waitFor();
   await page.waitForSelector('.sheet[data-design="Results"] img');
   // The places of its slides are outlined; one is added, and set from its fields.
   await page.locator('[data-place-outline="title"]').waitFor();

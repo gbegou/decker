@@ -10,7 +10,8 @@ import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 import type { Backend, ClipboardContents, Listener } from "./backend";
 import { contentsOf, writeRich } from "./clipboard";
-import { DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, withExtension, type FileKind } from "./files";
+import { askPath, DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, exportFilter, fileFilter, withExtension, type FileKind } from "./files";
+import { say } from "../words/words";
 
 /**
  * What opening an address (a link of the document) does in a browser, by the page's own
@@ -90,19 +91,19 @@ export class SocketBackend implements Backend {
   // A browser cannot show the file dialogs of the system for a path; while
   // developing, typing the path is enough.
   async chooseDocument(): Promise<string | null> {
-    return window.prompt(`Path of the file (.${this.kind.extension}), or of the folder`);
+    return askPath(fileFilter(this.kind.words, this.kind.extension).name);
   }
 
   async chooseFolder(): Promise<string | null> {
-    return window.prompt("Path of the folder");
+    return askPath(say("file.folder"));
   }
 
   async chooseImport(): Promise<string | null> {
-    return window.prompt("Path of the file to import (.tex, .md, .typ or .docx)");
+    return askPath(fileFilter("file.importable", "tex", "md", "typ", "docx").name);
   }
 
   async chooseWordFile(): Promise<string | null> {
-    return window.prompt("Path of the Word file (.docx)");
+    return askPath(fileFilter("file.word", "docx").name);
   }
 
   copy(text: string): Promise<void> {
@@ -136,32 +137,32 @@ export class SocketBackend implements Backend {
   }
 
   async chooseNewDocument(): Promise<string | null> {
-    const path = window.prompt(`Path of the new file (.${this.kind.extension})`, this.kind.proposed);
+    const path = askPath(fileFilter(this.kind.words, this.kind.extension).name, this.kind.proposed);
     return path ? withExtension(path, this.kind.extension) : null;
   }
 
   async chooseNewFolder(): Promise<string | null> {
-    return window.prompt("Path of the folder to make");
+    return askPath(say("file.folder"));
   }
 
   async choosePicture(): Promise<string | null> {
-    return window.prompt("Path of the picture");
+    return askPath(say("file.pictures"));
   }
 
   async chooseVideo(): Promise<string | null> {
-    return window.prompt("Path of the video (mp4, webm) or animated picture (gif)");
+    return askPath(fileFilter("file.videos", "mp4", "webm", "gif").name);
   }
 
   async choosePresentation(): Promise<string | null> {
-    return window.prompt("Path of the other presentation (.dks, .dkl, .pptx), or of its folder");
+    return askPath(fileFilter("file.reusable", "dks", "dkl", "pptx").name);
   }
 
   async chooseLibrary(kind: MasterKind): Promise<string | null> {
-    return window.prompt(kind === "Notations" ? "Path of your notations library (notations.toml)" : "Path of your library (.bib file)");
+    return askPath((kind === "Notations" ? fileFilter("file.notations", "toml") : fileFilter("file.bibtex", "bib")).name);
   }
 
   async chooseTarget(proposed: string): Promise<string | null> {
-    const path = window.prompt("Path of the file to write", proposed);
+    const path = askPath(exportFilter(proposed).filters[0]?.name ?? say("file.folder"), proposed);
     const ending = endingOf(proposed, EXPORT_ENDINGS);
     return path && ending ? withExtension(path, ending) : path;
   }

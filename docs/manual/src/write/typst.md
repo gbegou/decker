@@ -20,7 +20,7 @@ The drawing packages CeTZ and cetz-plot come with decker and work without a netw
 
 Put a file `definitions.typ` in the [folder of the document](../files.md) with `#let` definitions: formulas
 and raw blocks can use them, and a function of that file can be applied to words with **Format, Character
-style…**. With a `.dkw` file, use **File, Save as a folder…** first.
+style…**. With a `.dkw` file, use **File, Save as folder…** first.
 
 ## The source
 

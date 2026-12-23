@@ -59,6 +59,7 @@
     <label>
       <span>{say("figure.alt")}</span>
       <input
+        placeholder={say("figure.altHint")}
         value={picture.alt}
         onchange={(event) => {
           const alt = event.currentTarget.value;
@@ -89,6 +90,7 @@
       <label>
         <span>{say("figure.panelLabel")}</span>
         <input
+          placeholder="({letter(rank)})"
           value={picture.label ?? ""}
           spellcheck="false"
           onchange={(event) => {

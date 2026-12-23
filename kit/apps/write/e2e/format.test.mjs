@@ -30,7 +30,7 @@ test("a word is raised, highlighted, set in small capitals and given a style of 
   await savedMatching(page, file, /\[paragraph\]\{style="Species"\}/);
   await menu(page, "Format", "clearCharStyle");
   await menu(page, "Format", "textColor");
-  await page.getByRole("group", { name: "Colour of the text" }).locator("input[type=color]").fill("#00aa00");
+  await page.getByRole("group", { name: "Text color" }).locator("input[type=color]").fill("#00aa00");
   await page.getByRole("button", { name: "Apply" }).click();
   await savedMatching(page, file, /\[paragraph\]\{color="#00aa00"\}/);
   await page.close();
@@ -41,7 +41,7 @@ test("a link is made with Mod+K, opened, changed from inside it, and removed", a
   await selectLastWord(page);
   // The address typed is completed.
   await page.keyboard.press("Control+k");
-  await page.getByRole("textbox", { name: "Link to" }).fill("example.org");
+  await page.getByRole("textbox", { name: "Address" }).fill("example.org");
   await page.keyboard.press("Enter");
   await savedMatching(page, file, /\[paragraph\]\(https:\/\/example\.org\)/);
   // With a bare caret inside the link, the bar shows its address and opens it.
@@ -53,7 +53,7 @@ test("a link is made with Mod+K, opened, changed from inside it, and removed", a
   await page.keyboard.press("ArrowLeft");
   await until(async () => (await button.getAttribute("aria-pressed")) === "true", "the caret in the link");
   await page.keyboard.press("Control+k");
-  const field = page.getByRole("textbox", { name: "Link to" });
+  const field = page.getByRole("textbox", { name: "Address" });
   assert.equal(await field.inputValue(), "https://example.org");
   // The page notes the address instead of opening it (see the harness): no tab, no network.
   await page.getByRole("button", { name: "Open", exact: true }).click();
@@ -75,7 +75,7 @@ test("the Insert menu adds a page break, lists, raw Typst and an index entry, an
   // An index entry after the selected word, written in its panel.
   await selectLastWord(page);
   await page.keyboard.press("Control+Alt+x");
-  const entry = panel.getByLabel("Entry; a ! before a sub-entry");
+  const entry = panel.getByLabel("Entry", { exact: true });
   await until(async () => (await entry.inputValue()) === "paragraph", "the entry of the selected word");
   await entry.fill("tide!spring");
   await entry.press("Enter");
@@ -86,7 +86,7 @@ test("the Insert menu adds a page break, lists, raw Typst and an index entry, an
   await menu(page, "Insert", "insertContents");
   await menu(page, "Insert", "insertIndex");
   await menu(page, "Insert", "insertRaw");
-  const typst = panel.getByLabel("Typst markup, printed as it is");
+  const typst = panel.getByLabel("Typst markup");
   await typst.fill("#text(red)[Hot]");
   await typst.press("Tab");
   const text = await savedMatching(page, file, /```\{=typst\}\n#text\(red\)\[Hot\]\n```/);

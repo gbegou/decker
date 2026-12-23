@@ -7,8 +7,8 @@
 // To add a command, see docs/dev/recipes.md ("A command of the interface").
 
 import type { Words } from "../words/en";
-import { say } from "../words/words";
-import { shortcutOf, type Pressed } from "./shortcut";
+import { kindOf, say } from "../words/words";
+import { shortcutOf, shownShortcut, type Pressed } from "./shortcut";
 
 export interface Command {
   /**
@@ -20,6 +20,8 @@ export interface Command {
   about?: () => string | null;
   /** Its keyboard shortcut, if it has one: "Mod+B". */
   shortcut?: string;
+  /** A key without Control that does it, for its tooltip only: the letters of decker Talk. */
+  key?: string;
   /** Other shortcuts that do it too, not shown: the keys another program gives to it. */
   also?: string[];
   /** Does it. */
@@ -78,9 +80,21 @@ export class Registry {
     return what ? say("command.about", { name: say(id), what }) : say(id);
   }
 
-  /** What a command does, as a sentence. */
-  help(id: CommandId): string {
-    return say(`${id}.help` as keyof Words);
+  /**
+   * What a command does, when its name does not tell enough ("Draft", "Freeze"); `undefined`
+   * for the others, which need no explanation.
+   */
+  explanation(id: CommandId): string | undefined {
+    const help = `${id}.help` as keyof Words;
+    return kindOf(help) === "explain" ? say(help) : undefined;
+  }
+
+  /** The tooltip of its button: "Bold (Ctrl+B)", then its explanation if it has one. */
+  tip(id: CommandId, mac: boolean): string {
+    const { shortcut, key } = this.get(id);
+    const keys = shortcut ? shownShortcut(shortcut, mac) : key;
+    const first = keys ? `${this.name(id)} (${keys})` : this.name(id);
+    return [first, this.explanation(id)].filter(Boolean).join("\n");
   }
 
   /**

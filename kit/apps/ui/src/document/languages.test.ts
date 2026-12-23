@@ -5,7 +5,7 @@ test("tags have names, with their region", () => {
   expect(languageName("en-GB")).toBe("English (United Kingdom)");
   expect(languageName("fr")).toBe("French");
   expect(languageName("en")).toBe("English");
-  expect(languageName(NO_PROOFING)).toBe("No proofing");
+  expect(languageName(NO_PROOFING)).toBe("No spell check");
   expect(languageName("sr-Latn")).toBe("sr-Latn");
   expect(languageOf("pt-BR")).toBe("pt");
 });

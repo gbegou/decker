@@ -74,9 +74,9 @@ test("a PowerPoint export is presented, and its notes are written beside it", as
   await page.keyboard.press("o");
   await page.locator("[data-overview-slide='3']").click();
   await placeIs(page, "Page 3 of 3");
-  await page.getByRole("button", { name: "Edit the note" }).click();
+  await page.getByRole("button", { name: "Edit note" }).click();
   await page.locator("[data-note-editor]").fill("Show the chart, then *stop*.");
-  await page.getByRole("button", { name: "Keep" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
   await until(async () => (await readFile(join(folder, "deck.notes.md"), "utf8")).includes("# 3"), "the note written");
   const notes = await readFile(join(folder, "deck.notes.md"), "utf8");
   assert.match(notes, /# 1\n\nWelcome them\./);
@@ -153,7 +153,7 @@ test("F1 lists the keys of a speaker; a rehearsal keeps the time of each page", 
   await page.keyboard.press("F1");
   const help = page.locator("[data-talk-help]");
   await help.waitFor();
-  for (const words of ["White", "Freeze", "Pen", "Highlighter", "Eraser", "Laser", "Swap screens"]) {
+  for (const words of ["White screen", "Freeze", "Pen", "Highlighter", "Eraser", "Laser pointer", "Swap screens"]) {
     assert.match(await help.innerText(), new RegExp(words));
   }
   await page.keyboard.press("Escape");

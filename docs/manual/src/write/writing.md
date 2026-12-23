@@ -34,7 +34,7 @@ For a heading without a number, put the caret in it and look at the panel: **Num
 **Ctrl+B** bold, **Ctrl+I** italic, **Ctrl+U** underlined; the Format menu has the others:
 superscript, small capitals, highlight, colour. **Ctrl+\\** clears them.
 
-**Ctrl+K** makes a link of the selected words. **Format, Open the link** follows it.
+**Ctrl+K** makes a link of the selected words. **Format, Open link** follows it.
 
 Text typed with Markdown signs stays as typed: `**bold**` is not made bold. To bring in text written
 in Markdown, copy it and choose **Edit, Paste as Markdown**.

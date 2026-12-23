@@ -134,7 +134,7 @@
       <p class="hint">{say(look === "Ours" ? "picker.oursHint" : "picker.theirsHint")}</p>
       <button type="button" onclick={onclose}>{say("picker.cancel")}</button>
       <button type="button" class="main" data-pick-bring disabled={chosen.size === 0} onclick={bring}>
-        {chosen.size === 1 ? say("picker.bringOne") : say("picker.bring", { count: chosen.size })}
+        {say("picker.bring", { count: chosen.size })}
       </button>
     </footer>
   </div>

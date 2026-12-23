@@ -63,22 +63,22 @@ test("a presentation changed outside is read again, or asked about when it chang
   const { page, file } = await rig.open();
   const text = await readFile(file, "utf8");
   await writeFile(file, `${text}\n[[slides]]\nlayout = "Title and content"\n`);
-  await page.getByText("The document changed on disk and was read again.").waitFor();
+  await page.getByText("Reloaded: the document changed on disk").waitFor();
   await until(async () => (await status(page, "slides")) === "4 slides", "the slide of the co-author");
-  await page.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
 
   await addSlide(page, 5);
   await writeFile(file, text);
-  await page.getByText("The document changed on disk, and here too.").waitFor();
+  await page.getByText("The document changed on disk, and you have unsaved changes.").waitFor();
   assert.equal(await status(page, "slides"), "5 slides", "nothing is lost before the answer");
-  await page.getByRole("button", { name: "Keep mine" }).click();
+  await page.getByRole("button", { name: "Keep my version" }).click();
   await page.keyboard.press("Control+s");
   await until(async () => (await status(page, "saved")) === "Saved", "the presentation to be saved");
   assert.equal(await inFile(file), 5);
 
   await addSlide(page, 6);
   await writeFile(file, text);
-  await page.getByRole("button", { name: "Read the file again" }).click();
+  await page.getByRole("button", { name: "Reload from disk" }).click();
   await until(async () => (await status(page, "slides")) === "3 slides", "the slides of the file");
   assert.equal(await readFile(file, "utf8"), text);
   await page.close();

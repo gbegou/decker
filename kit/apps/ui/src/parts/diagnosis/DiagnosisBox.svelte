@@ -56,7 +56,7 @@
       <textarea readonly data-diagnostics value={box.text}></textarea>
       <div class="actions">
         <button type="button" disabled={diagnosis.busy} onclick={() => void diagnosis.save()}>{say("saveDiagnostics")}</button>
-        <button type="button" class="main" onclick={close}>OK</button>
+        <button type="button" class="main" onclick={close}>{say("news.close")}</button>
       </div>
     {:else}
       <p>{say("diagnosis.recordedLead")}</p>

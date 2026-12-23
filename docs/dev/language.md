@@ -192,9 +192,10 @@ mapped to the source with the map the source view already has.
 ## 3. The interface language
 
 It is separate from the documents' languages: a French author may write in English. The
-words stay in `apps/ui/src/words/`. A second language is a second file, `fr.ts`, of the
-same type `Words`, so the compiler lists every missing name. French first, since the
-owner can check it. `words.ts` picks the table: setting "Language of the interface:
+words stay in `apps/ui/src/words/`. A second language is a second table, `fr.ts`, of the
+type `Words`, so the compiler lists every missing name; the English one says what each text
+is (a label, a command, a hint…), the plural forms follow the language, and no sentence is
+joined from pieces. French first, since the owner can check it. `words.ts` picks the table: setting "Language of the interface:
 Automatic / English / Français", Automatic following the system (`navigator.language`, to
 verify on WebKitGTK), kept with the other settings.
 

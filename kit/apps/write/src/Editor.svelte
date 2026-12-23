@@ -596,7 +596,7 @@
   {#if document.told}
     <div class="question" role="status">
       {document.told}
-      <button type="button" onclick={() => (document.told = null)}>OK</button>
+      <button type="button" onclick={() => (document.told = null)}>{say("news.close")}</button>
     </div>
   {/if}
   {#if document.recovery}
@@ -608,9 +608,9 @@
   {/if}
   {#if merged}
     <div class="question" role="status">
-      {say("merge.done")} {merged.from}. {say("merge.how")}
-      {#if merged.conflicts > 0}{say("sharing.conflicts")} {merged.conflicts}{/if}
-      <button type="button" onclick={() => (merged = null)}>OK</button>
+      {say("merge.done", { name: merged.from })}
+      {#if merged.conflicts > 0}{say("sharing.conflicts", { count: merged.conflicts })}{/if}
+      <button type="button" onclick={() => (merged = null)}>{say("news.close")}</button>
       {#if merged.remarks.length > 0}
         <ul aria-label={say("merge.remarks")}>
           {#each merged.remarks as remark}<li>{remark}</li>{/each}
@@ -620,8 +620,8 @@
   {/if}
   {#if exported}
     <div class="question" role="status">
-      {say("export.done")} {exported.path}
-      <button type="button" onclick={() => (exported = null)}>OK</button>
+      {say("export.done", { path: exported.path })}
+      <button type="button" onclick={() => (exported = null)}>{say("news.close")}</button>
       {#if exported.remarks.length > 0}
         <ul aria-label={say("export.remarks")}>
           {#each exported.remarks as remark}<li>{remark}</li>{/each}
@@ -646,7 +646,7 @@
   {:else if document.outside === "Reloaded"}
     <div class="question">
       {say("outside.reloaded")}
-      <button type="button" onclick={() => (document.outside = "Nothing")}>OK</button>
+      <button type="button" onclick={() => (document.outside = "Nothing")}>{say("news.close")}</button>
     </div>
   {/if}
 

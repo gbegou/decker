@@ -16,9 +16,9 @@ The arrow keys move what is selected by small steps.
 
 - **Bring to front**, **Send to back**: what is over what.
 - **Group** (Ctrl+G) makes several elements move as one.
-- **Align** and **Spread** place several elements with respect to each other. With **Align to the slide** on,
+- **Align** and **Distribute** place several elements with respect to each other. With **Align to slide** on,
   they go to the edges and the middle of the slide.
-- **Locked** protects an element from the mouse; **Hide** takes it off the slide without deleting it.
+- **Lock** protects an element from the mouse; **Hide** takes it off the slide without deleting it.
 
 ## The list of elements
 

@@ -103,7 +103,7 @@
       <button type="submit" disabled={busy || place.trim() === ""}>{say("sharing.share")}</button>
     </form>
   {:else}
-    <p class="soft">{say("sharing.sharedWith")} <span class="place">{list.shared}</span></p>
+    <p class="soft place">{say("sharing.sharedWith", { place: list.shared })}</p>
     {#if waiting}
       <KeyFields bind:key />
     {/if}
@@ -131,12 +131,12 @@
   {:else if outcome && outcome.from === null}
     <p class="soft" role="status">{say("sharing.nothingNew")}</p>
   {:else if outcome}
-    <p role="status">{say("sharing.received")} {outcome.from}. {say("sharing.receivedHow")}</p>
+    <p role="status">{say("sharing.received", { name: outcome.from ?? "" })}</p>
     {#if outcome.conflicts > 0}
-      <p class="soft">{say("sharing.conflicts")} {outcome.conflicts}</p>
+      <p class="soft">{say("sharing.conflicts", { count: outcome.conflicts })}</p>
     {/if}
     {#if outcome.kept.length > 0}
-      <p class="soft">{say("sharing.kept")} {outcome.kept.join(", ")}</p>
+      <p class="soft">{say("sharing.kept", { files: outcome.kept.join(", ") })}</p>
     {/if}
   {/if}
 </section>

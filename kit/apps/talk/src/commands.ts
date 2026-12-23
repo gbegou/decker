@@ -10,6 +10,7 @@
 import { Registry, type CommandId } from "$ui/commands/registry";
 import type { TalkKey } from "$ui/slides/present";
 import type { Talk } from "$ui/slides/talk.svelte";
+import { shownKey } from "$ui/talk/keys";
 
 /** What the commands need from the window besides the talk. */
 export interface Window {
@@ -104,5 +105,6 @@ export function commandsOf(talk: Talk, window: Window): Registry {
     { id: "talkHelp", shortcut: "F1", run: window.help },
     { id: "talkEnd", run: window.end },
   );
+  for (const command of registry.all()) command.key = shownKey(command.id);
   return registry;
 }

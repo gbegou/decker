@@ -59,10 +59,10 @@ test("a build added from the panel shows in the timeline, plays in the preview a
   await page.locator("[data-build=disappear]").click();
   await until(async () => (await rows()) === had + 2, "a click for the disappearing");
   const last = had + 2;
-  assert.match(await page.locator(`[data-timeline] [data-click="${last}"]`).innerText(), /disappears/);
+  assert.match(await page.locator(`[data-timeline] [data-click="${last}"]`).innerText(), /Disappear/);
   // The details of the move: it takes two seconds.
   const lines = page.locator("[data-step] button.line");
-  const move = lines.filter({ hasText: "moves" });
+  const move = lines.filter({ hasText: "Move" });
   await move.click();
   const seconds = page.locator('[data-step-details] input[data-field="duration"]');
   await seconds.fill("2");
@@ -103,7 +103,7 @@ test("at a click viewed on the canvas, a drag says where an element goes then", 
   await shoot(page, "stage-drag-at-click");
   await page.mouse.up();
   const row = page.locator("[data-timeline] [data-click='2']");
-  await until(async () => /moves/.test(await row.innerText()), "the move in the timeline");
+  await until(async () => /Move/.test(await row.innerText()), "the move in the timeline");
   // Once drawn, the frame of the title is where it was brought.
   const knob = page.locator(".sheet [data-handle=rotate]");
   await until(async () => Number(await knob.getAttribute("cy")) > 60, "the frame of the title moved");
@@ -120,7 +120,7 @@ test("at a click viewed on the canvas, a drag says where an element goes then", 
   await page.waitForSelector(".sheet [data-layers='3']");
   // One step of undo, and everything shows again with the whole slide.
   await page.keyboard.press("Control+z");
-  await until(async () => !/moves/.test(await row.innerText()), "the move undone");
+  await until(async () => !/Move/.test(await row.innerText()), "the move undone");
   await page.locator("[data-view-click=all]").click();
   await until(async () => (await page.locator(".sheet [data-layers]").count()) === 0, "the whole slide");
   await page.close();

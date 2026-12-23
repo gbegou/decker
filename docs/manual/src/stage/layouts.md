@@ -12,7 +12,7 @@ slide made on that theme: "Title slide", "Title and content". Change one, and ev
 - The dashed boxes are **places**: where the title and the text of a slide go. Drag them; the slides follow. **+
   Title**, **+ Subtitle** and **+ Text** add one.
 - The **variables** are filled in on each slide: `{{slide}}` is its number, `{{section}}` its section.
-- Under **Look**: font, size, colours, background.
+- Under **Style**: font, size, colours, background.
 
 A new presentation is in **Fira Sans**, a font made to be read on a screen, and its formulas in Fira Math. To
 change it, click a theme in this view and choose another **Font**: the list has those that come with decker and those
@@ -23,8 +23,8 @@ panel.
 
 ## Sharing a look
 
-**Slide, Save layouts as a file…** writes a `.dkl` file: the look of your laboratory, without slides.
-**Take layouts from a file…** gives that look to the open presentation; it also reads any other presentation, so
+**Slide, Save layouts…** writes a `.dkl` file: the look of your laboratory, without slides.
+**Apply layouts…** gives that look to the open presentation; it also reads any other presentation, so
 you can take the look of a colleague's talk.
 
 On the start screen, **New from layouts…** begins a talk with such a file. Opening a `.dkl` with **Open…** does

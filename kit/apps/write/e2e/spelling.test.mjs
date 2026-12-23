@@ -167,7 +167,7 @@ test("a language with no dictionary is said once in the status bar", async () =>
   const { page } = await rig.open(text);
   const notice = page.locator("[data-status=no-dictionary]");
   await until(async () => (await notice.count()) === 1, "the notice");
-  assert.match(await notice.innerText(), /No dictionary for German \(de\): not checked\./);
+  assert.match(await notice.innerText(), /there is no dictionary for German \(de\)\./);
   // The folder is asked of the host after the notice shows, so it comes a moment later.
   await until(async () => /dictionaries/.test(await notice.innerText()), "the folder in the notice");
   await page.close();

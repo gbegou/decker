@@ -80,7 +80,7 @@
   <h2 class="pane-title">{say("versions.title")}</h2>
 
   {#if list?.elsewhere}
-    <p class="soft">{say("versions.elsewhere")} {list.elsewhere}</p>
+    <p class="soft">{say("versions.elsewhere", { path: list.elsewhere })}</p>
   {:else}
     <form
       onsubmit={(event) => {

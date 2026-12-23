@@ -91,7 +91,7 @@
     <div class="joins">
       {#each JOINS as { action, words }}
         {@const command = cellCommand(action, box, at)}
-        <button type="button" data-cell-join={action} disabled={!command} title={say(`${words}.help`)} onclick={() => command && run(command)}>
+        <button type="button" data-cell-join={action} disabled={!command} onclick={() => command && run(command)}>
           {say(words)}
         </button>
       {/each}

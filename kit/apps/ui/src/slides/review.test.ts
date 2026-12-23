@@ -14,10 +14,10 @@ const proposal = (what: unknown): Proposal => ({ id: 1, label: "", author: "", d
 
 describe("headline", () => {
   it("names the slide by its number", () => {
-    expect(headline(model, proposal({ type: "Change", value: { slide: { id: 2 } } }))).toBe("Slide 2 changes");
-    expect(headline(model, proposal({ type: "Add", value: { after: 1, slide: { id: 9 } } }))).toBe("A new slide after slide 1");
-    expect(headline(model, proposal({ type: "Add", value: { after: null, slide: { id: 9 } } }))).toBe("A new slide");
-    expect(headline(model, proposal({ type: "Move", value: { slide: 2, after: null } }))).toBe("Slide 2 moves to the start");
+    expect(headline(model, proposal({ type: "Change", value: { slide: { id: 2 } } }))).toBe("Change slide 2");
+    expect(headline(model, proposal({ type: "Add", value: { after: 1, slide: { id: 9 } } }))).toBe("Add slide after slide 1");
+    expect(headline(model, proposal({ type: "Add", value: { after: null, slide: { id: 9 } } }))).toBe("Add slide");
+    expect(headline(model, proposal({ type: "Move", value: { slide: 2, after: null } }))).toBe("Move slide 2 to the start");
   });
 });
 
@@ -28,7 +28,7 @@ describe("comments", () => {
     expect(commentedNow({ type: "Elements", value: { container, elements: [] } }, 1)).toEqual({ slide: 1, element: null });
   });
   it("say what they are about and lead to it", () => {
-    expect(aboutInWords(model, { slide: 5, element: null })).toBe("A slide that is gone");
+    expect(aboutInWords(model, { slide: 5, element: null })).toBe("Deleted slide");
     expect(selectionOn(model, { slide: 1, element: 10 })).toEqual({ type: "Elements", value: { container, elements: [10] } });
     expect(selectionOn(model, { slide: 1, element: 99 })).toEqual({ type: "Elements", value: { container, elements: [] } });
     expect(selectionOn(model, { slide: 5, element: null })).toBeNull();

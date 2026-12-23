@@ -9,15 +9,15 @@ drag it aside.
 |---|---|
 | **Text box** | Double-click to write in it. |
 | **Picture…** | Copied into the presentation. PNG, JPEG, SVG or PDF. |
-| **Video…** | MP4, WebM or an animated GIF. The panel says when it plays, whether it starts again, with or without sound. Give it a **still picture** for the handout. |
+| **Video…** | MP4, WebM or an animated GIF. The panel says when it plays, whether it starts again, with or without sound. Give it a **poster frame** for the handout. |
 | **Table** | Double-click a cell to write; the panel adds rows and columns. |
 | **Formula** | Write it in the panel, in [Typst's math](../write/formulas.md). |
 | **Shapes** | Rectangle, ellipse, line, arrow, star… A shape can hold text. |
-| **Freehand line** | Draw with the button held. |
-| **Curve, point by point** | Click the points. **Arrange, Edit points** changes them. |
+| **Freehand** | Draw with the button held. |
+| **Curve** | Click the points. **Arrange, Edit points** changes them. |
 | **Typst drawing**, **Plot** | A drawing made by code: see below. |
 | **Code listing** | With colours. |
-| **Plan**, **References** | Follow your sections and your citations. |
+| **Outline**, **Bibliography** | Follow your sections and your citations. |
 | **Slide number**, **Date**, **Footer** | Usually better in a [theme](layouts.md), once for all the slides. |
 
 ## The panel of an element

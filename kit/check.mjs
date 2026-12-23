@@ -75,6 +75,8 @@ run(kit, process.execPath, ["check-docs.mjs"]);
 if (!existsSync(join(apps, "node_modules"))) run(apps, "npm", ["ci"], { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" });
 // The manual's page of commands and keys is made from the code: this says when it is stale.
 run(apps, "npm", ["run", "--silent", "manual:keys", "--", "--check"]);
+// The words of the interface follow docs/dev/wording.md, as far as a program can tell.
+run(apps, "npm", ["run", "--silent", "words:check"]);
 run(apps, "npm", ["run", "--silent", "check"]);
 run(apps, "npm", ["run", "--silent", "test"]);
 // The built pages go into the apps: the Rust side of an app does not compile without its page.

@@ -6,22 +6,22 @@ A build is what happens on a slide when you click: something appears, moves, cha
 
 ## Making one
 
-Select an element, or several that come together, and choose **Arrange, Appear at the next click** (Ctrl+Shift+A).
+Select an element, or several that come together, and choose **Arrange, Appear on next click** (Ctrl+Shift+A).
 The panel has the rest, under **Builds**:
 
-- **Appear at the next click**, **Disappear**, **Move**, **Turn**, **Colour the text** each add a click.
-- For a text, the list **Comes** can be **One paragraph a click**; for a table, one row or one column.
+- **Appear on next click**, **Disappear**, **Move**, **Rotate**, **Change text color** each add a click.
+- For a text, the list **Appearance** can be **By paragraph**; for a table, one row or one column.
 
 The builds of the element are listed there. Click one to change when it happens (on a click, with the one
 before, or after it), how long it takes, and its pace. **Remove** takes it away.
 
 ## Seeing them
 
-Under the slide, a bar shows the clicks: **Everything**, then 0, 1, 2… Choose a number to see the slide as it
+Under the slide, a bar shows the clicks: **All**, then 0, 1, 2… Choose a number to see the slide as it
 is after that click. **▶** beside a click in the panel plays it.
 
 **To make something move**: choose the click in the bar and drag the element. Where you drop it is where it
-goes at that click. With **Everything** chosen, dragging changes where it is from the start.
+goes at that click. With **All** chosen, dragging changes where it is from the start.
 
 Slides with builds have a star in the strip.
 
@@ -31,5 +31,5 @@ Slides with builds have a star in the strip.
 
 ## In print
 
-The handout has one page for each slide, with everything on it. **File, Export the talk as PDF** has one page for
+The handout has one page for each slide, with everything on it. **File, Export talk (PDF)…** has one page for
 each click, for a computer where decker is not installed. See [Outputs](outputs.md).

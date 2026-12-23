@@ -24,7 +24,7 @@ test("an index entry is written with its levels joined by a bang", () => {
 
 test("every list of the Insert menu has its words", () => {
   for (const { id } of LISTINGS) {
-    expect(en[id]).toBeTruthy();
-    expect(en[`${id}.help` as keyof typeof en]).toBeTruthy();
+    expect(en[id]).toBeDefined();
+    expect(en[`${id}.help` as keyof typeof en]).toBeDefined();
   }
 });

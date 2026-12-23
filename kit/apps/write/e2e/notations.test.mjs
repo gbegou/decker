@@ -32,10 +32,10 @@ test("a notation is added, used in a formula, renamed everywhere, and the rename
   // Add the notation in the form: it is in the panel and in a file made for it.
   await panel.getByRole("button", { name: "New notation" }).click();
   const form = panel.getByRole("form", { name: "New notation" });
-  await form.getByLabel("Name").fill("velocity");
-  await form.getByLabel("Symbol in Typst").fill("bold(u)");
-  await form.getByLabel("Symbol in LaTeX").fill("\\mathbf{u}");
-  await form.getByLabel("What it stands for").fill("Flow velocity");
+  await form.getByLabel("Name", { exact: true }).fill("velocity");
+  await form.getByLabel("Typst symbol").fill("bold(u)");
+  await form.getByLabel("LaTeX symbol").fill("\\mathbf{u}");
+  await form.getByLabel("Meaning", { exact: true }).fill("Flow velocity");
   await form.getByRole("button", { name: "Save" }).click();
   const entry = panel.getByRole("article", { name: "velocity" });
   await entry.waitFor();
@@ -80,16 +80,16 @@ test("the macros of a LaTeX preamble are reviewed and the chosen ones are added"
 
   await panel.getByRole("button", { name: "Import from LaTeX…" }).click();
   const preamble = "\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}\n\\newcommand{\\pressure}{p}\n\\newcommand{\\R}{\\mathbb{R}}\n";
-  await panel.getByLabel("Paste the preamble", { exact: false }).fill(preamble);
-  await panel.getByRole("button", { name: "Read it" }).click();
+  await panel.getByLabel("LaTeX preamble", { exact: false }).fill(preamble);
+  await panel.getByRole("button", { name: "Read preamble" }).click();
 
   // The new macro is taken, the same one is shown as such, the one-letter name cannot be.
   const norm = panel.getByRole("checkbox", { name: "norm", exact: true });
   await norm.waitFor();
   assert.ok(await norm.isChecked());
-  assert.match(await panel.getByRole("listitem").filter({ hasText: "pressure" }).innerText(), /Same as an entry/);
+  assert.match(await panel.getByRole("listitem").filter({ hasText: "pressure" }).innerText(), /Already present/);
   assert.ok(await panel.getByRole("checkbox", { name: "R", exact: true }).isDisabled());
-  await panel.getByRole("button", { name: "Add the 1 chosen" }).click();
+  await panel.getByRole("button", { name: "Import 1 selected" }).click();
 
   await panel.getByRole("article", { name: "norm" }).waitFor();
   await until(async () => (await read(folder, "notations.toml")).includes("[notations.norm]"), "the macro in the file");

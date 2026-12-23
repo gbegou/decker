@@ -4,14 +4,14 @@
 
 ## Adding and moving
 
-- **Ctrl+Shift+N**, or **Add a slide** at the bottom of the strip: a new slide after this one, with the same
+- **Ctrl+Shift+N**, or **Add slide** at the bottom of the strip: a new slide after this one, with the same
   layout.
 - **Page Down** and **Page Up** go from slide to slide; the arrows too, when nothing is selected.
 - Drag a slide in the strip to move it.
 - The **⋯** button of a slide has the rest: duplicate, delete, a new slide with a layout you choose.
 
-The **Slide** menu also makes whole slides: **New plan slide** (your sections, the current one
-standing out), **New references slide** (the works you cite).
+The **Slide** menu also makes whole slides: **New outline slide** (your sections, the current one
+standing out), **New bibliography slide** (the works you cite).
 
 ## Text
 
@@ -20,7 +20,7 @@ of the slide, **Shift+Tab** back, and **Escape** ends the typing. A double click
 clicked.
 
 **Ctrl+B**, **Ctrl+I** and the Format menu work as in decker Write. **Tab** makes a point one level deeper, if
-the paragraph has a bullet. The panel sets the bullet, the size, the alignment. **Text shrinks to fit** makes long text smaller rather
+the paragraph has a bullet. The panel sets the bullet, the size, the alignment. **Shrink to fit** makes long text smaller rather
 than let it run out of its box.
 
 The Format menu has the same styles as decker Write, with the same keys: superscript, highlight, colour, links.
@@ -28,13 +28,12 @@ The Format menu has the same styles as decker Write, with the same keys: supersc
 ### A formula or a citation inside a text
 
 As in decker Write: **Ctrl+M** puts a formula at the caret and opens its field, and **@** offers the works and the
-acronyms of the presentation. Paste BibTeX, drop a `.bib` file on the slide or choose **Insert, Works from a .bib
-file…** to have works to cite.
+acronyms of the presentation. Paste BibTeX, drop a `.bib` file on the slide or choose **Insert, Entries from .bib file…** to have works to cite.
 
 ## Sections
 
 **Slide, New section** adds a slide that starts one: type its title, which names the section too. To start a section
-at a slide you have, write a name in **Starts a section named**, in its panel. The strip shows the sections, and a plan
+at a slide you have, write a name in **Section name**, in its panel. The strip shows the sections, and a plan
 slide lists them. A click on the small triangle folds a section.
 
 ## Who sees a slide

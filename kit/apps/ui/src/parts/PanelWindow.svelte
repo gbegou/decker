@@ -105,7 +105,7 @@
       onwent={() => document?.tell({ type: "Reveal" })}
     />
   {:else if failure}
-    <p class="failure" role="alert">{say("start.failed")} {failure}</p>
+    <p class="failure" role="alert">{say("start.failed", { why: failure })}</p>
   {/if}
   {#if document?.closed}
     <p class="failure" role="status">{say("panel.closed")}</p>

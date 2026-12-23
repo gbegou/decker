@@ -9,18 +9,19 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Listener } from "$ui/backend/backend";
 import { inPlace } from "$ui/backend/aside";
-import { exportFilter, withExtension } from "$ui/backend/files";
+import { exportFilter, fileFilter, withExtension } from "$ui/backend/files";
 import { Pushes } from "$ui/backend/pushes";
 import type { Call } from "$ui/wire/Call";
 import type { MasterKind } from "$ui/wire/MasterKind";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { NEW_FILE, type Asked, type Dropped, type LibraryBackend } from "./backend";
+import { say } from "$ui/words/words";
 
 /** The filters of the boxes that ask for a library. */
 const LIBRARY_FILTERS = {
-  Bibliography: { name: "BibTeX (*.bib)", extensions: ["bib"] },
-  Notations: { name: "decker notations (*.toml)", extensions: ["toml"] },
+  Bibliography: fileFilter("file.bibtex", "bib"),
+  Notations: fileFilter("file.notations", "toml"),
 };
 
 export class TauriBackend implements LibraryBackend {
@@ -71,11 +72,11 @@ export class TauriBackend implements LibraryBackend {
   }
 
   async choosePapers(): Promise<string[]> {
-    return (await open({ multiple: true, filters: [{ name: "PDF, BibTeX, RIS", extensions: ["pdf", "bib", "ris", "txt", "json"] }] })) ?? [];
+    return (await open({ multiple: true, filters: [fileFilter("file.papers", "pdf", "bib", "ris", "txt", "json")] })) ?? [];
   }
 
   async choosePdf(): Promise<string | null> {
-    return open({ multiple: false, filters: [{ name: "PDF (*.pdf)", extensions: ["pdf"] }] });
+    return open({ multiple: false, filters: [fileFilter("file.pdf", "pdf")] });
   }
 
   async chooseLibrary(kind: MasterKind): Promise<string | null> {
@@ -83,16 +84,16 @@ export class TauriBackend implements LibraryBackend {
   }
 
   async chooseAnyLibrary(): Promise<string | null> {
-    return open({ multiple: false, filters: [{ name: "Libraries (*.bib, *.toml)", extensions: ["bib", "toml"] }] });
+    return open({ multiple: false, filters: [fileFilter("file.libraries", "bib", "toml")] });
   }
 
   async chooseNewLibrary(kind: MasterKind): Promise<string | null> {
-    const path = await save({ title: "New library", defaultPath: NEW_FILE[kind], filters: [LIBRARY_FILTERS[kind]] });
+    const path = await save({ title: say("file.newLibrary"), defaultPath: NEW_FILE[kind], filters: [LIBRARY_FILTERS[kind]] });
     return path ? withExtension(path, LIBRARY_FILTERS[kind].extensions[0] ?? "bib") : null;
   }
 
   async chooseCiting(): Promise<string | null> {
-    return open({ multiple: false, filters: [{ name: "decker files (*.dkw, *.dks)", extensions: ["dkw", "dks", "md"] }] });
+    return open({ multiple: false, filters: [fileFilter("file.deckerFiles", "dkw", "dks", "md")] });
   }
 
   async chooseDocument(): Promise<string | null> {

@@ -57,7 +57,7 @@ test("a failing macro leaves the document as it was and shows the error", async 
   await page.locator("[data-outcome=Failed]").waitFor();
   const panel = await page.locator(".macros").innerText();
   assert.match(panel, /ValueError: the figure is missing/);
-  assert.match(panel, /back as it was/);
+  assert.match(panel, /its changes were undone/);
   assert.match(panel, /line 6/);
   await page.keyboard.press("Control+s");
   await new Promise((resolve) => setTimeout(resolve, 500));

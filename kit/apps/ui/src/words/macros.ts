@@ -1,0 +1,48 @@
+// The words of macros: Python scripts run from the window on the open document.
+// Part of the English table (en.ts); each text says what it is (kinds.ts).
+
+import { command, empty, error, explain, heading, help, hint, label, option, question, status, type Table } from "./kinds";
+
+export const macros = {
+  // Macros: Python scripts run from the window on the open document.
+  "menu.macros": heading("Macros"),
+  "toggleMacros": command("Macros panel"),
+  "toggleMacros.help": help("Show or hide the list of macros, the output of the running one, and the Python used."),
+  "newMacro": command("New macro…"),
+  "newMacro.help": explain("Create a macro from a commented starter or an example."),
+  "openMacroFolder": command("Open macros folder"),
+  "openMacroFolder.help": explain("Open your macros folder in the file manager, to edit the macros in your own editor."),
+  "stopMacro": command("Stop macro"),
+  "stopMacro.help": explain("Stop the running macro and undo its changes."),
+  "macroInterpreter": command("Python for macros…"),
+  "macroInterpreter.help": explain("Choose the Python that runs the macros."),
+  "macros.none": empty("No macros yet. Choose New macro…, or put a Python file in the macros folder."),
+  "macros.run": command("Run"),
+  "macros.person": status("Yours"),
+  "macros.document": status("This document"),
+  "macros.running": status("Running macro {name}. Editing is paused until it ends."),
+  "macros.stop": command("Stop"),
+  "macros.done": status("Macro finished. Undo reverts all its changes at once."),
+  "macros.failed": error("The macro failed, and its changes were undone. See its output below, correct it, then run it again."),
+  "macros.stopped": status("Macro stopped, its changes undone"),
+  "macros.aborted": status("Macro ended early, its changes undone"),
+  "macros.output": heading("Macro output"),
+  "macros.python": heading("Python"),
+  "macros.pythonAuto": status("Automatic"),
+  "macros.pythonChosen": status("Chosen by you"),
+  "macros.pythonChoose": label("Python path"),
+  "macros.pythonSet": command("Use"),
+  "macros.pythonAutomatic": command("Detect automatically"),
+  "macros.examples": label("Template"),
+  "macros.starter": option("Commented starter"),
+  "macros.newName": label("Macro name"),
+  "macros.newScope": label("Save in"),
+  "macros.newPerson": option("My macros folder"),
+  "macros.newDocument": option("Document macros folder"),
+  "macros.make": command("Create"),
+  "macros.cancel": command("Cancel"),
+  "macros.consentTitle": question("Run a macro that came with this document?"),
+  "macros.consentLead": hint("A macro is a Python program with full access to your files, not only to this document. Run it only if you trust where the document came from. You are asked once for this folder."),
+  "macros.consentAllow": command("Run macro"),
+  "macros.consentFile": heading("Macro code"),
+} satisfies Table;

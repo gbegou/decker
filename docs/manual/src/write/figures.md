@@ -12,11 +12,11 @@ A click on the picture selects the figure again and shows its panel.
 
 ![A figure and its panel](../images/write-figure.png)
 
-- **What the picture shows** is read aloud to people who cannot see it. Many journals ask for it.
+- **Alt text** is read aloud to people who cannot see it. Many journals ask for it.
 - **Crop** cuts the edges.
-- **Add a panel…** puts another picture beside it, as figure (a), (b)…
+- **Add panel…** puts another picture beside it, as figure (a), (b)…
 - **Width** is in percent of the text.
-- **On a landscape page** turns the page; **Across the columns** uses the full width in a layout of two
+- **Landscape page** turns the page; **Span all columns** uses the full width in a layout of two
   columns.
 - **Label** is the name to [refer to it](references.md).
 
@@ -46,7 +46,7 @@ formulas, pictures.
 ![Making a drawing](../images/write-drawing.png)
 
 Click **Done** to go back to the text. To change the drawing, double-click it, or select it and choose
-**Insert, Edit the drawing**.
+**Insert, Edit drawing**.
 
 ## Computer code
 

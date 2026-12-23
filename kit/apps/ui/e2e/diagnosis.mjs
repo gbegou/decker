@@ -114,7 +114,7 @@ export function diagnosisTests(app) {
     const page = await app.open();
     const file = join(await mkdtemp(join(tmpdir(), "decker-e2e-zip-")), "problem");
     page.on("dialog", (dialog) => void dialog.accept(file));
-    await choose(page, "Record a problem", app.openHelp);
+    await choose(page, "Record problem", app.openHelp);
     await page.locator("[data-status=recording]").waitFor();
     if (app.openHelp) await page.keyboard.press("Escape");
     if (app.type) await app.type(page, SECRET);

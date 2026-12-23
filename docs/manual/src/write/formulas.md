@@ -30,7 +30,7 @@ Two letters together are a name: write `a b` for a product, not `ab`. The
 [Typst reference](https://typst.app/docs/reference/math/) has the whole list of signs.
 
 When decker cannot read a formula, a red message takes the place of the whole paragraph until you correct it.
-This also happens for a moment while you type a long name. The rest of the document is still typeset. **View, Remarks** lists these places; a click goes there.
+This also happens for a moment while you type a long name. The rest of the document is still typeset. **View, Problems** lists these places; a click goes there.
 
 ## From LaTeX
 

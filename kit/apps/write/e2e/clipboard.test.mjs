@@ -151,7 +151,7 @@ test("BibTeX is cited, LaTeX is a formula and columns are a table when pasted in
   await atEndOfSecondParagraph(page);
   await put(page, { text: "@article{airy1841,\n  author = {Airy, G. B.},\n  title = {Tides and Waves},\n  year = {1841}\n}" });
   await page.keyboard.press("Control+v");
-  await page.getByText("1 work added to the bibliography").waitFor();
+  await page.getByText("1 entry added to the bibliography").waitFor();
   await until(async () => (await readFile(join(folder, "references.bib"), "utf8").catch(() => "")).includes("airy1841"), "the work in the file");
   await put(page, { text: "\\begin{equation} P = \\frac{\\rho g}{2} \\end{equation}" });
   await page.keyboard.press("Control+v");
@@ -178,7 +178,7 @@ test("a bibliography and a picture dropped on a page go into the document", asyn
     const init = { dataTransfer: transfer, bubbles: true, cancelable: true, clientX: box.left + 200, clientY: box.top + 160 };
     sheet.dispatchEvent(new DragEvent("drop", init));
   });
-  await page.getByText("1 work added to the bibliography").waitFor();
+  await page.getByText("1 entry added to the bibliography").waitFor();
   await until(() => access(join(folder, "figures", "tank.svg")).then(() => true, () => false), "the picture to be stored");
   await until(async () => (await page.locator(".selected, .caption-here").count()) > 0, "the figure");
   await save(page);

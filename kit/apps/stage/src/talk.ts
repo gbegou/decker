@@ -12,6 +12,7 @@ import type { Backend } from "$ui/backend/backend";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import type { SlideId } from "$ui/wire/SlideId";
 import { invoke } from "@tauri-apps/api/core";
+import { say } from "$ui/words/words";
 
 /** Whether the page runs inside the app. */
 const inApp = (): boolean => "__TAURI_INTERNALS__" in window;
@@ -47,7 +48,7 @@ export async function presentWithTalk(presentation: OpenPresentation, slide: Sli
   }
   const query = new URLSearchParams(location.search);
   const opened = window.open(talkAddress(talkPage(query), query.get("serve") ?? "4780", presentation.session, slide), "decker-talk");
-  return opened ? null : "The browser did not open decker Talk's page (a blocked window?).";
+  return opened ? null : say("talk.blocked");
 }
 
 /** Shows the slide a talk given by decker Talk stopped at, when Talk says so. Gives what stops listening. */

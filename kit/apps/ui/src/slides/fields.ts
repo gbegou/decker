@@ -82,7 +82,7 @@ export const PICTURE: Group[] = [
     title: "inspect.picture",
     fields: [
       { kind: "text", path: "picture.source", words: "inspect.source" },
-      { kind: "text", path: "picture.alt", words: "inspect.alt" },
+      { kind: "text", path: "picture.alt", words: "inspect.alt", hint: "figure.altHint" },
       { kind: "check", path: "flip_horizontal", words: "inspect.flipHorizontal" },
       { kind: "check", path: "flip_vertical", words: "inspect.flipVertical" },
     ],

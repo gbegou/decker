@@ -163,14 +163,14 @@
           {#each imported as remark}<li>{remark.message}</li>{/each}
         </ul>
       {/if}
-      <button type="button" onclick={() => (imported = null)}>OK</button>
+      <button type="button" onclick={() => (imported = null)}>{say("news.close")}</button>
     </div>
   {/if}
   {#if failure}
     <!-- Another presentation was asked for and could not be had: this one stays. -->
     <div class="toast" role="alert">
-      {say("stage.failed")} {failure}
-      <button type="button" onclick={() => (failure = null)}>OK</button>
+      {say("stage.failed", { why: failure })}
+      <button type="button" onclick={() => (failure = null)}>{say("news.close")}</button>
     </div>
   {/if}
 {:else}
@@ -187,7 +187,7 @@
     ]}
     {lately}
     onopen={open}
-    failure={failure && `${say("stage.failed")} ${failure}`}
+    failure={failure && say("stage.failed", { why: failure })}
     {name}
     onname={sign}
   />

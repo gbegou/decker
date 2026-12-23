@@ -31,5 +31,5 @@ When nothing has the name you type after **@**, the list says so: a work must be
 user name.
 
 A reference to a label that does not exist, or a citation of an unknown work, is marked in the text
-and listed in **View, Remarks**. `decker check` lists them too, on
+and listed in **View, Problems**. `decker check` lists them too, on
 [the command line](../command-line.md).

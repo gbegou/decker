@@ -88,11 +88,11 @@ python3 python/tools/wire.py
 cargo build -p decker-cli
 ```
 
-**5. The words**, in `kit/apps/ui/src/words/en.ts`:
+**5. The words**, in `kit/apps/ui/src/words/editing.ts`:
 
 ```ts
-"duplicateBlock": "Duplicate the paragraph",
-"duplicateBlock.help": "Add a copy of the paragraph of the caret after it.",
+"duplicateBlock": command("Duplicate paragraph"),
+"duplicateBlock.help": help("Add a copy of the paragraph after it."),
 ```
 
 **6. The command of the window**, in `kit/apps/write/src/commands.ts`, before and inside `registry.add(`:
@@ -324,9 +324,10 @@ like its neighbours; an enumeration with fields also takes
 
 A command is something the person asks for by a button or a shortcut: "Bold", "Save".
 
-1. Its words, in `kit/apps/ui/src/words/en.ts`: its name under an id, what it does under
-   the same id with `.help`:
-   `"smallCaps": "Small capitals"`, `"smallCaps.help": "Set the selected text in small capitals."`.
+1. Its words, in the file of its app or panel in `kit/apps/ui/src/words/`: its name under an
+   id, what it does under the same id with `.help`:
+   `"smallCaps": command("Small capitals")`, `"smallCaps.help": help("Set the selected text in small capitals.")`.
+   See "Add or change a word of the interface" below.
 2. The command itself, in the app: for decker Write, an entry of `registry.add(…)` in
    `kit/apps/write/src/commands.ts`, with its `id`, what `run` does, a `shortcut` if it
    has one (`"Mod+Shift+K"`; Mod is Control, or Command on a Mac), and `enabled` or
@@ -353,7 +354,7 @@ command (see "Add an editing command").
 
 The same steps, in decker Stage's files:
 
-1. Its words in `en.ts`, with `.help`.
+1. Its words in `kit/apps/ui/src/words/stage.ts`, with `.help`.
 2. An entry of `registry.add(…)` in `kit/apps/stage/src/commands.ts`. What `run` does is
    usually `presentation.run({ type: "…" })`, a `SlideCommand` on the selection (see "Add
    an editing command for slides" for a new one in the session); `presentation.select(…)`
@@ -380,8 +381,21 @@ The words of its labels go in the words table, and a step that uses it in
 
 ## Add or change a word of the interface
 
-Only in `kit/apps/ui/src/words/en.ts`. A component reads it with `say("its.name")`;
-`{holes}` are filled from the second argument: `say("status.pages", { count: 3 })`.
+Only in `kit/apps/ui/src/words/`, in the file of its app or panel. Each text says what it is, by the function
+that makes it (`kinds.ts`: `label`, `heading`, `command`, `option`, `help`, `hint`, `example`, `status`, `error`,
+`question`, `empty`, `name`):
+
+```ts
+"inspect.x": label("Left (pt)"),
+"status.pages": status("{count} {count|page|pages}"),
+```
+
+A component reads it with `say("its.name")`; `{holes}` are filled from the second argument:
+`say("status.pages", { count: 3 })`. A sentence is one text with holes, never two texts joined in a component:
+another language may need another order.
+
+How to write it is in [The words of the interface](wording.md). `npm run words:check`, in `kit/apps`, checks what a
+program can; `npm run words:check -- --read` lists the hints and messages for you to read.
 
 ## Add a layout option
 
@@ -524,7 +538,7 @@ terminal and Write offer it.
 2. Add one line to `LAYOUT` in `kit/apps/ui/src/document/fields.ts`: the path of the
    option (`text.justify`), the kind of field (`check`, `number`, `text`, `choice`) and
    the name of its words.
-3. Add the words to `kit/apps/ui/src/words/en.ts`. A test fails if they are missing.
+3. Add the words to `kit/apps/ui/src/words/layout.ts`. A test fails if they are missing.
 
 Nothing else: `parts/inspect/Fields.svelte` draws the field and sends the change.
 

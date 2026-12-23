@@ -33,7 +33,7 @@ again if it was closed.
 
 ## The time and the notes
 
-**T** starts and stops the clock, **Reset** puts it back to zero. **Larger notes** and **Smaller notes** change
+**T** starts and stops the clock, **Reset timer** puts it back to zero. **Larger notes** and **Smaller notes** change
 the size of the letters. In a narrow window the last buttons of the bar may be out of sight: make the window
 wider, or use the keys.
 
@@ -49,4 +49,4 @@ When the talk was started from decker Stage, what you change there shows in deck
 ## Before the day
 
 - Try the projector: the two windows, a video with its sound.
-- Take a PDF of the talk on a USB stick (**File, Export the talk as PDF** in Stage).
+- Take a PDF of the talk on a USB stick (**File, Export talk (PDF)…** in Stage).

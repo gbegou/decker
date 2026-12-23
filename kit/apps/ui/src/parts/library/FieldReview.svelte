@@ -7,8 +7,7 @@
   import type { Snippet } from "svelte";
   import type { Comparison } from "../../library/browse";
   import type { Spelled } from "../../wire/Spelled";
-  import { say } from "../../words/words";
-  import { en, type Words } from "../../words/en";
+  import { known, say } from "../../words/words";
   import { fieldLabel, kindLabel } from "../bibliography/works";
   import SummaryText from "./SummaryText.svelte";
 
@@ -41,7 +40,7 @@
   /** The name of a field: that of the form, or that of the fields only a library has. */
   function label(name: string): string {
     const id = `manager.field.${name}`;
-    return id in en ? say(id as keyof Words) : fieldLabel(name);
+    return known(id) ? say(id) : fieldLabel(name);
   }
 
   /** Whether a value needs more than a line. */

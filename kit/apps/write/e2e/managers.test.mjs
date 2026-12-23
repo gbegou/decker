@@ -38,10 +38,10 @@ async function opens(page, title, command) {
 async function addNotation(panel, name) {
   await panel.getByRole("button", { name: "New notation" }).click();
   const form = panel.getByRole("form", { name: "New notation" });
-  await form.getByLabel("Name").fill(name);
-  await form.getByLabel("Symbol in Typst").fill("bold(u)");
-  await form.getByLabel("Symbol in LaTeX").fill("\\mathbf{u}");
-  await form.getByLabel("What it stands for").fill("Flow velocity");
+  await form.getByLabel("Name", { exact: true }).fill(name);
+  await form.getByLabel("Typst symbol").fill("bold(u)");
+  await form.getByLabel("LaTeX symbol").fill("\\mathbf{u}");
+  await form.getByLabel("Meaning", { exact: true }).fill("Flow velocity");
   await form.getByRole("button", { name: "Save" }).click();
 }
 
@@ -56,7 +56,7 @@ test("the notation manager opens in a window of its own and what it does shows i
   await panel.waitFor();
   await until(async () => (await popup.title()) === `Notations — ${basename(folder)}`, "the title of the window");
   await until(
-    () => popup.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Search the notations"),
+    () => popup.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Search…"),
     "the search box to have the keyboard",
   );
   // Escape does not close the window.
@@ -87,8 +87,8 @@ test("a work is cited from the bibliography's own window", async () => {
   const popup = await opens(page, "View", "toggleBibliography");
   const panel = popup.getByRole("region", { name: "Bibliography" });
   await panel.getByRole("button", { name: "Paste BibTeX" }).click();
-  await panel.getByLabel("BibTeX or CSL-JSON to add").fill(BOOK);
-  await panel.getByRole("button", { name: "Add the works" }).click();
+  await panel.getByLabel("BibTeX or CSL-JSON").fill(BOOK);
+  await panel.getByRole("button", { name: "Add entries" }).click();
   const work = panel.getByRole("article", { name: "knuth1984" });
   await work.waitFor();
 
@@ -140,7 +140,7 @@ test("a manager is docked beside the pages and detached again, and the choice is
   // Detach: the panel leaves the pages and a window has it.
   const [second] = await Promise.all([
     page.waitForEvent("popup"),
-    docked.getByRole("button", { name: "Open in its own window" }).click(),
+    docked.getByRole("button", { name: "Undock" }).click(),
   ]);
   await second.getByRole("region", { name: "Notations" }).waitFor();
   await docked.waitFor({ state: "detached" });

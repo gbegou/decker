@@ -99,7 +99,7 @@ test("each visibility is set from the menu, marked, saved, and decides what each
     page.once("dialog", (dialog) => dialog.accept(path));
     await menu(page, "File", command);
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
-    await page.locator(".question", { hasText: path }).getByRole("button", { name: "OK" }).click();
+    await page.locator(".question", { hasText: path }).getByRole("button", { name: "Close" }).click();
   }
   // The new slide goes after the first. The handout: slides 1 and the new one. The talk:
   // slide 1, and the sample's second at its three clicks.

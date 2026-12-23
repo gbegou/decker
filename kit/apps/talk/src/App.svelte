@@ -148,7 +148,7 @@
     ]}
     {lately}
     onopen={open}
-    failure={failure && `${say("talk.failed")} ${failure}`}
+    failure={failure && say("talk.failed", { why: failure })}
     hint={say("talk.dropHere")}
   />
 {/if}

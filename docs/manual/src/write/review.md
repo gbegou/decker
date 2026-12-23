@@ -21,8 +21,8 @@ The PDF shows the changes as they are on the page. Accept or reject them before 
 
 ## With someone who uses Word
 
-1. **File, Export as a Word file…** and send it. Tracked changes and comments are Word's own there.
-2. When it comes back, open your document and choose **File, Merge a Word file…**.
+1. **File, Export as Word…** and send it. Tracked changes and comments are Word's own there.
+2. When it comes back, open your document and choose **File, Merge Word file…**.
 
 What your co-author changed shows as tracked changes. They can work in Word as usual; your formulas,
 citations and notations stay decker's.

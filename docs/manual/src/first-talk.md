@@ -21,7 +21,7 @@ you can change of it on the right.
 ![Typing on a new slide](images/stage-text.png)
 
 4. Let the points come one at a time. Click the text once, so that it has a frame. In the panel,
-   under **Builds**, choose **One paragraph a click** in the list **Comes**.
+   under **Builds**, choose **By paragraph** in the list **Appearance**.
 5. Click **Picture…** in the toolbar and choose a file. Drag it into place; it snaps to the
    other elements and to the middle of the slide.
 6. Under the slide, write what you want to say. Only you will see it.

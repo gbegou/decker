@@ -6,8 +6,7 @@ import type { Text } from "../../wire/Text";
 import type { Work } from "../../wire/Work";
 import type { WorkEdit } from "../../wire/WorkEdit";
 import type { WorkField } from "../../wire/WorkField";
-import { en, type Words } from "../../words/en";
-import { say } from "../../words/words";
+import { known, say } from "../../words/words";
 import { fold } from "./keywords";
 
 /** A kind of work, with the fields its form shows. The same list as `decker-science` (`TYPES`). */
@@ -202,11 +201,11 @@ export function marksOf(work: Work): Marks {
 /** The name of a field as the form shows it; a field without words shows its own name. */
 export function fieldLabel(name: string): string {
   const id = `bibliography.field.${name}`;
-  return id in en ? say(id as keyof Words) : name;
+  return known(id) ? say(id) : name;
 }
 
 /** The name of a kind of work as the form shows it. */
 export function kindLabel(kind: string): string {
   const id = `bibliography.kind.${kind}`;
-  return id in en ? say(id as keyof Words) : kind;
+  return known(id) ? say(id) : kind;
 }

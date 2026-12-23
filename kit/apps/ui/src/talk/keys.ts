@@ -63,3 +63,18 @@ export const SPEAKER_KEYS: readonly { keys: string; does: string }[] = [
   { keys: "V", does: "presenterView" },
   { keys: "Escape", does: "talk.help.escape" },
 ];
+
+/** The key shown in the tooltip of a command of the talk, when one runs it. */
+const SHOWN: Partial<Record<string, string>> = {
+  talkNext: "→",
+  talkPrevious: "←",
+  talkFirst: "Home",
+  talkLast: "End",
+  talkPointer: "L",
+  talkEnd: "Escape",
+};
+
+/** The key a tooltip names for a command: the one most speakers know, or those of the help. */
+export function shownKey(command: string): string | undefined {
+  return SHOWN[command] ?? SPEAKER_KEYS.find(({ does }) => does === command)?.keys;
+}

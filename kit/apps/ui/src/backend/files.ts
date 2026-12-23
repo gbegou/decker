@@ -3,25 +3,49 @@
 //
 // A document is one `.dkw` file (decker Write), a presentation one `.dks` file (decker
 // Stage). Both can also be a folder, which a person who wants git or to read the text by
-// hand asks for apart ("Open folder…", "Save as a folder…"). The native boxes of the
+// hand asks for apart ("Open folder…", "Save as folder…"). The native boxes of the
 // system cannot offer both a file and a folder in one box on every platform, so the
 // boxes ask for a file, and the folder has its own.
+
+import type { Name } from "../words/en";
+import { say } from "../words/words";
+
+/** A filter of a box that asks for a file, as the system's boxes take it. */
+export interface FileFilter {
+  name: string;
+  extensions: string[];
+}
+
+/** The filter of a kind of file: "PDF (*.pdf)", its words and its endings. */
+export function fileFilter(words: Name, ...extensions: string[]): FileFilter {
+  return { name: `${say(words)} (${extensions.map((one) => `*.${one}`).join(", ")})`, extensions };
+}
+
+/** The filter of the file that stands for a folder: "Document folder (document.md)". */
+export function folderFilter(words: Name, file: string): FileFilter {
+  return { name: `${say(words)} (${file})`, extensions: [file.slice(file.lastIndexOf(".") + 1)] };
+}
+
+/** Asks for a path in a browser, which cannot show the boxes of the system: while developing, typing it is enough. */
+export function askPath(kind: string, proposed?: string): string | null {
+  return window.prompt(say("file.path", { kind }), proposed);
+}
 
 /** A kind of file a document or a presentation is kept in. */
 export interface FileKind {
   /** The ending, without the dot. */
   extension: string;
-  /** What the box calls them: "decker document". */
-  label: string;
+  /** What the box calls them: the name of "decker document" in the words table. */
+  words: Name;
   /** The name a new one is proposed under, with its ending. */
   proposed: string;
 }
 
 /** A document of decker Write. */
-export const DOCUMENT_FILE: FileKind = { extension: "dkw", label: "decker document", proposed: "Untitled.dkw" };
+export const DOCUMENT_FILE: FileKind = { extension: "dkw", words: "file.document", proposed: `${say("file.untitled")}.dkw` };
 
 /** A presentation of decker Stage. */
-export const PRESENTATION_FILE: FileKind = { extension: "dks", label: "decker presentation", proposed: "Untitled.dks" };
+export const PRESENTATION_FILE: FileKind = { extension: "dks", words: "file.presentation", proposed: `${say("file.untitled")}.dks` };
 
 /**
  * The path with the ending a file of that kind has: added when the person typed none
@@ -43,25 +67,27 @@ export function endingOf(name: string, known: readonly string[]): string | undef
   return known.includes(ending) ? ending : undefined;
 }
 
-/** The endings of the files decker writes as exports, each asked for with its own box. */
-export const EXPORT_ENDINGS = ["pdf", "docx", "pptx", "png", "svg", "zip", "dkl", "bib", "tex", "typ", "toml"] as const;
+/** The files decker writes as exports, by their endings, each asked for with its own box. */
+const EXPORTS = {
+  pdf: "file.pdf",
+  docx: "file.word",
+  pptx: "file.powerPoint",
+  png: "file.png",
+  svg: "file.svg",
+  zip: "file.zip",
+  dkl: "file.layouts",
+  bib: "file.bibtex",
+  tex: "file.latex",
+  typ: "file.typst",
+  toml: "file.notations",
+} as const satisfies Record<string, Name>;
+
+/** The endings of those files. */
+export const EXPORT_ENDINGS = Object.keys(EXPORTS) as (keyof typeof EXPORTS)[];
 
 /** What a box for exports offers: the filter and the ending to add, from the proposed name. */
-export function exportFilter(proposed: string): { filters: { name: string; extensions: string[] }[]; extension?: string } {
+export function exportFilter(proposed: string): { filters: FileFilter[]; extension?: string } {
   const extension = endingOf(proposed, EXPORT_ENDINGS);
   if (!extension) return { filters: [] };
-  const names: Record<string, string> = {
-    pdf: "PDF",
-    docx: "Word",
-    pptx: "PowerPoint",
-    png: "PNG picture",
-    svg: "SVG picture",
-    zip: "Zip file",
-    dkl: "decker layouts",
-    bib: "BibTeX",
-    tex: "LaTeX",
-    typ: "Typst",
-    toml: "decker notations",
-  };
-  return { filters: [{ name: `${names[extension]} (*.${extension})`, extensions: [extension] }], extension };
+  return { filters: [fileFilter(EXPORTS[extension as keyof typeof EXPORTS], extension)], extension };
 }
