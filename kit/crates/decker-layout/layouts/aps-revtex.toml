@@ -17,5 +17,8 @@ indent = "10pt"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+[citations]
+style = "american-physics-society"
+
 [output]
 latex_class = { name = "revtex4-2", options = ["aps", "reprint"] }

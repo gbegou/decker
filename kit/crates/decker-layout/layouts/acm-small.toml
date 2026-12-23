@@ -18,5 +18,8 @@ indent = "10pt"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+[citations]
+style = "association-for-computing-machinery"
+
 [output]
 latex_class = { name = "acmart", options = ["acmsmall"] }

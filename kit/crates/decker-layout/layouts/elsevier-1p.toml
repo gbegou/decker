@@ -14,5 +14,8 @@ indent = "10pt"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+[citations]
+style = "elsevier-with-titles"
+
 [output]
 latex_class = { name = "elsarticle", options = ["1p"] }

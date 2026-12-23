@@ -395,7 +395,7 @@ mod tests {
         );
         assert_eq!(resolved.headings.sizes, [10.0; HEADING_LEVELS]);
         assert_eq!(resolved.notes.numeral, Numeral::Symbol);
-        assert_eq!(resolved.citation_style, USUAL_CITATION_STYLE);
+        assert_eq!(resolved.citation_style, "annual-reviews-author-date");
         layout.citations.style = " apa ".into();
         assert_eq!(resolve(&layout, "de").citation_style, "apa");
         layout.headings.numbered = false;

@@ -33,9 +33,6 @@ affiliations = [2]
 base = "Elsevier article"
 base_version = 1
 
-[layout.citations]
-style = "elsevier-with-titles"
-
 [layout.output.latex_class]
 options = []
 +++

@@ -38,9 +38,6 @@ affiliations = [2, 3]
 base = "APS (REVTeX)"
 base_version = 1
 
-[layout.citations]
-style = "american-physics-society"
-
 [layout.output.latex_class]
 options = []
 +++

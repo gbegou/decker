@@ -29,9 +29,6 @@ affiliations = [2]
 base = "IEEE journal"
 base_version = 1
 
-[layout.citations]
-style = "ieee"
-
 [layout.output.latex_class]
 options = []
 +++

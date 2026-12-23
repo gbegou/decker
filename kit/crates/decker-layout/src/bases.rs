@@ -102,6 +102,14 @@ mod tests {
     }
 
     #[test]
+    fn a_new_paper_cites_as_the_journal_does_like_one_imported_from_its_class() {
+        for base in bases().iter().filter(|base| !base.output.latex_class.name.is_empty()) {
+            let journal = base.output.latex_class.journal();
+            assert_eq!(base.citations.style, journal.bibliography.style, "{}", base.base);
+        }
+    }
+
+    #[test]
     fn a_base_is_found_by_its_name_and_version() {
         assert!(base("JFM", 1).is_some() && base("JFM", 2).is_none() && base("Nature", 1).is_none());
         let classes: Vec<&str> =

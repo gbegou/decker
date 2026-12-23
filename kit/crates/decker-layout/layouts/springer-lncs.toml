@@ -13,5 +13,8 @@ indent = "10pt"
 [headings]
 sizes = ["12pt", "10pt", "10pt"]
 
+[citations]
+style = "springer-lecture-notes-in-computer-science"
+
 [output]
 latex_class = { name = "llncs" }

@@ -30,4 +30,6 @@ marks = ["aff", "corresp"]
 signatures = { aff = "m", corresp = "m" }
 
 [bibliography]
+# The closest to the journal's own of those Typst knows: names and years.
+style = "annual-reviews-author-date"
 latex = "jfm"

@@ -347,9 +347,13 @@
   }
 }
 
+// Whether the place is in the appendices, for the numbers that name their section.
+#let in-appendix = state("decker-appendix", false)
+
 // The appendices start here: sections are lettered from A.
 #let appendices(body) = {
   counter(heading).update(0)
+  in-appendix.update(true)
   set heading(numbering: "A.1", supplement: context setup.get().layout.words.appendix)
   body
 }
@@ -517,9 +521,16 @@
     } else { it }
   }
 
-  // Numbers that start again in each section: `1.3` is the third of section 1.
-  let by-section(pattern) = (..numbers) => numbering(pattern, counter(heading).get().first(), ..numbers)
+  // Numbers that start again in each section: `1.3` is the third of section 1, `A.3` that of
+  // appendix A. `before` is what is printed before the section.
+  let by-section(pattern, before: "") = (..numbers) => {
+    let section = numbering(if in-appendix.get() { "A" } else { "1" }, counter(heading).get().first())
+    before + section + "." + numbering(pattern, ..numbers)
+  }
   show heading.where(level: 1): it => {
+    // A heading without a number starts no section: the numbers go on, or two formulas
+    // would have the same.
+    if it.numbering == none { return it }
     if numbers.equations-by-section { counter(math.equation).update(0) }
     if numbers.figures-by-section {
       counter(figure.where(kind: image)).update(0)
@@ -528,7 +539,7 @@
     it
   }
   set math.equation(
-    numbering: if numbers.equations-by-section { by-section("(1.1)") } else { "(1)" },
+    numbering: if numbers.equations-by-section { by-section("1)", before: "(") } else { "(1)" },
     number-align: if numbers.equations-left { left } else { right },
     supplement: words.equation,
   )
@@ -539,14 +550,15 @@
 
   // Figures, tables and listings.
   let table-pattern = if numbers.roman-tables { "I" } else { "1" }
-  set figure(numbering: if numbers.figures-by-section { by-section("1.1") } else { "1" })
+  set figure(numbering: if numbers.figures-by-section { by-section("1") } else { "1" })
   show figure.where(kind: image): set figure(supplement: layout.captions.figure)
   show figure.where(kind: table): set figure(
     supplement: layout.captions.table,
-    numbering: if numbers.figures-by-section { by-section("1." + table-pattern) } else { table-pattern },
+    numbering: if numbers.figures-by-section { by-section(table-pattern) } else { table-pattern },
   )
   show figure.where(kind: table): set figure.caption(position: top) if layout.captions.table-above
-  show figure.where(kind: raw): set figure(supplement: words.listing)
+  // Listings are counted through the whole paper, as in the Word file.
+  show figure.where(kind: raw): set figure(supplement: words.listing, numbering: "1")
   show figure.where(kind: "decker-panel"): it => it.body
   // A figure or a table set in the text is apart from it, as LaTeX's `\intextsep`
   // (12 pt at 10 pt) sets it.

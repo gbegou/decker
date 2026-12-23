@@ -24,6 +24,9 @@ below = "7pt"
 [numbering]
 equations_by_section = true
 
+[citations]
+style = "annual-reviews-author-date"
+
 [running]
 page_numbers = false
 header = { center = "{title}", right = "{page}" }

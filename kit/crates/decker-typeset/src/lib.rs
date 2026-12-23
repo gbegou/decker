@@ -30,6 +30,7 @@ mod mend;
 mod output;
 mod packages;
 pub mod pdf_pages;
+mod printed;
 pub mod slides;
 pub mod source;
 mod timing;

@@ -16,5 +16,8 @@ indent = "9pt"
 [headings]
 sizes = ["12pt", "12pt", "12pt"]
 
+[citations]
+style = "annual-reviews-author-date"
+
 [output]
 latex_class = { name = "aastex631", options = ["preprint"] }

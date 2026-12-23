@@ -19,5 +19,8 @@ indent = "9pt"
 [headings]
 sizes = ["9pt", "9pt", "9pt"]
 
+[citations]
+style = "association-for-computing-machinery"
+
 [output]
 latex_class = { name = "acmart", options = ["sigconf"] }

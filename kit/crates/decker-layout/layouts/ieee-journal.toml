@@ -19,5 +19,8 @@ indent = "10pt"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+[citations]
+style = "ieee"
+
 [output]
 latex_class = { name = "IEEEtran", options = ["journal"] }

@@ -13,5 +13,8 @@ indent = "10pt"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+[citations]
+style = "springer-mathphys"
+
 [output]
 latex_class = { name = "svjour3" }

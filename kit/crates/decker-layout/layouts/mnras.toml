@@ -20,6 +20,9 @@ indent = "9pt"
 [headings]
 sizes = ["9pt", "9pt", "9pt"]
 
+[citations]
+style = "annual-reviews-author-date"
+
 [output]
 # With `usenatbib` the class cites with natbib, as the export does.
 latex_class = { name = "mnras", options = ["usenatbib"] }

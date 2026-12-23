@@ -18,5 +18,8 @@ indent = "9pt"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+[citations]
+style = "annual-reviews-author-date"
+
 [output]
 latex_class = { name = "aastex631" }

@@ -13,5 +13,8 @@ indent = "12pt"
 [headings]
 sizes = ["12pt", "12pt", "12pt"]
 
+[citations]
+style = "elsevier-with-titles"
+
 [output]
 latex_class = { name = "elsarticle", options = ["preprint", "12pt"] }

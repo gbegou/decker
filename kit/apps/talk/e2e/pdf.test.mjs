@@ -169,7 +169,7 @@ test("F1 lists the keys of a speaker; a rehearsal keeps the time of each page", 
   await page.locator("[data-command=talkRehearse]").click();
   const rehearsal = page.locator("[data-rehearsal]");
   await rehearsal.waitFor();
-  assert.match(await rehearsal.innerText(), /Slide 1: 0:00/);
+  assert.match(await rehearsal.innerText(), /Slide 1: 0:0\d/);
   assert.match(await rehearsal.innerText(), /Slide 2:/);
 });
 

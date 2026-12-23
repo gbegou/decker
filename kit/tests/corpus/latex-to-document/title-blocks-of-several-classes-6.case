@@ -23,9 +23,6 @@ email = "ada@example.org"
 [layout]
 base = "Springer LNCS"
 base_version = 1
-
-[layout.citations]
-style = "springer-lecture-notes-in-computer-science"
 +++
 
 Text.
