@@ -195,7 +195,11 @@ fn a_file_renamed_while_it_is_open_is_saved_under_its_old_name_and_the_person_is
         let saved = call(&host, json!({"type": "Save", "value": {"session": session}}));
         assert_eq!(saved, json!({"type": "Done"}), "{name}");
         let told = next(&received, "MadeAgain");
-        assert!(told.as_str().is_some_and(|told| Path::new(told).starts_with(&path)), "{name}: {told}");
+        // The folder is named in its full form (a temporary folder is often reached by a link, or by
+        // a short name on Windows), and the file is made again under the name it had.
+        let folder = decker_session::full_path(path.parent().expect("in a folder"));
+        let again = folder.join(path.file_name().expect("named"));
+        assert!(told.as_str().is_some_and(|told| Path::new(told).starts_with(&again)), "{name}: {told} / {again:?}");
         close(&host, session);
         let (asked, session) = offered(&host, &path);
         assert_eq!((asked, source(&host, session)), (false, work), "{name}");
