@@ -1,35 +1,41 @@
-# Temporary: the disk image alone, without the checks before it.
-name: Mac image
+# Temporary: the five programs and the one program, side by side, from installers already built.
+name: Measure
 on:
   push:
     branches: [wip/one-program]
+    paths: [".github/workflows/measure.yml"]
 permissions: { contents: read, actions: read }
-env: { GH_TOKEN: "${{ github.token }}", CARGO_INCREMENTAL: 0, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+env: { GH_TOKEN: "${{ github.token }}" }
 jobs:
-  mac:
-    strategy: { fail-fast: false, matrix: { on: [macos-15-intel, macos-latest] } }
-    runs-on: ${{ matrix.on }}
-    timeout-minutes: 80
+  windows:
+    strategy: { fail-fast: false, matrix: { of: [{ name: old, run: 51444960009 }, { name: new, run: 51442680432 }] } }
+    name: windows ${{ matrix.of.name }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: kit, key: image, cache-on-failure: true }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: cd kit/apps && npm ci && npm run installer
-      - run: kit/installer/verify-macos.sh kit/target/installer/decker-*.dmg
-      - name: measure
-        if: success() || failure()
-        run: |
-          measure() { (cd "$1" && node "$GITHUB_WORKSPACE/kit/installer/measure.mjs" "$PWD/decker Write.app/Contents/MacOS/decker-write" "$PWD/decker Stage.app/Contents/MacOS/decker-stage" "$PWD/decker Talk.app/Contents/MacOS/decker-talk" "$PWD/decker Library.app/Contents/MacOS/decker-library"); }
-          measure ~/Applications
-          if [ "$(uname -m)" = arm64 ]; then
-            gh run download 51350692279 -n decker-installer-macos -D "$RUNNER_TEMP/image"
-            hdiutil attach "$RUNNER_TEMP"/image/*.dmg -mountpoint "$RUNNER_TEMP/old" -nobrowse
-            mkdir "$RUNNER_TEMP/five" && cp -R "$RUNNER_TEMP"/old/*.app "$RUNNER_TEMP/five/"
-            echo "THE FIVE PROGRAMS"; measure "$RUNNER_TEMP/five"
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "image-${{ matrix.on }}", path: kit/target/installer/*.dmg }
+      - run: |
+          gh run download ${{ matrix.of.run }} -n decker-installer-windows -D "$env:RUNNER_TEMP\setup"
+          $setup = Get-ChildItem "$env:RUNNER_TEMP\setup\*-setup.exe" | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\decker"
+          Get-ChildItem $dir -File | Select-Object Name, Length
+          Write-Output ("INSTALLED {0:N0} MB" -f ((Get-ChildItem $dir -Recurse -File -Exclude $(if ("${{ matrix.of.name }}" -eq "new") {"decker-*.exe"} else {"none"}) | Measure-Object Length -Sum).Sum / 1MB))
+          node kit/installer/measure.mjs "$dir\decker-write.exe" "$dir\decker-stage.exe" "$dir\decker-talk.exe" "$dir\decker-library.exe"
+          foreach ($i in 1..5) { Write-Output ("MEASURE decker --version: {0:N0} ms" -f (Measure-Command { & "$dir\decker.exe" --version }).TotalMilliseconds) }
+  mac:
+    strategy: { fail-fast: false, matrix: { on: [macos-15-intel], of: [{ name: new, run: 51442680432 }] } }
+    name: mac ${{ matrix.of.name }} ${{ matrix.on }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh run download ${{ matrix.of.run }} -n decker-installer-macos -D "$RUNNER_TEMP/image"
+          hdiutil attach "$RUNNER_TEMP"/image/*.dmg -mountpoint "$RUNNER_TEMP/disk" -nobrowse
+          mkdir -p ~/Applications && cp -R "$RUNNER_TEMP"/disk/*.app ~/Applications/
+          ls ~/Applications/*/Contents/MacOS; du -cm ~/Applications/decker*.app | tail -1
+          cd ~/Applications
+          node "$GITHUB_WORKSPACE/kit/installer/measure.mjs" "$PWD/decker Write.app/Contents/MacOS/decker-write" "$PWD/decker Stage.app/Contents/MacOS/decker-stage" "$PWD/decker Talk.app/Contents/MacOS/decker-talk" "$PWD/decker Library.app/Contents/MacOS/decker-library"
+          for i in 1 2 3; do /usr/bin/time -p "$PWD/decker Write.app/Contents/MacOS/decker" --version; done 2>&1 | grep -v -E "user|sys"

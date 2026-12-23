@@ -22,6 +22,7 @@ The four are one program, `kit/crates/decker`, with the command line:
 | `identity.rs` | What makes the system see four apps: the name, the icon, the folder of the web view's data; where the page of each is |
 | `shell.rs`, `failure.rs` | What is the same for all: the log, how a window is made, the end, a failure of the thread that draws |
 | `apps/write.rs`, `stage.rs`, `talk.rs`, `library.rs` | What the windows of each may ask. Talk's lists the screens, opens and places the windows, and can send its calls to decker Stage's host through a pipe |
+| `handed.rs` | The files a Mac hands to an app that runs: the page opens one in its free window, or starts the app once more |
 | `apps/panels.rs`, `present.rs` | The windows of the managers; starting decker Talk |
 
 Each app started is a process of its own. The Rust side passes messages between the windows and the sessions; it holds no

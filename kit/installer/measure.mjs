@@ -8,7 +8,7 @@
 // (docs/dev/diagnosing.md), counted from the moment the program is asked for:
 //   program   its first line: the system has loaded it
 //   window    its window is made, with the web view in it
-//   page      the page's first call: the person sees the app
+//   page      the page runs and says so: the person sees the app
 // The memory is what the system's own monitor counts for the program and its web view: the private
 // working set on Windows, the footprint on a Mac, the proportional set (PSS) on Linux.
 
@@ -79,7 +79,7 @@ function start(program) {
     const line = existsSync(log) && readFileSync(log, "utf8").split("\n").find((one) => pattern.test(one));
     return line ? Date.parse(line.split(" ")[0]) - began : null;
   };
-  const times = () => ({ program: at(/ started: /), window: at(/ window \S+ made/), page: at(/ call \w+/) });
+  const times = () => ({ program: at(/ started: /), window: at(/ window \S+ made/), page: at(/ window::page: /) });
   const stop = () => {
     if (system === "win32") spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
     else child.kill();
@@ -87,9 +87,9 @@ function start(program) {
   return { id: child.pid, config, times, stop };
 }
 
-/** Waits until the page of a program is there, two minutes at most. */
+/** Waits until the page of a program is there, one minute at most. */
 async function shown(app) {
-  for (let left = 1200; left > 0 && app.times().page === null; left -= 1) await pause(100);
+  for (let left = 600; left > 0 && app.times().page === null; left -= 1) await pause(100);
   return app.times();
 }
 

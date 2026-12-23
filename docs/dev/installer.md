@@ -112,8 +112,10 @@ presentation a `.dks` file, and a folder still works, so:
   folder entries, "Open folder with decker Write" and "... Stage"; none for Talk, since a folder cannot be told as a
   presentation.
 - macOS: `Info.plist` declares the document types and the exported types (`org.decker.write-document`,
-  `org.decker.stage-presentation`). macOS hands a double-clicked file over as an Apple event, which only decker Library
-  handles; with the others, File, Open in the app.
+  `org.decker.stage-presentation`). macOS hands a double-clicked file over in a message to the app, at its start or
+  while it runs (`kit/crates/decker/src/handed.rs`): the first file takes the window when it shows nothing yet, each other
+  one starts the app once more, as on the other systems. `verify-macos.sh` tries it with `open`, which sends what a
+  double-click does.
 
 **decker Library has two entries.** It shows a bibliography or notations, by the word it is started with. "decker Bibliography" and
 "decker Notations" in the menu start it with `bibliography` and `notations`, each with its icon. It runs once whoever
@@ -125,7 +127,7 @@ one icon and no arguments; its first window offers the two.
 - Windows: a ProgID of decker is listed under `OpenWithProgids` of `.bib`, `.toml` and `.dkl`, and the default value of the
   ending is never written. The uninstaller removes its own keys and leaves what others wrote there.
 - macOS: the bundle opens `bib` and `toml` with the rank `Alternate`. decker Library handles the Apple event that brings
-  the file (`run_opening` in `kit/crates/decker/src/shell.rs`). **Not tried on a Mac.**
+  the file (`run_opening` in `kit/crates/decker/src/shell.rs`), and `verify-macos.sh` tries it.
 - Linux: the entries name no type for them. Where no program is set for a type, GNOME takes the first entry that names it
   (tried with `gio mime`: an entry that names `text/x-bibtex` takes the file from the text editor), and there is no way to
   say "only offered". The entry has `%f`, so it is in the full list of "Open with". `verify-linux.sh` checks that no
@@ -278,9 +280,8 @@ what it prints, and the Windows Event Viewer entry "Application Error" if there 
 
 ## First test on macOS
 
-CI (`macOS (check, disk image)`) passes the whole check on macOS, makes the disk image, verifies the signatures in it and starts
-each app, which must still be there after eight seconds. **Nobody has used them there**: no key was typed, no file
-opened, and the pages were not looked at. The image is kept by each run (`decker-installer-macos`, as for
+CI (`macOS (check, disk image)`) passes the whole check on macOS, makes the disk image, and runs `kit/installer/verify-macos.sh` on it: the signatures, each app started, files opened as
+the Finder does. **Nobody has used them there**: no key was typed and the pages were not looked at. The image is kept by each run (`decker-installer-macos`, as for
 [Windows](building.md#builds-by-a-machine-ci)).
 
 To build it on a Mac: the Xcode command line tools (`xcode-select --install`),
