@@ -114,9 +114,12 @@ proptest! {
                 prop_assert!(kept.contains(&text), "ours lost {:?} and nothing is said: {:?}", text, kept);
             }
         }
-        // And what neither touched is still there.
-        for text in &base {
-            if ours.contains(text) && theirs.contains(text) {
+        // And what neither took out is still there, as many times. (In a conflict, a paragraph one
+        // of them moved may go; it is then shown as a change to accept or refuse.)
+        let count = |texts: &[String], text: &String| texts.iter().filter(|one| *one == text).count();
+        for text in base.iter().filter(|_| merged.conflicts == 0) {
+            let times = count(&base, text);
+            if count(&ours, text) == times && count(&theirs, text) == times {
                 prop_assert!(kept.contains(text), "{:?} was in the three and is lost: {:?}", text, kept);
             }
         }
