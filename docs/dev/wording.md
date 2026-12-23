@@ -48,7 +48,7 @@ In menus, buttons, the palette and tooltips.
 | Not | But |
 |---|---|
 | Search the works | Search (as a field's placeholder: "Search…") |
-| Add a work to the bibliography. | Add entry |
+| Add a work to the bibliography. | Add reference |
 | Remove the row | Delete row |
 | Open the link | Open link |
 | Edit the note | Edit note |
@@ -99,6 +99,15 @@ master or Layout, Footnote, Caption, Cross-reference, Citation, Bibliography,
 Track changes, Comments, Handout, Presenter view. A word of our own only
 where the thing is our own (Visibility, Notations), and then one word for
 it everywhere (`glossary.md`).
+
+Three words that must not be mixed:
+
+- **Reference**: one item of the bibliography ("Add reference"). Not "work",
+  not "entry".
+- **Citation**: the mark in the text that points to a reference ("Insert
+  citation").
+- **Cross-reference**: a pointer to a figure, table, equation or section of
+  the same document ("Insert cross-reference"). Never "reference" alone.
 
 ## 7. Tooltips
 
