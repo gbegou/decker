@@ -45,10 +45,12 @@ test("a link is made with Mod+K, opened, changed from inside it, and removed", a
   await page.keyboard.press("Enter");
   await savedMatching(page, file, /\[paragraph\]\(https:\/\/example\.org\)/);
   // With a bare caret inside the link, the bar shows its address and opens it.
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("ArrowLeft");
+  // The caret was in the link already: it is seen to leave it before it comes back.
   const button = page.locator("[data-command=link]");
+  await page.keyboard.press("End");
+  await until(async () => (await button.getAttribute("aria-pressed")) !== "true", "the caret after the link");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
   await until(async () => (await button.getAttribute("aria-pressed")) === "true", "the caret in the link");
   await page.keyboard.press("Control+k");
   const field = page.getByRole("textbox", { name: "Link to" });

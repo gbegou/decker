@@ -385,7 +385,7 @@ fn change_notations(
     change: impl FnOnce(&OpenDocument) -> NotationChange + Send + 'static,
 ) -> Result<(), Stop> {
     desk.change_document(opened.session, move |open| {
-        let change = change(open);
+        let change = decker_host::completed_notations(change(open))?;
         let done = open.change_notations(change).map_err(|error| error.to_string())?;
         open.name_last_step(&step);
         Ok(((), Some(done.done)))
@@ -398,7 +398,15 @@ fn put(open: &OpenDocument, given: Notation) -> NotationChange {
     let known = decker_session::notations(open.document(), open.companions().notations.as_ref(), None);
     let old = known.rows.into_iter().map(|row| row.entry).find(|entry| entry.name == given.name);
     let language = known.languages.first().cloned().unwrap_or_else(|| open.document().meta.language.clone());
-    let words = |new: &str, old: Vec<Words>| if new.is_empty() { old } else { vec![Words::new(&language, new)] };
+    // What is written in the other languages stays.
+    let words = |new: &str, mut old: Vec<Words>| {
+        match old.iter_mut().find(|one| one.language == language) {
+            _ if new.is_empty() => {}
+            Some(one) => one.text = new.to_string(),
+            None => old.push(Words::new(&language, new)),
+        }
+        old
+    };
     let kind = if given.short.is_empty() { EntryKind::Notation } else { EntryKind::Acronym };
     let base = old.clone().unwrap_or_else(|| EntryEdit {
         kind,
@@ -414,14 +422,17 @@ fn put(open: &OpenDocument, given: Notation) -> NotationChange {
         short: Vec::new(),
         long: Vec::new(),
     });
-    let symbol = if given.symbol.is_empty() {
-        base.symbol
-    } else {
-        // Without its language: the symbol is the same in all of them.
-        vec![Spelled { language: String::new(), latex: given.latex, typst: given.symbol }]
-    };
+    let (mut symbol, mut arguments) = (base.symbol, base.arguments);
+    if !given.symbol.is_empty() {
+        // As many arguments as the symbol names: `lr(|| #1 ||)` takes one.
+        arguments = (1..=9).rev().find(|rank| given.symbol.contains(&format!("#{rank}"))).unwrap_or(0);
+        symbol.retain(|one| one.language != language);
+        // First, as the one the other languages fall back on.
+        symbol.insert(0, Spelled { language: language.clone(), latex: given.latex, typst: given.symbol });
+    }
     let entry = EntryEdit {
         symbol,
+        arguments,
         description: words(&given.description, base.description),
         units: words(&given.units, base.units),
         short: words(&given.short, base.short),

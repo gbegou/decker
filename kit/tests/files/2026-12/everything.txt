@@ -1,0 +1,31 @@
+block: Listing Contents
+block: Heading 1 Run Normal Introduction sec:intro
+block: Paragraph Run Normal Waves in a tank are  Run Normal small Run Normal ,  Run Normal steep Run Normal  or  Run Normal coded Run Normal , and cost 5 $ -- or 1.5 #tags. The speed is  Math c = sqrt(g h) Run Normal  as in  Reference Full eq:speed Run Normal , see  Reference Full fig:tank Run Normal ,  Reference Full tab:runs Run Normal  and  Reference Full sec:method Run Normal . Note Run Normal A note with  Run Normal style Run Normal . Run Normal  A  1 Run Normal commented passage Run Normal  and a  Run https://example.org Normal link Run Normal . Something  Run Normal added Ana Inserted 2026-12-07T10:00:00Z Run Normal  and  Run Normal removed Ana Deleted 2026-12-07T10:00:00Z Run Normal .
+block: Equation c = sqrt(g h) eq:speed
+block: Equation a + b
+block: Heading 2 Run Normal Method sec:method
+block: ListItem 0 Run Normal First item
+block: ListItem 0 Run Normal Second item
+block: Paragraph Run Normal A paragraph of the second item.
+block: ListItem 1 Run Normal Numbered inside
+block: ListItem 1 Run Normal And again
+block: ListItem 0 Run Normal Third item
+block: ListItem 0 4 Run Normal Starts at four
+block: ListItem 0 Run Normal Five
+block: Figure Run Normal The tank, seen from above. tank.png 0.6 fig:tank
+block: Table Run Normal The runs. Left Right Center 1 Run Normal Run Run Normal Depth Run Normal Speed Run Normal 1 Run Normal 0.10 Run Normal 0.99 Run Normal 2 Run Normal 0.20 Run Normal 1.40 tab:runs
+block: Code Run Normal The speed of a wave. python def speed(g, h):
+    return (g * h) ** 0.5 lst:speed
+block: Theorem theorem Lagrange Run Normal Long waves travel at  Math sqrt(g h) Run Normal . thm:speed
+block: Paragraph Run Normal Whatever their length.
+block: Theorem proof Run Normal By the shallow water equations.
+block: Quote Run Normal A quotation set off from the text.
+block: PageBreak
+block: Heading 1 Run Normal Acknowledgements
+block: Paragraph Run Normal Thanks to the tank, see  Reference Full thm:speed Run Normal  and  Citation Narrative nowhere Run Normal .
+block: Heading 1 Run Normal Details sec:details
+block: Paragraph Run Normal In the appendix, an unsound formula  Math sqrt(a Run Normal  and a sound one  Math x Run Normal .
+header: University of Brest Institute of Tides 0 ana@example.org Ana Le Gall 0 1 Ben Okoro 7 December 2026 waves tanks en Run Normal We measure waves in a tank. They are small. Run Normal Waves in a  Run Normal shallow Run Normal  tank A4 article 1 18pt 9pt 1.1 14pt 12pt 11pt 1. 1 1 18pt 297mm 25mm 25mm 25mm 25mm 210mm 0pt 0.65 auto 11pt
+review: Ana Inserted 2026-12-07T10:00:00Z Span 3 161 Body 156 added Ana Deleted 2026-12-07T10:00:00Z Span 3 173 Body 166 removed Ben Is this the right depth? commented passage 3 133 Body 116
+Works:
+Notations:

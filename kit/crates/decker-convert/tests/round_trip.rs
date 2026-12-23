@@ -76,9 +76,6 @@ fn there_and_back(piece: &Piece, export: &dyn Fn(&decker_doc::Document, &Path, &
     std::fs::write(from.join("tank.png"), PICTURE).expect("written");
     let file = export(&document(&format!("{HEADER}{}", piece.text)), &from, &to);
     let (document, _) = decker_convert::import(&file, &back).expect("imported");
-    if std::env::var("SEE").is_ok() { eprintln!("{}
-=====
-{}", std::fs::read_to_string(&file).unwrap(), body(&document)); }
     assert_eq!(document.meta.title.to_plain(), "Waves", "{}: the title is lost", piece.name);
     body(&document)
 }

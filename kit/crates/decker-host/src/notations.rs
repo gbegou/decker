@@ -55,8 +55,13 @@ fn both_spellings(mut entry: EntryEdit) -> Result<EntryEdit, String> {
     Ok(entry)
 }
 
-/// The change with every symbol written in both symbols.
-fn completed(change: NotationChange) -> Result<NotationChange, String> {
+/// The change with every symbol written in both formats, LaTeX and Typst, for whoever changes
+/// the notations without the window: an assistant gives most symbols in Typst alone.
+///
+/// # Errors
+///
+/// A sentence, when one of the two cannot be written from the other.
+pub fn completed(change: NotationChange) -> Result<NotationChange, String> {
     Ok(match change {
         NotationChange::Put { old, entry } => NotationChange::Put { old, entry: Box::new(both_spellings(*entry)?) },
         NotationChange::Import { items } => {

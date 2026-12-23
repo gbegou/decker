@@ -57,6 +57,7 @@ pub use host::Host;
 pub use inside::OpenedPlace;
 pub use macros::{random_word, Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
 pub use messages::{Call, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
+pub use notations::completed as completed_notations;
 pub use scripting::{fingerprint, schema_fingerprint, Measures, PROTOCOL};
 pub use sharing::Received;
 pub use talk::PdfTalk;

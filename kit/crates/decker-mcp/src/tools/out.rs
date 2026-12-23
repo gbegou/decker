@@ -32,11 +32,11 @@ enum Format {
     Word,
     /// PowerPoint (.pptx).
     Powerpoint,
-    /// LaTeX (.tex).
+    /// A folder with the LaTeX source, `main.tex`, and what it needs.
     Latex,
     /// A folder with a Typst project.
     TypstProject,
-    /// Markdown for Pandoc (.md).
+    /// A folder with Markdown for Pandoc and its pictures.
     Pandoc,
     /// Presentation: its layouts and themes as a file (.dkl), for other presentations.
     Layouts,
@@ -49,10 +49,8 @@ impl Format {
             Format::Pdf | Format::PdfHandout | Format::PdfNotes => Some("pdf"),
             Format::Word => Some("docx"),
             Format::Powerpoint => Some("pptx"),
-            Format::Latex => Some("tex"),
-            Format::Pandoc => Some("md"),
             Format::Layouts => Some("dkl"),
-            Format::TypstProject | Format::Png | Format::Svg => None,
+            Format::TypstProject | Format::Latex | Format::Pandoc | Format::Png | Format::Svg => None,
         }
     }
 }
@@ -65,7 +63,7 @@ struct Exporting {
     document: String,
     /// The format.
     format: Format,
-    /// The path of the file to write. One that is there is replaced.
+    /// The path of the file to write (one that is there is replaced), or of the folder to make.
     to: String,
 }
 

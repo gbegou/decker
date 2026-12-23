@@ -1,0 +1,238 @@
+//! The managers of decker Write and the spelling of both apps, through the host in JSON, as a
+//! window calls them: the notations, the person's library of works and of notations, the words
+//! of a document and of a presentation.
+//!
+//! `decker-session` tests what each of them does; here is what would leave a window's button
+//! doing nothing: a call that reaches the wrong place, or an answer that says nothing.
+
+use std::path::Path;
+
+use decker_host::{Area, Call, Host};
+use serde_json::{json, Value};
+
+/// Runs a test in a program of its own, with a home of its own: the person's settings, word list
+/// and libraries are found by an environment variable, which only a new program can be given.
+/// `name` is the name of the test function that calls this.
+fn at_home(name: &str, test: fn(&Host, &Path)) {
+    const FOLDER: &str = "DECKER_CONFIG_FOLDER";
+    const INSIDE: &str = "DECKER_TEST_HOME";
+    if let Some(home) = std::env::var_os(INSIDE) {
+        let home = Path::new(&home);
+        return test(&Host::new(|_| {}).with_area(Area::at(&home.join("area"))), home);
+    }
+    let home = tempfile::tempdir().expect("a folder");
+    let program = std::env::current_exe().expect("the test program");
+    let ended = std::process::Command::new(program)
+        .args(["--exact", name, "--nocapture"])
+        .env(FOLDER, home.path().join("settings"))
+        .env(INSIDE, home.path())
+        .output()
+        .expect("the test program starts again");
+    assert!(ended.status.success(), "{}", String::from_utf8_lossy(&ended.stderr));
+}
+
+/// Makes a call given as JSON and gives the reply as JSON.
+fn call(host: &Host, kind: &str, value: Value) -> Value {
+    let call: Call = serde_json::from_value(json!({"type": kind, "value": value})).expect("a call the host knows");
+    serde_json::to_value(host.call(call)).expect("a reply is JSON")
+}
+
+/// Makes a call that is answered with something, and gives what it holds.
+fn asked(host: &Host, kind: &str, value: Value) -> Value {
+    let reply = call(host, kind, value);
+    assert_ne!(reply["type"], "Failed", "{kind}: {reply}");
+    reply["value"].clone()
+}
+
+/// Asks until the answer holds something: the dictionaries are read in the background, and
+/// nothing is misspelt before they are there.
+fn once(ask: impl Fn() -> Value) -> Value {
+    for _ in 0..600 {
+        let answer = ask();
+        if !answer.is_null() && answer.as_array().is_none_or(|list| !list.is_empty()) {
+            return answer;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    panic!("the dictionary never came");
+}
+
+/// Opens a document with this text in a folder of `home`.
+fn document(host: &Host, home: &Path, text: &str) -> u64 {
+    let folder = home.join("paper");
+    std::fs::create_dir_all(&folder).expect("made");
+    std::fs::write(folder.join("document.md"), text).expect("written");
+    asked(host, "Open", json!({"path": folder, "author": "Ana"}))["session"].as_u64().expect("a session")
+}
+
+/// The text of an open document or presentation.
+fn source(host: &Host, session: u64) -> String {
+    asked(host, "Source", json!({"session": session})).as_str().expect("text").to_string()
+}
+
+/// A notation as the form of the manager sends it: its LaTeX and Typst, one of them empty.
+fn notation(name: &str, latex: &str, typst: &str) -> Value {
+    json!({
+        "kind": "Notation", "name": name, "group": "", "style": "", "sort": "", "tags": [], "arguments": 0,
+        "symbol": [{"language": "en", "latex": latex, "typst": typst}],
+        "description": [{"language": "en", "text": "A speed"}], "units": [], "short": [], "long": []
+    })
+}
+
+#[test]
+fn a_notation_given_in_one_language_gets_the_other_and_is_counted_where_it_is_used() {
+    at_home("a_notation_given_in_one_language_gets_the_other_and_is_counted_where_it_is_used", |host, home| {
+        let session = document(host, home, "The speed $speed = 2$ is known.\n");
+        let put = |entry: Value| {
+            call(
+                host,
+                "ChangeNotations",
+                json!({"session": session, "change": {"type": "Put", "value": {"old": null, "entry": entry}}}),
+            )
+        };
+        let changed = put(notation("speed", "\\vec{v}_0", ""));
+        assert_eq!(changed["type"], "NotationsChanged", "{changed}");
+        let listed = asked(host, "Notations", json!({"session": session}));
+        let row = &listed["rows"][0];
+        assert_eq!(row["entry"]["symbol"][0]["typst"], "arrow(v)_0", "{row}");
+        assert_eq!(row["uses"].as_array().map(Vec::len), Some(1), "{row}");
+        let file = std::fs::read_to_string(home.join("paper/notations.toml")).expect("the file is made");
+        assert!(file.contains("speed") && file.contains("vec{v}_0"), "{file}");
+
+        // A form with nothing in it, or that one of the two languages cannot say, is refused with
+        // the reason, and changes nothing.
+        for (entry, reason) in [
+            (notation("empty", "", " "), "needs a symbol"),
+            (notation("odd", "\\nosuchcommand{x}", ""), "no Typst twin"),
+        ] {
+            let refused = put(entry);
+            assert_eq!(refused["type"], "Failed", "{refused}");
+            assert!(refused["value"].as_str().is_some_and(|said| said.contains(reason)), "{refused}");
+        }
+        assert_eq!(asked(host, "Notations", json!({"session": session}))["rows"].as_array().map(Vec::len), Some(1));
+        assert_eq!(std::fs::read_to_string(home.join("paper/notations.toml")).expect("still there"), file);
+    });
+}
+
+#[test]
+fn the_macros_of_a_latex_preamble_are_offered_and_the_chosen_ones_are_notations() {
+    at_home("the_macros_of_a_latex_preamble_are_offered_and_the_chosen_ones_are_notations", |host, home| {
+        let session = document(host, home, "The number $Rey$.\n");
+        let preamble = "\\newcommand{\\Rey}{\\mathit{Re}}\n\\newacronym{dns}{DNS}{direct numerical simulation}\n";
+        let read = asked(host, "ReadPreamble", json!({"session": session, "text": preamble}));
+        let names: Vec<&str> = read.as_array().expect("a list").iter().filter_map(|one| one["name"].as_str()).collect();
+        assert_eq!(names, ["Rey", "dns"], "{read}");
+        assert!(read.as_array().expect("a list").iter().all(|one| one["status"] == "New"), "{read}");
+        let items: Vec<Value> = read
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|one| json!({"entry": one["entry"], "replace": false}))
+            .collect();
+        asked(
+            host,
+            "ChangeNotations",
+            json!({"session": session, "change": {"type": "Import", "value": {"items": items}}}),
+        );
+        let rows = asked(host, "Notations", json!({"session": session}))["rows"].clone();
+        assert_eq!(rows.as_array().map(Vec::len), Some(2), "{rows}");
+    });
+}
+
+#[test]
+fn a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document() {
+    at_home("a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document", |host, home| {
+        let session = document(host, home, "+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@a] and $speed$.\n");
+        std::fs::write(home.join("paper/r.bib"), "@book{a, title = {A}, keywords = {waves}}\n").expect("written");
+        asked(host, "Reload", json!({"session": session}));
+        let put = json!({"type": "Put", "value": {"old": null, "entry": notation("speed", "", "v")}});
+        asked(host, "ChangeNotations", json!({"session": session, "change": put}));
+
+        let (works, notations) = (home.join("all.bib"), home.join("all.toml"));
+        for (kind, path) in [("Bibliography", &works), ("Notations", &notations)] {
+            std::fs::write(path, "").expect("written");
+            asked(host, "ChooseLibrary", json!({"session": session, "kind": kind, "path": path}));
+        }
+        let sent = asked(
+            host,
+            "ChangeLibrary",
+            json!({"session": session, "change": {"type": "Send", "value": {"keys": ["a"]}}}),
+        );
+        assert_eq!(sent["count"], 1, "{sent}");
+        let sent = asked(
+            host,
+            "ChangeNotationLibrary",
+            json!({"session": session, "change": {"type": "Send", "value": {"names": ["speed"]}}}),
+        );
+        assert_eq!(sent["count"], 1, "{sent}");
+        assert!(std::fs::read_to_string(&works).expect("there").contains("@book{a,"));
+
+        let view = asked(host, "Library", json!({"session": session, "reload": true}));
+        assert_eq!((&view["works"][0]["key"], &view["works"][0]["in_document"]), (&json!("a"), &json!(true)), "{view}");
+        assert_eq!(view["keywords"][0]["keyword"], "waves", "{view}");
+        let view = asked(host, "NotationLibrary", json!({"session": session, "reload": true}));
+        assert_eq!(view["entries"].as_array().map(Vec::len), Some(1), "{view}");
+        // A library that is not there is said, and is not a panic of the window.
+        let missing = home.join("nowhere/lost.bib");
+        asked(host, "ChooseLibrary", json!({"session": session, "kind": "Bibliography", "path": missing}));
+        let view = asked(host, "Library", json!({"session": session, "reload": true}));
+        assert_eq!(view["works"].as_array().map(Vec::len), Some(0), "{view}");
+    });
+}
+
+#[test]
+fn a_misspelt_word_of_a_document_is_corrected_ignored_and_learnt() {
+    at_home("a_misspelt_word_of_a_document_is_corrected_ignored_and_learnt", |host, home| {
+        let session = document(host, home, "The tnak is ful of watr.\n");
+        let found = once(|| asked(host, "NextMisspelt", json!({"session": session, "forward": true})));
+        let at = json!({"type": "Document", "value": found["start"]});
+        let offered = asked(host, "Suggest", json!({"session": session, "at": at}));
+        assert!(offered["suggestions"].as_array().is_some_and(|words| words.contains(&json!("tank"))), "{offered}");
+        call(host, "ReplaceWord", json!({"session": session, "at": at, "with": "tank"}));
+        assert_eq!(source(host, session), "The tank is ful of watr.\n");
+        assert_eq!(call(host, "IgnoreWordInDocument", json!({"session": session, "word": "ful"}))["type"], "Done");
+        assert_eq!(call(host, "AddWordToDictionary", json!({"session": session, "word": "watr"}))["type"], "Done");
+        let next = asked(host, "NextMisspelt", json!({"session": session, "forward": true}));
+        assert_eq!(next, Value::Null, "nothing is left to correct");
+        let list = std::fs::read_to_string(home.join("paper/spelling.txt")).expect("the list of the document");
+        assert!(list.contains("ful") && !list.contains("watr"), "{list}");
+        let folder = asked(host, "DictionaryFolder", json!({"session": session}));
+        assert!(folder.as_str().is_some_and(|path| path.starts_with(&*home.to_string_lossy())), "{folder}");
+    });
+}
+
+#[test]
+fn a_misspelt_word_of_a_presentation_is_corrected_ignored_and_learnt() {
+    at_home("a_misspelt_word_of_a_presentation_is_corrected_ignored_and_learnt", |host, home| {
+        let path = home.join("talk.dks");
+        asked(host, "CreatePresentation", json!({"path": path, "title": "The tnak is ful", "theme": "Ocean"}));
+        let session =
+            asked(host, "Open", json!({"path": path, "author": "Ana"}))["session"].as_u64().expect("a session");
+        let model = asked(host, "SlidesModel", json!({"session": session}));
+        let title = model["slides"][0]["elements"][0]["id"].clone();
+        let element = json!({"element": title, "part": {"type": "Paragraph", "value": 0}});
+        let at = json!({"type": "Slide", "value": {"site": {"type": "Element", "value": element}, "offset": 5}});
+        once(|| asked(host, "Squiggles", json!({"session": session, "first": 0, "last": 0})));
+        let offered = asked(host, "Suggest", json!({"session": session, "at": at}));
+        assert_eq!((&offered["word"], &offered["misspelt"]), (&json!("tnak"), &json!(true)), "{offered}");
+        call(host, "ReplaceWord", json!({"session": session, "at": at, "with": "tank"}));
+        assert!(source(host, session).contains("The tank is ful"), "{}", source(host, session));
+
+        // What is drawn is what was typeset last: the slides are waited for.
+        let wrong = || {
+            asked(host, "Settle", json!({"session": session}));
+            asked(host, "Squiggles", json!({"session": session, "first": 0, "last": 0})).as_array().map(Vec::len)
+        };
+        assert_eq!(wrong(), Some(1), "ful");
+        assert_eq!(call(host, "SetSpelling", json!({"session": session, "on": false}))["type"], "Done");
+        assert_eq!(wrong(), Some(0), "nothing is underlined when the check is off");
+        asked(host, "SetSpelling", json!({"session": session, "on": true}));
+        assert_eq!(call(host, "AddWordToDictionary", json!({"session": session, "word": "ful"}))["type"], "Done");
+        assert_eq!(wrong(), Some(0));
+        let languages = asked(host, "Languages", json!({"session": session}));
+        assert_eq!(languages.as_array().map(Vec::len), Some(1), "{languages}");
+        // A place of a document in a presentation is refused, not taken for a slide.
+        let wrong_place = json!({"type": "Document", "value": {"block": 1, "part": {"type": "Body"}, "offset": 0}});
+        assert_eq!(call(host, "Suggest", json!({"session": session, "at": wrong_place}))["type"], "Failed");
+    });
+}
