@@ -1,0 +1,39 @@
+# TEMPORARY: asks real Windows and Mac computers the questions of kit/experiments/shape (one program
+# for every app). It goes with that folder. The answers are the lines "SHAPE ..." of the logs:
+#   gh run view <id> -R gbegou/decker --log | grep SHAPE
+name: Shape
+
+on:
+  push:
+    branches: [rebuild]
+    paths:
+      - "kit/experiments/shape/**"
+      - ".github/workflows/shape.yml"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-gnu
+      - name: Build
+        working-directory: kit/experiments/shape/windows
+        run: |
+          cargo build --release
+          $makensis = Get-ChildItem $env:CONDA_PREFIX -Recurse -Filter makensis.exe | Select-Object -First 1
+          & $makensis.FullName -V2 "-DPROGRAMS=target\release" shape.nsi
+      - name: Ask
+        if: success() || failure()
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File kit/experiments/shape/windows/check.ps1 kit/experiments/shape/windows/target/release
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: kit/experiments/shape/macos/check.sh
