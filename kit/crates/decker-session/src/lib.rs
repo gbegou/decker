@@ -61,7 +61,7 @@ mod works;
 pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
 pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
-pub use complete::{Names, Offer, Offered};
+pub use complete::{EntrySummary, Names, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use decker_container::{existing_path, full_path};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
@@ -88,8 +88,8 @@ pub use settings::{MasterKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, LayerPicture, MisspeltSlide, OpenPresentation,
     Pointer, Presenting, SlideDelta, SlideHistory, SlideInput, SlideLayer, SlideLayers, SlideMisspellings,
-    SlideMisspelt, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSite, SlideSourceError, SlideSquiggle,
-    SlideStepped, SlidesPdf, TextShown,
+    SlideMisspelt, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError, SlideSquiggle, SlideStepped,
+    SlidesPdf, TextShown,
 };
 // Slides and layouts that go from one presentation to another (see `slides/reuse.rs`).
 pub use slides::{create_with_layouts, Carried, OverviewSlide, ReuseError, SlidesOverview};

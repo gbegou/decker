@@ -24,7 +24,7 @@
       <button
         type="button"
         data-variable={variable}
-        title={say("variables.insert", { name: written(variable) })}
+        data-tip={say("variables.insert", { name: written(variable) })}
         onclick={() =>
           run({ type: "InsertElement", value: { what: { type: "Kind", value: lineBox(written(variable)) }, rect: null } })}
       >

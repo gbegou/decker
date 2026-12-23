@@ -13,7 +13,7 @@
   import type { Words } from "../../words/en";
   import { say } from "../../words/words";
   import type { Spelled } from "../../wire/Spelled";
-  import type { Work } from "../../wire/Work";
+  import type { EntrySummary } from "../../wire/EntrySummary";
   import SummaryText from "../library/SummaryText.svelte";
   import Formula from "./Formula.svelte";
   import IndexPanel from "./IndexPanel.svelte";
@@ -29,17 +29,17 @@
     /** What can complete a name in a formula. */
     names?: (typed: string) => Promise<Offer[]>;
     /** What is known of the entries cited, and how their formulas are drawn. */
-    library?: { works: () => Promise<Work[]>; draw: (symbols: Spelled[]) => Promise<(string | null)[]> };
+    library?: { summaries: (keys: string[]) => Promise<EntrySummary[]>; draw: (symbols: Spelled[]) => Promise<(string | null)[]> };
   }
   let { atom, onchange, ondone, names, latex, library }: Props = $props();
 
   /** The entries of the citation that have a summary in the person's library. */
-  let summaries: Work[] = $state.raw([]);
+  let summaries: EntrySummary[] = $state.raw([]);
   $effect(() => {
     const keys = atom.type === "Citation" ? atom.value.items.map((item) => item.key) : [];
     let late = false;
     if (keys.length === 0) summaries = [];
-    else void library?.works().then((all) => late || (summaries = all.filter((work) => keys.includes(work.key) && work.summary !== "")));
+    else void library?.summaries(keys).then((found) => late || (summaries = found));
     return () => (late = true);
   });
 
@@ -110,10 +110,10 @@
       />
     </label>
   {/each}
-  {#each summaries as work (work.key)}
+  {#each summaries as entry (entry.key)}
     <section class="about" aria-label={say("citation.summary")}>
-      <h3>{work.title || work.key}</h3>
-      {#if library}<SummaryText text={work.summary} draw={library.draw} />{/if}
+      <h3>{entry.title || entry.key}</h3>
+      {#if library}<SummaryText text={entry.summary} draw={library.draw} />{/if}
     </section>
   {/each}
 {:else if atom.type === "Reference"}

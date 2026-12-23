@@ -106,8 +106,10 @@ now have them once.
 
 ## Left
 
-- **Find and replace in Stage**, and in the title block of a document.
-- **Versions in Stage**: only documents have them.
+- ~~**Find and replace in Stage**, and in the title block of a document.~~ Done: in the slides and the speaker notes, and
+  "Replace in title block" in Write.
+- ~~**Versions in Stage**: only documents have them.~~ Done: saved, listed and restored. Comparing with a version and
+  sharing are still for documents only: a presentation has no tracked changes.
 - **A DOI or an arXiv number** pasted as a citation: decker does not use the network, so it cannot know the work. The
   manual says to copy the BibTeX.
 - **A button to open the folder** of a file just exported.

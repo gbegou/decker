@@ -42,6 +42,10 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   movePane: (forward: boolean) => void;
   /** Whether the comments and the proposed changes show. */
   review: boolean;
+  /** Whether the find and replace bar shows. */
+  find: boolean;
+  /** Whether the versions show. */
+  versions: boolean;
   /** Whether the remarks show. */
   remarks: boolean;
   /** Whether the presentation shows as its file, beside the slide. */
@@ -197,6 +201,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "paste", shortcut: "Mod+V", run: () => void presentation.paste(), enabled: onCanvas },
     { id: "duplicate", shortcut: "Mod+D", run: () => presentation.run({ type: "Duplicate" }), enabled: anything },
     { id: "deleteSelection", run: () => presentation.run({ type: "Delete" }), enabled: anything },
+    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), enabled: () => presentation.model !== null, everywhere: true },
     {
       id: "selectAllElements",
       shortcut: "Mod+A",
@@ -252,6 +257,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true },
     { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
+    { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
     { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
     {
       id: "toggleSlideSource",

@@ -83,7 +83,7 @@
       if (received === "NeedsKey") return;
       remembered = { ...key };
       outcome = received;
-      list = (await document.versions()) ?? list;
+      list = (await document.versions.list()) ?? list;
       if (received.from !== null) onreceived?.();
     });
   }
@@ -113,10 +113,10 @@
           {say("sharing.retry")}
         </button>
       {:else}
-        <button type="button" disabled={busy} title={say("sharing.receive.help")} onclick={receive}>
+        <button type="button" disabled={busy} data-tip={say("sharing.receive.help")} onclick={receive}>
           {say("sharing.receive")}
         </button>
-        <button type="button" disabled={busy} title={say("sharing.send.help")} onclick={send}>
+        <button type="button" disabled={busy} data-tip={say("sharing.send.help")} onclick={send}>
           {say("sharing.send")}
         </button>
       {/if}

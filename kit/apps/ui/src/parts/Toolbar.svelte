@@ -40,7 +40,7 @@
         class:active={command.active?.() ?? false}
         aria-pressed={command.active ? command.active() : undefined}
         aria-label={commands.name(item)}
-        title={commands.tip(item, mac)}
+        data-tip={commands.tip(item, mac)}
         disabled={command.enabled?.() === false}
         onmousedown={(event) => event.preventDefault()}
         onclick={() => command.run()}

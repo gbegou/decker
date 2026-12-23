@@ -70,7 +70,8 @@
 
   // Typing starts (a new text box, a double click): the keyboard follows.
   $effect(() => {
-    if (editing !== null) focus();
+    // Not from the find bar, which selects one find after the other and keeps the keyboard.
+    if (editing !== null && !document.activeElement?.closest("[role=search]")) focus();
   });
 
   // The field follows the caret.

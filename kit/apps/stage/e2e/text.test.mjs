@@ -2,7 +2,8 @@
 // formula, a citation and an acronym, with the same gestures as in decker Write.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
 
@@ -15,7 +16,12 @@ after(() => rig.stop());
 /** Opens the sample at its second slide, the caret at the end of its text. */
 async function typingIn() {
   const opened = await rig.open();
-  const { page } = opened;
+  await typeOnSecond(opened.page);
+  return opened;
+}
+
+/** Shows the second slide and puts the caret at the end of its text. */
+async function typeOnSecond(page) {
   await page.locator("[data-slide-item]").nth(1).click();
   const id = await page.locator("[data-slide-item]").nth(1).getAttribute("data-slide-item");
   await page.waitForSelector(`.sheet[data-slide="${id}"] img`);
@@ -24,7 +30,6 @@ async function typingIn() {
   await page.mouse.dblclick(box.x + 60, box.y + 20);
   await page.locator("textarea[data-editing]").waitFor({ state: "attached" });
   await page.keyboard.press("Control+End");
-  return opened;
 }
 
 /** Saves with the keyboard and gives the text of the file. */
@@ -72,6 +77,29 @@ test("an at sign in a text of a slide offers works and acronyms", async () => {
   const text = await saved(page, file);
   assert.match(text, /@knuth1984/);
   assert.match(text, /@cfd/);
+  await page.close();
+});
+
+test("the summary of an entry shows while choosing what to cite, and beside its citation", async () => {
+  const { page: first, folder } = await rig.open();
+  await first.close();
+  const bib = join(folder, "references.bib");
+  const text = await readFile(bib, "utf8");
+  await writeFile(bib, text.replace("year = 1984", "year = 1984,\n  comment = {The *program*, line by line, with $x^2$.}"));
+  const page = await rig.openAt(folder);
+  await typeOnSecond(page);
+
+  await page.keyboard.type(" @knu");
+  const list = page.getByRole("listbox", { name: "Citations and cross-references" });
+  await list.locator("[data-summary]").waitFor();
+  assert.match(await list.locator("[data-summary]").innerText(), /^The program, line by line, with/);
+  await page.keyboard.press("Enter");
+  await until(async () => (await list.count()) === 0, "the offers to close");
+  await page.keyboard.press("Shift+ArrowLeft");
+  const about = page.locator("[data-pane=inspector]").getByRole("region", { name: "Library summary" });
+  await about.getByText("line by line").waitFor();
+  // The formula in it is drawn.
+  await about.locator("img, svg").first().waitFor();
   await page.close();
 });
 

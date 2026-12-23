@@ -28,7 +28,7 @@ export class InOrder {
   private running = false;
 
   constructor(
-    /** Asks the session where things stand and takes the answer in. */
+    /** Sends what the fields hold back, asks the session where things stand and takes the answer in. */
     private catchUp: () => Promise<void>,
     /** Which field has the keyboard. */
     private keyboard: () => unknown = () => (typeof document === "undefined" ? null : document.activeElement),
@@ -56,9 +56,11 @@ export class InOrder {
       command();
       return;
     }
+    // Asked before anything is held: what a field held back goes with the question, ahead of it.
+    const caughtUp = this.catchUp();
     this.held = [];
     // An answer that does not come must not leave the keyboard dead: `finally` runs anyway.
-    void this.catchUp()
+    void caughtUp
       .catch(() => {})
       .finally(() => {
         const before = this.keyboard();

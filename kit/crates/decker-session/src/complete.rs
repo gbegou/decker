@@ -9,7 +9,7 @@
 //! labels of the document and puts the lists together.
 
 use decker_doc::Document;
-use decker_science::bib::BibSource;
+use decker_science::bib::{BibEntry, BibSource};
 use decker_science::{complete, Candidate};
 use decker_text::{
     Acronym, AcronymForm, CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference,
@@ -48,6 +48,21 @@ pub struct Offer {
     pub kind: Offered,
     /// What to show and what to insert.
     pub candidate: Candidate,
+    /// For a work, the person's summary, in Markdown: it helps to choose what to cite. Empty for
+    /// none.
+    #[serde(default)]
+    pub summary: String,
+}
+
+/// An entry of the bibliography with what the person wrote about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct EntrySummary {
+    /// Its key.
+    pub key: String,
+    /// Its title, as plain text.
+    pub title: String,
+    /// The person's summary, in Markdown.
+    pub summary: String,
 }
 
 impl Offer {
@@ -107,7 +122,30 @@ impl Names<'_> {
             let others = library.entries().filter(|entry| own.iter().all(|file| file.file.entry(&entry.key).is_none()));
             offers.extend(offers_of(Offered::LibraryWork, complete::works(others, typed, limit)));
         }
+        for offer in offers.iter_mut().filter(|offer| matches!(offer.kind, Offered::Work | Offered::LibraryWork)) {
+            offer.summary =
+                self.summarized(&offer.candidate.insert).map(|(_, summary)| summary.to_string()).unwrap_or_default();
+        }
         offers
+    }
+
+    /// The entries of these keys that have a summary, in the same order.
+    pub fn summaries(&self, keys: &[String]) -> Vec<EntrySummary> {
+        let one = |key: &String| {
+            let (entry, summary) = self.summarized(key)?;
+            let title = decker_science::bib::plain(entry.get("title").unwrap_or(""));
+            Some(EntrySummary { key: key.clone(), title, summary: summary.to_string() })
+        };
+        keys.iter().filter_map(one).collect()
+    }
+
+    /// An entry with its summary: its own, else the one it has in the person's library. `None`
+    /// when it has neither.
+    fn summarized(&self, key: &str) -> Option<(&BibEntry, &str)> {
+        let own = self.companions.bibliography.iter().find_map(|file| file.file.entry(key));
+        let theirs = || self.library.and_then(|library| library.entry(key));
+        let found = own.filter(|entry| !entry.summary().is_empty()).or_else(theirs)?;
+        Some((found, found.summary())).filter(|(_, summary)| !summary.is_empty())
     }
 
     /// The notations whose name fits what is being typed in a formula.
@@ -138,7 +176,7 @@ pub(crate) fn formula_closed(text: &Text, caret: usize) -> Option<(usize, String
 
 /// Candidates as offers of one kind.
 fn offers_of(kind: Offered, candidates: Vec<Candidate>) -> Vec<Offer> {
-    candidates.into_iter().map(|candidate| Offer { kind, candidate }).collect()
+    candidates.into_iter().map(|candidate| Offer { kind, candidate, summary: String::new() }).collect()
 }
 
 #[cfg(test)]
@@ -191,5 +229,26 @@ mod tests {
         assert_eq!(closed("from $5 to $"), None);
         assert_eq!(closed("$5$"), None);
         assert_eq!(closed("one $"), None);
+    }
+
+    #[test]
+    fn a_work_is_offered_with_its_summary_or_the_one_the_library_has() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        let bib =
+            "@book{wave1, title = {A}, comment = {Mine.}}\n@book{wave2, title = {{B} c}}\n@book{wave3, title = {C}}";
+        std::fs::write(place.path().join("r.bib"), bib).expect("written");
+        let folder = Folder::at(place.path());
+        let mut companions = Companions::of(&folder);
+        companions.read_bibliography(&folder, &["r.bib".to_string()]);
+        let theirs = "@book{wave1, title = {A}, comment = {Theirs.}}\n@book{wave2, title = {B}, comment = {Read it.}}";
+        let library = BibSource::parse(theirs);
+        let names = Names { document: None, language: "en", companions: &companions, library: Some(&library) };
+
+        let offered: Vec<String> = names.after_at("wave", 10).into_iter().map(|offer| offer.summary).collect();
+        assert_eq!(offered, ["Mine.", "Read it.", ""]);
+        let keys = ["wave3", "wave2", "wave1", "gone"].map(str::to_string);
+        let summaries = names.summaries(&keys);
+        let found: Vec<(&str, &str)> = summaries.iter().map(|one| (one.key.as_str(), one.summary.as_str())).collect();
+        assert_eq!(found, [("wave2", "Read it."), ("wave1", "Mine.")]);
     }
 }

@@ -50,7 +50,7 @@
         class="swatch"
         class:current
         style:background={color}
-        title={say("talk.color")}
+        data-tip={say("talk.color")}
         aria-label={say("talk.color")}
         aria-pressed={current}
         data-color={color}
@@ -65,7 +65,7 @@
           type="button"
           class="width"
           class:current={talk.penWidth === width}
-          title={say("talk.width")}
+          data-tip={say("talk.width")}
           aria-label={say("talk.width")}
           aria-pressed={talk.penWidth === width}
           onmousedown={(event) => event.preventDefault()}

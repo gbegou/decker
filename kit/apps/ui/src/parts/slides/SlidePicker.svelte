@@ -125,7 +125,7 @@
       <fieldset>
         <legend>{say("picker.look")}</legend>
         {#each LOOKS as one}
-          <label title={say(one.hint)}>
+          <label data-tip={say(one.hint)}>
             <input type="radio" name="look" value={one.value} bind:group={look} />
             {say(one.words)}
           </label>

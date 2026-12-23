@@ -247,3 +247,48 @@ fn only_the_files_inside_the_folder_of_a_presentation_are_given_to_a_page() {
     assert_eq!(host.presentation_file(session, "clips/none.webm"), None);
     assert_eq!(host.presentation_file(SessionId(999), "clips/tide.webm"), None);
 }
+
+#[test]
+fn words_are_found_in_a_presentation_and_replaced_all_at_once() {
+    let (host, _received, _place, session) = opened();
+    let find = json!({"type": "Find", "value": {"session": session, "query": {
+        "words": "tides", "match_case": false, "whole_words": true}}});
+    let reply = call(&host, find.clone());
+    assert_eq!(reply["type"], "FoundInSlides");
+    let found = reply["value"].as_array().expect("the finds").len();
+    assert!(found >= 1, "the title of the first slide");
+    assert_eq!((&reply["value"][0]["start"], &reply["value"][0]["end"]), (&json!(0), &json!(5)));
+
+    let query = json!({"words": "Tides", "match_case": true, "whole_words": false});
+    let command = json!({"type": "ReplaceAll", "value": {"query": query, "with": "Waves"}});
+    let run = json!({"type": "SlidesRun", "value": {"session": session, "command": command}});
+    assert_eq!(call(&host, run), json!({"type": "Done"}));
+    assert_eq!(call(&host, find)["value"], json!([]));
+    assert!(model(&host, session)["slides"][0].to_string().contains("Waves"));
+}
+
+#[test]
+fn a_version_of_a_presentation_is_saved_and_restored() {
+    let (host, _received, _place, session) = opened();
+    let signer = json!({"name": "Ana", "email": ""});
+    let save = |note: &str| {
+        let value = json!({"session": session, "note": note, "signer": signer});
+        call(&host, json!({"type": "SaveVersion", "value": value}))
+    };
+    let first = save("As sent");
+    assert_eq!(first["type"], "Versions", "{first}");
+    let version = first["value"]["versions"][0]["id"].clone();
+    let text = |host: &Host| call(host, json!({"type": "Source", "value": {"session": session}}))["value"].to_string();
+    let before = text(&host);
+
+    let query = json!({"words": "Tides", "match_case": true, "whole_words": false});
+    let command = json!({"type": "ReplaceAll", "value": {"query": query, "with": "Waves"}});
+    call(&host, json!({"type": "SlidesRun", "value": {"session": session, "command": command}}));
+    assert_ne!(text(&host), before);
+    let value = json!({"session": session, "version": version, "signer": signer});
+    let list = call(&host, json!({"type": "RestoreVersion", "value": value}));
+    assert_eq!(list["type"], "Versions", "{list}");
+    // The state before was kept as a version too: "As sent", what was changed, what was restored.
+    assert_eq!(list["value"]["versions"].as_array().map(Vec::len), Some(3));
+    assert_eq!(text(&host), before);
+}

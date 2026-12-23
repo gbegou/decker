@@ -46,12 +46,12 @@
     {@const name = labelOf(element)}
     <div class="row" class:chosen={chosen.includes(element.id)} class:hidden={element.attrs.hidden} data-layer={element.id}>
       <button type="button" class="name" onclick={() => choose(element)}>{name}</button>
-      <button type="button" class="quiet icon" title={say("layers.forward", { name })} aria-label={say("layers.forward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Forward" })}><Icon name="up" size={14} /></button>
-      <button type="button" class="quiet icon" title={say("layers.backward", { name })} aria-label={say("layers.backward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Backward" })}><Icon name="down" size={14} /></button>
-      <label class:on={element.attrs.locked} title={say("layers.locked", { name })}>
+      <button type="button" class="quiet icon" data-tip={say("layers.forward", { name })} aria-label={say("layers.forward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Forward" })}><Icon name="up" size={14} /></button>
+      <button type="button" class="quiet icon" data-tip={say("layers.backward", { name })} aria-label={say("layers.backward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Backward" })}><Icon name="down" size={14} /></button>
+      <label class:on={element.attrs.locked} data-tip={say("layers.locked", { name })}>
         <input type="checkbox" data-lock checked={element.attrs.locked} aria-label={say("layers.locked", { name })} onchange={(event) => runOn(element, { type: "SetLocked", value: event.currentTarget.checked })} /><Icon name={element.attrs.locked ? "lock" : "unlock"} size={14} />
       </label>
-      <label class:on={element.attrs.hidden} title={say("layers.hidden", { name })}>
+      <label class:on={element.attrs.hidden} data-tip={say("layers.hidden", { name })}>
         <input type="checkbox" data-hide checked={element.attrs.hidden} aria-label={say("layers.hidden", { name })} onchange={(event) => runOn(element, { type: "SetHidden", value: event.currentTarget.checked })} /><Icon name={element.attrs.hidden ? "hidden" : "eye"} size={14} />
       </label>
     </div>

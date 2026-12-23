@@ -72,7 +72,7 @@ pub use reuse::{create_with_layouts, OverviewSlide, ReuseError, SlidesOverview};
 pub use shown::{
     ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, SlidesPdf, TextShown,
 };
-pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSite, SlideSpelling, SlideSquiggle};
+pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};
 

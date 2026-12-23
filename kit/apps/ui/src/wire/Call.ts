@@ -160,7 +160,15 @@ typed: string,
  * Whether the name is typed in a formula (notations are offered) or after
  * `@` (labels, acronyms, works).
  */
-formula: boolean, } } | { "type": "Source", "value": { 
+formula: boolean, } } | { "type": "Summaries", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The keys of the entries.
+ */
+keys: Array<string>, } } | { "type": "Source", "value": { 
 /**
  * The session.
  */

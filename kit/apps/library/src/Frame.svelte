@@ -149,11 +149,11 @@
 
 <div class="window">
   <header>
-    <h1 title={library.state.path}>{library.name}</h1>
+    <h1 data-tip={library.state.path}>{library.name}</h1>
     {#if own === true}
-      <span class="badge" title={say("manager.ownHelp")}>{say("manager.own")}</span>
+      <span class="badge" data-tip={say("manager.ownHelp")}>{say("manager.own")}</span>
     {:else if own === false}
-      <span class="badge warn" title={say("manager.otherHelp")}>{say("manager.other")}</span>
+      <span class="badge warn" data-tip={say("manager.otherHelp")}>{say("manager.other")}</span>
       <button type="button" class="link" onclick={() => void makeOwn()}>{say("manager.makeOwn")}</button>
     {/if}
     <span class="gap"></span>
@@ -162,14 +162,14 @@
       class="quiet icon"
       disabled={!library.state.undo}
       aria-label={say("manager.undo")}
-      title="{library.state.undo ? say('manager.undoStep', { step: library.state.undo }) : say('manager.undo')} ({shownShortcut('Mod+Z', mac)})"
+      data-tip="{library.state.undo ? say('manager.undoStep', { step: library.state.undo }) : say('manager.undo')} ({shownShortcut('Mod+Z', mac)})"
       onclick={() => void run(() => library.step(true))}><Icon name="undo" /></button>
     <button
       type="button"
       class="quiet icon"
       disabled={!library.state.redo}
       aria-label={say("manager.redo")}
-      title="{library.state.redo ? say('manager.redoStep', { step: library.state.redo }) : say('manager.redo')} ({shownShortcut('Mod+Shift+Z', mac)})"
+      data-tip="{library.state.redo ? say('manager.redoStep', { step: library.state.redo }) : say('manager.redo')} ({shownShortcut('Mod+Shift+Z', mac)})"
       onclick={() => void run(() => library.step(false))}><Icon name="redo" /></button>
     <label class="target">
       <span>{say("manager.target")}</span>
@@ -182,7 +182,7 @@
       </select>
     </label>
     <button type="button" class="quiet" onclick={() => (box = "options")}>{say("manager.options")}</button>
-    <button type="button" class="quiet" title="{say('manager.help')} (F1)" onclick={() => (box = "help")}>{say("manager.help")}</button>
+    <button type="button" class="quiet" data-tip="{say('manager.help')} (F1)" onclick={() => (box = "help")}>{say("manager.help")}</button>
   </header>
   {#if library.state.error}
     <p class="notice" role="alert">{say("manager.unreadable", { why: library.state.error })}</p>
@@ -200,7 +200,7 @@
   {#if said}
     <div class="toast" role={said.failed ? "alert" : "status"}>
       <span>{said.text}</span>
-      <button type="button" class="quiet icon" aria-label={say("manager.close")} title={say("manager.close")} onclick={() => (said = null)}><Icon name="close" /></button>
+      <button type="button" class="quiet icon" aria-label={say("manager.close")} data-tip={say("manager.close")} onclick={() => (said = null)}><Icon name="close" /></button>
     </div>
   {/if}
 </div>

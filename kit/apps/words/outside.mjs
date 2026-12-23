@@ -10,7 +10,7 @@ import { parse } from "svelte/compiler";
 import ts from "typescript";
 
 /** Attributes a person sees or hears. */
-const SPOKEN = new Set(["title", "aria-label", "aria-description", "placeholder", "alt", "label"]);
+const SPOKEN = new Set(["title", "data-tip", "aria-label", "aria-description", "placeholder", "alt", "label"]);
 
 /** Texts of the interface that are not words to translate, each with the reason. */
 const ALLOWED = [

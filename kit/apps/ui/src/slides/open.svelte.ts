@@ -14,6 +14,12 @@
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn
 // again when it changes. That is why this file is called `.svelte.ts`.
 
+import type { EntrySummary } from "../wire/EntrySummary";
+import type { Spelled } from "../wire/Spelled";
+import type { Query } from "../wire/Query";
+import type { SlideSpan } from "../wire/SlideSpan";
+import { VersionCalls } from "../document/versions";
+import { Unsent } from "../document/unsent";
 import type { Backend } from "../backend/backend";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
@@ -122,8 +128,8 @@ export class OpenPresentation implements SlideSource {
   /** Called each time the session says it saved: a drawing's document then shows it again. */
   onsaved: (() => void) | null = null;
 
-  /** Sends what a field holds back, when one does: see `holdsUnsent`. */
-  private unsent: (() => void) | null = null;
+  /** What its fields hold back until a pause in the typing. */
+  readonly unsent = new Unsent();
   /** Stops listening to the pushes. */
   private stop: () => void = () => {};
   /** Whether the model is being asked for now. */
@@ -137,6 +143,8 @@ export class OpenPresentation implements SlideSource {
 
   /** Spelling: the misspelt words and the calls about them. */
   readonly spell: SlideSpell;
+  /** Its versions. */
+  readonly versions: VersionCalls;
   /** Those waiting for the next description of the selection: see `nextShown`. */
   private shownWaiting: (() => void)[] = [];
   /** The folder the files of the presentation are in: its own for a folder, the working folder for a `.dks` file. */
@@ -152,6 +160,7 @@ export class OpenPresentation implements SlideSource {
     readonly path: string,
   ) {
     this.spell = new SlideSpell(backend, session);
+    this.versions = new VersionCalls(backend, this);
   }
 
   /**
@@ -387,6 +396,8 @@ export class OpenPresentation implements SlideSource {
 
   /** Asks the session where things stand now, ahead of the slides. */
   private async catchUp(): Promise<void> {
+    // The answer would else be that there is nothing to save, just after a key in the source.
+    this.flush();
     const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
     if (reply.type !== "Now") return;
     const { slides, modified, undo, redo } = reply.value;
@@ -421,6 +432,18 @@ export class OpenPresentation implements SlideSource {
   async complete(typed: string, formula = false): Promise<Offer[]> {
     const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
     return reply.type === "Offers" ? reply.value : [];
+  }
+
+  /** What the person wrote about these entries: those that have a summary. */
+  async summaries(keys: string[]): Promise<EntrySummary[]> {
+    const reply = await this.backend.call({ type: "Summaries", value: { session: this.session, keys } });
+    return reply.type === "Summaries" ? reply.value : [];
+  }
+
+  /** Draws symbols as they print, each an SVG; `null` for one that cannot be drawn. */
+  async drawSymbols(symbols: Spelled[]): Promise<(string | null)[]> {
+    const reply = await this.backend.call({ type: "DrawSymbols", value: { symbols } });
+    return reply.type === "Drawn" ? reply.value : symbols.map(() => null);
   }
 
   /** Reads a formula written in LaTeX as Typst math; `null` when it cannot. */
@@ -467,14 +490,15 @@ export class OpenPresentation implements SlideSource {
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
-  /** Says how to send what a field holds back; `null` when the field goes away. */
-  holdsUnsent(send: (() => void) | null): void {
-    this.unsent = send;
-  }
-
   /** Has what was typed and not sent yet sent now. */
   flush(): void {
-    this.unsent?.();
+    this.unsent.send();
+  }
+
+  /** Every place where some words are, in the slides and their notes. */
+  async find(query: Query): Promise<SlideSpan[]> {
+    const reply = await this.backend.call({ type: "Find", value: { session: this.session, query } });
+    return reply.type === "FoundInSlides" ? reply.value : [];
   }
 
   /** Reads the presentation again from its file, dropping what was not saved. */

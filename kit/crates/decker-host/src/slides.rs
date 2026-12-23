@@ -124,64 +124,66 @@ impl Host {
         if !named {
             return Err(call);
         }
-        let reply = match call {
-            Call::Close { session } => {
-                // Taken out of the list first, so that the lock is not held while the
-                // thread stops (dropping the session stops it).
-                let closed = self.presentations().remove(&session);
-                drop(closed);
-                Reply::Done
-            }
-            Call::Save { session } => self.send_slides(session, SlideRequest::Save),
-            Call::Reload { session } => self.send_slides(session, SlideRequest::Reload),
-            Call::ShowAll { session } => self.send_slides(session, SlideRequest::ShowAll),
-            Call::SetSource { session, text } => self.send_slides(session, SlideRequest::SetSource(text)),
-            Call::SetAuthor { session, author } => self.send_slides(session, SlideRequest::SetAuthor(author)),
-            Call::Recover { session, take } => self.recover_slides(session, take),
-            Call::Source { session } => {
-                let text = |open: &mut OpenPresentation| open.source().map_err(|error| error.to_string());
-                self.ask_slides(session, Box::new(move |open| text(open).map_or_else(Reply::Failed, Reply::Source)))
-            }
-            Call::Now { session } => self.ask_slides(session, Box::new(now)),
-            Call::AddPicture { session, path } => self.ask_slides(
-                session,
-                Box::new(move |open| match open.folder().take_in(Path::new(&path)) {
-                    Ok(inside) => Reply::Path(inside),
-                    Err(error) => Reply::Failed(error.to_string()),
-                }),
-            ),
-            Call::AddPictureData { session, name, data } => {
-                self.ask_slides(session, Box::new(move |open| crate::host::picture_from(open.folder(), &name, &data)))
-            }
-            Call::Export { session, format, path } => {
-                let engine = Arc::clone(&self.engine);
-                self.ask_slides(session, Box::new(move |open| exported(open, &engine, format, &path)))
-            }
-            // The versions of a folder are the same whatever the folder holds.
-            Call::Versions { session } => {
-                self.ask_slides(session, Box::new(|open| crate::versions::listed(open.folder())))
-            }
-            Call::SaveVersion { session, note, signer } => {
-                self.send_slides(session, SlideRequest::Save);
-                let save = move |open: &mut OpenPresentation| {
-                    crate::versions::save(open.folder(), open.is_modified(), &note, &signer)
-                };
-                self.ask_slides(session, Box::new(save))
-            }
-            Call::RestoreVersion { session, version, signer } => {
-                // As for a document: what is not saved yet goes into the version kept before.
-                self.send_slides(session, SlideRequest::Save);
-                let restore =
-                    move |open: &mut OpenPresentation| crate::versions::restore(open.folder(), &version, &signer);
-                let reply = self.ask_slides(session, Box::new(restore));
-                if matches!(reply, Reply::Versions(_)) {
-                    self.send_slides(session, SlideRequest::Reload);
+        let reply =
+            match call {
+                Call::Close { session } => {
+                    // Taken out of the list first, so that the lock is not held while the
+                    // thread stops (dropping the session stops it).
+                    let closed = self.presentations().remove(&session);
+                    drop(closed);
+                    Reply::Done
                 }
-                reply
-            }
-            // `shared_session` names only the calls above.
-            other => return Err(other),
-        };
+                Call::Save { session } => self.send_slides(session, SlideRequest::Save),
+                Call::Reload { session } => self.send_slides(session, SlideRequest::Reload),
+                Call::ShowAll { session } => self.send_slides(session, SlideRequest::ShowAll),
+                Call::SetSource { session, text } => self.send_slides(session, SlideRequest::SetSource(text)),
+                Call::SetAuthor { session, author } => self.send_slides(session, SlideRequest::SetAuthor(author)),
+                Call::Recover { session, take } => self.recover_slides(session, take),
+                Call::Source { session } => {
+                    let text = |open: &mut OpenPresentation| open.source().map_err(|error| error.to_string());
+                    self.ask_slides(session, Box::new(move |open| text(open).map_or_else(Reply::Failed, Reply::Source)))
+                }
+                Call::Now { session } => self.ask_slides(session, Box::new(now)),
+                Call::AddPicture { session, path } => self.ask_slides(
+                    session,
+                    Box::new(move |open| match open.folder().take_in(Path::new(&path)) {
+                        Ok(inside) => Reply::Path(inside),
+                        Err(error) => Reply::Failed(error.to_string()),
+                    }),
+                ),
+                Call::AddPictureData { session, name, data } => self
+                    .ask_slides(session, Box::new(move |open| crate::host::picture_from(open.folder(), &name, &data))),
+                Call::Export { session, format, path } => {
+                    let engine = Arc::clone(&self.engine);
+                    self.ask_slides(session, Box::new(move |open| exported(open, &engine, format, &path)))
+                }
+                Call::Find { session, query } => self
+                    .ask_slides(session, Box::new(move |open| Reply::FoundInSlides(open.presentation().find(&query)))),
+                // The versions of a folder are the same whatever the folder holds.
+                Call::Versions { session } => {
+                    self.ask_slides(session, Box::new(|open| crate::versions::listed(open.folder())))
+                }
+                Call::SaveVersion { session, note, signer } => {
+                    self.send_slides(session, SlideRequest::Save);
+                    let save = move |open: &mut OpenPresentation| {
+                        crate::versions::save(open.folder(), open.is_modified(), &note, &signer)
+                    };
+                    self.ask_slides(session, Box::new(save))
+                }
+                Call::RestoreVersion { session, version, signer } => {
+                    // As for a document: what is not saved yet goes into the version kept before.
+                    self.send_slides(session, SlideRequest::Save);
+                    let restore =
+                        move |open: &mut OpenPresentation| crate::versions::restore(open.folder(), &version, &signer);
+                    let reply = self.ask_slides(session, Box::new(restore));
+                    if matches!(reply, Reply::Versions(_)) {
+                        self.send_slides(session, SlideRequest::Reload);
+                    }
+                    reply
+                }
+                // `shared_session` names only the calls above.
+                other => return Err(other),
+            };
         Ok(reply)
     }
 
@@ -304,6 +306,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::Recover { session, .. }
         | Call::Source { session }
         | Call::Now { session }
+        | Call::Find { session, .. }
         | Call::AddPicture { session, .. }
         | Call::AddPictureData { session, .. }
         | Call::Versions { session }

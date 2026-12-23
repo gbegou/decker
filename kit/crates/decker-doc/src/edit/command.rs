@@ -256,6 +256,14 @@ pub enum Command {
         /// The new words.
         with: String,
     },
+    /// [`Editor::replace_in_title_block`]: other words in the title, the abstract and the
+    /// keywords.
+    ReplaceInTitleBlock {
+        /// What is looked for.
+        query: Query,
+        /// The new words.
+        with: String,
+    },
 }
 
 impl Command {
@@ -332,6 +340,7 @@ impl Editor<'_> {
             Command::SetTracking(on) => self.set_tracking(on),
             Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
             Command::ReplaceAll { query, with } => self.replace_all(&query, &with),
+            Command::ReplaceInTitleBlock { query, with } => self.replace_in_title_block(&query, &with),
             Command::RenameCitations { from, to } => self.rename_citations(&from, &to),
             Command::RenameNotation { from, to } => self.rename_notation(&from, &to),
             // The commands of `run`. `unreachable!` stops the program with a message if

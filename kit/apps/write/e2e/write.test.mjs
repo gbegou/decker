@@ -645,6 +645,16 @@ test("words are found one after the other, and replaced one by one or all at onc
   await bar.getByRole("textbox", { name: "Find" }).fill("Tides");
   await bar.getByRole("button", { name: "Show in title block" }).click();
   await until(() => page.evaluate(() => document.activeElement?.closest("[data-pane=whole]") !== null), "the panel of the title");
+  // It is replaced there too, which leaves nothing to say.
+  await bar.getByRole("textbox", { name: "Replace with" }).fill("Waves");
+  await bar.getByRole("button", { name: "Replace in title block" }).click();
+  await until(async () => (await bar.locator("[data-find=title-block]").count()) === 0, "the title without these words");
+  // The shortcut comes back to the bar from the panel.
+  await page.locator("[data-pane=whole] input, [data-pane=whole] textarea").first().focus();
+  await page.keyboard.press("Control+f");
+  assert.equal(await bar.getByRole("textbox", { name: "Find" }).evaluate((field) => field === document.activeElement), true);
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /title = "Waves"/);
   await page.close();
 });
 

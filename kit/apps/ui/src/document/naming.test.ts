@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import type { Offer } from "../wire/Offer";
 import { Naming } from "./naming.svelte";
 
-const offer = (insert: string): Offer => ({ kind: "Work", candidate: { insert, label: insert, detail: "" } });
+const offer = (insert: string): Offer => ({ kind: "Work", candidate: { insert, label: insert, detail: "" }, summary: "" });
 
 /** Waits for the answers already given to be handled. */
 const settled = () => new Promise((resolve) => setTimeout(resolve));

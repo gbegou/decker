@@ -55,7 +55,7 @@
         type="button"
         class:current={slide === current}
         data-overview-slide={rank + 1}
-        title={say("talk.goTo", { number: rank + 1 })}
+        data-tip={say("talk.goTo", { number: rank + 1 })}
         style:aspect-ratio="{deck.size.width} / {deck.size.height}"
         use:shownInView={slide === current}
         onclick={() => onchoose(slide)}

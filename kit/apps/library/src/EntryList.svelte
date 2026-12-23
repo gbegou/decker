@@ -95,10 +95,10 @@
           <span class="who">{authorsLine(work, say("bibliography.and"), say("bibliography.etAl")) || work.key}</span>
           <span class="year">{work.year}</span>
           {#if work.missing.length > 0}<span class="badge warn">{say("manager.incomplete")}</span>{/if}
-          {#if work.summary}<span class="mark" title={say("manager.summary")}><Icon name="note" size={13} /></span>{/if}
-          {#if work.attached.length > 0}<span class="mark" title={say("manager.field.file")}><Icon name="file" size={13} /></span>{/if}
+          {#if work.summary}<span class="mark" data-tip={say("manager.summary")}><Icon name="note" size={13} /></span>{/if}
+          {#if work.attached.length > 0}<span class="mark" data-tip={say("manager.field.file")}><Icon name="file" size={13} /></span>{/if}
         </span>
-        <span class="title" title={work.title}>{work.title || kindLabel(work.kind)}</span>
+        <span class="title" data-tip={work.title}>{work.title || kindLabel(work.kind)}</span>
         <span class="where">{work.container}</span>
       </div>
     {:else}

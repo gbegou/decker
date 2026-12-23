@@ -22,7 +22,7 @@ use decker_session::{
 };
 use decker_session::{SlideSquiggle, Squiggle};
 // F7 in a document (see `spelling.rs`).
-use decker_session::FoundMisspelt;
+use decker_session::{EntrySummary, FoundMisspelt};
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged, Spelled};
 // What scripts add (see `scripting.rs`).
@@ -31,7 +31,7 @@ use decker_session::{Selection, Settled, Shown, SlideShown};
 use crate::macros::{Interpreter, MacroConsent, MacroList, MacroScope};
 // What assistants add (see `assistants.rs`).
 use decker_session::PersonSaid;
-use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
+use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection, SlideSpan};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -195,6 +195,14 @@ pub enum Call {
         /// `@` (labels, acronyms, works).
         formula: bool,
     },
+    /// What the person wrote about entries that are cited, in a document or on a slide. Answered
+    /// by [`Reply::Summaries`].
+    Summaries {
+        /// The session.
+        session: SessionId,
+        /// The keys of the entries.
+        keys: Vec<String>,
+    },
     /// The document as source: its Markdown. Answered by [`Reply::Source`].
     Source {
         /// The session.
@@ -208,8 +216,8 @@ pub enum Call {
         /// The whole source.
         text: String,
     },
-    /// Every place where some words are in the document. Answered by
-    /// [`Reply::Found`].
+    /// Every place where some words are in the document or the presentation. Answered by
+    /// [`Reply::Found`], or [`Reply::FoundInSlides`].
     Find {
         /// The session.
         session: SessionId,
@@ -1107,10 +1115,14 @@ pub enum Reply {
     },
     /// What can complete the name being typed.
     Offers(Vec<Offer>),
+    /// The entries asked about that have a summary.
+    Summaries(Vec<EntrySummary>),
     /// The document as source.
     Source(String),
     /// The places where the words looked for are, in the order of the document.
     Found(Vec<Span>),
+    /// The places where the words looked for are, in the reading order of the presentation.
+    FoundInSlides(Vec<SlideSpan>),
     /// The selection as source; `None` when nothing is selected.
     Copied(Option<String>),
     /// The selection as source and as HTML; `None` when nothing is selected.

@@ -135,7 +135,7 @@
           <button
             type="button"
             class="quiet icon"
-            title={say("whole.removeAuthor")}
+            data-tip={say("whole.removeAuthor")}
             aria-label={say("whole.removeAuthor")}
             onclick={() =>
               changeMeta((copy) => {

@@ -274,4 +274,12 @@ query: Query,
 /**
  * The new words.
  */
+with: string, } } | { "type": "ReplaceInTitleBlock", "value": { 
+/**
+ * What is looked for.
+ */
+query: Query, 
+/**
+ * The new words.
+ */
 with: string, } };

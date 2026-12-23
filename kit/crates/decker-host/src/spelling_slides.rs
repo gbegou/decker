@@ -18,7 +18,7 @@ fn done_or_failed(result: Result<(), SpellError>) -> Reply {
 }
 
 /// A place of a presentation, or `None` when the place is in a document.
-fn slide_place(at: SpellPlace) -> Option<(decker_session::SlideSite, usize)> {
+fn slide_place(at: SpellPlace) -> Option<(decker_slides::SlideSite, usize)> {
     match at {
         SpellPlace::Slide { site, offset } => Some((site, offset)),
         SpellPlace::Document(_) => None,

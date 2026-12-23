@@ -1,0 +1,101 @@
+// decker Stage from end to end: words found and replaced in the slides and in the speaker notes,
+// and versions of the presentation saved and restored.
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** The rank of the slide shown, from 0. */
+const shown = (page) =>
+  page.evaluate(() => {
+    const id = document.querySelector(".sheet[data-slide]")?.dataset.slide;
+    return [...document.querySelectorAll("[data-slide-item]")].findIndex((item) => item.dataset.slideItem === id);
+  });
+
+/** Saves with the keyboard, waits for the file to be written and gives it. */
+async function saved(page, file) {
+  const status = page.locator("[data-status=saved]");
+  await until(async () => (await status.innerText()) === "Not saved", "the change to be shown");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await status.innerText()) === "Saved", "the presentation to be saved");
+  return readFile(file, "utf8");
+}
+
+test("words are found in the notes and on the slides, and replaced one by one or all at once", async () => {
+  const { page, file } = await rig.open(1, undefined, (text) => text.replace("Start with the photograph.", "Show the Tank, not the sea."));
+  await page.locator("svg.overlay").first().waitFor();
+  await page.keyboard.press("Control+f");
+  const bar = page.getByRole("search", { name: "Find and replace" });
+  const words = bar.getByRole("textbox", { name: "Find" });
+  const count = bar.locator("[data-find=count]");
+  await words.fill("tank");
+  await until(async () => (await count.innerText()) === "0 of 3", "the finds");
+
+  // The first is in the notes of the first slide, marked there; the keyboard stays in the bar.
+  await page.keyboard.press("Enter");
+  await page.locator("[data-pane=notes] [data-found]").waitFor();
+  assert.equal(await page.locator("[data-pane=notes] [data-found]").innerText(), "Tank");
+  assert.equal(await shown(page), 0);
+  // The second is the title of the third slide, which comes and shows it selected.
+  await page.keyboard.press("Enter");
+  await until(async () => (await count.innerText()) === "2 of 3" && (await shown(page)) === 2, "the slide of the second find");
+  await page.locator("rect.letters").first().waitFor({ state: "attached" });
+  assert.equal(await page.locator("[data-found]").count(), 0, "the notes are not marked any more");
+  assert.equal(await words.evaluate((field) => field === document.activeElement), true);
+
+  await bar.getByRole("textbox", { name: "Replace with" }).fill("basin");
+  await bar.getByRole("button", { name: "Replace", exact: true }).click();
+  await until(async () => (await count.innerText()) === "2 of 2", "the find that is left on this slide");
+  await bar.getByRole("button", { name: "Replace all" }).click();
+  await until(async () => (await count.innerText()) === "No results", "nothing left to find");
+  await page.keyboard.press("Escape");
+  await until(async () => (await bar.count()) === 0, "the bar to close");
+  const text = await saved(page, file);
+  assert.match(text, /In the basin/);
+  assert.match(text, /Show the basin, not the sea\./);
+  await page.close();
+});
+
+test("a version of a presentation is saved, and restored after changes", async () => {
+  const { page, file } = await rig.open();
+  await page.locator("svg.overlay").first().waitFor();
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.locator("[data-menu-command=toggleVersions]").click();
+  const versions = page.getByRole("region", { name: "Versions" });
+  await versions.getByPlaceholder("Description").fill("As presented");
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await versions.getByText("As presented").waitFor();
+  const before = await readFile(file, "utf8");
+  assert.equal(await versions.getByRole("button", { name: "Compare" }).count(), 0, "only a document is compared");
+
+  await page.locator("textarea[data-notes]").fill("Say hello.");
+  // The version takes the notes even before the pause after which they are sent.
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await until(async () => (await versions.getByRole("article").count()) === 2, "the second version");
+  assert.match(await readFile(file, "utf8"), /Say hello\./);
+
+  await versions.getByRole("article").filter({ hasText: "As presented" }).getByRole("button", { name: "Restore" }).click();
+  await until(async () => (await page.locator("textarea[data-notes]").inputValue()) === "Start with the photograph.", "the notes of the version");
+  assert.equal(await readFile(file, "utf8"), before);
+  await page.close();
+});
+
+test("notes just typed are in the file that Ctrl+S writes", async () => {
+  const { page, file } = await rig.open();
+  await page.locator("svg.overlay").first().waitFor();
+  await page.locator("textarea[data-notes]").click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Say hello.");
+  await page.keyboard.press("Control+s");
+  await until(async () => /Say hello\./.test(await readFile(file, "utf8")), "the notes in the file");
+  await page.waitForTimeout(700);
+  assert.equal(await page.locator("[data-status=saved]").innerText(), "Saved");
+  await page.close();
+});

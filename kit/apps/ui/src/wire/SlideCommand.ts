@@ -18,6 +18,7 @@ import type { ParagraphChange } from "./ParagraphChange";
 import type { PathNode } from "./PathNode";
 import type { Point } from "./Point";
 import type { Preset } from "./Preset";
+import type { Query } from "./Query";
 import type { Rect } from "./Rect";
 import type { Reveal } from "./Reveal";
 import type { ReviewCommand } from "./ReviewCommand";
@@ -25,6 +26,7 @@ import type { Settings } from "./Settings";
 import type { Size } from "./Size";
 import type { SlideChange } from "./SlideChange";
 import type { SlideLayout } from "./SlideLayout";
+import type { SlideSpan } from "./SlideSpan";
 import type { Step } from "./Step";
 import type { StyleChange } from "./StyleChange";
 import type { Text } from "./Text";
@@ -163,7 +165,23 @@ what: NewSlide, } } | { "type": "MoveSlides", "value": {
 /**
  * The rank the first of them takes.
  */
-to: number, } } | { "type": "UseLayout", "value": string | null } | { "type": "ChangeSlides", "value": SlideChange } | { "type": "SetNotes", "value": Text } | { "type": "AddLayout", "value": { 
+to: number, } } | { "type": "UseLayout", "value": string | null } | { "type": "ChangeSlides", "value": SlideChange } | { "type": "SetNotes", "value": Text } | { "type": "ReplaceFound", "value": { 
+/**
+ * The find.
+ */
+span: SlideSpan, 
+/**
+ * The words that take its place.
+ */
+with: string, } } | { "type": "ReplaceAll", "value": { 
+/**
+ * What is looked for.
+ */
+query: Query, 
+/**
+ * The words that take its place.
+ */
+with: string, } } | { "type": "AddLayout", "value": { 
 /**
  * Its name.
  */

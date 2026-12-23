@@ -89,10 +89,12 @@
 >
   {#if !drawing}
     {#each links as link}
+      {@const leads = link.target.type === "Page" ? say("talk.linkPage", { number: link.target.value + 1 }) : link.target.value}
       <button
         type="button"
         class="link"
-        title={link.target.type === "Page" ? say("talk.linkPage", { number: link.target.value + 1 }) : link.target.value}
+        aria-label={leads}
+        data-tip={leads}
         data-link={link.target.type === "Page" ? `page:${link.target.value}` : link.target.value}
         style:left="{link.x * 100}%"
         style:top="{link.y * 100}%"

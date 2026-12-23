@@ -15,14 +15,17 @@
   import { notesWords, segments } from "../../slides/spelling";
   import { notesEdited, notesShown, placeInField } from "../../slides/text";
   import type { SlideSite } from "../../wire/SlideSite";
+  import type { SlideSpan } from "../../wire/SlideSpan";
   import { say } from "../../words/words";
 
   interface Props {
     presentation: OpenPresentation;
     /** Opens the menu of a misspelt word at a point of the window. */
     oncontext?: (x: number, y: number, site: SlideSite, offset: number) => void;
+    /** The find of the search bar that is in the notes of a slide, to mark; `null` for none. */
+    found?: SlideSpan | null;
   }
-  let { presentation, oncontext }: Props = $props();
+  let { presentation, oncontext, found = null }: Props = $props();
 
   /** How long after the last key the notes are sent, in milliseconds. */
   const PAUSE = 500;
@@ -47,6 +50,26 @@
       : [],
   );
   const pieces = $derived(segments(value, wrong, caret));
+
+  /** The notes cut where the find of the search bar starts and ends; nothing when it is not in them. */
+  const marked = $derived(
+    found && slide && found.slide === slide.id && found.site.type === "Notes" && value === plain
+      ? segments(value, [{ start: placeInField(slide.notes, found.start), end: placeInField(slide.notes, found.end) }], null)
+      : [],
+  );
+  let finds: HTMLDivElement | undefined = $state();
+  // The find comes into sight when the notes are longer than the field.
+  $effect(() => {
+    if (marked.length === 0 || !field) return;
+    const mark = finds?.querySelector<HTMLElement>("mark");
+    if (mark) field.scrollTop = Math.max(0, mark.offsetTop - field.clientHeight / 2);
+    scrolled();
+  });
+
+  /** Keeps what is drawn behind the field where its text is. */
+  function scrolled(): void {
+    for (const layer of [mirror, finds]) if (layer && field) layer.scrollTop = field.scrollTop;
+  }
 
   /** Notes the field's text and caret after a key, a click or a change of slide. */
   function look(): void {
@@ -88,6 +111,9 @@
     presentation.run({ type: "SetNotes", value: notesEdited(before, field.value) });
   }
 
+  // A save asked while the notes wait for a pause takes them as they are.
+  $effect(() => presentation.unsent.hold(send));
+
   // The field shows the notes of the slide, unless the person is typing in it.
   $effect(() => {
     const text = plain;
@@ -99,6 +125,9 @@
 <section class="notes" aria-label={say("notes.title")}>
   <div class="wrap">
     <div class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece}{#if piece.wrong}<span class="wrong" data-squiggle data-place={piece.place}>{piece.text}</span>{:else}{piece.text}{/if}{/each}</div>
+    {#if marked.length > 0}
+      <div class="mirror" bind:this={finds} aria-hidden="true">{#each marked as piece}{#if piece.wrong}<mark data-found>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</div>
+    {/if}
     <textarea
       bind:this={field}
       data-notes
@@ -107,6 +136,8 @@
       spellcheck="false"
       oninput={() => {
         typedFor = presentation.slide;
+        // Known at once, so that "Save" is offered before the notes are sent.
+        presentation.modified = true;
         look();
         clearTimeout(waiting);
         waiting = setTimeout(send, PAUSE);
@@ -115,7 +146,7 @@
       onclick={look}
       onfocus={look}
       oncontextmenu={context}
-      onscroll={() => mirror && field && (mirror.scrollTop = field.scrollTop)}
+      onscroll={scrolled}
       onblur={() => {
         send();
         look();
@@ -163,6 +194,10 @@
     color: transparent;
     overflow: hidden;
     pointer-events: none;
+  }
+  mark {
+    color: transparent;
+    background: var(--accent-soft);
   }
   .wrong {
     text-decoration: underline wavy var(--error);

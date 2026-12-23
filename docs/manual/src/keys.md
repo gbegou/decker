@@ -185,6 +185,7 @@ Ctrl and **⌥** for Alt.
 | Save | `Ctrl+S` | Save the open file. |
 | Save as… | `Ctrl+Shift+S` | Save a copy with its versions under another name, and continue in the copy. |
 | Save as folder… |  | Save a copy as a folder, to keep it in git or edit its text by hand, and continue in the copy. |
+| Versions |  | Show or hide the versions of the document, to save, compare or restore one. |
 | Export handout (PDF)… | `Ctrl+Shift+E` | Save the slides of the handout as a PDF, one page per slide, with every build shown. |
 | Export talk (PDF)… |  | Save the slides of the talk as a PDF, one page per click, to present from a PDF viewer. |
 | Export all slides (PDF)… |  | Save every slide as a PDF, drafts included, one page per slide, to proofread. |
@@ -212,6 +213,7 @@ Ctrl and **⌥** for Alt.
 | Delete |  | Delete the selected elements or slides. |
 | Copy style | `Ctrl+Alt+C` | Copy the formatting of the selected element: fill, outline, alignment, size and font. |
 | Paste style | `Ctrl+Alt+V` | Apply the copied formatting to the selected elements. |
+| Find and replace… | `Ctrl+F` | Find text in the document and replace it. |
 | Select all | `Ctrl+A` | Select every element of the slide. |
 | Select same type |  | Select every element of the slide with the type of the selected one. |
 | All commands… | `Ctrl+Shift+P` | Find a command by its name. |
@@ -361,6 +363,7 @@ Ctrl and **⌥** for Alt.
 | Go to properties | `F4` | Show the properties of the selection and move the keyboard there, or back to the text. |
 | Source | `Ctrl+Alt+S` | Show or hide the source of the presentation (presentation.toml). |
 | Changes and comments |  | Show or hide the list of tracked changes and comments. |
+| Versions |  | Show or hide the versions of the document, to save, compare or restore one. |
 | Problems |  | Show or hide the errors and warnings about the document. |
 | Snap to guides |  | Snap dragged elements to the edges and centers of the slide and of other elements. Hold Alt to move freely. |
 | Grid |  | Show a 20-point grid on the slide and snap to it. |

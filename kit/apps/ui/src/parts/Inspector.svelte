@@ -144,12 +144,6 @@
   }
 
   /** The formula, the citation in the line is done: the caret goes after it, and one types on. */
-  /** The entries of the document, with the summaries of the person's library, read if it was not. */
-  async function citedWorks(): Promise<Work[]> {
-    await document.library();
-    return (await document.works())?.works ?? [];
-  }
-
   function atomDone(): void {
     document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
     onwent?.();
@@ -186,7 +180,7 @@
       ondone={atomDone}
       {names}
       {latex}
-      library={{ works: citedWorks, draw: (symbols) => document.drawSymbols(symbols) }}
+      library={{ summaries: (keys) => document.summaries(keys), draw: (symbols) => document.drawSymbols(symbols) }}
     />
   {:else if block?.kind.type === "Raw"}
     <RawPanel

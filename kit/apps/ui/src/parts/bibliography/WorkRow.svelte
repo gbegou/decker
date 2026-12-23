@@ -35,7 +35,7 @@
   <div class="head">
     <strong class="key">{work.key}</strong>
     <span class="kind">{kindLabel(work.kind)}</span>
-    {#if marks.uncited}<span class="badge" title={say("bibliography.uncited")}>{say("bibliography.uncited")}</span>{/if}
+    {#if marks.uncited}<span class="badge" data-tip={say("bibliography.uncited")}>{say("bibliography.uncited")}</span>{/if}
     {#if work.differs}<span class="badge warn">{say("library.differsFromLibrary")}</span>{/if}
     {#if work.in_library === false}<span class="badge">{say("library.notInLibrary")}</span>{/if}
   </div>
@@ -57,8 +57,8 @@
   <div class="row">
     <button type="button" onclick={oncite}>{say("bibliography.cite")}</button>
     <button type="button" onclick={onedit}>{say("bibliography.edit")}</button>
-    <button type="button" class="quiet icon" aria-label={say("bibliography.duplicate")} title={say("bibliography.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>
-    <button type="button" class="quiet icon" aria-label={say("bibliography.delete")} title={say("bibliography.delete")} onclick={ondelete}><Icon name="trash" /></button>
+    <button type="button" class="quiet icon" aria-label={say("bibliography.duplicate")} data-tip={say("bibliography.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>
+    <button type="button" class="quiet icon" aria-label={say("bibliography.delete")} data-tip={say("bibliography.delete")} onclick={ondelete}><Icon name="trash" /></button>
     {#if work.differs && onupdate}<button type="button" onclick={onupdate}>{say("library.update")}</button>{/if}
     {#if (work.differs || work.in_library === false) && onsend}<button type="button" onclick={onsend}>{say("library.send")}</button>{/if}
     {#if work.uses.length > 0}

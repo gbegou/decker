@@ -19,6 +19,7 @@
   import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
   import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
+  import FindBar from "$ui/parts/FindBar.svelte";
   import FormatBar from "$ui/parts/FormatBar.svelte";
   import Help from "$ui/parts/Help.svelte";
   import Palette from "$ui/parts/Palette.svelte";
@@ -30,6 +31,7 @@
   import SlideStatus from "$ui/parts/slides/SlideStatus.svelte";
   import CanvasMenu from "$ui/parts/slides/CanvasMenu.svelte";
   import SlideTextMenu from "$ui/parts/slides/SlideTextMenu.svelte";
+  import Versions from "$ui/parts/Versions.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import DesignSorter from "$ui/parts/slides/DesignSorter.svelte";
   import Notes from "$ui/parts/slides/Notes.svelte";
@@ -44,9 +46,11 @@
   import { canvasMenu } from "./canvasMenu";
   import { TABLE_MENU } from "./tableCommands";
   import { Reuse } from "$ui/slides/reuse.svelte";
+  import { slidesFinder } from "$ui/slides/finder";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
   import { isIn, shownNumber } from "$ui/slides/visibility";
+  import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { ExportFormat } from "$ui/wire/ExportFormat";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
@@ -99,6 +103,8 @@
     notes: true,
     inspector: true,
     review: false,
+    find: false,
+    versions: false,
     remarks: false,
     source: false,
     palette: false,
@@ -146,12 +152,20 @@
   // svelte-ignore state_referenced_locally
   const commands = commandsOf(presentation, view);
 
+  /** The find of the search bar that is in the notes, which the notes field marks. */
+  let foundInNotes = $state.raw<SlideSpan | null>(null);
+  // svelte-ignore state_referenced_locally
+  const finder = slidesFinder(presentation, (span) => {
+    foundInNotes = span;
+    if (span) view.notes = true;
+  });
+
   /** The menu bar: every command is in one of these. */
   const menus: Menu[] = [
     {
       title: "menu.file",
       items: [
-        "newPresentation", "newFromLayouts", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "|",
+        "newPresentation", "newFromLayouts", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "toggleVersions", "|",
         "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportNotesPdf", "|",
         "exportPowerPoint", "exportPng", "exportSvg", "exportTypst", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
       ],
@@ -160,7 +174,7 @@
       title: "menu.edit",
       items: [
         "undo", "redo", "repeatLast", "|", "cut", "copy", "paste", "duplicate", "deleteSelection", "|",
-        "copyStyle", "pasteStyle", "|", "selectAllElements", "selectSameKind", "|", "palette",
+        "copyStyle", "pasteStyle", "|", "find", "selectAllElements", "selectSameKind", "|", "palette",
       ],
     },
     {
@@ -213,7 +227,7 @@
     {
       title: "menu.view",
       items: [
-        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleRemarks", "|",
+        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleVersions", "toggleRemarks", "|",
         "toggleSnapping", "toggleGrid", "|",
         "nextClick", "previousClick", "|",
         "nextPane", "previousPane", "|",
@@ -489,6 +503,16 @@
     <Toolbar {commands} items={["zoomOut", "zoomIn", "|", "presentTalk"]} named={["presentTalk"]} />
   </div>
 
+  {#if view.find}
+    <FindBar
+      {finder}
+      onclose={() => {
+        view.find = false;
+        foundInNotes = null;
+        canvas?.focus();
+      }}
+    />
+  {/if}
   {#if view.format}
     <FormatBar
       style={presentation.text?.style}
@@ -569,17 +593,21 @@
       {#if view.notes}
         <div class="notes" data-pane="notes"><Notes
             {presentation}
+            found={foundInNotes}
             oncontext={(x, y, site, offset) => (wordMenu = { x, y, site, offset, usual: false })}
           /></div>
       {/if}
     </main>
-    {#if view.inspector || view.review || view.remarks || macros.panel}
+    {#if view.inspector || view.review || view.versions || view.remarks || macros.panel}
       <aside class="right">
         {#if view.inspector}
           <div class="half" data-pane="inspector"><SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} /></div>
         {/if}
         {#if view.review}
           <div class="half" data-pane="review"><SlideReview {presentation} {backend} /></div>
+        {/if}
+        {#if view.versions}
+          <div class="half" data-pane="versions"><Versions of={presentation} onsign={onsettings} /></div>
         {/if}
         {#if macros.panel}
           <div class="half" data-pane="macros"><MacroPanel {macros} /></div>

@@ -70,7 +70,7 @@
         <button type="button" class="entry" class:viewed={presentation.viewedClick === row.click} onclick={() => presentation.viewClick(row.click)}>
           {say("builds.click", { click: row.click })}
         </button>
-        <button type="button" class="quiet icon" data-play={row.click} title={say("builds.play")} aria-label={say("builds.play")} onclick={() => play(row.click)}><Icon name="play" size={14} /></button>
+        <button type="button" class="quiet icon" data-play={row.click} data-tip={say("builds.play")} aria-label={say("builds.play")} onclick={() => play(row.click)}><Icon name="play" size={14} /></button>
       </div>
       {#each row.entries as entry (`${entry.element}-${entry.index}-${entry.part}`)}
         <button type="button" class="entry" data-entry={entry.element} onclick={() => choose(entry.element)}>

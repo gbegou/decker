@@ -10,7 +10,8 @@
 //! text of either kind, so there is one set of calls and not two.
 
 use decker_doc::Position;
-use decker_session::{Request, SlideSite};
+use decker_session::Request;
+use decker_slides::SlideSite;
 use decker_spell::SpellError;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

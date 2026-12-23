@@ -113,23 +113,23 @@
   <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {snapping} places={placesOf(presentation.model, presentation.design)} over={pathTool ? pathLayer : undefined} /></div>
   {#if last > 0}
     <div class="clicks" role="toolbar" aria-label={say("clicks.title")} data-clicks={click ?? "all"}>
-      <button type="button" aria-pressed={click === null} data-view-click="all" title={say("clicks.allHint")} onclick={() => presentation.viewClick(null)}>
+      <button type="button" aria-pressed={click === null} data-view-click="all" data-tip={say("clicks.allHint")} onclick={() => presentation.viewClick(null)}>
         {say("clicks.all")}
       </button>
       <span class="gap"></span>
-      <button type="button" disabled={click === null} title={say("clicks.previous")} aria-label={say("clicks.previous")} onclick={() => presentation.stepClick(-1)}><Icon name="previous" /></button>
+      <button type="button" disabled={click === null} data-tip={say("clicks.previous")} aria-label={say("clicks.previous")} onclick={() => presentation.stepClick(-1)}><Icon name="previous" /></button>
       {#each { length: Math.max(last, click ?? 0) + 1 } as _, at}
         <button
           type="button"
           class="click"
           aria-pressed={click === at}
           data-view-click={at}
-          title={at === 0 ? say("clicks.start") : say("builds.click", { click: at })}
+          data-tip={at === 0 ? say("clicks.start") : say("builds.click", { click: at })}
           onclick={() => presentation.viewClick(at)}>{at}</button
         >
       {/each}
-      <button type="button" disabled={click !== null && click >= last} title={say("clicks.next")} aria-label={say("clicks.next")} data-next-click onclick={() => presentation.stepClick(1)}><Icon name="next" /></button>
-      <button type="button" disabled={click !== null && click > last} title={say("clicks.new")} aria-label={say("clicks.new")} data-new-click onclick={() => presentation.viewClick(last + 1)}><Icon name="plus" /></button>
+      <button type="button" disabled={click !== null && click >= last} data-tip={say("clicks.next")} aria-label={say("clicks.next")} data-next-click onclick={() => presentation.stepClick(1)}><Icon name="next" /></button>
+      <button type="button" disabled={click !== null && click > last} data-tip={say("clicks.new")} aria-label={say("clicks.new")} data-new-click onclick={() => presentation.viewClick(last + 1)}><Icon name="plus" /></button>
       <span class="hint">{click === null ? "" : say(click === 0 ? "clicks.hintStart" : "clicks.hint", { click })}</span>
     </div>
   {/if}

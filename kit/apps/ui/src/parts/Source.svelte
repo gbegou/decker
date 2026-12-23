@@ -12,6 +12,7 @@
   The editor is CodeMirror (https://codemirror.net).
 -->
 <script lang="ts">
+  import type { Unsent } from "../document/unsent";
   import { markdown } from "@codemirror/lang-markdown";
   import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
   import { tags } from "@lezer/highlight";
@@ -33,8 +34,8 @@
     source(): Promise<string>;
     /** Makes it what this source describes. */
     setSource(text: string): void;
-    /** Says how to send what this editor holds back (`null` when it goes away). */
-    holdsUnsent(send: (() => void) | null): void;
+    /** Where this editor says how to send what it holds back. */
+    readonly unsent: Unsent;
   }
 
   interface Props {
@@ -117,11 +118,13 @@
       view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 8 }) });
     });
     // A save asked while the text waits for a pause takes the text as it is.
-    document.holdsUnsent(send);
+    released = document.unsent.hold(send);
   });
 
+  /** Says that this editor holds nothing any more. */
+  let released: (() => void) | undefined;
   onDestroy(() => {
-    document.holdsUnsent(null);
+    released?.();
     send();
     view?.destroy();
   });

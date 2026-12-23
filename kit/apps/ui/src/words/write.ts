@@ -32,6 +32,7 @@ export const write = {
   "find.wholeWords": label("Whole words"),
   "find.replace": command("Replace"),
   "find.replaceAll": command("Replace all"),
+  "find.replaceInTitleBlock": command("Replace in title block"),
   "find.close": command("Close (Escape)"),
   "works.imported": status("{added} {added|entry|entries} added to the bibliography, {there} already there. Type @ in the text to cite one."),
   "inspector.raw": heading("Raw Typst"),

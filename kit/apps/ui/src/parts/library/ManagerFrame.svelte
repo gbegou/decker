@@ -41,7 +41,7 @@
     <h2>{title}</h2>
     <span class="count">{count}</span>
     {#if onplace}
-      <button type="button" class="quiet icon" aria-label={windowed ? say("panel.dock") : say("panel.detach")} title={windowed ? say("panel.dock") : say("panel.detach")} onclick={onplace}><Icon name={windowed ? "dock" : "detach"} /></button>
+      <button type="button" class="quiet icon" aria-label={windowed ? say("panel.dock") : say("panel.detach")} data-tip={windowed ? say("panel.dock") : say("panel.detach")} onclick={onplace}><Icon name={windowed ? "dock" : "detach"} /></button>
     {/if}
   </header>
   {@render head()}

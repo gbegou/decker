@@ -42,9 +42,9 @@
   <div class="head">
     <strong class="name">{row.entry.name}</strong>
     <span class="kind">{say(`notations.kind.${row.entry.kind}`)}</span>
-    {#if !alone && isUnused(row)}<span class="badge" title={say("notations.unusedHelp")}>{say("notations.unused")}</span>{/if}
+    {#if !alone && isUnused(row)}<span class="badge" data-tip={say("notations.unusedHelp")}>{say("notations.unused")}</span>{/if}
     {#if usedIn}<span class="badge">{say("manager.usedIn", { name: usedIn })}</span>{/if}
-    {#if row.differs}<span class="badge" title={say("library.differsFromLibrary")}>{say("library.differsFromLibrary")}</span>{/if}
+    {#if row.differs}<span class="badge" data-tip={say("library.differsFromLibrary")}>{say("library.differsFromLibrary")}</span>{/if}
     {#if row.in_library === false}<span class="note">{say("library.notInLibrary")}</span>{/if}
   </div>
   <p class="symbol">
@@ -54,11 +54,11 @@
   <div class="row">
     {#if oninsert}<button type="button" onclick={oninsert}>{say("notations.insert")}</button>{/if}
     <button type="button" onclick={onedit}>{say("notations.edit")}</button>
-    <button type="button" class="quiet icon" aria-label={say("notations.rename")} title={say("notations.rename")} onclick={onrename}><Icon name="rename" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.duplicate")} title={say("notations.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.delete")} title={say("notations.delete")} onclick={ondelete}><Icon name="trash" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.up")} title={say("notations.up")} onclick={() => onmove("up")}><Icon name="up" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.down")} title={say("notations.down")} onclick={() => onmove("down")}><Icon name="down" /></button>
+    <button type="button" class="quiet icon" aria-label={say("notations.rename")} data-tip={say("notations.rename")} onclick={onrename}><Icon name="rename" /></button>
+    <button type="button" class="quiet icon" aria-label={say("notations.duplicate")} data-tip={say("notations.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>
+    <button type="button" class="quiet icon" aria-label={say("notations.delete")} data-tip={say("notations.delete")} onclick={ondelete}><Icon name="trash" /></button>
+    <button type="button" class="quiet icon" aria-label={say("notations.up")} data-tip={say("notations.up")} onclick={() => onmove("up")}><Icon name="up" /></button>
+    <button type="button" class="quiet icon" aria-label={say("notations.down")} data-tip={say("notations.down")} onclick={() => onmove("down")}><Icon name="down" /></button>
     {#if row.differs && onupdate}<button type="button" onclick={onupdate}>{say("library.update")}</button>{/if}
     {#if onsend}<button type="button" onclick={onsend}>{say("library.send")}</button>{/if}
     {#if row.uses.length > 0}

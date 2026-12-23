@@ -12,6 +12,7 @@
   import { enterPane, leavesPane, movePane } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
+  import { documentFinder } from "$ui/document/finder";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
   import FindBar from "$ui/parts/FindBar.svelte";
   import FormatBar from "$ui/parts/FormatBar.svelte";
@@ -223,6 +224,13 @@
     worksField.value = "";
     pages?.focus();
   }
+
+  /** What the find bar searches. The title block is written in the panel of the whole document. */
+  // svelte-ignore state_referenced_locally
+  const finder = documentFinder(document, () => {
+    view.whole = true;
+    void tick().then(() => enterPane("whole"));
+  });
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
@@ -571,14 +579,10 @@
 
   {#if view.find}
     <FindBar
-      {document}
+      {finder}
       onclose={() => {
         view.find = false;
         pages?.focus();
-      }}
-      ontitleblock={() => {
-        view.whole = true;
-        void tick().then(() => enterPane("whole"));
       }}
     />
   {/if}
@@ -695,7 +699,7 @@
           <div class="half" data-pane="macros"><MacroPanel {macros} /></div>
         {/if}
         {#if view.versions}
-          <div class="half" data-pane="versions"><Versions {document} onsign={onsettings} oncompared={() => (view.review = true)} /></div>
+          <div class="half" data-pane="versions"><Versions of={document} {document} onsign={onsettings} oncompared={() => (view.review = true)} /></div>
         {/if}
         {#if view.remarks}
           <div class="half" data-pane="remarks"><Remarks {document} onwent={() => pages?.focus()} /></div>

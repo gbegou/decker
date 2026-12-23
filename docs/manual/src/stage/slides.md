@@ -54,6 +54,11 @@ status bar may say "5 slides · Slide 1 of 4": five in the file, four in the tal
 
 Write under the slide what you will say. [decker Talk](../talk/presenting.md) shows it to you.
 
+## Finding
+
+**Ctrl+F** finds and replaces words, on the slides and in the speaker notes. **Enter** goes to the next
+place, **Shift+Enter** to the one before. **Replace all** is one step to undo.
+
 ## Comments
 
 **View, Changes and comments** opens a panel where you or a co-author can leave comments on a slide or on an
