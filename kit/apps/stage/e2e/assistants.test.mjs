@@ -13,6 +13,9 @@ import { start, until } from "./harness.mjs";
 
 const decker = process.env.DECKER ?? fileURLToPath(new URL("../../../target/debug/decker", import.meta.url));
 
+/** How long a tool may take, in milliseconds. Without a limit, one never answered hangs the run. */
+const PATIENCE = 30_000;
+
 let rig;
 let program;
 before(async () => {
@@ -36,9 +39,13 @@ function assistant(folder) {
   });
   let next = 0;
   const send = (method, params) =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
       next += 1;
-      waiting.set(next, resolve);
+      const late = setTimeout(() => reject(new Error(`no answer to ${method} ${params.name ?? ""}`)), PATIENCE);
+      waiting.set(next, (answer) => {
+        clearTimeout(late);
+        resolve(answer);
+      });
       program.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: next, method, params })}\n`);
     });
   const hello = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "Helper", version: "1" } };
@@ -78,6 +85,9 @@ test("an assistant works in the window, and the person undoes, answers and stops
   await line.locator("[data-answer=no]").click();
   assert.ok((await exporting).isError);
   assert.ok(!existsSync(to));
+  // The assistant hears the answer before the window does: a click now could still be on the
+  // buttons of the first question, and would answer nothing.
+  await until(async () => (await line.locator("[data-answer]").count()) === 0, "the first question to go");
   const again = call("export", { document: talk, format: "powerpoint", to });
   await line.locator("[data-answer=once]").click();
   assert.ok(!(await again).isError);
