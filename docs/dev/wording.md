@@ -15,14 +15,14 @@ Write the thing, with what qualifies it in front. No "the", "a", "its"; no
 
 | Not | But |
 |---|---|
-| Colour of the text | Text colour |
+| Color of the text | Text color |
 | Width of the line, in points | Line width (pt) |
 | Name of the section | Section name |
 | Radius of the corners, % of the shorter side | Corner radius (%) |
 | Width of its column, in percent of the table | Column width (%) |
 | Language of the text | Language |
 | Size of the text, in points | Text size (pt) |
-| A colour of its own | Custom colour |
+| A color of its own | Custom color |
 
 - The panel already says what is selected: do not repeat it ("Language", not
   "Text language", in the panel of a text).
@@ -126,8 +126,9 @@ meaning, as a second line.
   four. A heading: at most two. Longer means a hint is trying to live in a
   label.
 - No abbreviation except units and names everyone uses (PDF, DOI).
-- One spelling throughout, British as it is today (Colour, Centre), until
-  decided otherwise.
+- One spelling throughout: American English (Color, Center, Behavior,
+  License), the convention of the tools people come from. This is the
+  interface only: a document is spell-checked in the language set for it.
 - Shown text never ends with a colon; the layout separates label and field.
 
 ## 10. The check
