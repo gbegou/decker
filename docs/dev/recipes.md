@@ -296,7 +296,7 @@ What an app can ask of an open document.
   3. a variant of `Event` if the app must hear of something new.
 
 To let a window use it: a variant of `Call` in
-`kit/crates/decker-host/src/messages.rs` (and of `Reply` if it answers with something
+`kit/crates/decker-host/src/messages/call.rs` (and of `Reply`, in `reply.rs`, if it answers with something
 new), its arm in `Host::call` or `Host::ask` (`src/host.rs`), then
 [write the types again](#change-a-type-that-travels-to-a-window).
 
