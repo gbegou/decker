@@ -58,8 +58,13 @@ fn format(numeral: Numeral) -> &'static str {
 }
 
 /// The numeral and the text of a level of headings numbered by `pattern`: `%1.%2.` for
-/// the second level of `1.1.`.
-fn heading_level(pattern: &Pattern, level: usize) -> (Numeral, String) {
+/// the second level of `1.1.`, or `%2.` when a heading prints its own number only.
+fn heading_level(pattern: &Pattern, level: usize, own: bool) -> (Numeral, String) {
+    if own {
+        let own = pattern.own(level);
+        let (before, numeral) = own.levels.first().cloned().unwrap_or((String::new(), Numeral::Arabic));
+        return (numeral, format!("{before}%{}{}", level + 1, own.suffix));
+    }
     let at = |depth: usize| pattern.levels.get(depth).or(pattern.levels.last()).cloned();
     let mut text = String::new();
     for depth in 0..=level {
@@ -85,12 +90,9 @@ impl Writer<'_> {
     pub(super) fn numbering_part(&self) -> String {
         let mut out = format!("{HEAD}<w:numbering {NAMESPACES}>");
         let pattern = self.layout.headings.numbering.clone().unwrap_or_else(|| Pattern::parse("1.1"));
-        out.push_str(&headings(0, &pattern, true));
-        let mut lettered = pattern.clone();
-        if let Some(first) = lettered.levels.first_mut() {
-            first.1 = Numeral::UpperLetter;
-        }
-        out.push_str(&headings(3, &lettered, false));
+        let own = self.layout.headings.own_number_only;
+        out.push_str(&headings(0, &pattern, Some("Heading"), own));
+        out.push_str(&headings(3, &Pattern::of_appendices(), None, false));
         let step = list_step(&self.layout);
         let indent = |level: usize| {
             format!(
@@ -144,14 +146,15 @@ impl Writer<'_> {
     }
 }
 
-/// An abstract numbering of headings, of id `id`, by a pattern. When `styled`, each level
-/// is tied to the style of the headings of that level, which then numbers them; a style
-/// can be tied to one numbering only, so the appendices' is not.
-fn headings(id: usize, pattern: &Pattern, styled: bool) -> String {
+/// An abstract numbering of headings, of id `id`, by a pattern, each printing its `own`
+/// number only or those above it too. With a `style`, each level is tied to the style of the
+/// headings of that level (`Heading2`), which then numbers them; a style can be tied to one
+/// numbering only, so the appendices' is not.
+fn headings(id: usize, pattern: &Pattern, style: Option<&str>, own: bool) -> String {
     let mut out = format!("<w:abstractNum w:abstractNumId=\"{id}\"><w:multiLevelType w:val=\"multilevel\"/>");
     for level in 0..LEVELS {
-        let (numeral, text) = heading_level(pattern, level);
-        let style = if styled { format!("<w:pStyle w:val=\"Heading{}\"/>", level + 1) } else { String::new() };
+        let (numeral, text) = heading_level(pattern, level, own);
+        let style = style.map(|name| format!("<w:pStyle w:val=\"{name}{}\"/>", level + 1)).unwrap_or_default();
         out.push_str(&format!(
             "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{}\"/>{style}\
              <w:suff w:val=\"space\"/><w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"left\"/>\
@@ -171,7 +174,8 @@ mod tests {
     #[test]
     fn a_pattern_gives_the_text_of_each_level() {
         let pattern = Pattern::parse("1.a.");
-        assert_eq!(heading_level(&pattern, 0), (Numeral::Arabic, String::from("%1.")));
-        assert_eq!(heading_level(&pattern, 2), (Numeral::LowerLetter, String::from("%1.%2.%3.")));
+        assert_eq!(heading_level(&pattern, 0, false), (Numeral::Arabic, String::from("%1.")));
+        assert_eq!(heading_level(&pattern, 2, false), (Numeral::LowerLetter, String::from("%1.%2.%3.")));
+        assert_eq!(heading_level(&pattern, 2, true), (Numeral::LowerLetter, String::from("%3.")), "its own only");
     }
 }

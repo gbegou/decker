@@ -27,6 +27,7 @@
 //! | `insert.rs` | a new element of each kind, with a rectangle that suits it |
 //! | `clipboard.rs` | copy, cut and paste of slides, elements and text |
 //! | `typing.rs` | typing and deleting in a text, paragraphs split and joined, character styles |
+//! | `find.rs` | words found in the slides and the notes, and replaced |
 //! | `paragraphs.rs` | the alignment, bullet, size and font of paragraphs |
 //! | `tables.rs` | rows, columns, merged cells, colours of cells |
 //! | `builds.rs` | the build steps of an element |
@@ -72,6 +73,7 @@ mod design;
 mod draft;
 mod elements;
 mod fields;
+mod find;
 mod group;
 mod insert;
 mod painter;
@@ -106,6 +108,7 @@ pub use command::Command;
 pub use decker_doc::edit::Stamp;
 pub use draft::Draft;
 pub use fields::Field;
+pub use find::SlideSpan;
 pub use group::{group, ungroup};
 pub use insert::NewElement;
 pub use paragraphs::ParagraphChange;

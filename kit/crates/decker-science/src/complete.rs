@@ -26,7 +26,7 @@
 //! # Ok::<(), decker_science::NotationError>(())
 //! ```
 
-use crate::bib::{BibEntry, BibFile};
+use crate::bib::{plain, BibEntry, BibFile};
 use crate::notations::{Acronym, Notation, NotationSet, Translated};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -133,7 +133,7 @@ fn acronym_detail(set: &NotationSet, acronym: &Acronym, language: &str) -> Strin
 /// What tells a bibliography entry apart: first author, year, title, with commas between
 /// those it has. Braces, which in BibTeX protect capitals, are left out of the title.
 fn entry_detail(entry: &BibEntry) -> String {
-    let title: String = entry.get("title").unwrap_or("").chars().filter(|c| !"{}".contains(*c)).collect();
+    let title = plain(entry.get("title").unwrap_or(""));
     let parts = [entry.first_author(), entry.year(), title.trim().to_string()];
     let filled: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
     filled.join(", ")
@@ -179,7 +179,7 @@ pub fn acronyms(set: &NotationSet, typed: &str, language: &str, limit: usize) ->
 /// let bib = BibFile::parse("@book{knuth1984, title = {The {\\TeX}book}, author = {Donald E. Knuth}, year = 1984}");
 /// let found = complete::references(&bib, "kn", 5);
 /// assert_eq!(found[0].insert, "knuth1984");
-/// assert_eq!(found[0].detail, "Knuth, 1984, The \\TeXbook");
+/// assert_eq!(found[0].detail, "Knuth, 1984, The TeXbook");
 /// ```
 pub fn references(bib: &BibFile, typed: &str, limit: usize) -> Vec<Candidate> {
     works(bib.entries(), typed, limit)

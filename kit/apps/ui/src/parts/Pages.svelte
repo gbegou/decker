@@ -347,7 +347,7 @@
       <div
         class="sheet"
         data-page={index}
-        title={page.label ? say("page.label", { label: page.label }) : undefined}
+        data-tip={page.label ? say("page.label", { label: page.label }) : undefined}
         style:--point="{scale}px"
         style:width="{page.width * scale}px"
         style:height="{page.height * scale}px"

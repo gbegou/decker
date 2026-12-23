@@ -82,10 +82,19 @@ fn said(host: &Host, file: &Path) -> String {
     out
 }
 
+/// What decker made wrongly of a file that month, and what it makes of it now. The files are read
+/// as they were; only what is worked out from them is mended, so the record is read so.
+const MENDED: &[(&str, &str)] = &[
+    // The title of a work as it prints: `\TeX` and `\LaTeX` were left out of it.
+    (" book The book ", " book The TeXbook "),
+    (" book : A Document ", " book LaTeX: A Document "),
+];
+
 /// Checks that a file still says what it said: each word of each line, in order. A later decker
 /// may say more (a block has a new setting, with its value for the files that do not name it).
 fn same(expected: &str, now: &str, file: &Path) {
     let now: Vec<&str> = now.lines().collect();
+    let expected = MENDED.iter().fold(expected.to_string(), |said, (was, is)| said.replace(was, is));
     for (rank, line) in expected.lines().enumerate() {
         let here = now.get(rank).copied().unwrap_or_default();
         let mut words = here.split(' ');

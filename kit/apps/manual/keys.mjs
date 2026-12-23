@@ -41,6 +41,15 @@ function oneEach(app, commands) {
   }
 }
 
+/**
+ * Fails when Stage explains a command by what it does to "the document": the text needs its own
+ * form in `ui/src/words/presentation.ts`. Opening a folder is about both.
+ */
+function aboutSlides(commands, say) {
+  const wrong = commands.filter(({ id }) => id !== "openFolder" && /document/i.test(say(`${id}.help`)));
+  if (wrong.length > 0) throw new Error(`stage: these texts speak of a document: ${wrong.map(({ id }) => id).join(", ")}`);
+}
+
 /** A cell of a table: a bar would end it. */
 const cell = (text) => text.replaceAll("|", "\\|");
 
@@ -54,7 +63,7 @@ const server = await createServer({
 const load = (file) => server.ssrLoadModule(join(apps, file));
 let text;
 try {
-  const { say } = await load("ui/src/words/words.ts");
+  const { say, speakOfSlides } = await load("ui/src/words/words.ts");
   const { shownShortcut } = await load("ui/src/commands/shortcut.ts");
   const { DIAGNOSIS_ITEMS } = await load("ui/src/diagnosis/commands.ts");
   const { TABLE_MENU } = await load("stage/src/tableCommands.ts");
@@ -63,9 +72,11 @@ try {
 
   /** The tables of an app: one for each menu, a line for each command. */
   const tables = async (app, constant) => {
+    speakOfSlides(app === "stage");
     const { commandsOf } = await load(`${app}/src/commands.ts`);
     const commands = commandsOf(standIn, standIn);
     oneEach(app, commands.all());
+    if (app === "stage") aboutSlides(commands.all(), say);
     return (await menusOf(app, constant, parts))
       .map(({ title, items }) => {
         const lines = items

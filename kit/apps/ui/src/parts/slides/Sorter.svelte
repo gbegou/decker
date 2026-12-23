@@ -200,7 +200,7 @@
               type="button"
               class="name"
               data-section-choose
-              title={say("sorter.chooseSection")}
+              data-tip={say("sorter.chooseSection")}
               onclick={() => {
                 presentation.select({ type: "Slides", value: section.slides });
                 list?.focus({ preventScroll: true });
@@ -208,7 +208,7 @@
               ondblclick={() => (renaming = slide)}>{section.name}</button
             >
           {/if}
-          {#if closed}<small title={say("sorter.folded", { count: section.slides.length })}>{section.slides.length}</small>{/if}
+          {#if closed}<small data-tip={say("sorter.folded", { count: section.slides.length })}>{section.slides.length}</small>{/if}
         </li>
       {/if}
       {#if !unseen.has(slide)}
@@ -235,13 +235,13 @@
             {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
           </div>
           {#if mark}
-            <span class="mark {visibility}" data-visibility-mark={visibility} title={say(mark.words)} aria-label={say(mark.words)}
+            <span class="mark {visibility}" data-visibility-mark={visibility} data-tip={say(mark.words)} aria-label={say(mark.words)}
               >{mark.sign}{visibility === "HandoutOnly" ? ` ${numbers.get(slide)?.handout ?? ""}` : ""}</span
             >
           {/if}
           {#if clicks > 0}
             {@const words = say("sorter.builds", { count: clicks })}
-            <span class="star" data-builds-mark={clicks} title={words} aria-label={words}><Icon name="builds" size={12} /></span>
+            <span class="star" data-builds-mark={clicks} data-tip={words} aria-label={words}><Icon name="builds" size={12} /></span>
           {/if}
           {#if commands}
             <button
@@ -249,7 +249,7 @@
               class="more"
               data-slide-menu-button={slide}
               aria-label={say("sorter.menu", { number: rank + 1 })}
-              title={say("sorter.menu", { number: rank + 1 })}
+              data-tip={say("sorter.menu", { number: rank + 1 })}
               onpointerdown={(event) => event.stopPropagation()}
               onclick={(event) => {
                 const box = (event.currentTarget as HTMLElement).getBoundingClientRect();

@@ -392,13 +392,13 @@
     </div>
     <div class="middle">
       <div class="bar">
-        <button type="button" class="main" title="{say('manager.new')} ({shownShortcut('Mod+N', mac)})" onclick={() => openForm(emptyWork(), null, [])}>{say("manager.new")}</button>
+        <button type="button" class="main" data-tip="{say('manager.new')} ({shownShortcut('Mod+N', mac)})" onclick={() => openForm(emptyWork(), null, [])}>{say("manager.new")}</button>
         <button type="button" onclick={() => leave(() => (side = { type: "paste" }))}>{say("manager.import")}</button>
         <button type="button" onclick={() => leave(() => (side = { type: "lookUp", text: "", for: null }))}>{say("manager.lookUp")}</button>
         <button type="button" disabled={all.length === 0} onclick={() => (exporting = true)}>{say("manager.export")}</button>
       </div>
       <div class="bar">
-        <input type="search" bind:this={search} bind:value={query} title={say("manager.searchHelp")} aria-label={say("manager.search")} placeholder={say("manager.search")} onkeydown={searchKey} />
+        <input type="search" bind:this={search} bind:value={query} data-tip={say("manager.searchHelp")} aria-label={say("manager.search")} placeholder={say("manager.search")} onkeydown={searchKey} />
         <select bind:value={sort} aria-label={say("bibliography.sort")}>
           {#each SORTS as by (by)}<option value={by}>{say(`bibliography.sort.${by}`)}</option>{/each}
         </select>

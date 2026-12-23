@@ -56,6 +56,7 @@
 
 mod animation;
 mod apply;
+mod compare;
 mod drawing;
 pub mod edit;
 mod element;
@@ -68,6 +69,7 @@ mod reuse;
 mod reveal;
 mod review;
 mod shape;
+mod site;
 mod slide;
 mod style;
 mod text;
@@ -75,6 +77,7 @@ mod theme;
 mod visibility;
 
 pub use animation::{Changes, Easing, Look, Step, Trigger};
+pub use compare::{compare_slides, without_ids, SlidePair};
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
@@ -87,6 +90,7 @@ pub use reuse::{Brought, BroughtLook, Needs};
 pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
 pub use review::{merged, CommentOn, Proposal, Proposed, Review, SlideComment, Stale};
 pub use shape::{PathNode, Polygon, Shape, ShapeKind};
+pub use site::{SiteText, SlideSite};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Stroke, Style};
 pub use text::{Paragraph, TextBody, VerticalAlign};

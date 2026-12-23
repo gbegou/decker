@@ -1454,6 +1454,37 @@
         {
           "properties": {
             "type": {
+              "const": "Summaries",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "keys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "keys"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Source",
               "type": "string"
             },
@@ -2547,6 +2578,44 @@
               },
               "required": [
                 "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "CompareSlides",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "later": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/VersionId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "version": {
+                  "$ref": "#/$defs/VersionId"
+                }
+              },
+              "required": [
+                "session",
+                "version"
               ],
               "type": "object"
             }
@@ -5688,6 +5757,34 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ReplaceInTitleBlock",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "query": {
+                  "$ref": "#/$defs/Query"
+                },
+                "with": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query",
+                "with"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5745,6 +5842,33 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "ComparedSlide": {
+      "properties": {
+        "page": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rank",
+        "title"
+      ],
       "type": "object"
     },
     "Container": {
@@ -6803,6 +6927,25 @@
         }
       ]
     },
+    "EntrySummary": {
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "summary"
+      ],
+      "type": "object"
+    },
     "Equation": {
       "properties": {
         "numbered": {
@@ -7451,6 +7594,10 @@
         "numbering": {
           "default": "1.1",
           "type": "string"
+        },
+        "own_number_only": {
+          "default": false,
+          "type": "boolean"
         },
         "sizes": {
           "default": [
@@ -8506,6 +8653,7 @@
             "font": "",
             "numbered": true,
             "numbering": "1.1",
+            "own_number_only": false,
             "sizes": [
               "14pt",
               "12pt",
@@ -11748,6 +11896,10 @@
         },
         "kind": {
           "$ref": "#/$defs/Offered"
+        },
+        "summary": {
+          "default": "",
+          "type": "string"
         }
       },
       "required": [
@@ -13663,6 +13815,25 @@
         {
           "properties": {
             "type": {
+              "const": "Summaries",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/EntrySummary"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Source",
               "type": "string"
             },
@@ -13685,6 +13856,25 @@
             "value": {
               "items": {
                 "$ref": "#/$defs/Span"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FoundInSlides",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/SlideSpan"
               },
               "type": "array"
             }
@@ -14040,6 +14230,22 @@
             },
             "value": {
               "$ref": "#/$defs/SlidesOverview"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesCompared",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlidesCompared"
             }
           },
           "required": [
@@ -16834,6 +17040,62 @@
         {
           "properties": {
             "type": {
+              "const": "ReplaceFound",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "span": {
+                  "$ref": "#/$defs/SlideSpan"
+                },
+                "with": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "span",
+                "with"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ReplaceAll",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "query": {
+                  "$ref": "#/$defs/Query"
+                },
+                "with": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query",
+                "with"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddLayout",
               "type": "string"
             },
@@ -17161,6 +17423,45 @@
         "shown",
         "diagnostics",
         "modified"
+      ],
+      "type": "object"
+    },
+    "SlideDifference": {
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComparedSlide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComparedSlide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "moved": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "changed",
+        "notes",
+        "moved"
       ],
       "type": "object"
     },
@@ -17897,6 +18198,33 @@
         }
       ]
     },
+    "SlideSpan": {
+      "properties": {
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "site": {
+          "$ref": "#/$defs/SlideSite"
+        },
+        "slide": {
+          "$ref": "#/$defs/SlideId"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "slide",
+        "site",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
     "SlideSquiggle": {
       "properties": {
         "boxes": {
@@ -17928,6 +18256,24 @@
         "start",
         "end",
         "boxes"
+      ],
+      "type": "object"
+    },
+    "SlidesCompared": {
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/SlideDifference"
+          },
+          "type": "array"
+        },
+        "design": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "changes",
+        "design"
       ],
       "type": "object"
     },

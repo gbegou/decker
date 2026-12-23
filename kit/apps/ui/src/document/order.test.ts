@@ -66,3 +66,17 @@ it("goes on when the answer fails", async () => {
   await settled();
   expect(did).toEqual(["a", "save"]);
 });
+
+it("what a field held back is sent before a command that waits, not after it", async () => {
+  const did: string[] = [];
+  const order: InOrder = new InOrder(
+    async () => {
+      order.send(() => did.push("notes"));
+      did.push("asked");
+    },
+    () => "page",
+  );
+  order.run(() => did.push("save"));
+  await settled();
+  expect(did).toEqual(["notes", "asked", "save"]);
+});

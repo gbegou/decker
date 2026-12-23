@@ -5,6 +5,7 @@ import type { Carried } from "./Carried";
 import type { Clipboard } from "./Clipboard";
 import type { DiagnosisReply } from "./DiagnosisReply";
 import type { Diagnostic } from "./Diagnostic";
+import type { EntrySummary } from "./EntrySummary";
 import type { Followed } from "./Followed";
 import type { FoundMisspelt } from "./FoundMisspelt";
 import type { Interpreter } from "./Interpreter";
@@ -39,7 +40,9 @@ import type { Size } from "./Size";
 import type { SlideLayers } from "./SlideLayers";
 import type { SlidePage } from "./SlidePage";
 import type { SlideSelection } from "./SlideSelection";
+import type { SlideSpan } from "./SlideSpan";
 import type { SlideSquiggle } from "./SlideSquiggle";
+import type { SlidesCompared } from "./SlidesCompared";
 import type { SlidesOverview } from "./SlidesOverview";
 import type { Span } from "./Span";
 import type { Squiggle } from "./Squiggle";
@@ -83,7 +86,7 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
 /**
  * Who saved the file last: their name signs the changes.
  */
@@ -105,7 +108,7 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
 /**
  * The protocol the host speaks.
  */

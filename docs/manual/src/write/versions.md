@@ -15,6 +15,8 @@ inside the file.
 
 Saving (Ctrl+S) writes the file and makes no version.
 
+Stage has the same panel for a presentation, with **Restore** but without **Compare** or **Sharing**.
+
 ## Working with others
 
 Each person has a copy. The copies meet in a **shared place**: a folder everyone can reach (a network

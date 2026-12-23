@@ -107,8 +107,8 @@
     {/if}
     {@render status?.()}
     {#if wrong}<span class="wrong"><DebugMark diagnosis={wrong} /></span>{/if}
-    <span class="time" data-clock title={say("talk.clock")}>{clockText(new Date(now))}</span>
-    <span class="time" data-timer title={say("talk.timer")} class:stopped={talk.timer.since === null}>
+    <span class="time" data-clock data-tip={say("talk.clock")}>{clockText(new Date(now))}</span>
+    <span class="time" data-timer data-tip={say("talk.timer")} class:stopped={talk.timer.since === null}>
       {lengthText(elapsed(talk.timer, now))}
     </span>
     <Toolbar {commands} {items} {named} />

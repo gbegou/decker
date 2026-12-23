@@ -23,23 +23,29 @@ impl Host {
                     Reply::Works(Box::new(works_with(open.document(), open.companions(), Some(open.library()))))
                 }),
             ),
-            Call::Complete { session, typed, formula } => self.offers(session, typed, formula),
+            Call::Complete { session, typed, formula } => self.with_names(session, move |names| {
+                Reply::Offers(if formula { names.in_formula(&typed, OFFERS) } else { names.after_at(&typed, OFFERS) })
+            }),
+            Call::Summaries { session, keys } => {
+                self.with_names(session, move |names| Reply::Summaries(names.summaries(&keys)))
+            }
             Call::ChangeWorks { session, file, change } => self.change_works(session, file, *change),
             other => return Err(other),
         };
         Ok(reply)
     }
 
-    /// What can complete a name being typed, in a document or in the text of a slide: both
-    /// offer the same names.
-    fn offers(&self, session: crate::SessionId, typed: String, formula: bool) -> Reply {
-        let offered = move |names: &decker_session::Names| {
-            Reply::Offers(if formula { names.in_formula(&typed, OFFERS) } else { names.after_at(&typed, OFFERS) })
-        };
+    /// Answers from the names a document or a presentation knows: its figures, its entries,
+    /// those of the person's library. Both have the same.
+    fn with_names(
+        &self,
+        session: crate::SessionId,
+        answer: impl FnOnce(&decker_session::Names) -> Reply + Send + 'static,
+    ) -> Reply {
         if self.is_presentation_session(session) {
-            return self.ask_slides(session, Box::new(move |open| offered(&open.names())));
+            return self.ask_slides(session, Box::new(move |open| answer(&open.names())));
         }
-        self.in_library(session, move |open| offered(&open.names()))
+        self.in_library(session, move |open| answer(&open.names()))
     }
 
     /// Changes the works in the session, which sends its pages again if the document

@@ -69,7 +69,7 @@
   {/if}
   {#if language}
     {#each language.missing as missing (missing.tag)}
-      <span class="notice" data-status="no-dictionary" title={language.folder ? say("spell.putDictionary", { folder: language.folder }) : undefined}>
+      <span class="notice" data-status="no-dictionary" data-tip={language.folder ? say("spell.putDictionary", { folder: language.folder }) : undefined}>
         {say("spell.noDictionary", { language: missing.name, tag: missing.tag })}
         {#if language.folder}{say("spell.putDictionary", { folder: language.folder })}{/if}
         <button type="button" class="plain" onclick={() => language.dismiss(missing.tag)}>{say("spell.hide")}</button>
@@ -79,7 +79,7 @@
   {#if wrong}<DebugMark diagnosis={wrong} />{/if}
   <span class="spring"></span>
   {#if properties}
-    <button type="button" class="plain chip" data-status="properties" title={properties.help} onclick={properties.open}>
+    <button type="button" class="plain chip" data-status="properties" data-tip={properties.help} onclick={properties.open}>
       {properties.text}
     </button>
   {/if}
@@ -88,7 +88,7 @@
       type="button"
       class="plain"
       data-status="language"
-      title={say("status.language", { name: language.name })}
+      data-tip={say("status.language", { name: language.name })}
       onclick={(event) => language.choose(event.currentTarget)}
     >
       {language.name}
@@ -98,7 +98,7 @@
       class="plain"
       data-status="spelling"
       aria-pressed={language.spelling}
-      title={say("status.spelling.help")}
+      data-tip={say("status.spelling.help")}
       onclick={language.toggle}
     >
       {language.spelling ? say("status.spellingOn") : say("status.spellingOff")}

@@ -37,7 +37,7 @@
     {#if one.standing === "Stopped"}
       <button type="button" data-assistant-stop="false" onclick={() => assistants.stop(one.id, false)}>{say("assistant.letIn")}</button>
     {:else}
-      <button type="button" data-assistant-stop="true" title={say("assistant.stopHelp")} onclick={() => assistants.stop(one.id, true)}>{say("assistant.stop")}</button>
+      <button type="button" data-assistant-stop="true" data-tip={say("assistant.stopHelp")} onclick={() => assistants.stop(one.id, true)}>{say("assistant.stop")}</button>
     {/if}
   </div>
 {/each}

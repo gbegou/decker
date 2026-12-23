@@ -106,8 +106,11 @@ now have them once.
 
 ## Left
 
-- **Find and replace in Stage**, and in the title block of a document.
-- **Versions in Stage**: only documents have them.
+- ~~**Find and replace in Stage**, and in the title block of a document.~~ Done (`0014ea8b`): in the slides and the speaker notes, and
+  "Replace in title block" in Write.
+- ~~**Versions in Stage**: only documents have them.~~ Done: saved, listed and restored (`0014ea8b`), and compared, as the list
+  of the slides that changed with their pages before and after (`decker-session/src/slides/compare.rs`). Sharing is still
+  for documents only.
 - **A DOI or an arXiv number** pasted as a citation: decker does not use the network, so it cannot know the work. The
   manual says to copy the BibTeX.
 - **A button to open the folder** of a file just exported.

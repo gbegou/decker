@@ -75,6 +75,7 @@ export const layout = {
   "layout.headingAbove": label("Space above headings"),
   "layout.headingBelow": label("Space below headings"),
   "layout.headingNumbering": label("Section number format"),
+  "layout.ownNumberOnly": label("Subsection numbers alone (A. for II.A)"),
   "layout.romanTables": label("Roman table numbers"),
   "layout.equationsLeft": label("Equation numbers left"),
   "layout.romanFrontMatter": label("Roman front matter"),

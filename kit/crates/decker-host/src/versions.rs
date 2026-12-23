@@ -6,7 +6,7 @@
 //! was saved: the files they read are the document as the person sees it.
 
 use decker_history::{HistoryError, Signer, Version, VersionId, Versions};
-use decker_session::Folder;
+use decker_session::{is_presentation, Folder};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -38,7 +38,8 @@ pub fn save(folder: &Folder, modified: bool, note: &str, signer: &Signer) -> Rep
     if modified {
         // Saving the document was asked just before; it did not work, and the window
         // was told why.
-        return Reply::Failed("Could not save the document, so no version was saved.".to_string());
+        let what = if is_presentation(folder.file()) { "presentation" } else { "document" };
+        return Reply::Failed(format!("Could not save the {what}, so no version was saved."));
     }
     let saved = Versions::start(folder.path()).and_then(|versions| versions.save(note, signer));
     match saved {

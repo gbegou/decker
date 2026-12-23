@@ -166,7 +166,11 @@ impl Writer<'_> {
             let format = if roman { "ROMAN" } else { "ARABIC" };
             self.field(&format!("SEQ {sequence} \\* {format}"), &shown)
         };
-        let name = format!("{}{counted}", plain_run("", &format!("{} ", number.word)));
+        // The journals that number their tables I, II, III write TABLE I over them. The capitals
+        // are a style of the word, so that a reference to the caption still says Table I.
+        let capitals = number.kind == Counted::Table && self.layout.numbering.roman_tables;
+        let look = if capitals { "<w:caps/>" } else { "" };
+        let name = format!("{}{counted}", plain_run(look, &format!("{} ", number.word)));
         let name = self.labelled(block.attrs.label.as_ref(), name);
         let text = self.text(caption);
         let separator = if text.is_empty() { String::new() } else { plain_run("", ": ") };

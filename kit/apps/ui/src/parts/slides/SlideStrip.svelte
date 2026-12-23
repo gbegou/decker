@@ -42,7 +42,7 @@
       type="button"
       class:current={slide === current}
       data-strip-slide={rank + 1}
-      title={say("talk.goTo", { number: rank + 1 })}
+      data-tip={say("talk.goTo", { number: rank + 1 })}
       onmousedown={(event) => event.preventDefault()}
       onclick={() => onchoose(slide)}
       use:shownInView={slide === current}

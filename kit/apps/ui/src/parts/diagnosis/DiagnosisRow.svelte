@@ -16,7 +16,7 @@
 <div class="row" role="group" aria-label={say("diagnosis.wrong")} data-diagnosis="row">
   <span>{say("diagnosis.wrong")}</span>
   {#each commands as command (command.id)}
-    <button type="button" class="link" title={say(`${command.id}.help` as keyof Words)} aria-pressed={command.active?.()} onclick={command.run}>
+    <button type="button" class="link" data-tip={say(`${command.id}.help` as keyof Words)} aria-pressed={command.active?.()} onclick={command.run}>
       {say(command.id)}
     </button>
   {/each}

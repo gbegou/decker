@@ -128,7 +128,7 @@ Kit paths are under `kit/`.
 | Paste as plain text (Ctrl+Shift+V) | `papers.md`, line 34 | **has**: Mod+Shift+V pastes plain text; "Paste as Markdown" is in the Edit menu |
 | Rich copy to other programs (HTML) and rich paste from Word or a browser | `papers.md`, lines 100–107; `apps/deck-app/src/lib/pasteHtml.ts`, `copy_html` | **has**: `decker-convert/src/html`, `Call::CopyRich`, `Call::PasteHtml`; formulas go out as LaTeX; a picture on the clipboard becomes a figure |
 | Spreadsheet cells pasted over table cells | `papers.md`, lines 71–73 | **has**: tab-separated text or an HTML table over the cells from the caret's, the table grows (`decker-session/src/open/input/paste.rs`) |
-| Find, replace, replace all, capitals (Ctrl+F, Ctrl+H) | `papers.md`, lines 117–123 | **has**: `FindBar.svelte`, whole words too; no Ctrl+H |
+| Find, replace, replace all, capitals (Ctrl+F, Ctrl+H) | `papers.md`, lines 117–123 | **has**: `FindBar.svelte`, whole words too, in documents and presentations; no Ctrl+H |
 | Word count in the status bar | `papers.md`, line 109 | **has**: `status.words` |
 | Word count by part (Ctrl+Shift+G) | `papers.md`, lines 109–115; `crates/deck-core/src/paper/count.rs` | **partly**: the status bar also shows the words of the selection and of the section of the caret (`Shown::selected`, `Shown::section`); no count by part (abstract, notes, captions) |
 | Spell checking | `papers.md`, lines 281–292; `crates/deck-spell` | **has**: `decker-spell`, `decker-session/src/spelling.rs`; red wavy lines under misspelt words, right click or the menu key for suggestions, ignore once, ignore in the document (`spelling.txt`), add to the dictionary; language of words and paragraphs; a text in another language is not flagged. text boxes, cells, captions and notes of presentations in Stage, F7 and Shift+F7 in Stage and in Write (Write opens the word's menu). Left out: layouts and themes |
@@ -400,7 +400,7 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | Comments and tracked changes | see Write | **has** |
-| Versions: save, list, compare as tracked changes, go back | not in the old code | **has** (new): `decker-history`, `Versions.svelte` |
+| Versions: save, list, compare as tracked changes, go back | not in the old code | **has** (new): `decker-history`, `Versions.svelte`; presentations too, without comparing |
 | Share, send, receive, join; three-way merge on blocks | not in the old code | **has** (new): `decker-history/src/share.rs`, `Sharing.svelte` |
 | Several documents and windows at once | old: one deck and one document per process (audit) | **has**: `decker-host` |
 

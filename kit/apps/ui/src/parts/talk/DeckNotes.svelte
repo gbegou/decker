@@ -87,7 +87,7 @@
         {/each}
       {/if}
       {#if notes.editable}
-        <button type="button" class="edit" onclick={() => (editing = notes.text)} title={say("talk.editNote.help")}>
+        <button type="button" class="edit" onclick={() => (editing = notes.text)} data-tip={say("talk.editNote.help")}>
           {say("talk.editNote")}
         </button>
       {/if}

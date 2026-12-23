@@ -1,27 +1,34 @@
 <!--
-  The versions of the document, in a list beside the pages.
+  The versions of a document or a presentation, in a list beside the pages.
 
   A version keeps the whole folder of the document as it was when the person chose
   "Save version" (a git commit, made on the Rust side: decker-history). From the
   list, the person compares the document with a version (what changed since shows as
   tracked changes) or goes back to one (the present state is kept as a version first,
-  so that nothing is ever lost).
+  so that nothing is ever lost). A presentation has no tracked changes: the window shows the
+  slides that changed instead (`oncompare`). Sharing is for documents.
 -->
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
+  import { signed, type VersionCalls, type Versioned } from "../document/versions";
   import type { Version } from "../wire/Version";
   import type { VersionList } from "../wire/VersionList";
   import { say } from "../words/words";
   import Sharing from "./Sharing.svelte";
 
   interface Props {
-    document: OpenDocument;
+    /** What the versions are of. */
+    of: Versioned & { readonly versions: VersionCalls; modified: boolean };
+    /** The document they are of, when it is one: its versions are also compared and shared. */
+    document?: OpenDocument;
     /** Called after a comparison was asked: the window shows the tracked changes. */
     oncompared?: () => void;
+    /** Shows what changed since a version, where that is not in the document itself. */
+    oncompare?: (version: Version, versions: Version[]) => void;
     /** Asks the person their name. */
     onsign?: () => void;
   }
-  let { document, oncompared, onsign }: Props = $props();
+  let { of, document, oncompared, oncompare, onsign }: Props = $props();
 
   /** The versions, as the session last listed them. */
   let list = $state<VersionList | null>(null);
@@ -35,18 +42,12 @@
   // The list is read when the panel opens, and again whenever the document gets
   // saved or changed: "is there something to keep" depends on it.
   $effect(() => {
-    void document.modified;
-    void document.versions().then((found) => (list = found));
+    void of.modified;
+    void of.versions.list().then((found) => (list = found));
   });
 
   /** Whether a new version would keep something. */
-  const worthSaving = $derived(document.modified || (list?.changed ?? true));
-
-  /** Who and when, as one line: "Ana, 8 Dec 2026, 14:30". */
-  function signed(version: Version): string {
-    const when = new Date(version.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-    return [version.author, when].filter((part) => part !== "").join(", ");
-  }
+  const worthSaving = $derived(of.modified || (list?.changed ?? true));
 
   /** Does something that gives a new list, and shows why if it cannot be done. */
   async function attempt(work: () => Promise<VersionList | void>): Promise<void> {
@@ -63,13 +64,17 @@
 
   function save(): void {
     void attempt(async () => {
-      const fresh = await document.saveVersion(note);
+      const fresh = await of.versions.save(note);
       note = "";
       return fresh;
     });
   }
 
   function compare(version: Version): void {
+    if (!document) {
+      oncompare?.(version, list?.versions ?? []);
+      return;
+    }
     void attempt(() => document.compareWith(version.id)).then(() => {
       if (refused === null) oncompared?.();
     });
@@ -91,7 +96,7 @@
       <input bind:value={note} aria-label={say("versions.note")} placeholder={say("versions.note")} />
       <button type="submit" disabled={busy || !worthSaving}>{say("versions.save")}</button>
     </form>
-    {#if document.author === "" && onsign}
+    {#if of.author === "" && onsign}
       <p class="soft">{say("versions.unsigned")} <button type="button" onclick={onsign}>{say("settings")}</button></p>
     {/if}
     {#if list && list.versions.length > 0 && !worthSaving}
@@ -108,14 +113,16 @@
       <p class="note">{version.note === "" ? say("versions.noNote") : version.note}</p>
       <p class="soft">{signed(version)}</p>
       <div class="row">
-        <button type="button" disabled={busy} title={say("versions.compare.help")} onclick={() => compare(version)}>
-          {say("versions.compare")}
-        </button>
+        {#if document || oncompare}
+          <button type="button" disabled={busy} data-tip={say("versions.compare.help")} onclick={() => compare(version)}>
+            {say("versions.compare")}
+          </button>
+        {/if}
         <button
           type="button"
           disabled={busy}
-          title={say("versions.restore.help")}
-          onclick={() => attempt(() => document.restoreVersion(version.id))}
+          data-tip={say("versions.restore.help")}
+          onclick={() => attempt(() => of.versions.restore(version.id))}
         >
           {say("versions.restore")}
         </button>
@@ -127,7 +134,7 @@
     <p class="soft">{say("versions.empty")}</p>
   {/if}
 
-  {#if list && !list.elsewhere}
+  {#if document && list && !list.elsewhere}
     <Sharing {document} bind:list onreceived={oncompared} />
   {/if}
 </section>

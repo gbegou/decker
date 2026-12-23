@@ -249,7 +249,7 @@
       {#if rehearsal}
         <span class="badge" data-rehearsing>{say("talk.rehearsing")}</span>
       {:else if pace}
-        <span class="pace" data-pace title={say("talk.planned", { time: lengthText(pace.planned) })}>
+        <span class="pace" data-pace data-tip={say("talk.planned", { time: lengthText(pace.planned) })}>
           {say(pace.late > 0 ? "talk.behind" : "talk.ahead", { time: lengthText(Math.abs(pace.late)) })}
         </span>
       {/if}

@@ -69,7 +69,7 @@
       items={["insertTextBox", "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "insertPicture", "insertFormulaBox", "|", "deleteSelection"]}
     />
     <span class="gap"></span>
-    <button type="button" class="main" data-command="closeDrawing" title={commands.explanation("closeDrawing")} onclick={onclose}>
+    <button type="button" class="main" data-command="closeDrawing" data-tip={commands.explanation("closeDrawing")} onclick={onclose}>
       {say("closeDrawing")}
     </button>
   </div>

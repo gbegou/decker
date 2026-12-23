@@ -13,4 +13,9 @@ kind: Offered,
 /**
  * What to show and what to insert.
  */
-candidate: Candidate, };
+candidate: Candidate, 
+/**
+ * For a work, the person's summary, in Markdown: it helps to choose what to cite. Empty for
+ * none.
+ */
+summary: string, };

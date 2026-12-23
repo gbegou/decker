@@ -6,7 +6,10 @@ import App from "./App.svelte";
 import { chooseBackend, chooseWindows } from "./backend";
 import { startDiagnosis } from "$ui/diagnosis/diagnosis.svelte";
 import DiagnosisLayer from "$ui/parts/diagnosis/DiagnosisLayer.svelte";
+import Tooltips from "$ui/tooltip/Tooltips.svelte";
+import { speakOfSlides } from "$ui/words/words";
 
+speakOfSlides();
 const target = document.getElementById("app");
 if (!target) throw new Error("the page has no #app element");
 
@@ -16,4 +19,6 @@ const audience = new URLSearchParams(location.search).has("audience");
 // audience's window is watched too, but shows nothing of it.
 const diagnosis = startDiagnosis(backend, audience ? "audience" : "main");
 if (!audience) mount(DiagnosisLayer, { target, props: { diagnosis, first: true } });
+// The window the audience sees shows the slides and nothing else.
+if (!audience) mount(Tooltips, { target });
 mount(App, { target, props: { backend, windows: chooseWindows() } });

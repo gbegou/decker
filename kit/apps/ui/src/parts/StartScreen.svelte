@@ -60,7 +60,7 @@
         <nav aria-label={say("start.recent")}>
           <h2>{say("start.recent")}</h2>
           {#each lately as path (path)}
-            <button type="button" class="row-button recent" title={path} onclick={() => onopen(path)}>
+            <button type="button" class="row-button recent" data-tip={path} onclick={() => onopen(path)}>
               <strong>{nameOf(path)}</strong>
               <span>{path}</span>
             </button>

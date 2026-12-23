@@ -30,7 +30,7 @@
 </script>
 
 {#if svg}
-  <img class="drawn" data-symbol src="data:image/svg+xml;utf8,{encodeURIComponent(svg)}" alt={source} title={source} />
+  <img class="drawn" data-symbol src="data:image/svg+xml;utf8,{encodeURIComponent(svg)}" alt={source} data-tip={source} />
 {:else}
   <code>{source || "·"}</code>
 {/if}

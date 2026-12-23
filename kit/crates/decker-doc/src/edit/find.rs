@@ -9,13 +9,16 @@
 //! never runs across one. Text marked as deleted by a tracked change is not looked at
 //! either, since it is on its way out. The words of notes are not looked at yet.
 
-use decker_text::{Change as Tracked, CharStyle, InlineKind, Text};
+use std::ops::Range;
+
+use decker_text::{Change as Tracked, InlineKind, Text, TextError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::typing::replace_text;
 use super::{Change, EditError, Editor, Span};
 use crate::document::Document;
+use crate::operation::Operation;
 
 /// What is looked for.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -32,6 +35,35 @@ pub struct Query {
 /// nothing a person types is equal to it. It is the "object replacement character" of
 /// Unicode, made for this.
 const NOT_TEXT: char = '\u{FFFC}';
+
+impl Query {
+    /// Where the words are in one text, as ranges of its places, in order; two never overlap.
+    /// Nothing is found for no words.
+    ///
+    /// ```
+    /// use decker_doc::edit::Query;
+    /// use decker_text::Text;
+    ///
+    /// let query = Query { words: "tank".into(), ..Query::default() };
+    /// assert_eq!(query.places_in(&Text::plain("A tank, two tanks.")), [2..6, 12..16]);
+    /// ```
+    pub fn places_in(&self, text: &Text) -> Vec<Range<usize>> {
+        let wanted: Vec<char> = self.words.chars().collect();
+        if wanted.is_empty() {
+            return Vec::new();
+        }
+        matches(&places(text), &wanted, self).into_iter().map(|start| start..start + wanted.len()).collect()
+    }
+}
+
+/// Words to put in the place of `old`: they take the look of its first character.
+pub fn in_place_of(old: &Text, with: &str) -> Text {
+    if with.is_empty() {
+        return Text::new();
+    }
+    let first = old.inlines().first().and_then(decker_text::Inline::as_run);
+    Text::styled(with, first.map(|run| run.style.clone()).unwrap_or_default())
+}
 
 impl Document {
     /// Every place where the words of a query are, in the order of the document.
@@ -51,20 +83,16 @@ impl Document {
     /// assert_eq!(document.find(&exact), [Span::body(block, 10, 15)]);
     /// ```
     pub fn find(&self, query: &Query) -> Vec<Span> {
-        let wanted: Vec<char> = query.words.chars().collect();
         let mut found = Vec::new();
-        if wanted.is_empty() {
-            return found;
-        }
         for block in self.blocks() {
             for part in block.kind.parts() {
                 let Some(text) = block.kind.text(&part) else { continue };
-                let places = places(text);
-                found.extend(matches(&places, &wanted, query).into_iter().map(|start| Span {
+                let places = query.places_in(text).into_iter();
+                found.extend(places.map(|Range { start, end }| Span {
                     block: block.id,
                     part: part.clone(),
                     start,
-                    end: start + wanted.len(),
+                    end,
                 }));
             }
         }
@@ -113,6 +141,15 @@ fn matches(places: &[char], wanted: &[char], query: &Query) -> Vec<usize> {
     found
 }
 
+/// Puts words in the place of every find of a query in one text, from the last to the first.
+fn replace_in(text: &mut Text, query: &Query, with: &str) -> Result<(), TextError> {
+    for place in query.places_in(text).into_iter().rev() {
+        let new = in_place_of(&text.slice(place.clone())?, with);
+        text.replace(place, new)?;
+    }
+    Ok(())
+}
+
 impl Editor<'_> {
     /// Puts words in the place of a stretch of text that was found. The new words take
     /// the look of the first character they replace. The caret goes after them.
@@ -156,18 +193,33 @@ impl Editor<'_> {
         self.commit("Replace all", operations, None)
     }
 
+    /// Puts words in the place of every find of a query in the title, the abstract and the
+    /// keywords, as one step to undo. They are written in a panel and have no place in the
+    /// pages, so they are not among the finds of [`Document::find`].
+    ///
+    /// # Errors
+    ///
+    /// None is expected: the stretches are found in the title block itself.
+    pub fn replace_in_title_block(&mut self, query: &Query, with: &str) -> Result<Change, EditError> {
+        let mut meta = self.document.meta.clone();
+        for text in [&mut meta.title, &mut meta.summary] {
+            replace_in(text, query, with)?;
+        }
+        for keyword in &mut meta.keywords {
+            let mut text = Text::plain(keyword.as_str());
+            replace_in(&mut text, query, with)?;
+            *keyword = text.to_plain();
+        }
+        // A keyword with no words left is no keyword.
+        meta.keywords.retain(|keyword| !keyword.trim().is_empty());
+        self.commit("Replace in title block", vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
+    }
+
     /// The operation that puts words in the place of a stretch, with how many places
     /// what it puts there takes.
-    fn replacing(&self, span: &Span, with: &str) -> Result<(crate::Operation, usize), EditError> {
+    fn replacing(&self, span: &Span, with: &str) -> Result<(Operation, usize), EditError> {
         let old = self.text(span.block, &span.part)?.slice(span.start..span.end)?;
-        let style: CharStyle = old
-            .inlines()
-            .first()
-            .and_then(decker_text::Inline::as_run)
-            .map(|run| run.style.clone())
-            .unwrap_or_default();
-        let text = if with.is_empty() { Text::new() } else { Text::styled(with, style) };
-        let put = self.replacement(span, text)?;
+        let put = self.replacement(span, in_place_of(&old, with))?;
         let length = put.len();
         Ok((replace_text(span, put), length))
     }
@@ -175,7 +227,7 @@ impl Editor<'_> {
 
 #[cfg(test)]
 mod tests {
-    use decker_text::{Inline, StyleChange};
+    use decker_text::{CharStyle, Inline, StyleChange};
 
     use super::*;
     use crate::edit::Stamp;
@@ -249,5 +301,26 @@ mod tests {
         assert_eq!(document.text(block, &Part::Body).expect("the text").to_plain(), "A tankbasin.");
         assert_eq!(change.caret.map(|caret| caret.offset), Some(11));
         assert!(document.find(&query("tank")).is_empty());
+    }
+
+    #[test]
+    fn the_title_block_is_replaced_in_one_step_with_its_styles() {
+        let (mut document, _) = document(Text::plain("A tank."));
+        document.meta.title = Text::from_inlines(vec![
+            Inline::run("The tank and the ", CharStyle::default()),
+            Inline::run("tank", CharStyle { italic: true, ..CharStyle::default() }),
+        ]);
+        document.meta.keywords = vec!["Tank".into(), "waves".into()];
+        let before = document.meta.clone();
+
+        let change = Editor::new(&mut document, Stamp::default())
+            .replace_in_title_block(&query("tank"), "basin")
+            .expect("replaced");
+        assert_eq!(document.meta.title.to_plain(), "The basin and the basin");
+        assert!(document.meta.title.style_at(20).italic && !document.meta.title.style_at(5).italic);
+        assert_eq!(document.meta.keywords, ["basin", "waves"]);
+        assert_eq!(document.find(&query("tank")).len(), 1, "the pages are not touched");
+        document.apply_all(change.undo).expect("undone");
+        assert_eq!(document.meta, before);
     }
 }

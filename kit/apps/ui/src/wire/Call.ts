@@ -160,7 +160,15 @@ typed: string,
  * Whether the name is typed in a formula (notations are offered) or after
  * `@` (labels, acronyms, works).
  */
-formula: boolean, } } | { "type": "Source", "value": { 
+formula: boolean, } } | { "type": "Summaries", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The keys of the entries.
+ */
+keys: Array<string>, } } | { "type": "Source", "value": { 
 /**
  * The session.
  */
@@ -455,7 +463,19 @@ slide: SlideId, } } | { "type": "SlidesOverview", "value": {
 /**
  * The other presentation.
  */
-path: string, } } | { "type": "SlidesBring", "value": { 
+path: string, } } | { "type": "CompareSlides", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The version compared.
+ */
+version: VersionId, 
+/**
+ * The later one; `None` for the presentation as it is now.
+ */
+later: VersionId | null, } } | { "type": "SlidesBring", "value": { 
 /**
  * The session.
  */

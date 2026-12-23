@@ -39,9 +39,9 @@
     {#if piece.type === "strong"}<strong>{piece.text}</strong>
     {:else if piece.type === "emphasis"}<em>{piece.text}</em>
     {:else if piece.type === "code"}<code>{piece.text}</code>
-    {:else if piece.type === "link"}<span title={piece.address}>{piece.text}</span>
+    {:else if piece.type === "link"}<span data-tip={piece.address}>{piece.text}</span>
     {:else if piece.type === "cite"}{#if oncite && piece.keys[0]}<button type="button" class="link" onclick={() => oncite(piece.keys[0] ?? "")}>[{piece.text}]</button>{:else}[{piece.text}]{/if}
-    {:else if piece.type === "math"}{#if drawings[piece.source]}<img class="math" src="data:image/svg+xml;utf8,{encodeURIComponent(drawings[piece.source] ?? "")}" alt={piece.source} title={piece.source} />{:else}<code>{piece.source}</code>{/if}
+    {:else if piece.type === "math"}{#if drawings[piece.source]}<img class="math" src="data:image/svg+xml;utf8,{encodeURIComponent(drawings[piece.source] ?? "")}" alt={piece.source} data-tip={piece.source} />{:else}<code>{piece.source}</code>{/if}
     {:else}{piece.text}{/if}
   {/each}
 {/snippet}

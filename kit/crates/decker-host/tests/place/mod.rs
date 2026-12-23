@@ -22,8 +22,10 @@ impl Place {
     }
 
     /// A path in the place: the names have spaces and French letters, as the owner's files do.
+    /// It is written in full, as decker says it: the temporary folder of Windows may be named in
+    /// a short form (`RUNNER~1`).
     pub fn path(&self, name: &str) -> PathBuf {
-        self.home.path().join(name)
+        decker_session::full_path(self.home.path()).join(name)
     }
 
     /// The working folders kept for open files.

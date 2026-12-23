@@ -70,7 +70,7 @@ use crate::operation::{Operation, OperationError, Transaction};
 
 pub use command::Command;
 pub use draft::Draft;
-pub use find::Query;
+pub use find::{in_place_of, Query};
 pub use review::{Decision, Scope};
 pub use structure::{Direction, Shape};
 

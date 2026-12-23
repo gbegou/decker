@@ -10,11 +10,11 @@
 //! Layouts and themes are not checked: they hold the words of a template, not of a talk.
 
 use decker_slides::edit::{Command, EditError, Position, Selection};
-use decker_slides::{Container, Element, ElementId, ElementKind, Part, Presentation, SlideId};
+use decker_slides::{Container, Presentation, SiteText, SlideId, SlideSite};
 use decker_spell::SpellError;
 use decker_text::Text;
 use decker_typeset::Spot;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use ts_rs::TS;
 
 use super::OpenPresentation;
@@ -24,24 +24,6 @@ use crate::spelling_text::known_names;
 
 /// The spell checking of one open presentation: the engine, with slides as owners.
 pub type SlideSpelling = Checker<SlideId, SlideSite>;
-
-/// Which text of a slide: a text of one of its elements, or its speaker notes.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
-#[serde(tag = "type", content = "value")]
-pub enum SlideSite {
-    /// A paragraph, a cell or a caption of an element.
-    Element {
-        /// The element.
-        element: ElementId,
-        /// Which of its texts.
-        part: Part,
-    },
-    /// The speaker notes of a slide.
-    Notes {
-        /// The slide.
-        slide: SlideId,
-    },
-}
 
 /// One misspelt word of a slide: a range of places in one of its texts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
@@ -95,46 +77,10 @@ pub struct SlideSquiggle {
     pub boxes: Vec<Spot>,
 }
 
-/// One element with the language of its box and each of its texts, as the checker takes them.
-type Found<'a> = (ElementId, Option<&'a str>, Vec<(Part, &'a Text)>);
-
-/// The elements of a list, groups opened, each with its texts.
-fn collect<'a>(elements: &'a [Element], out: &mut Vec<Found<'a>>) {
-    for element in elements {
-        let texts: Vec<(Part, &Text)> = element
-            .kind
-            .parts()
-            .into_iter()
-            .filter_map(|part| Some((part.clone(), element.kind.text(&part)?)))
-            .collect();
-        if !texts.is_empty() {
-            out.push((element.id, element.attrs.language.as_deref(), texts));
-        }
-        if let ElementKind::Group(group) = &element.kind {
-            collect(&group.elements, out);
-        }
-    }
-}
-
 /// The texts of a presentation, for the engine.
-fn items(presentation: &Presentation) -> Vec<Item<'_, SlideId, SlideSite>> {
-    let mut items = Vec::new();
-    for slide in presentation.slides() {
-        let mut found = Vec::new();
-        collect(&slide.elements, &mut found);
-        for (element, language, texts) in found {
-            for (part, text) in texts {
-                items.push(Item { owner: slide.id, site: SlideSite::Element { element, part }, text, language });
-            }
-        }
-        items.push(Item {
-            owner: slide.id,
-            site: SlideSite::Notes { slide: slide.id },
-            text: &slide.notes,
-            language: None,
-        });
-    }
-    items
+fn items(presentation: &Presentation) -> impl Iterator<Item = Item<'_, SlideId, SlideSite>> {
+    let item = |SiteText { slide, site, text, language }| Item { owner: slide, site, text, language };
+    presentation.texts().into_iter().map(item)
 }
 
 /// A word of the engine's, as the window is told it.
@@ -142,23 +88,12 @@ fn misspelt(word: Word<SlideSite>) -> SlideMisspelt {
     SlideMisspelt { site: word.site, start: word.start, end: word.end }
 }
 
-/// The text a site names, with the language its element gives it.
-fn text_at<'a>(presentation: &'a Presentation, site: &SlideSite) -> Option<(&'a Text, Option<&'a str>)> {
-    match site {
-        SlideSite::Element { element, part } => {
-            let found = presentation.element(*element)?;
-            Some((found.kind.text(part)?, found.attrs.language.as_deref()))
-        }
-        SlideSite::Notes { slide } => Some((&presentation.slide(*slide)?.notes, None)),
-    }
-}
-
 impl Checker<SlideId, SlideSite> {
     /// Checks the texts of the presentation that changed since the last time, and says what
     /// differs from what the window was told. `None` when nothing differs.
     pub fn report_slides(&mut self, presentation: &Presentation, companions: &Companions) -> Option<SlideMisspellings> {
         let names = known_names(&presentation.meta, companions);
-        let report = self.check_items(items(presentation).into_iter(), names, &presentation.meta.language)?;
+        let report = self.check_items(items(presentation), names, &presentation.meta.language)?;
         let slides = report
             .owners
             .into_iter()
@@ -182,7 +117,7 @@ impl OpenPresentation {
     /// The word at a place of a text, with its suggestions; `None` when there is no word
     /// there.
     pub fn suggestions(&mut self, site: &SlideSite, offset: usize) -> Option<Suggestion> {
-        let (text, language) = text_at(&self.presentation, site)?;
+        let (text, language) = self.presentation.text_at(site)?;
         let passage = Passage { text, language, main: &self.presentation.meta.language };
         self.spelling.suggest_in(&passage, offset)
     }
@@ -196,7 +131,7 @@ impl OpenPresentation {
     /// [`EditError`] when there is no word at the place or the edit does not apply.
     pub fn replace_word(&mut self, site: &SlideSite, offset: usize, with: &str) -> Result<(), EditError> {
         let (text, language) =
-            text_at(&self.presentation, site).ok_or(EditError::Unfit("This text is no longer in the presentation."))?;
+            self.presentation.text_at(site).ok_or(EditError::Unfit("This text is no longer in the presentation."))?;
         let passage = Passage { text, language, main: &self.presentation.meta.language };
         let (start, end) = self.spelling.range_in(&passage, offset).ok_or(EditError::Unfit(
             "This word is no longer \

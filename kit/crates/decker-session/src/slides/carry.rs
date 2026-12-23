@@ -89,7 +89,7 @@ fn carry_files(
 /// The file or the drawing a name means in a folder. `None` when there is none, and when the
 /// name leads out of the folder: a presentation received from someone could name any file of
 /// this computer, which would then travel with the talk.
-fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
+pub(super) fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
     let folder = folder.canonicalize().ok()?;
     let found = folder.join(name).canonicalize().ok()?;
     let drawing = found.is_dir() && decker_doc::is_drawing(name);

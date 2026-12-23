@@ -35,6 +35,11 @@ numbered: boolean,
  */
 numbering: string, 
 /**
+ * Each heading prints the number of its own level only: `A.` over the first part of section
+ * II, as IEEE and the American Physical Society do. References still say `II.A`.
+ */
+own_number_only: boolean, 
+/**
  * Headings of level 1 are chapters, as in theses and books: each starts a page,
  * under "Chapter 1".
  */

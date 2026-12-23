@@ -9,6 +9,7 @@
 <script lang="ts">
   import type { Naming } from "../document/naming.svelte";
   import { besideLine, type Line } from "../document/place";
+  import { firstWords } from "../library/summary";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
 
@@ -67,6 +68,9 @@
       >
         <span class="name">{offer.candidate.label}</span>
         <span class="detail">{offer.candidate.detail}</span>
+        {#if rank === naming.chosen && offer.summary !== ""}
+          <span class="summary" data-summary>{firstWords(offer.summary)}</span>
+        {/if}
         <span class="kind">{say(`completion.${offer.kind}` as keyof Words)}</span>
       </li>
     {/each}
@@ -120,5 +124,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .summary {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+    font-size: var(--text-small);
   }
 </style>

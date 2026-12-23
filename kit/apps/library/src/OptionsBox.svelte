@@ -56,7 +56,7 @@
         <div class="focus">
           <input bind:value={one.keyword} aria-label={say("manager.focusKeyword")} placeholder={say("manager.focusKeyword")} />
           <input bind:value={one.text} aria-label={say("manager.focusText")} placeholder={say("manager.focusText")} />
-          <button type="button" class="quiet icon" aria-label={say("manager.removeFocus")} title={say("manager.removeFocus")} onclick={() => profile.focus.splice(rank, 1)}><Icon name="close" /></button>
+          <button type="button" class="quiet icon" aria-label={say("manager.removeFocus")} data-tip={say("manager.removeFocus")} onclick={() => profile.focus.splice(rank, 1)}><Icon name="close" /></button>
         </div>
       {/each}
       <button type="button" class="add" onclick={() => profile.focus.push({ keyword: "", text: "" })}>{say("manager.addFocus")}</button>

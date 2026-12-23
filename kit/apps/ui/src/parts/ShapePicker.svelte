@@ -33,7 +33,7 @@
   }
 </script>
 
-<select value={key} disabled={!shape} aria-label={say("shape.title")} title={say("shape.title")} onchange={chosen}>
+<select value={key} disabled={!shape} aria-label={say("shape.title")} data-tip={say("shape.title")} onchange={chosen}>
   {#if !shape}<option value=""></option>{/if}
   {#if key === "other"}<option value="other">{other()}</option>{/if}
   {#each SHAPES as choice (choice.key)}

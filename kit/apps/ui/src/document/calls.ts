@@ -25,8 +25,8 @@ import type { Works } from "../wire/Works";
 import type { Access } from "../wire/Access";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { Received } from "../wire/Received";
-import type { VersionId } from "../wire/VersionId";
 import type { VersionList } from "../wire/VersionList";
+import type { EntrySummary } from "../wire/EntrySummary";
 import type { Spelled } from "../wire/Spelled";
 import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
@@ -35,6 +35,7 @@ import type { Diagnostic } from "../wire/Diagnostic";
 import type { Offer } from "../wire/Offer";
 import type { OutlineEntry } from "../wire/OutlineEntry";
 import { readLatex } from "./latex";
+import { VersionCalls } from "./versions";
 import type { Backend } from "../backend/backend";
 import type { SessionId } from "../wire/SessionId";
 
@@ -43,11 +44,16 @@ export abstract class DocumentCalls {
   /** The name of the person: it signs tracked changes, comments and versions. */
   author = "";
 
+  /** Its versions. */
+  readonly versions: VersionCalls;
+
   constructor(
     protected readonly backend: Backend,
     /** The number of the session. */
     readonly session: SessionId,
-  ) {}
+  ) {
+    this.versions = new VersionCalls(backend, this);
+  }
 
   /** Has what was typed and not sent yet sent now. */
   abstract flush(): void;
@@ -65,6 +71,12 @@ export abstract class DocumentCalls {
   async complete(typed: string, formula = false): Promise<Offer[]> {
     const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
     return reply.type === "Offers" ? reply.value : [];
+  }
+
+  /** What the person wrote about these entries: those that have a summary. */
+  async summaries(keys: string[]): Promise<EntrySummary[]> {
+    const reply = await this.backend.call({ type: "Summaries", value: { session: this.session, keys } });
+    return reply.type === "Summaries" ? reply.value : [];
   }
 
   /** Reads a formula written in LaTeX as Typst math. */
@@ -200,38 +212,6 @@ export abstract class DocumentCalls {
     const reply = await this.backend.call({ type: "ReadPreamble", value: { session: this.session, text } });
     if (reply.type === "PreambleRead") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
-  }
-
-  /** The versions of the document; `null` when they cannot be read. */
-  async versions(): Promise<VersionList | null> {
-    const reply = await this.backend.call({ type: "Versions", value: { session: this.session } });
-    return reply.type === "Versions" ? reply.value : null;
-  }
-
-  /**
-   * Saves the document, then keeps it as it is as a version, with a note. Gives the
-   * list with the new version first. Throws `CallFailed` with the reason when no
-   * version was made (nothing changed since the last one).
-   */
-  async saveVersion(note: string): Promise<VersionList> {
-    this.flush();
-    const signer = { name: this.author, email: "" };
-    const reply = await this.backend.call({ type: "SaveVersion", value: { session: this.session, note, signer } });
-    if (reply.type === "Versions") return reply.value;
-    throw new CallFailed(reply.type === "Failed" ? reply.value : "no versions");
-  }
-
-  /**
-   * Brings a version back as the document. The document as it is now is kept as a
-   * version first, so nothing is lost. Gives the new list.
-   */
-  async restoreVersion(version: VersionId): Promise<VersionList> {
-    this.flush();
-    const signer = { name: this.author, email: "" };
-    const value = { session: this.session, version, signer };
-    const reply = await this.backend.call({ type: "RestoreVersion", value });
-    if (reply.type === "Versions") return reply.value;
-    throw new CallFailed(reply.type === "Failed" ? reply.value : "no versions");
   }
 
   /** Says where the document is shared: an address on a git host, or a folder. */

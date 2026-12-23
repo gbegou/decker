@@ -175,6 +175,13 @@ fn importing_skips_what_is_there_and_says_why() {
 }
 
 #[test]
+fn a_title_written_with_a_command_is_the_same_title() {
+    let mut source = BibSource::parse("@book{knuth, title = {The {\\TeX}book}}\n");
+    let report = source.import("@book{knuth1984, title = {The TeXbook}}").expect("read");
+    assert_eq!((report.added.len(), report.duplicates.len()), (0, 1), "{report:?}");
+}
+
+#[test]
 fn csl_json_is_imported_as_entries() {
     let json = r#"[{"id":"smith2020","type":"article-journal","title":"A study","author":[{"family":"Smith","given":"Jo"}],
         "container-title":"J. Things","issued":{"date-parts":[[2020,5]]},"DOI":"10.2/y","page":"1-9"}]"#;

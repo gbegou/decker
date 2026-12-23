@@ -48,7 +48,7 @@
   {#each simple as type (type)}{@render choice({ type }, say(WORDS[type]), count[type])}{/each}
   <h3>{say("manager.citedIn")}</h3>
   {#each places as place (place.place)}
-    <button type="button" class="row-button" title={place.place} aria-pressed={filter.type === "cited" && filter.place === place.place} onclick={() => oncited(place.place, place.name)}>
+    <button type="button" class="row-button" data-tip={place.place} aria-pressed={filter.type === "cited" && filter.place === place.place} onclick={() => oncited(place.place, place.name)}>
       <span class="name">{place.name}</span>
     </button>
   {/each}

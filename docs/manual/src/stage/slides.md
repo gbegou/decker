@@ -54,7 +54,21 @@ status bar may say "5 slides · Slide 1 of 4": five in the file, four in the tal
 
 Write under the slide what you will say. [decker Talk](../talk/presenting.md) shows it to you.
 
+## Finding
+
+**Ctrl+F** finds and replaces words, on the slides and in the speaker notes. **Enter** goes to the next
+place, **Shift+Enter** to the one before. **Replace all** is one step to undo.
+
 ## Comments
 
 **View, Changes and comments** opens a panel where you or a co-author can leave comments on a slide or on an
 element.
+
+## Versions
+
+A version is the presentation as it was at one moment. **File, Versions** opens the panel: say what
+changed, and click **Save version**.
+
+- **Compare** lists the slides added, removed, changed or moved since that version, each with its page
+  before and after. **After** chooses a later version in place of the current state.
+- **Restore** returns the presentation to that version. The current state is saved as a version first.

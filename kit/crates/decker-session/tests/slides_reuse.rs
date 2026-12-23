@@ -191,3 +191,20 @@ fn layouts_go_through_a_file_to_other_presentations() {
     assert!(matches!(nothing, Err(ReuseError::Nothing)));
     assert!(ours.selection() != &Selection::Nothing);
 }
+
+#[test]
+fn a_picture_that_is_another_under_the_same_name_changes_its_slide() {
+    let home = tempfile::tempdir().expect("a folder");
+    let files = |color: &str| [("presentation.toml", RICH.to_string()), ("figures/tank.svg", picture(color))];
+    let state = |name: &str, color: &str| {
+        let files = files(color);
+        let files: Vec<(&str, &str)> = files.iter().map(|(name, text)| (*name, text.as_str())).collect();
+        OpenPresentation::open(&talk(home.path(), name, &files), "Ana").expect("opened").0.as_now()
+    };
+    let (red, again, blue) = (state("one", "red"), state("two", "red"), state("three", "blue"));
+    let engine = Engine::new();
+    assert!(decker_session::compare_states(&engine, &red, &again).changes.is_empty());
+    let changed = decker_session::compare_states(&engine, &red, &blue);
+    assert_eq!(changed.changes.len(), 1);
+    assert!(changed.changes[0].changed && !changed.design);
+}

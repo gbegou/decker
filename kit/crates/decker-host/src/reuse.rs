@@ -38,7 +38,8 @@ fn brought(done: Result<Carried, ReuseError>) -> (Reply, bool) {
 }
 
 impl Host {
-    /// Answers the calls about slides and layouts of another presentation. Any other call is
+    /// Answers the calls about slides and layouts of another presentation, a version of this
+    /// one included. Any other call is
     /// given back (`Err`), for the rest of the host to answer.
     pub(crate) fn reuse_call(&self, call: Call) -> Result<Reply, Call> {
         let reply = match call {
@@ -49,6 +50,7 @@ impl Host {
             Call::SlidesBring { session, path, slides, look } => self.with_other(&path, |other| {
                 self.change_slides(session, move |open| brought(open.bring_slides(&other.open, &slides, look)))
             }),
+            Call::CompareSlides { session, version, later } => self.compare_slides(session, &version, later.as_ref()),
             Call::SlidesPictureSize { session, source } => {
                 let engine = Arc::clone(&self.engine);
                 self.ask_slides(session, Box::new(move |open| Reply::PictureSize(open.picture_size(&engine, &source))))

@@ -118,6 +118,9 @@ pub struct ResolvedHeadings {
     pub below: f64,
     /// How headings are numbered; `None` when they are not.
     pub numbering: Option<Pattern>,
+    /// Each heading prints the number of its own level only (see [`Pattern::own`]); not in the
+    /// appendices, where `1` alone would say nothing.
+    pub own_number_only: bool,
     /// Headings of level 1 are chapters.
     pub chapters: bool,
 }
@@ -329,6 +332,7 @@ fn headings(layout: &Layout) -> ResolvedHeadings {
         above: headings.above.points(),
         below: headings.below.points(),
         numbering: headings.numbered.then(|| Pattern::parse(&headings.numbering)),
+        own_number_only: headings.own_number_only,
         chapters: headings.chapters,
     }
 }

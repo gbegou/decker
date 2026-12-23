@@ -60,6 +60,8 @@ A picture dropped on a page becomes a figure after the paragraph you drop it on.
 
 **Ctrl+F** finds and replaces: type the words, **Enter** goes to the next one, **Tab** goes to what replaces
 them, where **Enter** replaces one and shows the next. **Escape** closes the bar.
+When the title, the abstract or the keywords have the words too, the bar says so: **Replace in title block**
+changes them there.
 
 ![Finding a word](../images/write-find.png)
 

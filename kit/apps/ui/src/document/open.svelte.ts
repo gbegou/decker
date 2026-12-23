@@ -7,6 +7,7 @@
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn
 // again when it changes. That is why this file is called `.svelte.ts`.
 
+import { Unsent } from "./unsent";
 import { InOrder } from "./order";
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
@@ -109,8 +110,8 @@ export class OpenDocument extends DocumentCalls {
    * there to look at.
    */
   sourceOnly = false;
-  /** Sends what a pane holds back, when one does: see `holdsUnsent`. */
-  private unsent: (() => void) | null = null;
+  /** What its fields hold back until a pause in the typing. */
+  readonly unsent = new Unsent();
 
   /** The timer that says the pages take long: see `SLOW`. */
   private slow: ReturnType<typeof setTimeout> | null = null;
@@ -262,6 +263,8 @@ export class OpenDocument extends DocumentCalls {
 
   /** Asks the session where things stand now, ahead of the pages. */
   private async catchUp(): Promise<void> {
+    // The answer would else be that there is nothing to save, just after a key in the source.
+    this.flush();
     const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
     if (reply.type !== "Now") return;
     const { shown, modified, undo, redo } = reply.value;
@@ -338,19 +341,11 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
-   * Says how to send what a pane holds back: the source editor waits for a pause in
-   * the typing before it sends its text. `null` when the pane goes away.
-   */
-  holdsUnsent(send: (() => void) | null): void {
-    this.unsent = send;
-  }
-
-  /**
    * Has what was typed and not sent yet sent now: before anything that reads the
    * document as the person sees it (saving, a version).
    */
   override flush(): void {
-    this.unsent?.();
+    this.unsent.send();
   }
 
   /** Reads the document again from its file, dropping what was not saved. */

@@ -57,7 +57,7 @@ test("each visibility is set from the menu, marked, saved, and decides what each
     await page.locator(`[data-slide-item="${id}"] [data-visibility-mark="${visibility}"]`).waitFor();
   }
   assert.equal(await page.locator("[data-visibility-mark]").count(), 3, "no mark on a slide shown everywhere");
-  assert.ok((await page.locator("[data-visibility-mark=TalkOnly]").getAttribute("title")).startsWith("Talk only"));
+  assert.ok((await page.locator("[data-visibility-mark=TalkOnly]").getAttribute("data-tip")).startsWith("Talk only"));
   await page.locator(`[data-slide-item="${fourth}"].draft`).waitFor();
   // Beside a thumbnail: the number in the talk, none when the slide is not in the talk.
   const numbers = await page.locator("[data-slide-item] .rank").allInnerTexts();

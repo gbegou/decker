@@ -171,7 +171,7 @@
                 type="button"
                 role="menuitem"
                 data-menu-command={item}
-                title={commands.explanation(item)}
+                data-tip={commands.explanation(item)}
                 disabled={command.enabled?.() === false}
                 onmousedown={(event) => event.preventDefault()}
                 onclick={() => run(item)}
@@ -190,7 +190,7 @@
                 type="button"
                 role="menuitem"
                 data-menu-entry={entry.name}
-                title={entry.help}
+                data-tip={entry.help}
                 disabled={entry.enabled === false}
                 onmousedown={(event) => event.preventDefault()}
                 onclick={() => runEntry(entry)}

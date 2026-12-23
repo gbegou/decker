@@ -91,6 +91,18 @@ write its path in `icons.ts` (copy a close one), and for a command name it in `c
 A command that no drawing would make clear keeps its words. No letters, emoji or arrows from
 the font as icons: they change from one computer to the next.
 
+## Tooltips
+
+A control says its name and its shortcut with `data-tip="Bold (Ctrl+B)"`, a second line for an
+explanation; what they say is in the [wording rules](wording.md). Never `title`, which shows the
+browser's own box, late and not for the keyboard: a test refuses it, except on an `<option>`.
+
+`Tooltips.svelte` is mounted once in each window and listens to the whole page, so a new control needs
+nothing else. The tooltip shows half a second after the pointer comes, at once when another has just
+gone, and for a control that the keyboard comes to. A press, a key or scrolling takes it away. It goes
+under its control, or beside an entry of a menu, and never outside the window. A control with only an
+icon still needs its `aria-label`.
+
 ## Movement
 
 `--quick` for a colour that changes, `--slow` for something that appears. Nothing else moves.

@@ -250,6 +250,22 @@ impl Versions {
         Ok(())
     }
 
+    /// Writes the files of a version into another folder, which is empty: to look at the
+    /// version while the folder stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::NoVersion`] when there is no such version; [`HistoryError::Git`]
+    /// when a file cannot be written.
+    pub fn write_to(&self, version: &VersionId, folder: &Path) -> Result<(), HistoryError> {
+        let tree = self.commit(version)?.tree()?;
+        let mut options = git2::build::CheckoutBuilder::new();
+        // The list of files of the next version stays that of the folder.
+        options.force().recreate_missing(true).update_index(false).target_dir(folder);
+        self.repository.checkout_tree(tree.as_object(), Some(&mut options))?;
+        Ok(())
+    }
+
     /// The folder these are the versions of.
     pub fn folder(&self) -> &Path {
         &self.folder

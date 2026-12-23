@@ -2,7 +2,8 @@
 // formula, a citation and an acronym, with the same gestures as in decker Write.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
 
@@ -15,7 +16,12 @@ after(() => rig.stop());
 /** Opens the sample at its second slide, the caret at the end of its text. */
 async function typingIn() {
   const opened = await rig.open();
-  const { page } = opened;
+  await typeOnSecond(opened.page);
+  return opened;
+}
+
+/** Shows the second slide and puts the caret at the end of its text. */
+async function typeOnSecond(page) {
   await page.locator("[data-slide-item]").nth(1).click();
   const id = await page.locator("[data-slide-item]").nth(1).getAttribute("data-slide-item");
   await page.waitForSelector(`.sheet[data-slide="${id}"] img`);
@@ -24,7 +30,6 @@ async function typingIn() {
   await page.mouse.dblclick(box.x + 60, box.y + 20);
   await page.locator("textarea[data-editing]").waitFor({ state: "attached" });
   await page.keyboard.press("Control+End");
-  return opened;
 }
 
 /** Saves with the keyboard and gives the text of the file. */
@@ -75,6 +80,29 @@ test("an at sign in a text of a slide offers works and acronyms", async () => {
   await page.close();
 });
 
+test("the summary of an entry shows while choosing what to cite, and beside its citation", async () => {
+  const { page: first, folder } = await rig.open();
+  await first.close();
+  const bib = join(folder, "references.bib");
+  const text = await readFile(bib, "utf8");
+  await writeFile(bib, text.replace("year = 1984", "year = 1984,\n  comment = {The *program*, line by line, with $x^2$.}"));
+  const page = await rig.openAt(folder);
+  await typeOnSecond(page);
+
+  await page.keyboard.type(" @knu");
+  const list = page.getByRole("listbox", { name: "Citations and cross-references" });
+  await list.locator("[data-summary]").waitFor();
+  assert.match(await list.locator("[data-summary]").innerText(), /^The program, line by line, with/);
+  await page.keyboard.press("Enter");
+  await until(async () => (await list.count()) === 0, "the offers to close");
+  await page.keyboard.press("Shift+ArrowLeft");
+  const about = page.locator("[data-pane=inspector]").getByRole("region", { name: "Library summary" });
+  await about.getByText("line by line").waitFor();
+  // The formula in it is drawn.
+  await about.locator("img, svg").first().waitFor();
+  await page.close();
+});
+
 test("the works of a .bib file are added to a presentation and cited", async () => {
   const { page, file, folder } = await typingIn();
   await page.locator("[data-works-file]").setInputFiles({
@@ -82,7 +110,8 @@ test("the works of a .bib file are added to a presentation and cited", async () 
     mimeType: "text/plain",
     buffer: Buffer.from("@article{airy1841, title = {Tides and waves}, author = {George Airy}, year = 1841}\n@book{knuth1984, title = {The TeXbook}, author = {Donald E. Knuth}, year = 1984}\n"),
   });
-  await page.getByText("2 entries added to the bibliography, 0 already there.").waitFor();
+  // The talk has the second one, whose title it writes `The {\TeX}book`: it is not added twice.
+  await page.getByText("1 entry added to the bibliography, 1 already there.").waitFor();
   await page.keyboard.type(" @airy");
   const offers = page.getByRole("listbox", { name: "Citations and cross-references" }).getByRole("option");
   await until(async () => (await offers.count()) === 1, "the work to be offered");

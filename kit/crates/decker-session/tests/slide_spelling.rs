@@ -2,9 +2,9 @@
 //! checked with the same rules as a document's, in the language of their run, their box or
 //! the presentation.
 
-use decker_session::{create_presentation, OpenPresentation, SlideDelta, SlideSite, PRESENTATION_FILE};
+use decker_session::{create_presentation, OpenPresentation, SlideDelta, PRESENTATION_FILE};
 use decker_slides::edit::{Command, Position, Selection};
-use decker_slides::{Container, ElementId, Part, SlideId};
+use decker_slides::{Container, ElementId, Part, SlideId, SlideSite};
 use decker_text::Text;
 use decker_typeset::Engine;
 

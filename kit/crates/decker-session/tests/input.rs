@@ -422,7 +422,7 @@ fn an_offer_of_the_completion_replaces_what_was_typed_after_the_at_sign() {
     use decker_session::{Offer, Offered};
     let offer = |kind, name: &str| {
         let candidate = Candidate { insert: name.to_string(), label: name.to_string(), detail: String::new() };
-        Offer { kind, candidate }
+        Offer { kind, candidate, summary: String::new() }
     };
     let (_place, mut open) = open("See  and .\n\n$$ x $$ {#eq:one}\n");
     // "@eq" was typed after "See ", then the label was chosen.

@@ -8,6 +8,7 @@
 //! The list is closed on purpose: the compiler then checks that every command a window
 //! can send is handled.
 
+use decker_doc::edit::Query;
 use decker_doc::{Column, Crop, Merge, Metadata};
 use decker_text::{Color, StyleChange, Text};
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,7 @@ use ts_rs::TS;
 
 use super::{
     Alignment, Change, Clipboard, EditError, Editor, Field, NewElement, NewSlide, Order, ParagraphChange,
-    ReviewCommand, Selection, SlideChange,
+    ReviewCommand, Selection, SlideChange, SlideSpan,
 };
 use crate::animation::Step;
 use crate::element::{ElementAttrs, ElementId, ElementKind};
@@ -233,6 +234,20 @@ pub enum Command {
     ChangeSlides(SlideChange),
     /// [`Editor::set_notes`].
     SetNotes(Text),
+    /// [`Editor::replace_found`]: other words in the place of a find.
+    ReplaceFound {
+        /// The find.
+        span: SlideSpan,
+        /// The words that take its place.
+        with: String,
+    },
+    /// [`Editor::replace_all`]: other words in the place of every find.
+    ReplaceAll {
+        /// What is looked for.
+        query: Query,
+        /// The words that take its place.
+        with: String,
+    },
     /// [`Editor::add_layout`].
     AddLayout {
         /// Its name.
@@ -357,6 +372,8 @@ impl Editor<'_> {
             Command::JoinBackward => self.join_backward(selection),
             Command::JoinForward => self.join_forward(selection),
             Command::Restyle(change) => self.restyle(selection, &change),
+            Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
+            Command::ReplaceAll { query, with } => self.replace_all(selection, &query, &with),
             Command::FormatParagraphs(change) => self.format_paragraphs(selection, &change),
             Command::Indent { deeper } => self.indent(selection, deeper),
             Command::InsertRow { at } => self.insert_row(selection, at),

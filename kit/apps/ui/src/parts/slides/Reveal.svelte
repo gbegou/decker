@@ -56,7 +56,7 @@
       </select>
     </label>
     {#if reveal}
-      <label title={say("reveal.fromHint")}>
+      <label data-tip={say("reveal.fromHint")}>
         <span>{say("reveal.from")}</span>
         <input
           type="number"

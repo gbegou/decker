@@ -20,7 +20,7 @@
     <button type="button" disabled={diagnosis.busy} onclick={() => void diagnosis.record()}>{say("diagnosis.stop")}</button>
   </span>
 {:else if diagnosis.state.debug}
-  <span class="debug" data-status="debug" title={diagnosis.state.log_file}>
+  <span class="debug" data-status="debug" data-tip={diagnosis.state.log_file}>
     <strong>{say("diagnosis.debugMark")}</strong>
     <span class="path">{diagnosis.state.log_file}</span>
   </span>
