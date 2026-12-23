@@ -46,13 +46,13 @@
   .bar {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     padding: 4px 12px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
   .asks {
-    background: var(--accent-soft);
+    background: var(--warning-soft);
     padding-block: 8px;
   }
   .what {

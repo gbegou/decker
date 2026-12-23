@@ -97,12 +97,11 @@
     cursor: none;
   }
   .waiting {
-    margin: 0;
     height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--ink-soft);
+    color: var(--screen-ink);
     cursor: default;
   }
 </style>

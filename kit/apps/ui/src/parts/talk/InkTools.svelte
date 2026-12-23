@@ -82,22 +82,22 @@
   .tools {
     position: absolute;
     left: 50%;
-    bottom: 10px;
+    bottom: 14px;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     padding: 4px 8px;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    border-radius: var(--radius-large);
+    background: var(--surface);
+    box-shadow: var(--shadow-menu);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.4s;
   }
   .tools.shown {
-    opacity: 0.96;
+    opacity: 1;
     pointer-events: auto;
   }
   .gap {
@@ -107,32 +107,31 @@
     background: var(--line);
   }
   .swatch {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
+    min-height: 0;
     padding: 0;
-    border: 2px solid var(--line);
+    border: 2px solid var(--surface);
     border-radius: 50%;
-    cursor: pointer;
-  }
-  .swatch.current,
-  .width.current {
-    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--line-strong);
   }
   .width {
     width: 28px;
-    height: 24px;
     padding: 0 4px;
-    border: 2px solid transparent;
-    border-radius: var(--radius);
-    background: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
+    border-color: transparent;
+    background-color: transparent;
   }
   .width span {
     display: block;
     width: 100%;
     border-radius: 3px;
     background: var(--ink);
+  }
+  .swatch.current {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .width.current {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
   }
 </style>

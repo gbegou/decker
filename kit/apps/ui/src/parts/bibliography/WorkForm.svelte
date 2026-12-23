@@ -84,7 +84,7 @@
   }
 </script>
 
-<form class="work-form" onsubmit={submit} aria-label={say(old === null ? "bibliography.new" : "bibliography.edit")}>
+<form class="card work-form" onsubmit={submit} aria-label={say(old === null ? "bibliography.new" : "bibliography.edit")}>
   <label>
     <span>{say("bibliography.kind")}</span>
     <select value={edit.kind} onchange={(event) => (edit = withKind(edit, event.currentTarget.value))}>
@@ -117,26 +117,21 @@
     <button type="button" onclick={addField}>{say("bibliography.addField")}</button>
   </div>
   <div class="row">
-    <button type="submit" disabled={!usable}>{say("bibliography.save")}</button>
+    <button type="submit" class="main" disabled={!usable}>{say("bibliography.save")}</button>
     <button type="button" onclick={oncancel}>{say("bibliography.cancel")}</button>
   </div>
 </form>
 
 <style>
   .work-form {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
+    gap: 10px;
+    padding: 12px;
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 11px;
+    gap: 3px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .key,
@@ -150,21 +145,13 @@
     flex: 1;
     min-width: 0;
   }
-  input,
-  select {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  input[aria-invalid="true"] {
-    border-color: var(--error);
-  }
   .note {
     margin: 0;
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
+  }
+  label > select,
+  label > input {
+    font-size: var(--text);
   }
 </style>

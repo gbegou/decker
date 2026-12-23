@@ -38,6 +38,7 @@ mod reuse;
 mod script;
 mod shown;
 mod spell;
+mod starter;
 mod typing;
 mod view;
 mod worker;

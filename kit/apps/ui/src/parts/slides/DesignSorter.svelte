@@ -9,6 +9,7 @@
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { nothingIn, sameContainer } from "../../slides/selection";
   import { say } from "../../words/words";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -36,8 +37,8 @@
   });
 </script>
 
-<section class="designs" aria-label={say("design.title")}>
-  <h2>{say("design.title")}</h2>
+<section class="pane designs" aria-label={say("design.title")}>
+  <h2 class="pane-title">{say("design.title")}</h2>
   <ol>
     {#each items as item (`${item.container.type}:${item.container.value}`)}
       {@const shown = sameContainer(item.container, presentation.design)}
@@ -59,28 +60,13 @@
   {#if commands}
     <div class="buttons">
       {#each buttons as id (id)}
-        <button type="button" class="add" data-command={id} title={commands.help(id)} onclick={() => commands.get(id).run()}>+ {commands.name(id)}</button>
+        <button type="button" class="add" data-command={id} title={commands.help(id)} onclick={() => commands.get(id).run()}><Icon name="plus" size={14} />{commands.name(id)}</button>
       {/each}
     </div>
   {/if}
 </section>
 
 <style>
-  .designs {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    padding: 10px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
   ol {
     flex: 1;
     overflow-y: auto;
@@ -92,29 +78,25 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 0;
     width: 100%;
     margin-bottom: 6px;
     padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    border-color: var(--line);
+    background-color: var(--surface);
     text-align: left;
-    cursor: pointer;
   }
   .buttons {
     padding: 0 8px 8px;
   }
   button.add {
+    flex-direction: row;
+    justify-content: center;
     align-items: center;
+    gap: 6px;
     margin: 6px 0 0;
-    border-style: dashed;
-    background: none;
-    color: var(--ink-soft);
-  }
-  button.add:hover {
-    background: var(--hover);
+    border: 1px solid var(--line-button);
+    background-color: var(--button);
   }
   button.shown {
     border-color: var(--accent);
@@ -122,7 +104,7 @@
   }
   .kind,
   .of {
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .name {

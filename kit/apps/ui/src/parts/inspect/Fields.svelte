@@ -51,7 +51,7 @@
           </select>
         </label>
       {:else if field.kind === "number"}
-        <label>
+        <label class="half">
           <span>{say(field.words)}</span>
           <input
             type="number"
@@ -67,7 +67,7 @@
           />
         </label>
       {:else if field.kind === "decimal"}
-        <label>
+        <label class="half">
           <span>{say(field.words)}</span>
           <input
             type="number"
@@ -169,30 +169,24 @@
 
 <style>
   fieldset {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
     gap: 8px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  legend {
-    padding: 0;
-    margin-bottom: 4px;
-    font-weight: 600;
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
   }
   label.check {
     flex-direction: row;
     align-items: center;
+    gap: 8px;
   }
   label > span {
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   /* A colour: its box to tick and its colour on one line. */
   .color {
@@ -205,35 +199,27 @@
   }
   input[type="color"] {
     width: 36px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: none;
   }
   input.width {
     width: 56px;
   }
-  input:not([type]),
-  input[type="number"],
-  select {
-    height: 26px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
+  fieldset > * {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
-  /* Code is read in a font of even widths, and the box grows down only. */
+  /* Numbers are short: two of them share a line, as left and top do. */
+  fieldset > .half {
+    grid-column: auto;
+  }
+  label.check > span {
+    color: var(--ink);
+    font-size: inherit;
+  }
   textarea.code {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: 12px/1.4 ui-monospace, "Cascadia Mono", Menlo, monospace;
-    resize: vertical;
     tab-size: 2;
+  }
+  /* A number alone keeps the whole line, for the length of its words. */
+  fieldset > .half:not(.half + .half):not(:has(+ .half)) {
+    grid-column: 1 / -1;
   }
 </style>

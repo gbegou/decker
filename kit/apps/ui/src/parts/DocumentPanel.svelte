@@ -18,6 +18,7 @@
   import type { Words } from "../words/en";
   import { say } from "../words/words";
   import Fields from "./inspect/Fields.svelte";
+  import Icon from "../icons/Icon.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -97,7 +98,7 @@
       .filter((item) => item !== "");
 </script>
 
-<section class="whole" aria-label={say("whole.title")}>
+<section class="pane whole" aria-label={say("whole.title")}>
   <h2>{say("whole.title")}</h2>
   {#if meta && layout}
     {@const title = plainOf(meta.title)}
@@ -132,9 +133,10 @@
           />
           <button
             type="button"
+            class="quiet icon"
             title={say("whole.removeAuthor")}
             aria-label={say("whole.removeAuthor")}
-            onclick={() => changeMeta((copy) => copy.authors.splice(rank, 1))}>×</button
+            onclick={() => changeMeta((copy) => copy.authors.splice(rank, 1))}><Icon name="close" size={14} /></button
           >
         </div>
       {/each}
@@ -245,22 +247,9 @@
 
 <style>
   .whole {
-    display: flex;
-    flex-direction: column;
     gap: 10px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 10px;
+    padding: 0 12px 16px;
     overflow: auto;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
   }
   h2:not(:first-child) {
     margin-top: 8px;
@@ -274,6 +263,7 @@
   }
   label > span {
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   em {
     color: var(--ink-soft);
@@ -282,50 +272,20 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  legend {
-    padding: 0;
-    margin-bottom: 4px;
-    color: var(--ink-soft);
   }
   .author {
     display: grid;
     grid-template-columns: 1fr 1fr 24px;
     gap: 4px;
   }
-  input,
-  select,
-  textarea {
-    min-width: 0;
-    height: 26px;
-    box-sizing: border-box;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
-  }
-  textarea {
-    height: auto;
-    padding: 4px 6px;
-    resize: vertical;
-  }
-  button {
-    height: 26px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    cursor: pointer;
-    font: inherit;
-  }
   button.add {
     align-self: flex-start;
-    padding: 0 10px;
+  }
+  h2 {
+    padding: 9px 0 1px;
+  }
+  legend {
+    color: var(--ink-soft);
+    font-weight: 400;
   }
 </style>

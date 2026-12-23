@@ -13,6 +13,8 @@
 -->
 <script lang="ts">
   import { markdown } from "@codemirror/lang-markdown";
+  import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+  import { tags } from "@lezer/highlight";
   import { EditorView, basicSetup } from "codemirror";
   import { onDestroy, onMount } from "svelte";
   import type { Words } from "../words/en";
@@ -47,6 +49,17 @@
   /** How long after the last key the text is sent, in milliseconds. */
   const PAUSE = 300;
 
+  /** The colours of the source: names of `theme.css`, so that they follow the dark theme. */
+  const COLOURS = HighlightStyle.define([
+    { tag: tags.heading, color: "var(--ink)", fontWeight: "600" },
+    { tag: tags.strong, fontWeight: "600" },
+    { tag: tags.emphasis, fontStyle: "italic" },
+    { tag: [tags.link, tags.url, tags.labelName], color: "var(--accent)" },
+    { tag: [tags.monospace, tags.string], color: "var(--success)" },
+    { tag: [tags.keyword, tags.atom, tags.number, tags.escape], color: "var(--warning)" },
+    { tag: [tags.meta, tags.comment, tags.processingInstruction, tags.quote], color: "var(--ink-soft)" },
+  ]);
+
   let place: HTMLDivElement | undefined = $state();
   let view: EditorView | undefined;
   /** The timer that sends the text after a pause, when one is running. */
@@ -76,6 +89,7 @@
       parent: place,
       extensions: [
         basicSetup,
+        syntaxHighlighting(COLOURS),
         isMarkdown ? markdown() : [],
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ "aria-label": say(title) }),
@@ -120,8 +134,8 @@
   .source {
     height: 100%;
     overflow: hidden;
-    background: var(--paper);
-    color: #1d2230;
+    background: var(--field);
+    color: var(--ink);
   }
   /* CodeMirror builds its own elements: `:global` lets these rules reach them. */
   .source :global(.cm-editor) {
@@ -129,10 +143,35 @@
     font-size: 13px;
   }
   .source :global(.cm-scroller) {
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    line-height: 1.5;
+    font-family: var(--mono);
+    line-height: 1.55;
   }
   .source :global(.cm-editor.cm-focused) {
     outline: none;
+  }
+  .source :global(.cm-gutters) {
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink-soft);
+  }
+  .source :global(.cm-activeLine),
+  .source :global(.cm-activeLineGutter) {
+    background: var(--hover);
+  }
+  .source :global(.cm-cursor) {
+    border-left-color: var(--accent);
+  }
+  /* The editor marks its own rule for the focused selection as stronger than any other. */
+  .source :global(.cm-editor .cm-selectionBackground) {
+    background: var(--accent-soft) !important;
+  }
+  .source :global(.cm-panels) {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .source :global(.cm-tooltip) {
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--ink);
   }
 </style>

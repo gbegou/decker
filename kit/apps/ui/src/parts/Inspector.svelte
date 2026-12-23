@@ -161,7 +161,7 @@
   }
 </script>
 
-<section class="inspector" aria-label={say("inspector.title")} bind:this={section} tabindex="-1">
+<section class="pane inspector" aria-label={say("inspector.title")} bind:this={section} tabindex="-1">
   {#if atom?.type === "Math"}
     <h2>{say("inspector.formula")}</h2>
     <Formula
@@ -372,22 +372,13 @@
 
 <style>
   .inspector {
-    display: flex;
-    flex-direction: column;
     gap: 10px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 10px;
+    padding: 0 12px 16px;
     overflow: auto;
-    background: var(--panel);
   }
   .inspector :global(h2) {
     margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
+    padding: 9px 0 1px;
   }
   .inspector :global(label) {
     display: flex;
@@ -397,38 +388,26 @@
   .inspector :global(label.check) {
     flex-direction: row;
     align-items: center;
+    gap: 8px;
   }
   .inspector :global(label > span) {
     color: var(--ink-soft);
-  }
-  .inspector :global(textarea.code) {
-    padding: 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    font-size: 12px;
-    resize: vertical;
-    white-space: pre;
-  }
-  .inspector :global(input:not([type])),
-  .inspector :global(input[type="number"]),
-  .inspector :global(select) {
-    height: 26px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
+    font-size: var(--text-small);
   }
   .keys {
-    margin: 0;
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--mono);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
   }
   .empty {
     margin: 0;
     color: var(--ink-soft);
+  }
+  .inspector :global(label.check > span) {
+    color: var(--ink);
+    font-size: inherit;
+  }
+  .inspector :global(textarea.code) {
+    white-space: pre;
   }
 </style>

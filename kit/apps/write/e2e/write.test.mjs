@@ -912,7 +912,9 @@ test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and 
   await until(async () => Number(await left.inputValue()) === moved, "the move to be done again");
   await drawing.locator("[data-command=closeDrawing]").click();
   await drawing.waitFor({ state: "detached" });
-  await until(async () => (await readFile(drawingFile, "utf8")).includes(`rect = [${moved}`), "the drawing to be saved");
+  // The field shows the place rounded; the file has it exact.
+  const lefts = async () => [...(await readFile(drawingFile, "utf8")).matchAll(/rect = \[([\d.-]+)/g)].map((found) => Number(found[1]));
+  await until(async () => (await lefts()).some((place) => Math.abs(place - moved) < 0.06), "the drawing to be saved");
   await page.close();
 });
 

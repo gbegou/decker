@@ -92,8 +92,8 @@
   <p class="by">{signed(said)}</p>
 {/snippet}
 
-<section class="review" aria-label={say("review.title")}>
-  <h2>{say("review.title")}</h2>
+<section class="pane review" aria-label={say("review.title")}>
+  <h2 class="pane-title">{say("review.title")}</h2>
 
   {#if model}
     {#if proposals.length > 1}
@@ -104,7 +104,7 @@
     {/if}
     {#each proposals as proposal (proposal.id)}
       {@const preview = previews[proposal.id]}
-      <article class="change" aria-label={say("review.change")} data-proposal={proposal.what.type}>
+      <article class="card change" aria-label={say("review.change")} data-proposal={proposal.what.type}>
         <strong>{headline(model, proposal)}</strong>
         <p class="said">{proposal.label}</p>
         <p class="by">{signed(proposal)}</p>
@@ -120,7 +120,7 @@
 
     {#each comments as one (one.comment.id)}
       {@const place = selectionOn(model, one.on)}
-      <article class="comment" class:resolved={one.comment.resolved} aria-label={say("review.comment")}>
+      <article class="card comment" class:resolved={one.comment.resolved} aria-label={say("review.comment")}>
         {#if place}
           <button type="button" class="quoted" onclick={() => presentation.select(place)}>{aboutInWords(model, one.on)}</button>
         {:else}
@@ -152,7 +152,7 @@
     {/each}
 
     <form
-      class="new"
+      class="card new"
       onsubmit={(event) => {
         event.preventDefault();
         add();
@@ -179,33 +179,13 @@
 
 <style>
   .review {
-    display: flex;
-    flex-direction: column;
     gap: 8px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 10px;
+    padding-bottom: 12px;
     overflow: auto;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
   }
   article,
   .new {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
     border-left: 3px solid var(--note);
-    border-radius: var(--radius);
-    flex: none;
   }
   article.change {
     border-left-color: var(--warning);
@@ -213,28 +193,25 @@
   article.resolved {
     opacity: 0.6;
   }
-  p {
-    margin: 0;
-  }
   .said {
     white-space: pre-wrap;
   }
   .by {
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .reply {
     padding-left: 8px;
     border-left: 2px solid var(--line);
   }
   .quoted {
+    display: block;
+    min-height: 0;
     border: 0;
     padding: 0;
     background: none;
     text-align: left;
-    cursor: pointer;
     color: var(--ink-soft);
-    font: inherit;
   }
   .quoted:hover {
     color: var(--ink);
@@ -247,24 +224,7 @@
     display: flex;
     gap: 6px;
   }
-  .row button {
-    height: 22px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    cursor: pointer;
-    font: inherit;
-  }
-  input,
-  textarea {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
-    resize: vertical;
+  .review > :global(:not(h2)) {
+    margin-inline: 12px;
   }
 </style>

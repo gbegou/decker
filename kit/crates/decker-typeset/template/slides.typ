@@ -26,7 +26,7 @@
 #let text-size = 20pt
 // What stands out where the theme has no accent: the header of a table, the current
 // section of a plan.
-#let default-accent = rgb("#4472c4")
+#let default-accent = rgb("#1f4e8c")
 // The sections of a plan that are not the current one, where the plan sets no colour.
 #let default-other = luma(140)
 // The space between the edge of a text box and its text: what PowerPoint leaves.
@@ -332,16 +332,19 @@
     let head = cell.row < header
     let fill = if cell.fill != none { cell.fill } else if head { accent } else { none }
     let body = if head { text(fill: white, weight: "bold", cell.body) } else { cell.body }
-    if cell.there { table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: fill, body) } else {
+    // Between two filled cells that touch, screens show a pale hair: a line of the same
+    // colour covers it, where the table has no lines of its own.
+    let edge = if stroke == none and fill != none { (stroke: 0.5pt + fill) } else { (:) }
+    if cell.there { table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: fill, ..edge, body) } else {
       table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: none, stroke: none, hide(body))
     }
   }
   let made = table(
     columns: if widths.len() == columns { widths } else { (1fr,) * columns },
     rows: (1fr,) * rows,
-    align: if aligns.len() == columns { aligns } else { left },
+    align: (if aligns.len() == columns { aligns } else { (left,) * columns }).map(align => align + horizon),
     stroke: stroke,
-    inset: 4pt,
+    inset: (x: 7pt, y: 4pt),
     ..cells.map(cell-of),
   )
   captioned(block(width: 100%, height: 100%, made), caption: caption)

@@ -11,6 +11,7 @@
   import type { Query } from "../wire/Query";
   import type { Span } from "../wire/Span";
   import { say } from "../words/words";
+  import Icon from "../icons/Icon.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -131,15 +132,15 @@
       {found.length === 0 ? say("find.none") : say("find.count", { at: at + 1, of: found.length })}
     {/if}
   </span>
-  <button type="button" title={say("find.previous")} aria-label={say("find.previous")} onclick={() => go(-1)}>↑</button>
-  <button type="button" title={say("find.next")} aria-label={say("find.next")} onclick={() => go(1)}>↓</button>
+  <button type="button" class="quiet icon" title={say("find.previous")} aria-label={say("find.previous")} onclick={() => go(-1)}><Icon name="up" /></button>
+  <button type="button" class="quiet icon" title={say("find.next")} aria-label={say("find.next")} onclick={() => go(1)}><Icon name="down" /></button>
   <label><input type="checkbox" bind:checked={matchCase} />{say("find.matchCase")}</label>
   <label><input type="checkbox" bind:checked={wholeWords} />{say("find.wholeWords")}</label>
   <span class="gap"></span>
   <input bind:value={replacement} aria-label={say("find.replacement")} placeholder={say("find.replacement")} spellcheck="false" />
   <button type="button" disabled={found.length === 0} onclick={replaceOne}>{say("find.replace")}</button>
   <button type="button" disabled={found.length === 0} onclick={replaceAll}>{say("find.replaceAll")}</button>
-  <button type="button" class="close" title={say("find.close")} aria-label={say("find.close")} onclick={onclose}>×</button>
+  <button type="button" class="quiet icon close" title={say("find.close")} aria-label={say("find.close")} onclick={onclose}><Icon name="close" /></button>
 </form>
 
 <style>
@@ -153,13 +154,6 @@
   }
   input:not([type]) {
     width: 180px;
-    height: 24px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
   }
   .count {
     min-width: 64px;
@@ -168,30 +162,15 @@
   label {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 6px;
+    margin-left: 4px;
     color: var(--ink-soft);
+    white-space: nowrap;
   }
   .gap {
     width: 12px;
   }
-  button {
-    height: 24px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    cursor: pointer;
-    font: inherit;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
   button.close {
     margin-left: auto;
-    border: 0;
-    background: none;
-    color: var(--ink);
   }
 </style>

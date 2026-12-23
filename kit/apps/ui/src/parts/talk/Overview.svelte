@@ -73,28 +73,26 @@
     inset: 0;
     z-index: 20;
     overflow-y: auto;
-    padding: 20px;
+    padding: 24px;
     background: var(--desk);
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
   }
   button {
     position: relative;
+    display: block;
     padding: 0;
-    border: 3px solid var(--line);
-    border-radius: var(--radius);
+    border: 0;
+    border-radius: 2px;
     background: var(--paper);
-    cursor: pointer;
+    box-shadow: 0 0 0 1px var(--line-button);
     overflow: hidden;
   }
   button.current {
-    border-color: var(--accent);
-  }
-  button:focus-visible {
-    outline: 2px solid var(--accent);
+    box-shadow: 0 0 0 3px var(--accent);
   }
   img {
     display: block;
@@ -105,10 +103,13 @@
   span {
     position: absolute;
     left: 6px;
-    bottom: 4px;
+    bottom: 6px;
     padding: 0 6px;
-    border-radius: 3px;
-    background: var(--panel);
-    font-size: 12px;
+    border-radius: var(--radius-small);
+    background: var(--surface);
+    font-size: var(--text-small);
+  }
+  button:focus-visible {
+    outline-offset: 5px;
   }
 </style>

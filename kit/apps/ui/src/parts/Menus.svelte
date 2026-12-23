@@ -11,6 +11,7 @@
   import { onMac, shownShortcut } from "../commands/shortcut";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
+  import Icon from "../icons/Icon.svelte";
 
   /** One menu of the bar. */
   export interface Menu {
@@ -105,7 +106,7 @@
         {say(menu.title)}
       </button>
       {#if open === rank}
-        <div class="list" role="menu" aria-label={say(menu.title)}>
+        <div class="list menu-box" role="menu" aria-label={say(menu.title)}>
           {#each menu.items as item}
             {#if item === "|"}
               <hr />
@@ -120,7 +121,7 @@
                 onmousedown={(event) => event.preventDefault()}
                 onclick={() => run(item)}
               >
-                <span class="mark">{command.active?.() ? "✓" : ""}</span>
+                <span class="mark">{#if command.active?.()}<Icon name="check" />{/if}</span>
                 <span class="name">{commands.name(item)}</span>
                 {#if command.shortcut}<kbd>{shownShortcut(command.shortcut, mac)}</kbd>{/if}
               </button>
@@ -154,69 +155,29 @@
 <style>
   .menus {
     display: flex;
-    padding: 2px 6px 0;
+    padding: 3px 6px 0;
     background: var(--panel);
   }
   .menu {
     position: relative;
   }
-  button {
-    border: 0;
-    background: none;
-    cursor: pointer;
+  .title {
+    min-height: 26px;
+    padding: 2px 10px;
+    border-color: transparent;
+    background-color: transparent;
     white-space: nowrap;
   }
-  .title {
-    padding: 4px 9px;
-    border-radius: var(--radius);
-  }
-  .title:hover,
   .title.open {
-    background: var(--hover);
+    background-color: var(--accent-soft);
   }
   .list {
     position: absolute;
     left: 0;
-    top: 100%;
-    z-index: 5;
-    min-width: 230px;
-    padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  }
-  .list button {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 5px 8px;
-    border-radius: var(--radius);
-    text-align: left;
-  }
-  .list button:hover:not(:disabled) {
-    background: var(--accent-soft);
-  }
-  .list button:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .mark {
-    width: 16px;
-    color: var(--accent);
-  }
-  .name {
-    flex: 1;
-  }
-  kbd {
-    margin-left: 24px;
-    font: inherit;
-    font-size: 12px;
-    color: var(--ink-soft);
-  }
-  hr {
-    margin: 4px 0;
-    border: 0;
-    border-top: 1px solid var(--line);
+    top: calc(100% + 2px);
+    z-index: 25;
+    min-width: 260px;
+    max-height: calc(100vh - 60px);
+    overflow-y: auto;
   }
 </style>

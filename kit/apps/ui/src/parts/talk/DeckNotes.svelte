@@ -112,15 +112,14 @@
   .markdown {
     height: 100%;
     overflow-y: auto;
-    padding: 8px 14px;
-    line-height: 1.45;
+    padding: 12px 16px;
+    line-height: 1.5;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
   }
   p {
     margin: 0 0 0.6em;
-    white-space: pre-wrap;
   }
   .none {
     color: var(--ink-soft);
@@ -128,8 +127,6 @@
   textarea {
     flex: 1;
     min-height: 6em;
-    font: inherit;
-    resize: none;
   }
   .actions {
     display: flex;
@@ -140,7 +137,7 @@
   .edit {
     align-self: flex-start;
     margin-top: auto;
-    font-size: 12px;
+    font-size: var(--text-small);
   }
   .failure {
     color: var(--error);

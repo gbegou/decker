@@ -515,11 +515,11 @@
   <AssistantBar {assistants} />
   {#if document.sourceOnly}
     <div class="bar">
-      <Toolbar {commands} items={["zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
+      <Toolbar {commands} items={["zoomOut", "zoomIn"]} />
     </div>
   {:else}
     <div class="bar">
-      <Toolbar {commands} items={["undo", "redo", "|"]} signs={{ undo: "↶", redo: "↷" }} />
+      <Toolbar {commands} items={["undo", "redo", "|"]} />
       <ShapePicker {document} onwent={() => pages?.focus()} />
       <Toolbar
         {commands}
@@ -527,10 +527,6 @@
           "|", "bold", "italic", "underline", "strike", "code", "superscript", "subscript", "highlight", "link", "|",
           "insertFormula", "insertEquation", "|", "zoomOut", "zoomIn",
         ]}
-        signs={{
-          bold: "B", italic: "I", underline: "U", strike: "S", code: "‹›",
-          superscript: "x²", subscript: "x₂", highlight: "▍", link: "↗", zoomOut: "−", zoomIn: "+",
-        }}
       />
     </div>
   {/if}
@@ -570,7 +566,7 @@
       {#if merged.conflicts > 0}{say("sharing.conflicts")} {merged.conflicts}{/if}
       <button type="button" onclick={() => (merged = null)}>OK</button>
       {#if merged.remarks.length > 0}
-        <ul class="export-remarks" aria-label={say("merge.remarks")}>
+        <ul aria-label={say("merge.remarks")}>
           {#each merged.remarks as remark}<li>{remark}</li>{/each}
         </ul>
       {/if}
@@ -581,7 +577,7 @@
       {say("export.done")} {exported.path}
       <button type="button" onclick={() => (exported = null)}>OK</button>
       {#if exported.remarks.length > 0}
-        <ul class="export-remarks" aria-label={say("export.remarks")}>
+        <ul aria-label={say("export.remarks")}>
           {#each exported.remarks as remark}<li>{remark}</li>{/each}
         </ul>
       {/if}
@@ -729,7 +725,7 @@
   .bar {
     display: flex;
     align-items: center;
-    padding: 4px 8px;
+    padding: 3px 8px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
@@ -753,7 +749,7 @@
     border-right: 1px solid var(--line);
   }
   aside.right {
-    width: 280px;
+    width: 296px;
     border-right: 0;
     border-left: 1px solid var(--line);
     display: flex;
@@ -767,21 +763,6 @@
   .half + .half {
     border-top: 1px solid var(--line);
   }
-  .question {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
-    background: var(--accent-soft);
-    border-bottom: 1px solid var(--line);
-  }
-  .export-remarks {
-    flex-basis: 100%;
-    margin: 0;
-    padding-left: 1.2rem;
-  }
-
   .question button {
     border: 1px solid var(--line);
     border-radius: var(--radius);

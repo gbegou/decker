@@ -1,0 +1,214 @@
+//! The look a new presentation starts with: a theme and the seven usual layouts.
+//!
+//! The arrangement follows what good slide classes agree on: titles at the left, one
+//! accent colour, a short rule under the title, a quiet foot with the name of the
+//! presentation, its section and the number of the slide; a title slide and section slides
+//! that are seen to be something else. Everything is an ordinary theme, which the person
+//! changes in the view "Layouts and themes".
+//!
+//! Only fonts that come with decker are used, so the text has decker's own.
+
+use decker_doc::Align;
+use decker_slides::{
+    Container, ElementAttrs, ElementKind, Layout, Paragraph, Placeholder, PlaceholderStyle, Presentation, Preset, Rect,
+    Shape, ShapeKind, Size, Style, TextBody, TextBox, Theme, VerticalAlign,
+};
+use decker_text::{CharStyle, Color, Text};
+
+/// The layout of the first slide of a new presentation.
+pub(super) const TITLE_LAYOUT: &str = "Title slide";
+
+/// The layout that opens a section.
+const SECTION_LAYOUT: &str = "Section";
+
+/// The colour of the text.
+const INK: Color = Color { red: 28, green: 33, blue: 48 };
+/// The accent, a deep blue: titles of tables, rules, the slides that open a section.
+const ACCENT: Color = Color { red: 31, green: 78, blue: 140 };
+/// What is said quietly: the foot, a subtitle.
+const QUIET: Color = Color { red: 86, green: 94, blue: 112 };
+/// The subtitle of a section, on the accent.
+const PALE: Color = Color { red: 208, green: 221, blue: 240 };
+/// White, for text on the accent.
+const WHITE: Color = Color { red: 255, green: 255, blue: 255 };
+
+/// The layouts a new presentation has, in the order of the menus.
+const LAYOUTS: [(&str, Preset); 7] = [
+    (TITLE_LAYOUT, Preset::Title),
+    ("Title and content", Preset::Content),
+    (SECTION_LAYOUT, Preset::Section),
+    ("Two contents", Preset::TwoContents),
+    ("Comparison", Preset::Comparison),
+    ("Title only", Preset::TitleOnly),
+    ("Blank", Preset::Blank),
+];
+
+/// Gives a presentation the starting theme, under a name, and its layouts.
+pub(super) fn dress(presentation: &mut Presentation, name: &str) {
+    let size = presentation.settings.size;
+    presentation.push_theme(theme(name, size));
+    furnish(presentation, name, size);
+    for (layout, preset) in LAYOUTS {
+        presentation.push_layout(layout_of(layout, preset, name, size));
+    }
+    let bar = rect(size, [0.0, 0.0, 0.02, 1.0]);
+    let on = Container::Layout(TITLE_LAYOUT.to_string());
+    presentation.push_element(&on, at(bar), filled());
+    let rule = rect(size, [0.0875, 0.545, 0.06, 0.007]);
+    presentation.push_element(&on, at(rule), filled());
+}
+
+/// The theme: its colours and the look of each kind of placeholder.
+fn theme(name: &str, size: Size) -> Theme {
+    let palette = vec![
+        ACCENT,
+        Color { red: 27, green: 122, blue: 116 },
+        Color { red: 191, green: 115, blue: 12 },
+        Color { red: 179, green: 50, blue: 44 },
+        Color { red: 105, green: 78, blue: 158 },
+        QUIET,
+    ];
+    let mut theme = Theme::standard(name, size);
+    theme.style = Style { color: Some(INK), accent: Some(ACCENT), palette, ..Style::default() };
+    for placeholder in &mut theme.placeholders {
+        place(placeholder, Preset::Content, size);
+        if placeholder.name == "subtitle" {
+            placeholder.rect = None;
+        }
+    }
+    theme
+}
+
+/// What the theme draws on every slide: the rule under the title, the foot.
+fn furnish(presentation: &mut Presentation, name: &str, size: Size) {
+    let on = Container::Theme(name.to_string());
+    let rule = rect(size, [0.0575, 0.172, 0.045, 0.006]);
+    presentation.push_element(&on, at(rule), filled());
+    let feet = [
+        ("{{presentation, \"  ·  \", section}}", [0.05, 0.935, 0.7, 0.045], Align::Left),
+        ("{{slide}}", [0.8, 0.935, 0.15, 0.045], Align::Right),
+    ];
+    for (words, place, align) in feet {
+        presentation.push_element(&on, at(rect(size, place)), foot(words, align));
+    }
+}
+
+/// A layout of the theme: the places of a preset, moved to the grid of the theme.
+fn layout_of(name: &str, preset: Preset, theme: &str, size: Size) -> Layout {
+    let mut layout = Layout { theme: Some(theme.to_string()), ..Layout::preset(name, preset, size) };
+    for placeholder in &mut layout.placeholders {
+        place(placeholder, preset, size);
+    }
+    // The slides that open something have no foot, and an empty slide has nothing.
+    layout.hide_theme_elements = matches!(preset, Preset::Title | Preset::Section | Preset::Blank);
+    if preset == Preset::Section {
+        layout.background = Some(ACCENT);
+    }
+    layout
+}
+
+/// Where a placeholder stands in this theme, and its look. A layout says only what
+/// differs from the theme, so that a change of the theme reaches it.
+fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
+    let look = |size: f64, bold: bool, color: Color, vertical: VerticalAlign| PlaceholderStyle {
+        size: Some(size),
+        bold: Some(bold),
+        color: Some(color),
+        vertical: Some(vertical),
+        align: Some(Align::Left),
+        ..PlaceholderStyle::default()
+    };
+    let (fractions, style) = match (preset, placeholder.name.as_str()) {
+        (Preset::Title, "title") => ([0.08, 0.22, 0.82, 0.3], look(46.0, true, INK, VerticalAlign::Bottom)),
+        (Preset::Title, _) => ([0.08, 0.58, 0.82, 0.2], look(24.0, false, QUIET, VerticalAlign::Top)),
+        (Preset::Section, "title") => ([0.08, 0.3, 0.84, 0.24], look(42.0, true, WHITE, VerticalAlign::Bottom)),
+        (Preset::Section, _) => ([0.08, 0.56, 0.84, 0.2], look(22.0, false, PALE, VerticalAlign::Top)),
+        (_, "title") => ([0.05, 0.045, 0.9, 0.115], look(34.0, true, INK, VerticalAlign::Bottom)),
+        (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], look(24.0, false, QUIET, VerticalAlign::Top)),
+        (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], look(24.0, true, ACCENT, VerticalAlign::Bottom)),
+        (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], look(24.0, true, ACCENT, VerticalAlign::Bottom)),
+        (Preset::TwoContents, name) => (column(name, 0.22), body()),
+        (Preset::Comparison, name) => (column(name, 0.3), body()),
+        _ => ([0.05, 0.22, 0.9, 0.68], body()),
+    };
+    placeholder.rect = Some(rect(size, fractions));
+    placeholder.style = style;
+}
+
+/// The look of a body: what the text of most slides has.
+fn body() -> PlaceholderStyle {
+    PlaceholderStyle { size: Some(24.0), bullets: Some(true), ..PlaceholderStyle::default() }
+}
+
+/// One of two bodies side by side, from a height down to the foot.
+fn column(name: &str, top: f64) -> [f64; 4] {
+    [if name == "body2" { 0.515 } else { 0.05 }, top, 0.435, 0.9 - top]
+}
+
+/// A rectangle given by fractions of the slide (left, top, width, height).
+fn rect(size: Size, [x, y, width, height]: [f64; 4]) -> Rect {
+    Rect::new(x * size.width, y * size.height, width * size.width, height * size.height)
+}
+
+/// What an element has that only stands at its place.
+fn at(rect: Rect) -> ElementAttrs {
+    ElementAttrs { rect, ..ElementAttrs::default() }
+}
+
+/// A rectangle of the accent colour, without a line.
+fn filled() -> ElementKind {
+    ElementKind::Shape(Shape { kind: ShapeKind::Rectangle, fill: Some(ACCENT), stroke: None, ..Shape::default() })
+}
+
+/// A small text of the foot, with its variables.
+fn foot(words: &str, align: Align) -> ElementKind {
+    let text = Text::styled(words, CharStyle { color: Some(QUIET), ..CharStyle::default() });
+    let paragraph = Paragraph { text, align, size: Some(13.0), ..Paragraph::default() };
+    let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+    ElementKind::Text(TextBox { body, ..TextBox::default() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A presentation with the starting look.
+    fn dressed() -> Presentation {
+        let mut presentation = Presentation::new();
+        dress(&mut presentation, "Ocean");
+        presentation
+    }
+
+    #[test]
+    fn every_layout_belongs_to_the_theme() {
+        let presentation = dressed();
+        let names: Vec<&str> = presentation.layouts().iter().map(|layout| layout.name.as_str()).collect();
+        assert_eq!(names, LAYOUTS.map(|(name, _)| name));
+        assert!(presentation.layouts().iter().all(|layout| layout.theme.as_deref() == Some("Ocean")));
+    }
+
+    #[test]
+    fn every_place_is_on_the_slide_and_above_the_foot() {
+        let presentation = dressed();
+        let size = presentation.settings.size;
+        for layout in presentation.layouts() {
+            for placeholder in &layout.placeholders {
+                let rect = placeholder.rect.expect("a placeholder of a layout has a place");
+                assert!(rect.x >= 0.0 && rect.x + rect.width <= size.width, "{} of {}", placeholder.name, layout.name);
+                assert!(rect.y + rect.height <= 0.93 * size.height, "{} of {}", placeholder.name, layout.name);
+            }
+        }
+    }
+
+    #[test]
+    fn the_slides_that_open_something_have_no_foot() {
+        let presentation = dressed();
+        let bare: Vec<&str> = presentation
+            .layouts()
+            .iter()
+            .filter(|layout| layout.hide_theme_elements)
+            .map(|layout| layout.name.as_str())
+            .collect();
+        assert_eq!(bare, [TITLE_LAYOUT, SECTION_LAYOUT, "Blank"]);
+    }
+}

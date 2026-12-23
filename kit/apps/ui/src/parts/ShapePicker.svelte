@@ -43,16 +43,10 @@
 
 <style>
   select {
-    height: 28px;
-    min-width: 130px;
-    margin: 0 4px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--ink);
-    font: inherit;
-  }
-  select:disabled {
-    opacity: 0.5;
+    min-height: var(--control);
+    min-width: 136px;
+    margin: 0 6px 0 4px;
+    border-color: var(--line-button);
+    background-color: var(--button);
   }
 </style>

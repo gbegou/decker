@@ -10,9 +10,9 @@
   import { report } from "$ui/diagnosis/lines";
   import { OpenDocument } from "$ui/document/open.svelte";
   import type { PanelWindows } from "$ui/panels/windows";
-  import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import KeyFields from "$ui/parts/KeyFields.svelte";
   import Settings from "$ui/parts/Settings.svelte";
+  import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
   import type { Diagnostic } from "$ui/wire/Diagnostic";
   import { say } from "$ui/words/words";
@@ -156,7 +156,7 @@
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->
-    <div class="toast notice" role="status">
+    <div class="toast" role="status">
       {say("import.done")}
       {#if imported.length > 0}
         <ul class="remarks" aria-label={say("import.remarks")}>
@@ -176,16 +176,22 @@
     </div>
   {/if}
 {:else}
-  <div class="start">
-    <h1>{say("start.title")}</h1>
-    <p>{say("start.lead")}</p>
-    <div class="row">
-      <button type="button" class="main" onclick={create}>{say("start.new")}</button>
-      <button type="button" class="main" onclick={choose}>{say("start.open")}</button>
-      <button type="button" class="main" onclick={chooseFolder}>{say("start.openFolder")}</button>
-      <button type="button" class="main" onclick={importFile}>{say("start.import")}</button>
-      <button type="button" class="main" onclick={() => (joining = !joining)}>{say("start.join")}</button>
-    </div>
+  <StartScreen
+    title={say("start.title")}
+    lead={say("start.lead")}
+    actions={[
+      { name: say("start.new"), icon: "newFile", run: create },
+      { name: say("start.open"), icon: "file", run: choose },
+      { name: say("start.openFolder"), icon: "folder", run: chooseFolder },
+      { name: say("start.import"), icon: "import", run: importFile },
+      { name: say("start.join"), icon: "people", run: () => (joining = !joining) },
+    ]}
+    {lately}
+    onopen={open}
+    failure={failure && `${say("start.failed")} ${failure}`}
+    {name}
+    onname={sign}
+  >
     {#if joining}
       <form
         class="join"
@@ -202,26 +208,7 @@
         <button type="submit" class="main" disabled={place.trim() === ""}>{say("start.joinGo")}</button>
       </form>
     {/if}
-    {#if failure}
-      <p class="failure" role="alert">{say("start.failed")} {failure}</p>
-    {/if}
-    {#if lately.length > 0}
-      <nav aria-label={say("start.recent")}>
-        <h2>{say("start.recent")}</h2>
-        {#each lately as path}
-          <button type="button" class="recent" onclick={() => open(path)}>
-            <strong>{nameOf(path)}</strong>
-            <span>{path}</span>
-          </button>
-        {/each}
-      </nav>
-    {/if}
-    <label>
-      <span>{say("start.name")}</span>
-      <input value={name} autocomplete="name" onchange={(event) => sign(event.currentTarget.value)} />
-    </label>
-    <DiagnosisRow />
-  </div>
+  </StartScreen>
 {/if}
 
 {#if settings}
@@ -229,135 +216,20 @@
 {/if}
 
 <style>
-  .start {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  h1 {
-    margin: 0;
-    font-weight: 600;
-  }
-  h2 {
-    margin: 0 0 4px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
-  p {
-    margin: 0 0 12px;
-    color: var(--ink-soft);
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-  }
-  button.main {
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: white;
-    padding: 8px 18px;
-    cursor: pointer;
-  }
   form.join {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    width: min(480px, 90vw);
-    margin-top: 8px;
-  }
-  form.join p {
-    margin: 0;
-  }
-  form.join input {
-    padding: 6px 8px;
+    align-items: stretch;
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+    padding: var(--space-5);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    font: inherit;
   }
-  button.main:disabled {
-    opacity: 0.5;
-    cursor: default;
+  form.join button {
+    align-self: flex-end;
   }
-  nav {
-    display: flex;
-    flex-direction: column;
-    width: min(480px, 90vw);
-    margin-top: 20px;
-  }
-  button.recent {
-    display: flex;
-    flex-direction: column;
-    border: 0;
-    border-radius: var(--radius);
-    background: none;
-    padding: 6px 8px;
-    text-align: left;
-    cursor: pointer;
-    color: var(--ink);
-    font: inherit;
-  }
-  button.recent:hover {
-    background: var(--hover);
-  }
-  button.recent span {
-    color: var(--ink-soft);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: min(480px, 90vw);
-    margin-top: 20px;
-    color: var(--ink-soft);
-  }
-  input {
-    height: 28px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
-  }
-  .failure {
-    color: var(--error);
-    max-width: 60ch;
-    text-align: center;
-  }
-  .toast {
-    position: fixed;
-    bottom: 40px;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: 70ch;
-    padding: 8px 14px;
-    border: 1px solid var(--error);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--error);
-    z-index: 15;
-  }
-
-  /* Good news is not written in the colour of errors; a long list scrolls. */
-  .toast.notice {
-    border-color: var(--line);
-    color: inherit;
-    max-height: 40vh;
-    overflow-y: auto;
-  }
-
-  .toast .remarks {
+  .remarks {
     margin: 6px 0;
     padding-left: 1.2rem;
   }

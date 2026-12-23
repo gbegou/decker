@@ -15,23 +15,22 @@
   let { message, onkeep, ontake }: Props = $props();
 </script>
 
-<div class="clash" role="alert">
+<div class="sure" role="alert">
   <p>{message}</p>
   <button type="button" onclick={onkeep}>{say("library.keepMine")}</button>
   <button type="button" onclick={ontake}>{say("library.takeTheirs")}</button>
 </div>
 
 <style>
-  .clash {
+  .sure {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 6px;
-    border: 1px solid var(--warning);
+    padding: 8px 10px;
     border-radius: var(--radius);
+    background: var(--warning-soft);
   }
-  .clash p {
+  .sure p {
     flex-basis: 100%;
-    margin: 0;
   }
 </style>

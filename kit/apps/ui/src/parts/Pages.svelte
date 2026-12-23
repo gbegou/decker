@@ -370,7 +370,7 @@
             <!-- The offers of the completion, under the caret. `onmousedown` is
                  stopped so that a click on an offer is not a click on the page. -->
             <ul
-              class="offers"
+              class="offers menu-box"
               role="listbox"
               aria-label={say("completion.title")}
               style:left="{caret.x * scale}px"
@@ -451,9 +451,7 @@
     position: relative;
     flex: none;
     background: var(--paper);
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.08),
-      0 2px 8px rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-page);
     cursor: text;
   }
   .sheet.waiting {
@@ -469,7 +467,7 @@
   }
   .selected {
     position: absolute;
-    background: var(--accent-soft);
+    background: var(--paper-accent-soft);
     pointer-events: none;
   }
   /* A red wavy line under a misspelt word: a small zigzag picture repeated along its width. */
@@ -483,7 +481,7 @@
     position: absolute;
     width: 1.5px;
     margin-left: -0.75px;
-    background: var(--accent);
+    background: var(--paper-accent);
     pointer-events: none;
   }
   .caret.blinking {
@@ -501,15 +499,10 @@
     max-height: 260px;
     overflow: auto;
     margin: 0;
-    padding: 4px;
     list-style: none;
     cursor: default;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
     font-family: var(--font);
-    font-size: 13px;
+    font-size: var(--text);
     color: var(--ink);
   }
   .offers li {
@@ -523,12 +516,12 @@
     background: var(--accent-soft);
   }
   .offers .name {
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--mono);
   }
   .offers .kind {
     grid-row: 1;
     grid-column: 2;
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .offers .detail {

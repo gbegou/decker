@@ -36,7 +36,7 @@
     max-width: 100%;
     color: var(--warning);
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--text-small);
   }
   .recording {
     color: var(--error);
@@ -49,7 +49,7 @@
   }
   .recording button {
     padding: 0 8px;
-    font-size: 12px;
+    font-size: var(--text-small);
   }
   /* The path gives way before anything else of the bar does; its whole is in the title. */
   .path {

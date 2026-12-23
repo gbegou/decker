@@ -33,8 +33,8 @@
   });
 </script>
 
-<section class="macros" aria-label={say("toggleMacros")}>
-  <h2>{say("menu.macros")}</h2>
+<section class="pane macros" aria-label={say("toggleMacros")}>
+  <h2 class="pane-title">{say("menu.macros")}</h2>
   {#if macros.problem}<p class="problem" role="alert">{macros.problem}</p>{/if}
   {#if macros.list && macros.list.macros.length === 0}
     <p class="soft">{say("macros.none")}</p>
@@ -44,7 +44,7 @@
       <li data-macro={macro.file}>
         <div class="text">
           <strong>{macro.name}</strong>
-          <span class="scope">{macro.scope === "Person" ? say("macros.person") : say("macros.document")}</span>
+          <span class="badge">{macro.scope === "Person" ? say("macros.person") : say("macros.document")}</span>
           {#if macro.description}<div class="soft">{macro.description}</div>{/if}
         </div>
         <button type="button" disabled={macros.busy} onclick={() => void macros.run(macro.path)}>{say("macros.run")}</button>
@@ -100,75 +100,72 @@
 
 <style>
   .macros {
-    height: 100%;
+    padding-bottom: 12px;
     overflow: auto;
-    padding: 8px 12px;
-    box-sizing: border-box;
   }
-  h2,
+  .macros > :global(:not(h2)) {
+    margin-inline: 12px;
+  }
   h3 {
-    margin: 8px 0 4px;
-    font-size: 13px;
-    font-weight: 600;
+    margin-top: 16px;
+    margin-bottom: 4px;
   }
   .list {
-    list-style: none;
-    margin: 0;
+    margin: 0 12px;
     padding: 0;
+    list-style: none;
   }
   li {
     display: flex;
     gap: 8px;
     align-items: flex-start;
-    padding: 4px 0;
+    padding: 8px 0;
     border-bottom: 1px solid var(--line);
   }
   .text {
     flex: 1;
     min-width: 0;
   }
-  .scope {
-    margin-left: 6px;
-    padding: 0 6px;
-    border-radius: 8px;
-    background: var(--accent-soft);
-    font-size: 11px;
+  .badge {
+    margin-left: 4px;
   }
   .soft {
+    margin-block: 2px;
     color: var(--ink-soft);
-    margin: 2px 0;
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
   }
   .problem {
-    color: #b3261e;
-    margin: 4px 0;
+    margin-block: 4px;
+    color: var(--error);
   }
   .end {
-    margin: 8px 0;
-    padding: 6px 8px;
+    margin-block: 10px;
+    padding: 8px 10px;
     border-radius: var(--radius);
     background: var(--accent-soft);
   }
   .end.bad {
-    border: 1px solid #b3261e;
+    background: var(--error-soft);
   }
   .trace,
   .printed {
-    margin: 4px 0;
-    padding: 6px;
+    margin-block: 4px;
+    padding: 8px;
     max-height: 220px;
     overflow: auto;
-    background: var(--paper);
-    color: #1d2230;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    font-size: 12px;
+    background: var(--field);
+    font-family: var(--mono);
+    font-size: var(--text-small);
     white-space: pre-wrap;
   }
   .printed span {
     display: block;
   }
   .printed .error {
-    color: #b3261e;
+    color: var(--error);
   }
   .python {
     display: flex;
@@ -176,30 +173,11 @@
   }
   .python input {
     flex: 1;
-    min-width: 0;
-    height: 26px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
   }
   .row {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     margin-top: 8px;
-  }
-  button {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    padding: 3px 10px;
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.4;
-    cursor: default;
   }
 </style>

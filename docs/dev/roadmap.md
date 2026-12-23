@@ -50,7 +50,7 @@ looked at, what was found, what was fixed, what was left and why).
 3. **Ergonomics**: each task of a scientist writing a paper and giving a talk,
    done by keyboard and by mouse in the running apps: steps too many, words
    unclear, things hard to find, errors that do not say what to do.
-4. **Looks**: each window, panel and menu seen in light and dark, small and
+4. **Looks** (first done in [December 2026](audits/2026-12-looks.md)): each window, panel and menu seen in light and dark, small and
    large: alignment, spacing, type, colour, icons; the typeset defaults of
    documents and slides.
 

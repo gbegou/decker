@@ -1,0 +1,92 @@
+// What the walk needs around the pages: `decker serve`, the three apps built and served,
+// a browser. Everything is kept in folders made for the run.
+
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { build, preview } from "vite";
+import { client } from "../talk/e2e/harness.mjs";
+
+const apps = fileURLToPath(new URL("..", import.meta.url));
+const decker = process.env.DECKER ?? join(apps, "../target/debug/decker");
+
+/** The windows the walk looks at, by name. */
+export const VIEWS = {
+  light: { width: 1440, height: 900, scale: 1, scheme: "light" },
+  dark: { width: 1440, height: 900, scale: 1, scheme: "dark" },
+  small: { width: 1280, height: 720, scale: 1, scheme: "light" },
+  large: { width: 1920, height: 1080, scale: 1, scheme: "light" },
+  fine: { width: 1280, height: 720, scale: 2, scheme: "light" },
+  finedark: { width: 1280, height: 720, scale: 2, scheme: "dark" },
+};
+
+function freePort() {
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+/** Starts everything for the apps named. */
+export async function start(names) {
+  const port = await freePort();
+  const configFolder = await mkdtemp(join(tmpdir(), "decker-looks-config-"));
+  const serve = spawn(decker, ["serve", "--assistants", "--port", String(port)], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+  });
+  await new Promise((resolve, reject) => {
+    serve.stdout.once("data", resolve);
+    serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
+  });
+  const outs = [];
+  const sites = {};
+  for (const name of names) {
+    const root = join(apps, name);
+    const outDir = await mkdtemp(join(tmpdir(), "decker-looks-page-"));
+    outs.push(outDir);
+    await build({ root, logLevel: "warn", build: { outDir, emptyOutDir: true } });
+    sites[name] = await preview({ root, logLevel: "warn", build: { outDir }, preview: { port: await freePort(), strictPort: true } });
+  }
+  const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
+  const host = await client(port);
+  return {
+    call: host.call,
+    /**
+     * A page of an app in a view, on what is at `path` (nothing: the start screen).
+     * `stored` is put in the page's storage before it loads.
+     */
+    async page(app, view, path = null, stored = {}) {
+      const { width, height, scale, scheme } = VIEWS[view];
+      const context = await browser.newContext({
+        viewport: { width, height },
+        deviceScaleFactor: scale,
+        colorScheme: scheme,
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      page.on("pageerror", (error) => console.error(`  page error: ${error.message}`));
+      await page.addInitScript((stored) => {
+        for (const [key, value] of Object.entries(stored)) if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+      }, stored);
+      const open = path ? `&open=${encodeURIComponent(path)}` : "";
+      await page.goto(`${sites[app].resolvedUrls.local[0]}?serve=${port}&addresses=keep${open}`);
+      return page;
+    },
+    async stop() {
+      host.close();
+      await browser.close();
+      for (const site of Object.values(sites)) await new Promise((resolve) => site.httpServer.close(resolve));
+      serve.kill();
+      for (const folder of [configFolder, ...outs]) await rm(folder, { recursive: true, force: true });
+    },
+  };
+}

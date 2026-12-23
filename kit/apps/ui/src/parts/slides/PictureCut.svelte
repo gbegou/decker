@@ -116,11 +116,6 @@
     flex-direction: column;
     gap: 8px;
   }
-  h3 {
-    margin: 0;
-    font-size: inherit;
-    font-weight: 600;
-  }
   label {
     display: flex;
     flex-direction: column;
@@ -128,16 +123,7 @@
   }
   label span {
     color: var(--ink-soft);
-  }
-  input,
-  select {
-    min-width: 0;
-    padding: 5px 7px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    font-size: var(--text-small);
   }
   .edges {
     display: grid;
@@ -150,11 +136,5 @@
   }
   button {
     align-self: start;
-    padding: 3px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--ink);
-    cursor: pointer;
   }
 </style>

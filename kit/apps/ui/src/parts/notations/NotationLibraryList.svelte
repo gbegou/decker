@@ -112,20 +112,9 @@
     flex-direction: column;
     gap: 8px;
   }
-  h3 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
-  p {
-    margin: 0;
-  }
   .count,
   .empty {
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
 </style>

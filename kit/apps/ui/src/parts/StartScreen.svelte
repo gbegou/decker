@@ -1,0 +1,185 @@
+<!--
+  What an app shows while nothing is open: its name, what can be opened or made, what was
+  opened lately. The same screen in the three apps, each with its own words and actions.
+
+  The first action is the main one and the only filled button; the others are lines under it.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import Icon from "../icons/Icon.svelte";
+  import type { IconName } from "../icons/icons";
+  import { nameOf } from "../settings/settings";
+  import { say } from "../words/words";
+  import DiagnosisRow from "./diagnosis/DiagnosisRow.svelte";
+
+  /** One thing to do from this screen. */
+  interface Action {
+    name: string;
+    icon: IconName;
+    run: () => void;
+  }
+
+  interface Props {
+    title: string;
+    /** What the app is for, in a sentence. */
+    lead: string;
+    actions: Action[];
+    /** The paths opened lately, the last one first. */
+    lately: string[];
+    onopen: (path: string) => void;
+    /** Why the last thing asked could not be opened; `null` when nothing went wrong. */
+    failure: string | null;
+    /** A last word under the actions. */
+    hint?: string;
+    /** The name that signs, and what to do with a new one; without it there is no field. */
+    name?: string;
+    onname?: (name: string) => void;
+    /** What an action opens under the actions (the form to join a shared document). */
+    children?: Snippet;
+  }
+  let { title, lead, actions, lately, onopen, failure, hint, name, onname, children }: Props = $props();
+</script>
+
+<div class="start" class:alone={lately.length === 0}>
+  <div class="sheet">
+    <header>
+      <h1>{title}</h1>
+      <p>{lead}</p>
+    </header>
+    {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
+    <div class="columns">
+      <div class="actions-column">
+        {#each actions as action, rank (action.name)}
+          <button type="button" class={rank === 0 ? "main" : "row-button"} onclick={action.run}>
+            <Icon name={action.icon} />{action.name}
+          </button>
+        {/each}
+        {#if hint}<p class="hint">{hint}</p>{/if}
+      </div>
+      {#if lately.length > 0}
+        <nav aria-label={say("start.recent")}>
+          <h2>{say("start.recent")}</h2>
+          {#each lately as path (path)}
+            <button type="button" class="row-button recent" title={path} onclick={() => onopen(path)}>
+              <strong>{nameOf(path)}</strong>
+              <span>{path}</span>
+            </button>
+          {/each}
+        </nav>
+      {/if}
+    </div>
+    {@render children?.()}
+    <footer>
+      {#if onname}
+        <label>
+          <span>{say("start.name")}</span>
+          <input value={name} autocomplete="name" onchange={(event) => onname(event.currentTarget.value)} />
+        </label>
+      {/if}
+      <DiagnosisRow />
+    </footer>
+  </div>
+</div>
+
+<style>
+  .start {
+    box-sizing: border-box;
+    min-height: 100vh;
+    display: flex;
+    padding: var(--space-7) var(--space-6);
+    background: var(--desk);
+  }
+  .sheet {
+    box-sizing: border-box;
+    width: min(760px, 100%);
+    margin: auto;
+    padding: 36px 40px 24px;
+    border-radius: var(--radius-large);
+    background: var(--surface);
+    box-shadow: var(--shadow-menu);
+  }
+  .alone .sheet {
+    width: min(480px, 100%);
+  }
+  header p {
+    margin-top: var(--space-2);
+    color: var(--ink-soft);
+  }
+  .failure {
+    margin-top: var(--space-6);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius);
+    background: var(--error-soft);
+    overflow-wrap: anywhere;
+  }
+  .columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px 40px;
+    margin-top: 28px;
+  }
+  .actions-column {
+    flex: 1 1 210px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .actions-column button {
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 32px;
+    padding: 4px 12px;
+  }
+  .actions-column .main {
+    min-height: 36px;
+    margin-bottom: var(--space-2);
+  }
+  .actions-column .hint {
+    padding: var(--space-4) 12px 0;
+  }
+  nav {
+    flex: 1.7 1 300px;
+    min-width: 0;
+  }
+  nav h2 {
+    padding: 0 8px var(--space-2);
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+  .recent {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .recent strong {
+    font-weight: 500;
+  }
+  .recent strong,
+  .recent span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .recent span {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+  footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    margin-top: 32px;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--line);
+  }
+  label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    color: var(--ink-soft);
+  }
+  label input {
+    flex: 1 1 200px;
+  }
+</style>

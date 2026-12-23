@@ -11,6 +11,7 @@
   import type { Theme } from "../../wire/Theme";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     /** The layout or the theme. */
@@ -40,7 +41,7 @@
   {/each}
   <div class="add">
     {#each PLACE_KINDS as kind}
-      <button type="button" data-place-add={kind} onclick={() => onchange(withPlace(design, kind, size))}>+ {say(`place.${kind}`)}</button>
+      <button type="button" data-place-add={kind} onclick={() => onchange(withPlace(design, kind, size))}><Icon name="plus" size={14} />{say(`place.${kind}`)}</button>
     {/each}
   </div>
 </section>
@@ -51,15 +52,11 @@
     flex-direction: column;
     gap: 6px;
   }
-  h3 {
-    margin: 0;
-    font-size: inherit;
-    font-weight: 600;
-  }
   details {
-    padding: 4px 8px;
+    padding: 6px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
+    background: var(--surface);
   }
   details[open] {
     padding-bottom: 8px;
@@ -72,19 +69,7 @@
     flex-wrap: wrap;
     gap: 6px;
   }
-  button {
-    margin-top: 6px;
-    padding: 3px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: none;
-    color: var(--ink);
-    cursor: pointer;
-  }
-  button:hover {
-    background: var(--hover);
-  }
-  .add button {
-    margin: 0;
+  details > button {
+    margin-top: 8px;
   }
 </style>

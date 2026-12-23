@@ -57,7 +57,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="veil" onclick={onclose}>
-  <div class="palette" role="dialog" tabindex="-1" aria-label={say("palette.title")} onclick={(event) => event.stopPropagation()}>
+  <div class="dialog palette" role="dialog" tabindex="-1" aria-label={say("palette.title")} onclick={(event) => event.stopPropagation()}>
     <input
       bind:this={field}
       bind:value={typed}
@@ -87,35 +87,19 @@
 </div>
 
 <style>
-  .veil {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding-top: 12vh;
-    background: rgba(0, 0, 0, 0.15);
-  }
   .palette {
-    width: min(520px, 90vw);
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    width: min(560px, 90vw);
     overflow: hidden;
   }
   input {
     width: 100%;
-    box-sizing: border-box;
-    padding: 12px 14px;
+    padding: 13px 16px;
     border: 0;
     border-bottom: 1px solid var(--line);
+    border-radius: 0;
     outline: none;
     background: none;
-    font: inherit;
-    font-size: 15px;
-    color: var(--ink);
+    font-size: var(--text-title);
   }
   ul {
     list-style: none;
@@ -137,10 +121,5 @@
   li.none {
     color: var(--ink-soft);
     cursor: default;
-  }
-  kbd {
-    font: inherit;
-    font-size: 12px;
-    color: var(--ink-soft);
   }
 </style>

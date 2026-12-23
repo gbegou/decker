@@ -9,7 +9,7 @@
   is said in the bar when it differs from the slide shown here (black, white, frozen).
 -->
 <script lang="ts">
-  import { onDestroy, type Snippet } from "svelte";
+  import { onDestroy, type Snippet, untrack } from "svelte";
   import type { CommandId, Registry } from "../../commands/registry";
   import { presentedSlides } from "../../slides/present";
   import type { Talk } from "../../slides/talk.svelte";
@@ -24,12 +24,16 @@
   import Overview from "../talk/Overview.svelte";
   import TalkScreen from "../talk/TalkScreen.svelte";
   import SlideStrip from "./SlideStrip.svelte";
+  import { diagnosis } from "../../diagnosis/diagnosis.svelte";
+  import DebugMark from "../diagnosis/DebugMark.svelte";
 
   interface Props {
     talk: Talk;
     commands: Registry;
     /** The commands of the bar, in order; "|" leaves a gap. */
     items: (CommandId | "|")[];
+    /** Those of them shown by their name beside their icon. */
+    named?: CommandId[];
     /** The size of the letters of the notes, in pixels. */
     notesSize: number;
     /** Whether every slide is shown in a grid, to jump to one. */
@@ -41,7 +45,16 @@
     /** What the app adds to the bar (the rehearsal's times). */
     status?: Snippet;
   }
-  let { talk, commands, items, notesSize, overview, oncloseoverview, onaddress, status }: Props = $props();
+  let { talk, commands, items, named = [], notesSize, overview, oncloseoverview, onaddress, status }: Props = $props();
+
+  /** The debug mode of this window, whose mark is in the bar while it shows. */
+  const wrong = diagnosis();
+  $effect(() => {
+    if (!wrong) return;
+    // Read without following it: the count is changed here.
+    untrack(() => (wrong.bars += 1));
+    return () => (wrong.bars -= 1);
+  });
 
   const deck = $derived(talk.deck);
   const place = $derived(talk.place);
@@ -73,7 +86,7 @@
   }
 </script>
 
-<div class="presenter" data-presenter>
+<div class="presenter always-dark" data-presenter>
   <header class="bar">
     <strong class="place" data-place>
       {#if place}
@@ -93,11 +106,12 @@
       <span class="badge frozen" data-frozen-shown>{say("talk.frozen")}</span>
     {/if}
     {@render status?.()}
+    {#if wrong}<span class="wrong"><DebugMark diagnosis={wrong} /></span>{/if}
     <span class="time" data-clock title={say("talk.clock")}>{clockText(new Date(now))}</span>
     <span class="time" data-timer title={say("talk.timer")} class:stopped={talk.timer.since === null}>
       {lengthText(elapsed(talk.timer, now))}
     </span>
-    <Toolbar {commands} {items} />
+    <Toolbar {commands} {items} {named} />
   </header>
 
   <div class="middle">
@@ -132,6 +146,7 @@
 </div>
 
 {#if overview}
+  <div class="always-dark">
   <Overview
     {deck}
     {slides}
@@ -142,26 +157,32 @@
     }}
     onclose={oncloseoverview}
   />
+  </div>
 {/if}
 
 <style>
   .presenter {
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
     height: 100vh;
+    overflow: hidden;
     background: var(--desk);
   }
   .bar {
     display: flex;
+    flex: none;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
-    padding: 6px 12px;
+    gap: 4px 16px;
+    min-height: 40px;
+    box-sizing: border-box;
+    padding: 5px 14px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
-    flex-wrap: wrap;
   }
   .place {
-    font-size: 15px;
+    font-size: var(--text-title);
   }
   .typed {
     color: var(--accent);
@@ -172,7 +193,7 @@
   }
   .black {
     background: var(--screen);
-    color: var(--paper);
+    color: var(--screen-ink);
   }
   .white {
     border: 1px solid var(--line);
@@ -180,12 +201,13 @@
     color: var(--paper-ink);
   }
   .frozen {
-    background: var(--accent);
-    color: var(--paper);
+    background: var(--accent-fill);
+    color: var(--accent-ink);
   }
   .time {
-    font-size: 20px;
+    font-size: var(--text-large);
     font-variant-numeric: tabular-nums;
+    line-height: 1.2;
   }
   .time:first-of-type {
     margin-left: auto;
@@ -197,8 +219,8 @@
     flex: 1;
     min-height: 0;
     display: flex;
-    gap: 10px;
-    padding: 10px;
+    gap: 14px;
+    padding: 14px;
   }
   .current {
     position: relative;
@@ -210,7 +232,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
   }
   .next {
     flex: 1;
@@ -219,12 +241,9 @@
     flex-direction: column;
   }
   h2 {
-    margin: 0 0 4px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    margin: 0 0 6px;
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   .box {
     flex: 1;
@@ -236,8 +255,9 @@
     align-items: center;
     justify-content: center;
     margin: 0;
+    border-radius: var(--radius);
     background: var(--screen);
-    color: var(--paper);
+    color: var(--ink-soft);
   }
   .notes {
     flex: 1;
@@ -252,5 +272,9 @@
     flex: none;
     border-top: 1px solid var(--line);
     background: var(--panel);
+  }
+  .wrong {
+    display: flex;
+    max-width: 180px;
   }
 </style>

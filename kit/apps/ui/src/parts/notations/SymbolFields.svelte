@@ -58,8 +58,8 @@
   label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 11px;
+    gap: 3px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   label.switch {
@@ -69,15 +69,10 @@
   }
   .note {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   input:not([type="checkbox"]) {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    font-size: var(--text);
   }
 </style>

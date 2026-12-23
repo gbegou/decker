@@ -36,21 +36,11 @@
 
 <style>
   fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
-  legend {
-    padding: 0;
-    margin-bottom: 4px;
-    font-weight: 600;
-  }
   p {
-    margin: 0;
     color: var(--ink-soft);
   }
   .list {
@@ -59,11 +49,8 @@
     gap: 4px;
   }
   button {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
     padding: 2px 6px;
-    font: 12px ui-monospace, Menlo, monospace;
-    cursor: pointer;
+    font-family: var(--mono);
+    font-size: var(--text-small);
   }
 </style>

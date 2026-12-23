@@ -17,13 +17,13 @@
   let { entry, selected, onselect, oninsert, onadd }: Props = $props();
 </script>
 
-<article class="entry" aria-label={entry.name}>
+<article class="card entry" aria-label={entry.name}>
   <div class="head">
     <input type="checkbox" checked={selected} aria-label={say("library.select", { key: entry.name })} onchange={(event) => onselect(event.currentTarget.checked)} />
     <strong class="name">{entry.name}</strong>
     <span class="kind">{say(`notations.kind.${entry.kind}`)}</span>
-    {#if entry.in_document}<span class="mark">{say("library.inDocument")}</span>{/if}
-    {#if entry.differs}<span class="mark warn">{say("library.differs")}</span>{/if}
+    {#if entry.in_document}<span class="badge">{say("library.inDocument")}</span>{/if}
+    {#if entry.differs}<span class="badge warn">{say("library.differs")}</span>{/if}
   </div>
   <p class="symbol">{entry.summary}</p>
   {#if entry.description}<p class="line">{entry.description}</p>{/if}
@@ -35,44 +35,27 @@
 </article>
 
 <style>
-  .entry {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    flex: none;
+  .kind,
+  .line {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
   }
-  .head,
+  .symbol {
+    font-family: var(--mono);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
+  }
   .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 6px;
-  }
-  .kind,
-  .line {
-    color: var(--ink-soft);
-    font-size: 11px;
-  }
-  p {
-    margin: 0;
-  }
-  .symbol {
-    font-family: ui-monospace, monospace;
-    font-size: 12px;
-    overflow-wrap: anywhere;
-  }
-  .mark {
-    color: var(--ink-soft);
-    font-size: 11px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 0 4px;
-  }
-  .mark.warn {
-    color: var(--warning);
-    border-color: var(--warning);
   }
 </style>

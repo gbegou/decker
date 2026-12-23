@@ -59,9 +59,10 @@
 <style>
   .strip {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     overflow-x: auto;
-    padding: 8px;
+    box-sizing: border-box;
+    padding: 10px 12px;
     height: 100%;
     align-items: stretch;
   }
@@ -70,14 +71,13 @@
     position: relative;
     height: 100%;
     padding: 0;
-    border: 2px solid var(--line);
-    border-radius: var(--radius);
+    border: 0;
+    border-radius: 2px;
     background: var(--paper);
-    cursor: pointer;
-    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line-button);
   }
   button.current {
-    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent);
   }
   img {
     width: 100%;
@@ -88,11 +88,12 @@
   span {
     position: absolute;
     left: 4px;
-    bottom: 2px;
-    padding: 0 4px;
-    border-radius: 3px;
-    background: var(--panel);
+    bottom: 4px;
+    padding: 0 5px;
+    border-radius: var(--radius-small);
+    background: var(--surface);
     color: var(--ink);
-    font-size: 11px;
+    font-size: var(--text-tiny);
+    line-height: 16px;
   }
 </style>

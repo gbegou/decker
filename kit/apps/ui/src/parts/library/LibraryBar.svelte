@@ -63,17 +63,14 @@
     flex-wrap: wrap;
     gap: 6px;
   }
-  p {
-    margin: 0;
-  }
   .path,
   .note {
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
     overflow-wrap: anywhere;
   }
   .failed {
     color: var(--error);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
 </style>

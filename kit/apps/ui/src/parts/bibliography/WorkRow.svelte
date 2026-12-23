@@ -7,6 +7,7 @@
   import type { Work } from "../../wire/Work";
   import { say } from "../../words/words";
   import { authorsLine, kindLabel, marksOf } from "./works";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     work: Work;
@@ -29,13 +30,13 @@
   const marks = $derived(marksOf(work));
 </script>
 
-<article class="work" aria-label={work.key}>
+<article class="card work" aria-label={work.key}>
   <div class="head">
     <strong class="key">{work.key}</strong>
     <span class="kind">{kindLabel(work.kind)}</span>
-    {#if marks.uncited}<span class="mark" title={say("bibliography.uncited")}>{say("bibliography.uncited")}</span>{/if}
-    {#if work.differs}<span class="mark warn">{say("library.differsFromLibrary")}</span>{/if}
-    {#if work.in_library === false}<span class="mark">{say("library.notInLibrary")}</span>{/if}
+    {#if marks.uncited}<span class="badge" title={say("bibliography.uncited")}>{say("bibliography.uncited")}</span>{/if}
+    {#if work.differs}<span class="badge warn">{say("library.differsFromLibrary")}</span>{/if}
+    {#if work.in_library === false}<span class="badge">{say("library.notInLibrary")}</span>{/if}
   </div>
   <p class="line">
     {authorsLine(work, say("bibliography.and"), say("bibliography.etAl"))}{work.year ? ` (${work.year})` : ""}
@@ -44,22 +45,22 @@
   {#if work.keywords.length > 0}
     <p class="words">
       {#each work.keywords as keyword (keyword)}
-        <button type="button" class="word" onclick={() => onkeyword?.(keyword)}>{keyword}</button>
+        <button type="button" class="chip" onclick={() => onkeyword?.(keyword)}>{keyword}</button>
       {/each}
     </p>
   {/if}
   {#if marks.missing.length > 0}
-    <p class="mark warn">{say("bibliography.missing", { fields: marks.missing.join(", ") })}</p>
+    <p class="badge warn missing">{say("bibliography.missing", { fields: marks.missing.join(", ") })}</p>
   {/if}
   <div class="row">
     <button type="button" onclick={oncite}>{say("bibliography.cite")}</button>
     <button type="button" onclick={onedit}>{say("bibliography.edit")}</button>
-    <button type="button" onclick={onduplicate}>{say("bibliography.duplicate")}</button>
-    <button type="button" onclick={ondelete}>{say("bibliography.delete")}</button>
+    <button type="button" class="quiet icon" aria-label={say("bibliography.duplicate")} title={say("bibliography.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>
+    <button type="button" class="quiet icon" aria-label={say("bibliography.delete")} title={say("bibliography.delete")} onclick={ondelete}><Icon name="trash" /></button>
     {#if work.differs && onupdate}<button type="button" onclick={onupdate}>{say("library.update")}</button>{/if}
     {#if (work.differs || work.in_library === false) && onsend}<button type="button" onclick={onsend}>{say("library.send")}</button>{/if}
     {#if work.uses.length > 0}
-      <button type="button" aria-expanded={showing} onclick={() => (showing = !showing)}>
+      <button type="button" class="quiet uses-count" aria-expanded={showing} onclick={() => (showing = !showing)}>
         {say("bibliography.uses", { count: work.uses.length })}
       </button>
     {/if}
@@ -67,79 +68,54 @@
   {#if showing}
     <ul class="uses">
       {#each work.uses as use, number (number)}
-        <li><button type="button" onclick={() => ongo(use)}>{use.context}</button></li>
+        <li><button type="button" class="link" onclick={() => ongo(use)}>{use.context}</button></li>
       {/each}
     </ul>
   {/if}
 </article>
 
 <style>
-  .work {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    flex: none;
-  }
-  .head,
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px;
-  }
   .kind,
   .line {
     color: var(--ink-soft);
-    font-size: 11px;
-  }
-  p {
-    margin: 0;
+    font-size: var(--text-small);
   }
   .title {
     overflow-wrap: anywhere;
-  }
-  .mark {
-    color: var(--ink-soft);
-    font-size: 11px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 0 4px;
-  }
-  .mark.warn {
-    color: var(--warning);
-    border-color: var(--warning);
-    align-self: flex-start;
   }
   .words {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
   }
-  .word {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: none;
-    cursor: pointer;
-    color: var(--ink);
-    font: inherit;
-    font-size: 11px;
-    padding: 0 6px;
-  }
   .uses {
     margin: 0;
-    padding: 0;
+    padding: 2px 0 0;
     list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
-  .uses button {
-    border: 0;
-    background: none;
-    padding: 2px 0;
-    text-align: left;
-    cursor: pointer;
-    color: var(--accent);
-    font: inherit;
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .missing {
+    align-self: flex-start;
+    white-space: normal;
+  }
+  .uses-count {
+    margin-left: auto;
+    padding: 2px 6px;
+    color: var(--ink-soft);
   }
 </style>

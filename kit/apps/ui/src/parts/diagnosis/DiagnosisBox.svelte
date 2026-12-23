@@ -36,7 +36,7 @@
 <div class="veil" onclick={() => box.type === "Text" && close()}>
   <div
     bind:this={page}
-    class="page"
+    class="dialog page"
     role="dialog"
     tabindex="-1"
     aria-label={title}
@@ -54,14 +54,14 @@
     {#if box.type === "Text"}
       <p>{say(box.copied ? "diagnosis.lead" : "diagnosis.notCopied")}</p>
       <textarea readonly data-diagnostics value={box.text}></textarea>
-      <div class="row">
+      <div class="actions">
         <button type="button" disabled={diagnosis.busy} onclick={() => void diagnosis.save()}>{say("saveDiagnostics")}</button>
         <button type="button" class="main" onclick={close}>OK</button>
       </div>
     {:else}
       <p>{say("diagnosis.recordedLead")}</p>
       {#if box.pictures > 0}<p>{say("diagnosis.recordedPictures", { count: box.pictures })}</p>{/if}
-      <div class="row">
+      <div class="actions">
         <button type="button" onclick={close}>{say("diagnosis.discard")}</button>
         {#if box.pictures > 0}
           <button type="button" disabled={diagnosis.busy} onclick={() => void diagnosis.save(true)}>{say("diagnosis.withPictures")}</button>
@@ -76,24 +76,11 @@
 
 <style>
   .veil {
-    position: fixed;
-    inset: 0;
     z-index: 40;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding: 8vh 16px;
-    background: rgba(0, 0, 0, 0.15);
   }
   .page {
-    width: min(760px, 100%);
-    box-sizing: border-box;
-    padding: 16px 20px;
-    background: var(--panel);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    width: min(780px, 100%);
+    padding: 20px 24px;
     outline: none;
   }
   h2 {
@@ -102,27 +89,11 @@
   textarea {
     width: 100%;
     height: 40vh;
-    box-sizing: border-box;
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    font-size: 12px;
-    resize: vertical;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: var(--text-small);
   }
-  .row {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 8px;
-  }
-  button {
-    padding: 5px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    cursor: pointer;
-  }
-  button.main {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--paper);
+  .actions {
+    margin-top: 14px;
   }
 </style>

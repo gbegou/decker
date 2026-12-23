@@ -388,13 +388,13 @@
   <AssistantBar {assistants} />
   <ReuseLayer {reuse} onclose={() => canvas?.focus()} />
   <div class="bar">
-    <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} signs={{ undo: "↶", redo: "↷" }} />
-    <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} signs={{ bold: "B", italic: "I", underline: "U", strike: "S" }} />
+    <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} named={["newSlide"]} />
+    <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} />
     <Toolbar
       {commands}
       items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "insertTypstFigure", "|"]}
     />
-    <Toolbar {commands} items={["presentTalk", "|", "zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
+    <Toolbar {commands} items={["zoomOut", "zoomIn", "|", "presentTalk"]} named={["presentTalk"]} />
   </div>
 
   {#if presentation.recovery}
@@ -409,7 +409,7 @@
       {say("export.done")} {exported.path}
       <button type="button" onclick={() => (exported = null)}>OK</button>
       {#if exported.remarks.length > 0}
-        <ul class="export-remarks" aria-label={say("export.remarks")}>
+        <ul aria-label={say("export.remarks")}>
           {#each exported.remarks as remark}<li>{remark}</li>{/each}
         </ul>
       {/if}
@@ -569,7 +569,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    padding: 4px 8px;
+    padding: 3px 8px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
@@ -604,7 +604,7 @@
     border-right: 1px solid var(--line);
   }
   aside.right {
-    width: 280px;
+    width: 296px;
     flex: none;
     border-left: 1px solid var(--line);
     display: flex;
@@ -617,20 +617,6 @@
   }
   .half + .half {
     border-top: 1px solid var(--line);
-  }
-  .question {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
-    background: var(--accent-soft);
-    border-bottom: 1px solid var(--line);
-  }
-  .export-remarks {
-    flex-basis: 100%;
-    margin: 0;
-    padding-left: 1.2rem;
   }
   .question button {
     border: 1px solid var(--line);

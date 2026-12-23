@@ -87,12 +87,12 @@
   <p class="by">{signed(said)}</p>
 {/snippet}
 
-<section class="review" aria-label={say("review.title")}>
-  <h2>{say("review.title")}</h2>
+<section class="pane review" aria-label={say("review.title")}>
+  <h2 class="pane-title">{say("review.title")}</h2>
 
   {#if commenting}
     <form
-      class="new"
+      class="card new"
       onsubmit={(event) => {
         event.preventDefault();
         add();
@@ -120,7 +120,7 @@
   {/if}
 
   {#each review?.comments ?? [] as placed (placed.comment.id)}
-    <article class="comment" class:resolved={placed.comment.resolved} aria-label={say("review.comment")}>
+    <article class="card comment" class:resolved={placed.comment.resolved} aria-label={say("review.comment")}>
       {#if placed.span}
         <button type="button" class="quoted" onclick={() => goToComment(placed)}>“{placed.quoted}”</button>
       {:else}
@@ -156,7 +156,7 @@
   {/each}
 
   {#each review?.changes ?? [] as change}
-    <article class="change" aria-label={say("review.change")}>
+    <article class="card change" aria-label={say("review.change")}>
       <button type="button" class="quoted" onclick={() => go(change)}>
         <strong>{say(change.revision.change === "Inserted" ? "review.inserted" : "review.deleted")}</strong>
         <span class={change.revision.change.toLowerCase()}>{change.words}</span>
@@ -176,33 +176,13 @@
 
 <style>
   .review {
-    display: flex;
-    flex-direction: column;
     gap: 8px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 10px;
+    padding-bottom: 12px;
     overflow: auto;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
   }
   article,
   .new {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
     border-left: 3px solid var(--note);
-    border-radius: var(--radius);
-    flex: none;
   }
   article.change {
     border-left-color: var(--warning);
@@ -210,16 +190,13 @@
   article.resolved {
     opacity: 0.6;
   }
-  p {
-    margin: 0;
-  }
   .said {
     white-space: pre-wrap;
   }
   .by,
   .empty {
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .empty {
     font-size: inherit;
@@ -229,20 +206,20 @@
     border-left: 2px solid var(--line);
   }
   .quoted {
+    display: block;
+    min-height: 0;
     border: 0;
     padding: 0;
     background: none;
     text-align: left;
-    cursor: pointer;
     color: var(--ink-soft);
-    font: inherit;
   }
   .quoted:hover {
     color: var(--ink);
   }
   .quoted strong {
     display: block;
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .inserted {
     text-decoration: underline;
@@ -254,24 +231,7 @@
     display: flex;
     gap: 6px;
   }
-  .row button {
-    height: 22px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    cursor: pointer;
-    font: inherit;
-  }
-  input,
-  textarea {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
-    resize: vertical;
+  .review > :global(:not(h2)) {
+    margin-inline: 12px;
   }
 </style>

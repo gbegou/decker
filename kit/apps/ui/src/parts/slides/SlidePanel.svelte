@@ -55,14 +55,6 @@
   }
   label > span {
     color: var(--ink-soft);
-  }
-  select {
-    height: 26px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    font-size: var(--text-small);
   }
 </style>

@@ -11,6 +11,7 @@
   import type { CommandId, Registry } from "../../commands/registry";
   import { menuAt } from "../../slides/sorter";
   import { say } from "../../words/words";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     commands: Registry;
@@ -60,7 +61,7 @@
 
 <div
   bind:this={menu}
-  class="menu"
+  class="menu menu-box"
   role="menu"
   tabindex="-1"
   aria-label={say("sorter.menu", { number })}
@@ -80,7 +81,7 @@
       disabled={!(command.enabled?.() ?? true)}
       onclick={() => chose(command.run)}
     >
-      <span class="check" aria-hidden="true">{command.active?.() ? "✓" : ""}</span>{commands.name(id)}
+      <span class="mark" aria-hidden="true">{#if command.active?.()}<Icon name="check" />{/if}</span>{commands.name(id)}
     </button>
   {/each}
   {#if visibility.length > 0}
@@ -96,7 +97,7 @@
         disabled={!(command.enabled?.() ?? true)}
         onclick={() => chose(command.run)}
       >
-        <span class="check" aria-hidden="true">{command.active?.() ? "•" : ""}</span>{commands.name(id)}
+        <span class="mark" aria-hidden="true">{#if command.active?.()}<Icon name="check" />{/if}</span>{commands.name(id)}
       </button>
     {/each}
   {/if}
@@ -104,7 +105,7 @@
     <div class="heading" role="presentation">{say("sorter.newWith")}</div>
     {#each layouts as layout (layout)}
       <button type="button" role="menuitem" data-new-slide-layout={layout} onclick={() => chose(() => onlayout(layout))}>
-        <span class="check" aria-hidden="true"></span>{layout}
+        <span class="mark" aria-hidden="true"></span>{layout}
       </button>
     {/each}
   {/if}
@@ -114,43 +115,14 @@
   .menu {
     position: fixed;
     z-index: 20;
-    min-width: 200px;
-    padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 20px var(--hover);
-    display: flex;
-    flex-direction: column;
-  }
-  button {
-    display: flex;
-    align-items: center;
-    padding: 5px 10px 5px 4px;
-    border: none;
-    border-radius: 4px;
-    background: none;
-    text-align: left;
-    cursor: pointer;
-  }
-  button:hover:not(:disabled),
-  button:focus-visible {
-    background: var(--hover);
+    min-width: 220px;
     outline: none;
-  }
-  button:disabled {
-    color: var(--ink-soft);
-    cursor: default;
-  }
-  .check {
-    width: 18px;
-    text-align: center;
   }
   .heading {
     margin: 6px 4px 2px;
-    padding-top: 6px;
+    padding: 8px 6px 0;
     border-top: 1px solid var(--line);
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
 </style>

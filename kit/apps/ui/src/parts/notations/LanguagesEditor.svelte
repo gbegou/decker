@@ -7,6 +7,7 @@
 <script lang="ts">
   import { say } from "../../words/words";
   import { languageProblem, withDefault } from "./notations";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     languages: string[];
@@ -25,7 +26,7 @@
   }
 </script>
 
-<div class="languages" role="group" aria-label={say("notations.languages")}>
+<div class="card languages" role="group" aria-label={say("notations.languages")}>
   <h3>{say("notations.languages")}</h3>
   <ul>
     {#each languages as language, rank (language)}
@@ -36,7 +37,7 @@
         {:else}
           <button type="button" aria-label={say("notations.makeDefault", { language })} onclick={() => void onchange(withDefault(languages, language))}>{say("notations.makeDefaultShort")}</button>
         {/if}
-        <button type="button" aria-label={say("notations.removeLanguage", { language })} disabled={languages.length < 2} onclick={() => void onchange(languages.filter((one) => one !== language))}>×</button>
+        <button type="button" class="quiet icon" aria-label={say("notations.removeLanguage", { language })} disabled={languages.length < 2} onclick={() => void onchange(languages.filter((one) => one !== language))}><Icon name="close" size={14} /></button>
       </li>
     {/each}
   </ul>
@@ -51,20 +52,7 @@
 
 <style>
   .languages {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
-  h3 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
+    gap: 8px;
   }
   ul {
     display: flex;
@@ -76,31 +64,20 @@
   }
   li {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 4px;
   }
   form {
     display: flex;
     gap: 6px;
   }
-  input {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  input[aria-invalid="true"] {
-    border-color: var(--error);
-  }
   .mark {
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .note {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .note.warn {

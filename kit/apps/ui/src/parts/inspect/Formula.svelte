@@ -71,6 +71,7 @@
 <label>
   <span>{say("formula.title")}</span>
   <textarea
+    class="code"
     bind:this={field}
     bind:value={typed}
     rows="3"
@@ -90,23 +91,10 @@
     gap: 4px;
   }
   span {
-    font-weight: 600;
-  }
-  textarea {
-    resize: vertical;
-    padding: 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    font-size: 13px;
-  }
-  textarea:focus {
-    outline: 2px solid var(--accent);
-    outline-offset: -1px;
+    font-size: var(--text-small);
   }
   small {
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
 </style>

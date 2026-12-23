@@ -1,0 +1,21 @@
+version = 1
+languages = ["en"]
+
+[notations.buoyancy]
+symbol = 'N'
+description = 'Buoyancy frequency'
+units = 'rad/s'
+
+[notations.flux]
+symbol = 'P'
+description = 'Energy flux radiated on each side of the ridge'
+units = 'W/m'
+
+[notations.streamfunction]
+symbol = 'psi'
+description = 'Stream function of the waves'
+units = 'm^2/s'
+
+[acronyms.piv]
+short = 'PIV'
+long = 'particle image velocimetry'

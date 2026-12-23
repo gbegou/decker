@@ -107,13 +107,7 @@
     flex-direction: column;
     gap: 8px;
   }
-  h3 {
-    margin: 0;
-    font-size: inherit;
-    font-weight: 600;
-  }
   p {
-    margin: 0;
     color: var(--ink-soft);
   }
   .color {
@@ -135,31 +129,11 @@
   }
   .field span {
     color: var(--ink-soft);
-  }
-  .field input,
-  .field select {
-    padding: 5px 7px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    font-size: var(--text-small);
   }
   .joins {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-  button {
-    padding: 3px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--ink);
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
 </style>

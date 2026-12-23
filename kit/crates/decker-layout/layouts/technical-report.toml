@@ -1,4 +1,4 @@
-# Wide margins, headings in a sans-serif font, the title and the section at the head of
+# Wide margins, larger headings, the title and the section at the head of
 # the pages.
 base = "Technical report"
 
@@ -6,7 +6,8 @@ base = "Technical report"
 margins = { top = "30mm", bottom = "30mm", left = "30mm", right = "30mm" }
 
 [headings]
-font = "DejaVu Sans"
+# The font of the document, until decker carries a sans-serif one: naming a font that is
+# not there would give this one anyway, and a remark.
 sizes = ["15pt", "12.5pt", "11pt"]
 above = "22pt"
 below = "11pt"

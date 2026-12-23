@@ -30,7 +30,7 @@
 <div class="veil" onclick={onclose}>
   <div
     bind:this={box}
-    class="page"
+    class="dialog page"
     role="dialog"
     tabindex="-1"
     aria-label={say("help.title")}
@@ -63,46 +63,24 @@
 </div>
 
 <style>
-  .veil {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding: 8vh 16px;
-    background: rgba(0, 0, 0, 0.15);
-  }
   .page {
-    width: min(760px, 100%);
+    display: flex;
+    flex-direction: column;
+    width: min(780px, 100%);
     max-height: 80vh;
+    padding: 20px 24px;
     overflow: auto;
-    box-sizing: border-box;
-    padding: 16px 20px;
-    background: var(--panel);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
     outline: none;
   }
-  h2,
-  h3 {
-    margin: 0 0 6px;
-  }
-  h3 {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
   .note {
-    margin: 0 0 12px;
+    margin: 0 0 6px;
+    max-width: 80ch;
     color: var(--ink-soft);
   }
   .groups {
-    columns: 2 280px;
-    column-gap: 24px;
+    columns: 2 300px;
+    column-gap: 40px;
+    margin: 12px 0 8px;
   }
   section {
     break-inside: avoid;
@@ -110,17 +88,23 @@
   }
   dl {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 3px 12px;
+    grid-template-columns: 1fr max-content;
     margin: 0;
   }
   dt,
   dd {
     margin: 0;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
   }
-  kbd {
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    font-size: 12px;
-    color: var(--ink-soft);
+  h2 {
+    margin-bottom: 6px;
+  }
+  h3 {
+    margin: 0 0 6px;
+  }
+  dd {
+    padding-left: 16px;
+    text-align: right;
   }
 </style>

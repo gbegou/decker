@@ -13,11 +13,7 @@
   let { source, onselect }: Props = $props();
 </script>
 
-<button type="button" aria-pressed={source === "document"} onclick={() => onselect("document")}>{say("bibliography.source.document")}</button>
-<button type="button" aria-pressed={source === "library"} onclick={() => onselect("library")}>{say("bibliography.source.library")}</button>
-
-<style>
-  button[aria-pressed="true"] {
-    background: var(--line);
-  }
-</style>
+<div class="segments">
+  <button type="button" aria-pressed={source === "document"} onclick={() => onselect("document")}>{say("bibliography.source.document")}</button>
+  <button type="button" aria-pressed={source === "library"} onclick={() => onselect("library")}>{say("bibliography.source.library")}</button>
+</div>

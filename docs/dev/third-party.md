@@ -58,7 +58,12 @@ The pages of the three apps are compiled by Vite; what they carry from npm, all 
 source editor, Tauri's `@tauri-apps/api`, `plugin-dialog` and `plugin-clipboard-manager`,
 and Svelte's runtime (`svelte`, with `clsx`, `esm-env`, `devalue`). The notices script lists
 them from `kit/apps/package-lock.json` (what is not marked as a tool of the build, plus
-Svelte's runtime) with the licence file of each.
+Svelte's runtime) with the licence file of each. Two of the packages of CodeMirror's family,
+`@codemirror/language` and `@lezer/highlight`, are named in `ui/package.json` because the
+colours of the source editor use them; they were in the bundle before.
+
+The icons of the apps (`kit/apps/ui/src/icons/`) are drawn in this repository, under its own
+licence: none comes from a set.
 
 ## Notices in the installer
 

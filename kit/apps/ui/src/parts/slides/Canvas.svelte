@@ -587,9 +587,7 @@
     flex: none;
     margin: auto;
     background: var(--paper);
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.08),
-      0 2px 8px rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-page);
     touch-action: none;
   }
   img {

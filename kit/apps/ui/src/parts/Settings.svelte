@@ -34,7 +34,7 @@
     }}
   >
   <form
-    class="box"
+    class="dialog box"
     onsubmit={(event) => {
       event.preventDefault();
       ondone(typed);
@@ -43,58 +43,28 @@
     <h2>{say("settings.title")}</h2>
     <p>{say("settings.lead")}</p>
     <input bind:this={field} bind:value={typed} aria-label={say("settings.title")} autocomplete="name" />
-    <button type="submit">{say("settings.done")}</button>
+    <button type="submit" class="main">{say("settings.done")}</button>
   </form>
   </div>
 </div>
 
 <style>
-  .veil {
-    position: fixed;
-    inset: 0;
-    background: rgb(0 0 0 / 25%);
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding-top: 18vh;
-    z-index: 20;
-  }
   .box {
-    width: 360px;
+    width: 380px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 16px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
-  }
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+    padding: 20px;
   }
   p {
-    margin: 0;
     color: var(--ink-soft);
-  }
-  input {
-    height: 28px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
   }
   button {
     align-self: flex-end;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: white;
-    padding: 6px 16px;
-    cursor: pointer;
+    margin-top: 4px;
+  }
+  [role="dialog"] {
+    max-width: 100%;
+    outline: none;
   }
 </style>

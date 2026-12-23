@@ -7,8 +7,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
-  import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import Settings from "$ui/parts/Settings.svelte";
+  import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
   import { OpenPresentation } from "$ui/slides/open.svelte";
   import { createWithLayouts } from "$ui/slides/reuse.svelte";
@@ -139,7 +139,7 @@
     <Editor {backend} {presentation} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} onlayouts={createFrom} />
   {/key}
   {#if imported}
-    <div class="toast notice" role="status">
+    <div class="toast" role="status">
       {say("import.done")}
       {#if imported.length > 0}
         <ul class="remarks" aria-label={say("import.remarks")}>
@@ -157,36 +157,22 @@
     </div>
   {/if}
 {:else}
-  <div class="start">
-    <h1>{say("stage.title")}</h1>
-    <p>{say("stage.lead")}</p>
-    <div class="row">
-      <button type="button" class="main" onclick={create}>{say("stage.new")}</button>
-      <button type="button" class="main" onclick={createFrom}>{say("stage.newFromLayouts")}</button>
-      <button type="button" class="main" onclick={choose}>{say("stage.open")}</button>
-      <button type="button" class="main" onclick={chooseFolder}>{say("stage.openFolder")}</button>
-      <button type="button" class="main" onclick={importFile}>{say("stage.import")}</button>
-    </div>
-    {#if failure}
-      <p class="failure" role="alert">{say("stage.failed")} {failure}</p>
-    {/if}
-    {#if lately.length > 0}
-      <nav aria-label={say("start.recent")}>
-        <h2>{say("start.recent")}</h2>
-        {#each lately as path}
-          <button type="button" class="recent" onclick={() => open(path)}>
-            <strong>{nameOf(path)}</strong>
-            <span>{path}</span>
-          </button>
-        {/each}
-      </nav>
-    {/if}
-    <label>
-      <span>{say("start.name")}</span>
-      <input value={name} autocomplete="name" onchange={(event) => sign(event.currentTarget.value)} />
-    </label>
-    <DiagnosisRow />
-  </div>
+  <StartScreen
+    title={say("stage.title")}
+    lead={say("stage.lead")}
+    actions={[
+      { name: say("stage.new"), icon: "newFile", run: create },
+      { name: say("stage.newFromLayouts"), icon: "layouts", run: createFrom },
+      { name: say("stage.open"), icon: "file", run: choose },
+      { name: say("stage.openFolder"), icon: "folder", run: chooseFolder },
+      { name: say("stage.import"), icon: "import", run: importFile },
+    ]}
+    {lately}
+    onopen={open}
+    failure={failure && `${say("stage.failed")} ${failure}`}
+    {name}
+    onname={sign}
+  />
 {/if}
 
 {#if settings}
@@ -194,113 +180,7 @@
 {/if}
 
 <style>
-  .start {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  h1 {
-    margin: 0;
-    font-weight: 600;
-  }
-  h2 {
-    margin: 0 0 4px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
-  p {
-    margin: 0 0 12px;
-    color: var(--ink-soft);
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-  }
-  button.main {
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--paper);
-    padding: 8px 18px;
-    cursor: pointer;
-  }
-  nav {
-    display: flex;
-    flex-direction: column;
-    width: min(480px, 90vw);
-    margin-top: 20px;
-  }
-  button.recent {
-    display: flex;
-    flex-direction: column;
-    border: 0;
-    border-radius: var(--radius);
-    background: none;
-    padding: 6px 8px;
-    text-align: left;
-    cursor: pointer;
-    color: var(--ink);
-    font: inherit;
-  }
-  button.recent:hover {
-    background: var(--hover);
-  }
-  button.recent span {
-    color: var(--ink-soft);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: min(480px, 90vw);
-    margin-top: 20px;
-    color: var(--ink-soft);
-  }
-  input {
-    height: 28px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  .failure {
-    color: var(--error);
-    max-width: 60ch;
-    text-align: center;
-  }
-  .toast {
-    position: fixed;
-    bottom: 40px;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: 70ch;
-    padding: 8px 14px;
-    border: 1px solid var(--error);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--error);
-    z-index: 15;
-  }
-  /* Good news is not written in the colour of errors; a long list scrolls. */
-  .toast.notice {
-    border-color: var(--line);
-    color: inherit;
-    max-height: 40vh;
-    overflow-y: auto;
-  }
-  .toast .remarks {
+  .remarks {
     margin: 6px 0;
     padding-left: 1.2rem;
   }

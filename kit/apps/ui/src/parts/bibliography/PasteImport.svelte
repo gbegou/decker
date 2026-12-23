@@ -23,6 +23,7 @@
   }}
 >
   <textarea
+    class="code"
     bind:value={pasted}
     rows="8"
     spellcheck="false"
@@ -30,7 +31,7 @@
     placeholder={say("bibliography.pasteField")}
   ></textarea>
   <div class="row">
-    <button type="submit" disabled={pasted.trim() === ""}>{say("bibliography.pasteAdd")}</button>
+    <button type="submit" class="main" disabled={pasted.trim() === ""}>{say("bibliography.pasteAdd")}</button>
     <button type="button" onclick={oncancel}>{say("bibliography.cancel")}</button>
   </div>
 </form>
@@ -40,15 +41,6 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-  }
-  textarea {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font-family: ui-monospace, monospace;
-    font-size: 12px;
   }
   .row {
     display: flex;

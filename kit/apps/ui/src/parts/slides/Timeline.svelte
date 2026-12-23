@@ -13,6 +13,7 @@
   import type { Slide } from "../../wire/Slide";
   import { say } from "../../words/words";
   import Screen from "./Screen.svelte";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -69,7 +70,7 @@
         <button type="button" class="entry" class:viewed={presentation.viewedClick === row.click} onclick={() => presentation.viewClick(row.click)}>
           {say("builds.click", { click: row.click })}
         </button>
-        <button type="button" data-play={row.click} title={say("builds.play")} aria-label={say("builds.play")} onclick={() => play(row.click)}>▶</button>
+        <button type="button" class="quiet icon" data-play={row.click} title={say("builds.play")} aria-label={say("builds.play")} onclick={() => play(row.click)}><Icon name="play" size={14} /></button>
       </div>
       {#each row.entries as entry (`${entry.element}-${entry.index}-${entry.part}`)}
         <button type="button" class="entry" data-entry={entry.element} onclick={() => choose(entry.element)}>
@@ -119,11 +120,6 @@
     flex-direction: column;
     gap: 6px;
   }
-  h3 {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-  }
   .row {
     display: flex;
     flex-direction: column;
@@ -138,31 +134,16 @@
     color: var(--ink-soft);
   }
   .entry {
+    justify-content: flex-start;
+    padding: 2px 6px;
+    border-color: transparent;
+    background-color: transparent;
     text-align: left;
-    border: 0;
-    background: none;
-    padding: 2px 4px;
-    border-radius: var(--radius);
-    cursor: pointer;
-  }
-  .entry:hover,
-  .entry:focus-visible {
-    background: var(--hover, rgba(0, 0, 0, 0.06));
   }
   .after,
   .empty {
     color: var(--ink-soft);
     margin-left: 6px;
-  }
-  .viewed {
-    background: var(--accent-soft);
-  }
-  .head [data-play] {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    padding: 0 8px;
-    cursor: pointer;
   }
   .preview {
     position: fixed;
@@ -172,8 +153,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    background: rgba(0, 0, 0, 0.82);
+    gap: 12px;
+    background: rgba(0, 0, 0, 0.86);
     outline: none;
   }
   .frame {
@@ -184,16 +165,16 @@
   .preview p {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 0;
-    color: white;
+    gap: 12px;
+    color: var(--screen-ink);
   }
   .preview p button {
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    border-radius: var(--radius);
+    border-color: rgba(255, 255, 255, 0.6);
     background: transparent;
-    color: white;
-    padding: 3px 10px;
-    cursor: pointer;
+    color: var(--screen-ink);
+  }
+  .entry.viewed {
+    background-color: var(--accent-soft);
+    color: var(--accent);
   }
 </style>

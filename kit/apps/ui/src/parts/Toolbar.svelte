@@ -2,20 +2,23 @@
   A row of buttons, one per command.
 
   The app says which commands, by their ids, with "|" for a gap between groups. The
-  name, the help and the shortcut of each button come from the command registry.
+  name, the help and the shortcut of each button come from the command registry, its icon
+  from `icons/commands.ts`. A command without an icon shows its name.
 -->
 <script lang="ts">
   import type { CommandId, Registry } from "../commands/registry";
   import { onMac, shownShortcut } from "../commands/shortcut";
+  import { COMMAND_ICONS } from "../icons/commands";
+  import Icon from "../icons/Icon.svelte";
 
   interface Props {
     commands: Registry;
     /** The commands to show, in order; "|" leaves a gap. */
     items: (CommandId | "|")[];
-    /** A short sign shown instead of the name, for some commands: B for bold. */
-    signs?: Partial<Record<CommandId, string>>;
+    /** The commands shown by their name beside their icon: the few that matter most. */
+    named?: CommandId[];
   }
-  let { commands, items, signs = {} }: Props = $props();
+  let { commands, items, named = [] }: Props = $props();
 
   const mac = onMac();
 
@@ -32,12 +35,14 @@
       <span class="gap"></span>
     {:else}
       {@const command = commands.get(item)}
+      {@const icon = COMMAND_ICONS[item]}
+      {@const worded = !icon || named.includes(item)}
       <!-- `onmousedown` is stopped so that a click on a button does not take the
            keyboard away from the document. -->
       <button
         type="button"
         data-command={item}
-        class:sign={signs[item] !== undefined}
+        class:worded
         class:active={command.active?.() ?? false}
         aria-pressed={command.active ? command.active() : undefined}
         aria-label={commands.name(item)}
@@ -46,7 +51,8 @@
         onmousedown={(event) => event.preventDefault()}
         onclick={() => command.run()}
       >
-        {signs[item] ?? commands.name(item)}
+        {#if icon}<Icon name={icon} />{/if}
+        {#if worded}<span>{commands.name(item)}</span>{/if}
       </button>
     {/if}
   {/each}
@@ -58,38 +64,31 @@
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 1px;
   }
   .gap {
     width: 1px;
-    height: 18px;
+    height: 16px;
     margin: 0 6px;
     background: var(--line);
   }
   button {
-    min-width: 28px;
-    height: 28px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: var(--radius);
-    background: none;
-    cursor: pointer;
+    width: 28px;
+    min-height: var(--control);
+    padding: 0;
+    border-color: transparent;
+    background-color: transparent;
     white-space: nowrap;
   }
-  button.sign {
-    padding: 0;
-    font-size: 14px;
-    font-family: Georgia, "Times New Roman", serif;
-  }
-  button:hover:not(:disabled) {
-    background: var(--hover);
+  button.worded {
+    width: auto;
+    padding: 0 8px;
   }
   button.active {
-    background: var(--accent-soft);
+    background-color: var(--accent-soft);
     color: var(--accent);
   }
   button:disabled {
     opacity: 0.4;
-    cursor: default;
   }
 </style>

@@ -273,7 +273,7 @@
   {/snippet}
   {#snippet list()}
   <div class="tools">
-    <button type="button" onclick={newEntry}>{say("notations.new")}</button>
+    <button type="button" class="main" onclick={newEntry}>{say("notations.new")}</button>
     <button type="button" onclick={() => ((importing = !importing), (editing = null))}>{say("notations.import")}</button>
     <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
     <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
@@ -328,36 +328,14 @@
 </ManagerFrame>
 
 <style>
-  h3 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
   .tools,
   .inline {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
   }
-  input {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  input[aria-invalid="true"] {
-    border-color: var(--error);
-  }
-  p {
-    margin: 0;
-  }
   .said {
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .said.failed {
@@ -370,9 +348,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 6px;
-    border: 1px solid var(--warning);
+    padding: 8px 10px;
     border-radius: var(--radius);
+    background: var(--warning-soft);
   }
   .sure p {
     flex-basis: 100%;

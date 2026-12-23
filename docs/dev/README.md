@@ -26,6 +26,7 @@ style: `kit/crates/decker-corpus`.
 | find the cause of a problem | [Finding a problem from afar](diagnosing.md): the logs, the debug mode, how to read them |
 | know where something is and why | [Architecture](architecture.md) and its pages |
 | add something of a kind that exists | [Recipes](recipes.md) |
+| add a panel, a button, an icon; change a colour | [The look of the apps](design-system.md) |
 | add a journal | [Add a journal](journals.md) |
 | write or review code | [Rules of the code](style.md) |
 | know what works, what does not, what comes next | [Progress](progress.md), [Roadmap](roadmap.md) |
@@ -41,6 +42,6 @@ style: `kit/crates/decker-corpus`.
 | [Parity](parity.md) | what the old decker did, and whether this one does |
 | [Third-party material](third-party.md) | licences of what is bundled |
 | [How it was built](history.md) | the notes of each stage |
-| [Audits](audits/2026-12-docs.md) | what each audit looked at and found |
+| Audits: [docs](audits/2026-12-docs.md), [looks](audits/2026-12-looks.md) | what each audit looked at and found |
 
 Each crate documents itself: `cargo doc --workspace --no-deps --open`, in `kit/`, opens the reference in a browser.

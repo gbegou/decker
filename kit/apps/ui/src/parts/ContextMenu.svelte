@@ -6,6 +6,7 @@
   the caller's. The arrow keys move, Enter chooses, Escape and a click elsewhere close it.
 -->
 <script lang="ts">
+  import Icon from "../icons/Icon.svelte";
   /** One line of the menu. */
   export interface Line {
     /** What the person reads. */
@@ -91,7 +92,7 @@
 >
   <ul
     bind:this={box}
-    class="menu"
+    class="menu menu-box"
     role="menu"
     tabindex="-1"
     aria-label={label}
@@ -112,6 +113,7 @@
         onmousemove={() => line.enabled !== false && (current = rank)}
         onclick={() => choose(line)}
       >
+        <span class="mark">{#if line.ticked}<Icon name="check" />{/if}</span>
         <span>{line.label}</span>
         {#if line.note}<small>{line.note}</small>{/if}
       </li>
@@ -124,29 +126,28 @@
     position: fixed;
     inset: 0;
     z-index: 30;
+    padding: 0;
+    background: none;
+    animation: none;
   }
   .menu {
     position: fixed;
-    min-width: 200px;
     max-height: calc(100vh - 16px);
     overflow: auto;
     margin: 0;
-    padding: 4px;
     list-style: none;
     outline: none;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
     font-family: var(--font);
-    font-size: 13px;
+    font-size: var(--text);
     color: var(--ink);
   }
   li[role="menuitem"] {
     display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 4px 10px;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+    box-sizing: border-box;
+    padding: 3px 10px 3px 6px;
     border-radius: var(--radius);
     cursor: default;
   }
@@ -154,13 +155,13 @@
     background: var(--accent-soft);
   }
   li[aria-disabled="true"] {
-    color: var(--ink-soft);
-  }
-  li.ticked span::before {
-    content: "✓ ";
+    opacity: 0.45;
   }
   small {
+    margin-left: auto;
+    padding-left: 24px;
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   .rule {
     height: 1px;

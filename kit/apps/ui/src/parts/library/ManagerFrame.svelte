@@ -11,6 +11,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { say } from "../../words/words";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     /** The name of the manager. */
@@ -35,9 +36,10 @@
 
 <section class="manager" class:windowed aria-label={title}>
   <header>
-    <h2>{title} <span class="count">{count}</span></h2>
+    <h2>{title}</h2>
+    <span class="count">{count}</span>
     {#if onplace}
-      <button type="button" class="place" onclick={onplace}>{windowed ? say("panel.dock") : say("panel.detach")}</button>
+      <button type="button" class="quiet icon" aria-label={windowed ? say("panel.dock") : say("panel.detach")} title={windowed ? say("panel.dock") : say("panel.detach")} onclick={onplace}><Icon name={windowed ? "dock" : "detach"} /></button>
     {/if}
   </header>
   {@render head()}
@@ -59,37 +61,32 @@
     container-type: inline-size;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     height: 100%;
     box-sizing: border-box;
-    padding: 10px;
+    padding: 9px 12px 12px;
     background: var(--panel);
   }
   header {
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-  h2 {
-    flex: 1;
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
+    min-height: 22px;
   }
   .count {
-    font-weight: 400;
-    text-transform: none;
+    flex: 1;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   .body {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     overflow: auto;
+    margin-right: -12px;
+    padding-right: 12px;
   }
   .list,
   .detail {
@@ -102,11 +99,8 @@
     display: none;
   }
   .hint {
-    margin: 0;
-    color: var(--ink-soft);
-    font-size: 11px;
+    margin-top: 4px;
   }
-
   /* With room, the list and the form stand side by side, each scrolling on its own. */
   @container (min-width: 640px) {
     .body {

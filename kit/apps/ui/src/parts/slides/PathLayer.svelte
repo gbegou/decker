@@ -13,6 +13,7 @@
   Every path drawn and every change is one command. Escape ends the tool.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { centerOf, turned } from "../../slides/geometry";
   import { corner, drawnPath, freehand, held, nearest, onSlide, toggled, withNode, withoutNode, type Hold } from "../../slides/paths";
   import type { PathTool, SlideSource } from "../../slides/source";
@@ -56,10 +57,11 @@
 
   /** The nodes as they are being changed, from a press until the presentation has the change. */
   let changed = $state.raw<PathNode[] | null>(null);
-  // What comes from the presentation takes the place of what was drawn while waiting.
+  // What comes from the presentation takes the place of what was drawn while waiting, but
+  // not of a node being dragged: the answer to the change before may come during the drag.
   $effect(() => {
     void edited;
-    changed = null;
+    if (!untrack(() => hold && moved)) changed = null;
   });
 
   /** The points under the mouse of a line drawn by hand. */
@@ -285,19 +287,19 @@
     vector-effect: non-scaling-stroke;
   }
   .line {
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-width: 1.5px;
   }
   /* A pale edge, so that the line is seen on any slide. */
   .halo {
-    stroke: var(--panel);
+    stroke: var(--paper);
     stroke-width: 4px;
     opacity: 0.6;
   }
   .node,
   .handle {
-    fill: var(--panel);
-    stroke: var(--accent);
+    fill: var(--paper);
+    stroke: var(--paper-accent);
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
   }
@@ -306,7 +308,7 @@
     cursor: move;
   }
   .node.current {
-    fill: var(--accent);
+    fill: var(--paper-accent);
   }
   .hint {
     position: absolute;

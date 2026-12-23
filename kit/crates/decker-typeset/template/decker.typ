@@ -232,6 +232,7 @@
   let head = cells.filter(cell => cell.row < header).map(cell-of)
   let rest = cells.filter(cell => cell.row >= header).map(cell-of)
   let made = table(
+    inset: (x: 0.7em, y: 0.45em),
     columns: if widths.len() == columns { widths } else { columns },
     align: if aligns.len() == columns { aligns } else { left },
     stroke: if grid-lines { 0.5pt } else { none },
@@ -412,14 +413,21 @@
   across(block(width: 100%, below: 2em, {
     set align(center)
     set par(first-line-indent: 0pt, justify: false)
-    if has-title { block(below: 1.2em, text(size: 1.7em, weight: "bold", meta.title)) }
+    if has-title {
+      // A title is never cut at the end of a line.
+      block(below: 1.4em, text(size: 1.7em, weight: "bold", hyphenate: false, par(leading: 0.5em, meta.title)))
+    }
     if meta.authors.len() > 0 {
       // Institutions are numbered only when there are several.
       let numbered = meta.affiliations.len() > 1
       block(below: 0.8em, meta.authors.map(author => {
         author.name
         if numbered and author.affiliations.len() > 0 { super(author.affiliations.map(str).join(",")) }
-        if author.corresponding and author.email != "" { footnote(numbering: "*", link("mailto:" + author.email, author.email)) }
+        if author.corresponding and author.email != "" {
+          footnote(numbering: "*", link("mailto:" + author.email, author.email))
+          // A star is not a number: the first note of the text is still 1.
+          counter(footnote).update(number => number - 1)
+        }
       }).join(", "))
       if meta.affiliations.len() > 0 {
         block(below: 0.8em, text(size: 0.9em, style: "italic", meta.affiliations.enumerate().map(((index, name)) => {
@@ -502,6 +510,10 @@
         block(below: 0.6em, text(size: size * 0.7, [#words.chapter #counter(heading).display(it.numbering)]))
         block(it.body)
       } else { it }
+    } else if it.numbering != none {
+      // The number stands clear of the title, whose next lines start under its first.
+      let number = [#counter(heading).display(it.numbering)#h(0.6em)]
+      block(par(justify: false, first-line-indent: 0pt, hanging-indent: measure(number).width, number + it.body))
     } else { it }
   }
 
@@ -545,9 +557,22 @@
     theorem-shown(it)
   } else { it }
 
+  // A caption of one line is centred; a longer one is a paragraph, not a pile of centred lines.
+  set figure(gap: 0.8em)
+  show figure.caption: it => std.layout(room => {
+    if measure(it).width <= room.width { it } else {
+      block(width: 100%, align(start, { set par(justify: true, first-line-indent: 0pt); it }))
+    }
+  })
+  // A quotation is seen to be one.
+  show quote.where(block: true): set pad(x: 2em)
+  show quote.where(block: true): set block(above: 1.2em, below: 1.2em)
+
   set enum(numbering: layout.list-numbering)
   set footnote(numbering: layout.notes.numeral)
   show raw: set text(font: mono)
+  // Code stands on a pale ground, which holds its lines together.
+  show raw.where(block: true): it => block(width: 100%, fill: luma(246), inset: (x: 0.9em, y: 0.8em), radius: 2pt, it)
   show link: set text(fill: rgb("#0b57d0"))
 
   // A template of the document's own sets the title block itself.

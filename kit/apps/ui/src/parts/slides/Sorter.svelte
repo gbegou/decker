@@ -26,6 +26,7 @@
   import { markOf, slideNumbers } from "../../slides/visibility";
   import { say } from "../../words/words";
   import SlideMenu from "./SlideMenu.svelte";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -178,7 +179,7 @@
             data-section-fold
             aria-expanded={!closed}
             aria-label={say(closed ? "sorter.unfold" : "sorter.fold", { name: section.name })}
-            onclick={() => fold(slide)}>{closed ? "▸" : "▾"}</button
+            onclick={() => fold(slide)}><Icon name={closed ? "folded" : "unfolded"} size={14} /></button
           >
           {#if renaming === slide}
             <!-- svelte-ignore a11y_autofocus -->
@@ -240,7 +241,7 @@
           {/if}
           {#if clicks > 0}
             {@const words = say("sorter.builds", { count: clicks })}
-            <span class="star" data-builds-mark={clicks} title={words} aria-label={words}>★</span>
+            <span class="star" data-builds-mark={clicks} title={words} aria-label={words}><Icon name="builds" size={12} /></span>
           {/if}
           {#if commands}
             <button
@@ -253,7 +254,7 @@
               onclick={(event) => {
                 const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
                 openMenu(slide, box.left, box.bottom);
-              }}>⋯</button
+              }}><Icon name="more" size={14} /></button
             >
           {/if}
         </li>
@@ -261,7 +262,7 @@
     {/each}
     {#if gap === presentation.slides.length}<li class="drop" aria-hidden="true"></li>{/if}
   </ol>
-  <button type="button" class="add" data-sorter-add onclick={onadd}>+ {say("sorter.add")}</button>
+  <button type="button" class="add" data-sorter-add onclick={onadd}><Icon name="plus" size={14} />{say("sorter.add")}</button>
 </section>
 {#if menu && commands}
   <SlideMenu
@@ -304,21 +305,22 @@
   /* The name of a section, above its first slide. */
   li.section {
     display: flex;
-    align-items: baseline;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
     margin-bottom: 6px;
-    font-size: 12px;
+    font-size: var(--text-small);
   }
   .section button {
+    min-height: 20px;
     padding: 0 2px;
-    border: none;
+    border: 0;
     background: none;
     color: var(--ink-soft);
-    font: inherit;
-    cursor: pointer;
   }
   .section .name {
+    display: block;
     overflow: hidden;
+    padding: 0 2px;
     font-weight: 600;
     text-align: left;
     text-overflow: ellipsis;
@@ -337,25 +339,26 @@
     margin-left: auto;
     white-space: nowrap;
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   .rank {
-    padding-top: 2px;
+    padding: 2px 7px 0 0;
     text-align: right;
-    padding-right: 6px;
-    font-size: 11px;
+    font-size: var(--text-tiny);
+    font-variant-numeric: tabular-nums;
     color: var(--ink-soft);
   }
   .thumb {
     background: var(--paper);
     border-radius: 2px;
-    box-shadow: 0 0 0 1px var(--line);
+    box-shadow: 0 0 0 1px var(--line-button);
     overflow: hidden;
   }
   li.chosen .thumb {
-    box-shadow: 0 0 0 2px var(--accent-soft);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
   li.shown .thumb {
-    box-shadow: 0 0 0 2px var(--accent);
+    box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
   }
   li.draft .thumb {
     opacity: 0.4;
@@ -366,50 +369,44 @@
     left: 26px;
     bottom: 4px;
     min-width: 14px;
-    padding: 0 3px;
-    border-radius: 3px;
-    font-size: 10px;
+    padding: 0 4px;
+    border-radius: var(--radius-small);
+    font-size: var(--text-tiny);
     font-weight: 600;
-    line-height: 14px;
+    line-height: 16px;
     text-align: center;
-    color: var(--panel);
+    color: var(--accent-ink);
   }
   .mark.TalkOnly {
-    background: var(--accent);
+    background: var(--accent-fill);
   }
   .mark.HandoutOnly {
     background: var(--ink-soft);
+    color: var(--panel);
   }
   .mark.Draft {
-    background: var(--panel);
+    background: var(--surface);
     color: var(--ink);
-    box-shadow: 0 0 0 1px var(--line);
+    box-shadow: 0 0 0 1px var(--line-button);
   }
   /* The star of a slide with builds, on the bottom right corner. */
   .star {
     position: absolute;
     right: 4px;
     bottom: 4px;
-    padding: 0 3px;
-    border-radius: 3px;
-    font-size: 10px;
-    line-height: 14px;
-    background: var(--panel);
+    padding: 2px;
+    border-radius: var(--radius-small);
+    background: var(--surface);
     color: var(--ink-soft);
-    box-shadow: 0 0 0 1px var(--line);
+    box-shadow: 0 0 0 1px var(--line-button);
   }
   /* The button of a slide's menu, over the thumbnail's corner, seen on hover. */
   .more {
     position: absolute;
-    top: 3px;
-    right: 3px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--panel);
-    color: var(--ink);
-    line-height: 16px;
-    cursor: pointer;
+    top: 4px;
+    right: 4px;
+    min-height: 20px;
+    padding: 0 4px;
     opacity: 0;
   }
   li:hover .more,
@@ -431,14 +428,10 @@
   }
   .add {
     margin: 8px;
-    padding: 6px;
-    border: 1px dashed var(--line);
-    border-radius: var(--radius);
-    background: none;
-    cursor: pointer;
-    color: var(--ink-soft);
+    min-height: 28px;
   }
-  .add:hover {
-    background: var(--hover);
+  li.shown .rank {
+    color: var(--accent);
+    font-weight: 600;
   }
 </style>

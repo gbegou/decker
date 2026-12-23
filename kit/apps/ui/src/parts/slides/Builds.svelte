@@ -95,15 +95,6 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  legend {
-    padding: 0;
-    margin-bottom: 4px;
-    font-weight: 600;
   }
   .step {
     display: flex;
@@ -112,15 +103,18 @@
   }
   .line {
     flex: 1;
+    justify-content: flex-start;
+    min-width: 0;
     text-align: left;
   }
   .details {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 8px;
+    gap: 12px;
+    padding: 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
+    background: var(--surface);
   }
   .add {
     display: flex;
@@ -134,20 +128,8 @@
   }
   input[type="color"] {
     width: 28px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
   }
   p {
-    margin: 0;
     color: var(--ink-soft);
-  }
-  button {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    padding: 3px 8px;
-    cursor: pointer;
   }
 </style>

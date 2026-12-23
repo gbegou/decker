@@ -55,7 +55,7 @@
 
 <section class="import" aria-label={say("notations.importTitle")}>
   {#if reviews === null}
-    <textarea bind:value={pasted} rows="8" spellcheck="false" aria-label={say("notations.importField")} placeholder={say("notations.importField")}></textarea>
+    <textarea class="code" bind:value={pasted} rows="8" spellcheck="false" aria-label={say("notations.importField")} placeholder={say("notations.importField")}></textarea>
     <div class="row">
       <button type="button" disabled={pasted.trim() === ""} onclick={() => void read(pasted)}>{say("notations.importRead")}</button>
       <button type="button" onclick={() => fileField?.click()}>{say("notations.importFile")}</button>
@@ -86,7 +86,7 @@
       {/each}
     </ul>
     <div class="row">
-      <button type="button" disabled={items.length === 0} onclick={() => onaccept(items)}>
+      <button type="button" class="main" disabled={items.length === 0} onclick={() => onaccept(items)}>
         {say("notations.importAccept", { count: items.length })}
       </button>
       <button type="button" onclick={oncancel}>{say("notations.cancel")}</button>
@@ -100,15 +100,6 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-  }
-  textarea {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font-family: ui-monospace, monospace;
-    font-size: 12px;
   }
   .row {
     display: flex;
@@ -143,16 +134,13 @@
     gap: 6px;
   }
   code {
-    font-size: 11px;
+    font-size: var(--text-small);
     overflow-wrap: anywhere;
   }
   .status,
   .note {
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
-  }
-  p {
-    margin: 0;
   }
   .failed {
     color: var(--error);

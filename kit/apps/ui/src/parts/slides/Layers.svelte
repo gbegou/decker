@@ -12,6 +12,7 @@
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { SlideId } from "../../wire/SlideId";
   import { say } from "../../words/words";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -45,13 +46,13 @@
     {@const name = labelOf(element)}
     <div class="row" class:chosen={chosen.includes(element.id)} class:hidden={element.attrs.hidden} data-layer={element.id}>
       <button type="button" class="name" onclick={() => choose(element)}>{name}</button>
-      <button type="button" title={say("layers.forward", { name })} aria-label={say("layers.forward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Forward" })}>↑</button>
-      <button type="button" title={say("layers.backward", { name })} aria-label={say("layers.backward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Backward" })}>↓</button>
-      <label title={say("layers.locked", { name })}>
-        <input type="checkbox" data-lock checked={element.attrs.locked} aria-label={say("layers.locked", { name })} onchange={(event) => runOn(element, { type: "SetLocked", value: event.currentTarget.checked })} />🔒
+      <button type="button" class="quiet icon" title={say("layers.forward", { name })} aria-label={say("layers.forward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Forward" })}><Icon name="up" size={14} /></button>
+      <button type="button" class="quiet icon" title={say("layers.backward", { name })} aria-label={say("layers.backward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Backward" })}><Icon name="down" size={14} /></button>
+      <label class:on={element.attrs.locked} title={say("layers.locked", { name })}>
+        <input type="checkbox" data-lock checked={element.attrs.locked} aria-label={say("layers.locked", { name })} onchange={(event) => runOn(element, { type: "SetLocked", value: event.currentTarget.checked })} /><Icon name={element.attrs.locked ? "lock" : "unlock"} size={14} />
       </label>
-      <label title={say("layers.hidden", { name })}>
-        <input type="checkbox" data-hide checked={element.attrs.hidden} aria-label={say("layers.hidden", { name })} onchange={(event) => runOn(element, { type: "SetHidden", value: event.currentTarget.checked })} />⦸
+      <label class:on={element.attrs.hidden} title={say("layers.hidden", { name })}>
+        <input type="checkbox" data-hide checked={element.attrs.hidden} aria-label={say("layers.hidden", { name })} onchange={(event) => runOn(element, { type: "SetHidden", value: event.currentTarget.checked })} /><Icon name={element.attrs.hidden ? "hidden" : "eye"} size={14} />
       </label>
     </div>
   {/each}
@@ -59,27 +60,19 @@
 
 <style>
   fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
-  legend {
-    padding: 0;
-    margin-bottom: 4px;
-    font-weight: 600;
-  }
   p {
     margin: 0 0 4px;
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   .row {
     display: flex;
     align-items: center;
-    gap: 2px;
+    min-height: 26px;
     border-radius: var(--radius);
   }
   .row.chosen {
@@ -91,6 +84,7 @@
   }
   .name {
     flex: 1;
+    display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -98,19 +92,50 @@
     text-align: left;
     border: 0;
     background: none;
-    padding: 3px 4px;
-    cursor: pointer;
+    padding: 3px 6px;
   }
-  button:not(.name) {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    padding: 0 5px;
-    cursor: pointer;
+  .row:hover {
+    background: var(--hover);
   }
+  /* The lock and the eye are boxes to tick, drawn as icons: the box itself is there, unseen,
+     for the keyboard and for screen readers. */
   label {
-    display: flex;
-    align-items: center;
-    font-size: 11px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius);
+    color: var(--ink-soft);
+    opacity: 0.6;
+  }
+  label:hover {
+    background: var(--hover);
+    opacity: 1;
+  }
+  label.on {
+    color: var(--accent);
+    opacity: 1;
+  }
+  label:focus-within {
+    outline: 2px solid var(--accent);
+    opacity: 1;
+  }
+  label input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .row > button.icon {
+    width: 22px;
+    opacity: 0;
+  }
+  .row:hover > button.icon,
+  .row:focus-within > button.icon,
+  .row.chosen > button.icon {
+    opacity: 1;
   }
 </style>

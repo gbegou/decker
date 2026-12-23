@@ -81,18 +81,7 @@
   }
   label > span {
     color: var(--ink-soft);
-  }
-  label input,
-  label select {
-    padding: 5px 7px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  p {
-    margin: 0;
+    font-size: var(--text-small);
   }
   .hint {
     color: var(--ink-soft);

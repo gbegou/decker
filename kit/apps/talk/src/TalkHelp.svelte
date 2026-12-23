@@ -27,10 +27,10 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="veil" onclick={onclose}>
+<div class="veil always-dark" onclick={onclose}>
   <div
     bind:this={box}
-    class="page"
+    class="dialog page"
     role="dialog"
     tabindex="-1"
     aria-label={say("talk.help.title")}
@@ -63,28 +63,12 @@
 </div>
 
 <style>
-  .veil {
-    position: fixed;
-    inset: 0;
-    background: rgb(0 0 0 / 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 20;
-  }
   .page {
-    background: var(--paper);
-    color: var(--ink);
-    border-radius: var(--radius);
-    padding: 18px 24px;
-    max-height: 90vh;
+    width: min(600px, 100%);
+    max-height: 84vh;
+    padding: 20px 24px;
     overflow: auto;
-    min-width: min(560px, 90vw);
     outline: none;
-  }
-  h2 {
-    margin: 0 0 6px;
-    font-size: 16px;
   }
   .note {
     color: var(--ink-soft);
@@ -93,15 +77,17 @@
   }
   dl {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 4px 24px;
+    grid-template-columns: 1fr max-content;
     margin: 12px 0;
   }
   dt,
   dd {
     margin: 0;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
   }
   dd {
+    padding-left: 16px;
     text-align: right;
   }
 </style>

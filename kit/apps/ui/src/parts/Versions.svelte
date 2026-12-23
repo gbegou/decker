@@ -74,8 +74,8 @@
   }
 </script>
 
-<section class="versions" aria-label={say("versions.title")}>
-  <h2>{say("versions.title")}</h2>
+<section class="pane versions" aria-label={say("versions.title")}>
+  <h2 class="pane-title">{say("versions.title")}</h2>
 
   {#if list?.elsewhere}
     <p class="soft">{say("versions.elsewhere")} {list.elsewhere}</p>
@@ -99,7 +99,7 @@
   {/if}
 
   {#each list?.versions ?? [] as version (version.id)}
-    <article aria-label={say("versions.version")}>
+    <article class="card" aria-label={say("versions.version")}>
       <p class="note">{version.note === "" ? say("versions.noNote") : version.note}</p>
       <p class="soft">{signed(version)}</p>
       <div class="row">
@@ -129,22 +129,9 @@
 
 <style>
   .versions {
-    display: flex;
-    flex-direction: column;
     gap: 8px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 10px;
+    padding-bottom: 12px;
     overflow: auto;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
   }
   form,
   article {
@@ -154,48 +141,23 @@
     flex: none;
   }
   article {
-    padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--accent, var(--note));
-    border-radius: var(--radius);
-  }
-  p {
-    margin: 0;
+    border-left: 3px solid var(--accent);
   }
   .note {
     white-space: pre-wrap;
   }
   .soft {
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .refused {
-    color: var(--error, #b3261e);
+    color: var(--error);
   }
   .row {
     display: flex;
     gap: 6px;
   }
-  button {
-    height: 22px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    cursor: pointer;
-    font: inherit;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  input {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
+  .versions > :global(:not(h2)) {
+    margin-inline: 12px;
   }
 </style>

@@ -143,33 +143,25 @@
     border-top: 1px solid var(--line);
     min-width: 0;
   }
-  legend {
-    padding: 0;
-    color: var(--ink-soft);
-  }
   .crop {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
   }
   .crop span {
     grid-column: 1 / -1;
     color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   .crop input {
     min-width: 0;
   }
   .keys {
-    margin: 0;
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--mono);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
   }
   button {
     align-self: flex-start;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    padding: 3px 10px;
-    cursor: pointer;
   }
 </style>

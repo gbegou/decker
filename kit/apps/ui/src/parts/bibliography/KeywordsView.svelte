@@ -51,7 +51,7 @@
     </p>
   {/each}
   {#each rows as row (row.keyword)}
-    <div class="row" role="group" aria-label={row.keyword}>
+    <div class="card row" role="group" aria-label={row.keyword}>
       <strong>{row.keyword}</strong>
       <span class="count">{say("keywords.works", { count: row.count })}</span>
       {#if doing?.keyword === row.keyword}
@@ -91,36 +91,24 @@
     gap: 6px;
   }
   .row {
-    display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    align-items: center;
+    gap: 4px;
   }
   .count,
   .empty {
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .hint {
-    margin: 0;
-    padding: 4px 6px;
-    border: 1px solid var(--warning);
+    padding: 8px 10px;
     border-radius: var(--radius);
-    font-size: 11px;
+    background: var(--warning-soft);
+    color: var(--ink);
   }
-  p {
-    margin: 0;
-  }
-  input,
-  select {
-    padding: 2px 4px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+  .count {
+    flex: 1;
+    min-width: 60px;
   }
 </style>

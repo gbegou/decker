@@ -207,7 +207,7 @@
 <svelte:window onkeydown={keyDown} onkeyup={keyUp} onblur={() => (talk.holding = false)} />
 
 {#if deck.ready && talk.moments.length === 0}
-  <div class="empty" role="alert">
+  <div class="empty always-dark" role="alert">
     {say("talk.noSlides")}
     <button type="button" onclick={() => commands.get("talkEnd").run()}>{say("talkEnd")}</button>
   </div>
@@ -233,6 +233,7 @@
       "notesSmaller", "notesLarger", "|", ...(pdf ? (["talkHalves"] as const) : []), "talkRehearse", "openAudience", "swapScreens",
       "talkHelp", "talkEnd",
     ]}
+    named={["talkBlack", "talkWhite", "talkFreeze", "talkEnd"]}
   >
     {#snippet status()}
       {#if talk.refused}<span class="refused" role="alert">{talk.refused}</span>{/if}
@@ -248,8 +249,8 @@
 {/if}
 
 {#if rehearsed}
-  <div class="veil" role="dialog" aria-label={say("talk.rehearsal.title")} data-rehearsal>
-    <div class="page">
+  <div class="veil always-dark" role="dialog" aria-label={say("talk.rehearsal.title")} data-rehearsal>
+    <div class="dialog page">
       <h2>{say("talk.rehearsal.title")}</h2>
       <p>{say("talk.rehearsal.total", { time: lengthText(rehearsed.reduce((sum, time) => sum + time, 0)) })}</p>
       <ol>
@@ -257,7 +258,7 @@
           <li>{say("talk.rehearsal.slide", { number: rank + 1 })}: {lengthText(time)}</li>
         {/each}
       </ol>
-      <button type="button" onclick={() => (rehearsed = null)}>{say("talk.rehearsal.done")}</button>
+      <button type="button" class="main" onclick={() => (rehearsed = null)}>{say("talk.rehearsal.done")}</button>
     </div>
   </div>
 {/if}
@@ -274,6 +275,7 @@
     gap: 12px;
     align-items: center;
     justify-content: center;
+    background: var(--desk);
   }
   .alone {
     position: fixed;
@@ -283,8 +285,8 @@
   .badge {
     padding: 2px 8px;
     border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--paper);
+    background: var(--accent-fill);
+    color: var(--accent-ink);
   }
   .refused {
     color: var(--error);
@@ -292,21 +294,10 @@
   .pace {
     color: var(--ink-soft);
   }
-  .veil {
-    position: fixed;
-    inset: 0;
-    background: rgb(0 0 0 / 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 20;
-  }
   .page {
-    background: var(--paper);
-    color: var(--ink);
-    border-radius: var(--radius);
-    padding: 18px 24px;
+    min-width: 300px;
     max-height: 80vh;
+    padding: 20px 24px;
     overflow: auto;
   }
 </style>

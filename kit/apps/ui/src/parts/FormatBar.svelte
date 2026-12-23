@@ -12,6 +12,7 @@
   import type { OpenDocument } from "../document/open.svelte";
   import type { StyleChange } from "../wire/StyleChange";
   import { say } from "../words/words";
+  import Icon from "../icons/Icon.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -95,7 +96,7 @@
   {#if mode === "link" && target && onopen}
     <button type="button" onclick={() => onopen(target)}>{say("format.open")}</button>
   {/if}
-  <button type="button" class="close" aria-label={say("find.close")} onclick={onclose}>×</button>
+  <button type="button" class="quiet icon close" aria-label={say("find.close")} onclick={onclose}><Icon name="close" /></button>
 </div>
 
 <style>
@@ -112,27 +113,8 @@
   }
   input:not([type]) {
     width: 260px;
-    height: 24px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  button {
-    height: 24px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    cursor: pointer;
   }
   button.close {
     margin-left: auto;
-    border: 0;
-    background: none;
-    color: var(--ink);
   }
 </style>

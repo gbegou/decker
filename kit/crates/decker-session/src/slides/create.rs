@@ -1,23 +1,18 @@
-//! A new presentation: a folder with a `presentation.toml` that holds a theme, its two
-//! usual layouts and a title slide.
+//! A new presentation: a folder with a `presentation.toml` that holds a theme, its
+//! usual layouts (`starter.rs`) and a title slide.
 
 use std::path::Path;
 
 use decker_slides::edit::{Command, Editor, Selection, Stamp};
-use decker_slides::{format, Container, ElementKind, Layout, Presentation, Preset, Theme};
+use decker_slides::{format, Container, ElementKind, Presentation};
 use decker_text::Text;
 
+use super::starter::{dress, TITLE_LAYOUT};
 use crate::folder::{Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 
-/// The layout of the first slide of a new presentation.
-const TITLE_LAYOUT: &str = "Title slide";
-
-/// The layout the slides added after it use most.
-const CONTENT_LAYOUT: &str = "Title and content";
-
 /// Makes a new presentation in a folder, which is made if it is not there: a theme of
-/// the name given, the layouts "Title slide" and "Title and content" of that theme, and
-/// a first slide with the title typed in its title.
+/// the name given, the usual layouts of that theme ("Title slide", "Title and content",
+/// "Section"…), and a first slide with the title typed in its title.
 ///
 /// ```
 /// use decker_session::{create_presentation, OpenPresentation};
@@ -60,12 +55,7 @@ pub(super) fn new_folder(path: &Path) -> Result<Folder, FolderError> {
 fn first(title: &str, theme: &str) -> Presentation {
     let mut presentation = Presentation::new();
     presentation.meta.title = Text::plain(title);
-    let size = presentation.settings.size;
-    presentation.push_theme(Theme::standard(theme, size));
-    for (name, preset) in [(TITLE_LAYOUT, Preset::Title), (CONTENT_LAYOUT, Preset::Content)] {
-        let layout = Layout::preset(name, preset, size);
-        presentation.push_layout(Layout { theme: Some(theme.to_string()), ..layout });
-    }
+    dress(&mut presentation, theme);
     add_title_slide(&mut presentation, title);
     presentation
 }

@@ -10,6 +10,7 @@
   import type { KeywordCount } from "../../wire/KeywordCount";
   import { say } from "../../words/words";
   import { spellingFor, suggest, withKeyword } from "./keywords";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     items: string[];
@@ -53,7 +54,7 @@
     {#each items as item (item)}
       <li class="chip">
         {item}
-        <button type="button" aria-label={say("keywords.remove", { keyword: item })} onclick={() => onchange(items.filter((one) => one !== item))}>×</button>
+        <button type="button" aria-label={say("keywords.remove", { keyword: item })} onclick={() => onchange(items.filter((one) => one !== item))}><Icon name="close" size={12} /></button>
       </li>
     {/each}
   </ul>
@@ -62,7 +63,7 @@
     <ul class="offered" role="listbox" aria-label={say("keywords.suggestions")}>
       {#each offered as word, number (word)}
         <li role="option" aria-selected={number === at}>
-          <button type="button" class:on={number === at} onclick={() => add(word)}>{word}</button>
+          <button type="button" class="chip" class:on={number === at} onclick={() => add(word)}>{word}</button>
         </li>
       {/each}
     </ul>
@@ -83,43 +84,19 @@
     padding: 0;
     list-style: none;
   }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 0 2px 0 6px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    font-size: 11px;
-    color: var(--ink);
-  }
   .chip button {
+    min-height: 0;
+    padding: 2px;
+    margin-right: -5px;
     border: 0;
     background: none;
-    cursor: pointer;
     color: var(--ink-soft);
-    font: inherit;
-    padding: 0 3px;
   }
   .offered button {
-    border: 1px dashed var(--line);
-    border-radius: 10px;
-    background: none;
-    cursor: pointer;
+    border-style: dashed;
     color: var(--accent);
-    font: inherit;
-    font-size: 11px;
-    padding: 0 6px;
   }
   .offered button.on {
-    background: var(--line);
-  }
-  input {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    background-color: var(--accent-soft);
   }
 </style>

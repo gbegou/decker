@@ -176,13 +176,13 @@ fn layouts_go_through_a_file_to_other_presentations() {
     from.save_layouts(&saved).expect("saved");
     let layouts = open(&saved);
     assert!(layouts.presentation().slides().is_empty());
-    assert_eq!(layouts.presentation().layouts().len(), 2);
+    assert_eq!(layouts.presentation().layouts().len(), 7);
 
     let started = home.path().join("started");
     create_with_layouts(&started, "Why the sea rises", &layouts).expect("made");
     let started = open(&started);
     assert_eq!(started.presentation().slides()[0].title(), "Why the sea rises");
-    assert_eq!(started.presentation().layouts().len(), 2);
+    assert_eq!(started.presentation().layouts().len(), 7);
 
     let mut ours = open(&talk(home.path(), "ours", &[]));
     ours.apply_layouts(&layouts).expect("applied");

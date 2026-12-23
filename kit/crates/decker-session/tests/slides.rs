@@ -94,12 +94,14 @@ fn commands_change_the_presentation_and_only_the_slides_that_changed_are_sent_ag
     assert_eq!(delta.shown.selection, Selection::caret(Position::paragraph(title, 0, 5)));
     assert_eq!(delta.shown.slide, Some(slide(&open, 1)));
 
-    // A slide moved in the sorter is not drawn again: its page is the same.
+    // Two slides change places in the sorter: their numbers, printed at the foot, change,
+    // so both are drawn again, and the first slide is not.
     let last = slide(&open, 2);
     open.select(&Selection::Slides(vec![last]));
     open.run(Command::MoveSlides { to: 1 }).expect("moved");
     let delta = open.refresh(&engine);
-    assert!(delta.pages.is_empty(), "{:?}", delta.pages.iter().map(|page| page.slide).collect::<Vec<_>>());
+    let sent: Vec<SlideId> = delta.pages.iter().map(|page| page.slide).collect();
+    assert_eq!(sent, [slide(&open, 1), slide(&open, 2)]);
     assert_eq!(delta.slides[1], last);
 
     // A text box added on the first slide changes no other.

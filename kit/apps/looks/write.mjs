@@ -1,0 +1,309 @@
+// The scenes of decker Write: what `walk.mjs` takes pictures of.
+
+import { answer, choose, everyMenu, openMenu, RECENT } from "./steps.mjs";
+import { paperFolder } from "./samples.mjs";
+
+const DOCKED = { "decker.panels": JSON.stringify({ notations: "docked", bibliography: "docked" }), "decker.author": "Ana Lopes" };
+
+/** Opens the paper and waits for its first page. */
+async function paper(open, change, stored = DOCKED) {
+  const folder = await paperFolder(change);
+  const page = await open(folder, stored);
+  await page.waitForSelector(".sheet img");
+  return page;
+}
+
+/** Puts the caret in a section, by the outline. */
+const goTo = (page, title) => page.locator("nav.outline button", { hasText: title }).first().click();
+
+/** Selects the block under a heading, some lines down, and opens the panel of properties. */
+async function down(page, title, lines) {
+  await goTo(page, title);
+  for (let line = 0; line < lines; line += 1) await page.keyboard.press("ArrowDown");
+}
+
+/** Scrolls the pages. */
+const scroll = (page, y) => page.locator(".sheet").first().evaluate((sheet, y) => {
+  let box = sheet.parentElement;
+  while (box && box.scrollHeight <= box.clientHeight + 2) box = box.parentElement;
+  box?.scrollTo(0, y);
+}, y);
+
+export const writeScenes = {
+  async start({ open, step }) {
+    const page = await open(null, { "decker.recent": RECENT, "decker.author": "Ana Lopes" });
+    await step("start", () => page.getByRole("heading", { name: "decker Write" }).waitFor());
+    await step("focus", async () => {
+      for (let i = 0; i < 2; i += 1) await page.keyboard.press("Tab");
+    });
+    await step("hover", () => page.locator("button.recent").nth(1).hover());
+    await step("join", () => page.getByRole("button", { name: "Join a shared document…" }).click());
+    await step("failed", async () => {
+      answer(page, "/nowhere/at/all.dkw");
+      await page.getByRole("button", { name: "Open a document…" }).click();
+      await page.getByRole("alert").waitFor();
+    });
+  },
+  async first({ open, step }) {
+    const page = await open(null);
+    await step("empty-start", () => page.getByRole("heading", { name: "decker Write" }).waitFor());
+  },
+  async editor({ open, step }) {
+    const page = await paper(open);
+    await step("page", () => page.waitForTimeout(800));
+    await step("second", () => scroll(page, 900));
+    await step("third", () => scroll(page, 1900));
+    await step("last", () => scroll(page, 99999));
+    await step("typing", async () => {
+      await scroll(page, 0);
+      await goTo(page, "Introduction");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("End");
+      await page.keyboard.press("Shift+Home");
+    });
+    await step("toolbar-hover", () => page.locator("[data-command=italic]").hover());
+  },
+  async menus({ open, step }) {
+    const page = await paper(open);
+    await everyMenu(page, step);
+    await step("menu-hover", async () => {
+      await openMenu(page, "Format");
+      await page.locator("[data-menu-command=highlight]").hover();
+    });
+    await page.keyboard.press("Escape");
+    await step("focus-toolbar", async () => {
+      await page.locator("[data-command=bold]").focus();
+      await page.keyboard.press("Tab");
+    });
+  },
+  async bars({ open, step }) {
+    const page = await paper(open);
+    await step("find", async () => {
+      await page.keyboard.press("Control+f");
+      await page.getByRole("search").getByRole("textbox", { name: "Find" }).fill("ridge");
+      await page.waitForTimeout(400);
+    });
+    await page.keyboard.press("Escape");
+    await step("palette", async () => {
+      await page.keyboard.press("Control+Shift+p");
+      await page.keyboard.type("in");
+    });
+    await page.keyboard.press("Escape");
+    await step("link", async () => {
+      await goTo(page, "Introduction");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await choose(page, "Format", "link");
+    });
+    await page.keyboard.press("Escape");
+    await step("colour", () => choose(page, "Format", "textColor"));
+    await page.keyboard.press("Escape");
+    await step("help", () => page.keyboard.press("F1"));
+    await page.keyboard.press("Escape");
+    await step("settings", () => choose(page, "File", "settings"));
+    await page.keyboard.press("Escape");
+  },
+  async document({ open, step }) {
+    const page = await paper(open);
+    await step("panel", () => choose(page, "View", "toggleDocument"));
+    const panel = page.getByRole("region", { name: "Document" });
+    for (const [label, name] of [["layout", "Margin, top"], ["further", "Head, centre"], ["end", "Tables are called"]]) {
+      await step(label, () => panel.getByLabel(name, { exact: true }).first().scrollIntoViewIfNeeded());
+    }
+  },
+  async properties({ open, step }) {
+    const page = await paper(open);
+    await step("heading", async () => {
+      await goTo(page, "Governing");
+      await page.keyboard.press("F4");
+    });
+    await page.keyboard.press("F4");
+    const panel = page.getByRole("region", { name: "Properties" });
+    await step("nothing", () => down(page, "Introduction", 2));
+    for (const [label, source] of [["formula", "Typst math"]]) {
+      await step(label, async () => {
+        await goTo(page, "Governing");
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("End");
+        await page.keyboard.press("Control+Shift+m");
+        await panel.getByLabel(source).waitFor();
+      });
+    }
+    await step("table", async () => {
+      await goTo(page, "Results");
+      for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowDown");
+    });
+    await step("table-low", () => panel.evaluate((box) => { for (const one of [box, ...box.querySelectorAll("*")]) one.scrollTop = 99999; }));
+    await step("figure", async () => {
+      answer(page, `${new URL("./samples/paper/flux.svg", import.meta.url).pathname}`);
+      await goTo(page, "Conclusion");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("End");
+      await choose(page, "Insert", "insertFigure");
+      await panel.getByText("figures/flux.svg").waitFor();
+    });
+    await step("figure-low", () => panel.evaluate((box) => { for (const one of [box, ...box.querySelectorAll("*")]) one.scrollTop = 99999; }));
+    await step("citation", async () => {
+      await goTo(page, "Conclusion");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("End");
+      await page.keyboard.type(" See @gi");
+      await page.getByRole("listbox").waitFor();
+    });
+    await step("citation-panel", async () => {
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Shift+ArrowLeft");
+      await page.waitForTimeout(400);
+    });
+    await step("code", async () => {
+      await page.keyboard.press("ArrowRight");
+      await choose(page, "Insert", "insertCode");
+      await panel.getByLabel("The code").waitFor();
+    });
+  },
+  async managers({ open, step }) {
+    const page = await paper(open);
+    await step("notations", () => choose(page, "View", "toggleNotations"));
+    const panel = page.getByRole("region", { name: "Notations" });
+    await step("notation-new", () => panel.getByRole("button", { name: "New notation" }).click());
+    await page.keyboard.press("Escape");
+    await choose(page, "View", "toggleNotations");
+    await step("bibliography", () => choose(page, "View", "toggleBibliography"));
+    const works = page.getByRole("region", { name: "Bibliography" });
+    await step("bibliography-work", () => works.getByRole("button", { name: "Edit" }).first().click());
+    await step("bibliography-low", () => works.evaluate((box) => { for (const one of [box, ...box.querySelectorAll("*")]) one.scrollTop = 99999; }));
+  },
+  async windows({ open, step, shot }) {
+    const page = await paper(open, undefined, { "decker.author": "Ana Lopes" });
+    for (const [label, command] of [["notations", "toggleNotations"], ["bibliography", "toggleBibliography"]]) {
+      const [popup] = await Promise.all([page.waitForEvent("popup"), choose(page, "View", command)]);
+      await popup.setViewportSize({ width: 760, height: 640 });
+      await popup.getByRole("region").first().waitFor();
+      await popup.waitForTimeout(700);
+      await shot(label, popup);
+      const tab = popup.getByRole("tab").or(popup.getByRole("button", { name: /library/i })).last();
+      if (await tab.count()) {
+        await tab.click().catch(() => {});
+        await shot(`${label}-library`, popup);
+      }
+      await popup.close();
+    }
+    await step("after", () => page.waitForTimeout(100));
+  },
+  async review({ open, step }) {
+    const page = await paper(open);
+    await step("empty", () => choose(page, "View", "toggleReview"));
+    await step("changes", async () => {
+      await choose(page, "Review", "trackChanges");
+      await goTo(page, "Conclusion");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("End");
+      await page.keyboard.type(" This was not expected.");
+      await page.keyboard.press("Home");
+      for (let i = 0; i < 2; i += 1) await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Delete");
+      await page.getByRole("article", { name: "Tracked change" }).first().waitFor();
+    });
+    await step("comment", async () => {
+      await goTo(page, "Results");
+      await page.keyboard.press("End");
+      await page.keyboard.press("Shift+Home");
+      await page.waitForTimeout(400);
+      await choose(page, "Review", "addComment");
+      await page.getByRole("textbox", { name: "Comment on the selected text" }).fill("Should this say which series were discarded, and why?");
+      await page.keyboard.press("Enter");
+    });
+    await step("versions", async () => {
+      await choose(page, "View", "toggleReview");
+      await choose(page, "File", "toggleVersions");
+      await page.keyboard.press("Control+s");
+      const versions = page.getByRole("region", { name: "Versions" });
+      await versions.getByPlaceholder("What changed?").fill("First full draft");
+      await versions.getByRole("button", { name: "Save a version" }).click();
+      await versions.getByText("First full draft").waitFor();
+    });
+    await step("versions-low", () => page.getByRole("region", { name: "Working with others" }).scrollIntoViewIfNeeded());
+    await step("four-panels", async () => {
+      for (const one of ["toggleReview", "toggleDocument", "toggleRemarks"]) await choose(page, "View", one);
+    });
+  },
+  async spelling({ open, step }) {
+    const page = await paper(open, (text) => text.replace("Their breaking supplies", "Their braeking supplies"));
+    await step("squiggle", () => page.locator("[data-squiggle]").first().waitFor());
+    await step("menu", async () => {
+      const box = await page.locator("[data-squiggle]").first().boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y - 5, { button: "right" });
+      await page.locator("[data-line=suggestion]").first().waitFor();
+    });
+    await page.keyboard.press("Escape");
+    await step("languages", () => page.locator("[data-status=language]").click());
+    await page.keyboard.press("Escape");
+  },
+  async macros({ open, step }) {
+    const page = await paper(open);
+    await step("panel", () => choose(page, "Macros", "toggleMacros"));
+    await step("new", () => choose(page, "Macros", "newMacro"));
+  },
+  async source({ open, step }) {
+    const page = await paper(open);
+    await step("source", async () => {
+      await choose(page, "View", "toggleSource");
+      await page.getByLabel("Source of the document").waitFor();
+      await page.waitForTimeout(400);
+    });
+  },
+  async problems({ open, step }) {
+    const page = await paper(open, (text) => text.replace("@munk1998", "@nobody2020").replace("$ {#eq:waves}", "+ nosuchthing $ {#eq:waves}"));
+    await step("remarks", async () => {
+      await page.waitForTimeout(600);
+      if (!(await page.getByRole("region", { name: "Remarks" }).count())) await choose(page, "View", "toggleRemarks");
+    });
+    await step("page", () => scroll(page, 900));
+  },
+  async notices({ open, step, view }) {
+    const page = await paper(open);
+    await step("exported", async () => {
+      answer(page, `/tmp/decker-looks-${view}.docx`);
+      await choose(page, "File", "exportWord");
+      await page.getByText("Exported to").waitFor({ timeout: 40000 });
+    });
+    await step("refused", async () => {
+      answer(page, "/nowhere/at/all/paper.tex");
+      await choose(page, "File", "exportLatex");
+      await page.waitForTimeout(800);
+    });
+  },
+  async diagnosis({ open, step }) {
+    const page = await paper(open);
+    await step("copied", async () => {
+      await choose(page, "Help", "copyDiagnostics");
+      await page.locator("[data-diagnostics]").waitFor();
+    });
+    await page.keyboard.press("Escape");
+    await step("save", () => choose(page, "Help", "saveDiagnostics"));
+    await page.keyboard.press("Escape");
+    await step("debug", () => choose(page, "Help", "debugMode"));
+    await step("debug-panel", async () => {
+      if (!(await page.locator("[data-diagnosis=panel]").count())) await choose(page, "Help", "debugPanel");
+    });
+    // The mode is kept for every window of the walk: the scenes after this one do without.
+    await choose(page, "Help", "debugMode");
+  },
+  async drawing({ open, step }) {
+    const page = await paper(open);
+    await step("drawing", async () => {
+      await goTo(page, "Conclusion");
+      await choose(page, "Insert", "insertDrawing");
+      await page.locator("[data-testid=drawing] .sheet img").waitFor();
+      await page.locator("[data-testid=drawing] [data-command=insertRectangle]").click();
+      await page.waitForTimeout(600);
+    });
+  },
+  async empty({ open, step, rig }) {
+    const path = `/tmp/decker-looks-${Date.now()}/new`;
+    await rig.call({ type: "Create", value: { path, title: "A new paper", locale: "en_GB" } });
+    const page = await open(path, DOCKED);
+    await step("new", () => page.waitForSelector(".sheet img"));
+  },
+};

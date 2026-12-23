@@ -1,0 +1,114 @@
+# The look of the apps
+
+How decker Write, Stage and Talk get their look, and what to use when you add a panel, a
+dialog or a button. You need no CSS beyond what is here for an ordinary panel.
+
+| File (in `kit/apps/ui/src`) | Holds |
+|---|---|
+| `theme.css` | the colours, distances, sizes: one name for each ("design tokens") |
+| `controls.css` | how buttons, fields, menus, cards and dialogs look |
+| `icons/icons.ts` | the drawings of the icons |
+| `icons/commands.ts` | which icon a command has |
+| `parts/` | whole pieces: `StartScreen`, `Toolbar`, `ContextMenu`… |
+
+## The one rule
+
+**A component never has a colour of its own.** It writes `var(--panel)`, not `#f6f7f9`. The
+dark theme then works by itself. `theme.test.ts` fails if a component names a token that does
+not exist or writes a colour, and if a text would be too pale on its background (WCAG AA:
+4.5 to 1 for text, 3 to 1 for the edge of a field) in either theme.
+
+## Colours
+
+| Use | Name |
+|---|---|
+| behind pages and slides | `--desk` |
+| bars and side panels | `--panel` |
+| what lies on a panel: menus, dialogs, cards | `--surface` |
+| inside a box to type in | `--field` |
+| a line between areas; around a button; around a field | `--line`; `--line-button`; `--line-strong` |
+| text; secondary text (labels, hints) | `--ink`; `--ink-soft` |
+| links, what is on, what is chosen | `--accent`, on `--accent-soft` |
+| the main button | `--accent-fill`, with `--accent-ink` on it |
+| under the pointer; pressed | `--hover`; `--pressed` |
+| an error, a warning | `--error` on `--error-soft`; `--warning` on `--warning-soft` |
+| what is drawn **on a page or a slide** | `--paper-…`: a page stays white in the dark theme |
+
+The accent means "this is on" or "press this": never decoration. One dialog or panel has one
+main button.
+
+## Distances and sizes
+
+Distances are `--space-1` to `--space-7`: 2, 4, 6, 8, 12, 16, 24 px. A label and its field are
+4 apart, two controls 6 or 8, two groups 12, the gutter of a panel 12.
+Text: `--text-small` (12) for labels and hints, `--text` (13) for the rest, `--text-title`
+(15) for a dialog. A control is `--control` (28 px) high in a bar or a dialog,
+`--control-small` (24 px) in a panel.
+
+## Controls
+
+Plain HTML looks right without a class: `<button>`, `<input>`, `<select>`, `<textarea>`,
+`<fieldset>`. The classes say what is not ordinary:
+
+| Class | On | Is |
+|---|---|---|
+| `main` | button | the one thing to press |
+| `quiet` | button | no box until the pointer is on it |
+| `icon` | button | square, for an icon; **needs** `aria-label` and `title` |
+| `link` | button | looks like a link |
+| `row-button` | button | as wide as its list |
+| `pane`, `pane-title`, `pane-body` | a side panel | its column, its heading, its content |
+| `segments` | around buttons with `aria-pressed` | two or three views, one shown |
+| `card`, `chip`, `badge`, `badge warn` | | an entry of a list; a removable word; a mark |
+| `menu-box` | | a menu, a list of suggestions |
+| `veil`, `dialog`, `actions` | | the shade, the box, its buttons at the right |
+| `question`, `toast`, `failure`, `hint` | | a question of the app, news, an error, help |
+
+Everything in `controls.css` is inside `:where(…)`, which makes it weaker than any rule of a
+component: write the exception in the component's `<style>`, without `!important`.
+
+## A new panel
+
+```svelte
+<section class="pane" aria-label={say("mine.title")}>
+  <h2 class="pane-title">{say("mine.title")}</h2>
+  <div class="pane-body">
+    <label>{say("mine.name")} <input bind:value={name} /></label>
+    <button class="icon quiet" title={say("mine.delete")} aria-label={say("mine.delete")} onclick={remove}>
+      <Icon name="trash" />
+    </button>
+  </div>
+</section>
+```
+
+Then look at it in both themes and in a small window: add a step to the walk (below).
+
+## Icons
+
+They are drawn in this repository, not taken from a set: lines 1.35 px wide on a square of 16,
+with room of at least 1 px at the edges, and the colour of the text around them. To add one,
+write its path in `icons.ts` (copy a close one), and for a command name it in `commands.ts`.
+A command that no drawing would make clear keeps its words. No letters, emoji or arrows from
+the font as icons: they change from one computer to the next.
+
+## Movement
+
+`--quick` for a colour that changes, `--slow` for something that appears. Nothing else moves.
+Who asked the system for less movement gets none.
+
+## Looking at everything
+
+```sh
+cd kit && cargo build -p decker-cli && cd apps
+node looks/walk.mjs /tmp/looks --views light,dark,small
+```
+
+This opens the three apps, goes through their menus, panels and dialogs, and writes a picture
+of each step in the folder given (never one of the repository). `--apps stage` and
+`--only menus` make it shorter. Compare with the pictures of the day before.
+
+## What is printed
+
+The look of documents is in `kit/crates/decker-typeset/template/decker.typ`, the ready-made
+layouts in `kit/crates/decker-layout/layouts/`. The look of a new presentation is in
+`kit/crates/decker-session/src/slides/starter.rs`. Both use only the fonts decker carries.

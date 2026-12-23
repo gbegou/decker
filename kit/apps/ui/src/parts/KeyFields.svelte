@@ -27,19 +27,8 @@
 />
 
 <style>
-  p {
-    margin: 0;
-  }
   .soft {
     color: var(--ink-soft);
-    font-size: 11px;
-  }
-  input {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
+    font-size: var(--text-small);
   }
 </style>

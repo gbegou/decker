@@ -183,53 +183,53 @@
   .outline,
   .selection {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
   }
   .handle,
   .knob {
     fill: var(--paper);
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
   }
   .stem {
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
   .ghost {
-    fill: var(--accent-soft);
-    stroke: var(--accent);
+    fill: var(--paper-accent-soft);
+    stroke: var(--paper-accent);
     stroke-width: 1px;
     stroke-dasharray: 4 3;
     vector-effect: non-scaling-stroke;
   }
   .band {
-    fill: var(--accent-soft);
-    stroke: var(--accent);
+    fill: var(--paper-accent-soft);
+    stroke: var(--paper-accent);
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
   .typed {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-width: 1px;
     stroke-dasharray: 4 3;
     vector-effect: non-scaling-stroke;
   }
   .squiggle {
     fill: none;
-    stroke: var(--error);
+    stroke: var(--paper-error);
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
   .letters {
-    fill: var(--accent-soft);
+    fill: var(--paper-accent-soft);
   }
   .caret {
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
   }
@@ -242,25 +242,25 @@
     }
   }
   .grid line {
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-opacity: 0.25;
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
   .guide {
-    stroke: var(--error);
+    stroke: var(--paper-error);
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
   .place {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--paper-accent);
     stroke-width: 1px;
     stroke-dasharray: 5 4;
     vector-effect: non-scaling-stroke;
   }
   .place-name {
-    fill: var(--accent);
+    fill: var(--paper-accent);
     font-family: inherit;
   }
 </style>

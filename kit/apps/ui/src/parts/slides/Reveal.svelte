@@ -104,20 +104,9 @@
   }
   span {
     color: var(--ink-soft);
-  }
-  select,
-  input {
-    min-width: 0;
-    height: 26px;
-    padding: 0 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    font-size: var(--text-small);
   }
   p {
-    margin: 0;
     color: var(--ink-soft);
   }
 </style>

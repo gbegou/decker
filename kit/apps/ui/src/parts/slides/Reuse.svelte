@@ -46,29 +46,11 @@
 
 <style>
   .toast {
-    position: fixed;
-    left: 50%;
-    bottom: 40px;
-    z-index: 15;
-    transform: translateX(-50%);
     display: flex;
     align-items: center;
     gap: 12px;
-    max-width: min(640px, 90vw);
-    padding: 10px 14px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--panel);
-    box-shadow: 0 6px 20px var(--hover);
   }
   p {
     margin: 2px 0;
-  }
-  button {
-    padding: 3px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    cursor: pointer;
   }
 </style>

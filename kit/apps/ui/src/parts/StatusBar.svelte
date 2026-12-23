@@ -110,12 +110,15 @@
 <style>
   .status {
     display: flex;
+    align-items: center;
     gap: 16px;
+    min-height: 18px;
     padding: 3px 12px;
     background: var(--panel);
     border-top: 1px solid var(--line);
     color: var(--ink-soft);
-    font-size: 12px;
+    font-size: var(--text-small);
+    white-space: nowrap;
   }
   .modified {
     color: var(--warning);
@@ -126,25 +129,28 @@
   .notice {
     color: var(--ink-soft);
   }
-  /* A part of the bar that can be clicked looks like the text around it. */
+  /* A part of the bar that can be clicked looks like the text around it, until the pointer is on it. */
   .plain {
-    padding: 0;
+    min-height: 18px;
+    margin: 0 -6px;
+    padding: 0 6px;
     border: 0;
-    background: none;
-    font: inherit;
+    background-color: transparent;
     color: inherit;
-    cursor: pointer;
-    text-decoration: underline dotted;
   }
   /* The button of the properties: a small outlined label, so that it reads as something to
      press without drawing the eye from the page. */
   .chip {
-    padding: 0 6px;
-    border: 1px solid var(--line, currentColor);
+    border: 1px solid var(--line-button);
     border-radius: 9px;
-    text-decoration: none;
+    margin: 0;
   }
   .spring {
     flex: 1;
+  }
+  .refused,
+  .notice {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

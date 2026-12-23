@@ -55,7 +55,7 @@
     </div>
   {/if}
   {#if diagnosis.notice}
-    <div class="toast" class:failed={diagnosis.notice.failed} role={diagnosis.notice.failed ? "alert" : "status"} data-diagnosis="notice">
+    <div class="toast" role={diagnosis.notice.failed ? "alert" : "status"} data-diagnosis="notice">
       <p class="path">{diagnosis.notice.text}</p>
       <div class="row"><button type="button" onclick={() => (diagnosis.notice = null)}>{say("diagnosis.close")}</button></div>
     </div>
@@ -82,20 +82,18 @@
   }
   .toast,
   .mark {
-    padding: 10px 14px;
-    background: var(--panel);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+    position: static;
+    transform: none;
+    width: auto;
+    max-width: 100%;
   }
   .mark {
-    padding: 3px 10px;
-    max-width: 100%;
     box-sizing: border-box;
-  }
-  .failed {
-    border-color: var(--error);
+    padding: 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-menu);
   }
   p {
     margin: 0 0 8px;
@@ -104,13 +102,6 @@
   .path {
     overflow-wrap: anywhere;
     user-select: text;
-  }
-  button {
-    padding: 4px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    cursor: pointer;
   }
   .row {
     display: flex;

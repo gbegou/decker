@@ -39,7 +39,7 @@
 </script>
 
 {#if macros.running}
-  <div class="bar" role="status" data-macro-running>
+  <div class="question" role="status" data-macro-running>
     {say("macros.running", { name: macros.running })}
     <button type="button" onclick={() => void macros.stop()}>{say("macros.stop")}</button>
   </div>
@@ -47,15 +47,15 @@
 
 {#if macros.consent}
   <div class="veil" role="presentation">
-    <div class="box" role="dialog" aria-label={say("macros.consentTitle")}>
+    <div class="dialog box" role="dialog" aria-label={say("macros.consentTitle")}>
       <h2>{say("macros.consentTitle")}</h2>
       <p>{say("macros.consentLead")}</p>
       <p class="soft">{macros.consent.folder}</p>
       <p class="soft">{say("macros.consentFile")}</p>
       <pre>{macros.consent.text}</pre>
-      <div class="row">
+      <div class="actions">
         <button type="button" onclick={() => (macros.consent = null)}>{say("macros.cancel")}</button>
-        <button type="button" class="go" data-answer="allow" onclick={() => void macros.allow()}>{say("macros.consentAllow")}</button>
+        <button type="button" class="main" data-answer="allow" onclick={() => void macros.allow()}>{say("macros.consentAllow")}</button>
       </div>
     </div>
   </div>
@@ -65,7 +65,7 @@
   <div class="veil" role="presentation">
     <div class="frame" role="dialog" aria-label={say("newMacro")}>
     <form
-      class="box"
+      class="dialog box"
       onsubmit={(event) => {
         event.preventDefault();
         make();
@@ -89,9 +89,9 @@
           {/each}
         </select>
       </label>
-      <div class="row">
+      <div class="actions">
         <button type="button" onclick={() => (macros.making = false)}>{say("macros.cancel")}</button>
-        <button type="submit" class="go" disabled={!usable}>{say("macros.make")}</button>
+        <button type="submit" class="main" disabled={!usable}>{say("macros.make")}</button>
       </div>
     </form>
     </div>
@@ -99,42 +99,12 @@
 {/if}
 
 <style>
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
-    background: var(--accent-soft);
-    border-bottom: 1px solid var(--line);
-  }
-  .veil {
-    position: fixed;
-    inset: 0;
-    background: rgb(0 0 0 / 25%);
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding-top: 12vh;
-    z-index: 20;
-  }
   .box {
-    width: 460px;
-    max-width: calc(100vw - 32px);
+    width: 480px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 16px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
-  }
-  h2 {
-    margin: 0;
-    font-size: 14px;
-  }
-  p {
-    margin: 0;
+    gap: 10px;
+    padding: 20px;
   }
   .soft {
     color: var(--ink-soft);
@@ -144,46 +114,17 @@
     margin: 0;
     max-height: 240px;
     overflow: auto;
-    padding: 6px;
-    background: var(--paper);
-    color: #1d2230;
+    padding: 8px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    font-size: 12px;
+    background: var(--field);
+    font-family: var(--mono);
+    font-size: var(--text-small);
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-  }
-  input,
-  select {
-    height: 28px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
-    padding: 0 6px;
-  }
-  .row {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-  button {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    padding: 4px 12px;
-    cursor: pointer;
-  }
-  button.go {
-    border: 0;
-    background: var(--accent);
-    color: white;
-  }
-  button:disabled {
-    opacity: 0.4;
+    gap: 4px;
+    color: var(--ink-soft);
   }
 </style>

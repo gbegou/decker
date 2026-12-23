@@ -58,7 +58,7 @@
   }
 </script>
 
-<form class="entry-form" onsubmit={submit} aria-label={say(old === null ? "notations.new" : "notations.edit")}>
+<form class="card entry-form" onsubmit={submit} aria-label={say(old === null ? "notations.new" : "notations.edit")}>
   <label>
     <span>{say("notations.kindLabel")}</span>
     <select bind:value={edit.kind} disabled={old !== null}>
@@ -114,58 +114,43 @@
     </datalist>
   </label>
   <div class="row">
-    <button type="submit" disabled={!ready}>{say("notations.save")}</button>
+    <button type="submit" class="main" disabled={!ready}>{say("notations.save")}</button>
     <button type="button" onclick={oncancel}>{say("notations.cancel")}</button>
   </div>
 </form>
 
 <style>
   .entry-form {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
+    gap: 10px;
+    padding: 12px;
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 11px;
+    gap: 3px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .row {
     display: flex;
     gap: 6px;
   }
-  input,
-  select {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  input[aria-invalid="true"] {
-    border-color: var(--error);
-  }
   .note {
     margin: 0;
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .note.warn {
     color: var(--error);
   }
   .preview {
-    margin: 0;
     padding: 6px 8px;
-    border: 1px dashed var(--line);
     border-radius: var(--radius);
-    font-family: ui-monospace, monospace;
-    color: var(--paper-ink);
+    background: var(--panel);
+    font-family: var(--mono);
+  }
+  label > select,
+  label > input {
+    font-size: var(--text);
   }
 </style>

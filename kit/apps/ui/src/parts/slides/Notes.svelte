@@ -130,7 +130,7 @@
   .wrap {
     position: relative;
     flex: 1;
-    background: var(--paper);
+    background: var(--field);
   }
   /* The mirror and the field must lay out their text alike: same box, same font. */
   textarea,
@@ -152,7 +152,7 @@
     height: 100%;
     resize: none;
     background: transparent;
-    color: var(--paper-ink);
+    color: var(--ink);
     outline: none;
     overflow: auto;
   }

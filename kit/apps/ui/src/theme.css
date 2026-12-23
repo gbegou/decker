@@ -1,48 +1,180 @@
 /*
- * The colours and sizes of the apps, in one place.
+ * The colours, sizes and rhythm of the three apps, in one place ("design tokens").
  *
- * Components use these names (`var(--paper)`), never a colour of their own, so that a
- * dark theme or a change of taste is made here only.
+ * Components use these names (`var(--panel)`), never a colour of their own, so that the
+ * dark theme or a change of taste is made here only. `docs/dev/design-system.md` says in
+ * plain words which name to use for what; `theme.test.ts` checks that every pair of text
+ * and background keeps the contrast people need (WCAG AA) in both themes.
+ *
+ * How the controls themselves look (buttons, fields, menus…) is in `controls.css`.
  */
+@import "./controls.css";
+
 :root {
-  /* The window. */
-  --desk: #e9eaee; /* behind the pages */
-  --panel: #f7f7f9; /* toolbars and side panels */
-  --paper: #ffffff; /* the page */
-  --paper-ink: #1d2230; /* text typed on the page (it stays white in the dark) */
+  color-scheme: light;
+
+  /* Surfaces, from the back to the front. */
+  --desk: #e4e7ec; /* behind the pages and the slides */
+  --panel: #f6f7f9; /* menu bar, toolbars, side panels, status bar */
+  --surface: #ffffff; /* what lies on a panel: menus, dialogs, cards */
+  --field: #ffffff; /* inside a box to type in */
+  --button: #ffffff; /* an ordinary button */
+
+  /* Lines. */
+  --line: #d9dce3; /* between two areas, around a card */
+  --line-button: #c3c8d2; /* around a button */
+  --line-strong: #868e9e; /* around a field or a check box: seen by everybody (3:1) */
+
+  /* Text. */
+  --ink: #1c2130; /* text of the interface */
+  --ink-soft: #565e70; /* secondary text: labels, hints, counts */
+
+  /* The one colour of the apps. */
+  --accent: #2456c7; /* text, icons and lines: links, what is on, what is chosen */
+  --accent-fill: #2456c7; /* the background of a main button, of a badge */
+  --accent-fill-hover: #1c47a8;
+  --accent-ink: #ffffff; /* text on --accent-fill */
+  --accent-soft: #dde7fb; /* the background of what is chosen or on */
+
+  /* What the pointer does. */
+  --hover: rgba(28, 33, 48, 0.07);
+  --pressed: rgba(28, 33, 48, 0.13);
+
+  /* What the app says. Each has a soft background to go under it. */
+  --error: #b3261e;
+  --error-soft: #fdeceb;
+  --warning: #855600;
+  --warning-soft: #fdf3da;
+  --success: #1d6f42;
+  --note: #565e70; /* the edge of a comment */
+
+  /* The page and the slide: white in both themes, since they show what will be printed.
+     So what is drawn on them has colours of its own, that do not follow the theme. */
+  --paper: #ffffff;
+  --paper-ink: #1c2130;
+  --paper-ink-soft: #565e70;
+  --paper-accent: #2456c7; /* the caret, the frame of what is chosen */
+  --paper-accent-soft: rgba(36, 86, 199, 0.2); /* behind selected text */
+  --paper-error: #b3261e; /* spelling marks, guides */
   --screen: #000000; /* around a slide being presented, as on a projector */
+  --screen-ink: #ffffff; /* text on it */
   --pointer: #ff2a1a; /* the speaker's pointer on a slide presented, as a laser's dot */
   --pointer-glow: rgba(255, 42, 26, 0.45);
   --whiteboard: #ffffff; /* the white screen of decker Talk (W): the projector lights a board */
-  --line: #d5d7de; /* borders */
-  --ink: #1d2230; /* text of the interface */
-  --ink-soft: #5d6475; /* secondary text */
-  --accent: #2f5fd0; /* the caret, what is on, links */
-  --accent-soft: rgba(47, 95, 208, 0.22); /* behind selected text */
-  --hover: rgba(29, 34, 48, 0.08);
-  --error: #c23b33;
-  --warning: #b7791f;
-  --note: #5d6475;
 
-  --radius: 6px;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-family: var(--font);
-  font-size: 13px;
-  color: var(--ink);
+  /* Height above the window: a card has none, a menu a little, a dialog the most. */
+  --shadow-page: 0 0 0 1px rgba(16, 20, 32, 0.08), 0 2px 10px rgba(16, 20, 32, 0.1);
+  --shadow-menu: 0 1px 2px rgba(16, 20, 32, 0.08), 0 8px 24px rgba(16, 20, 32, 0.16);
+  --shadow-dialog: 0 2px 6px rgba(16, 20, 32, 0.1), 0 20px 56px rgba(16, 20, 32, 0.28);
+  --veil: rgba(16, 20, 32, 0.24); /* over the window, behind a dialog */
+
+  /* Distances. Everything is a multiple of 4, with 2 and 6 for what is very close. */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 24px;
+
+  /* Corners: small things, controls and cards, dialogs. */
+  --radius-small: 3px;
+  --radius: 5px;
+  --radius-large: 10px;
+
+  /* The height of a control: in a bar or a dialog, and in a crowded panel. */
+  --control: 28px;
+  --control-small: 24px;
+
+  /* Text sizes. */
+  --text-tiny: 11px; /* marks on a thumbnail, badges */
+  --text-small: 12px; /* labels, hints, the status bar */
+  --text: 13px; /* everything else */
+  --text-title: 15px; /* the title of a dialog */
+  --text-large: 20px; /* a clock */
+  --text-display: 26px; /* the name on the start screen */
+
+  /* Movement: short, and none for who asked the system for none. */
+  --quick: 100ms;
+  --slow: 180ms;
+
+  /* The font of the system: San Francisco, Segoe UI, or what the Linux desktop uses. */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+
+  /* The little arrow of a list of choices: a picture, as CSS cannot draw one. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23565e70' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
 }
 
+/* The dark theme. It is written twice, for CSS has no way to share it: here for a system
+   set to dark, and below for a window that is dark whatever the system says. A test
+   (`theme.test.ts`) refuses any difference between the two. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --desk: #1b1d23;
-    --panel: #25282f;
-    --line: #3a3e49;
-    --ink: #e6e8ee;
-    --ink-soft: #a0a6b5;
-    --accent: #7ea2ff;
-    --accent-soft: rgba(126, 162, 255, 0.3);
-    --hover: rgba(230, 232, 238, 0.1);
-    /* The page stays white: it shows what will be printed. */
+    color-scheme: dark;
+    --desk: #14161a;
+    --panel: #212429;
+    --surface: #2a2e35;
+    --field: #191b20;
+    --button: #343942;
+    --line: #383d47;
+    --line-button: #4b515e;
+    --line-strong: #7a8294;
+    --ink: #e8eaef;
+    --ink-soft: #abb2c1;
+    --accent: #93b3ff;
+    --accent-fill: #3a68d8;
+    --accent-fill-hover: #3059bd;
+    --accent-ink: #ffffff;
+    --accent-soft: #2c3d66;
+    --hover: rgba(232, 234, 239, 0.09);
+    --pressed: rgba(232, 234, 239, 0.16);
+    --error: #ff9f95;
+    --error-soft: #472624;
+    --warning: #f1c069;
+    --warning-soft: #40341c;
+    --success: #83d6a5;
+    --note: #abb2c1;
+    --shadow-page: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 2px 12px rgba(0, 0, 0, 0.45);
+    --shadow-menu: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-dialog: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 20px 56px rgba(0, 0, 0, 0.65);
+    --veil: rgba(0, 0, 0, 0.55);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23abb2c1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
   }
+}
+
+/* Dark whatever the system says: the presenter's view, read in a dark room. */
+.always-dark {
+  color-scheme: dark;
+  --desk: #14161a;
+  --panel: #212429;
+  --surface: #2a2e35;
+  --field: #191b20;
+  --button: #343942;
+  --line: #383d47;
+  --line-button: #4b515e;
+  --line-strong: #7a8294;
+  --ink: #e8eaef;
+  --ink-soft: #abb2c1;
+  --accent: #93b3ff;
+  --accent-fill: #3a68d8;
+  --accent-fill-hover: #3059bd;
+  --accent-ink: #ffffff;
+  --accent-soft: #2c3d66;
+  --hover: rgba(232, 234, 239, 0.09);
+  --pressed: rgba(232, 234, 239, 0.16);
+  --error: #ff9f95;
+  --error-soft: #472624;
+  --warning: #f1c069;
+  --warning-soft: #40341c;
+  --success: #83d6a5;
+  --note: #abb2c1;
+  --shadow-page: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 2px 12px rgba(0, 0, 0, 0.45);
+  --shadow-menu: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 20px 56px rgba(0, 0, 0, 0.65);
+  --veil: rgba(0, 0, 0, 0.55);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23abb2c1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+  color: var(--ink);
 }
 
 html,
@@ -52,7 +184,9 @@ body {
   background: var(--desk);
 }
 
-button {
-  font: inherit;
-  color: inherit;
+:root {
+  font-family: var(--font);
+  font-size: var(--text);
+  line-height: 1.4;
+  color: var(--ink);
 }

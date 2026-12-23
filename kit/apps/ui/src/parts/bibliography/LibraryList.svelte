@@ -118,12 +118,9 @@
     flex-direction: column;
     gap: 8px;
   }
-  p {
-    margin: 0;
-  }
   .count,
   .empty {
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
     overflow-wrap: anywhere;
   }

@@ -154,52 +154,19 @@
     padding-top: 8px;
     border-top: 1px solid var(--line);
   }
-  h2 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
-  p {
-    margin: 0;
-  }
   .soft {
     color: var(--ink-soft);
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .place {
     overflow-wrap: anywhere;
     color: var(--ink);
   }
   .refused {
-    color: var(--error, #b3261e);
+    color: var(--error);
   }
   .row {
     display: flex;
     gap: 6px;
-  }
-  button {
-    height: 22px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    cursor: pointer;
-    font: inherit;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  input {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: #1d2230;
-    font: inherit;
   }
 </style>

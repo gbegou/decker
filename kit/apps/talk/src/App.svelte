@@ -13,10 +13,10 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
-  import { author, forget, nameOf, recent, remember } from "$ui/settings/settings";
+  import StartScreen from "$ui/parts/StartScreen.svelte";
+  import { author, forget, recent, remember } from "$ui/settings/settings";
   import type { Deck } from "$ui/talk/deck";
   import type { SlideId } from "$ui/wire/SlideId";
-  import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import { say } from "$ui/words/words";
   import Audience from "./Audience.svelte";
   import { followDeck, openDeck } from "./decks";
@@ -139,97 +139,16 @@
     />
   {/key}
 {:else}
-  <div class="start">
-    <h1>{say("talk.title")}</h1>
-    <p>{say("talk.lead")}</p>
-    <button type="button" class="main" onclick={choose}>{say("talk.open")}</button>
-    <button type="button" class="main" onclick={chooseFolder}>{say("talk.openFolder")}</button>
-    <p class="drop">{say("talk.dropHere")}</p>
-    {#if failure}
-      <p class="failure" role="alert">{say("talk.failed")} {failure}</p>
-    {/if}
-    {#if lately.length > 0}
-      <nav aria-label={say("start.recent")}>
-        <h2>{say("start.recent")}</h2>
-        {#each lately as path}
-          <button type="button" class="recent" onclick={() => open(path)}>
-            <strong>{nameOf(path)}</strong>
-            <span>{path}</span>
-          </button>
-        {/each}
-      </nav>
-    {/if}
-    <DiagnosisRow />
-  </div>
+  <StartScreen
+    title={say("talk.title")}
+    lead={say("talk.lead")}
+    actions={[
+      { name: say("talk.open"), icon: "file", run: choose },
+      { name: say("talk.openFolder"), icon: "folder", run: chooseFolder },
+    ]}
+    {lately}
+    onopen={open}
+    failure={failure && `${say("talk.failed")} ${failure}`}
+    hint={say("talk.dropHere")}
+  />
 {/if}
-
-<style>
-  .start {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  h1 {
-    margin: 0;
-    font-weight: 600;
-  }
-  h2 {
-    margin: 0 0 4px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
-  p {
-    margin: 0 0 12px;
-    color: var(--ink-soft);
-    max-width: 60ch;
-    text-align: center;
-  }
-  button.main {
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--paper);
-    padding: 8px 18px;
-    cursor: pointer;
-  }
-  nav {
-    display: flex;
-    flex-direction: column;
-    width: min(480px, 90vw);
-    margin-top: 20px;
-  }
-  button.recent {
-    display: flex;
-    flex-direction: column;
-    border: 0;
-    border-radius: var(--radius);
-    background: none;
-    padding: 6px 8px;
-    text-align: left;
-    cursor: pointer;
-    color: var(--ink);
-    font: inherit;
-  }
-  button.recent:hover {
-    background: var(--hover);
-  }
-  button.recent span {
-    color: var(--ink-soft);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .drop {
-    font-size: 12px;
-  }
-  .failure {
-    color: var(--error);
-  }
-</style>

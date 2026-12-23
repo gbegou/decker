@@ -63,13 +63,13 @@
 <div class="drawing" data-testid="drawing">
   <div class="bar">
     <strong>{say("drawing.title")}</strong>
-    <Toolbar {commands} items={["undo", "redo", "|", "bold", "italic", "|"]} signs={{ undo: "↶", redo: "↷", bold: "B", italic: "I" }} />
+    <Toolbar {commands} items={["undo", "redo", "|", "bold", "italic", "|"]} />
     <Toolbar
       {commands}
       items={["insertTextBox", "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "insertPicture", "insertFormulaBox", "|", "deleteSelection"]}
     />
     <span class="gap"></span>
-    <button type="button" class="done" data-command="closeDrawing" title={commands.help("closeDrawing")} onclick={onclose}>
+    <button type="button" class="main" data-command="closeDrawing" title={commands.help("closeDrawing")} onclick={onclose}>
       {say("closeDrawing")}
     </button>
   </div>
@@ -110,14 +110,6 @@
   .gap {
     flex: 1;
   }
-  .done {
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--paper);
-    padding: 3px 14px;
-    cursor: pointer;
-  }
   .middle {
     flex: 1;
     display: flex;
@@ -128,16 +120,8 @@
     min-width: 0;
   }
   aside {
-    width: 280px;
+    width: 296px;
     flex: none;
     border-left: 1px solid var(--line);
-  }
-  .question {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
-    background: var(--accent-soft);
-    border-bottom: 1px solid var(--line);
   }
 </style>

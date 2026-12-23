@@ -20,6 +20,7 @@
   import { say } from "../../words/words";
   import PathLayer from "./PathLayer.svelte";
   import Canvas from "./Canvas.svelte";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -96,7 +97,7 @@
         {say("clicks.all")}
       </button>
       <span class="gap"></span>
-      <button type="button" disabled={click === null} title={say("clicks.previous")} aria-label={say("clicks.previous")} onclick={() => presentation.stepClick(-1)}>‹</button>
+      <button type="button" disabled={click === null} title={say("clicks.previous")} aria-label={say("clicks.previous")} onclick={() => presentation.stepClick(-1)}><Icon name="previous" /></button>
       {#each { length: Math.max(last, click ?? 0) + 1 } as _, at}
         <button
           type="button"
@@ -107,8 +108,8 @@
           onclick={() => presentation.viewClick(at)}>{at}</button
         >
       {/each}
-      <button type="button" disabled={click !== null && click >= last} title={say("clicks.next")} aria-label={say("clicks.next")} data-next-click onclick={() => presentation.stepClick(1)}>›</button>
-      <button type="button" disabled={click !== null && click > last} title={say("clicks.new")} aria-label={say("clicks.new")} data-new-click onclick={() => presentation.viewClick(last + 1)}>+</button>
+      <button type="button" disabled={click !== null && click >= last} title={say("clicks.next")} aria-label={say("clicks.next")} data-next-click onclick={() => presentation.stepClick(1)}><Icon name="next" /></button>
+      <button type="button" disabled={click !== null && click > last} title={say("clicks.new")} aria-label={say("clicks.new")} data-new-click onclick={() => presentation.viewClick(last + 1)}><Icon name="plus" /></button>
       <span class="hint">{click === null ? "" : say(click === 0 ? "clicks.hintStart" : "clicks.hint", { click })}</span>
     </div>
   {/if}
@@ -127,8 +128,8 @@
   .clicks {
     display: flex;
     align-items: center;
-    gap: 3px;
-    padding: 4px 10px;
+    gap: 2px;
+    padding: 4px 12px;
     background: var(--panel);
     border-top: 1px solid var(--line);
     overflow-x: auto;
@@ -143,26 +144,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  button {
-    border: 1px solid transparent;
-    border-radius: var(--radius);
-    background: none;
-    padding: 2px 8px;
-    cursor: pointer;
-  }
   .click {
     min-width: 26px;
     text-align: center;
   }
-  button:hover:not(:disabled) {
-    background: var(--hover);
+  button {
+    padding: 2px 6px;
+    border-color: transparent;
+    background-color: transparent;
   }
   button[aria-pressed="true"] {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-  }
-  button:disabled {
-    opacity: 0.4;
-    cursor: default;
+    background-color: var(--accent-soft);
+    color: var(--accent);
   }
 </style>

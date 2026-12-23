@@ -113,16 +113,4 @@
     flex-wrap: wrap;
     gap: 4px;
   }
-  button {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    padding: 3px 8px;
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
 </style>

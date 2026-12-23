@@ -64,6 +64,6 @@
     text-decoration: line-through;
   }
   .code {
-    font-family: ui-monospace, monospace;
+    font-family: var(--mono);
   }
 </style>

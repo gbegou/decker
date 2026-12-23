@@ -32,10 +32,10 @@
   }
 </script>
 
-<nav class="outline" aria-label={say("outline.title")}>
-  <h2>{say("outline.title")}</h2>
+<nav class="pane outline" aria-label={say("outline.title")}>
+  <h2 class="pane-title">{say("outline.title")}</h2>
   {#each entries as entry (entry.block)}
-    <button type="button" style:padding-left="{(entry.level - 1) * 12 + 10}px" onclick={() => go(entry)}>
+    <button type="button" class="row-button" style:padding-left="{(entry.level - 1) * 14 + 12}px" onclick={() => go(entry)}>
       {entry.title}
     </button>
   {:else}
@@ -45,38 +45,20 @@
 
 <style>
   .outline {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
     overflow: auto;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    padding: 10px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
   }
   button {
-    border: 0;
-    background: none;
-    text-align: left;
-    padding: 4px 10px;
-    cursor: pointer;
+    display: block;
+    flex: none;
+    min-height: 26px;
+    padding: 3px 12px;
+    border-radius: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    flex: none;
-  }
-  button:hover {
-    background: var(--hover);
   }
   p {
-    margin: 0;
-    padding: 4px 10px;
+    padding: 4px 12px;
     color: var(--ink-soft);
   }
 </style>

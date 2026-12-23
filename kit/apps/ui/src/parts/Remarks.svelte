@@ -39,10 +39,10 @@
   }
 </script>
 
-<section class="remarks" aria-label={say("remarks.title")}>
-  <h2>{say("remarks.title")}</h2>
+<section class="pane remarks" aria-label={say("remarks.title")}>
+  <h2 class="pane-title">{say("remarks.title")}</h2>
   {#each document.diagnostics as remark}
-    <button type="button" class={remark.severity.toLowerCase()} disabled={!document.reach(remark)} onclick={() => go(remark)}>
+    <button type="button" class="row-button {remark.severity.toLowerCase()}" disabled={!document.reach(remark)} onclick={() => go(remark)}>
       <strong>{say(severities[remark.severity])}</strong>
       {remark.message}
       {#if remark.hint}<em>{remark.hint}</em>{/if}
@@ -54,37 +54,19 @@
 
 <style>
   .remarks {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
     overflow: auto;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    padding: 10px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
   }
   button {
+    display: block;
+    flex: none;
+    padding: 6px 12px;
     border: 0;
     border-left: 3px solid var(--note);
-    background: none;
-    text-align: left;
-    padding: 6px 10px;
-    margin-bottom: 2px;
-    cursor: pointer;
-    flex: none;
+    border-radius: 0;
     color: var(--ink);
-  }
-  button:disabled {
-    cursor: default;
-  }
-  button:hover:not(:disabled) {
-    background: var(--hover);
+    opacity: 1;
+    overflow-wrap: anywhere;
+    user-select: text;
   }
   button.error {
     border-left-color: var(--error);
@@ -94,16 +76,20 @@
   }
   strong {
     display: block;
-    font-size: 11px;
-    color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   em {
     display: block;
     color: var(--ink-soft);
   }
   p {
-    margin: 0;
-    padding: 4px 10px;
+    padding: 4px 12px;
     color: var(--ink-soft);
+  }
+  button.error strong {
+    color: var(--error);
+  }
+  button.warning strong {
+    color: var(--warning);
   }
 </style>

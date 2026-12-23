@@ -35,6 +35,7 @@
   import WorkRow from "./WorkRow.svelte";
   import { byKeywords, mergeKnown, toggled } from "./keywords";
   import { citationOf, editOf, emptyWork, filterWorks, sortWorks, type SortBy } from "./works";
+  import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -280,8 +281,10 @@
     <div class="tools tabs">
       <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
       <span class="gap"></span>
+      <div class="segments">
       <button type="button" aria-pressed={mode === "works"} onclick={() => (mode = "works")}>{say("bibliography.mode.works")}</button>
       <button type="button" aria-pressed={mode === "keywords"} onclick={() => (mode = "keywords")}>{say("bibliography.mode.keywords")}</button>
+      </div>
     </div>
   {/snippet}
   {#snippet detail()}
@@ -295,7 +298,7 @@
   {#snippet list()}
   {#if source === "document"}
     <div class="tools">
-      <button type="button" onclick={newWork}>{say("bibliography.new")}</button>
+      <button type="button" class="main" onclick={newWork}>{say("bibliography.new")}</button>
       <button type="button" onclick={() => ((pasting = !pasting), (editing = null))}>{say("bibliography.paste")}</button>
       <button type="button" onclick={() => fileField?.click()}>{say("bibliography.import")}</button>
       <input bind:this={fileField} type="file" accept=".bib,.json,.txt" hidden onchange={chosen} />
@@ -334,7 +337,7 @@
     {#if picked.length > 0}
       <div class="tools" role="group" aria-label={say("keywords.filter")}>
         {#each picked as word (word)}
-          <button type="button" class="word on" onclick={() => (picked = toggled(picked, word))}>{word} ×</button>
+          <button type="button" class="chip" onclick={() => (picked = toggled(picked, word))}>{word}<Icon name="close" size={12} /></button>
         {/each}
         <button type="button" onclick={() => (picked = [])}>{say("keywords.clearFilter")}</button>
       </div>
@@ -380,20 +383,8 @@
     flex: 1;
     min-width: 0;
   }
-  input,
-  select {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
-  }
-  p {
-    margin: 0;
-  }
   .said {
-    font-size: 11px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .said.failed {
@@ -402,11 +393,7 @@
   .empty,
   .note {
     color: var(--ink-soft);
-    font-size: 11px;
-  }
-  .tabs button[aria-pressed="true"],
-  .word.on {
-    background: var(--line);
+    font-size: var(--text-small);
   }
   .gap {
     flex: 1;
@@ -415,9 +402,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 6px;
-    border: 1px solid var(--warning);
+    padding: 8px 10px;
     border-radius: var(--radius);
+    background: var(--warning-soft);
   }
   .sure p {
     flex-basis: 100%;

@@ -16,7 +16,7 @@
 <div class="row" role="group" aria-label={say("diagnosis.wrong")} data-diagnosis="row">
   <span>{say("diagnosis.wrong")}</span>
   {#each commands as command (command.id)}
-    <button type="button" title={say(`${command.id}.help` as keyof Words)} aria-pressed={command.active?.()} onclick={command.run}>
+    <button type="button" class="link" title={say(`${command.id}.help` as keyof Words)} aria-pressed={command.active?.()} onclick={command.run}>
       {say(command.id)}
     </button>
   {/each}
@@ -28,20 +28,10 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 4px 12px;
-    font-size: 12px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
-  button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-decoration: underline dotted;
-    cursor: pointer;
-  }
-  button:hover,
   button[aria-pressed="true"] {
-    color: var(--accent);
+    font-weight: 600;
   }
 </style>

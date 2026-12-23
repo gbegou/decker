@@ -37,8 +37,8 @@
   label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 11px;
+    gap: 3px;
+    font-size: var(--text-small);
     color: var(--ink-soft);
   }
   .fallback {
@@ -46,11 +46,6 @@
     opacity: 0.8;
   }
   input {
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: inherit;
+    font-size: var(--text);
   }
 </style>
