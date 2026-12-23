@@ -304,6 +304,11 @@ mod tests {
         assert_eq!(word_around(&text, 7), (5, 12));
         assert_eq!(word_around(&text, 4), (0, 4), "just after a word");
         assert_eq!(word_around(&Text::plain("a  b"), 2), (2, 2), "between two spaces");
+        assert_eq!(
+            (word_around(&Text::new(), 0), word_around(&Text::plain(" a"), 0)),
+            ((0, 0), (0, 0)),
+            "at the start"
+        );
         // A formula between two spaces is taken whole, from either side.
         let formula = Text::from_inlines(vec![
             Inline::run("a ", CharStyle::default()),

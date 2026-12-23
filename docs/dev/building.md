@@ -119,6 +119,29 @@ The smoke runs are not part of `check.sh`: they need a screen and the system web
    "opened" is only noted in `globalThis.deckerAddresses` (`addressOpener` in
    `ui/src/backend/socket.ts`), and no tab or network is involved.
 
+## What the tests cover
+
+- **Rust, by crate and by file**: `cargo llvm-cov --workspace --html` in `kit/`
+  (`cargo install cargo-llvm-cov` once). It builds everything a second time, in `target/llvm-cov-target` (some
+  gigabytes: remove it afterwards). The page is `target/llvm-cov/html/index.html`.
+- **The windows**: `npm run e2e:coverage` in `kit/apps/`; `npm run e2e:coverage -- write` for one app. Unit tests
+  only: `npx vitest run --coverage` in `kit/apps/ui`.
+- **Python**: `python3 -m pytest --cov=decker` in `kit/python/` (`pip install pytest-cov`).
+- **Would a test notice?** `cargo mutants -p decker-text` (`cargo install cargo-mutants`) changes the code in one
+  place at a time and runs the tests of the crate; each line `MISSED` is a change no test saw. Read the line it
+  names: some changes make no difference, the others ask for a test. `--shard 0/8` does an eighth, `-f
+  '**/history.rs'` one file. A crate takes from a quarter of an hour to several hours.
+
+Two kinds of test keep files to compare with:
+
+- `decker-typeset/tests/print.rs` reads the words of the printed pages in every layout. After a change that is
+  meant: `DECKER_GOLDEN=write cargo test -p decker-typeset --test print`, then **read what changed** with `git diff`.
+- `decker-host/tests/old_files.rs` opens the files of each month kept in `kit/tests/files/`. Never change those
+  files: they are what people have on their disks. When a format changes, keep a new set:
+  `DECKER_FILES=2027-03 cargo test -p decker-host --test old_files`.
+
+The audit of [December 2026](audits/2026-12-tests.md) says what is covered, feature by feature, and what is not.
+
 ## The corpus
 
 A case is a small text file: a description, then named parts.
@@ -174,7 +197,7 @@ ticked, it keeps the pictures of the app windows and the logs even when everythi
 | check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licences and known faults of the libraries) |
 | check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
 | app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
-| app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the three apps); `npm run e2e` |
+| app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the three apps); `npm run e2e`; the time budgets of a release build |
 | macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |
 | check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only when the workflow is started by hand |
 

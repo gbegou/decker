@@ -45,7 +45,7 @@ looked at, what was found, what was fixed, what was left and why).
    problems is the start of the next fixes): every page of `docs/dev` against the code as it is; a user
    manual for the three apps and the Python package, with pictures taken from
    the running apps; the README.
-2. **Tests**: what no test covers (by crate and by window), tests that pass
+2. **Tests** (first done in [December 2026](audits/2026-12-tests.md)): what no test covers (by crate and by window), tests that pass
    for the wrong reason, slow or unsteady tests, the Windows and macOS jobs.
 3. **Ergonomics**: each task of a scientist writing a paper and giving a talk,
    done by keyboard and by mouse in the running apps: steps too many, words

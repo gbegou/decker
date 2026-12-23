@@ -293,4 +293,6 @@ pub(crate) mod tests;
 #[cfg(test)]
 mod tests_blocks;
 #[cfg(test)]
+mod tests_lists;
+#[cfg(test)]
 mod tests_review;

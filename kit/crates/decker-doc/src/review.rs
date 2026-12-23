@@ -203,6 +203,24 @@ mod tests {
     }
 
     #[test]
+    fn two_comments_on_the_same_words_keep_each_their_passage() {
+        let mut document = Document::new();
+        let block = document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("Deep cold water.") }));
+        let mut editor = Editor::new(&mut document, ana());
+        // The first is on more words than the second, which cuts them in several runs.
+        let (wide, _) = editor.add_comment(&Span::body(block, 0, 15), "All of it?").expect("added");
+        let (narrow, _) = editor.add_comment(&Span::body(block, 5, 9), "How cold?").expect("added");
+        let found = review(&document);
+        let seen: Vec<_> = found
+            .comments
+            .iter()
+            .map(|one| (one.comment.id, one.comment.note.text.clone(), one.span.clone(), one.quoted.as_str()))
+            .collect();
+        let wide = (wide, "All of it?".to_string(), Some(Span::body(block, 0, 15)), "Deep cold water");
+        assert_eq!(seen, [wide, (narrow, "How cold?".to_string(), Some(Span::body(block, 5, 9)), "cold")]);
+    }
+
+    #[test]
     fn long_passages_are_cut_short() {
         let long = "word ".repeat(40);
         assert_eq!(start_of(&long).chars().count(), QUOTED + 1);
