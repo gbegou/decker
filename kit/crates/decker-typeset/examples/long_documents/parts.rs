@@ -180,11 +180,18 @@ impl Parts {
         Ok(took)
     }
 
-    /// The pages of all the parts, one after the other.
+    /// The pages of all the parts, one after the other, each with its number.
     pub fn joined(&self) -> PagedDocument {
-        let mut pages: Vec<Page> = self.laid.iter().flat_map(|laid| laid.pages.iter().cloned()).collect();
-        for (page, number) in pages.iter_mut().zip(1..) {
-            page.number = number;
+        let (mut pages, mut number) = (Vec::new(), 0);
+        for laid in &self.laid {
+            // The main matter counts from 1 again; every other part goes on.
+            if laid.source.text().contains("#show: decker.main-matter") {
+                number = 0;
+            }
+            for page in &laid.pages {
+                number += 1;
+                pages.push(Page { number, ..page.clone() });
+            }
         }
         PagedDocument { pages, info: typst::model::DocumentInfo::default(), introspector: Introspector::default() }
     }
