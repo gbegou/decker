@@ -201,3 +201,33 @@ test("the zoom changes the pages and comes back, and the panels of the View menu
   }
   await page.close();
 });
+
+test("cells are merged to the right and down, split again, and at the edge the reason is said", async () => {
+  const { page, file } = await atEnd("| tide | moon |\n|---|---|\n| high | full |\n| low | new |\n", {}, false);
+  const sheet = await page.locator(".sheet").first().boundingBox();
+  await page.mouse.click(sheet.x + 428, sheet.y + 174);
+  await page.keyboard.press("End");
+  await page.keyboard.type("er");
+  const start = await written(page, file, (text) => text.includes("newer"), "the word in the last cell");
+  const words = ["tide", "moon", "high", "full", "low", "newer"];
+
+  // In the last cell there is nothing to merge with, and nothing to split: it is said, and nothing changes.
+  for (const command of ["mergeRight", "mergeDown", "splitCell"]) {
+    await run(page, "Table", command);
+    await until(async () => /Could not (merge|split)/.test(await page.locator("body").innerText()), `why ${command} is not done`);
+    await page.keyboard.press("Shift");
+    assert.equal(await written(page, file, () => true, "the file"), start);
+  }
+
+  // From the cell "high".
+  for (let back = 0; back < 3; back += 1) await page.keyboard.press("Shift+Tab");
+  for (const command of ["mergeRight", "mergeDown"]) {
+    await run(page, "Table", command);
+    const merged = await written(page, file, (text) => text !== start, `${command} to change the table`);
+    for (const word of words) assert.ok(merged.includes(word), `${command}: "${word}" in ${merged}`);
+    await typesets(page, command);
+    await run(page, "Table", "splitCell");
+    await written(page, file, (text) => text === start, "the cells as they were");
+  }
+  await page.close();
+});

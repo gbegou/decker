@@ -89,6 +89,20 @@ export class Macros {
     }
   }
 
+  /** Opens the box that asks the name of a new macro, over the panel that will list it. */
+  startMaking(): void {
+    this.problem = null;
+    this.panel = true;
+    this.making = true;
+  }
+
+  /** Does what the person asked from a menu or the panel; when it is refused, the panel opens and says why. */
+  private async act<T>(work: () => Promise<T>): Promise<T | null> {
+    const result = await this.ask(work);
+    if (this.problem !== null) this.panel = true;
+    return result;
+  }
+
   /** Runs a call; says in `problem` what the host refuses instead of throwing. */
   private async ask<T>(work: () => Promise<T>): Promise<T | null> {
     try {
@@ -123,11 +137,10 @@ export class Macros {
 
   /** Runs a macro; a first run of one from the document's folder asks for consent first. */
   async run(path: string, consent = false): Promise<void> {
-    const reply = await this.ask(() =>
+    const reply = await this.act(() =>
       this.backend.call({ type: "RunMacro", value: { session: this.session, path, consent } }),
     );
     if (reply?.type === "MacroNeedsConsent") this.consent = reply.value;
-    else if (reply?.type === "Failed") this.problem = reply.value;
     else this.consent = null;
   }
 
@@ -140,19 +153,25 @@ export class Macros {
 
   /** Stops the running macro; the host restores the document. */
   async stop(): Promise<void> {
-    await this.ask(() => this.backend.call({ type: "StopMacro", value: { session: this.session } }));
+    await this.act(() => this.backend.call({ type: "StopMacro", value: { session: this.session } }));
   }
 
-  /** Makes a macro file, from an example or the commented starter, and lists it. */
-  async make(name: string, scope: MacroScope, from: string | null): Promise<void> {
+  /**
+   * Makes a macro file, from an example or the commented starter, and lists it. Gives whether it
+   * was made; when it was not (the name is taken), the box stays open and says why.
+   */
+  async make(name: string, scope: MacroScope, from: string | null): Promise<boolean> {
     await this.ask(() => this.backend.call({ type: "NewMacro", value: { session: this.session, name, scope, from } }));
+    // Asking for the list again would clear the reason.
+    if (this.problem !== null) return false;
     this.making = false;
     await this.refresh();
+    return true;
   }
 
   /** Shows a macros folder in the file manager of the system. */
   async openFolder(scope: MacroScope): Promise<void> {
-    await this.ask(() => this.backend.call({ type: "OpenMacroFolder", value: { session: this.session, scope } }));
+    await this.act(() => this.backend.call({ type: "OpenMacroFolder", value: { session: this.session, scope } }));
   }
 
   /** Chooses the interpreter (`null` goes back to finding one by itself). */

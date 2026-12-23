@@ -22,6 +22,9 @@ use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
 use serde::Serialize;
 use ts_rs::TS;
+// For the links of the documentation only.
+#[cfg(doc)]
+use super::Call;
 
 /// The answer to a [`Call`].
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]

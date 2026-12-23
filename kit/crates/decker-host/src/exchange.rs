@@ -6,6 +6,9 @@ use decker_doc::{BlockKind, Part};
 use decker_session::Folder;
 use decker_typeset::Engine;
 use std::path::Path;
+// For the links of the documentation only.
+#[cfg(doc)]
+use crate::messages::Call;
 
 /// Writes a picture sent as bytes in base64 into a folder (see
 /// [`Call::AddPictureData`]), and answers with its path as the folder's file names it.

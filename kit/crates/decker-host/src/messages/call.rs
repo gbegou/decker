@@ -21,6 +21,11 @@ use decker_slides::{BroughtLook, SlideId};
 use decker_typeset::pdf_pages::PagePart;
 use serde::Deserialize;
 use ts_rs::TS;
+// For the links of the documentation only.
+#[cfg(doc)]
+use super::Reply;
+#[cfg(doc)]
+use decker_session::Event;
 
 /// What a window asks.
 ///
