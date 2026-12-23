@@ -297,7 +297,7 @@ fn the_pandoc_export_comes_back_as_it_was() {
     let back = decker_doc::format::write(&imported.document).expect("written");
     let expected = decker_doc::format::write(&original).expect("written");
     // The formulas went to TeX and back: the same formula, written otherwise.
-    let expected = expected.replace("integral_0^oo e^(-x) dif x", "integral_0^infinity e^(- x) thin upright(d) x");
+    let expected = expected.replace("integral_0^oo e^(-x) dif x", "integral_0^infinity e^(- x) dif x");
     assert_eq!(back, expected, "{}", exported.markdown);
 }
 

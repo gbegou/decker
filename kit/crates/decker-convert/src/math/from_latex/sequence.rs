@@ -56,6 +56,7 @@ impl Converter {
         let mut index = 0;
         while index < nodes.len() {
             index = self.node(nodes, index, &mut items);
+            differential(&mut items);
         }
         items
     }
@@ -197,6 +198,20 @@ impl Converter {
 /// Whether a node is a script, which applies to what is before it.
 fn is_script(node: Option<&Node>) -> bool {
     node.is_some_and(|node| matches!(node.kind, NodeKind::Superscript(_) | NodeKind::Subscript(_)))
+}
+
+/// `\,\mathrm{d}` at the end of the items, as the `dif` of Typst: a thin space and an upright
+/// d, which is how the `d` of an integral is typed in LaTeX and how decker writes `dif` there.
+fn differential(items: &mut Vec<Item>) {
+    let name = match items.as_slice() {
+        [.., thin, letter] if thin.text == "thin" && letter.text == "upright(d)" => "dif",
+        [.., thin, letter] if thin.text == "thin" && letter.text == "upright(D)" => "Dif",
+        _ => return,
+    };
+    items.pop();
+    if let Some(last) = items.last_mut() {
+        *last = Item::atom(name);
+    }
 }
 
 /// `lr(…)` around a body. The brackets are written as themselves when Typst can pair
