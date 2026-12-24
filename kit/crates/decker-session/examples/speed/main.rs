@@ -135,9 +135,20 @@ fn blocks(session: &Session, wanted: fn(&BlockKind) -> bool) -> Vec<BlockId> {
     found.unwrap_or_default()
 }
 
-/// Opens a document as a window does. Gives it with the number of its pages, and the time until
-/// the first of them and until all, in milliseconds.
-fn open(long: &Long) -> Result<(Watched, usize, (f64, f64)), Box<dyn Error>> {
+/// A document just opened.
+struct Opened {
+    /// It, open.
+    watched: Watched,
+    /// How many pages it has.
+    pages: usize,
+    /// The time until the first of them, in milliseconds.
+    first: f64,
+    /// The time until all of them.
+    all: f64,
+}
+
+/// Opens a document as a window does.
+fn open(long: &Long) -> Result<Opened, Box<dyn Error>> {
     let folder = tempfile::tempdir()?;
     long.write_to(folder.path())?;
     // The fonts are read before: an app does it once, while its window opens.
@@ -153,12 +164,12 @@ fn open(long: &Long) -> Result<(Watched, usize, (f64, f64)), Box<dyn Error>> {
     let (at, _) = watched.events.recv_timeout(PATIENCE)?;
     let first = at.duration_since(start).as_secs_f64() * 1e3;
     let pages = watched.session.settle().ok_or("closed")?.page_count;
-    Ok((watched, pages, (first, since(start))))
+    Ok(Opened { watched, pages, first, all: since(start) })
 }
 
 /// Measures one document.
 fn measure(name: &str, long: Long) -> Result<(), Box<dyn Error>> {
-    let (watched, pages, (first, all)) = open(&long)?;
+    let Opened { watched, pages, first, all } = open(&long)?;
     print(&format!("{name:<11}{pages:>6}{first:>8.0}{all:>8.0}"), &actions(&watched, long.filling)?);
     watched.session.close();
     Ok(())

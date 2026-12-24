@@ -249,11 +249,32 @@ the corpus and the documents of the benchmark. The session, whole way (`speed`),
 
 A letter gains a quarter to a third in the thesis. On the longer edits the gain is lost in the noise of the machine.
 
-**By parts** is built ([how](../architecture/typing.md#a-long-document-by-parts)), and gives the same pages. It gains less
-than estimated above: in 226 pages a letter settles in about 0.55 s instead of 0.7 (not 0.3), a formula in 1.8 to 2 s
-([the figures](../speed.md)). Two reasons. What comes after Typst is still done for the whole document: reading the
-places, drawing the pages that changed. And the pages of the chapter in hand are not sent before the others are laid
-out, so nothing is seen in 0.6 s after a formula. These are the next two things to gain.
+**By parts** is built ([how](../architecture/typing.md#a-long-document-by-parts)), and gives the same pages and the same
+PDF. It was built in two steps, and the first gained less than estimated above. What was estimated and what is measured,
+in 226 pages, in seconds:
+
+| | Estimated | First step | Now | As one source, now |
+|---|---|---|---|---|
+| a letter, all right | 0.3 | 0.55 | 0.35 | 0.52 |
+| a numbered formula, its chapter right | 0.6 | not shown apart | 0.43 | – |
+| a numbered formula, all right | – | 1.8 to 2.0 | 1.5 | 2.0 |
+
+- The estimates added up times of Typst and of the reading of the places, each measured alone. No session was run.
+- "First step" is two turns of the test of the budgets, with the 250 ms the session waits after a key, and with **every
+  page drawn**: the test did not say which pages the window looks at, so a formula was charged some 0.75 s of pictures
+  that no window asks for. The test now says it.
+- "Now" and the last column are medians of six ([how](../speed.md#a-thesis-with-chapters)), less those 250 ms, which are
+  waiting and not work. So the columns are not to be compared to the hundredth.
+
+What the second step changed: the chapter in hand is sent before the others are laid out; the places are read again only
+in the parts that changed; and a part is told of the others without their words, so a letter in a title or a formula in a
+sentence has one part laid out, not all. A citation still has all the chapters that cite laid out again.
+
+The limit of 80 pages was assumed. Measured, the parts are ahead from the smallest document tried, 24 pages: they
+start at about 20. Below 86 pages it is a matter of 0.1 to 0.3 s.
+
+An export was a whole typesetting by design ("the links of a PDF go by names only one run gives"). It need not be: once
+each element has a name of its own, the file is the same, byte for byte.
 
 **The runs Typst remembers stay ten.** Fewer save memory, as the trials said, but all the windows of decker share them:
 six short runs in another document are enough to make Typst forget a thesis. Edits in the middle, letter / heading /

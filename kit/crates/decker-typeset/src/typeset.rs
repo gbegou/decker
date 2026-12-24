@@ -121,7 +121,7 @@ pub fn typeset_showing(
     // The drawings are typeset first, in the fonts of the text, and given to the files.
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
-    let mut way = Way::new(document, &options, before);
+    let mut way = Way::new(document, before);
     let mut round = 0;
     loop {
         let written = write(document, &options);
@@ -141,24 +141,15 @@ pub fn typeset_showing(
             }
         };
         let show = early.map(|_| &show as Early<'_>);
-        let (compiled, parted) = way.compile(engine, &written, files, &modules, parted.then_some(show));
+        let cut = parted.then(|| Parted { shortest: shortest(&options, &written), early: show });
+        let (compiled, parted) = way.compile(engine, &written, files, &modules, cut);
         let errors = match compiled {
             Ok(compiled) => return Ok(done(compiled)),
             Err(errors) => errors,
         };
         round += 1;
         log::debug!("typesetting again: round {round} had {} errors", errors.0.len());
-        // A mistake in the definitions or the template: the document is typeset without
-        // that file, once.
-        let template = options.template.as_ref().map(|template| template.file.as_str());
-        let named = [options.definitions.as_ref().map(|_| DEFINITIONS_FILE), template];
-        let in_a_block = |at: usize| block_at(&written, at).is_some();
-        if let Some(problem) = own_file_problem(&errors, &named, in_a_block) {
-            if problem.file == DEFINITIONS_FILE {
-                options.definitions = None;
-            } else {
-                options.template = None;
-            }
+        if let Some(problem) = without_wrong_file(&errors, &written, &mut options) {
             file_problems.push(problem);
             continue;
         }
@@ -189,36 +180,59 @@ pub fn typeset_showing(
     }
 }
 
+/// After a mistake in the definitions or the template, takes the file out of the options: the
+/// document is typeset without it, once. Gives what is wrong with it.
+fn without_wrong_file(errors: &CompileError, written: &Written, options: &mut Options) -> Option<FileProblem> {
+    let template = options.template.as_ref().map(|template| template.file.as_str());
+    let named = [options.definitions.as_ref().map(|_| DEFINITIONS_FILE), template];
+    let problem = own_file_problem(errors, &named, |at| block_at(written, at).is_some())?;
+    if problem.file == DEFINITIONS_FILE {
+        options.definitions = None;
+    } else {
+        options.template = None;
+    }
+    Some(problem)
+}
+
 /// How a document is typeset, by parts or as one source, from one round to the next.
 struct Way<'a> {
     /// As one source only: once refused by parts, until the document is opened again.
     whole: bool,
-    /// How the parts are cut.
-    cutting: Cutting,
+    /// Whether each chapter starts on a page on the right.
+    odd: bool,
     /// The pages of a moment ago.
     from: Option<&'a Compiled>,
 }
 
+/// How a source is typeset by parts.
+struct Parted<'a> {
+    /// The least length of a part, in bytes.
+    shortest: usize,
+    /// What is given the pages early.
+    early: Option<Early<'a>>,
+}
+
 impl<'a> Way<'a> {
     /// The way of a document, from that of its pages of a moment ago.
-    fn new(document: &Document, options: &Options, before: Option<&'a Typeset>) -> Self {
+    fn new(document: &Document, before: Option<&'a Typeset>) -> Self {
         let from = before.map(|before| &before.compiled);
         let whole = from.is_some_and(|from| matches!(from.origin, Origin::Whole { only: true, .. }));
-        Self { whole, cutting: Cutting { odd: chapters_on_the_right(document), shortest: shortest(options) }, from }
+        Self { whole, odd: chapters_on_the_right(document), from }
     }
 
-    /// Typesets the source, by parts when `parted` says so and when that can be done, else as one.
-    /// Also says whether it was by parts. In `parted`, what is given the pages early.
+    /// Typesets the source, by parts when `parted` says how and when that can be done, else as one.
+    /// Also says whether it was by parts.
     fn compile(
         &mut self,
         engine: &Engine,
         written: &Written,
         files: &Files,
         modules: &[(&str, &str)],
-        parted: Option<Option<Early<'_>>>,
+        parted: Option<Parted<'_>>,
     ) -> (Result<Compiled, CompileError>, bool) {
-        if let Some(early) = parted {
-            if let Some(done) = engine.compile_by_parts(written, files, modules, self.cutting, self.from, early) {
+        if let Some(Parted { shortest, early }) = parted {
+            let cutting = Cutting { odd: self.odd, shortest };
+            if let Some(done) = engine.compile_by_parts(written, files, modules, cutting, self.from, early) {
                 return (done, true);
             }
             self.whole = true;
@@ -235,9 +249,13 @@ impl<'a> Way<'a> {
 /// pages. A shorter one gains nothing that can be felt (`docs/dev/speed.md` has the times).
 const LONG: usize = 50_000;
 
-/// The least length of the source of a part, in bytes: that of some 8 pages. Longer parts make a
-/// letter slower to settle; shorter ones make more of them ask the table, at every key.
-const PART: usize = 20_000;
+/// How many parts a very long document has, at most: each has a table of its own to make at every
+/// key, and takes memory.
+const PARTS: usize = 12;
+
+/// The least length of the source of a part, in bytes: that of some 6 pages. Longer parts make a
+/// letter slower to settle.
+const PART: usize = 15_000;
 
 /// Whether to typeset a document by parts. `from` is what it was a moment ago: a document that
 /// grows or shrinks about the limit does not change ways at every key.
@@ -254,12 +272,12 @@ fn by_parts(document: &Document, options: &Options, written: &Written, from: Opt
     wanted && !written.chapters.is_empty() && can_be_cut(document, options)
 }
 
-/// The least length of the source of a part ([`PART`]). For the tests, each chapter is a part.
-fn shortest(options: &Options) -> usize {
+/// The least length of a part of a source. For the tests, each chapter is a part.
+fn shortest(options: &Options, written: &Written) -> usize {
     if options.by_parts == ByParts::Always {
         0
     } else {
-        PART
+        PART.max(written.source.len() / PARTS)
     }
 }
 

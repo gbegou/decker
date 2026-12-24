@@ -10,7 +10,7 @@
 //! running heads: the first drawing of a letter is the one that counts; and when that is not
 //! known (`Conflict`), all the pages are read.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -44,9 +44,9 @@ pub(crate) struct Places {
     /// The rank of the first page then.
     first: usize,
     /// The texts found.
-    texts: Vec<(usize, Arc<TextGeometry>)>,
+    texts: Ranked<Arc<TextGeometry>>,
     /// The boxes of the blocks found.
-    blocks: Vec<(usize, Vec<Spot>)>,
+    blocks: Ranked<Vec<Spot>>,
 }
 
 /// A place drawn in two parts, of which it is not known which counts.
@@ -74,6 +74,9 @@ pub(super) fn read(
     let read = |(piece, holds): (&Piece<'_>, &Holds)| of_part(compiled, written, &index, piece, holds);
     let found: Vec<(Arc<Places>, bool)> = roomy(|| pieces.par_iter().zip(&holds).map(read).collect());
 
+    // Formulas and references, by their text and their place in it.
+    let atoms: HashSet<(usize, usize)> =
+        written.placed.iter().filter(|placed| placed.atom).map(|placed| (placed.text, placed.offset)).collect();
     let mut texts: Vec<Option<Arc<TextGeometry>>> = vec![None; written.texts.len()];
     let mut blocks: Vec<Vec<Spot>> = vec![Vec::new(); written.blocks.len()];
     for ((places, whole), holds) in found.iter().zip(&holds) {
@@ -83,7 +86,7 @@ pub(super) fn read(
         for (rank, text) in &places.texts {
             let rank = text_of(*rank);
             match &mut texts[rank] {
-                Some(known) => join(Arc::make_mut(known), text, |at| is_atom(written, rank, at)).ok()?,
+                Some(known) => join(Arc::make_mut(known), text, |at| atoms.contains(&(rank, at))).ok()?,
                 empty => *empty = Some(Arc::clone(text)),
             }
         }
@@ -132,9 +135,11 @@ fn of_part(
     (places, false)
 }
 
+/// Things, each with its rank.
+type Ranked<T> = Vec<(usize, T)>;
+
 /// The texts and the boxes seen on some pages, by their ranks in the document.
-#[allow(clippy::type_complexity)] // Two lists used once, just above.
-fn found(written: &Written, seen: Seen) -> (Vec<(usize, Arc<TextGeometry>)>, Vec<(usize, Vec<Spot>)>) {
+fn found(written: &Written, seen: Seen) -> (Ranked<Arc<TextGeometry>>, Ranked<Vec<Spot>>) {
     let mut texts = Vec::new();
     for (rank, (spots, anchor)) in seen.spots.into_iter().zip(seen.anchors).enumerate() {
         if !spots.is_empty() || anchor.is_some() {
@@ -152,7 +157,8 @@ fn blank(written: &Written, rank: usize) -> TextGeometry {
     TextGeometry { block: text.block, part: text.part.clone(), spots: vec![None; text.len], anchor: None }
 }
 
-/// Puts what a later part shows of a text into what is known of it.
+/// Puts what a later part shows of a text into what is known of it. Of a letter the first drawing
+/// counts; of an atom, the box takes all of them, which cannot be told apart here.
 fn join(known: &mut TextGeometry, more: &TextGeometry, is_atom: impl Fn(usize) -> bool) -> Result<(), Conflict> {
     for (at, (slot, spot)) in known.spots.iter_mut().zip(&more.spots).enumerate() {
         if slot.is_none() {
@@ -163,11 +169,6 @@ fn join(known: &mut TextGeometry, more: &TextGeometry, is_atom: impl Fn(usize) -
     }
     known.anchor = more.anchor.or(known.anchor);
     Ok(())
-}
-
-/// Whether what is at a place of a text is an atom: a formula, a reference.
-fn is_atom(written: &Written, text: usize, at: usize) -> bool {
-    written.placed.iter().any(|placed| placed.atom && placed.text == text && placed.offset == at)
 }
 
 /// What each part holds.

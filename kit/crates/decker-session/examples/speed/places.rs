@@ -18,15 +18,15 @@ use decker_doc::{BlockId, BlockKind, Equation, Heading, Position};
 use decker_session::{Event, Input, Request};
 use decker_text::{Inline, InlineKind, Text};
 
-use super::{blocks, cited, median, memory, since, Watched, PATIENCE, TIMES};
+use super::{blocks, cited, median, memory, since, Opened, Watched, PATIENCE, TIMES};
 
 /// What one edit took, in milliseconds: the echo, the chapter, all.
 type Steps = [f64; 3];
 
 /// Measures one document, given with its name.
 pub(super) fn measure(name: &str, long: &Long) -> Result<(), Box<dyn Error>> {
-    let (watched, pages, opened) = super::open(long)?;
-    println!("{name}: {pages} pages, first pages after {:.0} ms, all after {:.0} ms", opened.0, opened.1);
+    let Opened { watched, pages, first, all } = super::open(long)?;
+    println!("{name}: {pages} pages, first pages after {first:.0} ms, all after {all:.0} ms");
     println!("{:<10}{:<8}{:>8}{:>9}{:>8}{:>9}", "edit", "where", "echo", "chapter", "all", "longest");
     let paragraphs = blocks(&watched.session, |kind| matches!(kind, BlockKind::Paragraph(_)));
     let last = paragraphs.len() - 1;
