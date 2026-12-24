@@ -125,6 +125,10 @@ pub struct Formula {
     pub size: Option<f64>,
     /// Its color; `None` for the theme's color of text.
     pub color: Option<Color>,
+    /// What it says, in words, for people who listen to the PDF; empty for the words decker
+    /// makes from the formula.
+    #[serde(default)]
+    pub alt: String,
 }
 
 /// Typst markup typeset into the element's rectangle: a drawing, a plot, anything Typst

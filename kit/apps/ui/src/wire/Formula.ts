@@ -16,4 +16,9 @@ size: number | null,
 /**
  * Its color; `None` for the theme's color of text.
  */
-color: Color | null, };
+color: Color | null, 
+/**
+ * What it says, in words, for people who listen to the PDF; empty for the words decker
+ * makes from the formula.
+ */
+alt: string, };

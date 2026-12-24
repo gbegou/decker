@@ -20,6 +20,10 @@ name = "Ana Lopes"
 # Introduction
 
 A formula, $x^2$, in the first paragraph.
+
+$$ a/b $$
+
+![A picture without a description](wave.png)
 `;
 
 let rig;

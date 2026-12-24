@@ -16,7 +16,7 @@ fn heading(text: &str) -> BlockKind {
 }
 
 fn equation(source: &str) -> BlockKind {
-    BlockKind::Equation(Equation { source: source.into(), numbered: true })
+    BlockKind::Equation(Equation { source: source.into(), numbered: true, ..Equation::default() })
 }
 
 fn document(kinds: Vec<BlockKind>) -> Document {

@@ -390,8 +390,10 @@
   captioned(block(width: 100%, height: 100%, made), caption: caption)
 }
 
-// A displayed formula, centered in its box and made smaller if it does not fit.
-#let formula(size: none, color: none, body) = {
+// A displayed formula, centered in its box and made smaller if it does not fit. `alt` says it
+// in words, for a screen reader.
+#let formula(size: none, color: none, alt: none, body) = {
+  set math.equation(alt: alt) if alt != none
   set text(size: size) if size != none
   set text(fill: color) if color != none
   align(center + horizon, fitted(body))

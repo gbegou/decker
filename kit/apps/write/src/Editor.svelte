@@ -165,7 +165,7 @@
     insertCitation: () => pages?.name(),
     addBibEntries: () => bibFileField?.click(),
     insertEquation: () =>
-      insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
+      insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true, alt: "" } } }, false),
     language: null,
     whole: false,
     review: false,

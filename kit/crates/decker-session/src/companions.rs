@@ -15,7 +15,7 @@ use std::sync::{Mutex, PoisonError};
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NOTATIONS_FILE;
 use decker_science::{BibFile, NotationSet};
-use decker_typeset::{readable_bib, Files, Options, UserTemplate, DEFINITIONS_FILE};
+use decker_typeset::{readable_bib, Engine, Files, Options, UserTemplate, DEFINITIONS_FILE};
 
 use crate::folder::Folder;
 
@@ -204,6 +204,12 @@ impl Companions {
             files = files.with(&bibliography.name, bibliography.text.clone().into_bytes());
         }
         files
+    }
+
+    /// The words a PDF would give to a displayed formula of a document of this folder; `None`
+    /// for one that Typst refuses.
+    pub fn say_formula(&self, engine: &Engine, folder: &Folder, language: &str, source: &str) -> Option<String> {
+        decker_typeset::say_formula(engine, source, language, &self.files(folder), &self.options(language))
     }
 
     /// What there is to say about the companions: the files that could not be read, the

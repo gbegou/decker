@@ -11,7 +11,7 @@ const block = (kind: Block["kind"]): Block => ({
 });
 
 /** The settings of a drawing of 360 by 216 points. */
-const settings: Settings = { size: { width: 360, height: 216 }, preamble: "", citation_style: "", pdf_standard: "" };
+const settings: Settings = { size: { width: 360, height: 216 }, preamble: "", citation_style: "", pdf_standard: "", pdf_slides: "Handout" };
 
 test("only a folder whose name ends in .drawing is a drawing", () => {
   expect(isDrawing("figures/pump.drawing")).toBe(true);
@@ -42,7 +42,7 @@ test("a figure is looked for in a block selected whole, or where the caret is in
 test("the area of a drawing is resized to whole points, within bounds, the rest of its settings kept", () => {
   expect(resized(settings, 400.4, 200)).toEqual({
     type: "SetSettings",
-    value: { size: { width: 400, height: 200 }, preamble: "", citation_style: "", pdf_standard: "" },
+    value: { size: { width: 400, height: 200 }, preamble: "", citation_style: "", pdf_standard: "", pdf_slides: "Handout" },
   });
   expect(resized(settings, 1, 1e6)).toMatchObject({ value: { size: { width: MIN_SIDE, height: MAX_SIDE } } });
 });

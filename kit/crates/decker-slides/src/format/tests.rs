@@ -12,7 +12,7 @@ use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
-use crate::presentation::{Container, Presentation, Settings};
+use crate::presentation::{Container, Presentation, Settings, SlidesPdf};
 use crate::reveal::{Reveal, RevealBy};
 use crate::shape::{PathNode, Shape, ShapeKind};
 use crate::slide::{Effect, SlideAttrs, Transition};
@@ -109,6 +109,7 @@ fn the_title_block_and_settings_come_back() {
         preamble: "#let rho = $ρ$".into(),
         citation_style: "apa".into(),
         pdf_standard: "a-2b".into(),
+        pdf_slides: SlidesPdf::Talk,
     };
     check(&presentation, None);
 }
@@ -209,7 +210,12 @@ fn every_kind() -> Vec<ElementKind> {
             closed: true,
         }),
         ElementKind::Table(table_box()),
-        ElementKind::Formula(Formula { source: "E = m c^2".into(), size: Some(30.0), color: Some(color("#123456")) }),
+        ElementKind::Formula(Formula {
+            source: "E = m c^2".into(),
+            size: Some(30.0),
+            color: Some(color("#123456")),
+            alt: "energy".into(),
+        }),
         ElementKind::Typst(TypstBox { source: "#import \"@preview/cetz:0.3.4\"\n#cetz.canvas({})".into() }),
         ElementKind::Outline(Outline {
             size: Some(20.0),

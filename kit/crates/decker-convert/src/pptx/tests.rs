@@ -174,8 +174,12 @@ fn figures(presentation: &mut Presentation, slide: &Container) {
     let table = TableBox { table, fills, stroke, size: Some(18.0) };
     let attrs = ElementAttrs { rect: Rect::new(520.0, 260.0, 300.0, 80.0), ..ElementAttrs::default() };
     presentation.push_element(slide, attrs, ElementKind::Table(table));
-    let formula =
-        Formula { source: "integral_0^1 f(x) dif x".into(), size: Some(24.0), color: Some(color(0, 0, 0x80)) };
+    let formula = Formula {
+        source: "integral_0^1 f(x) dif x".into(),
+        size: Some(24.0),
+        color: Some(color(0, 0, 0x80)),
+        ..Formula::default()
+    };
     let mut attrs = ElementAttrs { rect: Rect::new(520.0, 360.0, 300.0, 60.0), ..ElementAttrs::default() };
     let moved = Rect::new(560.0, 380.0, 300.0, 60.0);
     attrs.steps = vec![Step {

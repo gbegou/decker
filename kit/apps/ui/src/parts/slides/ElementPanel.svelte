@@ -24,6 +24,7 @@
   import type { Offer } from "../../wire/Offer";
   import Fields from "../inspect/Fields.svelte";
   import Formula from "../inspect/Formula.svelte";
+  import Spoken from "../inspect/Spoken.svelte";
   import Builds from "./Builds.svelte";
   import CellPanel from "./CellPanel.svelte";
   import PictureCut from "./PictureCut.svelte";
@@ -42,10 +43,12 @@
     names?: (typed: string) => Promise<Offer[]>;
     /** Reads a formula written in LaTeX (see `Formula`). */
     latex?: (source: string) => Promise<string | null>;
+    /** The words the PDF gives to a formula nobody described. */
+    spoken: (source: string) => Promise<string | null>;
     /** Called when the person is done with a formula: the keyboard goes back to the canvas. */
     onwent?: () => void;
   }
-  let { element, clicks, run, cell, measure, names, latex, onwent }: Props = $props();
+  let { element, clicks, run, cell, measure, names, latex, spoken, onwent }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -117,6 +120,10 @@
   {/if}
   {#if kindFields.length > 0}
     <Fields of={element.kind.value} groups={kindFields} onchange={changeKind} />
+  {/if}
+  {#if element.kind.type === "Formula"}
+    {@const box = element.kind.value}
+    <Spoken alt={box.alt} source={box.source} {spoken} onchange={(alt) => changeKind({ ...box, alt })} />
   {/if}
   {#if element.kind.type === "Table"}
     {@const table = element.kind.value.table}

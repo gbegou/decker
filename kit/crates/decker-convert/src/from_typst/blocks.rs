@@ -86,7 +86,11 @@ impl Importer<'_> {
             }
             ast::Expr::Equation(equation) => {
                 let source = source_of(equation.body().to_untyped()).trim().to_string();
-                self.push(BlockKind::Equation(Equation { source, numbered: self.numbered_equations }));
+                self.push(BlockKind::Equation(Equation {
+                    source,
+                    numbered: self.numbered_equations,
+                    ..Equation::default()
+                }));
             }
             ast::Expr::Raw(raw) => {
                 let source = raw.lines().map(|line| line.get().to_string()).collect::<Vec<_>>().join("\n");

@@ -153,8 +153,9 @@ pub fn leaf() -> impl Strategy<Value = ElementKind> {
         })),
         shape().prop_map(ElementKind::Shape),
         table().prop_map(ElementKind::Table),
-        (one_of(&["E = m c^2", "", "\"q\" \\ x"]), proptest::option::of(number()), color())
-            .prop_map(|(source, size, color)| ElementKind::Formula(Formula { source, size, color })),
+        (one_of(&["E = m c^2", "", "\"q\" \\ x"]), proptest::option::of(number()), color()).prop_map(
+            |(source, size, color)| ElementKind::Formula(Formula { alt: source.clone(), source, size, color })
+        ),
         one_of(&["#line()", "#let x = \"\"\"\n#x"]).prop_map(|source| ElementKind::Typst(TypstBox { source })),
         (any::<bool>(), color()).prop_map(|(subsections, highlight)| ElementKind::Outline(Outline {
             size: None,

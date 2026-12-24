@@ -32,13 +32,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use decker_doc::Diagnostic;
-use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId};
+use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId, SlidesPdf};
 use decker_typeset::slides::{
     geometry, stands_alone, typeset, typeset_after, Options, Pages, SlideGeometry, Typeset, LAYER_MARGIN,
 };
 use decker_typeset::{Engine, Files};
 
-use super::shown::{LayerPicture, SlideLayer, SlideLayers, SlidePage, SlidesPdf};
+use super::shown::{typesetting, LayerPicture, SlideLayer, SlideLayers, SlidePage};
 use super::whole::{failed_in, fingerprint, Reported, SlideJob, SlideWhole, SlidesLaid};
 use crate::view::{page, PageView};
 use crate::whole::State;
@@ -285,7 +285,7 @@ impl SlideView {
     /// presentation.
     pub fn output(&mut self, asked: Asked<'_>, of: SlidesPdf) -> Result<Cow<'_, Typeset>, String> {
         let presentation = asked.presentation;
-        let (pages, output) = of.typesetting();
+        let (pages, output) = typesetting(of);
         // An output of no slide would still be one empty page: Typst always makes one.
         match output {
             Some(Output::Talk) if slide_count(presentation.slides(), Output::Talk) == 0 => {

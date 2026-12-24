@@ -159,12 +159,11 @@
   text(fill: problem-color, size: 0.9em, message),
 )
 
-// A displayed formula.
-#let equation(numbered: true, body) = {
-  if numbered { body } else {
-    set math.equation(numbering: none)
-    body
-  }
+// A displayed formula. `alt` says it in words, for a screen reader.
+#let equation(numbered: true, alt: none, body) = {
+  set math.equation(alt: alt) if alt != none
+  set math.equation(numbering: none) if not numbered
+  body
 }
 
 // A picture, with what is cut off its edges (`crop`: left, bottom, right, top, in points

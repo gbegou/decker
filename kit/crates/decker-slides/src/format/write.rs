@@ -39,6 +39,7 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         preamble: settings.preamble.clone(),
         citation_style: settings.citation_style.clone(),
         pdf_standard: settings.pdf_standard.clone(),
+        pdf_slides: settings.pdf_slides.word(),
         file: (&meta.file).into(),
         authors: meta.authors.iter().map(author).collect(),
         themes: presentation.themes().iter().map(theme).collect(),
@@ -194,6 +195,7 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
             source: formula.source.clone(),
             size: formula.size,
             color: color(formula.color),
+            alt: formula.alt.clone(),
             ..common
         },
         ElementKind::Typst(typst) => ElementRecord { kind: "typst".into(), source: typst.source.clone(), ..common },

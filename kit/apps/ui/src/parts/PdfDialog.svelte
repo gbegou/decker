@@ -21,14 +21,12 @@
 
   interface Props {
     subject: PdfSubject;
-    /** Which slides are chosen first; left out for a document. */
-    slides?: SlidesPdf;
     /** Asks where and writes the file. `keep` puts the choices in the document: called once the file has a place. */
     onexport: (choices: PdfChoices, slides: SlidesPdf, keep: () => void) => void;
     /** Closes the box. */
     onclose: () => void;
   }
-  let { subject, slides, onexport, onclose }: Props = $props();
+  let { subject, onexport, onclose }: Props = $props();
 
   const SLIDES = [
     { value: "Handout", words: "pdf.handout", hint: "pdf.handoutHint" },
@@ -37,9 +35,7 @@
     { value: "Notes", words: "pdf.notes", hint: "pdf.notesHint" },
   ] as const;
 
-  // The choice starts as asked, and is then the person's.
-  // svelte-ignore state_referenced_locally
-  let of = $state<SlidesPdf>(slides ?? "Handout");
+  let of = $state<SlidesPdf>("Handout");
   const slidesHint = $derived(SLIDES.find((one) => one.value === of)?.hint ?? "pdf.handoutHint");
 
   /** The part with the fields. */
@@ -63,6 +59,7 @@
       file = structuredClone(said.meta.file);
       hidden = said.meta.hide_authors;
     }
+    if (said.slides) of = said.slides;
     kept = said;
     // The fields can be reached from now on: the first one takes the keyboard.
     await tick();
@@ -113,7 +110,7 @@
   function keep(): void {
     if (!kept) return;
     const meta = kept.meta && { ...kept.meta, file: $state.snapshot(file), hide_authors: hidden };
-    subject.keep({ standard, meta }, { ...kept, standard: Pdf.standardOf(kept.standard).value });
+    subject.keep({ standard, meta, slides: kept.slides && of }, { ...kept, standard: Pdf.standardOf(kept.standard).value });
   }
 
   /** Today, for the field of the date when a date of one's own is first chosen. */
@@ -143,7 +140,7 @@
       }}
     >
       <div class="body" inert={!kept} bind:this={body}>
-        {#if slides}
+        {#if subject.hasSlides}
           <label class="row">
             <span>{say("pdf.slides")}</span>
             <select bind:value={of} aria-describedby="pdf-slides">
@@ -210,7 +207,7 @@
           </label>
           {@render hint("pdf-anonymous", say("pdf.anonymousHint"))}
           {#if kept?.meta}
-            {#if !slides}
+            {#if !subject.hasSlides}
               <label class="check">
                 <input type="checkbox" bind:checked={hidden} aria-describedby="pdf-hide" />
                 <span>{say("pdf.hideAuthors")}</span>

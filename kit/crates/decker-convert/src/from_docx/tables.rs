@@ -121,7 +121,7 @@ impl Importer<'_> {
             return false;
         }
         let bookmarks: Vec<String> = lines.iter().flat_map(|line| line.bookmarks.clone()).collect();
-        let equation = Equation { source: (*source).clone(), numbered: !words.is_empty() };
+        let equation = Equation { source: (*source).clone(), numbered: !words.is_empty(), ..Equation::default() };
         let revision = lines.iter().find_map(|line| line.mark.clone());
         let attrs = BlockAttrs { revision, ..BlockAttrs::default() };
         self.push(attrs, BlockKind::Equation(equation), bookmarks);

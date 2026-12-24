@@ -85,6 +85,7 @@
         <ElementPanel
           bind:this={elementPanel}
           names={(typed) => presentation.complete(typed, true)}
+          spoken={(source) => presentation.sayFormula(source)}
           latex={(source) => presentation.readLatex(source)}
           {onwent}
           {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)}

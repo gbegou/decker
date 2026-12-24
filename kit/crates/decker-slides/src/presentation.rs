@@ -33,6 +33,48 @@ pub struct Settings {
     /// The standard the PDF meets, as in a document's layout (`a-2b`, `ua-1`); empty for none.
     #[serde(default)]
     pub pdf_standard: String,
+    /// The slides its PDF was last made of: they are proposed for the next one.
+    #[serde(default)]
+    pub pdf_slides: SlidesPdf,
+}
+
+/// Which PDF of a presentation is made.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub enum SlidesPdf {
+    /// The talk: one page a click, the builds played, the slides of the talk only.
+    Talk,
+    /// The handout: one page a slide, every element at its place, the slides of the
+    /// handout only.
+    #[default]
+    Handout,
+    /// Every slide, drafts too, one page a slide, numbered as in the editor: to
+    /// proofread.
+    Everything,
+    /// The speaker's notes: one page of paper a slide of the talk, the slide and its notes
+    /// under it.
+    Notes,
+}
+
+impl SlidesPdf {
+    /// Each choice and its word in the file.
+    const WORDS: [(SlidesPdf, &'static str); 4] = [
+        (SlidesPdf::Talk, "talk"),
+        (SlidesPdf::Handout, "handout"),
+        (SlidesPdf::Everything, "everything"),
+        (SlidesPdf::Notes, "notes"),
+    ];
+
+    /// Its word in the file; none for the handout, which is what a file that says nothing means.
+    pub(crate) fn word(self) -> String {
+        let word = SlidesPdf::WORDS.iter().find(|(one, _)| *one == self && self != SlidesPdf::default());
+        word.map(|(_, word)| (*word).to_string()).unwrap_or_default()
+    }
+
+    /// The choice a word of the file stands for; the handout for an unknown one: a proposal is
+    /// not worth refusing a file for.
+    pub(crate) fn of_word(word: &str) -> SlidesPdf {
+        SlidesPdf::WORDS.iter().find(|(_, one)| *one == word).map(|(one, _)| *one).unwrap_or_default()
+    }
 }
 
 /// Where an element is kept: the list it is in.

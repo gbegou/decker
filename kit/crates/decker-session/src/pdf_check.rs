@@ -3,13 +3,11 @@
 //! Typst checks the standard too, when it writes the file; but it says "missing alt text" as many
 //! times as there are pictures, and not which. Here the document itself is read, at once and
 //! without typesetting, so that a window can list what to do while the options are chosen. What
-//! only the pages tell (a letter no font has) stays for Typst to say.
+//! only the pages tell (a letter no font has, a picture inside Typst code) stays for Typst to say.
 
-use decker_doc::{BlockId, BlockKind, Diagnostic, Document, FileDate, Picture, Place, WrittenMetadata};
+use decker_doc::{BlockKind, Diagnostic, Document, FileDate, Picture, Place, WrittenMetadata};
 use decker_slides::{Element, ElementKind, Presentation, SlideId};
-use decker_text::InlineKind;
 
-use crate::check::atoms;
 use crate::pdf_choices::PdfChoices;
 
 /// What a standard demands of a file.
@@ -17,10 +15,13 @@ use crate::pdf_choices::PdfChoices;
 struct Demands {
     /// Its name, as people know it.
     name: &'static str,
-    /// A description of every picture and formula, and the tags that carry it.
+    /// A description of every picture, and the tags that carry it. Formulas need one too, and always
+    /// have it: decker makes the words of those nobody described.
     descriptions: bool,
     /// A title.
     title: bool,
+    /// Headings that go down one level at a time.
+    levels: bool,
     /// A date.
     date: bool,
 }
@@ -30,12 +31,12 @@ impl Demands {
     fn of(standard: &str) -> Option<Demands> {
         let standard = standard.trim().to_ascii_lowercase();
         if standard.starts_with("ua") {
-            return Some(Demands { name: "PDF/UA", descriptions: true, title: true, date: false });
+            return Some(Demands { name: "PDF/UA", descriptions: true, title: true, levels: true, date: false });
         }
         let archive = standard.starts_with("a-");
         // The levels whose name ends with an a are for accessible archives.
         let descriptions = standard.ends_with('a');
-        archive.then_some(Demands { name: "PDF/A", descriptions, title: false, date: true })
+        archive.then_some(Demands { name: "PDF/A", descriptions, title: false, levels: false, date: true })
     }
 
     /// What is wrong with the file as a whole.
@@ -61,6 +62,18 @@ impl Demands {
         found
     }
 
+    /// What is wrong with a heading, after one of the level `above` (0 for the first).
+    fn of_heading(self, above: u8, level: u8, place: Place, found: &mut Vec<Diagnostic>) {
+        if self.levels && level > above + 1 {
+            let message = format!(
+                "{} needs headings without a missing level: this one can be of level {} at most.",
+                self.name,
+                above + 1
+            );
+            found.push(Diagnostic::error("pdf.heading", place, message));
+        }
+    }
+
     /// What is wrong with a picture.
     fn of_picture(self, picture: &Picture, place: Place, found: &mut Vec<Diagnostic>) {
         let source = &picture.source;
@@ -71,14 +84,6 @@ impl Demands {
         } else if self.descriptions && picture.alt.trim().is_empty() {
             let message = format!("{} needs a description of the picture {source}.", self.name);
             found.push(Diagnostic::error("pdf.description", place, message));
-        }
-    }
-
-    /// Says that a formula has no description.
-    fn of_formula(self, place: Place, found: &mut Vec<Diagnostic>) {
-        if self.descriptions {
-            let message = format!("{} needs a description of every formula, which decker cannot write yet.", self.name);
-            found.push(Diagnostic::error("pdf.formula", place, message));
         }
     }
 }
@@ -95,18 +100,17 @@ impl Demands {
 /// assert!(check_pdf(&document, &choices("a-2b")).is_empty());
 /// // No title, and a picture nobody described.
 /// assert_eq!(check_pdf(&document, &choices("ua-1")).len(), 2);
+/// // No title, and a section missing above the subsection.
+/// let document = decker_doc::format::read("## Tides\n\n### Spring\n\n# Waves\n", &BTreeSet::new())?;
+/// assert_eq!(check_pdf(&document, &choices("ua-1")).len(), 2);
 /// # Ok::<(), decker_doc::format::FormatError>(())
 /// ```
 pub fn check_pdf(document: &Document, choices: &PdfChoices) -> Vec<Diagnostic> {
     let standard = choices.standard.as_deref().unwrap_or(&document.layout.output.pdf_standard);
     let Some(demands) = Demands::of(standard) else { return Vec::new() };
     let mut found = demands.of_file(&choices.written(&document.meta), choices);
-    let formulas: Vec<(BlockId, Place)> = atoms(document)
-        .iter()
-        .filter(|atom| matches!(atom.kind, InlineKind::Math(_)))
-        .filter_map(|atom| Some((atom.place().block()?, atom.place())))
-        .collect();
-    // One line a block is enough: a page of mathematics would fill the list with the same words.
+    // The level of the heading before.
+    let mut above = 0;
     for block in document.blocks() {
         match &block.kind {
             BlockKind::Figure(figure) => {
@@ -114,11 +118,11 @@ pub fn check_pdf(document: &Document, choices: &PdfChoices) -> Vec<Diagnostic> {
                     demands.of_picture(picture, Place::Block(block.id), &mut found);
                 }
             }
-            BlockKind::Equation(_) => demands.of_formula(Place::Block(block.id), &mut found),
+            BlockKind::Heading(heading) => {
+                demands.of_heading(above, heading.level, Place::Block(block.id), &mut found);
+                above = heading.level;
+            }
             _ => {}
-        }
-        if let Some((_, place)) = formulas.iter().find(|(inside, _)| *inside == block.id) {
-            demands.of_formula(place.clone(), &mut found);
         }
     }
     found
@@ -141,7 +145,6 @@ fn in_elements(demands: Demands, slide: SlideId, elements: &[Element], found: &m
         let place = || Place::Slide { slide: slide.0, element: Some(element.id.0) };
         match &element.kind {
             ElementKind::Picture(picture) => demands.of_picture(&picture.picture, place(), found),
-            ElementKind::Formula(_) => demands.of_formula(place(), found),
             ElementKind::Group(group) => in_elements(demands, slide, &group.elements, found),
             _ => {}
         }

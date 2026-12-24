@@ -387,9 +387,9 @@ fn a_pdf_is_as_the_document_says_and_as_is_chosen_for_it_alone() {
     let codes = |choices| -> Vec<String> {
         check_pdf(open.document(), choices).into_iter().map(|one| one.code.into()).collect()
     };
-    assert_eq!(codes(&accessible), ["pdf.anonymous", "pdf.formula"]);
+    assert_eq!(codes(&accessible), ["pdf.anonymous"]);
     let part = PdfChoices { pages: "1".into(), metadata: None, ..accessible.clone() };
-    assert_eq!(codes(&part), ["pdf.pages", "pdf.formula"]);
+    assert_eq!(codes(&part), ["pdf.pages"]);
     assert!(made(&part).expect_err("refused").contains("all the pages"));
     assert!(made(&accessible).expect_err("refused").contains("anonymous"));
     assert!(codes(&PdfChoices { standard: Some("a-2b".into()), ..usual }).is_empty());

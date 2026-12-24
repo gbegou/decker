@@ -13,7 +13,7 @@ fn formulas_and_raw_typst_nested_without_end_leave_the_rest_of_the_page() {
     document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("Before.") }));
     for (open, close) in [("(", ")"), ("sqrt(", ")"), ("x^(", ")"), ("x^", "x"), ("a/", "b")] {
         let source = format!("{}x{}", open.repeat(deep), close.repeat(deep));
-        document.push(BlockKind::Equation(Equation { source: source.clone(), numbered: true }));
+        document.push(BlockKind::Equation(Equation { source: source.clone(), numbered: true, ..Equation::default() }));
         document.push(BlockKind::Paragraph(Paragraph { text: Text::from_inlines(vec![Inline::math(&source)]) }));
     }
     let typst = format!("{}x{}", "#[".repeat(deep), "]".repeat(deep));

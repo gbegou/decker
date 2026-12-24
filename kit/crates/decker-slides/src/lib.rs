@@ -85,7 +85,7 @@ pub use kinds::{
     CellFill, Formula, Group, Mask, Outline, PictureBox, Play, References, TableBox, TextBox, TypstBox, Video,
 };
 pub use operation::{Operation, OperationError, Transaction};
-pub use presentation::{Container, Presentation, Section, Settings};
+pub use presentation::{Container, Presentation, Section, Settings, SlidesPdf};
 pub use reuse::{Brought, BroughtFormatting, Needs};
 pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
 pub use review::{merged, CommentOn, Proposal, Proposed, Review, SlideComment, Stale};

@@ -195,6 +195,8 @@ struct Writer<'a> {
     pages: Vec<PageOf>,
     /// How many notes the slides written so far hold.
     notes_before: usize,
+    /// Whether a section and a subsection are open: the level of the next title in the PDF.
+    open_marks: [bool; 2],
     /// The number of the first note of each element of the slide being written.
     first_notes: BTreeMap<ElementId, usize>,
 }
@@ -273,6 +275,7 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
         regions: Vec::new(),
         pages: Vec::new(),
         notes_before: 0,
+        open_marks: [false; 2],
         first_notes: BTreeMap::new(),
     };
     let mut content = Content::new();

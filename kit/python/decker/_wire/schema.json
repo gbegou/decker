@@ -2437,6 +2437,34 @@
         {
           "properties": {
             "type": {
+              "const": "SayFormula",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "formula": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "formula"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "PdfCheck",
               "type": "string"
             },
@@ -7324,6 +7352,10 @@
     },
     "Equation": {
       "properties": {
+        "alt": {
+          "default": "",
+          "type": "string"
+        },
         "numbered": {
           "type": "boolean"
         },
@@ -7884,6 +7916,10 @@
     },
     "Formula": {
       "properties": {
+        "alt": {
+          "default": "",
+          "type": "string"
+        },
         "color": {
           "anyOf": [
             {
@@ -14589,6 +14625,25 @@
         {
           "properties": {
             "type": {
+              "const": "FormulaSaid",
+              "type": "string"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "PdfCheck",
               "type": "string"
             },
@@ -15894,6 +15949,10 @@
       "properties": {
         "citation_style": {
           "type": "string"
+        },
+        "pdf_slides": {
+          "$ref": "#/$defs/SlidesPdf",
+          "default": "Handout"
         },
         "pdf_standard": {
           "default": "",

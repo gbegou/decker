@@ -18,6 +18,9 @@ pub(super) fn write(equation: &Equation, block: &BlockAttrs) -> Vec<String> {
     if !equation.numbered {
         attrs.class("unnumbered");
     }
+    if !equation.alt.is_empty() {
+        attrs.pair("alt", &equation.alt);
+    }
     let source = equation.source.trim();
     if !source.contains('\n') {
         return vec![join_attrs(&format!("{FENCE} {source} {FENCE}"), &attrs)];
@@ -51,5 +54,6 @@ fn draft(source: &str, after: &str) -> Draft {
     let mut block = BlockAttrs::default();
     read_common(&attrs, &mut block);
     let numbered = !(attrs.has("unnumbered") || attrs.has("-"));
-    (block, BlockKind::Equation(Equation { source: source.to_string(), numbered }))
+    let alt = attrs.get("alt").unwrap_or_default().to_string();
+    (block, BlockKind::Equation(Equation { source: source.to_string(), numbered, alt }))
 }

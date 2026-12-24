@@ -88,7 +88,7 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "PdfCheck", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
 /**
  * What keeps the document from the standard chosen, each with its place.
  */

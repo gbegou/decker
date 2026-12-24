@@ -78,6 +78,10 @@ pub(super) struct FileRecord {
     #[serde(skip_serializing_if = "is_default")]
     #[schemars(skip)]
     pub pdf_standard: String,
+    /// The slides its PDF is made of: `talk`, `everything`, `notes`; nothing for the handout.
+    #[serde(skip_serializing_if = "is_default")]
+    #[schemars(skip)]
+    pub pdf_slides: String,
     /// The metadata of the files made of it.
     #[serde(skip_serializing_if = "is_default")]
     #[schemars(skip)]
@@ -521,7 +525,7 @@ pub(super) struct ElementRecord {
     /// Picture, table: the caption, as Markdown.
     #[serde(skip_serializing_if = "is_default")]
     pub caption: String,
-    /// Picture: what it shows.
+    /// Picture: what it shows. Formula: what it says in words, when decker's do not do.
     #[serde(skip_serializing_if = "is_default")]
     pub alt: String,
     /// Picture: what is cut off each side, `[left, bottom, right, top]` in points.

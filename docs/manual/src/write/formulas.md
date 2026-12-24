@@ -43,6 +43,14 @@ line of its own when it was so in LaTeX.
 In the panel, **Numbered** switches the number off. Write a **label**, such as `eq:energy`, to
 [refer to it](references.md).
 
+## Formulas for a screen reader
+
+A PDF carries words for each formula, for people who listen to it: decker makes them from the formula, in English,
+French, German or Spanish, as the text is. In other languages it gives the signs themselves.
+
+For a formula on its own line, the panel shows these words in gray under **Alt text**. Type others when the meaning says
+more than the signs, such as "the mass is conserved".
+
 ## Symbols you use everywhere
 
 Define the symbol once, as a [notation](notations.md), and write its name in formulas: in the

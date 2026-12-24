@@ -289,7 +289,7 @@ impl Importer<'_> {
         for (rank, source) in line.display.iter().enumerate() {
             let (source, own) = word_number(source);
             numbered |= own;
-            let equation = Equation { source, numbered: numbered && rank + 1 == count };
+            let equation = Equation { source, numbered: numbered && rank + 1 == count, ..Equation::default() };
             self.push(attrs.clone(), BlockKind::Equation(equation), bookmarks.take().unwrap_or_default());
         }
     }

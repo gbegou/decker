@@ -156,12 +156,16 @@ pub struct Equation {
     pub source: String,
     /// Whether it takes a number.
     pub numbered: bool,
+    /// What it says, in words, for people who listen to the PDF; empty for the words decker
+    /// makes from the formula (`decker-typeset/src/spoken`).
+    #[serde(default)]
+    pub alt: String,
 }
 
 impl Default for Equation {
     /// An empty numbered formula.
     fn default() -> Equation {
-        Equation { source: String::new(), numbered: true }
+        Equation { source: String::new(), numbered: true, alt: String::new() }
     }
 }
 

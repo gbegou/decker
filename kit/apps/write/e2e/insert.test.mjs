@@ -54,6 +54,15 @@ test("an equation is added on its own line, with its number and a label", async 
   await save(page);
   const text = await readFile(file, "utf8");
   assert.match(text, /## Method\n\n\$\$\s*a\^2 \+ b\^2 = c\^2\s*\$\$ ?\{#eq:pythagoras\}/);
+
+  // Its words for a screen reader are shown, and others can take their place.
+  const words = page.getByLabel("Alt text", { exact: true });
+  const made = "a squared plus b squared equals c squared";
+  await until(async () => (await words.getAttribute("placeholder")) === made, "the words of the formula");
+  await words.fill("the theorem of Pythagoras");
+  await page.keyboard.press("Tab");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\{#eq:pythagoras alt="the theorem of Pythagoras"\}/);
   await page.close();
 });
 

@@ -119,7 +119,7 @@ impl Writer<'_> {
                 self.element(&scene, element, None, &mut body);
             }
             // The bookmarks are given once a slide, on its first page.
-            let marks = if rank == 0 { marks(slide) } else { Vec::new() };
+            let marks = if rank == 0 { self.marks(slide) } else { Vec::new() };
             let call = match self.options.pages {
                 Pages::Notes => self.notes_page(slide, &variables),
                 Pages::Slides | Pages::Clicks | Pages::Layers => Call::new("slides.slide"),
@@ -132,6 +132,28 @@ impl Writer<'_> {
         if layered {
             self.write_layers(&scene, slide, &variables, out);
         }
+    }
+
+    /// The headings a slide gives the PDF's bookmarks: the section and the subsection it
+    /// starts, and its title. No level is skipped, which PDF/UA refuses: the title of a slide
+    /// outside any section is of the first level.
+    fn marks(&mut self, slide: &Slide) -> Vec<Value> {
+        let mark = |level: usize, title: &str| Value::dict([("level", level.into()), ("title", Value::string(title))]);
+        let level = |open: [bool; 2]| 1 + open.into_iter().filter(|open| *open).count();
+        let mut marks = Vec::new();
+        if let Some(section) = &slide.attrs.section {
+            marks.push(mark(1, section));
+            self.open_marks = [true, false];
+        }
+        if let Some(subsection) = &slide.attrs.subsection {
+            marks.push(mark(level([self.open_marks[0], false]), subsection));
+            self.open_marks[1] = true;
+        }
+        let title = slide.title();
+        if !title.is_empty() {
+            marks.push(mark(level(self.open_marks), &title));
+        }
+        marks
     }
 
     /// Counts the notes of a slide that is not written, for the numbers of those after it.
@@ -179,22 +201,4 @@ pub(super) fn has_notes(element: &Element) -> bool {
 /// The background of a slide: its own, else its layout's.
 pub(super) fn background(scene: &Scene, slide: &Slide) -> Value {
     slide.attrs.background.or(scene.layout.background).map_or(Value::None, color)
-}
-
-/// The headings a slide gives the PDF's bookmarks: the section and the subsection it
-/// starts, and its title.
-fn marks(slide: &Slide) -> Vec<Value> {
-    let mark = |level: u8, title: &str| Value::dict([("level", level.into()), ("title", Value::string(title))]);
-    let mut marks = Vec::new();
-    if let Some(section) = &slide.attrs.section {
-        marks.push(mark(1, section));
-    }
-    if let Some(subsection) = &slide.attrs.subsection {
-        marks.push(mark(2, subsection));
-    }
-    let title = slide.title();
-    if !title.is_empty() {
-        marks.push(mark(3, &title));
-    }
-    marks
 }

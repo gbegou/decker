@@ -518,6 +518,10 @@ impl Host {
             Call::AddPictureData { session, name, data } => {
                 (session, Box::new(move |open| picture_from(open.folder(), &name, &data)))
             }
+            Call::SayFormula { session, formula } => {
+                let engine = Arc::clone(&self.engine);
+                (session, Box::new(move |open| Reply::FormulaSaid(open.say_formula(&engine, &formula))))
+            }
             Call::PdfCheck { session, choices } => (session, Box::new(move |open| pdf_check(open, &choices))),
             Call::ExportPdf { session, path, choices } => {
                 // The pages shown may be an echo: what is exported is typeset whole.

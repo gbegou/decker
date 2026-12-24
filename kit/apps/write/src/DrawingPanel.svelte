@@ -39,6 +39,7 @@
           {element}
           clicks={clicksOf(slide)}
           run={(command) => drawing.run(command)}
+          spoken={(source) => drawing.sayFormula(source)}
           cell={cellOf(drawing.selection)}
           measure={(source) => drawing.pictureSize(source)}
         />

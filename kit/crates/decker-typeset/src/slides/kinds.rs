@@ -262,6 +262,9 @@ pub(super) fn formula(scene: &Scene, formula: &Formula, appearance: &Appearance)
     if let Some(chosen) = appearance.color.or(formula.color).or(scene.layout.style.color) {
         call = call.named("color", color(chosen));
     }
+    if !formula.alt.is_empty() {
+        call = call.named("alt", formula.alt.as_str());
+    }
     content_of(call.arg(math))
 }
 

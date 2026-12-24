@@ -23,6 +23,7 @@
   import LabelField from "./inspect/LabelField.svelte";
   import TablePanel from "./inspect/TablePanel.svelte";
   import RawPanel from "./inspect/RawPanel.svelte";
+  import Spoken from "./inspect/Spoken.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -245,6 +246,15 @@
       />
       <span>{say("equation.numbered")}</span>
     </label>
+    <Spoken
+      alt={equation.alt}
+      source={equation.source}
+      spoken={(source) => document.sayFormula(source)}
+      onchange={(alt) =>
+        changeBlock((copy) => {
+          if (copy.kind.type === "Equation") copy.kind.value.alt = alt;
+        })}
+    />
   {:else if block?.kind.type === "Table" && cell}
     <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} {onwent}>
       {@render labelField(block)}

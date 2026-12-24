@@ -99,6 +99,8 @@ pub use open::{
     NotationsChanged, NotationsError, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart,
 };
 pub use pdf_check::{check_pdf, check_slides_pdf};
+// It is kept in the presentation, and named with the calls that make the PDF.
+pub use decker_slides::SlidesPdf;
 pub use pdf_choices::{pages_of, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
@@ -106,7 +108,7 @@ pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, LayerPicture, MisspeltSlide, OpenPresentation,
     Pointer, Presenting, SlideDelta, SlideHistory, SlideInput, SlideLayer, SlideLayers, SlideMisspellings,
     SlideMisspelt, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError, SlideSquiggle, SlideStepped,
-    SlidesPdf, TextShown,
+    TextShown,
 };
 // Slides and layouts that go from one presentation to another (see `slides/reuse.rs`).
 pub use slides::{compare as compare_states, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};

@@ -181,7 +181,8 @@ fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     letters.sort();
 
     // A formula there: every one after it has another number.
-    let equation = decker_doc::Equation { source: String::from("z = 1"), numbered: true };
+    let equation =
+        decker_doc::Equation { source: String::from("z = 1"), numbered: true, ..decker_doc::Equation::default() };
     let kind = Box::new(decker_doc::BlockKind::Equation(equation));
     let command = Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false };
     let started = Instant::now();

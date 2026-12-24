@@ -9,7 +9,11 @@ use decker_text::{Acronym, AcronymForm, CharStyle, Inline, InlineKind, Text};
 /// that only has the name inside a string.
 fn document() -> Document {
     let mut document = Document::new();
-    document.push(BlockKind::Equation(Equation { source: "velocity * t".into(), numbered: false }));
+    document.push(BlockKind::Equation(Equation {
+        source: "velocity * t".into(),
+        numbered: false,
+        ..Equation::default()
+    }));
     let acronym = Inline::new(InlineKind::Acronym(Acronym { key: "dns".into(), form: AcronymForm::Auto }));
     let text = Text::from_inlines(vec![
         Inline::run("With ", CharStyle::default()),
@@ -17,7 +21,11 @@ fn document() -> Document {
         acronym,
     ]);
     document.push(BlockKind::Paragraph(Paragraph { text }));
-    document.push(BlockKind::Equation(Equation { source: "\"velocity\" + velocityb".into(), numbered: false }));
+    document.push(BlockKind::Equation(Equation {
+        source: "\"velocity\" + velocityb".into(),
+        numbered: false,
+        ..Equation::default()
+    }));
     document
 }
 

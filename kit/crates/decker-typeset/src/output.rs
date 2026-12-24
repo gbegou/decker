@@ -12,7 +12,7 @@ use typst::layout::{PageRanges, PagedDocument};
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
 
 use crate::engine::{Compiled, Origin};
-use crate::pictures_clean;
+use crate::{pictures_clean, spoken};
 
 /// Why a PDF could not be written.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -194,11 +194,16 @@ impl Compiled {
             // The pages are shared, not copied.
             describe_as(document.to_mut(), metadata);
         }
+        let tagged = asked.tagged && asked.pages.is_none();
+        // The words of the formulas are read through the tags: without them they go nowhere.
+        if tagged {
+            spoken::describe(document.to_mut());
+        }
         // Typst counts pages from 1, in ranges; each page kept is a range of its own.
         let one = |page: &usize| NonZeroUsize::new(page + 1).map(|one| Some(one)..=Some(one));
         let options = PdfOptions {
             standards,
-            tagged: asked.tagged && asked.pages.is_none(),
+            tagged,
             timestamp: now.and_then(datetime).map(Timestamp::new_utc),
             page_ranges: asked.pages.map(|pages| PageRanges::new(pages.iter().filter_map(one).collect())),
             // The id of the file, when it has no title and no author, comes from the pages alone.

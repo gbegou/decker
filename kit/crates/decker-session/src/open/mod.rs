@@ -339,6 +339,12 @@ impl OpenDocument {
         Some(write(&whole.compiled).and_then(|pdf| pdf.map_err(|error| error.to_string())))
     }
 
+    /// The words a PDF would give to a displayed formula of this document; `None` for one that
+    /// Typst refuses.
+    pub fn say_formula(&self, engine: &Engine, source: &str) -> Option<String> {
+        self.companions.say_formula(engine, &self.folder, &self.document.meta.language, source)
+    }
+
     /// Whether someone else wrote the file since it was read or written here. A file that is gone
     /// is no version of someone else's: saving makes it again.
     pub fn is_changed_outside(&self) -> bool {

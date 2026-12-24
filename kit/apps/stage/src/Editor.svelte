@@ -255,13 +255,9 @@
   /** The end of the name proposed for the PDF of each choice of slides. */
   const PDF_NAMES: Record<SlidesPdf, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
 
-  /** The slides last exported in this window: they are chosen when the box opens again. */
-  let exported = $state<SlidesPdf>("Handout");
-
   /** Asks where, keeps the choices in the presentation, and writes the PDF. */
   function exportPdf(choices: PdfChoices, slides: SlidesPdf, keep: () => void): void {
     closePdf();
-    exported = slides;
     void work.exportWith(`${presentation.name}${PDF_NAMES[slides]}.pdf`, async (path) => {
       keep();
       await presentation.exportPdf(path, slides, choices);
@@ -522,7 +518,7 @@
     />
   {/if}
   {#if view.pdf}
-    <PdfDialog subject={slidesPdf(presentation)} slides={exported} onexport={exportPdf} onclose={closePdf} />
+    <PdfDialog subject={slidesPdf(presentation)} onexport={exportPdf} onclose={closePdf} />
   {/if}
   {#if view.help}
     <Help

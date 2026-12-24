@@ -181,6 +181,7 @@ export const write = {
   "formula.takeName": hint("Tab inserts the notation; the arrow keys choose another."),
   "formula.hint": hint("Press Enter to finish. Examples: E = m c^2, sum_(i=1)^n x_i, alpha/beta."),
   "equation.numbered": label("Numbered"),
+  "equation.altHint": example("Made from the formula"),
   "block.label": label("Label"),
   "block.labelTitle": hint("The name cross-references use: letters, digits and : . _ - only."),
   "citation.form": label("Format"),

@@ -182,7 +182,7 @@ impl<'a> Preparer<'a> {
             Some(environment) => format!("\\begin{{{environment}}}\n{}\n\\end{{{environment}}}", converted.latex),
             None => converted.latex,
         };
-        (attrs, BlockKind::Equation(Equation { source, numbered: equation.numbered }))
+        (attrs, BlockKind::Equation(Equation { source, numbered: equation.numbered, ..Equation::default() }))
     }
 
     /// Converts a formula from Typst to TeX math, the names of the notations becoming

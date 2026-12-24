@@ -4,12 +4,12 @@
 //! [`Shown`](crate::Shown): a [`SlideDelta`] after every change, with the pages of the
 //! slides that changed; a [`SlideShown`] when only the selection moved.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use ts_rs::TS;
 
 use decker_doc::Diagnostic;
 use decker_slides::edit::Selection;
-use decker_slides::{ElementId, Output, Rect, Size, SlideId};
+use decker_slides::{ElementId, Output, Rect, Size, SlideId, SlidesPdf};
 use decker_text::{CharStyle, InlineKind};
 use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
@@ -160,30 +160,12 @@ pub struct SlideDelta {
     pub redo: Option<String>,
 }
 
-/// Which PDF of a presentation is made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
-pub enum SlidesPdf {
-    /// The talk: one page a click, the builds played, the slides of the talk only.
-    Talk,
-    /// The handout: one page a slide, every element at its place, the slides of the
-    /// handout only.
-    Handout,
-    /// Every slide, drafts too, one page a slide, numbered as in the editor: to
-    /// proofread.
-    Everything,
-    /// The speaker's notes: one page of paper a slide of the talk, the slide and its notes
-    /// under it.
-    Notes,
-}
-
-impl SlidesPdf {
-    /// The pages and the output the PDF is typeset with; no output for every slide.
-    pub fn typesetting(self) -> (Pages, Option<Output>) {
-        match self {
-            SlidesPdf::Talk => (Pages::Clicks, Some(Output::Talk)),
-            SlidesPdf::Handout => (Pages::Slides, Some(Output::Handout)),
-            SlidesPdf::Everything => (Pages::Slides, None),
-            SlidesPdf::Notes => (Pages::Notes, Some(Output::Talk)),
-        }
+/// The pages and the output a PDF of these slides is typeset with; no output for every slide.
+pub(crate) fn typesetting(of: SlidesPdf) -> (Pages, Option<Output>) {
+    match of {
+        SlidesPdf::Talk => (Pages::Clicks, Some(Output::Talk)),
+        SlidesPdf::Handout => (Pages::Slides, Some(Output::Handout)),
+        SlidesPdf::Everything => (Pages::Slides, None),
+        SlidesPdf::Notes => (Pages::Notes, Some(Output::Talk)),
     }
 }

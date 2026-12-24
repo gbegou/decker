@@ -18,7 +18,8 @@ The box of the PDF asks which slides:
 | **All slides** | To read through. |
 | **Speaker notes** | Each slide of the talk with its notes under it, on A4. |
 
-The standard, the tags and the metadata are those of decker Write: see
+The presentation keeps your choice for the next time. The standard, the tags and the metadata are those of decker
+Write: see
 [PDF options](../write/export.md#pdf-options).
 
 A PDF carries its fonts and looks the same everywhere. A PowerPoint file only names them: on a computer without

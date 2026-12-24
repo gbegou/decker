@@ -22,7 +22,7 @@ was.
 | Option | What it does | When to change it |
 |---|---|---|
 | **Pages** | Writes some of the pages: `1-3, 7`. Empty means all. | to send one chapter or one page |
-| **PDF standard** | *PDF/A-2b* is for keeping: the file needs a date, and no picture may itself be a PDF. *PDF/UA* is for readers who use a screen reader: it needs a title and a description of every picture. | an archive, a university or a funder asks for it |
+| **PDF standard** | *PDF/A-2b* is for keeping: the file needs a date, and no picture may itself be a PDF. *PDF/UA* is for readers who use a screen reader: it needs a title, a description of every picture, and headings that skip no level; formulas are [described for you](formulas.md#formulas-for-a-screen-reader). | an archive, a university or a funder asks for it |
 | **Accessibility tags** | Let screen readers follow the text, and keep the order of words when copying. | leave them on, unless the file must be small |
 | **Anonymous file** | Writes no title, author, subject, keywords or date, and removes the camera data of the pictures. | a blind review |
 | **Hide authors** | Leaves the authors, their institutions and addresses out of the title block and the headers. | a blind review |

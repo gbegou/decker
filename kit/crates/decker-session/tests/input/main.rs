@@ -454,7 +454,9 @@ fn a_formula_is_put_at_the_caret_selected_by_a_double_click_and_edited_in_place(
 #[test]
 fn a_block_is_put_after_the_caret_and_an_empty_paragraph_becomes_it() {
     use decker_doc::Equation;
-    let equation = |source: &str| Box::new(BlockKind::Equation(Equation { source: source.into(), numbered: true }));
+    let equation = |source: &str| {
+        Box::new(BlockKind::Equation(Equation { source: source.into(), numbered: true, ..Equation::default() }))
+    };
     let (_place, mut open) = open("One.\n\nTwo.\n");
     caret_at(&mut open, 0, 2);
     assert!(open.input(Input::PutBlock(equation("a = b"))).expect("put"));
@@ -573,7 +575,8 @@ fn the_selection_and_the_section_are_counted() {
 #[test]
 fn words_typed_with_a_block_selected_go_after_it() {
     use decker_doc::Equation;
-    let equation = Box::new(BlockKind::Equation(Equation { source: "a = b".into(), numbered: true }));
+    let equation =
+        Box::new(BlockKind::Equation(Equation { source: "a = b".into(), numbered: true, ..Equation::default() }));
     let (_place, mut open) = open("One.\n");
     caret_at(&mut open, 0, 4);
     open.input(Input::PutBlock(equation)).expect("put");

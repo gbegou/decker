@@ -1,0 +1,62 @@
+//! The words of formulas in the PDF, and PDF/UA, which refuses a formula without any.
+
+use std::collections::BTreeSet;
+
+use decker_slides::{Container, ElementAttrs, ElementKind, Formula, Presentation, Rect, SlideAttrs};
+use decker_typeset::slides::typeset as typeset_slides;
+use decker_typeset::{typeset, ByParts, Engine, Files, Options, PdfRequest};
+
+mod common;
+use common::everything;
+
+/// Formulas in the text, a heading, a note and a table, displayed with a number and without; one
+/// has words of its own.
+const SOURCE: &str = "+++\ntitle = \"Tides\"\n[layout.headings]\nchapters = true\n+++\n\n\
+    # The angle $theta$\n\nThe depth $h/2$.^[Or $k^2$.]\n\n$$ sqrt(h) $$ {#eq:one}\n\n\
+    $$ E = m c^2 $$ {.unnumbered alt=\"energy is mass\"}\n\n# Waves\n\n\
+    $$ omega^3 $$ {alt=\"the cube\"}\n\n| a | b |\n|---|---|\n| $x_1$ | 2 |\n";
+
+/// What an accessible PDF asks for.
+const ACCESSIBLE: PdfRequest = PdfRequest { standard: "ua-1", tagged: true, pages: None, metadata: None, now: None };
+
+#[test]
+fn every_formula_of_a_document_has_words_and_the_file_is_pdf_ua() {
+    let document = decker_doc::format::read(SOURCE, &BTreeSet::new()).expect("a document");
+    for way in [ByParts::Never, ByParts::Always] {
+        let options = Options { by_parts: way, ..Options::default() };
+        let done = typeset(&Engine::new(), &document, &Files::none(), &options).expect("pages");
+        let request = PdfRequest { metadata: Some(&document.meta.written()), ..ACCESSIBLE };
+        let pdf = everything(&done.compiled.pdf_as(&request).expect("PDF/UA"));
+        for words in ["theta", "h over 2", "k squared", "square root of h", "energy is mass", "the cube", "x sub 1"] {
+            assert!(pdf.contains(words), "{words}, {way:?}");
+        }
+        // Words of one's own take the place of decker's.
+        assert!(!pdf.contains("E equals") && !pdf.contains("cubed"));
+        // The pages are as they were, for the window and for a file without tags.
+        let untagged = done.compiled.pdf_as(&PdfRequest { tagged: false, ..PdfRequest::default() }).expect("a PDF");
+        assert!(!everything(&untagged).contains("square root"));
+    }
+}
+
+#[test]
+fn the_formulas_of_slides_have_words() {
+    let mut presentation = Presentation::new();
+    presentation.meta.title = decker_text::Text::plain("Waves");
+    let slide = presentation.push_slide(SlideAttrs::default());
+    for (source, alt) in [("a/b", ""), ("E = m c^2", "energy is mass")] {
+        let formula = Formula { source: source.into(), alt: alt.into(), ..Formula::default() };
+        let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 200.0, 80.0), ..ElementAttrs::default() };
+        presentation.push_element(&Container::Slide(slide), attrs, ElementKind::Formula(formula));
+    }
+    // Sections and titles go down one level at a time, whatever the slides start.
+    let starts = |section: Option<&str>, subsection: Option<&str>| SlideAttrs {
+        section: section.map(String::from),
+        subsection: subsection.map(String::from),
+        ..SlideAttrs::default()
+    };
+    presentation.push_slide(starts(None, Some("Alone")));
+    presentation.push_slide(starts(Some("Tides"), Some("Spring")));
+    let done = typeset_slides(&Engine::new(), &presentation, &Files::none(), &Default::default()).expect("pages");
+    let pdf = everything(&done.compiled.pdf("ua-1", None).expect("PDF/UA"));
+    assert!(pdf.contains("a over b") && pdf.contains("energy is mass") && !pdf.contains("equals"));
+}

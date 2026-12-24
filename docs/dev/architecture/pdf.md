@@ -15,7 +15,7 @@ One dialog, **Export as PDF**, in Write and in Stage. The file is asked for afte
 | **Slides** (Stage) | Handout, Talk, All slides, Speaker notes | One sentence each. |
 | **PDF standard** | Plain PDF | For reading, printing and sending. Right in most cases. |
 | | PDF/A-2b, for archives | For archives and thesis deposits. Needs a date; takes no PDF as a picture. |
-| | PDF/UA, accessible | For readers who use a screen reader. Needs a title and a description of every picture. Not yet possible with formulas (see [below](#what-a-standard-demands-checked-before-the-export)). |
+| | PDF/UA, accessible | For readers who use a screen reader. Needs a title, a description of every picture, and headings that skip no level. Formulas are [described by decker](#the-words-of-a-formula). |
 | | Other… | the seven other levels of PDF/A, for a deposit that asks for one by name |
 | **Accessibility tags** | on, off | Let screen readers follow the text, and keep the order of words when copying. Without them the file is smaller. A PDF of some of the pages has none ([Typst cannot tag a part of a document](../typst-problems.md)). |
 | **Metadata** | the group below | What PDF viewers show under "Properties". |
@@ -61,7 +61,7 @@ the title block and the running heads. They stay in the document.
 
 What is chosen is kept **in the document**, not in the settings of the app: the next export is
 the same, on another computer too, and from the command line. Changing it is an edit that can be
-undone. Two choices are for one export only: the list of pages, since a forgotten `1-3` would send
+undone. Stage keeps the slides chosen too (`pdf_slides`), which is only a proposal for the next time. Two choices are for one export only: the list of pages, since a forgotten `1-3` would send
 three pages of a thesis, and the tags, which are on unless somebody wants a small file.
 
 In the file, nothing is written for what is left alone:
@@ -136,14 +136,34 @@ its place in the document. The command line prints the same list. The export can
 same, for the last word is Typst's: the dialog says that decker may refuse, or the file may not conform. Two sources:
 
 1. **The document**, at once (`decker-session/src/pdf_check.rs`): pictures without a description
-   and formulas (PDF/UA and the *a* levels), a PDF used as a picture (every level), no title, no
+   (PDF/UA and the *a* levels), a heading that skips a level (PDF/UA; the titles of slides
+   never do), a PDF used as a picture (every level), no title, no
    date, no tags.
 2. **Typst**, when the PDF is written: what only the pages tell (a letter no font has, a
-   transparent color in PDF/A-1).
+   transparent color in PDF/A-1, a picture without a description inside Typst code).
 
-**Formulas.** PDF/UA wants a description of each, and decker has no place to write one: a document
-with a formula cannot be a PDF/UA today. Proposed: the writer gives Typst a description made from
-the formula itself ("a over b squared"), and the person can replace that of a displayed one.
+## The words of a formula
+
+A screen reader cannot read a formula from its letters on the page: $a/b$ is an *a* above a *b*.
+PDF/UA asks for words with each. decker makes them from the formula itself ("E equals m c squared",
+"sum from i equals 1 to n of x sub i"), in every PDF with tags, whatever the standard.
+
+- **From the typeset formula, not from its source** (`decker-typeset/src/spoken`): a notation of the
+  document, a function of Typst and a symbol are then said as they are printed. No crate says
+  Typst's math, and those for LaTeX or MathML would first need a translation that loses some of it.
+- **When the PDF is made**, in the finished pages: the pages of the window need no words, and typing
+  would wait for them.
+- **In the language of its place**, when it is English, French, German or Spanish. In another one the
+  formula is given as signs on one line (`E = m c²`), which most screen readers say in their own
+  language. A language is one table in `spoken/words.rs`.
+- **Replaced by the person** for a displayed formula, when the meaning is clearer than the signs
+  ("the mass is conserved"): **Alt text** in its panel, which shows decker's words in gray until
+  others are typed. In the file, `$$ … $$ {#eq:mass alt="the mass is conserved"}`; `alt` on the
+  formula of a slide.
+
+The end of a long piece is said ("fraction a plus b, over c, end fraction"), so that two different
+formulas do not sound the same. Bold, colors and spaces are not said. Moving through the parts of a
+formula would need the MathML of PDF 2.0 (PDF/UA-2), which Typst 0.14 does not write.
 
 ## The same everywhere
 
@@ -168,6 +188,7 @@ file (`docProps/core.xml` and `app.xml`), the authors and dates of comments and 
 | `decker-doc/src/properties.rs` | `FileMetadata` (what is asked, kept in the document), `WrittenMetadata` (what is written), `Metadata::written` |
 | `decker-typeset/src/output.rs` | `PdfRequest`, `Compiled::pdf_as`: the options, the refusals |
 | `decker-typeset/src/pictures_clean.rs` | the metadata of photographs, taken out of the finished file |
+| `decker-typeset/src/spoken` | the words of the formulas; `Call::SayFormula` asks for those of one |
 | `decker-session/src/pdf_choices.rs` | `PdfChoices`: what is chosen for one file, over what the document says |
 | `decker-session/src/pdf_check.rs` | what a standard demands and the document does not give, with places |
 | `Call::PdfCheck`, `ExportPdf`, `SlidesExportPdf` | the same in the protocol: the check and the metadata to be written; the file |
@@ -175,6 +196,5 @@ file (`docProps/core.xml` and `app.xml`), the authors and dates of comments and 
 | `decker-cli/src/pdf_options.rs` | the options of `decker typeset` |
 | `decker-typeset/tests/anonymous.rs` | searches the bytes of the files for every name |
 
-Built: the model, the engine, the protocol, the command line and the dialog. Still to do, in this
-order: a description of every formula, made from its source, so that PDF/UA is possible with formulas;
-Python and MCP; pictures in the manual; Word, PowerPoint and LaTeX.
+Built: the model, the engine, the protocol, the command line, the dialog and the words of formulas. Still
+to do, in this order: Python and MCP; pictures in the manual; Word, PowerPoint and LaTeX.

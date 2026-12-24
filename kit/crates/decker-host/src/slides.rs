@@ -153,6 +153,7 @@ impl Host {
                 let engine = Arc::clone(&self.engine);
                 self.ask_slides(session, Box::new(move |open| exported(open, &engine, format, &path)))
             }
+            Call::SayFormula { session, formula } => self.say_formula(session, formula),
             Call::PdfCheck { session, choices } => {
                 self.ask_slides(session, Box::new(move |open| pdf_check(open.presentation(), &choices)))
             }
@@ -185,6 +186,12 @@ impl Host {
             other => return Err(other),
         };
         Ok(reply)
+    }
+
+    /// The words a PDF would give to a formula of a presentation.
+    fn say_formula(&self, session: SessionId, formula: String) -> Reply {
+        let engine = Arc::clone(&self.engine);
+        self.ask_slides(session, Box::new(move |open| Reply::FormulaSaid(open.say_formula(&engine, &formula))))
     }
 
     /// Opens a presentation.
@@ -307,6 +314,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::Source { session }
         | Call::Now { session }
         | Call::Find { session, .. }
+        | Call::SayFormula { session, .. }
         | Call::PdfCheck { session, .. }
         | Call::AddPicture { session, .. }
         | Call::AddPictureData { session, .. }

@@ -129,6 +129,12 @@ test("a formula on the slide is written in its field as soon as it is there", as
   await page.keyboard.type("a = b/c");
   await page.keyboard.press("Enter");
   assert.match(await saved(page, file), /a = b\/c/);
+  // Its words for a screen reader are shown, and others can take their place.
+  const words = page.getByLabel("Alt text", { exact: true });
+  await until(async () => (await words.getAttribute("placeholder")) === "a equals b over c", "the words of the formula");
+  await words.fill("a is a ratio");
+  await page.keyboard.press("Tab");
+  assert.match(await saved(page, file), /alt = "a is a ratio"/);
   await page.close();
 });
 

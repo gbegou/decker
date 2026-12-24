@@ -245,7 +245,7 @@ impl Reader {
         let Some(source) = math_source(node) else { return };
         if attribute(node, "display") == "block" {
             self.flush();
-            self.blocks.push(BlockKind::Equation(Equation { source, numbered: false }));
+            self.blocks.push(BlockKind::Equation(Equation { source, numbered: false, ..Equation::default() }));
         } else {
             self.inlines.push(Inline::math(&source));
         }
@@ -256,7 +256,7 @@ impl Reader {
         let source = attribute(node, "data-typst");
         if class.split_whitespace().any(|word| word == "equation") {
             self.flush();
-            self.blocks.push(BlockKind::Equation(Equation { source, numbered: false }));
+            self.blocks.push(BlockKind::Equation(Equation { source, numbered: false, ..Equation::default() }));
         } else {
             self.inlines.push(Inline::math(&source));
         }

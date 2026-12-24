@@ -11,10 +11,11 @@ import { same, type PdfSubject } from "./pdf";
 export function documentPdf(document: OpenDocument): PdfSubject {
   let layout: Layout | null = null;
   return {
+    hasSlides: false,
     kept: async () => {
       const whole = document.sourceOnly ? null : await document.whole();
       layout = whole?.layout ?? null;
-      return { standard: layout?.output.pdf_standard ?? "", meta: whole?.meta ?? null };
+      return { standard: layout?.output.pdf_standard ?? "", meta: whole?.meta ?? null, slides: null };
     },
     check: (choices) => (document.sourceOnly ? Promise.resolve(null) : document.checkPdf(choices)),
     keep: (kept, before) => {
@@ -27,19 +28,22 @@ export function documentPdf(document: OpenDocument): PdfSubject {
   };
 }
 
-/** A presentation, whose settings say the standard. */
+/** A presentation, whose settings say the standard and the slides. */
 export function slidesPdf(presentation: OpenPresentation): PdfSubject {
   return {
+    hasSlides: true,
     kept: () => {
       const { model } = presentation;
-      return Promise.resolve({ standard: model?.settings.pdf_standard ?? "", meta: model?.meta ?? null });
+      const { pdf_standard = "", pdf_slides = "Handout" } = model?.settings ?? {};
+      return Promise.resolve({ standard: pdf_standard, meta: model?.meta ?? null, slides: pdf_slides });
     },
     check: (choices) => presentation.checkPdf(choices),
     keep: (kept, before) => {
       const settings = presentation.model?.settings;
       if (kept.meta && !same(kept.meta, before.meta)) presentation.run({ type: "SetMetadata", value: kept.meta });
-      if (settings && kept.standard !== before.standard) {
-        presentation.run({ type: "SetSettings", value: { ...settings, pdf_standard: kept.standard } });
+      const pdf_slides = kept.slides ?? before.slides ?? "Handout";
+      if (settings && (kept.standard !== before.standard || pdf_slides !== before.slides)) {
+        presentation.run({ type: "SetSettings", value: { ...settings, pdf_standard: kept.standard, pdf_slides } });
       }
     },
     reach: (problem) => presentation.reach(problem),

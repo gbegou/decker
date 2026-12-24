@@ -372,7 +372,15 @@ format: ExportFormat,
  * Where to write: a folder for a format made of several files, a file
  * otherwise.
  */
-path: string, } } | { "type": "PdfCheck", "value": { 
+path: string, } } | { "type": "SayFormula", "value": { 
+/**
+ * The session, whose notations and language it has.
+ */
+session: SessionId, 
+/**
+ * The formula, in Typst's math.
+ */
+formula: string, } } | { "type": "PdfCheck", "value": { 
 /**
  * The session.
  */

@@ -11,4 +11,9 @@ source: string,
 /**
  * Whether it takes a number.
  */
-numbered: boolean, };
+numbered: boolean, 
+/**
+ * What it says, in words, for people who listen to the PDF; empty for the words decker
+ * makes from the formula (`decker-typeset/src/spoken`).
+ */
+alt: string, };

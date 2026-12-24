@@ -71,9 +71,7 @@ pub use presenting::{
     Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Pointer, Presenting, Showing,
 };
 pub use reuse::{create_with_layouts, OverviewSlide, ReuseError, SlidesOverview};
-pub use shown::{
-    ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, SlidesPdf, TextShown,
-};
+pub use shown::{ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, TextShown};
 pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};

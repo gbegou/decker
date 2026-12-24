@@ -18,7 +18,7 @@ use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{
     CellFill, Formula, Group, Mask, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video,
 };
-use crate::presentation::{Presentation, Settings};
+use crate::presentation::{Presentation, Settings, SlidesPdf};
 use crate::shape::{PathNode, Shape};
 use crate::slide::{Slide, SlideAttrs, Transition};
 use crate::style::{Stroke, Style};
@@ -148,6 +148,7 @@ impl Reader<'_> {
             preamble: record.preamble,
             citation_style: record.citation_style,
             pdf_standard: record.pdf_standard,
+            pdf_slides: SlidesPdf::of_word(&record.pdf_slides),
         };
         for theme in record.themes {
             let theme = self.theme(theme)?;
@@ -234,9 +235,12 @@ impl Reader<'_> {
             "video" => ElementKind::Video(video(record)),
             "shape" => ElementKind::Shape(self.shape(record)?),
             "table" => ElementKind::Table(self.table(record)?),
-            "formula" => {
-                ElementKind::Formula(Formula { source: record.source, size: record.size, color: color(record.color)? })
-            }
+            "formula" => ElementKind::Formula(Formula {
+                source: record.source,
+                size: record.size,
+                color: color(record.color)?,
+                alt: record.alt,
+            }),
             "typst" => ElementKind::Typst(TypstBox { source: record.source }),
             "outline" => ElementKind::Outline(Outline {
                 size: record.size,

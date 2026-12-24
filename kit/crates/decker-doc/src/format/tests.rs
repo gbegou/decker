@@ -70,8 +70,18 @@ fn headings_paragraphs_and_formulas() {
     let blocks = vec![
         (labelled("sec:tides"), BlockKind::Heading(Heading { text: text("The *tides*"), ..Heading::default() })),
         (BlockAttrs::default(), paragraph("The moon pulls. The sea follows.")),
-        (labelled("eq:pull"), BlockKind::Equation(Equation { source: "F = G m / r^2".into(), numbered: true })),
-        (BlockAttrs::default(), BlockKind::Equation(Equation { source: "a &= b \\\n  &= c".into(), numbered: false })),
+        (
+            labelled("eq:pull"),
+            BlockKind::Equation(Equation { source: "F = G m / r^2".into(), numbered: true, ..Equation::default() }),
+        ),
+        (
+            BlockAttrs::default(),
+            BlockKind::Equation(Equation {
+                source: "a &= b \\\n  &= c".into(),
+                numbered: false,
+                alt: "a is b, which is c".into(),
+            }),
+        ),
         (BlockAttrs::default(), paragraph("")),
         (BlockAttrs::default(), BlockKind::PageBreak),
         (BlockAttrs::default(), BlockKind::Heading(unnumbered)),
@@ -87,7 +97,7 @@ $$ F = G m / r^2 $$ {#eq:pull}
 $$
 a &= b \\
   &= c
-$$ {.unnumbered}
+$$ {.unnumbered alt=\"a is b, which is c\"}
 
 []{}
 
@@ -103,7 +113,10 @@ fn lists_with_levels_numbers_and_what_continues_an_item() {
     let blocks = vec![
         (BlockAttrs::default(), item(0, true, None, "Weigh the sample. Twice.")),
         (BlockAttrs::default(), item(1, false, None, "on the small scale")),
-        (continuing(), BlockKind::Equation(Equation { source: "m = rho V".into(), numbered: true })),
+        (
+            continuing(),
+            BlockKind::Equation(Equation { source: "m = rho V".into(), numbered: true, ..Equation::default() }),
+        ),
         (BlockAttrs::default(), item(0, true, None, "Heat it.")),
         (labelled("step:cool"), item(0, true, None, "Cool it.")),
         (BlockAttrs::default(), item(0, true, Some(7), "Much later.")),

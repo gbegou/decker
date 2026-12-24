@@ -9,8 +9,8 @@ use decker_session::PdfChoices;
 #[command(next_help_heading = "PDF")]
 pub struct PdfOptions {
     /// Standard to meet: `none` (plain PDF), `a-2b` (PDF/A, for archives and thesis deposits; needs
-    /// a date), `ua-1` (PDF/UA, for screen readers; needs a title, a description of every
-    /// picture, and no formula), or another level of PDF/A (a-1b, a-1a, a-2u, a-2a, a-3b, a-3u,
+    /// a date), `ua-1` (PDF/UA, for screen readers; needs a title and a description of
+    /// every picture), or another level of PDF/A (a-1b, a-1a, a-2u, a-2a, a-3b, a-3u,
     /// a-3a, a-4, a-4f, a-4e) [default: the document's]
     #[arg(long)]
     standard: Option<String>,

@@ -67,7 +67,7 @@ fn formulas_are_latex() {
     let inline = Text::from_inlines(vec![Inline::run("so ", CharStyle::default()), Inline::math("x^2")]);
     let html = write_blocks(&[BlockKind::Paragraph(Paragraph { text: inline })]);
     assert_eq!(html, "<p>so <span class=\"math\" data-typst=\"x^2\">$x^2$</span></p>");
-    let equation = BlockKind::Equation(Equation { source: "alpha/2".into(), numbered: true });
+    let equation = BlockKind::Equation(Equation { source: "alpha/2".into(), numbered: true, ..Equation::default() });
     let html = write_blocks(&[equation]);
     assert!(html.contains("$$\\frac{\\alpha}{2}$$") && html.contains("data-typst=\"alpha/2\""), "{html}");
 }

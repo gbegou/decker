@@ -9,6 +9,7 @@ import type { Diagnostic } from "../wire/Diagnostic";
 import type { FileMetadata } from "../wire/FileMetadata";
 import type { Metadata } from "../wire/Metadata";
 import type { PdfChoices } from "../wire/PdfChoices";
+import type { SlidesPdf } from "../wire/SlidesPdf";
 import type { WrittenMetadata } from "../wire/WrittenMetadata";
 import type { Name } from "../words/en";
 
@@ -23,6 +24,8 @@ export interface PdfKept {
   standard: string;
   /** The title block with the metadata; `null` for a Typst project, whose source has them. */
   meta: Metadata | null;
+  /** The slides of a presentation it is made of; `null` for a document. */
+  slides: SlidesPdf | null;
 }
 
 /** What is wrong with the PDF chosen, and the metadata it would have. */
@@ -33,6 +36,8 @@ export interface PdfChecked {
 
 /** What the box needs of what it exports. */
 export interface PdfSubject {
+  /** Whether it is a presentation, whose slides are chosen rather than its pages. */
+  hasSlides: boolean;
   /** What the document says now. */
   kept(): Promise<PdfKept>;
   /** What the PDF would be; `null` for a Typst project, which is not looked at beforehand. */

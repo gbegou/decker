@@ -105,7 +105,7 @@ impl Document {
     /// use decker_doc::{BlockKind, Document, Equation};
     ///
     /// let mut document = Document::new();
-    /// document.push(BlockKind::Equation(Equation { source: "velocity * t".into(), numbered: false }));
+    /// document.push(BlockKind::Equation(Equation { source: "velocity * t".into(), numbered: false, ..Equation::default() }));
     /// let uses = document.notation_uses(&|word| word == "velocity");
     /// assert_eq!(uses.len(), 1);
     /// assert_eq!(uses[0].name, "velocity");

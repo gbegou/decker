@@ -22,7 +22,7 @@ async function boxOf(page) {
   return box;
 }
 
-test("the box remembers the standard in the presentation and the slides in the window", async () => {
+test("the box remembers the standard and the slides in the presentation", async () => {
   const { page, file } = await rig.open();
   let box = await boxOf(page);
   // A presentation has no list of pages, and prints no authors by itself.
@@ -48,6 +48,7 @@ test("the box remembers the standard in the presentation and the slides in the w
   await page.keyboard.press("Control+s");
   await until(async () => /pdf_standard = "a-2b"/.test(await readFile(file, "utf8")), "the standard to be saved");
   assert.match(await readFile(file, "utf8"), /anonymous = true/);
+  assert.match(await readFile(file, "utf8"), /pdf_slides = "talk"/);
   box = await boxOf(page);
   assert.equal(await box.getByLabel("Slides").inputValue(), "Talk");
   assert.equal(await box.getByLabel("PDF standard").inputValue(), "a-2b");
@@ -55,7 +56,7 @@ test("the box remembers the standard in the presentation and the slides in the w
 });
 
 test("a problem of the standard leads to its slide", async () => {
-  const { page } = await rig.open();
+  const { page } = await rig.open(1, undefined, (text) => text.replace(/^alt = .*\n/m, ""));
   const box = await boxOf(page);
   await box.getByLabel("PDF standard").selectOption("ua-1");
   await box.locator(".problems").getByRole("button").first().click();

@@ -177,6 +177,12 @@ export abstract class OpenFile {
     this.unsent.send();
   }
 
+  /** The words a PDF gives to a formula nobody described; `null` for one that Typst refuses. */
+  async sayFormula(formula: string): Promise<string | null> {
+    const reply = await this.backend.call({ type: "SayFormula", value: { session: this.session, formula } });
+    return reply.type === "FormulaSaid" ? reply.value : null;
+  }
+
   /** What a PDF made with these choices would have as metadata, and what its standard finds wrong. */
   async checkPdf(choices: PdfChoices): Promise<PdfChecked | null> {
     this.flush();

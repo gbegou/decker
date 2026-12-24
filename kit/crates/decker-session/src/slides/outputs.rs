@@ -4,11 +4,11 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use decker_slides::Presentation;
+use decker_slides::{Presentation, SlidesPdf};
 use decker_typeset::slides::{Options, Typeset};
 use decker_typeset::{Engine, Files, Moment, PdfRequest};
 
-use super::shown::SlidesPdf;
+use super::shown::typesetting;
 use super::view::Asked;
 use super::OpenPresentation;
 use crate::pdf_choices::PdfChoices;
@@ -62,8 +62,14 @@ impl OpenPresentation {
     /// project of it.
     pub fn typesetting_of(&self, of: SlidesPdf) -> (Files, Options) {
         let (files, options) = self.typesetting();
-        let (pages, output) = of.typesetting();
+        let (pages, output) = typesetting(of);
         (files, Options { pages, output, ..options })
+    }
+
+    /// The words a PDF would give to a formula of this presentation; `None` for one that Typst
+    /// refuses.
+    pub fn say_formula(&self, engine: &Engine, source: &str) -> Option<String> {
+        self.companions.say_formula(engine, &self.folder, &self.presentation.meta.language, source)
     }
 
     /// The presentation as a PDF: the talk, the handout, every slide as the editor has

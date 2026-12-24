@@ -104,11 +104,11 @@ fn a_panel_reads_a_block_changes_a_field_and_sends_it_back() {
     assert!(std::fs::read(&pdf).expect("the PDF is there").starts_with(b"%PDF"));
 
     // What a PDF would be, before it is made: a choice left out is as the document says.
-    let choices = json!({"standard": "ua-1", "metadata": {"title": "Energy", "date": "none"}});
+    let choices = json!({"standard": "ua-1", "pages": "1", "metadata": {"title": "Energy", "date": "none"}});
     let said = call(&host, json!({"type": "PdfCheck", "value": {"session": 1, "choices": choices}}));
     assert_eq!(said["value"]["written"]["title"], "Energy", "{said}");
     assert_eq!(said["value"]["written"]["date"], "none");
-    assert_eq!(said["value"]["problems"][0]["code"], "pdf.formula");
+    assert_eq!(said["value"]["problems"][0]["code"], "pdf.pages");
 }
 
 #[test]

@@ -371,7 +371,10 @@ impl Importer<'_> {
     fn equation(&mut self, math: &Math, node: &Node, inside: &mut Inside) {
         let formula = self.formula(math, node);
         let attrs = BlockAttrs { continues: inside.continues, label: formula.label, ..BlockAttrs::default() };
-        self.blocks.push((attrs, BlockKind::Equation(Equation { source: formula.typst, numbered: formula.numbered })));
+        self.blocks.push((
+            attrs,
+            BlockKind::Equation(Equation { source: formula.typst, numbered: formula.numbered, ..Equation::default() }),
+        ));
     }
 }
 

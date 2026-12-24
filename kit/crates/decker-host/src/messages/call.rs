@@ -384,6 +384,14 @@ pub enum Call {
         /// otherwise.
         path: String,
     },
+    /// Ask for the words a PDF gives to a formula nobody described, for people who listen to it.
+    /// Answered by [`Reply::FormulaSaid`].
+    SayFormula {
+        /// The session, whose notations and language it has.
+        session: SessionId,
+        /// The formula, in Typst's math.
+        formula: String,
+    },
     /// Ask what keeps a document or a presentation from being the PDF chosen, and the metadata
     /// it would have. Nothing is written or typeset. Answered by [`Reply::PdfCheck`].
     PdfCheck {

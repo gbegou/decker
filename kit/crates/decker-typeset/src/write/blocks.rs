@@ -321,11 +321,18 @@ fn equation_content(equation: &Equation, out: &mut Content) {
         out.value(Call::new("decker.broken-math").arg(equation.source.as_str()));
         return;
     }
-    if equation.numbered {
+    if equation.numbered && equation.alt.is_empty() {
         out.math(&equation.source, true);
-    } else {
-        let mut formula = Content::new();
-        formula.math(&equation.source, true);
-        out.value(Call::new("decker.equation").named("numbered", false).arg(formula));
+        return;
     }
+    let mut formula = Content::new();
+    formula.math(&equation.source, true);
+    let mut call = Call::new("decker.equation");
+    if !equation.numbered {
+        call = call.named("numbered", false);
+    }
+    if !equation.alt.is_empty() {
+        call = call.named("alt", equation.alt.as_str());
+    }
+    out.value(call.arg(formula));
 }

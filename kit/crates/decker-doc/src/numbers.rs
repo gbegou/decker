@@ -114,7 +114,7 @@ struct Counters {
 /// use decker_doc::{numbers, BlockKind, Document, Equation};
 ///
 /// let mut document = Document::new();
-/// let block = document.push(BlockKind::Equation(Equation { source: "E = m c^2".into(), numbered: true }));
+/// let block = document.push(BlockKind::Equation(Equation { source: "E = m c^2".into(), ..Equation::default() }));
 /// let layout = decker_layout::resolve(&document.layout, "en");
 /// assert_eq!(numbers(&document, &layout).blocks[&block].text, "1");
 /// ```

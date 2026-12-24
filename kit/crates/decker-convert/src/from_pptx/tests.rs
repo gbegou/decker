@@ -191,7 +191,8 @@ fn typst_elements_and_formulas_come_back() {
     let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 200.0, 100.0), ..ElementAttrs::default() };
     let typst = TypstBox { source: "#circle(radius: 1cm)".into() };
     presentation.push_element(&slide, attrs.clone(), ElementKind::Typst(typst.clone()));
-    let formula = Formula { source: "x^2".into(), size: Some(30.0), color: Some(color(0x80, 0, 0)) };
+    let formula =
+        Formula { source: "x^2".into(), size: Some(30.0), color: Some(color(0x80, 0, 0)), ..Formula::default() };
     presentation.push_element(&slide, attrs, ElementKind::Formula(formula.clone()));
     let imported = round_trip(&presentation, std::path::Path::new("."));
     let elements = &imported.presentation.slides()[0].elements;
