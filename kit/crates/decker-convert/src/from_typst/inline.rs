@@ -225,7 +225,7 @@ impl Importer<'_> {
             },
             "text" => self.text_call(call, &positional, &args),
             // decker's own boxes hold a citation, a page, an acronym: a style is not lost.
-            "box" if args.is_empty() && self.exported => match citations(&positional) {
+            "box" if args.is_empty() && self.exported => match super::cited::citation_in(&positional) {
                 Some(cited) => cited,
                 None => self.inside(&positional),
             },
@@ -272,19 +272,6 @@ impl Importer<'_> {
         self.report("typst.kept-as-text", self.line(node.span()), message);
         out.push_str(&escaped(&source));
     }
-}
-
-/// Several citations side by side, `[#cite(<a>)#cite(<b>)]`, as one: `[@a; @b]`.
-fn citations(positional: &[ast::Expr]) -> Option<String> {
-    let [ast::Expr::ContentBlock(block)] = positional else { return None };
-    let mut cited = Vec::new();
-    for expr in block.body().exprs() {
-        let ast::Expr::FuncCall(call) = expr else { return None };
-        let (positional, args) = arguments(call);
-        let one = (callee(call) == "cite").then(|| cite(&positional, &args))?;
-        cited.push(one.strip_prefix('[')?.strip_suffix(']')?.to_string());
-    }
-    (cited.len() > 1).then(|| format!("[{}]", cited.join("; ")))
 }
 
 /// The color given as `fill: rgb("#c00000")` among the arguments of a call.

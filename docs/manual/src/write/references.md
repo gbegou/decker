@@ -44,6 +44,9 @@ Double-click a cross-reference or a citation to select it. The panel then offers
 - for a **citation**: other entries to cite with it, and a place in the paper ("p. 12");
 - for a **cross-reference**: its form, for example the number alone.
 
+Some numbered styles (APS, Nature, Elsevier) have no room for a place in the paper: decker prints it after the
+number, "[1] (p. 3)". Words before a citation are printed before its brackets: "see [1]".
+
 ## When it leads nowhere
 
 When nothing has the name you type after **@**, the list says so: an entry must be in the

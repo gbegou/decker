@@ -239,11 +239,13 @@ impl Writer<'_> {
     }
 }
 
-/// Writes a video: its still picture, or a gray box. A page cannot play it.
+/// Writes a video: its still picture, or a gray box. A page cannot play it. The picture is described to a
+/// screen reader by the name of the file, as the gray box is: PDF/UA wants every picture described.
 pub(super) fn video(video: &Video) -> Content {
     let mut call = Call::new("slides.video").arg(video.source.as_str());
     if let Some(poster) = &video.poster {
-        call = call.named("poster", content_of(Call::new("slides.picture").arg(poster.as_str())));
+        let picture = Call::new("slides.picture").arg(poster.as_str()).named("alt", format!("▶ {}", video.source));
+        call = call.named("poster", content_of(picture));
     }
     content_of(call)
 }

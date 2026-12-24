@@ -253,7 +253,13 @@ impl Writer<'_> {
                 let caption = Value::Content(self.text(&picture.caption, number));
                 let label = picture.label.as_ref().filter(|label| self.labelled.insert((*label).clone()));
                 let label = label.map_or(Value::None, |label| Value::Label(label.clone()));
-                panels.push(Value::dict([("caption", caption), ("label", label)]));
+                let mut panel = vec![("caption", caption)];
+                if label != Value::None {
+                    // Its words, which describe it to a screen reader.
+                    panel.push(("words", Value::string(&picture.caption.to_plain())));
+                }
+                panel.push(("label", label));
+                panels.push(Value::dict(panel));
             }
         }
         let number = self.text_number(block.id, Part::Caption);

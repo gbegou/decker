@@ -1,10 +1,17 @@
 //! One entry of a bibliography as a style prints it, for a manager that shows the person what
 //! readers will see. It is the library Typst itself uses (hayagriva), without a page.
 
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
+
 use hayagriva::archive::ArchivedStyle;
-use hayagriva::citationberg::{CitationFormat, FontStyle, FontWeight, LocaleCode, Style, StyleCategory, VerticalAlign};
+use hayagriva::citationberg::taxonomy::Locator;
+use hayagriva::citationberg::{
+    CitationFormat, FontStyle, FontWeight, LocaleCode, Style, StyleCategory, StyleClass, VerticalAlign,
+};
 use hayagriva::{
     BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, ElemChild, ElemChildren, Formatted,
+    LocatorPayload, SpecificLocator, TransparentLocator,
 };
 
 use crate::mend::readable_bib;
@@ -63,6 +70,56 @@ pub fn cites_by_author(style: &str) -> Option<bool> {
         StyleCategory::Field { .. } => None,
     });
     Some(formats.next().is_some_and(|format| !matches!(format, CitationFormat::Numeric | CitationFormat::Label)))
+}
+
+/// What a citation of a style can say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Ways {
+    /// Whether it names the authors, `(Roe, 2001)`: not a number, nor the mark of a note.
+    pub(crate) by_author: bool,
+    /// Whether it prints a place in the work, `p. 3`.
+    pub(crate) has_locators: bool,
+}
+
+/// What the citations of a bundled style can say. A style of the person's own, which only Typst reads,
+/// is taken to say all.
+pub(crate) fn ways_of(style: &str) -> Ways {
+    /// The styles asked already: a document asks for its own at each key.
+    static KNOWN: Mutex<BTreeMap<String, Ways>> = Mutex::new(BTreeMap::new());
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(ways) = known.get(style) {
+        return *ways;
+    }
+    let ways = tried(style).unwrap_or(Ways { by_author: true, has_locators: true });
+    known.insert(style.to_string(), ways);
+    ways
+}
+
+/// Tries a style on an entry with a place in it; `None` when it is not a bundled style.
+fn tried(name: &str) -> Option<Ways> {
+    let Style::Independent(style) = ArchivedStyle::by_name(name)?.get() else { return None };
+    let notes = matches!(style.settings.class, StyleClass::Note);
+    let bib = "@book{a, title = {Tides}, author = {Roe, Anna}, year = 2001}";
+    let entries = hayagriva::io::from_biblatex_str(bib).ok()?;
+    let locales = hayagriva::archive::locales();
+    // As Typst gives it: something the style only has to put in its place.
+    let place = SpecificLocator(Locator::Custom, LocatorPayload::Transparent(TransparentLocator::new(())));
+    let mut driver = BibliographyDriver::new();
+    let item = CitationItem::with_locator(entries.iter().next()?, Some(place));
+    driver.citation(CitationRequest::from_items(vec![item], &style, &locales));
+    let request = BibliographyRequest { style: &style, locale: Some(LocaleCode::en_us()), locale_files: &locales };
+    let printed = driver.finish(request).citations;
+    let has_locators = printed.first().is_some_and(|printed| has_place(&printed.citation));
+    Some(Ways { by_author: !notes && cites_by_author(name)?, has_locators })
+}
+
+/// Whether the place in the work is somewhere in what a style made.
+fn has_place(children: &ElemChildren) -> bool {
+    children.0.iter().any(|child| match child {
+        ElemChild::Transparent { .. } => true,
+        ElemChild::Elem(elem) => has_place(&elem.children),
+        _ => false,
+    })
 }
 
 /// Writes what a style made, as HTML. The library has its own way, which does not escape.

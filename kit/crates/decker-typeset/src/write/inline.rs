@@ -11,8 +11,7 @@
 
 use decker_doc::Part;
 use decker_text::{
-    Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, Inline, InlineKind, Reference, ReferenceForm,
-    Revision, Script, Text,
+    Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Reference, ReferenceForm, Revision, Script, Text,
 };
 
 use super::{language_call, math, Changes, Writer, WrongFormula, DEFINITIONS_NAME};
@@ -137,8 +136,9 @@ impl Writer<'_> {
                 });
             }
             InlineKind::Citation(citation) => {
-                self.citation(citation, &mut atom);
-                atom = self.boxed(atom, origin);
+                let (before, cited) = self.citation(citation);
+                atom = before;
+                atom.append(self.boxed(cited, origin));
             }
             InlineKind::Reference(reference) => {
                 self.reference(reference, &mut atom);
@@ -173,30 +173,6 @@ impl Writer<'_> {
         };
         out.value(Call::new("decker.broken-math").arg(source));
         self.texts[origin.text].wrong.push(WrongFormula { source: source.to_string(), message });
-    }
-
-    /// Writes a citation: each entry it cites, one after the other. Typst prints entries
-    /// cited side by side as one citation.
-    fn citation(&mut self, citation: &Citation, out: &mut Content) {
-        for item in &citation.items {
-            if !self.options.entries.contains(&item.key) || self.document.meta.bibliography.is_empty() {
-                out.value(Call::new("decker.missing").arg(item.key.as_str()));
-                continue;
-            }
-            self.cited = true;
-            let mut call = Call::new("cite").arg(Value::Label(item.key.clone()));
-            call = match citation.form {
-                CitationForm::Parenthetical => call,
-                CitationForm::Narrative => call.named("form", "prose"),
-                CitationForm::YearOnly => call.named("form", "year"),
-            };
-            if !item.locator.is_empty() {
-                let mut locator = Content::new();
-                locator.text(&item.locator);
-                call = call.named("supplement", locator);
-            }
-            out.value(call);
-        }
     }
 
     /// Puts what an atom prints in a box that says which place it stands for.

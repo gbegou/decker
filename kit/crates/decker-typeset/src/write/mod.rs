@@ -17,6 +17,7 @@
 
 mod alone;
 mod blocks;
+mod citations;
 mod inline;
 mod lists;
 mod math;
@@ -25,9 +26,11 @@ mod tables;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
+use std::sync::Arc;
 
 use decker_doc::{Block, BlockId, BlockKind, Document, Part};
 use decker_layout::{resolve, ResolvedLayout};
+use decker_science::bib::BibEntry;
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_science::NotationSet;
 use decker_text::{InlineKind, Text};
@@ -83,6 +86,9 @@ pub struct Options {
     pub changes: Changes,
     /// The keys of the entries that can be cited: those of the bibliography.
     pub entries: BTreeSet<String>,
+    /// The entries of the BibTeX files, by key: who their authors are, to name them in a sentence.
+    /// Shared, as these options are copied at each key.
+    pub authors: Arc<BTreeMap<String, BibEntry>>,
     /// The acronyms that can be used, by key.
     pub acronyms: BTreeMap<String, AcronymForms>,
     /// The Typst module of the document's notations (what
@@ -165,6 +171,14 @@ impl Options {
     #[must_use]
     pub fn with_bibliography(mut self, bib: &str) -> Options {
         self.entries.extend(decker_science::bib::bib_keys(bib));
+        let authors = Arc::make_mut(&mut self.authors);
+        for entry in decker_science::BibFile::parse(bib).entries().filter(|entry| !entry.authors().is_empty()) {
+            let mut people = BibEntry::default();
+            for field in ["author", "editor"] {
+                entry.get(field).into_iter().for_each(|names| people.set(field, names));
+            }
+            authors.entry(entry.key.clone()).or_insert(people);
+        }
         self
     }
 }

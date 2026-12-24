@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_slides::{Container, ElementAttrs, ElementKind, Formula, Presentation, Rect, SlideAttrs};
+use decker_slides::{Container, ElementAttrs, ElementKind, Formula, Presentation, Rect, SlideAttrs, Video};
 use decker_typeset::slides::typeset as typeset_slides;
 use decker_typeset::{typeset, ByParts, Engine, Files, Options, PdfRequest};
 
@@ -59,4 +59,27 @@ fn the_formulas_of_slides_have_words() {
     let done = typeset_slides(&Engine::new(), &presentation, &Files::none(), &Default::default()).expect("pages");
     let pdf = everything(&done.compiled.pdf("ua-1", None).expect("PDF/UA"));
     assert!(pdf.contains("a over b") && pdf.contains("energy is mass") && !pdf.contains("equals"));
+}
+
+/// Typst says "missing alt text" without a place, and the person can describe neither.
+#[test]
+fn a_panel_with_a_label_and_the_picture_of_a_video_are_described() {
+    let files = || Files::none().with("tank.png", include_bytes!("samples/tank.png").to_vec());
+    let text =
+        "+++\ntitle = \"T\"\n+++\n\n::: {#fig:two .subfigures}\n![From the side](tank.png){#fig:a alt=\"A tank\"}\n\
+                ![Again](tank.png){alt=\"The same\"}\n\nTwo.\n:::\n\nSee @fig:a.\n";
+    let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+    let done = typeset(&Engine::new(), &document, &files(), &Options::default()).expect("pages");
+    let request = PdfRequest { metadata: Some(&document.meta.written()), ..ACCESSIBLE };
+    let pdf = everything(&done.compiled.pdf_as(&request).expect("PDF/UA"));
+    assert!(pdf.contains("From the side") && pdf.contains("A tank"));
+
+    let mut presentation = Presentation::new();
+    presentation.meta.title = decker_text::Text::plain("Waves");
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 200.0, 80.0), ..ElementAttrs::default() };
+    let video = Video { source: "wave.mp4".into(), poster: Some("tank.png".into()), ..Video::default() };
+    presentation.push_element(&Container::Slide(slide), attrs, ElementKind::Video(video));
+    let done = typeset_slides(&Engine::new(), &presentation, &files(), &Default::default()).expect("pages");
+    done.compiled.pdf("ua-1", None).expect("PDF/UA");
 }

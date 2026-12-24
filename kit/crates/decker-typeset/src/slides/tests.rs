@@ -174,7 +174,8 @@ fn a_video_shows_its_poster_or_a_box() {
     let source = source_of(ElementKind::Video(Video { source: "clip.mp4".into(), ..Video::default() }));
     assert!(source.contains("slides.video(\"clip.mp4\")"), "{source}");
     let with_poster = Video { source: "clip.mp4".into(), poster: Some("tank.png".into()), ..Video::default() };
-    assert!(source_of(ElementKind::Video(with_poster)).contains("poster: [#slides.picture(\"tank.png\");]"));
+    assert!(source_of(ElementKind::Video(with_poster))
+        .contains("poster: [#slides.picture(\"tank.png\", alt: \"▶ clip.mp4\");]"));
 }
 
 #[test]

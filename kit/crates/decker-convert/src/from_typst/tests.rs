@@ -188,12 +188,15 @@ fn there_and_back(text: &str) -> (Document, crate::Imported) {
 }
 
 /// The blocks of a document as they are written in its file, after its title block, without what
-/// no Typst source says: who changed what and when, the comments, and the words before a citation,
-/// which decker's pages do not print.
+/// no Typst source says: who changed what and when, the comments. The words before a citation are
+/// words of the sentence there, and a style of numbers prints a citation by its year as any other.
 fn blocks(document: &Document) -> Vec<String> {
     let written = decker_doc::format::write(document).expect("written");
     let (_, body) = written.split_once("\n+++\n").expect("the title block ends");
-    let mut body = body.replace(" author=\"Ana & Co\" date=\"2026-12-07T10:00:00Z\"", "").replace("[see @", "[@");
+    let mut body = body
+        .replace(" author=\"Ana & Co\" date=\"2026-12-07T10:00:00Z\"", "")
+        .replace("[see @", "see [@")
+        .replace("[-@", "[@");
     while let Some(end) = body.find("]{.comment id=") {
         let start = body[..end].rfind('[').expect("the passage starts");
         let after = end + body[end..].find('}').expect("the comment ends");

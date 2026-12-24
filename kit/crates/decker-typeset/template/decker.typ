@@ -206,7 +206,16 @@
         // can refer to it.
         let captioned = [#mark #panel.at("caption", default: [])]
         if label-of == none { captioned } else {
-          [#figure(kind: "decker-panel", supplement: none, numbering: _ => mark, outlined: false, captioned)#label-of]
+          // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
+          let words = mark + " " + panel.at("words", default: "")
+          [#figure(
+            kind: "decker-panel",
+            supplement: none,
+            numbering: _ => mark,
+            outlined: false,
+            alt: words,
+            captioned,
+          )#label-of]
         }
       }),
     ))

@@ -26,11 +26,12 @@
 //!
 //! The modules are read in this order: this file (the interface and what the others
 //! share), `blocks.rs` (the markup, block by block), `calls.rs` (the functions that make
-//! blocks: figures, tables…), `exported.rs` (the functions of decker's own template), `inline.rs` (the texts, written as decker's Markdown and
+//! blocks: figures, tables…), `exported.rs` (the functions of decker's own template), `cited.rs` (its citations), `inline.rs` (the texts, written as decker's Markdown and
 //! read by [`decker_text::markdown`]).
 
 mod blocks;
 mod calls;
+mod cited;
 mod exported;
 mod inline;
 mod languages;
