@@ -57,12 +57,16 @@ same_pages() {
 }
 
 typst() {
-  # With the fonts Typst and decker both carry: a letter that has none is an empty box in both.
-  local what
+  # With the fonts Typst and decker both carry, on every machine: a letter that has none is an empty box
+  # in both. Typst has an option for that. decker borrows a font of the computer (`borrowed.rs`), and
+  # finds them as fontconfig says: here, in a folder that is empty.
+  local what no_fonts="$work/no-fonts.conf"
+  mkdir -p "$work/no-fonts"
+  echo "<fontconfig><dir>$work/no-fonts</dir></fontconfig>" > "$no_fonts"
   for what in paper talk; do
-    try "decker writes the $what as a Typst project" "$decker" export "$here/$what" --to typst -o "$work/typst-$what"
+    try "decker writes the $what as a Typst project" env FONTCONFIG_FILE="$no_fonts" "$decker" export "$here/$what" --to typst -o "$work/typst-$what"
     try "typst compiles the $what" command typst compile --ignore-system-fonts "$work/typst-$what/main.typ" "$work/typst-$what.pdf"
-    try "decker typesets the $what" "$decker" typeset "$here/$what" -o "$work/decker-$what.pdf"
+    try "decker typesets the $what" env FONTCONFIG_FILE="$no_fonts" "$decker" typeset "$here/$what" -o "$work/decker-$what.pdf"
     try "the pages of the $what are the same" same_pages "$work/typst-$what" "$work/decker-$what"
   done
 }
