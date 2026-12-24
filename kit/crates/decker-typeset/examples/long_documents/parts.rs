@@ -18,7 +18,7 @@ use typst::syntax::Source;
 
 use crate::chapter::{elements, number, Placed};
 use crate::edits::chapters;
-use crate::trial::{preamble, prints, rules, unwrapped, Took};
+use crate::trial::{preamble, prints, rules, Took};
 use crate::world::{since, Bench, Read};
 
 /// The most times the parts are gone through, as the layouts of a whole document.
@@ -60,7 +60,7 @@ fn source(document: &Document, written: &Written, range: &Range<usize>) -> Strin
         // The rule before the next part is the next part's.
         let end =
             written.source[..end].rfind("#show: decker.main-matter").filter(|at| *at > start.len()).unwrap_or(end);
-        return unwrapped(&written.source[..end]);
+        return written.source[..end].to_string();
     }
     let mut out = start.replacen("own-template: false", "own-template: true", 1);
     let blocks = &document.blocks()[range.clone()];
@@ -69,7 +69,7 @@ fn source(document: &Document, written: &Written, range: &Range<usize>) -> Strin
         out.push_str(&rules(written, from));
         out.push_str(&written.source[from..place(written, last.id).end]);
     }
-    unwrapped(&out)
+    out
 }
 
 /// Where a block is in the source.

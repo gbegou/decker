@@ -120,6 +120,8 @@ impl Writer<'_> {
                     out.atom(atom, origin);
                     return out;
                 }
+                // The notes of a slide are printed on it whatever the layout says.
+                self.endnoted |= self.layout.notes.endnotes && numbered.is_none();
                 let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
                 atom.value(match numbered {
                     Some(notes) => Call::new("slides.note").arg(notes.next).arg(notes.printed).arg(content),

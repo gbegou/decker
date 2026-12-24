@@ -25,7 +25,9 @@ Useful ones:
 - **Line numbers**.
 - **Line spacing**, for a double-spaced manuscript.
 - **Watermark**: "Draft".
-- **Chapter headings**, **Two-sided**, **Separate title page**.
+- **Chapter headings**, **Separate title page**.
+- **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
+  chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
 
 ## Authors and institutions
 

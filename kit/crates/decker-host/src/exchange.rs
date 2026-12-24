@@ -38,8 +38,8 @@ pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
 }
 
 /// Writes a document as PDF.
-pub(crate) fn export_pdf(open: &decker_session::OpenDocument, path: &str) -> Reply {
-    let pdf = match open.pdf() {
+pub(crate) fn export_pdf(open: &decker_session::OpenDocument, engine: &Engine, path: &str) -> Reply {
+    let pdf = match open.pdf(engine) {
         Some(Ok(pdf)) => pdf,
         Some(Err(error)) => return Reply::Failed(error.to_string()),
         None => return Reply::Failed("The document has no pages to export.".to_string()),

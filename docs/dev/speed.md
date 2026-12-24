@@ -56,6 +56,18 @@ The talk of 200 slides: first slide 21, a letter 5 / 52, an element moved 5, a s
 
 In the browser, the whole way: a letter 58 in the middle of `plain` 100, 64 in `thesis` 100, of which some 16 are the wait for the next frame; the first page after 833, the loading of the app included.
 
+A thesis of 226 pages **with chapters**, typeset [by parts](architecture/typing.md#a-long-document-by-parts) (14 parts)
+and as one source, in `budgets.rs`, two turns each, with other programs at work (a load of 5 to 6), in milliseconds:
+
+| | Opening, all pages | Letter, settled (median of 5) | Numbered formula, settled | Export to PDF |
+|---|---|---|---|---|
+| as one source | 6620, 3721 | 707, 665 | 2867, 1847 | 370, 278 |
+| by parts | 4718, 3897 | 551, 564 | 1965, 1762 | 3572, 1982 |
+
+A letter gains about a fifth; the turns of the formula differ too much to say. Of a letter by parts, about 100 ms are
+Typst and 160 ms the places of the text on all the pages, made again each time. Of a formula, some 530 ms are Typst and
+750 ms the drawing of the pages that changed. The export typesets the whole again, which it did not before.
+
 ## The budgets
 
 Several times what is measured, so that they fail on a cost that grows with the document, not on a slow
@@ -66,9 +78,9 @@ machine.
 | `decker-typeset`, `echo/tests.rs`: `what_is_typeset_for_a_key_does_not_grow_with_the_document` | what is typeset for a key, counted: no clock | everywhere |
 | `decker-session`, `tests/long.rs` | the first pages before the others; a letter shown before the whole; only the pages looked at are drawn; a letter under 200 ms (2 s in a build for tests) | everywhere |
 | `decker-session`, `tests/long_talk.rs` | one page sent for a letter, for a slide added, at the opening; a letter under 150 ms (1.5 s) | everywhere |
-| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
+| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 2 s, a formula 5 s, the PDF 30 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
 | `write/e2e/speed.test.mjs` | in the browser, 30 pages: a letter under 700 ms, few pages drawn | the browser tests |
 | `write/e2e/app.smoke.mjs` | in the real window, some fifty pages: prints the time of a letter, under 1 s | the CI, Linux and Windows |
 
 What must stay true whatever is made faster: the pages after any edits are those of a document just opened
-(`tests/after.rs` for the pages and the PDF, `tests/long.rs` and `long_talk.rs` through the session).
+(`tests/after.rs` for the pages and the PDF, `tests/parts.rs` by parts, `tests/long.rs` and `long_talk.rs` through the session).

@@ -470,18 +470,7 @@ impl Host {
     fn ask(&self, call: Call) -> Reply {
         let (id, question): (SessionId, Question) = match call {
             Call::Outline { session } => (session, Box::new(outline)),
-            Call::Now { session } => (
-                session,
-                Box::new(|open| {
-                    Reply::Now(Box::new(Now {
-                        shown: Some(open.shown()),
-                        slides: None,
-                        modified: open.is_modified(),
-                        undo: open.undo_name().map(str::to_string),
-                        redo: open.redo_name().map(str::to_string),
-                    }))
-                }),
-            ),
+            Call::Now { session } => (session, Box::new(now)),
             Call::Block { session, block } => {
                 (session, Box::new(move |open| Reply::Block(open.document().block(block).cloned().map(Box::new))))
             }
@@ -519,7 +508,8 @@ impl Host {
             Call::ExportPdf { session, path } => {
                 // The pages shown may be an echo: what is exported is typeset whole.
                 self.settle_for(session);
-                (session, Box::new(move |open| export_pdf(open, &path)))
+                let engine = Arc::clone(&self.engine);
+                (session, Box::new(move |open| export_pdf(open, &engine, &path)))
             }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {
@@ -531,6 +521,17 @@ impl Host {
         };
         self.question(id, question)
     }
+}
+
+/// What a document shows now, for a window that opens on it.
+fn now(open: &decker_session::OpenDocument) -> Reply {
+    Reply::Now(Box::new(Now {
+        shown: Some(open.shown()),
+        slides: None,
+        modified: open.is_modified(),
+        undo: open.undo_name().map(str::to_string),
+        redo: open.redo_name().map(str::to_string),
+    }))
 }
 
 /// The answer to a call that names a session that is not open.

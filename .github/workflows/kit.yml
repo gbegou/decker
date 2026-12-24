@@ -393,6 +393,8 @@ jobs:
         working-directory: kit
         run: |
           cargo test --release -p decker-host --test budgets --test opening -- --nocapture
+          # The pages of a long document typeset by parts are those of the whole build (200 pages).
+          cargo test --release -p decker-typeset --test parts -- --include-ignored
           cargo test --release -p decker-session --test library_budget --test spelling --test long --test long_talk -- --nocapture
           cargo test --release -p decker-spell --test budget -- --nocapture
       - name: Keep the diagnostics

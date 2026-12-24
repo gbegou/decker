@@ -6,7 +6,7 @@ equations, figures, tables and sections, your acronyms, and the entries of your 
 ![The list that opens after @](../images/write-complete.png)
 
 Type a few letters to shorten the list, choose with **↑** and **↓**, and press **Enter**. decker writes
-"Equation 2", "Figure 1", "[3]", and keeps the numbers right when things move.
+"Equation (2)", "Figure 1", "[3]", and keeps the numbers right when things move.
 
 ## Labels
 

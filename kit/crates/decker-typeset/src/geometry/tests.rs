@@ -1,8 +1,13 @@
 //! Tests of the geometry: documents are typeset and their places are read back.
 
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use decker_corpus::long::{Filling, Long};
 use decker_doc::{BlockId, BlockKind, Document, Heading, Paragraph, Part, Position};
 use decker_text::{Inline, Text};
 
+use super::read::{holding, outer};
 use super::Geometry;
 use crate::{typeset, Engine, Files, Options};
 
@@ -136,4 +141,56 @@ fn the_caret_of_an_empty_caption_is_where_the_caption_will_be() {
     let place = geometry.block(table).unwrap().boxes[0];
     assert!(caret.bottom <= place.top + 0.01, "above the table: {caret:?} {place:?}");
     assert!(caret.x > place.left && caret.x < place.right);
+}
+
+/// Every document there is to try: the samples, the texts of the corpus, and one of the
+/// benchmark of each kind.
+fn all_documents() -> Vec<(String, Document)> {
+    let read = |text: &str| decker_doc::format::read(text, &BTreeSet::new()).ok();
+    let mut found = Vec::new();
+    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/samples");
+    let mut folders = vec![samples, decker_corpus::corpus_root()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.display().to_string();
+            if path.is_dir() {
+                folders.push(path);
+            } else if name.ends_with(".md") {
+                found.extend(read(&std::fs::read_to_string(&path).unwrap()).map(|document| (name, document)));
+            } else if name.ends_with(".case") {
+                let parts = decker_corpus::Case::read(&path).unwrap().parts;
+                found.extend(parts.iter().filter_map(|part| Some((name.clone(), read(&part.text)?))));
+            }
+        }
+    }
+    for (name, filling) in Filling::ALL {
+        found.extend(read(&Long { filling, pages: 10 }.document()).map(|document| (name.to_string(), document)));
+    }
+    found
+}
+
+/// A glyph finds the text it is in by going from a stretch of the source to the one around it.
+/// The answer is the one found by looking at every stretch, at every place where it can change.
+#[test]
+fn the_stretches_around_a_place_are_those_a_look_at_all_of_them_finds() {
+    let (mut places, mut documents) = (0, 0);
+    for (name, document) in all_documents() {
+        let written = crate::write(&document, &Options::default());
+        let atoms = written.placed.iter().filter(|placed| placed.atom).map(|placed| placed.source.clone()).collect();
+        let blocks = written.blocks.iter().map(|(range, _)| range.clone()).collect();
+        for ranges in [atoms, blocks] {
+            let ranges: Vec<std::ops::Range<usize>> = ranges;
+            let around = outer(ranges.iter());
+            for at in ranges.iter().flat_map(|range| [range.start, range.end, range.start + 1, range.end - 1]) {
+                let last = ranges.partition_point(|range| range.start <= at).checked_sub(1);
+                let quick: Vec<usize> = holding(at, last, &around, |rank| &ranges[rank]).collect();
+                let slow = (0..ranges.len()).rev().filter(|rank| ranges[*rank].contains(&at));
+                assert_eq!(quick, slow.collect::<Vec<_>>(), "place {at} of {name}");
+                places += 1;
+            }
+        }
+        documents += 1;
+    }
+    assert!(documents > 30 && places > 10_000, "{documents} documents, {places} places");
 }

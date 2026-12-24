@@ -75,6 +75,8 @@ parts by, the labels do not depend on what comes before them, and the layout sta
 the last one (`compile.rs`), so that Typst finds again what it did. The result is that of a typesetting
 from nothing: `tests/after.rs` compares the pages and the PDF byte for byte.
 
+**A long document with chapters is typeset by parts** ([below](#a-long-document-by-parts)).
+
 **Opening** works the same way: the first pages (some 9000 letters) are typeset alone and shown, and can be
 typed in, while the whole is being typeset (`OpenDocument::preview`).
 
@@ -82,6 +84,38 @@ typed in, while the whole is being typeset (`OpenDocument::preview`).
 the others is told (`Delta::blank`), and their picture comes when they are looked at (`Event::Pages`).
 
 How long all this takes, and how to measure it: [speed](../speed.md).
+
+## A long document, by parts
+
+A chapter starts a page, so its pages depend on the other chapters by numbers and places only. From some 80
+pages, the whole is typeset by **parts** (`decker-typeset/src/parts/`): a part is a chapter, or a few when they are
+short, and is a source of its own for Typst.
+
+1. The writer notes where the source can be cut (`Written::chapters`). `cut.rs` makes the parts: the start of the
+   source, the rules in force there (the pages of the main matter, the letters of the appendices), then the
+   chapters as they are written.
+2. Each part is laid out against one **table** of the numbers and places of all of them, which is what Typst
+   calls its introspector. Typst notes what each layout read in it.
+3. After a key, the part it is in is laid out until the table suits it. The others are only asked whether what
+   they read still holds. Those for which it does not are laid out again, all at once, on all the processors.
+4. When the table suits every part, it is the table the whole document has, and the pages are the same:
+   `tests/parts.rs` compares them, drawing by drawing, and the place of every letter.
+
+What comes after sees one document. A place in a part leads back to the one source (`Cut::whole`), so
+`geometry`, `echo` and the setting aside of a block Typst refuses do not know about parts.
+
+| Typeset as one source | Why |
+|---|---|
+| a document without chapters, or shorter | nothing to cut, or nothing to gain |
+| a document with a template of its own, or raw Typst with `#set`, `#show`, `#let`, a page break, the page counter | it may act on the chapters after it |
+| a document whose parts do not settle in five rounds, or have an error that is in no block | it is not tried by parts again until it is opened again |
+| every export, `decker typeset`, `decker check` | the links of a PDF go from page to page by names only one run gives; and a run by Typst alone is the reference |
+
+So an export to PDF of a long document takes a whole typesetting (`OpenDocument::pdf`), some seconds. There is no
+setting: `ByParts` in `Options` is chosen by the session.
+
+All that depends on how Typst works inside is in `parts/table.rs`, whose first lines list it:
+[what to check at an upgrade](../recipes.md#move-to-a-new-version-of-typst).
 
 ## Between a window and a session
 
@@ -160,7 +194,7 @@ What `decker-typeset` does, in the order of its modules:
    function named like the style. When Typst refuses one of these files outside a block,
    `typeset` leaves the file out and reports it (`Typeset::file_problems`).
 4. `typeset`: if Typst refuses a block, that block is set aside, shown as a red box, and
-   the rest is compiled again.
+   the rest is compiled again. It chooses between one source and [parts](#a-long-document-by-parts).
 5. `echo`: one block alone, on the pages of before ([above](#a-long-document-in-two-steps)).
 6. `geometry`: the compiled pages are read back to know where each character of each
    text is: that is how the caret is drawn and how a click finds its place.

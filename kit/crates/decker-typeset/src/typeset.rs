@@ -12,10 +12,11 @@ use std::collections::BTreeMap;
 
 use decker_doc::{BlockId, Document};
 
-use crate::engine::{CompileError, Compiled, Engine, FileProblem};
+use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
+use crate::parts::{can_be_cut, Cutting};
 use crate::source::Placed;
-use crate::write::{write, Options, Written, DEFINITIONS_FILE};
+use crate::write::{write, ByParts, Options, Written, DEFINITIONS_FILE};
 
 /// How many times a document is written again with the blocks Typst refused set aside.
 /// Each round sets aside at least one more block, so this many blocks can be wrong.
@@ -102,12 +103,14 @@ pub fn typeset_after(
     // The drawings are typeset first, in the fonts of the text, and given to the files.
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
+    let mut way = Way::new(document, &options, before);
     let mut round = 0;
     loop {
         let written = write(document, &options);
         let modules = crate::write::modules(&options);
-        let from = before.map(|before| &before.compiled);
-        let errors = match engine.compile_after(&written.source, files, &modules, from) {
+        let parted = !way.whole && by_parts(document, &options, &written, way.from);
+        let (compiled, parted) = way.compile(engine, &written, files, &modules, parted);
+        let errors = match compiled {
             Ok(compiled) => {
                 return Ok(Typeset {
                     compiled,
@@ -150,11 +153,94 @@ pub fn typeset_after(
         }
         let before = options.failed.len() + options.refused.len();
         set_aside(&errors, &written, &mut options);
+        let stuck = options.failed.len() + options.refused.len() == before || round >= ROUNDS;
+        if stuck && parted {
+            // It may be that only a part of the document is wrong without the rest.
+            way.whole = true;
+            continue;
+        }
         // Nothing more to set aside: the errors are the answer.
-        if options.failed.len() + options.refused.len() == before || round == ROUNDS {
+        if stuck {
             return Err(errors);
         }
     }
+}
+
+/// How a document is typeset, by parts or as one source, from one round to the next.
+struct Way<'a> {
+    /// As one source only: once refused by parts, until the document is opened again.
+    whole: bool,
+    /// How the parts are cut.
+    cutting: Cutting,
+    /// The pages of a moment ago.
+    from: Option<&'a Compiled>,
+}
+
+impl<'a> Way<'a> {
+    /// The way of a document, from that of its pages of a moment ago.
+    fn new(document: &Document, options: &Options, before: Option<&'a Typeset>) -> Self {
+        let from = before.map(|before| &before.compiled);
+        let whole = from.is_some_and(|from| matches!(from.origin, Origin::Whole { only: true, .. }));
+        Self { whole, cutting: Cutting { odd: chapters_on_the_right(document), shortest: shortest(options) }, from }
+    }
+
+    /// Typesets the source, by parts when `parted` and when that can be done, else as one. Also
+    /// says whether it was by parts.
+    fn compile(
+        &mut self,
+        engine: &Engine,
+        written: &Written,
+        files: &Files,
+        modules: &[(&str, &str)],
+        parted: bool,
+    ) -> (Result<Compiled, CompileError>, bool) {
+        if parted {
+            if let Some(done) = engine.compile_by_parts(written, files, modules, self.cutting, self.from) {
+                return (done, true);
+            }
+            self.whole = true;
+        }
+        let mut compiled = engine.compile_after(&written.source, files, modules, self.from);
+        if let Ok(Compiled { origin: Origin::Whole { only, .. }, .. }) = &mut compiled {
+            *only = self.whole;
+        }
+        (compiled, false)
+    }
+}
+
+/// The length of the source from which a document is typeset by parts, in bytes: that of some 80
+/// pages. A shorter one takes no longer whole.
+const LONG: usize = 200_000;
+
+/// Whether to typeset a document by parts. `from` is what it was a moment ago: a document that
+/// grows or shrinks about the limit does not change ways at every key.
+fn by_parts(document: &Document, options: &Options, written: &Written, from: Option<&Compiled>) -> bool {
+    let long = || {
+        let already = from.is_some_and(Compiled::is_by_parts);
+        written.source.len() > if already { LONG / 4 * 3 } else { LONG }
+    };
+    let wanted = match options.by_parts {
+        ByParts::Never => false,
+        ByParts::WhenLong => long(),
+        ByParts::Always => true,
+    };
+    wanted && !written.chapters.is_empty() && can_be_cut(document, options)
+}
+
+/// The least length of the source of a part, in bytes: that of some 20 pages. For the tests, each
+/// chapter is a part.
+fn shortest(options: &Options) -> usize {
+    if options.by_parts == ByParts::Always {
+        0
+    } else {
+        LONG / 4
+    }
+}
+
+/// Whether the chapters of a document start on a page on the right.
+fn chapters_on_the_right(document: &Document) -> bool {
+    let layout = decker_layout::resolve(&document.layout, &document.meta.language);
+    layout.headings.chapters && layout.page.two_sided
 }
 
 /// The pictures the figures of the document show, each with its block.

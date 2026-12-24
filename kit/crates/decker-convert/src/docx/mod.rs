@@ -143,6 +143,8 @@ struct Writer<'a> {
     own: styles::OwnStyles,
     /// The notes written so far, as the content of their paragraph.
     notes: Vec<String>,
+    /// The section being ended prints the notes kept for the end; the others hold them back.
+    notes_due: bool,
     /// The pictures put in the package so far.
     media: Vec<pictures::Media>,
     /// For each numbered list, the number each of its levels starts at: one instance of
@@ -260,6 +262,7 @@ impl<'a> Writer<'a> {
             bookmarks,
             bibliography,
             notes: Vec::new(),
+            notes_due: false,
             media: Vec::new(),
             lists: Vec::new(),
             ids: marks.count(),

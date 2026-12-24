@@ -128,8 +128,8 @@ For each glyph outside any atom, `Reader::glyph` looks at every atom before it.
 
 Going from an atom to the one around it, as the same file does for blocks, and counting characters from the glyph before
 instead of from the start of the stretch, gives **the same places in 120 to 180 ms instead of 475 to 560** (compared
-place by place, on this document only). That is about 0.35 s off every edit, for some twenty lines. It was tried and
-taken out again: it changes a shared file.
+place by place, on this document only). That is about 0.35 s off every edit, for some twenty lines. The first of the two
+is done since: see [after the trials](#after-the-trials).
 
 By parts, only the places in the chapters laid out again would have to be read. This was not measured.
 
@@ -188,8 +188,8 @@ Typst keeps the results of its last runs; decker has it forget what ten runs did
 | 4 | 1251 | 298 / 1672 / 1176 / 1486 | 1424 | 94 / 385 / 374 / 488 |
 | 2 | 965 | 536 / 1583 / 1057 / 1345 | 1187 | 114 / 427 / 463 / 630 |
 
-Four would save 30 to 40 % of the memory. Whether it costs time must be measured by turns before changing it; going back
-over an old state (Undo) was not tried.
+Four would save 30 to 40 % of the memory. It was measured by turns since, and is not done: see
+[after the trials](#after-the-trials).
 
 ## What each way buys and costs
 
@@ -218,10 +218,9 @@ parts, alone.
 
 ## What to build, in order
 
-1. **Reading the places faster.** Some twenty lines, 0.35 s off every edit in 225 pages. Then fewer runs remembered, if
-   measured by turns it costs nothing.
+1. **Reading the places faster.** Some twenty lines, 0.35 s off every edit in 225 pages. Done.
 2. **By parts**, for documents whose chapters start on a new page, from about 80 pages. Below that, and for exports, a
-   whole build as today.
+   whole build as today. Done: see [after the trials](#after-the-trials).
 3. **Update on demand**, as a choice, off at first: with chapters, it holds back the second step; for a long paper
    without chapters, it holds the numbers.
 4. **Chapters in files of their own.** A file opened alone has no table in memory: this is where the numbers of the rest
@@ -230,11 +229,62 @@ parts, alone.
 The first two together should bring a letter in the session from about 1 s to about 0.3 s, and the chapter in hand after
 a formula from 2.6 s to about 0.6 s. These two are estimates, not measures.
 
+## After the trials
+
+Measured with the machine at work (a load of 9 to 17 for the first table, 5 to 19 for the second), three turns each,
+medians, in milliseconds.
+
+**Reading the places** no longer looks at every atom before a glyph: it goes from a stretch of the source to the one
+around it (`geometry/read.rs`). A test compares the two ways at every place where the answer can change, on the samples,
+the corpus and the documents of the benchmark. The session, whole way (`speed`), settled:
+
+| Document (pages) | | Letter, start | middle | end | Heading | Formula | Citation | Paragraph more |
+|---|---|---|---|---|---|---|---|---|
+| thesis (226) | before | 1435 | 1546 | 1504 | 3904 | 4086 | 4496 | 4789 |
+| | after | 898 | 1125 | 1076 | 4336 | 4225 | 4072 | 3718 |
+| thesis (79) | before | 448 | 431 | 420 | 1285 | 1287 | 1332 | 1321 |
+| | after | 252 | 327 | 289 | 995 | 1200 | 1328 | 1345 |
+| formulas (122) | before | 451 | 667 | 746 | 1029 | 2577 | – | 3220 |
+| | after | 456 | 594 | 548 | 868 | 2151 | – | 2348 |
+
+A letter gains a quarter to a third in the thesis. On the longer edits the gain is lost in the noise of the machine.
+
+**By parts** is built ([how](../architecture/typing.md#a-long-document-by-parts)), and gives the same pages. It gains less
+than estimated above: in 226 pages a letter settles in about 0.55 s instead of 0.7 (not 0.3), a formula in 1.8 to 2 s
+([the figures](../speed.md)). Two reasons. What comes after Typst is still done for the whole document: reading the
+places, drawing the pages that changed. And the pages of the chapter in hand are not sent before the others are laid
+out, so nothing is seen in 0.6 s after a formula. These are the next two things to gain.
+
+**The runs Typst remembers stay ten.** Fewer save memory, as the trials said, but all the windows of decker share them:
+six short runs in another document are enough to make Typst forget a thesis. Edits in the middle, letter / heading /
+formula / citation:
+
+| Pages | Runs remembered | Alone | MB | After six runs in another document |
+|---|---|---|---|---|
+| 225 | 10 | 469 / 3057 / 2239 / 2846 | 2607 | 531 / 3065 / 2448 / 3059 |
+| 225 | 4 | 459 / 2938 / 2464 / 3076 | 1428 | **3443** / 5994 / 5190 / 5585 |
+| 225 | 2 | 685 / 2884 / 2751 / 2842 | 1077 | **3593** / 5406 / 5787 / 5199 |
+| 79 | 10 | 138 / 971 / 698 / 938 | 911 | 157 / 877 / 825 / 1004 |
+| 79 | 4 | 142 / 922 / 714 / 880 | 518 | **1234** / 1898 / 1720 / 1997 |
+| 79 | 2 | 202 / 966 / 813 / 881 | 387 | **1109** / 1760 / 1878 / 2312 |
+
+Ten only moves the limit: more than ten runs elsewhere should have the same effect (not measured). Saving the memory
+without this would take counting the runs of each document apart, which Typst's memory does not offer.
+
 ## Faults found on the way
 
-Not corrected here:
+Corrected since, each with a test (`kit/crates/decker-typeset/tests/chapters.rs`, `kit/crates/decker-host/tests/thesis.rs`):
 
-- A document with chapters **and** a table of contents or a bibliography is refused whole by Typst ("pagebreaks are not
-  allowed inside of containers"): decker puts the list in a block, and its title starts a page. The trials go around it.
-- With the notes at the end of the document, their text is never printed: the marks are there, the list is not.
-- A reference says "Equation 3" when formulas are numbered through the document and "Equation (1.1)" when by section.
+- **A document with chapters and a table of contents or a list of works was refused whole** by Typst ("pagebreaks are
+  not allowed inside of containers"), since the lists are written, 8 December 2026: a list stands in a block, so that a
+  click on it is known, and its title is of level 1, which started a page from inside. So did a chapter someone added
+  while changes are tracked, and one inside a quotation. The page is now asked for before the block. No test had both
+  chapters and a list: the layouts decker comes with are those of papers, and none has chapters. The tests of what is
+  printed go through those layouts; the thesis of the benchmark had none either.
+- **Notes kept for the end were never printed**: only their marks were. The function that prints them was there since
+  7 December, and nothing called it. The tests of these notes were those of the Word file, where Word prints them. They
+  now come at the end, before the works, as in books and in the Word file.
+- **A reference said "Equation 3" for the formula (3)**, but "Equation (1.1)" when numbered by section. It is now
+  "Equation (3)", as in the Word file. The number alone (`-@eq:a`) has no brackets in either case: the text around it
+  writes its own.
+- **A reference to a chapter said "Section 1"**, where the Word file says "Chapter 1". It now does too.

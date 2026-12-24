@@ -43,7 +43,8 @@ in Markdown, copy it and choose **Edit, Paste as Markdown**.
 ## Footnotes, contents, index
 
 - **Insert, Footnote** (Ctrl+Alt+F) puts a footnote at the cursor; you then type in the footnote. **Enter** or
-  **Escape** takes you back to the sentence.
+  **Escape** takes you back to the sentence. The layout can print the notes together at the end instead
+  (**Endnotes**): they then come just before the bibliography, as in books.
 - **Insert, Table of contents**, **List of figures**, **List of tables** follow the document as it
   changes.
 - **Insert, Index entry** (Ctrl+Alt+X) marks a word for the index, and **Insert, Index** prints it.

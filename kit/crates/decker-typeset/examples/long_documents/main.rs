@@ -14,7 +14,8 @@
 //! some 225), the second the length asked of its chapters; 0 for the sections of a paper. With
 //! `by-chapter` after them, formulas, figures and tables are numbered within each chapter;
 //! `with=two-sided` and the like (see `edits.rs`) add what a thesis may have besides;
-//! `remember=2` has Typst forget sooner; names of ways (`whole`, `held`, `counted`, `chapter`,
+//! `remember=2` has Typst forget sooner, `beside=6` has six runs in another document between two
+//! edits, `place=middle` tries one place; names of ways (`whole`, `held`, `counted`, `chapter`,
 //! `chapter-text`, `parts`: see [`Way`]) try only these.
 //! What was found: `docs/dev/audits/2026-12-long-documents.md`.
 
@@ -44,6 +45,9 @@ pub struct Asked {
     pub extras: Vec<Extra>,
     /// How many runs Typst keeps what did not serve.
     pub remember: usize,
+    /// How many times another document, short, is typeset between two edits: decker is one
+    /// program, and its windows share what Typst remembers.
+    pub beside: usize,
     /// The place to edit, by its name; every place when it is empty.
     pub place: String,
     /// The ways to try, with their names.
@@ -53,7 +57,8 @@ pub struct Asked {
 }
 
 /// How the program is called.
-const USAGE: &str = "turns|check|run pages chapter [by-chapter] [with=extra] [remember=10] [place=start] [ways]";
+const USAGE: &str =
+    "turns|check|run pages chapter [by-chapter] [with=extra] [remember=10] [beside=0] [place=start] [ways]";
 
 /// Reads what is asked for, after the name of the command.
 fn asked(words: &[String]) -> Result<Asked, Box<dyn std::error::Error>> {
@@ -65,6 +70,7 @@ fn asked(words: &[String]) -> Result<Asked, Box<dyn std::error::Error>> {
         by_chapter: false,
         extras: Vec::new(),
         remember: RUNS_REMEMBERED,
+        beside: 0,
         place: String::new(),
         ways: Vec::new(),
         words: Vec::new(),
@@ -73,6 +79,11 @@ fn asked(words: &[String]) -> Result<Asked, Box<dyn std::error::Error>> {
     for word in rest {
         if let Some(way) = Way::ALL.iter().find(|(name, _)| name == word) {
             asked.ways.push(*way);
+            continue;
+        }
+        if let Some(runs) = word.strip_prefix("beside=") {
+            asked.beside = runs.parse()?;
+            asked.words.push(word.clone());
             continue;
         }
         if let Some(place) = word.strip_prefix("place=") {

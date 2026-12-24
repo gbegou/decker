@@ -217,11 +217,13 @@ impl Writer<'_> {
         let headings = &self.layout.headings;
         let font = headings.fonts.first().map(|font| fonts(font)).unwrap_or_default();
         let bold = if headings.bold { "<w:b/>" } else { "" };
+        // Chapters start a page, and so do the lists. Printed on both sides they start a section,
+        // which says on which side (`sections.rs`).
+        let new_page = if headings.chapters && !self.chapters_on_the_right() { "<w:pageBreakBefore/>" } else { "" };
         for level in 1..=HEADING_LEVELS {
             let mut properties = String::from("<w:keepNext/><w:keepLines/>");
-            // Chapters start a page.
-            if level == 1 && headings.chapters {
-                properties.push_str("<w:pageBreakBefore/>");
+            if level == 1 {
+                properties.push_str(new_page);
             }
             if headings.numbering.is_some() {
                 properties.push_str(&format!(
@@ -242,7 +244,7 @@ impl Writer<'_> {
         }
         let run = format!("{font}{bold}<w:sz w:val=\"{}\"/>", half_points(headings.sizes[0]));
         let spacing = format!(
-            "<w:keepNext/><w:spacing w:before=\"{}\" w:after=\"{}\"/><w:ind w:firstLine=\"0\"/>",
+            "<w:keepNext/>{new_page}<w:spacing w:before=\"{}\" w:after=\"{}\"/><w:ind w:firstLine=\"0\"/>",
             twips(headings.above),
             twips(headings.below)
         );

@@ -13,7 +13,8 @@
 //! 5. `geometry`: where every character is on the pages;
 //! 6. `output`: pages as pictures, the document as PDF.
 //!
-//! While a person types, `echo` shows each key on the pages before all this is done again.
+//! While a person types, `echo` shows each key on the pages before all this is done again, and
+//! `parts` typesets a long document chapter by chapter.
 //!
 //! A presentation goes the same way, through the module [`slides`]: its own writer and
 //! template (`template/slides.typ`), the same engine, setting aside and output.
@@ -35,6 +36,7 @@ mod geometry;
 mod mend;
 mod output;
 mod packages;
+mod parts;
 pub mod pdf_pages;
 mod printed;
 pub mod slides;
@@ -60,6 +62,6 @@ pub use packages::bundled as bundled_packages;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, typeset_after, Typeset};
 pub use write::{
-    write, AcronymForms, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
+    write, AcronymForms, ByParts, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
     TITLE_BLOCK,
 };

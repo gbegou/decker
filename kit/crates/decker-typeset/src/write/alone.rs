@@ -256,6 +256,8 @@ pub(crate) fn write_alone(
     let rendered = content.render();
     let boxes = writer.alone.take().map(|alone| alone.boxes).unwrap_or_default();
     let written = Written {
+        start: 0,
+        chapters: Vec::new(),
         source: rendered.text,
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,

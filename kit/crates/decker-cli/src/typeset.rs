@@ -74,11 +74,12 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         println!("{}", write(open.document(), &options).source);
         return Ok(());
     }
-    let delta = open.refresh(&Engine::new());
+    let engine = Engine::new();
+    let delta = open.refresh(&engine);
     report::print(open.document(), &delta.diagnostics);
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
-    let pdf = open.pdf().ok_or("Could not typeset the document.")?.map_err(|error| error.to_string())?;
+    let pdf = open.pdf(&engine).ok_or("Could not typeset the document.")?.map_err(|error| error.to_string())?;
     let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().file().with_extension("pdf")));
     save(&output, &pdf, delta.page_count)
 }

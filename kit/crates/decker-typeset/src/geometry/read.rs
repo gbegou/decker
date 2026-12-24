@@ -76,7 +76,7 @@ pub(crate) struct Found {
 /// What is known while the pages are read.
 struct Reader<'a> {
     /// The source the pages were compiled from.
-    source: &'a Source,
+    source: &'a str,
     /// What the pages were written from.
     written: &'a Traces<'a>,
     /// The places that are not atoms, in the order of the source: none is inside
@@ -84,6 +84,8 @@ struct Reader<'a> {
     leaves: Vec<&'a Placed>,
     /// The atoms, in the order they start: one can be inside another.
     atoms: Vec<&'a Placed>,
+    /// For each of `atoms`, the rank of the one it is directly inside, if any.
+    around: Vec<Option<usize>>,
     /// The spots found so far, for each text.
     spots: Vec<Vec<Option<Spot>>>,
     /// The anchors found so far, for each text.
@@ -126,16 +128,18 @@ pub(crate) fn read_pages(
     pages: Range<usize>,
     starts: &[(u64, usize)],
 ) -> Found {
+    let atoms: Vec<&Placed> = written.placed.iter().filter(|placed| placed.atom).collect();
     let mut reader = Reader {
-        source: &compiled.source,
+        source: compiled.source(),
         written,
         leaves: written.placed.iter().filter(|placed| !placed.atom).collect(),
-        atoms: written.placed.iter().filter(|placed| placed.atom).collect(),
+        around: outer(atoms.iter().map(|atom| &atom.source)),
+        atoms,
         spots: written.texts.iter().map(|(len, _)| vec![None; *len]).collect(),
         anchors: vec![None; written.texts.len()],
         boxes: vec![Vec::new(); written.blocks.len()],
         by_id: written.blocks.iter().enumerate().map(|(rank, (_, id))| (*id, rank)).collect(),
-        outer: outer_blocks(written.blocks),
+        outer: outer(written.blocks.iter().map(|(range, _)| range)),
         starts,
     };
     for (page, sheet) in compiled.document.pages.iter().enumerate().filter(|(page, _)| pages.contains(page)) {
@@ -246,17 +250,10 @@ impl Reader<'_> {
 
     /// Widens the boxes of the blocks whose source holds a place of the source.
     fn in_blocks_at(&mut self, at: usize, found: Spot) {
-        // The blocks are in the order they start, and two blocks are either apart or
-        // one inside the other. So the last block that starts before `at` either holds
-        // it, or one of the blocks around that block does. This is done for every
-        // glyph: it must not look at every block.
-        let before = self.written.blocks.partition_point(|(range, _)| range.start <= at);
-        let mut rank = before.checked_sub(1);
-        while let Some(inner) = rank {
-            if self.written.blocks[inner].0.contains(&at) {
-                extend(&mut self.boxes[inner], found);
-            }
-            rank = self.outer[inner];
+        let blocks = self.written.blocks;
+        let last = blocks.partition_point(|(range, _)| range.start <= at).checked_sub(1);
+        for rank in holding(at, last, &self.outer, |rank| &blocks[rank].0) {
+            extend(&mut self.boxes[rank], found);
         }
     }
 
@@ -277,7 +274,7 @@ impl Reader<'_> {
         if let Some(placed) = self.leaves.get(leaf).copied().filter(|placed| placed.source.start <= at) {
             // An escaped character is one place whatever its bytes; in a stretch, the
             // place is counted in characters from its start.
-            let within = self.source.text().get(placed.source.start..at).map_or(0, |before| before.chars().count());
+            let within = self.source.get(placed.source.start..at).map_or(0, |before| before.chars().count());
             let within = within.min(placed.chars.saturating_sub(1));
             // The width of a ligature is shared between its characters.
             let count = shown.min(placed.chars - within).max(1);
@@ -295,8 +292,9 @@ impl Reader<'_> {
             return;
         }
         // Otherwise, part of an atom: the innermost that holds the place.
-        let before = self.atoms.partition_point(|placed| placed.source.start <= at);
-        let Some(atom) = self.atoms[..before].iter().rev().find(|placed| placed.source.contains(&at)) else { return };
+        let last = self.atoms.partition_point(|placed| placed.source.start <= at).checked_sub(1);
+        let Some(rank) = holding(at, last, &self.around, |rank| &self.atoms[rank].source).next() else { return };
+        let atom = self.atoms[rank];
         if let Some(slot) = self.spots[atom.text].get_mut(atom.offset) {
             match slot {
                 // The glyphs of an atom on one line make one box.
@@ -334,20 +332,37 @@ pub(crate) fn span_starts(source: &Source) -> Vec<(u64, usize)> {
     starts
 }
 
-/// For each block, the rank of the block it is directly inside, if any.
-fn outer_blocks(blocks: &[(Range<usize>, BlockId)]) -> Vec<Option<usize>> {
-    // The blocks that are still open at the block being looked at, outermost first.
-    let mut open: Vec<usize> = Vec::new();
-    let mut outer = Vec::with_capacity(blocks.len());
-    for (rank, (range, _)) in blocks.iter().enumerate() {
-        // Blocks that ended before this one starts are closed.
-        while open.last().is_some_and(|last| blocks[*last].0.end <= range.start) {
+/// For each stretch of the source, the rank of the stretch it is directly inside, if any. The
+/// stretches are in the order they start, and two of them are apart or one inside the other.
+pub(super) fn outer<'a>(ranges: impl Iterator<Item = &'a Range<usize>>) -> Vec<Option<usize>> {
+    // The stretches that are still open at the one being looked at, outermost first, each with
+    // its end.
+    let mut open: Vec<(usize, usize)> = Vec::new();
+    let mut outer = Vec::new();
+    for (rank, range) in ranges.enumerate() {
+        // Those that ended before this one starts are closed.
+        while open.last().is_some_and(|(_, end)| *end <= range.start) {
             open.pop();
         }
-        outer.push(open.last().copied());
-        open.push(rank);
+        outer.push(open.last().map(|(rank, _)| *rank));
+        open.push((rank, range.end));
     }
     outer
+}
+
+/// The stretches that hold a place of the source, innermost first. `last` is the last that starts
+/// before the place, `outer` what [`outer`] says, `range` where each stretch is.
+///
+/// The last that starts before the place either holds it, or one of those around it does. This is
+/// asked for every glyph of the document: looking at every stretch before the place, it took most
+/// of the time of reading a thesis.
+pub(super) fn holding<'a>(
+    at: usize,
+    last: Option<usize>,
+    outer: &'a [Option<usize>],
+    range: impl Fn(usize) -> &'a Range<usize> + 'a,
+) -> impl Iterator<Item = usize> + 'a {
+    std::iter::successors(last, |rank| outer[*rank]).filter(move |rank| range(*rank).contains(&at))
 }
 
 /// Widens the box a block has on the page of a spot, or gives it one there.

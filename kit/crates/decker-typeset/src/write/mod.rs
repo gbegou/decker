@@ -30,6 +30,7 @@ use decker_doc::{Block, BlockId, BlockKind, Document, Part};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_science::NotationSet;
+use decker_text::{InlineKind, Text};
 
 use crate::source::{Call, Content, Piece, Placed, Value};
 
@@ -61,6 +62,20 @@ pub enum Changes {
     Original,
 }
 
+/// Whether each chapter of a document is typeset apart, which makes a long one much quicker to
+/// bring up to date after a key. The pages are the same; no PDF can be made of them
+/// ([`crate::Compiled::is_by_parts`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ByParts {
+    /// Never: for an export.
+    #[default]
+    Never,
+    /// When the document is long enough to gain by it: for a window.
+    WhenLong,
+    /// Whenever it can be: for the tests.
+    Always,
+}
+
 /// What [`write()`] is told besides the document.
 #[derive(Debug, Clone, Default)]
 pub struct Options {
@@ -88,6 +103,8 @@ pub struct Options {
     /// it said: each is printed as its source, in red, and the text around it as usual.
     /// By source, because the same formula is refused wherever it is.
     pub refused: BTreeMap<String, String>,
+    /// Whether each chapter is typeset apart.
+    pub by_parts: ByParts,
 }
 
 /// The forms of an acronym: its short and long form in the document's language, and in
@@ -165,6 +182,12 @@ pub struct Written {
     pub texts: Vec<WrittenText>,
     /// Where the characters of those texts went in the source, in its order.
     pub placed: Vec<Placed>,
+    /// Where the start of the source ends: what brings the template and sets the layout.
+    pub(crate) start: usize,
+    /// Where the source can be cut into parts that each start a page (`parts/`): before the
+    /// chapters and the lists after the first thing printed. Empty in a document without
+    /// chapters.
+    pub(crate) chapters: Vec<usize>,
 }
 
 /// A text of the document that was written.
@@ -228,6 +251,14 @@ struct Writer<'a> {
     cited: bool,
     /// Whether the list of entries cited was written: Typst allows one.
     listed: bool,
+    /// Whether a note was written that is printed with the others at the end.
+    endnoted: bool,
+    /// Whether something was written that is sure to be printed.
+    shown: bool,
+    /// Whether the notes kept for the end were printed.
+    notes_listed: bool,
+    /// Whether the blocks being written are inside another, where a page cannot start.
+    nested: bool,
     /// The numbers of the notes when the caller counts them (a presentation); `None` when
     /// Typst does.
     notes: Option<NumberedNotes>,
@@ -291,13 +322,22 @@ pub fn write(document: &Document, options: &Options) -> Written {
     if let Some(call) = setup::template_call(&writer) {
         content.rule(call);
     }
+    content.mark();
     writer.write_blocks(document.blocks(), &mut content);
     // Entries are cited and the document does not say where to list them: at the end.
     if writer.cited && !writer.listed {
+        writer.write_endnotes(&mut content);
+        writer.start_part(&mut content);
+        writer.start_page(&mut content);
         content.value(writer.bibliography());
+        content.paragraph_break();
     }
+    writer.write_endnotes(&mut content);
     let rendered = content.render();
+    let mut marks = rendered.marks.into_iter();
     Written {
+        start: marks.next().unwrap_or(0),
+        chapters: marks.collect(),
         source: rendered.text,
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,
@@ -351,6 +391,10 @@ impl<'a> Writer<'a> {
             blocks,
             cited: false,
             listed: false,
+            endnoted: false,
+            shown: false,
+            notes_listed: false,
+            nested: false,
             front: false,
             appendices: false,
             notes: None,
@@ -463,6 +507,53 @@ impl Writer<'_> {
             out.paragraph_break();
             index = end;
         }
+    }
+
+    /// Starts a page for a chapter, or for a list whose title is one, when the layout has
+    /// chapters. It is written before the block: Typst refuses the whole document for a page
+    /// that starts inside a box, and a list or a tracked change is one.
+    fn start_page(&self, out: &mut Content) {
+        if self.layout.headings.chapters && !self.nested {
+            let odd = self.layout.page.two_sided;
+            let call = Call::new("decker.chapter-page");
+            out.value(if odd { call.named("odd", true) } else { call });
+            out.paragraph_break();
+        }
+    }
+
+    /// Notes that the source can be cut here (see [`Written::chapters`]). What follows must start
+    /// a page and print something on it: a part of its own is never without a page. So must what
+    /// comes before.
+    fn start_part(&mut self, out: &mut Content) {
+        if self.shown && self.layout.headings.chapters && !self.nested {
+            out.mark();
+        }
+        self.shown = true;
+    }
+
+    /// Prints the notes kept for the end, once: before the list of entries, as books do, or
+    /// after everything when there is none. The list may stand before a chapter that has
+    /// notes too: the whole document is looked at, not what is written so far.
+    fn write_endnotes(&mut self, out: &mut Content) {
+        let has_note = |text: &Text| text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Note(_)));
+        let noted = |block: &Block| block.kind.parts().iter().filter_map(|part| block.kind.text(part)).any(has_note);
+        let kept = self.layout.notes.endnotes && (self.endnoted || self.document.blocks().iter().any(noted));
+        if kept && !self.nested && !std::mem::replace(&mut self.notes_listed, true) {
+            // Of notes still to be written it is not known that they will be printed.
+            if self.endnoted {
+                self.start_part(out);
+            }
+            self.start_page(out);
+            out.value(Call::new("decker.listing").arg("notes"));
+            out.paragraph_break();
+        }
+    }
+
+    /// Writes blocks that are inside another.
+    fn write_inside(&mut self, blocks: &[Block], out: &mut Content) {
+        let nested = std::mem::replace(&mut self.nested, true);
+        self.write_blocks(blocks, out);
+        self.nested = nested;
     }
 
     /// Notes a block as written and gives the tag of its region.

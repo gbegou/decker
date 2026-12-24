@@ -56,7 +56,7 @@ impl Writer<'_> {
         content.region(text, tag);
         if !inside.is_empty() {
             content.paragraph_break();
-            self.write_blocks(&without_continues(inside), &mut content);
+            self.write_inside(&without_continues(inside), &mut content);
         }
         Some(Item { level: item.level, ordered: item.ordered, start: item.start, content })
     }
