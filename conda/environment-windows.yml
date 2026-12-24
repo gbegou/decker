@@ -1,9 +1,12 @@
 # Per-user build environment (no admin rights needed), from conda-forge.
 #
-#   conda env create -f environment.yml && conda activate decker
+#   conda env create -f conda/environment-windows.yml
+#   conda activate decker
+#
+# (in the folder of the repository). The whole way is in docs/dev/building.md, "What you need".
 #
 # Rust is not taken from conda: conda-forge's Windows rust is the MSVC
-# flavour, which needs the Visual Studio linker. Install rustup per user
+# flavor, which needs the Visual Studio linker. Install rustup per user
 # (rustup-init.exe, no admin) and, on Windows, the GNU toolchain:
 #
 #   rustup toolchain install stable-x86_64-pc-windows-gnu
@@ -12,8 +15,7 @@
 # The repository's .cargo/config.toml links with the MinGW runtime rustup
 # ships and uses this environment's x86_64-w64-mingw32-dlltool.exe for
 # import libraries. Do not put rustup's bin/self-contained folder on the
-# PATH: its gcc stub would shadow conda's compiler. Steps in
-# docs/src/running.md.
+# PATH: its gcc stub would shadow conda's compiler.
 #
 # On Linux the system WebKitGTK development package is still required
 # (conda-forge has no webkit2gtk).

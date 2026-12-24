@@ -4,13 +4,113 @@ Everything here is run in the folder `kit/`.
 
 ## What you need
 
+On **Windows without administrator rights and without Visual Studio**, follow
+[the steps below](#windows-step-by-step); they bring all of this. Elsewhere:
+
 - **Rust**, installed with [rustup](https://rustup.rs). `cargo` is Rust's build tool: it
   downloads dependencies, compiles, runs tests and builds the documentation.
 - **Node** (version 22 or later), for the front end of the apps. `npm` is its build tool,
   the counterpart of `cargo`. Run `npm ci` once in `kit/apps/` to download what the front
   end depends on (`check.sh` does it when it has not been done).
 - On Linux, the libraries Tauri builds a window with: `libwebkit2gtk-4.1-dev`,
-  `libgtk-3-dev`, `librsvg2-dev`. Windows and macOS have what is needed.
+  `libgtk-3-dev`, `librsvg2-dev`. On macOS, Apple's command line tools: `xcode-select --install`.
+- **Python** 3.10 or later with `pytest`, `matplotlib` and `numpy`, for the tests of the Python package.
+
+### Windows, step by step
+
+For an **Anaconda PowerShell prompt**, without administrator rights and without Visual Studio. These are the commands that
+CI runs at each push, on a fresh Windows (`.github/actions/windows-gnu`, `.github/workflows/kit.yml`), written out one by
+one. They were compared with CI and **not tried by a person at a desk**. What CI does not run is marked.
+
+The conda environment gives Node, Python, NSIS (which makes the installer) and gcc, the C compiler that a few of the
+libraries need. Rust comes from rustup, with its **GNU** toolchain, the one that needs nothing of Microsoft's. The file
+`.cargo/config.toml` of the repository joins the two: it names conda's gcc, so build with the environment active.
+
+**Once.** Clone the repository in a folder with a short path, such as `C:\src\decker`, since the build makes deep folders.
+Then, in that folder:
+
+1. Make the environment. It takes some minutes.
+
+   ```powershell
+   conda env create -f conda/environment-windows.yml
+   ```
+
+2. Enter it. The prompt then starts with `(decker)`. Do this in each new prompt.
+
+   ```powershell
+   conda activate decker
+   ```
+
+3. Get Rust, unless `rustup --version` answers already (*not run by CI, whose machine has rustup*). Download
+   `rustup-init.exe` from [rustup.rs](https://rustup.rs) and start it. It installs in your own folder. It says that the
+   Visual Studio tools are missing: go on without them. Then open a new prompt and do step 2 again.
+
+4. Add the GNU toolchain.
+
+   ```powershell
+   rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component clippy,rustfmt
+   ```
+
+5. Make it the one that is used.
+
+   ```powershell
+   rustup default stable-x86_64-pc-windows-gnu
+   ```
+
+6. Look at the result: the line `host` must end in `windows-gnu`.
+
+   ```powershell
+   rustc -vV
+   ```
+
+7. Look for the C compiler: a path in the environment must show.
+
+   ```powershell
+   Get-Command x86_64-w64-mingw32-gcc
+   ```
+
+8. Get what the tests of the Python package need.
+
+   ```powershell
+   python -m pip install pytest matplotlib numpy
+   ```
+
+9. Get what the front end needs.
+
+   ```powershell
+   cd kit\apps
+   ```
+
+   ```powershell
+   npm ci
+   ```
+
+**Then**, whenever you want, in the same folder `kit\apps`:
+
+- The installer. It is in `kit\target\installer` at the end; the first time takes 15 to 40 minutes.
+
+  ```powershell
+  npm run installer
+  ```
+
+- decker Write while you work on it (*not run by CI*).
+
+  ```powershell
+  cd write
+  ```
+
+  ```powershell
+  npm run tauri dev
+  ```
+
+- Every check, from the folder of the repository.
+
+  ```powershell
+  node kit/check.mjs
+  ```
+
+If PowerShell refuses `npm` because "running scripts is disabled on this system", write `npm.cmd` in its place. Other
+difficulties are in [the installer's page](installer.md#first-test-on-windows).
 
 ## Everyday commands
 
@@ -24,7 +124,7 @@ Everything here is run in the folder `kit/`.
 | `cargo fmt --all` | Formats the code; never format by hand |
 | `cargo clippy --workspace --all-targets` | Runs the linter |
 | `cargo doc --workspace --no-deps --open` | Builds the reference and opens it |
-| `./check.sh` | Everything CI checks; run it before each commit (on Windows: `node check.mjs`) |
+| `node check.mjs` (or `./check.sh`) | Everything CI checks; run it before each commit |
 
 ## Running decker Write while working on it
 
@@ -58,7 +158,7 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 |---|---|
 | `npm run check` | Checks the types of the front end (TypeScript, Svelte) |
 | `npm test` | Runs its unit tests |
-| `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
+| `npm run e2e` (in `write/`, `stage/`, `talk/` or `library/`) | Drives the app of that folder in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
 | `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the four apps, then how much of each source file they ran |
 | `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the four apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
 
@@ -76,7 +176,7 @@ Beamer PDF given on the command line (on one virtual screen Talk starts in its o
 mode; the script shows the presenter's view with V).
 Stage's plays a build, and takes a slide and a file of layouts from another presentation, through
 the system's dialogs. Write's and Stage's start `decker mcp` as an assistant would and check that it
-lists what the window has open. All three copy the diagnostics (`apps/ui/smoke/steps.mjs`).
+lists what the window has open. Write's, Stage's and Talk's copy the diagnostics (`apps/ui/smoke/steps.mjs`).
 A script finds things by what marks them (`[data-slide-item]`), never by their place in a list.
 Write's also does what a person does, with the system's own mouse and keyboard rather than
 WebDriver's (`apps/ui/smoke/desktop.mjs`): "New document…", a name typed in the system's save

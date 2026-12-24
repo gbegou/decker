@@ -30,5 +30,11 @@ fn without_the_windows_an_app_says_why_it_does_not_open() {
     let app = decker("write");
     assert!(!app.status.success());
     assert!(String::from_utf8_lossy(&app.stderr).contains("Could not open decker Write"));
+    // These two start decker Library: they must not end well when it cannot open.
+    for word in ["bibliography", "notations"] {
+        let library = decker(word);
+        assert!(!library.status.success(), "{word}");
+        assert!(String::from_utf8_lossy(&library.stderr).contains("Could not open decker Library"), "{word}");
+    }
     assert!(decker("--version").status.success());
 }

@@ -5,7 +5,7 @@
 ## Adding and moving
 
 - **Ctrl+Shift+N**, or **Add slide** at the bottom of the strip: a new slide after this one, with the same
-  layout.
+  layout; after a title slide, with the layout of an ordinary slide. The cursor is in its title.
 - **Page Down** and **Page Up** go from slide to slide; the arrows too, when nothing is selected.
 - Drag a slide in the strip to move it.
 - The **⋯** button of a slide has the rest: duplicate, delete, a new slide with a layout you choose.
@@ -48,7 +48,7 @@ slide lists them. A click on the small triangle folds a section.
 | Draft | no | no | D |
 
 Keep the details for questions as **Handout only**. The slides are numbered as the audience counts them, so the
-status bar may say "5 slides · Slide 1 of 4": five in the file, four in the talk.
+status bar may say "Slide 1 of 4" and "5 slides, 4 in talk": five in the file, four in the talk.
 
 ## Speaker notes
 

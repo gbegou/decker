@@ -113,7 +113,7 @@ Open the talk in decker Stage, or the paper in decker Write, and the assistant w
 your window**: no setting, `decker mcp` finds the app by itself. Both of you can work on it.
 
 - A line under the menus names the program, says what it did last, and has a **Stop** button.
-  Stopped, it can neither read nor change what is open until you click "Let it back in".
+  Stopped, it can neither read nor change what is open until you click **Allow again**.
 - Each request is one step: the Edit menu shows "Undo: Helper: Split slide 3", with the name
   the program gives itself.
 - Nothing is written to the file until you save, or ask the assistant to.

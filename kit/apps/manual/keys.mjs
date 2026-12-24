@@ -80,12 +80,17 @@ try {
   };
 
   const speaker = SPEAKER_KEYS.map(({ keys, does }) => `| ${cell(keys)} | ${cell(say(does))} |`).join("\n");
+  const { keysOf } = await load("library/src/keys.ts");
+  const library = keysOf("Bibliography")
+    .map(([name, keys]) => `| \`${shownShortcut(keys, false)}\` | ${cell(say(`manager.key.${name}`))} |`)
+    .join("\n");
   text = `<!-- Written by kit/apps/manual/keys.mjs from the command tables of the apps. Do not edit it:
      run \`npm run manual:keys\` in kit/apps. -->
 
 # Commands and keys
 
-Every command of the three apps, menu by menu, with its keys. In an app, **F1** shows the keys,
+Every command of decker Write and decker Stage, menu by menu, with its keys, then the keys of decker Talk and decker
+Library. In an app, **F1** shows the keys,
 and **Ctrl+Shift+P** in Write and Stage finds a command by its name. On a Mac, read **⌘** for
 Ctrl and **⌥** for Alt.
 
@@ -102,6 +107,15 @@ These keys work in the window of the speaker and in that of the audience, so a c
 | Keys | What they do |
 |---|---|
 ${speaker}
+
+## decker Library
+
+The keys of the bibliography. The window of the notations has only
+**Undo, redo**, **Help** and **Close window**.
+
+| Keys | What they do |
+|---|---|
+${library}
 `;
 } finally {
   await server.close();

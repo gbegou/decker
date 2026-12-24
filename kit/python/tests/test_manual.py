@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from decker import plot
+
 KIT = Path(__file__).resolve().parents[2]
 MANUAL = KIT.parent / "docs" / "manual" / "src"
 SAMPLES = KIT / "apps" / "manual" / "samples"
@@ -41,6 +43,14 @@ def test_an_example_of_the_python_page_runs(number: int, tmp_path: Path, program
     if "plot" in code:
         pytest.importorskip("matplotlib", reason="matplotlib is not installed")
     run(code, tmp_path)
+
+
+def test_without_matplotlib_a_figure_says_what_to_install(monkeypatch: pytest.MonkeyPatch):
+    # `None` in this table is how Python notes a module that cannot be imported.
+    monkeypatch.setitem(sys.modules, "matplotlib", None)
+    monkeypatch.setitem(sys.modules, "matplotlib.figure", None)
+    with pytest.raises(ImportError, match="pip install matplotlib"):
+        plot.figure(None)
 
 
 def test_the_example_of_a_macro_lists_the_headings(tmp_path: Path, program: str):

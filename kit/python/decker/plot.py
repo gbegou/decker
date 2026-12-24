@@ -36,7 +36,10 @@ def figure(document: Document, width: float = 1.0, aspect: float = 0.62, column:
     Give the figure to :meth:`decker.blocks.Figure.set_picture` or
     :meth:`decker.Document.append_figure`: they set the figure's width to the same share.
     """
-    from matplotlib.figure import Figure
+    try:
+        from matplotlib.figure import Figure
+    except ImportError as error:
+        raise ImportError("decker.plot needs matplotlib. Install it: pip install matplotlib") from error
 
     measures = document.measures()
     wide = measures.column_width if column else measures.text_width

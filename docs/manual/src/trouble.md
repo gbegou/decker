@@ -7,7 +7,8 @@ says what is not understood. **View, Problems** lists all of them.
 
 **A citation or a cross-reference shows no number.** Its key or its label does not exist: see **View, Problems**.
 
-**I see nothing on my new slide.** Its places for text are empty. Double-click near the top.
+**"Click to add a title" is on my slide.** It marks an empty place for text, and shows only while you work: it is neither
+in the talk nor in the PDF. Type there, or delete the box.
 
 **The macros do not find Python.** Open the **Macros panel**: it says which Python it uses and lets you choose another.
 

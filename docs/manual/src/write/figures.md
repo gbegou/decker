@@ -5,8 +5,7 @@
 **Insert, Figure…** asks for a picture (PNG, JPEG, SVG, PDF). It is copied into your document: you
 can move or delete the first file. You can also paste a picture.
 
-The figure is selected when it comes in. Press **→** and type its **caption**, on the page, under the
-picture.
+The cursor is then in its **caption**, on the page, under the picture: type it. **Enter** goes on with the text.
 
 A click on the picture selects the figure again and shows its panel.
 
@@ -30,10 +29,8 @@ and after the last cell makes a new row. **↓** from the last row goes to the c
 
 ![A table and its panel](../images/write-table.png)
 
-A table with no text yet is hard to see: only its lines show. Type in the first cell and it grows.
-
 With the cursor in a cell, the panel sets how the **column** is aligned and its width, how many **header
-rows** there are, and merges the cell with its neighbour. The **Table** menu adds and removes rows and
+rows** there are, and merges the cell with its neighbor. The **Table** menu adds and removes rows and
 columns.
 
 You can paste cells copied from a spreadsheet; the table grows if it must.

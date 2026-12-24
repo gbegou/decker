@@ -54,7 +54,7 @@ Plain HTML looks right without a class: `<button>`, `<input>`, `<select>`, `<tex
 |---|---|---|
 | `main` | button | the one thing to press |
 | `quiet` | button | no box until the pointer is on it |
-| `icon` | button | square, for an icon; **needs** `aria-label` and `title` |
+| `icon` | button | square, for an icon; **needs** `aria-label`, and `data-tip` (below) |
 | `link` | button | looks like a link |
 | `row-button` | button | as wide as its list |
 | `pane`, `pane-title`, `pane-body` | a side panel | its column, its heading, its content |
@@ -74,7 +74,7 @@ component: write the exception in the component's `<style>`, without `!important
   <h2 class="pane-title">{say("mine.title")}</h2>
   <div class="pane-body">
     <label>{say("mine.name")} <input bind:value={name} /></label>
-    <button class="icon quiet" title={say("mine.delete")} aria-label={say("mine.delete")} onclick={remove}>
+    <button class="icon quiet" data-tip={say("mine.delete")} aria-label={say("mine.delete")} onclick={remove}>
       <Icon name="trash" />
     </button>
   </div>

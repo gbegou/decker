@@ -106,9 +106,12 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     Ok(())
 }
 
-/// Writes a PDF and says where, with its number of pages.
+/// Writes a PDF and says where, with its number of pages. A folder that is not there is made, as
+/// `decker export` does.
 fn save(output: &Path, pdf: &[u8], pages: usize) -> Result<(), String> {
-    std::fs::write(output, pdf).map_err(|error| decker_disk::not_saved(output, &error))?;
+    let folder = output.parent().unwrap_or(Path::new(""));
+    let written = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(output, pdf));
+    written.map_err(|error| decker_disk::not_saved(output, &error))?;
     println!("{} ({})", output.display(), counted(pages, "page"));
     Ok(())
 }

@@ -30,9 +30,8 @@ In a formula, type the name. An acronym is put in the text by typing
 
 ## Changing one
 
-**Rename** changes the name everywhere it is used, in the text and in formulas. Check the formulas
-afterwards: a name with an index attached, such as `period_0`, is not renamed in this version, and the
-formula then shows an error. Correct it there, or choose names that you use without an index.
+**Rename** changes the name everywhere it is used, in the text and in formulas, with an
+index too: `period_0` becomes `T_0` when `period` becomes `T`.
 
 ## Several languages
 

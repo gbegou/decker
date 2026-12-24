@@ -2,8 +2,8 @@
 
 ![The Insert menu](../images/stage-insert.png)
 
-What you insert lands in the middle of the slide, selected. If something is there already it lands on top:
-drag it aside.
+What you insert comes in selected, where the slide has room: in an empty placeholder that suits it, or beside what is
+there. On a full slide it lands on top; drag it where you want it.
 
 | | |
 |---|---|
@@ -34,9 +34,8 @@ the plot follows.
 
 ![A plot and its code](../images/stage-plot.png)
 
-The first one takes a few seconds. The axes are black: on a dark background, add
-`#set text(fill: white)` and a stroke of another color to the code, or put the plot on a light
-rectangle.
+The first one takes a few seconds. The axes have the color of the text of the slide, so they show on a dark background
+too.
 
 For your data, a picture made by your usual program is often simpler. [Python](../python.md#figures) can make
 figures that match the fonts of your document.

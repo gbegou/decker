@@ -114,6 +114,12 @@ impl App {
         }
     }
 
+    /// What a person is told who asks a program built without the windows for the app.
+    #[must_use]
+    pub fn not_in_this_version(self) -> String {
+        format!("Could not open {}. This version has only the command line.", self.name())
+    }
+
     /// The app a word names.
     fn of_word(word: &str) -> Option<App> {
         App::ALL.into_iter().find(|app| app.word() == word)

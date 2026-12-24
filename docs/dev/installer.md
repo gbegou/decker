@@ -176,7 +176,7 @@ file, Properties, tick "Unblock"). A file you built on that very machine is not 
 macOS Gatekeeper refuses an app that is neither signed nor notarised if it carries the
 quarantine mark that a browser or AirDrop adds. Right-click the app, Open, Open; or in a
 terminal `xattr -dr com.apple.quarantine "/Applications/decker Write.app"` (and the other
-two). Apple silicon needs a signature of some kind: the script gives each app an "ad hoc" one.
+three). Apple silicon needs a signature of some kind: the script gives each app an "ad hoc" one.
 
 ## Linux (built and checked here)
 
@@ -197,18 +197,17 @@ another Debian release.
 
 ## First test on Windows
 
-Written for someone running it for the first time, from an **Anaconda Prompt** or
-PowerShell. Nothing needs a Unix shell. CI does all this at each push, with the GNU toolchain; this list is for
-your own computer, or for the MSVC toolchain, which **nobody has tried**.
+Written for someone running it for the first time, from an **Anaconda PowerShell prompt**. Nothing needs a Unix shell. CI
+does all this at each push, with the GNU toolchain; this list is for your own computer, where **nobody has tried it**.
+With Microsoft's toolchain (MSVC), CI runs the checks when it is started by hand (they passed on 23 December 2026) and
+does not make the installer.
 
 There are two ways to have a compiler on Windows; either works, do not mix them:
 
-- **Without administrator rights (the owner's setup)**: the conda environment of
-  `conda/environment-windows.yml` (Node, gcc, NSIS) and Rust's **GNU** toolchain from rustup
-  (`rustup default stable-x86_64-pc-windows-gnu`). The repository's `.cargo/config.toml`
-  holds what this needs (linking, the C compiler's name, the C runtime of the C code). Build
-  with the environment active. Steps 1, 2 and 4 below are then not needed.
-- **With Visual Studio**: steps 1 to 6 below, and the MSVC toolchain.
+- **Without administrator rights (the owner's setup)**: the conda environment and Rust's **GNU** toolchain,
+  [step by step in "Building and testing"](building.md#windows-step-by-step). Nothing of the list below is then needed but
+  WebView2 (5).
+- **With Visual Studio**: the list below, and the MSVC toolchain.
 
 Prerequisites of the Visual Studio way, all once:
 
@@ -222,7 +221,7 @@ Prerequisites of the Visual Studio way, all once:
 4. **NSIS 3**: `winget install NSIS.NSIS` (or the installer from nsis.sourceforge.io). Without
    it the script says so and stops. (The copy Tauri's own bundler downloads, in
    `%LOCALAPPDATA%\tauri\NSIS`, is used if it is there; it is not needed otherwise.
-   conda-forge has an `nsis` package too, but it is not checked.)
+   The conda environment has it from conda-forge: that is the one CI uses.)
 5. **WebView2** runtime: present on Windows 11 and updated Windows 10. Check with
    `reg query "HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" /v pv`.
    If missing: https://developer.microsoft.com/microsoft-edge/webview2/ (Evergreen).
@@ -233,12 +232,12 @@ Pitfalls of conda on Windows:
 - **PATH shadowing.** An activated conda environment puts its own folders first on `PATH`.
   If it contains MSYS2 tools (`m2-base`, `m2w64-*`, or the base of some Anaconda
   distributions), `link.exe` can be GNU's `link` (it makes a hard link), not Microsoft's, and
-  Cargo fails with "link: extra operand ...". Check with `where link`: the first line must
+  Cargo fails with "link: extra operand ...". Check with `where.exe link` (in PowerShell `where` alone is another command): the first line must
   be in `...\MSVC\...\bin\Hostx64\x64\`. If not, run the build from the
   **"x64 Native Tools Command Prompt for VS"**, or in a prompt where you ran `conda deactivate`
   (the build needs no Python), or remove the msys2 packages from the environment.
   Conda's compilers (`vs2022_win-64` and the like) are not needed and best not installed.
-- **`npm` from conda or from nodejs.org**: either works; do not mix (`where npm` should show
+- **`npm` from conda or from nodejs.org**: either works; do not mix (`where.exe npm` should show
   one). Run `npm ci` in a prompt where `node -v` says 22+.
 - **Long paths.** `npm ci` and Cargo make deep folders. Clone to a short path (`C:\src\decker`),
   and if you see "path too long", enable long paths:
@@ -246,9 +245,9 @@ Pitfalls of conda on Windows:
   `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`.
 - **Macros** use your Python: the apps look for it in this order: the setting in Macros;
   `DECKER_PYTHON`; `.venv` in the document; **the conda environment the app was started from**
-  (`CONDA_PREFIX`, `CONDA_PYTHON_EXE`, set in an Anaconda Prompt); `python.exe`/`python3` on the `PATH`;
+  (`CONDA_PREFIX`, `CONDA_PYTHON_EXE`, set in an Anaconda prompt); `python.exe`/`python3` on the `PATH`;
   `py -3`. An app started from the Start menu knows no conda environment, so either start it
-  from the Anaconda Prompt (`decker write`, since the install folder is on the PATH) or choose
+  from the Anaconda prompt (`decker write`, since the install folder is on the PATH) or choose
   the interpreter once in Macros, Python interpreter (for instance `C:\Users\you\anaconda3\python.exe`).
 
 **Line ends.** Git for Windows checks text files out with Windows line ends unless the
@@ -259,11 +258,17 @@ repository, with `git rm -r -q --cached kit` then `git reset -q --hard` (this dr
 you made yourself in `kit/`). `cargo test -p decker-layout` says when a checkout still has
 them.
 
-The steps (in an Anaconda Prompt or PowerShell, in the repository):
+The steps, in the repository:
 
-```text
+```powershell
 cd kit\apps
+```
+
+```powershell
 npm ci
+```
+
+```powershell
 npm run installer
 ```
 
@@ -287,15 +292,14 @@ Then, in order:
 5. Right-click a folder in Explorer: "Open folder with decker Write" opens it. Right-click a `.bib` file, "Open with":
    decker Library is offered.
 6. Macros: in Write, the Macros panel shows the Python it found (version) or says why not.
-7. Uninstall: Settings, Apps, decker, Uninstall (or `%LOCALAPPDATA%\Programs\decker\uninstall.exe`).
+7. Uninstall: Settings, Apps, decker, Uninstall (or `& "$env:LOCALAPPDATA\Programs\decker\uninstall.exe"`).
    Check that the folder is gone, the Start entries are gone, `decker` is no longer found in
-   a new terminal, and `%APPDATA%\decker` (your settings) is still there.
+   a new terminal, and the folder `$env:APPDATA\decker` (your settings) is still there.
 
 **If a step fails**, send back: the step number; for steps before the installer exists, the
 **last 60 lines of the output** of `npm run installer`, plus `node -v`, `rustc -V`,
-`where link`, `where makensis`, `conda info | findstr "active env"` and the output of
-`echo %PATH%`; for the installer itself, a screenshot of the page where it fails; for an app that does not start,
-start it from a terminal (`"%LOCALAPPDATA%\Programs\decker\decker.exe" write`) and send
+`where.exe link`, `where.exe makensis`, `conda info` and `$env:Path`; for the installer itself, a screenshot of the page where it fails; for an app that does not start,
+start it from a terminal (`& "$env:LOCALAPPDATA\Programs\decker\decker.exe" write`) and send
 what it prints, and the Windows Event Viewer entry "Application Error" if there is one.
 
 ## First test on macOS

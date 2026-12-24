@@ -27,5 +27,5 @@ panel.
 **Apply layouts…** applies them to the open presentation; it also reads any other presentation, so
 you can use the layouts of a colleague's talk.
 
-On the start screen, **New from layouts…** begins a talk with such a file. Opening a `.dkl` with **Open…** does
-not work: it holds no slides.
+On the start screen, **New from layouts…** begins a talk with such a file. So does opening a
+`.dkl` with **Open…**.

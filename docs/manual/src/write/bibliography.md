@@ -50,8 +50,8 @@ library…**, and pick it. decker remembers it for all your documents.
 From the library, **Cite** puts a citation in the text and copies it into the document, so that your
 co-authors have it. **Add to document** only copies it.
 
-The library must be known to the document before you type its keys: entries of the library are not in
-the list that opens after **@** until they have been cited or added once.
+You can also type **@** in the text: once a library is chosen, the list has its entries too, after those of the document.
+The one you choose is copied into the document in the same way.
 
 What you change in the library is written to its file at once, and is not undone by Ctrl+Z.
 
