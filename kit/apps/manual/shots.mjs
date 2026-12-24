@@ -290,6 +290,9 @@ const pictures = {
     await page.getByLabel("Template").selectOption({ label: "IEEE journal" });
     await settle(page, 1500);
     await page.getByLabel("Template").scrollIntoViewIfNeeded();
+    // Off the page: the mouse resting there shows a tooltip over the title.
+    await page.mouse.move(4, 60);
+    await settle(page, 600);
     return page;
   },
   "write-export": async (rig) => {
