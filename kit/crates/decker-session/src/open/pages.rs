@@ -124,7 +124,7 @@ impl OpenDocument {
     }
 
     /// The files of the document, and what the typesetter is told besides its text.
-    pub(super) fn sources(&mut self) -> (Files, Options) {
+    fn sources(&mut self) -> (Files, Options) {
         let files = self.companions.files(&self.folder);
         let mut options = self.companions.options(&self.document.meta.language);
         let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;

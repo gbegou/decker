@@ -13,7 +13,8 @@
 //! 5. `geometry`: where every character is on the pages;
 //! 6. `output`: pages as pictures, the document as PDF.
 //!
-//! While a person types, `echo` shows each key on the pages before all this is done again.
+//! While a person types, `echo` shows each key on the pages before all this is done again, and
+//! `parts` typesets a long document chapter by chapter.
 //!
 //! A presentation goes the same way, through the module [`slides`]: its own writer and
 //! template (`template/slides.typ`), the same engine, setting aside and output.

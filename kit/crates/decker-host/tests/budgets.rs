@@ -157,7 +157,7 @@ fn letter(host: &Host, received: &Receiver<Value>, revision: u64) -> Duration {
 fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     let _alone = alone();
     let place = tempfile::tempdir().expect("a folder");
-    let long = Long { filling: Filling::Thesis, pages: size(225, 12) };
+    let long = Long { filling: Filling::Thesis, pages: size(270, 12) };
     long.write_to(place.path()).expect("written");
     let text = long.document().replacen("\n+++\n\n", "\n[layout.headings]\nchapters = true\n+++\n\n", 1);
     std::fs::write(place.path().join("document.md"), text).expect("written");

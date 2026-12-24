@@ -18,6 +18,7 @@ Before you commit, `node kit/check.mjs` runs every check. It names the step you 
 | a message | [a request to the session](#add-a-request-to-the-session), [a changed type](#change-a-type-that-travels-to-a-window) |
 | a format | [a LaTeX command that is read](#add-a-latex-command-or-environment-the-importer-understands), [an export](#add-an-export-format) |
 | a Typst package | [a bundled package](#add-a-bundled-typst-package) |
+| nothing, but use a newer Typst | [what to check again](#move-to-a-new-version-of-typst) |
 | a test case | [the corpus](#add-a-test-case-to-the-corpus) |
 
 ## A new command, from the menu to the file
@@ -562,3 +563,28 @@ fetched.
    `packages::tests`.
 6. Say in [from a document to its pages](architecture/typing.md#from-a-document-to-its-pages) what grew, and the
    size the program gained: the sources are about 1.2 MB in the binary.
+
+## Move to a new version of Typst
+
+Typst promises nothing about its Rust functions, and decker uses many. The files that do say so in their first lines
+(search `What to check at an upgrade` in `kit/crates/decker-typeset`). Two follow the inside of Typst closely and
+must be read beside its source:
+
+1. `src/compile.rs`: the loop that lays a document out until its numbers hold. Compare with `compile_impl` in
+   `typst/src/lib.rs`, line by line.
+2. `src/parts/table.rs`: a long document typeset by chapters. Its first lines list the seven facts it rests on, with
+   where to look in `typst-layout` and `typst-library`. Compare `table::of` with `introspect_pages`.
+
+Then, from `kit/`:
+
+```
+cargo test -p decker-typeset
+cargo test --release -p decker-typeset --test after --test parts -- --include-ignored
+cargo test --release -p decker-host --test budgets -- --nocapture
+```
+
+`after` compares pages made from those of a moment ago with pages made from nothing; `parts` compares pages made by
+chapters with the whole, on a small thesis in seven layouts and on one of more than two hundred pages.
+
+If the parts are wrong and cannot be mended at once, have `can_be_cut` (`parts/cut.rs`) answer `false`: every document is
+then typeset as one source, right and slower.

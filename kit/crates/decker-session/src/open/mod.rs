@@ -301,14 +301,16 @@ impl OpenDocument {
     ///
     /// Pages typeset a chapter at a time cannot be made a PDF: the document is then typeset
     /// again as one, which takes some seconds when it is long.
-    pub fn pdf(&mut self, engine: &Engine) -> Option<Result<Vec<u8>, PdfError>> {
-        let standard = self.document.layout.output.pdf_standard.clone();
-        if !self.view.compiled()?.is_by_parts() {
-            return Some(self.view.compiled()?.pdf(&standard, Moment::now()));
+    pub fn pdf(&self, engine: &Engine) -> Option<Result<Vec<u8>, PdfError>> {
+        let (compiled, standard) = (self.view.compiled()?, &self.document.layout.output.pdf_standard);
+        if !compiled.is_by_parts() {
+            return Some(compiled.pdf(standard, Moment::now()));
         }
-        let (files, options) = self.sources();
+        // A document with a template of its own is never typeset by parts: there is none to give.
+        let files = self.companions.files(&self.folder);
+        let options = self.companions.options(&self.document.meta.language);
         let whole = decker_typeset::typeset(engine, self.view.document()?, &files, &options).ok()?;
-        Some(whole.compiled.pdf(&standard, Moment::now()))
+        Some(whole.compiled.pdf(standard, Moment::now()))
     }
 
     /// Whether someone else wrote the file since it was read or written here. A file that is gone

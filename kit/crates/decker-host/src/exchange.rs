@@ -38,7 +38,7 @@ pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
 }
 
 /// Writes a document as PDF.
-pub(crate) fn export_pdf(open: &mut decker_session::OpenDocument, engine: &Engine, path: &str) -> Reply {
+pub(crate) fn export_pdf(open: &decker_session::OpenDocument, engine: &Engine, path: &str) -> Reply {
     let pdf = match open.pdf(engine) {
         Some(Ok(pdf)) => pdf,
         Some(Err(error)) => return Reply::Failed(error.to_string()),

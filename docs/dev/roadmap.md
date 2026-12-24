@@ -16,21 +16,14 @@ it when its work is merged. [Progress](progress.md) says what works today.
 ### Long documents: what settles after a key
 
 A key shows at once ([speed](speed.md)), but the whole document is typeset again
-behind it, and a new heading or numbered formula takes 2.7 to 2.9 s to settle in 225
-pages, with 3.2 GB of memory. Two levers, asked for by the owner. **First an
-experiment** measuring both at 225 pages, before building either.
+behind it. Two levers, asked for by the owner and
+[tried first](audits/2026-12-long-documents.md). One document with chapters is now
+[typeset by parts](architecture/typing.md#a-long-document-by-parts), by itself. Left:
 
-- **Building by chapter.** Each chapter is a part that starts on a new page, so
-  nothing crosses its edge. Only the chapter being written is typeset; the
-  counters, labels and page numbers of the others come from the last whole build,
-  which runs on a longer pause and before any export. Two layers:
-  1. by itself, in one document and one file, with nothing to learn;
-  2. by choice, a main document that includes chapter files, each of which opens
-     and builds alone, with "build this chapter only" as LaTeX's `\includeonly`
-     (also where a LaTeX thesis using `\include` should land on import).
-  Limits to keep in view: it serves theses and books, not the sections of a paper;
-  numbers from other chapters and numbered citations are those of the last whole
-  build until the next one.
+- **Chapters in files of their own**: by choice, a main document that includes chapter
+  files, each of which opens and builds alone (also where a LaTeX thesis using
+  `\include` should land on import). Numbers from the other chapters are then those of
+  the last build of the main document.
 - **Numbering on demand.** A setting: numbers and references are updated by
   themselves (the default) or when asked, as Word updates a table of contents.
   When asked: existing numbers are held, a new item gets a provisional mark, the

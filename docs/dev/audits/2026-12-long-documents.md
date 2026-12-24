@@ -277,7 +277,7 @@ Corrected since, each with a test (`kit/crates/decker-typeset/tests/chapters.rs`
   printed go through those layouts; the thesis of the benchmark had none either.
 - **Notes kept for the end were never printed**: only their marks were. The function that prints them was there since
   7 December, and nothing called it. The tests of these notes were those of the Word file, where Word prints them. They
-  now come last, after the works, as in the Word file.
+  now come at the end, before the works, as in books and in the Word file.
 - **A reference said "Equation 3" for the formula (3)**, but "Equation (1.1)" when numbered by section. It is now
   "Equation (3)", as in the Word file. The number alone (`-@eq:a`) has no brackets in either case: the text around it
   writes its own.
