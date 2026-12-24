@@ -4,9 +4,9 @@
 //! Two times are held for a key: until it is **shown** (the first event that brings it, which must
 //! not depend on the length), and until the pages have **settled** (typeset whole).
 //!
-//! The budgets are several times what is measured (the numbers are in `docs/dev/speed.md`): they catch what makes each key cost the whole
-//! document again, not a slow machine. A build for tests is many times slower: there the paper
-//! and the talk are shorter, and the budgets wide; the real ones are held in the CI, by a release
+//! The budgets are several times what is measured (the numbers are in `docs/dev/speed.md`): they
+//! catch what makes each key cost the whole document again, not a slow machine. A build for tests
+//! is many times slower: there the paper, the thesis and the talk are shorter, and the budgets wide; the real ones are held in the CI, by a release
 //! build. To see the times:
 //! `cargo test --release -p decker-host --test budgets -- --nocapture`.
 
@@ -180,7 +180,7 @@ fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     letters.sort();
 
     // A formula there: every one after it has another number.
-    let equation = decker_doc::Equation { source: String::from("z = 1"), numbered: true, ..Default::default() };
+    let equation = decker_doc::Equation { source: String::from("z = 1"), numbered: true };
     let kind = Box::new(decker_doc::BlockKind::Equation(equation));
     let command = Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false };
     let started = Instant::now();

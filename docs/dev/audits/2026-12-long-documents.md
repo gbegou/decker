@@ -220,7 +220,7 @@ parts, alone.
 
 1. **Reading the places faster.** Some twenty lines, 0.35 s off every edit in 225 pages. Done.
 2. **By parts**, for documents whose chapters start on a new page, from about 80 pages. Below that, and for exports, a
-   whole build as today.
+   whole build as today. Done: see [after the trials](#after-the-trials).
 3. **Update on demand**, as a choice, off at first: with chapters, it holds back the second step; for a long paper
    without chapters, it holds the numbers.
 4. **Chapters in files of their own.** A file opened alone has no table in memory: this is where the numbers of the rest
@@ -248,6 +248,12 @@ the corpus and the documents of the benchmark. The session, whole way (`speed`),
 | | after | 456 | 594 | 548 | 868 | 2151 | – | 2348 |
 
 A letter gains a quarter to a third in the thesis. On the longer edits the gain is lost in the noise of the machine.
+
+**By parts** is built ([how](../architecture/typing.md#a-long-document-by-parts)), and gives the same pages. It gains less
+than estimated above: in 226 pages a letter settles in about 0.55 s instead of 0.7 (not 0.3), a formula in 1.8 to 2 s
+([the figures](../speed.md)). Two reasons. What comes after Typst is still done for the whole document: reading the
+places, drawing the pages that changed. And the pages of the chapter in hand are not sent before the others are laid
+out, so nothing is seen in 0.6 s after a formula. These are the next two things to gain.
 
 **The runs Typst remembers stay ten.** Fewer save memory, as the trials said, but all the windows of decker share them:
 six short runs in another document are enough to make Typst forget a thesis. Edits in the middle, letter / heading /
