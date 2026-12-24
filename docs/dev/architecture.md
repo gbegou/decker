@@ -88,6 +88,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | Page | What it explains |
 |---|---|
 | [From a key to the page](architecture/typing.md) | the road of an edit, the messages, the session, the typesetting |
+| [Labels, and what is under the hood](architecture/labels.md) | a proposal: labels a person sets, the exports shown in the window |
 | [Where things live](architecture/state.md) | who holds the document, the selection, the settings; saving in short; how each app starts |
 | [The apps and their windows](architecture/apps.md) | the folders of the front end, several windows on one document, the managers of entries and notations |
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, visibility, layouts |
