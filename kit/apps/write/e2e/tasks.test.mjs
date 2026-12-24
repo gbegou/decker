@@ -169,7 +169,17 @@ test("a message that something was exported goes with the next key", async () =>
 test("the page does not move when the find bar comes over it, nor when it goes", async () => {
   const { page } = await rig.open(TEXT);
   await atEndOfMethod(page);
-  const top = () => page.locator(".sheet").first().evaluate((sheet) => sheet.getBoundingClientRect().top);
+  // As the next frame draws it. The window puts the page back in the frame in which the bar comes or
+  // goes: between the two, `getBoundingClientRect` gives a place that is never seen.
+  const drawnTop = (sheet) =>
+    new Promise((resolve) => {
+      const observer = new IntersectionObserver(([seen]) => {
+        observer.disconnect();
+        resolve(seen.boundingClientRect.top);
+      });
+      observer.observe(sheet);
+    });
+  const top = () => page.locator(".sheet").first().evaluate(drawnTop);
   const still = async (what) => {
     const now = await top();
     assert.ok(Math.abs(now - before) < 1, `${what}: ${before} became ${now}`);
