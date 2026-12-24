@@ -92,8 +92,7 @@ fn everything(pdf: &[u8]) -> String {
     let mut add = |bytes: &[u8]| {
         all.push_str(&String::from_utf8_lossy(bytes));
         for from in 0..2 {
-            let units =
-                bytes.get(from..).unwrap_or(&[]).chunks_exact(2).map(|two| u16::from_be_bytes([two[0], two[1]]));
+            let units = bytes.get(from..).unwrap_or(&[]).as_chunks::<2>().0.iter().map(|two| u16::from_be_bytes(*two));
             all.push_str(&String::from_utf16_lossy(&units.collect::<Vec<u16>>()));
         }
     };
