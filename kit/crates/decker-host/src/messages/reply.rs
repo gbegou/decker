@@ -11,7 +11,7 @@ use crate::sharing::Received;
 use crate::talk::PdfTalk;
 use crate::versions::VersionList;
 use decker_doc::edit::Span;
-use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review};
+use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
     BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundMisspelt, LanguageUse, LibraryChanged, LibraryView,
@@ -98,6 +98,13 @@ pub enum Reply {
     /// The document was written in another format: what could not be written as the
     /// document has it, and what was done instead. Empty when all of it was.
     Exported(Vec<Diagnostic>),
+    /// What a PDF would be.
+    PdfCheck {
+        /// What keeps the document from the standard chosen, each with its place.
+        problems: Vec<Diagnostic>,
+        /// The metadata the file would have.
+        written: Box<WrittenMetadata>,
+    },
     /// A file of another format was read as a new document: what was not understood,
     /// and what was done instead. Empty when all of it was.
     Imported(Vec<Diagnostic>),

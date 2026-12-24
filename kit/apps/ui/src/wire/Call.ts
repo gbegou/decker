@@ -16,6 +16,7 @@ import type { ManagerCall } from "./ManagerCall";
 import type { NotationChange } from "./NotationChange";
 import type { NotationLibraryChange } from "./NotationLibraryChange";
 import type { PagePart } from "./PagePart";
+import type { PdfChoices } from "./PdfChoices";
 import type { PersonSaid } from "./PersonSaid";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
@@ -363,7 +364,15 @@ format: ExportFormat,
  * Where to write: a folder for a format made of several files, a file
  * otherwise.
  */
-path: string, } } | { "type": "ExportPdf", "value": { 
+path: string, } } | { "type": "PdfCheck", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What is chosen.
+ */
+choices: PdfChoices, } } | { "type": "ExportPdf", "value": { 
 /**
  * The session.
  */
@@ -371,7 +380,11 @@ session: SessionId,
 /**
  * Where to write the file.
  */
-path: string, } } | { "type": "SaveAs", "value": { 
+path: string, 
+/**
+ * What is chosen for this file.
+ */
+choices: PdfChoices, } } | { "type": "SaveAs", "value": { 
 /**
  * The session.
  */
@@ -539,7 +552,11 @@ path: string,
 /**
  * Which PDF.
  */
-of: SlidesPdf, } } | { "type": "Follow", "value": { 
+of: SlidesPdf, 
+/**
+ * What is chosen for this file.
+ */
+choices: PdfChoices, } } | { "type": "Follow", "value": { 
 /**
  * The session, opened by the other window.
  */

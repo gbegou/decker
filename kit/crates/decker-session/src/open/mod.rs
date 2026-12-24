@@ -16,13 +16,14 @@ use ts_rs::TS;
 
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Document, Position};
-use decker_typeset::{Engine, Moment, PdfError};
+use decker_typeset::{Compiled, Engine, Moment, PdfError, PdfRequest};
 
-use crate::companions::Companions;
+use crate::companions::{read_template, Companions};
 use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
+use crate::pdf_choices::PdfChoices;
 use crate::saving::Saving;
 use crate::settings::Settings;
 use crate::spelling_document::Spelling;
@@ -295,23 +296,39 @@ impl OpenDocument {
     }
 
     /// The document as PDF, from the pages as last typeset (so call
-    /// [`OpenDocument::refresh`] first), in the PDF standard its layout asks for.
+    /// [`OpenDocument::refresh`] first), as the document says and `choices` changes.
     /// `None` when there are no pages: nothing was typeset yet, or Typst refused the
     /// document.
     ///
     /// Pages typeset a chapter at a time give the same file. Only when a link in them leads
     /// nowhere is the document typeset again as one, which takes some seconds when it is long.
-    pub fn pdf(&self, engine: &Engine) -> Option<Result<Vec<u8>, PdfError>> {
-        let (compiled, standard) = (self.view.compiled()?, &self.document.layout.output.pdf_standard);
-        let pdf = compiled.pdf(standard, Moment::now());
-        if pdf != Err(PdfError::Unlinked) {
-            return Some(pdf);
+    ///
+    /// Nor are the pages those shown when the authors are hidden for this file only.
+    pub fn pdf(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<Vec<u8>, String>> {
+        let (compiled, shown) = (self.view.compiled()?, self.view.document()?);
+        let changed = choices.applied_to(&self.document.meta);
+        let same_pages = changed.as_ref().is_none_or(|meta| meta.hide_authors == self.document.meta.hide_authors);
+        let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
+        let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
+        let write = |compiled: &Compiled| {
+            let pages = choices.ranks(compiled.page_count())?;
+            let (pages, metadata, now) = (pages.as_deref(), Some(&metadata), Moment::now());
+            let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now };
+            Ok(compiled.pdf_as(&asked))
+        };
+        if same_pages {
+            match write(compiled) {
+                Ok(Err(PdfError::Unlinked)) => {}
+                done => return Some(done.and_then(|pdf| pdf.map_err(|error| error.to_string()))),
+            }
         }
-        // A document with a template of its own is never typeset by parts: there is none to give.
+        let mut document = shown.clone();
         let files = self.companions.files(&self.folder);
-        let options = self.companions.options(&self.document.meta.language);
-        let whole = decker_typeset::typeset(engine, self.view.document()?, &files, &options).ok()?;
-        Some(whole.compiled.pdf(standard, Moment::now()))
+        let mut options = self.companions.options(&self.document.meta.language);
+        options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
+        document.meta = changed.unwrap_or(document.meta);
+        let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
+        Some(write(&whole.compiled).and_then(|pdf| pdf.map_err(|error| error.to_string())))
     }
 
     /// Whether someone else wrote the file since it was read or written here. A file that is gone

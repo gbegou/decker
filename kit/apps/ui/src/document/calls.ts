@@ -32,6 +32,7 @@ import type { BlockId } from "../wire/BlockId";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { OutlineEntry } from "../wire/OutlineEntry";
 import { readLatex } from "./latex";
+import { AS_THE_DOCUMENT_SAYS } from "./pdf";
 import { OpenFile } from "../session/openFile.svelte";
 
 /** The calls about one open document. */
@@ -230,7 +231,7 @@ export abstract class DocumentCalls extends OpenFile {
   /** Writes the pages as a PDF file. Resolves when the file is written. */
   async exportPdf(path: string): Promise<void> {
     this.flush();
-    const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path } });
+    const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path, choices: AS_THE_DOCUMENT_SAYS } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 }

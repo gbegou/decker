@@ -52,6 +52,8 @@ mod manager;
 mod notation_library;
 mod notations;
 mod open;
+mod pdf_check;
+mod pdf_choices;
 pub mod pdf_notes;
 mod project;
 mod put_whole;
@@ -95,6 +97,8 @@ pub use open::{
     BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, Input, Key, NotationsChanged,
     NotationsError, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle,
 };
+pub use pdf_check::{check_pdf, check_slides_pdf};
+pub use pdf_choices::{pages_of, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{

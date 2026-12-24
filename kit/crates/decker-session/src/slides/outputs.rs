@@ -6,11 +6,12 @@ use std::path::Path;
 
 use decker_slides::Presentation;
 use decker_typeset::slides::{Options, Typeset};
-use decker_typeset::{Engine, Files, Moment};
+use decker_typeset::{Engine, Files, Moment, PdfRequest};
 
 use super::shown::SlidesPdf;
 use super::view::Asked;
 use super::OpenPresentation;
+use crate::pdf_choices::PdfChoices;
 use crate::pdf_notes;
 
 /// How many pixels to a point the pictures of slides have: a slide of the usual size
@@ -66,19 +67,31 @@ impl OpenPresentation {
     }
 
     /// The presentation as a PDF: the talk, the handout, every slide as the editor has
-    /// them, or the notes.
+    /// them, or the notes; as the presentation says and `choices` changes.
     ///
     /// # Errors
     ///
     /// A sentence for the person: no pages yet, no slide in the output, Typst refused the
     /// presentation, the PDF could not be made.
-    pub fn pdf(&mut self, engine: &Engine, of: SlidesPdf) -> Result<MadePdf, String> {
+    pub fn pdf(&mut self, engine: &Engine, of: SlidesPdf, choices: &PdfChoices) -> Result<MadePdf, String> {
+        let metadata = choices.written(&self.presentation.meta);
+        let standard = choices.standard.clone().unwrap_or_else(|| self.presentation.settings.pdf_standard.clone());
         let done = self.output(engine, of)?;
-        let pdf = done.compiled.pdf("", Moment::now()).map_err(|error| error.to_string())?;
-        let pages = done.compiled.page_count();
+        let ranks = choices.ranks(done.compiled.page_count())?;
+        let asked = PdfRequest {
+            standard: &standard,
+            tagged: choices.tagged,
+            pages: ranks.as_deref(),
+            metadata: Some(&metadata),
+            now: Moment::now(),
+        };
+        let pdf = done.compiled.pdf_as(&asked).map_err(|error| error.to_string())?;
+        let pages = ranks.as_ref().map_or(done.compiled.page_count(), Vec::len);
         // The pages of notes print them already.
         let shown = if of == SlidesPdf::Notes { Vec::new() } else { done.written.pages.clone() };
-        let notes: Vec<Option<String>> = shown.iter().map(|page| note(&self.presentation, page.slide)).collect();
+        let kept = |rank: &usize| ranks.as_ref().is_none_or(|ranks| ranks.contains(rank));
+        let shown = shown.iter().enumerate().filter(|(rank, _)| kept(rank)).map(|(_, page)| page);
+        let notes: Vec<Option<String>> = shown.map(|page| note(&self.presentation, page.slide)).collect();
         Ok(MadePdf { pdf, pages, notes: pdf_notes::write(&notes) })
     }
 

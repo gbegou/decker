@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use decker_doc::edit::{Command, Decision, Scope};
-use decker_doc::{BlockId, Part, Position};
-use decker_session::{OpenDocument, Outside, DOCUMENT_FILE};
+use decker_doc::{BlockId, FileMetadata, Part, Position};
+use decker_session::{check_pdf, OpenDocument, Outside, PdfChoices, DOCUMENT_FILE};
 use decker_text::Text;
 use decker_typeset::Engine;
 
@@ -101,7 +101,7 @@ fn a_refresh_gives_the_pages_once_and_then_only_those_that_changed() {
     assert_eq!((delta.revision, delta.page_count, delta.pages.len()), (0, 2, 2));
     assert_eq!((delta.counts.words, delta.modified, delta.undo.clone()), (5, false, None));
     assert!(delta.pages[0].svg.starts_with("<svg"));
-    let pdf = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
+    let pdf = open.pdf(&engine, &PdfChoices::default()).expect("there are pages").expect("the PDF is written");
     assert!(pdf.starts_with(b"%PDF"));
 
     // A word added to the heading on page 1: page 2 is not sent again.
@@ -348,4 +348,49 @@ fn what_a_co_author_changed_is_received_as_tracked_changes_under_their_name() {
 
     // Receiving what we already have changes nothing.
     assert_eq!(open.receive(base, theirs, "Ben").expect("read"), None);
+}
+
+#[test]
+fn a_pdf_is_as_the_document_says_and_as_is_chosen_for_it_alone() {
+    let place = folder(
+        "+++\ntitle = \"Tides\"\n[[authors]]\nname = \"Ana Kervella\"\n[file]\nsubject = \"Quokka\"\n+++\n\n\
+         One.\n\n\\newpage\n\nTwo, $x$.\n",
+    );
+    let mut open = open(place.path());
+    let engine = Engine::new();
+    open.refresh(&engine);
+    let made = |choices: &PdfChoices| {
+        let pdf = open.pdf(&engine, choices).expect("there are pages")?;
+        Ok::<String, String>(String::from_utf8_lossy(&pdf).into_owned())
+    };
+    let usual = PdfChoices::default();
+    let whole = made(&usual).expect("a PDF");
+    assert!(whole.contains("Kervella") && whole.contains("Quokka") && whole.contains("<xmpTPg:NPages>2<"));
+    let one = made(&PdfChoices { pages: "2".into(), ..usual.clone() }).expect("a PDF");
+    assert!(one.contains("<xmpTPg:NPages>1<"));
+    assert_eq!(
+        made(&PdfChoices { pages: "3".into(), ..usual.clone() }),
+        Err("There is no page 3: the document has 2 pages.".into())
+    );
+
+    // The authors hidden for this file: the pages are made anew, and are smaller.
+    let hidden = made(&PdfChoices { hide_authors: Some(true), ..usual.clone() }).expect("a PDF");
+    assert!(!hidden.contains("Kervella") && hidden.contains("Quokka"));
+    let anonymous = FileMetadata { anonymous: true, ..FileMetadata::default() };
+    let anonymous = PdfChoices { metadata: Some(anonymous), ..usual.clone() };
+    let blind = made(&anonymous).expect("a PDF");
+    assert!(!blind.contains("Kervella") && !blind.contains("Quokka") && !blind.contains("Tides"));
+    assert!(!open.is_modified(), "the document is as it was");
+
+    // What the check says beforehand is what the export refuses.
+    let accessible = PdfChoices { standard: Some("ua-1".into()), ..anonymous };
+    let codes = |choices| -> Vec<String> {
+        check_pdf(open.document(), choices).into_iter().map(|one| one.code.into()).collect()
+    };
+    assert_eq!(codes(&accessible), ["pdf.anonymous", "pdf.formula"]);
+    let part = PdfChoices { pages: "1".into(), metadata: None, ..accessible.clone() };
+    assert_eq!(codes(&part), ["pdf.pages", "pdf.formula"]);
+    assert!(made(&part).expect_err("refused").contains("all the pages"));
+    assert!(made(&accessible).expect_err("refused").contains("anonymous"));
+    assert!(codes(&PdfChoices { standard: Some("a-2b".into()), ..usual }).is_empty());
 }

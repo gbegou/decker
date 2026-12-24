@@ -42,7 +42,7 @@ mod tests {
         assert!(opened.companions().notations.is_some());
         let delta = opened.refresh(&Engine::new());
         assert!(delta.diagnostics.is_empty(), "{:?}", delta.diagnostics);
-        let made = opened.pdf(&Engine::new(), SlidesPdf::Talk).unwrap();
+        let made = opened.pdf(&Engine::new(), SlidesPdf::Talk, &decker_session::PdfChoices::default()).unwrap();
         assert_eq!(made.pages, 5);
         assert!(made.pdf.starts_with(b"%PDF"));
         assert_eq!(made.notes, "# 1\n\nStart with the photograph.\n");

@@ -138,12 +138,12 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     desk.typeset(opened.session)?;
     let (session, path) = (opened.session, to.display().to_string());
     let reply = desk.call(match format {
-        Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk },
-        Format::PdfHandout => Call::SlidesExportPdf { session, path, of: SlidesPdf::Handout },
-        Format::PdfNotes => Call::SlidesExportPdf { session, path, of: SlidesPdf::Notes },
+        Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices: Box::default() },
+        Format::PdfHandout => Call::SlidesExportPdf { session, path, of: SlidesPdf::Handout, choices: Box::default() },
+        Format::PdfNotes => Call::SlidesExportPdf { session, path, of: SlidesPdf::Notes, choices: Box::default() },
         Format::Png => Call::Export { session, format: ExportFormat::Png, path },
         Format::Svg => Call::Export { session, format: ExportFormat::Svg, path },
-        Format::Pdf => Call::ExportPdf { session, path },
+        Format::Pdf => Call::ExportPdf { session, path, choices: Box::default() },
         Format::Word => Call::Export { session, format: ExportFormat::Word, path },
         Format::Powerpoint => Call::Export { session, format: ExportFormat::PowerPoint, path },
         Format::Latex => Call::Export { session, format: ExportFormat::Latex, path },

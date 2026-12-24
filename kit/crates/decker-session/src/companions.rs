@@ -186,16 +186,14 @@ impl Companions {
         if name.is_empty() {
             return None;
         }
-        // Only a plain name of the folder: nothing outside it can be applied.
-        let plain = std::path::Path::new(name).components().count() == 1 && !name.contains("..");
-        let text = plain.then(|| std::fs::read_to_string(folder.path().join(name)).ok()).flatten();
-        if text.is_none() {
+        let template = read_template(folder, name);
+        if template.is_none() {
             let place = Place::File { name: name.to_string(), line: None };
             let said =
                 Diagnostic::error("template.missing", place, format!("Could not read the Typst template {name}."));
             self.notations_said.push(said.with_hint("The document is typeset with the layout settings instead."));
         }
-        text.map(|text| UserTemplate { file: name.to_string(), text })
+        template
     }
 
     /// The files Typst may read: those of the folder, with the mended copies in the
@@ -213,6 +211,14 @@ impl Companions {
     pub fn diagnostics(&self) -> impl Iterator<Item = &Diagnostic> {
         self.notations_said.iter().chain(&self.bibliography_said)
     }
+}
+
+/// The template of this name in a folder; `None` when there is none.
+pub(crate) fn read_template(folder: &Folder, name: &str) -> Option<UserTemplate> {
+    // Only a plain name of the folder: nothing outside it can be applied.
+    let plain = std::path::Path::new(name).components().count() == 1 && !name.contains("..");
+    let text = plain.then(|| std::fs::read_to_string(folder.path().join(name)).ok()).flatten()?;
+    Some(UserTemplate { file: name.to_string(), text })
 }
 
 #[cfg(test)]

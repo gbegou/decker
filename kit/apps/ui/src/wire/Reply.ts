@@ -50,6 +50,7 @@ import type { Span } from "./Span";
 import type { Squiggle } from "./Squiggle";
 import type { Suggestion } from "./Suggestion";
 import type { VersionList } from "./VersionList";
+import type { WrittenMetadata } from "./WrittenMetadata";
 
 /**
  * The answer to a [`Call`].
@@ -86,7 +87,15 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "PdfCheck", "value": { 
+/**
+ * What keeps the document from the standard chosen, each with its place.
+ */
+problems: Array<Diagnostic>, 
+/**
+ * The metadata the file would have.
+ */
+written: WrittenMetadata, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
 /**
  * Who saved the file last: their name signs the changes.
  */

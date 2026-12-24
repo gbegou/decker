@@ -41,7 +41,7 @@ pub fn check(checked: &Checked<'_>) -> Vec<Diagnostic> {
 }
 
 /// One element of a text that is not characters, with where it is.
-struct Atom<'a> {
+pub(crate) struct Atom<'a> {
     /// The block.
     block: BlockId,
     /// The text of the block it stands in.
@@ -49,19 +49,19 @@ struct Atom<'a> {
     /// Its offset in that text.
     offset: usize,
     /// The element.
-    kind: &'a InlineKind,
+    pub(crate) kind: &'a InlineKind,
 }
 
 impl Atom<'_> {
     /// The place of the atom, for a diagnostic: the one place it takes in its text.
-    fn place(&self) -> Place {
+    pub(crate) fn place(&self) -> Place {
         Place::Text { block: self.block, part: self.part.clone(), start: self.offset, end: self.offset + 1 }
     }
 }
 
 /// Every atom of the document (formulas, citations, references…), those inside notes
 /// included, in reading order.
-fn atoms(document: &Document) -> Vec<Atom<'_>> {
+pub(crate) fn atoms(document: &Document) -> Vec<Atom<'_>> {
     let mut found = Vec::new();
     for block in document.blocks() {
         for part in block.kind.parts() {

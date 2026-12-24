@@ -47,6 +47,7 @@ mod info;
 mod library;
 mod mcp;
 mod media;
+mod pdf_options;
 mod place;
 mod presentation;
 mod report;

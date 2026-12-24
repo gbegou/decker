@@ -18,4 +18,8 @@ preamble: string,
  * The style citations are printed in: a name Typst knows (`ieee`, `apa`) or a CSL
  * file of the folder; empty for decker's.
  */
-citation_style: string, };
+citation_style: string, 
+/**
+ * The standard the PDF meets, as in a document's layout (`a-2b`, `ua-1`); empty for none.
+ */
+pdf_standard: string, };

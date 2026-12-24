@@ -353,7 +353,7 @@ impl Writer<'_> {
     fn presentation_call(&self) -> Call {
         let size = self.presentation.settings.size;
         let meta = &self.presentation.meta;
-        let authors = meta.authors.iter().map(|author| Value::string(&author.name)).collect();
+        let authors = meta.printed_authors().map(|author| Value::string(&author.name)).collect();
         let title = meta.title.to_plain();
         let meta = Value::dict([
             ("title", if title.is_empty() { Value::None } else { Value::string(&title) }),

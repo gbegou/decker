@@ -48,8 +48,8 @@ impl Host {
                 let source = projects[&session].ask(|project| project.source().to_string());
                 return Ok(Reply::Source(source.unwrap_or_default()));
             }
-            Call::ExportPdf { session, path } if projects.contains_key(&session) => {
-                let pdf = projects[&session].ask(|project| project.pdf());
+            Call::ExportPdf { session, path, choices } if projects.contains_key(&session) => {
+                let pdf = projects[&session].ask(move |project| project.pdf(&choices));
                 return Ok(written(pdf.flatten(), &path));
             }
             Call::SetSource { session, text } => (session, ProjectRequest::SetSource(text)),
@@ -75,7 +75,7 @@ impl Host {
 }
 
 /// Writes the PDF of a project at a path.
-fn written(pdf: Option<Result<Vec<u8>, decker_typeset::PdfError>>, path: &str) -> Reply {
+fn written(pdf: Option<Result<Vec<u8>, String>>, path: &str) -> Reply {
     let pdf = match pdf {
         Some(Ok(pdf)) => pdf,
         Some(Err(error)) => return Reply::Failed(error.to_string()),

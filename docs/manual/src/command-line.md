@@ -26,6 +26,27 @@ decker typeset talk.dks --of talk             a page for each click
 decker typeset talk.dks --of notes            each slide with your notes
 ```
 
+The PDF is as the document says. These options change it for one file, and leave the document alone:
+
+```text
+decker typeset paper.dkw --pages 1-3,7        some pages
+decker typeset paper.dkw --standard a-2b      PDF/A, for an archive or a thesis deposit
+decker typeset paper.dkw --title "Tides" --author "Ana Le Gall" --keyword waves
+decker typeset paper.dkw --date none          no date in the metadata
+```
+
+For a blind review, two options go together:
+
+```text
+decker typeset paper.dkw --anonymous --hide-authors
+```
+
+`--anonymous` writes no title, author, subject, keyword or date in the metadata, and takes out what cameras wrote in
+the pictures (the owner, the place, the time). `--hide-authors` leaves the authors, their institutions and addresses
+out of the title block and the headers. Names in the text stay: check the acknowledgments and phrases such as "our
+earlier work". PDF/A demands a date, so an anonymous PDF/A says 1 January 2000. PDF/UA demands a title, so it cannot
+be anonymous.
+
 ## Checking
 
 ```text

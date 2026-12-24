@@ -4,6 +4,8 @@ use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::properties::FileMetadata;
+
 /// The title block of a document, and what applies to the whole of it.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Metadata {
@@ -28,6 +30,31 @@ pub struct Metadata {
     /// Whether edits are recorded as tracked changes. Kept in the document, as Word does,
     /// so that whoever opens it next keeps tracking.
     pub track_changes: bool,
+    /// Whether the authors are left out of the pages, for a blind review: their names, their
+    /// institutions and their addresses, in the title block and the running heads. They stay
+    /// in the document. Text that names them is not looked for.
+    #[serde(default)]
+    pub hide_authors: bool,
+    /// The metadata of the files made of the document.
+    #[serde(default)]
+    pub file: FileMetadata,
+}
+
+impl Metadata {
+    /// The authors the pages show: those that have a name (one being added has none yet, and
+    /// would print as a lone comma), and nobody when they are hidden.
+    pub fn printed_authors(&self) -> impl Iterator<Item = &Author> {
+        self.authors.iter().filter(|author| !self.hide_authors && !author.name.trim().is_empty())
+    }
+
+    /// The institutions the pages show: none when the authors are hidden, since they would tell
+    /// who wrote.
+    pub fn printed_affiliations(&self) -> &[String] {
+        if self.hide_authors {
+            return &[];
+        }
+        &self.affiliations
+    }
 }
 
 /// An author.

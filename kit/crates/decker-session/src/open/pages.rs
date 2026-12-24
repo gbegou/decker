@@ -240,6 +240,7 @@ mod tests {
     use decker_doc::BlockKind;
 
     use super::*;
+    use crate::pdf_choices::PdfChoices;
 
     /// A document of two chapters, open, whose pages are made by parts.
     fn by_parts(engine: &Engine) -> (OpenDocument, tempfile::TempDir) {
@@ -271,10 +272,10 @@ mod tests {
     fn a_pdf_of_the_pages_made_by_parts_has_all_that_one_of_the_whole_has() {
         let engine = Engine::new();
         let (mut open, _place) = by_parts(&engine);
-        let pdf = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
+        let pdf = open.pdf(&engine, &PdfChoices::default()).expect("there are pages").expect("the PDF is written");
         open.refresh(&engine);
         assert!(!open.view.compiled().is_some_and(decker_typeset::Compiled::is_by_parts));
-        let whole = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
+        let whole = open.pdf(&engine, &PdfChoices::default()).expect("there are pages").expect("the PDF is written");
         // The time they were made is all that differs: `tests/parts.rs` of the typesetter, which
         // sets the clock, compares every byte.
         assert!(pdf.starts_with(b"%PDF") && pdf.len().abs_diff(whole.len()) < 50, "{} {}", pdf.len(), whole.len());

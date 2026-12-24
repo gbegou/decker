@@ -6,11 +6,13 @@
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
 
-use typst::foundations::Datetime;
-use typst::layout::PageRanges;
+use decker_doc::{FileDate, WrittenMetadata};
+use typst::foundations::{Datetime, Smart};
+use typst::layout::{PageRanges, PagedDocument};
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
 
 use crate::engine::{Compiled, Origin};
+use crate::pictures_clean;
 
 /// Why a PDF could not be written.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -25,7 +27,58 @@ pub enum PdfError {
     /// typeset whole first ([`ByParts::Never`](crate::ByParts::Never)).
     #[error("Could not write the PDF: a link leads nowhere.")]
     Unlinked,
+    /// PDF/UA was asked for a document without a title.
+    #[error("Could not write the PDF: PDF/UA needs a title. Give the document one, or choose another standard.")]
+    NoTitle,
+    /// PDF/UA was asked for an anonymous file, which has no title.
+    #[error(
+        "Could not write the PDF: PDF/UA needs a title in the metadata, and an anonymous file has none. \
+         Choose another standard, or keep the metadata."
+    )]
+    AnonymousTitle,
+    /// PDF/A was asked for a file without a date.
+    #[error("Could not write the PDF: PDF/A needs a date. Set one, or choose another standard.")]
+    NoDate,
+    /// A PDF without tags was asked for in a standard for accessible files.
+    #[error("Could not write the PDF: this standard needs accessibility tags. Keep them, or choose another standard.")]
+    NoTags,
+    /// Some of the pages were asked for in a standard for accessible files.
+    #[error(
+        "Could not write the PDF: this standard needs accessibility tags, which only a PDF of all the pages can have. \
+         Export all the pages, or choose another standard."
+    )]
+    PartNeedsTags,
 }
+
+/// What a PDF is to be: [`Compiled::pdf_as`] writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PdfRequest<'a> {
+    /// The standard the PDF must meet (`a-2b`, `ua-1`…); empty for none.
+    pub standard: &'a str,
+    /// Whether the PDF says what each piece of it is (a heading, a list, a figure), for screen
+    /// readers and for copying text. The file is smaller without. A file of some of the pages has
+    /// none whatever is asked: Typst 0.14 stops short on a piece whose start is on a page left
+    /// out, and its own command line leaves the tags out for the same reason.
+    pub tagged: bool,
+    /// The numbers, from 0, of the pages to write; `None` for all of them.
+    pub pages: Option<&'a [usize]>,
+    /// The metadata; `None` for what the source says of itself (`set document(…)`), which is
+    /// right for a Typst project written by hand.
+    pub metadata: Option<&'a WrittenMetadata>,
+    /// The time of the export, written when the metadata wants it.
+    pub now: Option<Moment>,
+}
+
+impl Default for PdfRequest<'_> {
+    fn default() -> Self {
+        PdfRequest { standard: "", tagged: true, pages: None, metadata: None, now: None }
+    }
+}
+
+/// The date of an anonymous PDF/A, midnight on 1 January 2000. PDF/A demands a date, and the
+/// true one could tell who made the file from when; this one is the same for everybody, and
+/// too old to be believed.
+const NEUTRAL_DATE: Moment = Moment { year: 2000, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
 
 /// A date and a time, in UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,7 +154,7 @@ impl Compiled {
     /// [`PdfError::UnknownStandard`] for a standard decker does not know;
     /// [`PdfError::Typst`] when the document does not meet the standard.
     pub fn pdf(&self, standard: &str, created: Option<Moment>) -> Result<Vec<u8>, PdfError> {
-        self.pdf_with(standard, created, None)
+        self.pdf_as(&PdfRequest { standard, now: created, ..PdfRequest::default() })
     }
 
     /// The document as a PDF of some of its pages only: those whose numbers (from 0)
@@ -111,42 +164,105 @@ impl Compiled {
     ///
     /// As [`Compiled::pdf`].
     pub fn pdf_of_pages(&self, standard: &str, created: Option<Moment>, pages: &[usize]) -> Result<Vec<u8>, PdfError> {
-        // Typst counts pages from 1, in ranges; each page kept is a range of its own.
-        let ranges = pages.iter().filter_map(|page| NonZeroUsize::new(page + 1)).map(|one| Some(one)..=Some(one));
-        self.pdf_with(standard, created, Some(PageRanges::new(ranges.collect())))
+        self.pdf_as(&PdfRequest { standard, now: created, pages: Some(pages), ..PdfRequest::default() })
     }
 
-    /// The document as a PDF, of the pages in `ranges` or of all of them.
-    fn pdf_with(
-        &self,
-        standard: &str,
-        created: Option<Moment>,
-        ranges: Option<PageRanges>,
-    ) -> Result<Vec<u8>, PdfError> {
-        let timestamp = created
-            .and_then(|at| Datetime::from_ymd_hms(at.year, at.month, at.day, at.hour, at.minute, at.second))
-            .map(Timestamp::new_utc);
-        let options =
-            PdfOptions { standards: standards(standard)?, timestamp, page_ranges: ranges, ..PdfOptions::default() };
-        let describe = |errors: &[typst::diag::SourceDiagnostic]| {
-            errors.iter().map(|error| error.message.to_string()).collect::<Vec<_>>().join("; ")
-        };
-        let document = match &self.origin {
+    /// The document as the PDF asked for.
+    ///
+    /// # Errors
+    ///
+    /// As [`Compiled::pdf`], and [`PdfError::NoTitle`], [`PdfError::AnonymousTitle`] and
+    /// [`PdfError::NoDate`] when the standard demands metadata that the request leaves out.
+    pub fn pdf_as(&self, asked: &PdfRequest) -> Result<Vec<u8>, PdfError> {
+        let standards = standards(asked.standard)?;
+        let name = asked.standard.trim().to_ascii_lowercase();
+        // PDF/UA, and the levels of PDF/A whose name ends with an a, are about the tags.
+        if name.starts_with("ua") || (name.starts_with("a-") && name.ends_with('a')) {
+            if asked.pages.is_some() {
+                return Err(PdfError::PartNeedsTags);
+            } else if !asked.tagged {
+                return Err(PdfError::NoTags);
+            }
+        }
+        let mut document = match &self.origin {
             Origin::Whole { .. } => Cow::Borrowed(&self.document),
             Origin::Parts(parts) => Cow::Owned(parts.linked().ok_or(PdfError::Unlinked)?),
         };
-        match typst_pdf::pdf(&document, &options) {
-            Ok(pdf) => Ok(pdf),
-            // Typst can fail on the tags of an accessible PDF where the document itself
-            // is sound. Unless an accessible PDF (PDF/UA) was asked for, the PDF is then
-            // written without its tags.
-            Err(errors) if !standard.contains("ua") && describe(&errors).contains("internal error") => {
-                let untagged = PdfOptions { tagged: false, ..options };
-                typst_pdf::pdf(&document, &untagged).map_err(|errors| PdfError::Typst(describe(&errors)))
-            }
-            Err(errors) => Err(PdfError::Typst(describe(&errors))),
+        let mut now = asked.now;
+        if let Some(metadata) = asked.metadata {
+            now = allowed(metadata, &name, now)?;
+            // The pages are shared, not copied.
+            describe_as(document.to_mut(), metadata);
         }
+        // Typst counts pages from 1, in ranges; each page kept is a range of its own.
+        let one = |page: &usize| NonZeroUsize::new(page + 1).map(|one| Some(one)..=Some(one));
+        let options = PdfOptions {
+            standards,
+            tagged: asked.tagged && asked.pages.is_none(),
+            timestamp: now.and_then(datetime).map(Timestamp::new_utc),
+            page_ranges: asked.pages.map(|pages| PageRanges::new(pages.iter().filter_map(one).collect())),
+            // The id of the file, when it has no title and no author, comes from the pages alone.
+            ident: Smart::Auto,
+        };
+        let mut pdf = written(&document, options, asked.standard)?;
+        if asked.metadata.is_some_and(|metadata| metadata.anonymous) {
+            pictures_clean::clean(&mut pdf);
+        }
+        Ok(pdf)
     }
+}
+
+/// Has Typst write the PDF.
+fn written(document: &PagedDocument, options: PdfOptions, standard: &str) -> Result<Vec<u8>, PdfError> {
+    let describe = |errors: &[typst::diag::SourceDiagnostic]| {
+        errors.iter().map(|error| error.message.to_string()).collect::<Vec<_>>().join("; ")
+    };
+    match typst_pdf::pdf(document, &options) {
+        Ok(pdf) => Ok(pdf),
+        // Typst can fail on the tags of an accessible PDF where the document itself
+        // is sound. Unless an accessible PDF (PDF/UA) was asked for, the PDF is then
+        // written without its tags.
+        Err(errors) if !standard.contains("ua") && describe(&errors).contains("internal error") => {
+            let untagged = PdfOptions { tagged: false, ..options };
+            typst_pdf::pdf(document, &untagged).map_err(|errors| PdfError::Typst(describe(&errors)))
+        }
+        Err(errors) => Err(PdfError::Typst(describe(&errors))),
+    }
+}
+
+/// Checks that a standard allows the metadata asked for, and gives the time to write in the
+/// file when the metadata has no date of its own.
+fn allowed(metadata: &WrittenMetadata, standard: &str, now: Option<Moment>) -> Result<Option<Moment>, PdfError> {
+    let (archive, accessible) = (standard.starts_with("a-"), standard.starts_with("ua"));
+    if accessible && metadata.title.is_empty() {
+        return Err(if metadata.anonymous { PdfError::AnonymousTitle } else { PdfError::NoTitle });
+    }
+    match metadata.date {
+        _ if metadata.anonymous => Ok(archive.then_some(NEUTRAL_DATE)),
+        FileDate::None if archive => Err(PdfError::NoDate),
+        FileDate::None => Ok(None),
+        FileDate::Automatic | FileDate::On { .. } => Ok(now),
+    }
+}
+
+/// Makes a document say this metadata of itself, whatever its source says.
+fn describe_as(document: &mut PagedDocument, metadata: &WrittenMetadata) {
+    let words = |text: &str| (!text.is_empty()).then(|| text.into());
+    let info = &mut document.info;
+    info.title = words(&metadata.title);
+    info.description = words(&metadata.subject);
+    info.author = metadata.authors.iter().map(|name| name.as_str().into()).collect();
+    info.keywords = metadata.keywords.iter().map(|word| word.as_str().into()).collect();
+    info.date = match metadata.date {
+        FileDate::On { year, month, day } => Smart::Custom(Datetime::from_ymd(i32::from(year), month, day)),
+        // The time given with the options, if any.
+        FileDate::Automatic | FileDate::None => Smart::Auto,
+    };
+}
+
+/// A moment as Typst has it; `None` when there is no such day.
+fn datetime(at: Moment) -> Option<Datetime> {
+    Datetime::from_ymd_hms(at.year, at.month, at.day, at.hour, at.minute, at.second)
 }
 
 /// The standards of Typst for a name such as `a-2b`.

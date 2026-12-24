@@ -33,6 +33,7 @@ pub mod format;
 mod meta;
 mod notation_uses;
 mod operation;
+mod properties;
 mod review;
 mod table;
 mod table_edit;
@@ -51,6 +52,7 @@ pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Pictur
 pub use meta::{Author, Metadata};
 pub use notation_uses::{NotationUse, UseKind};
 pub use operation::{Operation, OperationError, Transaction};
+pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};
 pub use review::{review, PlacedComment, Review, TrackedChange};
 pub use table::{Align, Column, Merge, Table};
 pub use walk::{word_around, word_boundary, Stop};

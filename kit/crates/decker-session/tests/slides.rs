@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use decker_doc::Place;
-use decker_session::{create_presentation, OpenPresentation, Outside, SlidesPdf, PRESENTATION_FILE};
+use decker_session::{create_presentation, OpenPresentation, Outside, PdfChoices, SlidesPdf, PRESENTATION_FILE};
 use decker_slides::edit::{Command, NewElement, Position, Selection};
 use decker_slides::{Container, ElementId, Rect, SlideId, Step};
 use decker_text::Text;
@@ -236,8 +236,8 @@ fn a_presentation_is_presented_click_by_click_and_exported_as_pdf() {
     assert_eq!((built.pictures.len(), built.margin > 0.0), (1, true));
     assert_eq!(open.layers(&engine, SlideId(999)), Ok(None));
 
-    let slides = open.pdf(&engine, SlidesPdf::Handout).expect("a PDF").pdf;
-    let clicks = open.pdf(&engine, SlidesPdf::Talk).expect("a PDF").pdf;
+    let slides = open.pdf(&engine, SlidesPdf::Handout, &PdfChoices::default()).expect("a PDF").pdf;
+    let clicks = open.pdf(&engine, SlidesPdf::Talk, &PdfChoices::default()).expect("a PDF").pdf;
     assert!(slides.starts_with(b"%PDF") && clicks.starts_with(b"%PDF"));
     assert_eq!((pages_of(&slides), pages_of(&clicks)), (1, 2), "two pages against one");
 }
@@ -267,7 +267,8 @@ fn each_pdf_holds_the_slides_of_its_output() {
         open.run(Command::ChangeSlides(SlideChange::Visibility(visibility))).expect("changed");
     }
     open.refresh(&engine);
-    let pages = |open: &mut OpenPresentation, of| pages_of(&open.pdf(&engine, of).expect("a PDF").pdf);
+    let pages =
+        |open: &mut OpenPresentation, of| pages_of(&open.pdf(&engine, of, &PdfChoices::default()).expect("a PDF").pdf);
     assert_eq!(pages(&mut open, SlidesPdf::Talk), 2);
     assert_eq!(pages(&mut open, SlidesPdf::Handout), 2);
     assert_eq!(pages(&mut open, SlidesPdf::Everything), 4);
@@ -278,8 +279,8 @@ fn each_pdf_holds_the_slides_of_its_output() {
     open.select(&Selection::Slides((0..4).map(|rank| slide(&open, rank)).collect()));
     open.run(Command::ChangeSlides(SlideChange::Visibility(Visibility::Draft))).expect("all drafts");
     open.refresh(&engine);
-    assert!(open.pdf(&engine, SlidesPdf::Handout).is_err());
-    assert!(open.pdf(&engine, SlidesPdf::Talk).is_err());
+    assert!(open.pdf(&engine, SlidesPdf::Handout, &PdfChoices::default()).is_err());
+    assert!(open.pdf(&engine, SlidesPdf::Talk, &PdfChoices::default()).is_err());
     assert_eq!(pages(&mut open, SlidesPdf::Everything), 4);
 }
 

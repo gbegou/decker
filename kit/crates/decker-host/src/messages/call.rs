@@ -13,8 +13,8 @@ use decker_doc::edit::{Command, Query};
 use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
-    BibChange, InkChange, Input, LibraryChange, LibraryKind, NotationChange, NotationLibraryChange, PersonSaid,
-    Presenting, SlideInput, SlidesPdf, Spelled, WindowRequest,
+    BibChange, InkChange, Input, LibraryChange, LibraryKind, NotationChange, NotationLibraryChange, PdfChoices,
+    PersonSaid, Presenting, SlideInput, SlidesPdf, Spelled, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{BroughtFormatting, SlideId};
@@ -376,12 +376,24 @@ pub enum Call {
         /// otherwise.
         path: String,
     },
+    /// Ask what keeps a document or a presentation from being the PDF chosen, and the metadata
+    /// it would have. Nothing is written or typeset. Answered by [`Reply::PdfCheck`].
+    PdfCheck {
+        /// The session.
+        session: SessionId,
+        /// What is chosen.
+        #[serde(default)]
+        choices: Box<PdfChoices>,
+    },
     /// Write the document as PDF at a path.
     ExportPdf {
         /// The session.
         session: SessionId,
         /// Where to write the file.
         path: String,
+        /// What is chosen for this file.
+        #[serde(default)]
+        choices: Box<PdfChoices>,
     },
     /// Save as: keep the document or presentation, as it is now, as a copy: in a file
     /// (`.dkw`, `.dks`) when the path ends so, otherwise in a folder, which must not exist
@@ -569,6 +581,9 @@ pub enum Call {
         path: String,
         /// Which PDF.
         of: SlidesPdf,
+        /// What is chosen for this file.
+        #[serde(default)]
+        choices: Box<PdfChoices>,
     },
     /// A window attaches to a session another window of the same app opened, to show it
     /// in a second window (a manager beside the pages, the audience's window of decker

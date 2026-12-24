@@ -2409,11 +2409,55 @@
         {
           "properties": {
             "type": {
+              "const": "PdfCheck",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "choices": {
+                  "$ref": "#/$defs/PdfChoices",
+                  "default": {
+                    "hide_authors": null,
+                    "metadata": null,
+                    "pages": "",
+                    "standard": null,
+                    "tagged": true
+                  }
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "ExportPdf",
               "type": "string"
             },
             "value": {
               "properties": {
+                "choices": {
+                  "$ref": "#/$defs/PdfChoices",
+                  "default": {
+                    "hide_authors": null,
+                    "metadata": null,
+                    "pages": "",
+                    "standard": null,
+                    "tagged": true
+                  }
+                },
                 "path": {
                   "type": "string"
                 },
@@ -3043,6 +3087,16 @@
             },
             "value": {
               "properties": {
+                "choices": {
+                  "$ref": "#/$defs/PdfChoices",
+                  "default": {
+                    "hide_authors": null,
+                    "metadata": null,
+                    "pages": "",
+                    "standard": null,
+                    "tagged": true
+                  }
+                },
                 "of": {
                   "$ref": "#/$defs/SlidesPdf"
                 },
@@ -7664,6 +7718,53 @@
       ],
       "type": "object"
     },
+    "FileDate": {
+      "type": "string"
+    },
+    "FileMetadata": {
+      "properties": {
+        "anonymous": {
+          "default": false,
+          "type": "boolean"
+        },
+        "authors": {
+          "default": null,
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "date": {
+          "$ref": "#/$defs/FileDate",
+          "default": "automatic"
+        },
+        "keywords": {
+          "default": null,
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "subject": {
+          "default": "",
+          "type": "string"
+        },
+        "title": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Focus": {
       "properties": {
         "keyword": {
@@ -11020,6 +11121,21 @@
         "date": {
           "type": "string"
         },
+        "file": {
+          "$ref": "#/$defs/FileMetadata",
+          "default": {
+            "anonymous": false,
+            "authors": null,
+            "date": "automatic",
+            "keywords": null,
+            "subject": "",
+            "title": null
+          }
+        },
+        "hide_authors": {
+          "default": false,
+          "type": "boolean"
+        },
         "keywords": {
           "items": {
             "type": "string"
@@ -12765,6 +12881,44 @@
       ],
       "type": "object"
     },
+    "PdfChoices": {
+      "properties": {
+        "hide_authors": {
+          "default": null,
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pages": {
+          "default": "",
+          "type": "string"
+        },
+        "standard": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tagged": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "PdfLayout": {
       "properties": {
         "pages": {
@@ -14331,6 +14485,37 @@
         {
           "properties": {
             "type": {
+              "const": "PdfCheck",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "problems": {
+                  "items": {
+                    "$ref": "#/$defs/Diagnostic"
+                  },
+                  "type": "array"
+                },
+                "written": {
+                  "$ref": "#/$defs/WrittenMetadata"
+                }
+              },
+              "required": [
+                "problems",
+                "written"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Imported",
               "type": "string"
             },
@@ -15604,6 +15789,10 @@
     "Settings": {
       "properties": {
         "citation_style": {
+          "type": "string"
+        },
+        "pdf_standard": {
+          "default": "",
           "type": "string"
         },
         "preamble": {
@@ -19794,6 +19983,43 @@
       "required": [
         "language",
         "text"
+      ],
+      "type": "object"
+    },
+    "WrittenMetadata": {
+      "properties": {
+        "anonymous": {
+          "type": "boolean"
+        },
+        "authors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "date": {
+          "$ref": "#/$defs/FileDate"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "anonymous",
+        "title",
+        "authors",
+        "subject",
+        "keywords",
+        "date"
       ],
       "type": "object"
     }

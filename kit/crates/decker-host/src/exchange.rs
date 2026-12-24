@@ -3,7 +3,7 @@
 
 use crate::messages::{ExportFormat, OutlineEntry, Reply};
 use decker_doc::{BlockKind, Part};
-use decker_session::Folder;
+use decker_session::{Folder, PdfChoices};
 use decker_typeset::Engine;
 use std::path::Path;
 // For the links of the documentation only.
@@ -38,16 +38,28 @@ pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
 }
 
 /// Writes a document as PDF.
-pub(crate) fn export_pdf(open: &decker_session::OpenDocument, engine: &Engine, path: &str) -> Reply {
-    let pdf = match open.pdf(engine) {
+pub(crate) fn export_pdf(
+    open: &decker_session::OpenDocument,
+    engine: &Engine,
+    choices: &PdfChoices,
+    path: &str,
+) -> Reply {
+    let pdf = match open.pdf(engine, choices) {
         Some(Ok(pdf)) => pdf,
-        Some(Err(error)) => return Reply::Failed(error.to_string()),
+        Some(Err(why)) => return Reply::Failed(why),
         None => return Reply::Failed("The document has no pages to export.".to_string()),
     };
     match std::fs::write(path, pdf) {
         Ok(()) => Reply::Done,
         Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
     }
+}
+
+/// What keeps a document from being the PDF chosen, and the metadata it would be written with.
+pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoices) -> Reply {
+    let document = open.document();
+    let problems = decker_session::check_pdf(document, choices);
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)) }
 }
 
 /// Writes a document in another format.

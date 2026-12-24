@@ -16,8 +16,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
+use decker_session::{check_slides_pdf, PdfChoices, PictureFormat, SlidesPdf};
 use decker_session::{create_presentation, is_presentation, OpenPresentation, SlideRequest, SlideSession};
-use decker_session::{PictureFormat, SlidesPdf};
+use decker_slides::Presentation;
 use decker_typeset::Engine;
 
 use crate::host::Host;
@@ -105,9 +106,9 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 }),
             ),
-            Call::SlidesExportPdf { session, path, of } => (
+            Call::SlidesExportPdf { session, path, of, choices } => (
                 session,
-                Box::new(move |open| match open.pdf(&engine, of) {
+                Box::new(move |open| match open.pdf(&engine, of, &choices) {
                     Ok(made) => written(&path, &made.pdf),
                     Err(why) => Reply::Failed(why),
                 }),
@@ -143,18 +144,17 @@ impl Host {
                 self.ask_slides(session, Box::new(move |open| text(open).map_or_else(Reply::Failed, Reply::Source)))
             }
             Call::Now { session } => self.ask_slides(session, Box::new(now)),
-            Call::AddPicture { session, path } => self.ask_slides(
-                session,
-                Box::new(move |open| match open.folder().take_in(Path::new(&path)) {
-                    Ok(inside) => Reply::Path(inside),
-                    Err(error) => Reply::Failed(error.to_string()),
-                }),
-            ),
+            Call::AddPicture { session, path } => {
+                self.ask_slides(session, Box::new(move |open| taken_in(open.folder(), &path)))
+            }
             Call::AddPictureData { session, name, data } => self
                 .ask_slides(session, Box::new(move |open| crate::exchange::picture_from(open.folder(), &name, &data))),
             Call::Export { session, format, path } => {
                 let engine = Arc::clone(&self.engine);
                 self.ask_slides(session, Box::new(move |open| exported(open, &engine, format, &path)))
+            }
+            Call::PdfCheck { session, choices } => {
+                self.ask_slides(session, Box::new(move |open| pdf_check(open.presentation(), &choices)))
             }
             Call::Find { session, query } => {
                 self.ask_slides(session, Box::new(move |open| Reply::FoundInSlides(open.presentation().find(&query))))
@@ -307,6 +307,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::Source { session }
         | Call::Now { session }
         | Call::Find { session, .. }
+        | Call::PdfCheck { session, .. }
         | Call::AddPicture { session, .. }
         | Call::AddPictureData { session, .. }
         | Call::Versions { session }
@@ -349,6 +350,20 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
         Ok(problems) => Reply::Exported(problems),
         Err(why) => Reply::Failed(why),
     }
+}
+
+/// Copies a picture into the folder of a presentation, and gives its name there.
+fn taken_in(folder: &decker_session::Folder, path: &str) -> Reply {
+    match folder.take_in(Path::new(path)) {
+        Ok(inside) => Reply::Path(inside),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
+}
+
+/// What keeps a presentation from being the PDF chosen, and the metadata it would have.
+fn pdf_check(presentation: &Presentation, choices: &PdfChoices) -> Reply {
+    let problems = check_slides_pdf(presentation, choices);
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&presentation.meta)) }
 }
 
 /// Writes a PDF at a path.

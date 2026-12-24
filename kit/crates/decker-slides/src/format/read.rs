@@ -140,11 +140,14 @@ impl Reader<'_> {
             language: record.language,
             bibliography: record.bibliography,
             track_changes: record.track_changes,
+            hide_authors: record.hide_authors,
+            file: record.file.into(),
         };
         self.presentation.settings = Settings {
             size: Size { width: record.width, height: record.height },
             preamble: record.preamble,
             citation_style: record.citation_style,
+            pdf_standard: record.pdf_standard,
         };
         for theme in record.themes {
             let theme = self.theme(theme)?;

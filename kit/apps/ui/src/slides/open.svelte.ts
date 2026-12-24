@@ -20,6 +20,7 @@ import type { Backend } from "../backend/backend";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { readLatex } from "../document/latex";
+import { AS_THE_DOCUMENT_SAYS } from "../document/pdf";
 import { looksLikeBibliography, textOf } from "../document/plain";
 import type { Call } from "../wire/Call";
 import type { Clipboard } from "../wire/Clipboard";
@@ -384,7 +385,8 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   /** Writes a PDF: of the handout, of the talk, or of every slide. Resolves when it is written. */
   async exportPdf(path: string, of: SlidesPdf): Promise<void> {
     this.flush();
-    const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, of } });
+    const choices = AS_THE_DOCUMENT_SAYS;
+    const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, of, choices } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 

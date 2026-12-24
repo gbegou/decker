@@ -95,6 +95,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | [The managers and decker Library](architecture/managers.md) | a library by itself, one window for a file, DOI lookup and privacy, summaries, proposals of an assistant |
 | [Files](architecture/files.md) | one file or a folder, what is in it, drawings, Typst projects |
 | [Other formats](architecture/formats.md) | how the importers and exporters are made |
+| [PDF](architecture/pdf.md) | the options of an export, the metadata of the file, the anonymous file |
 | [Versions and working with others](architecture/sharing.md) | git behind versions and sharing |
 | [Languages and spelling](architecture/spelling.md) | which language a word is in, the dictionaries |
 | [Python and assistants](architecture/programs.md) | `decker host`, `decker mcp`, what a program may do |

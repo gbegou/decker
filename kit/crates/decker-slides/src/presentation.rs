@@ -30,6 +30,9 @@ pub struct Settings {
     /// The style citations are printed in: a name Typst knows (`ieee`, `apa`) or a CSL
     /// file of the folder; empty for decker's.
     pub citation_style: String,
+    /// The standard the PDF meets, as in a document's layout (`a-2b`, `ua-1`); empty for none.
+    #[serde(default)]
+    pub pdf_standard: String,
 }
 
 /// Where an element is kept: the list it is in.

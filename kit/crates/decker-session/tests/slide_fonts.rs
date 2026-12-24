@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use decker_session::{create_presentation, OpenPresentation, SlidesPdf, PRESENTATION_FILE};
+use decker_session::{create_presentation, OpenPresentation, PdfChoices, SlidesPdf, PRESENTATION_FILE};
 use decker_typeset::Engine;
 
 /// The names of the fonts a PDF carries: each is written `/FontName /ABCDEF+FiraSans-Bold`, six
@@ -55,7 +55,7 @@ fn fonts_after(place: &Path, change: impl Fn(String) -> String) -> Vec<String> {
     let engine = Engine::new();
     let delta = open.refresh(&engine);
     assert!(delta.diagnostics.is_empty(), "{:?}", delta.diagnostics);
-    fonts_of(&open.pdf(&engine, SlidesPdf::Talk).expect("a PDF").pdf)
+    fonts_of(&open.pdf(&engine, SlidesPdf::Talk, &PdfChoices::default()).expect("a PDF").pdf)
 }
 
 #[test]

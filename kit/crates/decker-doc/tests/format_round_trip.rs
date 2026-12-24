@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 use decker_doc::format::{read, write};
 use decker_doc::{
     Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Crop, Document, Equation, Figure,
-    Heading, ListItem, Listing, Merge, Message, Metadata, Operation, Paragraph, Picture, Quote, Raw, Styled, Table,
-    Theorem,
+    FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation, Paragraph, Picture, Quote,
+    Raw, Styled, Table, Theorem,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::{Change, Revision, Text};
@@ -191,6 +191,23 @@ fn words() -> impl Strategy<Value = String> {
     "[a-zé \"'\\\\#=\\[\\]]{0,12}"
 }
 
+/// What a document asks of the metadata of its files.
+fn file_metadata() -> impl Strategy<Value = FileMetadata> {
+    let names = || proptest::option::of(proptest::collection::vec(words(), 0..3));
+    let on = (0u16..2100, 1u8..13, 1u8..29).prop_map(|(year, month, day)| FileDate::On { year, month, day });
+    let date = prop_oneof![Just(FileDate::Automatic), Just(FileDate::None), on];
+    (any::<bool>(), proptest::option::of(words()), names(), words(), names(), date).prop_map(
+        |(anonymous, title, authors, subject, keywords, date)| FileMetadata {
+            anonymous,
+            title,
+            authors,
+            subject,
+            keywords,
+            date,
+        },
+    )
+}
+
 /// The title block.
 fn metadata() -> impl Strategy<Value = Metadata> {
     let author = (words(), proptest::collection::vec(0usize..3, 0..3), words(), words(), any::<bool>()).prop_map(
@@ -199,10 +216,14 @@ fn metadata() -> impl Strategy<Value = Metadata> {
     (
         (text(), text(), proptest::collection::vec(author, 0..3)),
         (proptest::collection::vec(words(), 0..3), proptest::collection::vec(words(), 0..3)),
-        (words(), words(), any::<bool>(), proptest::collection::vec(words(), 0..2)),
+        ((words(), words()), any::<(bool, bool)>(), proptest::collection::vec(words(), 0..2), file_metadata()),
     )
         .prop_map(
-            |((title, summary, authors), (affiliations, keywords), (date, language, track_changes, bibliography))| {
+            |(
+                (title, summary, authors),
+                (affiliations, keywords),
+                ((date, language), (track_changes, hide_authors), bibliography, file),
+            )| {
                 Metadata {
                     title,
                     authors,
@@ -213,6 +234,8 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                     language,
                     bibliography,
                     track_changes,
+                    hide_authors,
+                    file,
                 }
             },
         )

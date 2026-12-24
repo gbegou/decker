@@ -11,7 +11,7 @@
 //! which fields mean something. It is plainer to read than one structure per kind, and
 //! the file stays flat.
 
-use decker_doc::Align;
+use decker_doc::{Align, FileMetadataEntry};
 use serde::{Deserialize, Serialize};
 
 use super::review::{CommentRecord, ProposalRecord};
@@ -59,6 +59,11 @@ pub(super) struct FileRecord {
     /// Whether edits are tracked.
     #[serde(skip_serializing_if = "is_default")]
     pub track_changes: bool,
+    /// Whether the pages leave the authors out. (This field and the two about files are not in what
+    /// assistants are told of the format, which must stay short.)
+    #[serde(skip_serializing_if = "is_default")]
+    #[schemars(skip)]
+    pub hide_authors: bool,
     /// The width of the slides, in points.
     pub width: f64,
     /// The height of the slides, in points.
@@ -69,6 +74,14 @@ pub(super) struct FileRecord {
     /// The style of citations.
     #[serde(skip_serializing_if = "is_default")]
     pub citation_style: String,
+    /// The standard its PDF meets.
+    #[serde(skip_serializing_if = "is_default")]
+    #[schemars(skip)]
+    pub pdf_standard: String,
+    /// The metadata of the files made of it.
+    #[serde(skip_serializing_if = "is_default")]
+    #[schemars(skip)]
+    pub file: FileMetadataEntry,
     /// The authors.
     #[serde(skip_serializing_if = "is_default")]
     pub authors: Vec<AuthorRecord>,

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Align, Author, Crop, Merge, Metadata, Picture, Table};
+use decker_doc::{Align, Author, Crop, FileDate, FileMetadata, Merge, Metadata, Picture, Table};
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Text};
 
@@ -96,11 +96,19 @@ fn the_title_block_and_settings_come_back() {
         language: "fr".into(),
         bibliography: vec!["references.bib".into()],
         track_changes: true,
+        hide_authors: true,
+        file: FileMetadata {
+            title: Some("The sea".into()),
+            keywords: Some(Vec::new()),
+            date: FileDate::On { year: 2026, month: 12, day: 9 },
+            ..FileMetadata::default()
+        },
     };
     presentation.settings = Settings {
         size: Size { width: 720.0, height: 540.0 },
         preamble: "#let rho = $ρ$".into(),
         citation_style: "apa".into(),
+        pdf_standard: "a-2b".into(),
     };
     check(&presentation, None);
 }

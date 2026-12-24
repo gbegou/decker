@@ -18,7 +18,7 @@ use decker_container::{Area, Working};
 use decker_session::{Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::{families_for_text, Engine, Files};
 
-use crate::exchange::{export, export_pdf, import, outline, picture_from};
+use crate::exchange::{export, export_pdf, import, outline, pdf_check, picture_from};
 use crate::macros::Macros;
 use crate::messages::{Call, Now, OpenedKind, Push, Reply, SessionId};
 use crate::saving::repacked_by;
@@ -505,11 +505,12 @@ impl Host {
             Call::AddPictureData { session, name, data } => {
                 (session, Box::new(move |open| picture_from(open.folder(), &name, &data)))
             }
-            Call::ExportPdf { session, path } => {
+            Call::PdfCheck { session, choices } => (session, Box::new(move |open| pdf_check(open, &choices))),
+            Call::ExportPdf { session, path, choices } => {
                 // The pages shown may be an echo: what is exported is typeset whole.
                 self.settle_for(session);
                 let engine = Arc::clone(&self.engine);
-                (session, Box::new(move |open| export_pdf(open, &engine, &path)))
+                (session, Box::new(move |open| export_pdf(open, &engine, &choices, &path)))
             }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {

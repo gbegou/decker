@@ -41,6 +41,7 @@ use super::FormatError;
 use crate::comment::{Comment, CommentId, Message};
 use crate::document::Document;
 use crate::meta::{Author, Metadata};
+use crate::properties::FileMetadataEntry;
 
 /// The line before and after the header.
 pub(super) const FENCE: &str = "+++";
@@ -79,6 +80,9 @@ struct Header {
     /// Whether edits are tracked.
     #[serde(skip_serializing_if = "is_default")]
     track_changes: bool,
+    /// Whether the pages leave the authors out.
+    #[serde(skip_serializing_if = "is_default")]
+    hide_authors: bool,
     /// The institutions.
     #[serde(skip_serializing_if = "is_default")]
     affiliations: Vec<String>,
@@ -88,6 +92,9 @@ struct Header {
     /// The authors.
     #[serde(skip_serializing_if = "is_default")]
     authors: Vec<AuthorEntry>,
+    /// The metadata of the files made of the document.
+    #[serde(skip_serializing_if = "is_default")]
+    file: FileMetadataEntry,
     /// The layout: its base and what differs from it. `toml::Table` is TOML that is not
     /// read into a structure yet; `decker-layout` does that.
     #[serde(skip_serializing_if = "is_default")]
@@ -165,9 +172,11 @@ pub(super) fn write(document: &Document) -> Result<String, FormatError> {
         keywords: meta.keywords.clone(),
         bibliography: meta.bibliography.clone(),
         track_changes: meta.track_changes,
+        hide_authors: meta.hide_authors,
         affiliations: meta.affiliations.clone(),
         summary: markdown::write(&meta.summary),
         authors: meta.authors.iter().map(author_entry).collect(),
+        file: (&meta.file).into(),
         layout,
         comments: document.comments.iter().map(comment_entry).collect(),
     };
@@ -223,6 +232,8 @@ pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Layout, Vec
         language: header.language,
         bibliography: header.bibliography,
         track_changes: header.track_changes,
+        hide_authors: header.hide_authors,
+        file: header.file.into(),
     };
     let layout = Layout::from_table(&header.layout)?;
     Ok((meta, layout, header.comments.into_iter().map(comment).collect()))

@@ -18,12 +18,13 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use decker_doc::{Diagnostic, Place};
-use decker_typeset::{Compiled, Engine, Files, Moment, PdfError};
+use decker_doc::{Diagnostic, Metadata, Place};
+use decker_typeset::{Compiled, Engine, Files, Moment, PdfRequest};
 
 use crate::count::Counts;
 use crate::folder::FolderError;
 use crate::open::Delta;
+use crate::pdf_choices::PdfChoices;
 use crate::requests::Event;
 use crate::view::page;
 
@@ -159,8 +160,23 @@ impl OpenProject {
     }
 
     /// The project as PDF, from the pages as last typeset; `None` when there are none.
-    pub fn pdf(&self) -> Option<Result<Vec<u8>, PdfError>> {
-        Some(self.compiled.as_ref()?.pdf("", Moment::now()))
+    ///
+    /// The metadata is what its Typst source says (`set document(…)`), unless `choices` has some:
+    /// a project has no title block to take the rest from.
+    pub fn pdf(&self, choices: &PdfChoices) -> Option<Result<Vec<u8>, String>> {
+        let compiled = self.compiled.as_ref()?;
+        let metadata = choices.metadata.as_ref().map(|_| choices.written(&Metadata::default()));
+        let write = |pages: Option<Vec<usize>>| {
+            let asked = PdfRequest {
+                standard: choices.standard.as_deref().unwrap_or(""),
+                tagged: choices.tagged,
+                pages: pages.as_deref(),
+                metadata: metadata.as_ref(),
+                now: Moment::now(),
+            };
+            compiled.pdf_as(&asked).map_err(|error| error.to_string())
+        };
+        Some(choices.ranks(compiled.page_count()).and_then(write))
     }
 
     /// What Typst says, as diagnostics placed at a line of the main file.
@@ -310,6 +326,7 @@ mod tests {
     use decker_typeset::Engine;
 
     use super::{ProjectRequest, ProjectSession};
+    use crate::pdf_choices::PdfChoices;
     use crate::requests::Event;
 
     #[test]
@@ -344,6 +361,8 @@ mod tests {
         assert!(!delta(2).diagnostics.iter().any(|one| one.code == "typst.error"));
         assert_eq!(session.ask(|project| project.is_modified()), Some(false));
         assert_eq!(std::fs::read_to_string(&file).expect("read"), "= Waves\n\nShallow water.\n");
-        assert!(session.ask(|project| project.pdf().is_some_and(|pdf| pdf.is_ok())).expect("answered"));
+        assert!(session
+            .ask(|project| project.pdf(&PdfChoices::default()).is_some_and(|pdf| pdf.is_ok()))
+            .expect("answered"));
     }
 }
