@@ -155,7 +155,7 @@ impl Importer<'_> {
             }
             ast::Expr::Label(label) => {
                 let message = format!("The label <{}> is on unsupported content: it was left out.", label.get());
-                self.remark("typst.label", self.line(label.span()), message);
+                self.report("typst.label", self.line(label.span()), message);
             }
             ast::Expr::FuncCall(call) => self.inline_call(call, out),
             ast::Expr::ContentBlock(block) => {
@@ -227,7 +227,7 @@ impl Importer<'_> {
     }
 
     /// `#text(lang: "fr", region: "CA")[words]`: the words in their language, as a span. The
-    /// other arguments of `text` (size, color) are looks decker's text does not take from
+    /// other arguments of `text` (size, color) are styles decker's text does not take from
     /// here: they are left out, and noted.
     fn text_call(&mut self, call: ast::FuncCall, positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> String {
         if args.iter().any(|(name, _)| name != "lang" && name != "region") {
@@ -248,7 +248,7 @@ impl Importer<'_> {
     fn as_text(&mut self, node: &typst_syntax::SyntaxNode, out: &mut String) {
         let source = source_of(node);
         let message = format!("Kept as text: {}.", source.lines().next().unwrap_or_default());
-        self.remark("typst.kept-as-text", self.line(node.span()), message);
+        self.report("typst.kept-as-text", self.line(node.span()), message);
         out.push_str(&escaped(&source));
     }
 }

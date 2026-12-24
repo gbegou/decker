@@ -56,7 +56,7 @@ impl Query {
     }
 }
 
-/// Words to put in the place of `old`: they take the look of its first character.
+/// Words to put in the place of `old`: they take the style of its first character.
 pub fn in_place_of(old: &Text, with: &str) -> Text {
     if with.is_empty() {
         return Text::new();
@@ -152,7 +152,7 @@ fn replace_in(text: &mut Text, query: &Query, with: &str) -> Result<(), TextErro
 
 impl Editor<'_> {
     /// Puts words in the place of a stretch of text that was found. The new words take
-    /// the look of the first character they replace. The caret goes after them.
+    /// the style of the first character they replace. The caret goes after them.
     ///
     /// When changes are tracked, what was there stays, marked as deleted.
     ///
@@ -275,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn new_words_take_the_look_of_what_they_replace_and_all_go_in_one_step() {
+    fn new_words_take_the_style_of_what_they_replace_and_all_go_in_one_step() {
         let (mut document, block) = document(Text::plain("A tank, two tanks."));
         let bold = StyleChange::Bold(true);
         Editor::new(&mut document, Stamp::default()).restyle(&Span::body(block, 2, 6), &bold).expect("styled");

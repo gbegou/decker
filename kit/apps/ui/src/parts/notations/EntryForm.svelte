@@ -4,7 +4,7 @@
 
   Texts that depend on the language have one box per language of the file (`PerLanguage`);
   the symbol is one pair of boxes unless "Different per language" is on (`SymbolFields`).
-  A group or a tag the person's master file has and the document lacks is offered too: the
+  A group or a tag the person's library file has and the document lacks is offered too: the
   group comes into the document's file along with the entry.
 
   Changing the name renames the entry: its uses in formulas and text follow. The symbol is
@@ -30,9 +30,9 @@
     /** The names of the other entries. */
     taken: string[];
     groups: GroupRow[];
-    /** The groups only the master file has: offered too. */
+    /** The groups only the library file has: offered too. */
     libraryGroups?: GroupRow[];
-    /** The tags of the document and the master file: suggested while typing. */
+    /** The tags of the document and the library file: suggested while typing. */
     tagChoices?: string[];
     /** The languages of the file, the default first. */
     languages: string[];

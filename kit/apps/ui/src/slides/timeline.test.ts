@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Element } from "../wire/Element";
 import type { Slide } from "../wire/Slide";
 import type { Step } from "../wire/Step";
-import { frameAt, lastClickOf, lengthOf, lookAt, placedAt, playingOf, playsOf, transformTo } from "./timeline";
+import { frameAt, lastClickOf, lengthOf, appearanceAt, placedAt, playingOf, playsOf, transformTo } from "./timeline";
 
 /** A step at a click, with what it changes and its timing. */
 const step = (at: number, changes: Partial<Step["changes"]>, timing: Partial<Step> = {}): Step => ({
@@ -33,12 +33,12 @@ const slide = (elements: Element[]): Slide => ({ elements }) as unknown as Slide
 const there = { x: 100, y: 40, width: 10, height: 10 };
 
 describe("the builds of a click", () => {
-  it("gives the look of an element at each click, whatever the order of its steps", () => {
+  it("gives the appearance of an element at each click, whatever the order of its steps", () => {
     const moving = element(1, [step(2, { rect: there }), step(0, { opacity: 0 }), step(1, { opacity: 1, rect: { ...there, x: 5 } })]);
-    expect(lookAt(moving, 0).opacity).toBe(0);
-    expect(lookAt(moving, 1).rect.x).toBe(5);
-    expect(lookAt(moving, 2).rect).toEqual(there);
-    expect(lookAt(moving, 2).opacity).toBe(1);
+    expect(appearanceAt(moving, 0).opacity).toBe(0);
+    expect(appearanceAt(moving, 1).rect.x).toBe(5);
+    expect(appearanceAt(moving, 2).rect).toEqual(there);
+    expect(appearanceAt(moving, 2).opacity).toBe(1);
   });
 
   it("starts a step with the one before, or after it, each after its delay", () => {
@@ -60,33 +60,33 @@ describe("the builds of a click", () => {
   it("glides an element from where it was to where it goes", () => {
     const moving = element(1, [step(1, { rect: there }, { delay: 1 })]);
     const plays = playsOf(slide([moving]), 1);
-    const at = (seconds: number) => frameAt(moving, 1, plays, seconds).look.rect.x;
+    const at = (seconds: number) => frameAt(moving, 1, plays, seconds).appearance.rect.x;
     // Still during the delay, half way at half time (slow, fast, slow), then there.
     expect([at(0), at(1), at(1.5), at(2)]).toEqual([0, 0, 50, 100]);
     expect(at(1.25)).toBeLessThan(25);
   });
 
-  it("adds up steps that overlap: a move and a turn, each at its own pace", () => {
+  it("adds up steps that overlap: a move and a rotation, each at its own pace", () => {
     const moving = element(1, [
       step(1, { rect: there }, { duration: 2, easing: "Linear" }),
       step(1, { rotation: 90 }, { duration: 1, easing: "Linear" }),
     ]);
-    const { look } = frameAt(moving, 1, playsOf(slide([moving]), 1), 1);
-    expect([look.rect.x, look.rotation]).toEqual([50, 90]);
+    const { appearance } = frameAt(moving, 1, playsOf(slide([moving]), 1), 1);
+    expect([appearance.rect.x, appearance.rotation]).toEqual([50, 90]);
   });
 
   it("fades one picture into the other only when what the element draws changes", () => {
     const moving = element(1, [step(1, { rect: there }), step(2, { color: { red: 1, green: 2, blue: 3 } }, { easing: "Linear" })]);
     const at = (click: number) => frameAt(moving, click, playsOf(slide([moving]), click), 0.25).mixed;
     expect([at(1), at(2)]).toEqual([1, 0.25]);
-    expect(frameAt(moving, 2, [], 0).look.rect).toEqual(there);
+    expect(frameAt(moving, 2, [], 0).appearance.rect).toEqual(there);
   });
 
   it("works out a click from its first instant to its last", () => {
     const { seconds, frames } = playingOf(slide([element(1, [step(1, { rect: there })]), element(2, [])]), 1);
     expect([seconds, [...frames.keys()]]).toEqual([1, [1]]);
     const own = frames.get(1)!;
-    expect([own[0]!.look.rect.x, own.at(-1)!.look.rect.x, own.length]).toEqual([0, 100, 61]);
+    expect([own[0]!.appearance.rect.x, own.at(-1)!.appearance.rect.x, own.length]).toEqual([0, 100, 61]);
     expect(playingOf(slide([element(1, [step(1, { opacity: 1 }, { duration: 0 })])]), 1).seconds).toBe(0);
   });
 
@@ -100,16 +100,16 @@ describe("the builds of a click", () => {
     expect(playsOf(slide([list]), 5)).toEqual([]);
   });
 
-  it("puts a picture at a look, moved, turned and stretched", () => {
-    const look = { rect: { x: 100, y: 50, width: 200, height: 100 }, rotation: 30, opacity: 1, fill: null, color: null };
-    expect(transformTo(look, { width: 100, height: 100 }, 2)).toBe("translate(400px, 200px) rotate(30deg) scale(2, 1)");
+  it("puts a picture at an appearance, moved, rotated and stretched", () => {
+    const appearance = { rect: { x: 100, y: 50, width: 200, height: 100 }, rotation: 30, opacity: 1, fill: null, color: null };
+    expect(transformTo(appearance, { width: 100, height: 100 }, 2)).toBe("translate(400px, 200px) rotate(30deg) scale(2, 1)");
     // A horizontal line has no height to stretch.
-    expect(transformTo(look, { width: 200, height: 0 }, 1)).toContain("scale(1, 1)");
+    expect(transformTo(appearance, { width: 200, height: 0 }, 1)).toContain("scale(1, 1)");
   });
 
-  it("places a look in percents of the slide, turned", () => {
-    const look = { rect: { x: 96, y: 54, width: 192, height: 108 }, rotation: 30, opacity: 0.5, fill: null, color: null };
-    expect(placedAt(look, { width: 960, height: 540 })).toEqual({
+  it("places an appearance in percents of the slide, rotated", () => {
+    const appearance = { rect: { x: 96, y: 54, width: 192, height: 108 }, rotation: 30, opacity: 0.5, fill: null, color: null };
+    expect(placedAt(appearance, { width: 960, height: 540 })).toEqual({
       left: "10%", top: "10%", width: "20%", height: "20%", transform: "rotate(30deg)", opacity: 0.5,
     });
   });

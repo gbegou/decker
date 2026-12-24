@@ -37,7 +37,7 @@ test("nodes are taken away down to two, made curves and corners again", () => {
   expect(toggled(curved, 1, false)).toEqual(bent);
 });
 
-test("a handle turns the one across from it, unless it is moved alone", () => {
+test("a handle rotates the one across from it, unless it is moved alone", () => {
   const node = [{ point: at(0, 0), before: at(-10, 0), after: at(20, 0) }];
   expect(held(node, { rank: 0, part: "after" }, at(0, 30), false)[0]!.before!.y).toBeCloseTo(-10);
   expect(held(node, { rank: 0, part: "after" }, at(0, 30), true)[0]!.before).toEqual(at(-10, 0));

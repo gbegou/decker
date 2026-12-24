@@ -12,7 +12,7 @@ struct Token {
     /// Where it is in its text.
     range: Range<usize>,
     /// What it is compared by: its characters, or for an element that is not characters,
-    /// all that it holds. The look of characters (bold, a color) is not compared.
+    /// all that it holds. The style of characters (bold, a color) is not compared.
     key: String,
 }
 
@@ -139,7 +139,7 @@ mod tests {
     }
 
     #[test]
-    fn a_change_of_look_alone_is_no_change() {
+    fn a_change_of_style_alone_is_no_change() {
         let bold = Text::styled("deep", decker_text::CharStyle { bold: true, ..Default::default() });
         let result = diff_text(&Text::plain("deep"), &bold, "Ana", "");
         assert_eq!(result, bold);

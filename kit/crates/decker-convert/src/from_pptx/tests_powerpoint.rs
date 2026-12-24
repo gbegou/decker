@@ -1,7 +1,7 @@
 //! Files as PowerPoint and LibreOffice write them, read.
 //!
 //! [`powerpoint`] builds by hand a small file in the shape PowerPoint gives its own: an
-//! Office theme, placeholders that inherit their place and look from the layout and the
+//! Office theme, placeholders that inherit their place and style from the layout and the
 //! master, shapes whose colors come from the theme's styles, a chart, a fly-in and a
 //! spin, notes with PowerPoint's placeholders, and sections.
 
@@ -333,7 +333,7 @@ fn powerpoint_s_master_and_layouts_are_a_theme_and_its_layouts() {
 }
 
 #[test]
-fn powerpoint_s_placeholders_take_their_place_and_look_from_the_layout() {
+fn powerpoint_s_placeholders_take_their_place_and_style_from_the_layout() {
     let imported = read(&powerpoint()).expect("read");
     let slides = imported.presentation.slides();
     assert_eq!(slides[0].attrs.layout.as_deref(), Some("Title Slide"));

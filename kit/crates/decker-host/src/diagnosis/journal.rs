@@ -2,7 +2,7 @@
 //!
 //! Every crate of decker says what it does with the macros of the `log` crate
 //! (`log::info!`, `log::debug!`), and the windows send their lines through the backend
-//! (`calls.rs`). All of it ends here, in the folder `logs` of the config folder of decker
+//! (`calls.rs`). All of it ends here, in the folder `logs` of the settings folder of decker
 //! (`~/.config/decker/logs`, `%APPDATA%\decker\logs`):
 //!
 //! - `decker.log`: what goes wrong and the main events, always;
@@ -91,9 +91,9 @@ thread_local! {
     static WRITING: Cell<bool> = const { Cell::new(false) };
 }
 
-/// The folder of the logs; `None` when the system gives no config folder.
+/// The folder of the logs; `None` when the system gives no settings folder.
 pub fn folder() -> Option<PathBuf> {
-    decker_spell::config_folder().map(|folder| folder.join("logs"))
+    decker_spell::settings_folder().map(|folder| folder.join("logs"))
 }
 
 /// The log that says the most now: the detailed one in debug mode, else the usual one.

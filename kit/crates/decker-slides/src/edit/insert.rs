@@ -70,7 +70,7 @@ pub enum NewElement {
         /// The markup.
         source: String,
     },
-    /// A plan of the sections.
+    /// An outline of the sections.
     Outline,
     /// The list of the entries cited.
     References,

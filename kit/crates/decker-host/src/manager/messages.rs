@@ -6,7 +6,7 @@
 //! `ChangeBibEntries`, `Notations`, `ChangeNotations`), with the number of the library.
 
 use decker_session::{
-    BibEntryEdit, BibEntryField, ExportForm, LibraryProposal, LibraryState, MasterKind, Profile, ProposalAnswer,
+    BibEntryEdit, BibEntryField, ExportForm, LibraryKind, LibraryProposal, LibraryState, Profile, ProposalAnswer,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -22,14 +22,14 @@ pub enum ManagerCall {
     /// [`ManagerReply::Opened`], or [`ManagerReply::NoLibrary`] when they have none yet.
     Open {
         /// What it holds.
-        kind: MasterKind,
+        kind: LibraryKind,
         /// Its path.
         path: Option<String>,
     },
     /// Make an empty library file. Answered by [`crate::Reply::Done`].
     Create {
         /// What it will hold.
-        kind: MasterKind,
+        kind: LibraryKind,
         /// Where.
         path: String,
     },
@@ -37,7 +37,7 @@ pub enum ManagerCall {
     /// [`crate::Reply::Done`].
     Choose {
         /// What it holds.
-        kind: MasterKind,
+        kind: LibraryKind,
         /// Its path; `None` for no library.
         path: Option<String>,
     },
@@ -176,7 +176,7 @@ pub enum ManagerCall {
     /// [`ManagerReply::Names`].
     UsedIn {
         /// What to look for.
-        kind: MasterKind,
+        kind: LibraryKind,
         /// The path of the document.
         place: String,
     },
@@ -197,7 +197,7 @@ pub enum ManagerCall {
     /// whichever app asks. Answered by [`crate::Reply::Done`].
     Show {
         /// What the library holds.
-        kind: MasterKind,
+        kind: LibraryKind,
         /// Its path; the person's own for `None`.
         path: Option<String>,
         /// The document that asks, which "Cite" then goes to.

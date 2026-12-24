@@ -10,7 +10,7 @@ import type { SlideChange } from "../wire/SlideChange";
 import type { SlideParagraph } from "../wire/SlideParagraph";
 import { VISIBILITIES } from "./visibility";
 
-/** The place, size and turn of any element: fields of `ElementAttrs`. */
+/** The place, size and rotation of any element: fields of `ElementAttrs`. */
 export const PLACE: Group[] = [
   {
     title: "inspect.place",
@@ -139,15 +139,15 @@ export const VIDEO: Group[] = [
   },
 ];
 
-/** A plan of the sections: fields of `Outline`. */
+/** An outline of the sections: fields of `Outline`. */
 export const OUTLINE: Group[] = [
   {
-    title: "inspect.plan",
+    title: "inspect.outline",
     fields: [
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
-      { kind: "color", path: "color", words: "inspect.planColor" },
-      { kind: "color", path: "highlight", words: "inspect.planHighlight" },
-      { kind: "check", path: "subsections", words: "inspect.planSubsections" },
+      { kind: "color", path: "color", words: "inspect.outlineColor" },
+      { kind: "color", path: "highlight", words: "inspect.outlineHighlight" },
+      { kind: "check", path: "subsections", words: "inspect.outlineSubsections" },
     ],
   },
 ];
@@ -209,8 +209,8 @@ export const DESIGN: Group[] = [
   },
 ];
 
-/** Where a place of a layout stands: fields of `Placeholder`. */
-export const PLACE_RECT: Group = {
+/** Where a placeholder of a layout stands: fields of `Placeholder`. */
+export const PLACEHOLDER_RECT: Group = {
   title: "inspect.place",
   fields: [
     { kind: "decimal", path: "rect.x", words: "inspect.x" },
@@ -220,16 +220,16 @@ export const PLACE_RECT: Group = {
   ],
 };
 
-/** The look of the text put in a place of a layout; what is left empty is the theme's. */
-export const PLACE_FIELDS: Group = {
+/** The style of the text put in a placeholder of a layout; what is left empty is the theme's. */
+export const PLACEHOLDER_FIELDS: Group = {
   title: "inspect.design",
   fields: [
     { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
     { kind: "font", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
     { kind: "color", path: "style.color", words: "inspect.textColor" },
-    { kind: "check", path: "style.bold", words: "place.bold" },
-    { kind: "check", path: "style.bullets", words: "place.bullets" },
-    { kind: "text", path: "prefix", words: "place.prefix", hint: "place.prefixHint" },
+    { kind: "check", path: "style.bold", words: "placeholder.bold" },
+    { kind: "check", path: "style.bullets", words: "placeholder.bullets" },
+    { kind: "text", path: "prefix", words: "placeholder.prefix", hint: "placeholder.prefixHint" },
   ],
 };
 

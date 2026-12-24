@@ -1,5 +1,5 @@
 // The commands of decker Stage's Insert menu: every kind of element, the ready-made
-// shapes, the Typst elements with their starters, the slides made for a purpose (plan,
+// shapes, the Typst elements with their starters, the slides made for a purpose (outline,
 // section, references) and the fields of the footer.
 //
 // Kept apart from commands.ts so that each file stays short; `commandsOf` adds these to
@@ -94,9 +94,9 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
     ...libraryCommands(presentation),
     { id: "insertCitation", shortcut: "Mod+Shift+R", enabled: typing, run: window.insertCitation },
     ...TYPST.map(([id, what]): Command => ({ id, enabled: onCanvas, run: insert({ type: "Typst", value: { source: starter(what) } }) })),
-    { id: "insertPlan", enabled: onCanvas, run: insert({ type: "Outline" }) },
+    { id: "insertOutline", enabled: onCanvas, run: insert({ type: "Outline" }) },
     { id: "insertReferences", enabled: onCanvas, run: insert({ type: "References" }) },
-    { id: "newPlanSlide", enabled: shown, run: addSlide({ type: "Plan" }) },
+    { id: "newOutlineSlide", enabled: shown, run: addSlide({ type: "Outline" }) },
     { id: "newSectionSlide", enabled: shown, run: addSlide({ type: "Section", value: say("newSectionSlide") }) },
     { id: "newReferencesSlide", enabled: shown, run: addSlide({ type: "References" }) },
     { id: "insertSlideNumber", enabled: hasLayout, run: field({ type: "SlideNumber" }) },

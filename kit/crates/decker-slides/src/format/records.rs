@@ -329,7 +329,7 @@ pub(super) struct StepRecord {
     /// The rectangle it moves to.
     #[serde(skip_serializing_if = "is_default")]
     pub rect: Option<[f64; 4]>,
-    /// The rotation it turns to.
+    /// The rotation it rotates to.
     #[serde(skip_serializing_if = "is_default")]
     pub rotation: Option<f64>,
     /// The opacity it goes to.
@@ -454,7 +454,7 @@ pub(super) struct FillRecord {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ElementRecord {
     /// The kind: `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`,
-    /// `plan`, `group`.
+    /// `outline`, `group`.
     #[serde(rename = "type")]
     pub kind: String,
     /// Its name.
@@ -520,10 +520,10 @@ pub(super) struct ElementRecord {
     /// Picture: the radius of rounded corners.
     #[serde(skip_serializing_if = "is_default")]
     pub radius: f64,
-    /// Picture: mirrored left to right.
+    /// Picture: flipped left to right.
     #[serde(skip_serializing_if = "is_default")]
     pub flip_horizontal: bool,
-    /// Picture: mirrored top to bottom.
+    /// Picture: flipped top to bottom.
     #[serde(skip_serializing_if = "is_default")]
     pub flip_vertical: bool,
     /// Video: the still shown before it plays.
@@ -541,16 +541,16 @@ pub(super) struct ElementRecord {
     /// Video: whether its sound is heard.
     #[serde(skip_serializing_if = "is_default")]
     pub sound: bool,
-    /// Table, formula, plan: the size of the text.
+    /// Table, formula, outline: the size of the text.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,
-    /// Formula, plan: the color of the text.
+    /// Formula, outline: the color of the text.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
-    /// Plan: the color of the current section.
+    /// Outline: the color of the current section.
     #[serde(skip_serializing_if = "is_default")]
     pub highlight: Option<String>,
-    /// Plan: `false` when the subsections are not listed.
+    /// Outline: `false` when the subsections are not listed.
     #[serde(skip_serializing_if = "is_default")]
     pub subsections: Option<bool>,
     /// Table: the number of header rows.

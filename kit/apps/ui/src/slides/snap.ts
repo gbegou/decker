@@ -47,7 +47,7 @@ export interface Guides {
 
 /**
  * The lines a drag snaps to: the sides and the middle of the slide, the lines of the grid
- * when there is one, and those of the elements that are not being moved (straight ones only: a turned element's sides are
+ * when there is one, and those of the elements that are not being moved (straight ones only: a rotated element's sides are
  * not along the axes).
  */
 export function targetsOf(frames: readonly ElementFrame[], moving: readonly ElementId[], size: Size, grid: number | null = null): Targets {

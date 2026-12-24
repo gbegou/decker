@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use decker_host::Shown;
 use decker_mcp::link::neighbors;
-use decker_session::MasterKind;
+use decker_session::LibraryKind;
 
 /// The arguments of both commands.
 #[derive(clap::Args)]
@@ -18,7 +18,7 @@ pub struct Arguments {
 /// # Errors
 ///
 /// A sentence when there is no such file or decker Library is not installed.
-pub fn run(kind: MasterKind, arguments: &Arguments) -> Result<(), String> {
+pub fn run(kind: LibraryKind, arguments: &Arguments) -> Result<(), String> {
     let path = match &arguments.file {
         Some(file) => Some(decker_session::existing_path(file).map_err(|error| decker_disk::not_opened(file, &error))?),
         None => None,

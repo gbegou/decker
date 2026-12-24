@@ -76,15 +76,15 @@ fn pieces_of_latex_are_read_as_the_document_the_corpus_says() {
             Some((_, body)) if !latex.contains("\\documentclass") => body.to_string(),
             _ => written.clone(),
         };
-        let remarks: Vec<String> =
+        let problems: Vec<String> =
             imported.diagnostics.iter().map(|one| format!("{}: {}", one.code, one.message)).collect();
-        let remarks = remarks.join("\n");
+        let problems = problems.join("\n");
         if writing {
             let path = folder.join(format!("{}.case", case.name));
             let mut text =
                 format!("{}\n\n=== latex\n{latex}\n=== document\n{}\n", case.description, document.trim_end());
-            if !remarks.is_empty() {
-                text.push_str(&format!("=== remarks\n{remarks}\n"));
+            if !problems.is_empty() {
+                text.push_str(&format!("=== problems\n{problems}\n"));
             }
             std::fs::write(path, text)?;
             return Ok(());
@@ -95,8 +95,8 @@ fn pieces_of_latex_are_read_as_the_document_the_corpus_says() {
         if document.trim_end() != case.part("document")?.trim_end() {
             return Err(format!("the document is now:\n{document}").into());
         }
-        if remarks != case.part("remarks").unwrap_or_default().trim_end() {
-            return Err(format!("the remarks are now:\n{remarks}").into());
+        if problems != case.part("problems").unwrap_or_default().trim_end() {
+            return Err(format!("the problems are now:\n{problems}").into());
         }
         Ok(())
     });

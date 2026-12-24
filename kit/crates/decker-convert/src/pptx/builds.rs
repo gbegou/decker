@@ -34,7 +34,7 @@
 
 use std::borrow::Cow;
 
-use decker_slides::{Easing, Effect, Element, Look, Rect, RevealBy, Size, Slide, Step, Transition, Trigger};
+use decker_slides::{Appearance, Easing, Effect, Element, Rect, RevealBy, Size, Slide, Step, Transition, Trigger};
 use decker_text::Color;
 
 use super::markup::{angle, rgb, share};
@@ -43,7 +43,7 @@ use super::{Part, Writer};
 /// Whether an element is hidden from the start and no build ever shows it.
 pub(super) fn hidden(element: &Element) -> bool {
     let steps = &element.attrs.steps;
-    let at_start = Look::at(element.attrs.rect, element.attrs.rotation, steps, 0);
+    let at_start = Appearance::at(element.attrs.rect, element.attrs.rotation, steps, 0);
     at_start.opacity <= 0.0 && !steps.iter().any(|step| step.at > 0 && step.changes.opacity.is_some_and(|o| o > 0.0))
 }
 
@@ -71,7 +71,7 @@ struct Played<'s> {
     /// The paragraph of the shape it plays on; `None` for the whole shape.
     paragraph: Option<u32>,
     /// How the element looks before the step.
-    before: Look,
+    before: Appearance,
 }
 
 /// One behaviour of an effect: PowerPoint's number for the effect, its class, and its
@@ -145,12 +145,12 @@ fn played<'s>(slide: &'s Slide, shapes: &[u32], click: u32) -> Vec<Played<'s>> {
     let mut played = Vec::new();
     for (rank, element) in slide.elements.iter().enumerate() {
         for (index, step) in element.attrs.steps.iter().enumerate().filter(|(_, step)| step.at == click) {
-            let before = look_before(element, index);
+            let before = appearance_before(element, index);
             let shape = shapes.get(rank).copied().unwrap_or_default();
             played.push((step.order, rank, Played { step: Cow::Borrowed(step), shape, paragraph: None, before }));
         }
         if let Some((step, paragraph)) = revealed_at(element, click) {
-            let before = element.look_at(click);
+            let before = element.appearance_at(click);
             let shape = shapes.get(rank).copied().unwrap_or_default();
             played.push((0, rank, Played { step: Cow::Owned(step), shape, paragraph, before }));
         }
@@ -202,9 +202,9 @@ fn only_hides(step: &Step) -> bool {
         && changes.color.is_none()
 }
 
-/// How an element looks before its step of rank `index`: its own look with the changes
+/// How an element looks before its step of rank `index`: its own appearance with the changes
 /// of the steps that come before it, at earlier clicks or earlier in its list.
-fn look_before(element: &Element, index: usize) -> Look {
+fn appearance_before(element: &Element, index: usize) -> Appearance {
     let at = element.attrs.steps.get(index).map_or(0, |step| step.at);
     let earlier: Vec<Step> = element
         .attrs
@@ -214,7 +214,7 @@ fn look_before(element: &Element, index: usize) -> Look {
         .filter(|(rank, step)| step.at < at || (step.at == at && *rank < index))
         .map(|(_, step)| Step { at: 0, ..step.clone() })
         .collect();
-    Look::at(element.attrs.rect, element.attrs.rotation, &earlier, 0)
+    Appearance::at(element.attrs.rect, element.attrs.rotation, &earlier, 0)
 }
 
 /// The node of one click: its groups one after the other, each starting when the one

@@ -2,7 +2,7 @@
 //!
 //! A slide is first shown as it is (click 0). Each click reaches the next build step;
 //! an element's [`Step`]s say what it looks like from a click on: where it is, how
-//! visible, turned how far. Playing a step goes smoothly from the look before to the new
+//! visible, rotated how far. Playing a step goes smoothly from the appearance before to the new
 //! one. Making an element appear at click 2 is a step at 0 that hides it and a step at 2
 //! that shows it ([`Step::appear`]).
 
@@ -37,12 +37,12 @@ pub enum Trigger {
     After,
 }
 
-/// What a step changes. What is left `None` keeps the look it had.
+/// What a step changes. What is left `None` keeps the appearance it had.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Changes {
     /// Where the element is and how big, in the units of its rectangle.
     pub rect: Option<Rect>,
-    /// How far it is turned clockwise about its centre, in degrees.
+    /// How far it is rotated clockwise about its centre, in degrees.
     pub rotation: Option<f64>,
     /// How visible it is: 0 is not at all, 1 fully.
     pub opacity: Option<f64>,
@@ -88,10 +88,10 @@ impl Step {
 
 /// How an element looks at a click, once the steps up to it have played.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
-pub struct Look {
+pub struct Appearance {
     /// Where it is and how big.
     pub rect: Rect,
-    /// How far it is turned, in degrees.
+    /// How far it is rotated, in degrees.
     pub rotation: f64,
     /// How visible it is, from 0 to 1.
     pub opacity: f64,
@@ -101,19 +101,19 @@ pub struct Look {
     pub color: Option<Color>,
 }
 
-impl Look {
-    /// The look of an element at click `at`: its own rectangle and rotation, with the
+impl Appearance {
+    /// The appearance of an element at click `at`: its own rectangle and rotation, with the
     /// changes of every step up to that click made in the order of their clicks (and in
     /// their own order within a click).
-    pub fn at(rect: Rect, rotation: f64, steps: &[Step], at: u32) -> Look {
-        let mut look = Look { rect, rotation, opacity: 1.0, fill: None, color: None };
+    pub fn at(rect: Rect, rotation: f64, steps: &[Step], at: u32) -> Appearance {
+        let mut appearance = Appearance { rect, rotation, opacity: 1.0, fill: None, color: None };
         let mut reached: Vec<&Step> = steps.iter().filter(|step| step.at <= at).collect();
         // A stable sort: steps of the same click keep their order.
         reached.sort_by_key(|step| step.at);
         for step in reached {
-            look.change(&step.changes);
+            appearance.change(&step.changes);
         }
-        look
+        appearance
     }
 
     /// Makes the changes of a step.
@@ -143,15 +143,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_look_takes_the_changes_of_the_steps_reached_only() {
+    fn an_appearance_takes_the_changes_of_the_steps_reached_only() {
         let hidden = Step { changes: Changes { opacity: Some(0.0), ..Changes::default() }, ..Step::default() };
         let moved = Rect::new(10.0, 0.0, 5.0, 5.0);
         let moving = Step { at: 2, changes: Changes { rect: Some(moved), ..Changes::default() }, ..Step::default() };
         let steps = [hidden, Step::appear(1), moving];
         let start = Rect::new(0.0, 0.0, 5.0, 5.0);
-        assert_eq!(Look::at(start, 0.0, &steps, 0).opacity, 0.0);
-        let first = Look::at(start, 0.0, &steps, 1);
+        assert_eq!(Appearance::at(start, 0.0, &steps, 0).opacity, 0.0);
+        let first = Appearance::at(start, 0.0, &steps, 1);
         assert_eq!((first.opacity, first.rect), (1.0, start));
-        assert_eq!(Look::at(start, 0.0, &steps, 2).rect, moved);
+        assert_eq!(Appearance::at(start, 0.0, &steps, 2).rect, moved);
     }
 }

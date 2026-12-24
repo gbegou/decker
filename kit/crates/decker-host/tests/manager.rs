@@ -8,7 +8,7 @@ use std::time::Duration;
 use decker_host::{
     Area, Call, Errand, ErrandDone, Host, ManagerCall, ManagerReply, Neighbors, Push, Reply, SessionId, Shown,
 };
-use decker_session::{BibChange, Event, ExportForm, Input, Key, MasterKind, ProposalKind, Proposals, Settings};
+use decker_session::{BibChange, Event, ExportForm, Input, Key, LibraryKind, ProposalKind, Proposals, Settings};
 
 /// A small library.
 const TEXT: &str = "@article{roe, title = {Tides}, author = {Roe, Anna}, journal = {J. Made Up}, year = 2001, \
@@ -42,7 +42,7 @@ impl Program {
     }
 
     /// Opens a library.
-    fn opens(&self, path: Option<&Path>, kind: MasterKind) -> SessionId {
+    fn opens(&self, path: Option<&Path>, kind: LibraryKind) -> SessionId {
         let path = path.map(|path| path.display().to_string());
         match self.asks(ManagerCall::Open { kind, path }) {
             ManagerReply::Opened { session, .. } => session,
@@ -112,7 +112,7 @@ impl Neighbors for Others {
 fn a_library_is_chosen_opened_changed_and_exported_without_a_document() {
     let place = tempfile::tempdir().expect("a folder");
     let one = program(place.path());
-    let kind = MasterKind::Bibliography;
+    let kind = LibraryKind::Bibliography;
     assert_eq!(one.asks(ManagerCall::Open { kind, path: None }), ManagerReply::NoLibrary);
     let path = library(place.path()).display().to_string();
     assert_eq!(one.host.call(Call::Manager(ManagerCall::Choose { kind, path: Some(path) })), Reply::Done);
@@ -141,7 +141,7 @@ fn what_is_written_elsewhere_and_what_is_proposed_reach_the_window() {
     let place = tempfile::tempdir().expect("a folder");
     let one = program(place.path());
     let path = library(place.path());
-    let session = one.opens(Some(&path), MasterKind::Bibliography);
+    let session = one.opens(Some(&path), LibraryKind::Bibliography);
     std::fs::write(&path, format!("{TEXT}@misc{{new, title = {{N}}}}\n")).expect("written");
     one.hears(session);
     assert_eq!(one.keys(session), ["roe", "poe", "new"]);
@@ -169,12 +169,12 @@ fn an_entry_goes_to_the_document_another_program_has_open() {
     let (document, folder) = write.opens_document();
     let started = Arc::default();
     managers.host.set_neighbors(Arc::new(Others { hosts: vec![write.host.clone()], started }));
-    let session = managers.opens(Some(&library(here.path())), MasterKind::Bibliography);
+    let session = managers.opens(Some(&library(here.path())), LibraryKind::Bibliography);
 
     let ManagerReply::Places(places) = managers.asks(ManagerCall::Places) else { panic!("places") };
     assert_eq!(places.iter().map(|one| PathBuf::from(&one.place)).collect::<Vec<_>>(), [folder]);
     let place = places[0].place.clone();
-    let used = ManagerCall::UsedIn { kind: MasterKind::Bibliography, place: place.clone() };
+    let used = ManagerCall::UsedIn { kind: LibraryKind::Bibliography, place: place.clone() };
     assert_eq!(managers.asks(used), ManagerReply::Names(vec!["poe".into()]));
 
     let give = |names: &[&str], replace| {
@@ -215,7 +215,7 @@ fn a_library_has_one_window_whoever_asks() {
     let show = |hosts: Vec<Host>, from: &Program| {
         let _ = &from.host.set_neighbors(Arc::new(Others { hosts, started: Arc::clone(&started) }));
         let path = Some(path.display().to_string());
-        let call = ManagerCall::Show { kind: MasterKind::Bibliography, path, from: Some(document) };
+        let call = ManagerCall::Show { kind: LibraryKind::Bibliography, path, from: Some(document) };
         assert_eq!(from.host.call(Call::Manager(call)), Reply::Done);
     };
     let (told, shown) = channel();

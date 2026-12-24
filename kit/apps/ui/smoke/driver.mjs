@@ -178,8 +178,8 @@ async function underEdgeDriver(program, args, environment) {
  * started before, whose settings it shares: the two then find each other, as those of one person.
  */
 export async function startApp(name, args = [], beside = null) {
-  const configFolder = beside?.configFolder ?? (await mkdtemp(join(tmpdir(), "decker-smoke-config-")));
-  const environment = { DECKER_DEBUG: "1", ...process.env, DECKER_CONFIG_FOLDER: configFolder };
+  const settingsFolder = beside?.settingsFolder ?? (await mkdtemp(join(tmpdir(), "decker-smoke-config-")));
+  const environment = { DECKER_DEBUG: "1", ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder };
   const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(programOf(name), [name, ...args], environment);
   const { address } = started;
 
@@ -205,7 +205,7 @@ export async function startApp(name, args = [], beside = null) {
   const app = {
     request,
     /** The folder of the settings, the logs and the door for assistants of this run. */
-    configFolder,
+    settingsFolder,
     /** Runs JavaScript in the window driven and gives what it returns. */
     run: (script, ...args) => request("POST", `${session}/execute/sync`, { script, args }),
     /**
@@ -304,7 +304,7 @@ export async function startApp(name, args = [], beside = null) {
       return within(asked, "the dialog to close");
     },
     async stop() {
-      await keepDiagnostics(app, `decker-${name}`, configFolder);
+      await keepDiagnostics(app, `decker-${name}`, settingsFolder);
       await request("DELETE", session).catch(() => {});
       started.end();
     },
@@ -320,7 +320,7 @@ let runs = 0;
  * `diagnostics/` of DECKER_SHOTS, and its text on the screen, with the end of the log if the test fails. An app
  * that does not answer any more leaves its logs.
  */
-async function keepDiagnostics(app, name, configFolder) {
+async function keepDiagnostics(app, name, settingsFolder) {
   runs += 1;
   const run = runs;
   const shots = process.env.DECKER_SHOTS;
@@ -345,7 +345,7 @@ async function keepDiagnostics(app, name, configFolder) {
   const file = join(folder, `${name}-${run}.zip`);
   const saved = await ask("Save", { path: file, page, pictures: false }).catch(() => null);
   if (saved?.value?.type !== "Path") {
-    await cp(join(configFolder, "logs"), join(folder, `${name}-${run}-logs`), { recursive: true }).catch(() => {});
+    await cp(join(settingsFolder, "logs"), join(folder, `${name}-${run}-logs`), { recursive: true }).catch(() => {});
   }
 }
 

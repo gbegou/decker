@@ -1,6 +1,6 @@
-//! Text boxes, and the text of shapes: paragraphs with the look of their placeholder.
+//! Text boxes, and the text of shapes: paragraphs with the style of their placeholder.
 //!
-//! The look of a text comes from four places, the first that says something winning:
+//! The style of a text comes from four places, the first that says something winning:
 //!
 //! 1. the paragraph itself (its size, its font, an alignment other than the usual left);
 //! 2. the placeholder the box fills, by name, in the slide's layout (else the theme's
@@ -22,9 +22,9 @@ use super::page::Scene;
 use super::{maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Value};
 
-/// The look of the text of a box, from its placeholder and its layout.
+/// The style of the text of a box, from its placeholder and its layout.
 #[derive(Debug, Clone, Default)]
-pub(super) struct TextLook {
+pub(super) struct TextStyle {
     /// The size, in points; `None` for the template's.
     pub(super) size: Option<f64>,
     /// The font; `None` for the template's.
@@ -41,9 +41,9 @@ pub(super) struct TextLook {
     pub(super) prefix: String,
 }
 
-/// The look of the text of a box that fills a placeholder (by name), or of a box of its
+/// The style of the text of a box that fills a placeholder (by name), or of a box of its
 /// own (`None`).
-pub(super) fn text_look(scene: &Scene, placeholder: Option<&str>) -> TextLook {
+pub(super) fn text_style(scene: &Scene, placeholder: Option<&str>) -> TextStyle {
     let style = &scene.layout.style;
     // The layout's placeholder, else the theme's for its name or kind.
     let found = placeholder.and_then(|name| {
@@ -51,7 +51,7 @@ pub(super) fn text_look(scene: &Scene, placeholder: Option<&str>) -> TextLook {
         scene.layout.placeholder(name).or_else(of_theme)
     });
     let (own, prefix) = found.map(|found| (found.style.clone(), found.prefix.clone())).unwrap_or_default();
-    TextLook {
+    TextStyle {
         size: own.size.or(style.size),
         font: own.font.or_else(|| style.font.clone()),
         color: own.color.or(style.color),
@@ -83,10 +83,10 @@ fn vertical_value(vertical: VerticalAlign) -> Value {
 impl Writer<'_> {
     /// Writes a text box.
     pub(super) fn text_box(&mut self, scene: &Scene, id: ElementId, text_box: &TextBox, shown: &Shown) -> Content {
-        let text_look = text_look(scene, text_box.placeholder.as_deref());
+        let text_style = text_style(scene, text_box.placeholder.as_deref());
         let call = self
-            .text_call(scene, id, &text_box.body, &text_look, shown)
-            .named("fill", maybe_color(shown.look.fill.or(text_box.fill)))
+            .text_call(scene, id, &text_box.body, &text_style, shown)
+            .named("fill", maybe_color(shown.appearance.fill.or(text_box.fill)))
             .named("stroke", stroke(text_box.stroke));
         let mut out = Content::new();
         out.value(call);
@@ -94,13 +94,13 @@ impl Writer<'_> {
     }
 
     /// The call that prints the text of a box, without its fill and line. A build that
-    /// sets a color of text (`shown.look.color`) wins over every other.
+    /// sets a color of text (`shown.appearance.color`) wins over every other.
     pub(super) fn text_call(
         &mut self,
         scene: &Scene,
         id: ElementId,
         body: &TextBody,
-        text_look: &TextLook,
+        text_style: &TextStyle,
         shown: &Shown,
     ) -> Call {
         let mut paragraphs = Vec::new();
@@ -109,8 +109,9 @@ impl Writer<'_> {
             let there = shown.has(index);
             let printing = self.texts.print_notes(there && scene.prints_notes);
             let mut content = Content::new();
-            if index == 0 && !text_look.prefix.is_empty() {
-                content.text(&scene.variables.map_or_else(|| text_look.prefix.clone(), |v| v.fill(&text_look.prefix)));
+            if index == 0 && !text_style.prefix.is_empty() {
+                content
+                    .text(&scene.variables.map_or_else(|| text_style.prefix.clone(), |v| v.fill(&text_style.prefix)));
             }
             // The texts of a layout's elements have their variables filled in.
             let text = match scene.variables {
@@ -119,7 +120,7 @@ impl Writer<'_> {
             };
             content.append(text);
             let align =
-                if paragraph.align == Align::Left { text_look.align.unwrap_or_default() } else { paragraph.align };
+                if paragraph.align == Align::Left { text_style.align.unwrap_or_default() } else { paragraph.align };
             let mut call = Call::new("slides.paragraph").named("align", align_value(align));
             call = call.named("bullet", paragraph.bullet.map_or(Value::None, Value::from));
             if let Some(size) = paragraph.size {
@@ -133,19 +134,19 @@ impl Writer<'_> {
             paragraphs.push(Value::Call(if there { call } else { Call::new("hide").arg(call) }));
         }
         let vertical =
-            if body.align == VerticalAlign::Top { text_look.vertical.unwrap_or_default() } else { body.align };
+            if body.align == VerticalAlign::Top { text_style.vertical.unwrap_or_default() } else { body.align };
         let mut call = Call::new("slides.text-box")
             .arg(paragraphs)
             .named("vertical", vertical_value(vertical))
             .named("shrink", body.shrink)
-            .named("bold", text_look.bold);
-        if let Some(size) = text_look.size {
+            .named("bold", text_style.bold);
+        if let Some(size) = text_style.size {
             call = call.named("size", Value::Pt(size));
         }
-        if let Some(font) = &text_look.font {
+        if let Some(font) = &text_style.font {
             call = call.named("font", font.as_str());
         }
-        if let Some(color) = shown.look.color.or(text_look.color) {
+        if let Some(color) = shown.appearance.color.or(text_style.color) {
             call = call.named("color", super::color(color));
         }
         call

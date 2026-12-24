@@ -134,7 +134,7 @@ pub enum Operation {
         /// Its name.
         name: String,
     },
-    /// Replaces a layout: its placeholders, its look, its name. The elements it holds stay
+    /// Replaces a layout: its placeholders, its style, its name. The elements it holds stay
     /// the same ones (see [`Operation::SetKind`]); their content may change.
     SetLayout {
         /// The name it has now.

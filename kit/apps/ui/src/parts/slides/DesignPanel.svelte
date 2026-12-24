@@ -14,7 +14,7 @@
   import { DESIGN, HIDES_THEME } from "../../slides/fields";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
-  import Places from "./Places.svelte";
+  import Placeholders from "./Placeholders.svelte";
   import Variables from "./Variables.svelte";
 
   interface Props {
@@ -64,7 +64,7 @@
   {/if}
   <p class="hint">{say("design.shown", { name: design.name })}</p>
   <Fields of={design} groups={layout?.theme ? [...DESIGN, HIDES_THEME] : DESIGN} onchange={changed} />
-  <Places {design} {size} onchange={changed} />
+  <Placeholders {design} {size} onchange={changed} />
   <Variables {run} />
 </div>
 

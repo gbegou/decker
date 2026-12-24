@@ -371,7 +371,7 @@ fn slides_and_layouts_come_from_another_presentation() {
     let elsewhere = tempfile::tempdir().expect("a folder");
     sample_talk(&elsewhere.path().join("other"));
     let mut server = Server::start(home.path(), &["--allow", "export"]);
-    server.text("create_document", json!({"document": "new.dks", "title": "New", "look_of": "old"}));
+    server.text("create_document", json!({"document": "new.dks", "title": "New", "layouts_from": "old"}));
     let first = id_before(&server.text("outline", json!({"document": "new.dks"})), "New");
 
     // A number that is not there answers with those that are.
@@ -397,7 +397,7 @@ fn slides_and_layouts_come_from_another_presentation() {
     }
     assert_eq!(slides(server.text("outline", json!({"document": "new.dks"}))), 1);
 
-    // The look alone, by way of a file of layouts.
+    // The layouts alone, by way of a file of layouts.
     server.text("export", json!({"document": "old", "format": "layouts", "to": "look.dkl"}));
     server.data("bring_slides", json!({"document": "new.dks", "label": "Look", "from": "look.dkl"}));
 

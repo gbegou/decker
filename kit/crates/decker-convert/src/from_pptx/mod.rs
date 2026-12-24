@@ -6,7 +6,7 @@
 //! sections, then:
 //!
 //! - each slide master as a theme: the name of its theme part, its colors (the accents
-//!   as the palette) and fonts, its background, its shapes and its placeholders, the look
+//!   as the palette) and fonts, its background, its shapes and its placeholders, the style
 //!   of each from its list style and the master's text styles;
 //! - each layout as a layout of that theme: its name, background, shapes and placeholders,
 //!   and whether it hides the master's shapes;
@@ -17,7 +17,7 @@
 //!
 //! Shapes become elements: a text box or a placeholder a [`decker_slides::TextBox`], a
 //! drawn shape a [`decker_slides::Shape`] (rectangles, ellipses, lines, arrows, paths),
-//! a picture a [`decker_slides::PictureBox`] with its crop, mask and mirroring, a table a
+//! a picture a [`decker_slides::PictureBox`] with its crop, mask and flipping, a table a
 //! [`decker_slides::TableBox`], a group a [`decker_slides::Group`], a text box of one
 //! formula a [`decker_slides::Formula`]. Formulas are read from Office math
 //! ([`crate::math::from_omml`]); the slide number field is `{{number}}`.
@@ -32,11 +32,11 @@
 //! presentation, with these differences, which the format does not carry:
 //!
 //! - pictures come back under the names of the file (`media/image1.png`); a picture
-//!   PowerPoint does not take (SVG, PDF), a video, a plan and a Typst element that could
+//!   PowerPoint does not take (SVG, PDF), a video, an outline and a Typst element that could
 //!   not be shown come back as what stood in their place (a still picture, a text box);
 //!   a Typst element comes back whole, from the description of its placeholder;
 //! - every layout belongs to the first theme (the file has one master), and those of
-//!   other themes come back with their theme's look folded in; a layout's own fonts and
+//!   other themes come back with their theme's style folded in; a layout's own fonts and
 //!   colors, a subsection, a placeholder's prefix (written into each slide's text), a
 //!   caption, a character style's name, and tracked changes (the text as it reads) are
 //!   not kept;
@@ -57,7 +57,7 @@
 //!   one element in one click that start together and last as long come back as one;
 //!   ranks among the steps of a click are numbered again; a change at click 0 other than
 //!   hiding is not written, and steps of the elements of a group neither;
-//! - a table is never turned, its columns come back without widths when they are all
+//! - a table is never rotated, its columns come back without widths when they are all
 //!   alike, and its header is one row at most;
 //! - visibility: PowerPoint has one switch, a hidden slide (`show="0"`), which it skips
 //!   when presenting and prints. A slide in the handout only and a draft are both
@@ -70,7 +70,7 @@
 //! |------|-------|
 //! | `mod.rs` (this file) | the interface, the presentation part, what the others share |
 //! | `xml.rs` | namespaces, helpers, units and colors |
-//! | `master.rs` | slide masters as themes, layouts, placeholders and their looks |
+//! | `master.rs` | slide masters as themes, layouts, placeholders and their styles |
 //! | `slides.rs` | slides, their notes, sections, the properties of the file |
 //! | `shapes.rs` | the shapes of a slide as elements: text boxes, shapes, groups |
 //! | `text.rs` | text bodies: paragraphs, runs, fields, formulas |

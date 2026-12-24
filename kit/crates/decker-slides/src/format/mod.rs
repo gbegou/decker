@@ -53,7 +53,7 @@
 //! | `[[….elements]]` | an element: its `type`, `rect`, `rotation`, `name`, `steps`, `reveal`, and the fields of its kind |
 //!
 //! The fields of each kind of element are listed in `records.rs` (`ElementRecord`); the
-//! `type` is `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`, `plan` or
+//! `type` is `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`, `outline` or
 //! `group`.
 //!
 //! # What comes back different

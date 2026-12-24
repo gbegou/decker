@@ -1,5 +1,5 @@
 <!--
-  The window of an open document: toolbar, outline, pages, remarks, status bar.
+  The window of an open document: toolbar, outline, pages, problems, status bar.
 
   The parts come from the shared front end (kit/apps/ui); this file only says which
   ones decker Write shows and where.
@@ -23,7 +23,7 @@
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import { documentLines } from "$ui/diagnosis/page";
   import Palette from "$ui/parts/Palette.svelte";
-  import Remarks from "$ui/parts/Remarks.svelte";
+  import Problems from "$ui/parts/Problems.svelte";
   import { Assistants } from "$ui/assistants/assistants.svelte";
   import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
   import { Macros } from "$ui/macros/macros.svelte";
@@ -143,7 +143,7 @@
     zoom: null,
     fits: 1,
     outline: true,
-    remarks: false,
+    problems: false,
     source: false,
     palette: false,
     help: false,
@@ -320,7 +320,7 @@
   });
 
   /** What was just merged from a Word file, until the person has seen it. */
-  let merged = $state<{ from: string; conflicts: number; remarks: string[] } | null>(null);
+  let merged = $state<{ from: string; conflicts: number; problems: string[] } | null>(null);
 
   /** Asks for the Word file a co-author sent back and merges what they changed. */
   async function mergeWord(): Promise<void> {
@@ -328,7 +328,7 @@
     if (!path) return;
     await work.attempt(async () => {
       const done = await document.mergeWord(path);
-      merged = { from: done.from, conflicts: done.conflicts, remarks: done.remarks.map((remark) => remark.message) };
+      merged = { from: done.from, conflicts: done.conflicts, problems: done.problems.map((problem) => problem.message) };
       // Their changes are there to accept or reject: the panel that lists them opens.
       view.review = true;
     });
@@ -352,9 +352,9 @@
     });
   });
 
-  // The remarks panel opens by itself when the document has an error.
+  // The problems panel opens by itself when the document has an error.
   $effect(() => {
-    if (document.diagnostics.some((remark) => remark.severity === "Error")) view.remarks = true;
+    if (document.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
   });
 
   // The name of the document, with a dot when it is not saved, as the window's title.
@@ -414,8 +414,8 @@
   {#if merged}
     <Told
       text={[say("merge.done", { name: merged.from }), merged.conflicts > 0 ? say("sharing.conflicts", { count: merged.conflicts }) : ""].join(" ").trim()}
-      remarks={merged.remarks}
-      label={say("merge.remarks")}
+      problems={merged.problems}
+      label={say("merge.problems")}
       onclose={() => (merged = null)}
     />
   {/if}
@@ -436,10 +436,10 @@
     <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
-      {#if view.remarks}
-        <aside class="right"><div class="half" data-pane="remarks"><Remarks {document} /></div></aside>
+      {#if view.problems}
+        <aside class="right"><div class="half" data-pane="problems"><Problems {document} /></div></aside>
       {/if}
-    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || docked || macros.panel}
+    {:else if view.inspector || view.problems || view.review || view.whole || view.versions || docked || macros.panel}
       <aside class="right">
         {#if view.inspector}
           <div class="half" data-pane="inspector">
@@ -469,8 +469,8 @@
         {#if view.versions}
           <div class="half" data-pane="versions"><Versions of={document} {document} onsign={onsettings} oncompared={() => (view.review = true)} /></div>
         {/if}
-        {#if view.remarks}
-          <div class="half" data-pane="remarks"><Remarks {document} onwent={() => pages?.focus()} /></div>
+        {#if view.problems}
+          <div class="half" data-pane="problems"><Problems {document} onwent={() => pages?.focus()} /></div>
         {/if}
       </aside>
     {/if}

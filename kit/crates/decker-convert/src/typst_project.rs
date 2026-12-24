@@ -155,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn the_definitions_travel_with_a_typst_project_and_the_other_formats_remark_on_them() {
+    fn the_definitions_travel_with_a_typst_project_and_the_other_formats_report_them() {
         let place = tempfile::tempdir().expect("a folder");
         let (from, to) = (place.path().join("paper"), place.path().join("exported"));
         std::fs::create_dir_all(&from).expect("made");

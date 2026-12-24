@@ -173,7 +173,7 @@ impl Importer<'_> {
             "citet" | "textcite" if !keys.is_empty() => scan.copy(&cited(&keys).join(", "), next),
             _ => {
                 let message = format!("The TeX command \\{name} is kept as text.");
-                self.remark_once(&format!("command {name}"), "pandoc.tex-command", scan.line(), message);
+                self.report_once(&format!("command {name}"), "pandoc.tex-command", scan.line(), message);
                 scan.copy(&format!("\\{name}"), after);
             }
         }
@@ -228,7 +228,7 @@ impl Importer<'_> {
             }
             _ => {
                 let message = format!("The footnote [^{id}] has no text: the mark was kept as text.");
-                self.remark_once(&format!("note {id}"), "pandoc.note", scan.line(), message);
+                self.report_once(&format!("note {id}"), "pandoc.note", scan.line(), message);
                 scan.copy(&scan.slice(scan.at, next), next);
             }
         }
@@ -267,7 +267,7 @@ impl Importer<'_> {
             "sub" => "~",
             _ => {
                 let message = format!("The HTML tag <{name}> is kept as text: decker does not read HTML.");
-                self.remark_once(&format!("html {name}"), "pandoc.html", scan.line(), message);
+                self.report_once(&format!("html {name}"), "pandoc.html", scan.line(), message);
                 return scan.copy("<", at + 1);
             }
         };

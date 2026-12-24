@@ -55,7 +55,7 @@ mod typeset;
 
 use clap::{Parser, Subcommand};
 use decker_host::diagnosis;
-use decker_session::MasterKind;
+use decker_session::LibraryKind;
 
 /// What the help says of the apps, which the program starts before it comes here.
 const APPS: &str = "\
@@ -140,8 +140,8 @@ pub fn run() -> bool {
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),
         Command::Mcp(arguments) => mcp::run(&arguments),
-        Command::Bibliography(arguments) => library::run(MasterKind::Bibliography, &arguments),
-        Command::Notations(arguments) => library::run(MasterKind::Notations, &arguments),
+        Command::Bibliography(arguments) => library::run(LibraryKind::Bibliography, &arguments),
+        Command::Notations(arguments) => library::run(LibraryKind::Notations, &arguments),
         Command::Diagnose(arguments) => diagnose::run(&arguments),
         Command::Doctor => doctor::run(),
     };

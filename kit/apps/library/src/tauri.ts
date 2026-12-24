@@ -12,7 +12,7 @@ import { inPlace } from "$ui/backend/aside";
 import { exportFilter, fileFilter, withExtension } from "$ui/backend/files";
 import { Pushes } from "$ui/backend/pushes";
 import type { Call } from "$ui/wire/Call";
-import type { MasterKind } from "$ui/wire/MasterKind";
+import type { LibraryKind } from "$ui/wire/LibraryKind";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { NEW_FILE, type Asked, type Dropped, type LibraryBackend } from "./backend";
@@ -46,7 +46,7 @@ export class TauriBackend implements LibraryBackend {
     return invoke<Asked | null>("asked");
   }
 
-  showing(kind: MasterKind, path: string): void {
+  showing(kind: LibraryKind, path: string): void {
     void invoke("showing", { kind, path });
   }
 
@@ -79,7 +79,7 @@ export class TauriBackend implements LibraryBackend {
     return open({ multiple: false, filters: [fileFilter("file.pdf", "pdf")] });
   }
 
-  async chooseLibrary(kind: MasterKind): Promise<string | null> {
+  async chooseLibrary(kind: LibraryKind): Promise<string | null> {
     return open({ multiple: false, filters: [LIBRARY_FILTERS[kind]] });
   }
 
@@ -87,7 +87,7 @@ export class TauriBackend implements LibraryBackend {
     return open({ multiple: false, filters: [fileFilter("file.libraries", "bib", "toml")] });
   }
 
-  async chooseNewLibrary(kind: MasterKind): Promise<string | null> {
+  async chooseNewLibrary(kind: LibraryKind): Promise<string | null> {
     const path = await save({ title: say("file.newLibrary"), defaultPath: NEW_FILE[kind], filters: [LIBRARY_FILTERS[kind]] });
     return path ? withExtension(path, LIBRARY_FILTERS[kind].extensions[0] ?? "bib") : null;
   }

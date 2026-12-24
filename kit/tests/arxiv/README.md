@@ -37,10 +37,10 @@ kit/tests/arxiv/run.sh                        # imports and typesets each paper
 
 `run.sh` writes `results/results.tsv`, a table like the baseline (with one more column,
 the errors the typesetter reported on the imported document), keeps each imported
-document beside it with what was said about it (`<paper>.remarks`, `<paper>.errors`), and
+document beside it with what was said about it (`<paper>.problems`, `<paper>.errors`), and
 prints the two tables in short, the baseline first.
 
 The two tables do not count formulas the same way: the old converter either converted a
 formula or left its LaTeX source, and the baseline counts those left. The Kit converts
-what it can of every formula and remarks on each piece it could not, so its column counts
-remarks (`formulas with a remark`), which is a harder measure.
+what it can of every formula and reports each piece it could not, so its column counts
+problems (`formulas with a problem`), which is a harder measure.

@@ -115,12 +115,12 @@ pub struct OpenDocument {
     seen: Vec<Option<SystemTime>>,
     /// The spell checking: what was found, and what the window was told.
     spelling: Spelling,
-    /// The person's master library of entries, as last read.
+    /// The person's library of entries, as last read.
     library: Library,
     /// The step a script has open: the depth of the history when it began, and its name
     /// (see `script.rs`).
     step: Option<(usize, String)>,
-    /// The person's master notations file, as last read.
+    /// The person's notation library, as last read.
     notation_library: NotationLibrary,
     /// How many times something else than the document changed that its pages show: a drawing
     /// saved, the files read again (see `pages.rs`).

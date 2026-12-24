@@ -154,7 +154,7 @@ diagnostics list is sent whole each time. The `Delta` (`decker-session/src/open/
 gets a lighter field, `misspelt: Option<Vec<Misspelt>>` (`None` = unchanged), each one
 `{ block, part, start, end }` in the offsets of `Position`. The window draws a red wavy
 line under each range from the same geometry it uses for the selection. The word that
-holds the caret while typing is not underlined. The remarks list shows only a count.
+holds the caret while typing is not underlined. The problems list shows only a count.
 
 **What is skipped:** formulas, code (blocks and `code` runs), raw Typst and LaTeX,
 citation keys and `@label`s, labels, URLs and link addresses, words with a digit, words
@@ -352,7 +352,7 @@ The owner accepted the five recommended answers:
   `AddWordToDictionary` (`words.txt`), `SetSpelling` (on by default), `Languages`. The
   language of a selection or a block is set with the existing `Call::Run`.
 - Differs from the note: the person's settings folder is not passed by the host at open:
-  the session asks `decker_spell::config_folder()` itself (`OpenDocument::use_config_folder`
+  the session asks `decker_spell::settings_folder()` itself (`OpenDocument::use_settings_folder`
   overrides it, as the tests do). The word that holds the caret is not left out by the
   session: the window knows the caret and hides that one. A dictionary is loaded
   synchronously on the first check of a language (9 to 37 ms, once), inside the delta, not in
@@ -384,8 +384,8 @@ The owner accepted the five recommended answers:
   with its region.
 - A language with no dictionary is said once in the status bar ("No dictionary for German (de):
   not checked.") with the folder to put one in (`Call::DictionaryFolder`), and can be hidden.
-- Tests: the browser tests use the environment variable `DECKER_CONFIG_FOLDER`, which
-  `decker_spell::config_folder` reads before looking at the system, so that the person's word
+- Tests: the browser tests use the environment variable `DECKER_SETTINGS_FOLDER`, which
+  `decker_spell::settings_folder` reads before looking at the system, so that the person's word
   list is a temporary folder.
 - Differs from the note: no "Other…" in the language list of a passage (only in the Document
   panel); no F7 "next misspelt word"; no Settings page for spelling (the switch is in the status

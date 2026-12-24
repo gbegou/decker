@@ -18,7 +18,7 @@ import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 import type { Step } from "../wire/Step";
 import type { Video } from "../wire/Video";
-import { lastClickOf, lookAt } from "./timeline";
+import { lastClickOf, appearanceAt } from "./timeline";
 import { isIn } from "./visibility";
 
 /** One thing shown while presenting: a slide at a click (0 is how it first appears). */
@@ -195,23 +195,23 @@ export interface Showing {
   video: Video;
   /** Its rectangle at that click, in points from the top left corner of the slide. */
   rect: Rect;
-  /** How far it is turned clockwise about the middle of `rect`, in degrees (by its groups). */
+  /** How far it is rotated clockwise about the middle of `rect`, in degrees (by its groups). */
   rotation: number;
 }
 
 /**
  * Where an element inside a group is on the slide: its rectangle is given in fractions
- * of the group's, and it is turned with the group about the group's middle (as
+ * of the group's, and it is rotated with the group about the group's middle (as
  * `frames.rs` places it on the Rust side).
  */
-export function placedIn(inner: Rect, group: Rect, turn: number): Rect {
+export function placedIn(inner: Rect, group: Rect, rotation: number): Rect {
   const [width, height] = [inner.width * group.width, inner.height * group.height];
   const middle = {
     x: group.x + (inner.x + inner.width / 2) * group.width,
     y: group.y + (inner.y + inner.height / 2) * group.height,
   };
   const [cx, cy] = [group.x + group.width / 2, group.y + group.height / 2];
-  const angle = (turn * Math.PI) / 180;
+  const angle = (rotation * Math.PI) / 180;
   const [dx, dy] = [middle.x - cx, middle.y - cy];
   const x = cx + dx * Math.cos(angle) - dy * Math.sin(angle);
   const y = cy + dx * Math.sin(angle) + dy * Math.cos(angle);
@@ -227,10 +227,10 @@ export function videosAt(slide: Slide | null, click: number): Showing[] {
   const showing: Showing[] = [];
   const visit = (elements: readonly Element[], group: { rect: Rect; rotation: number } | null) => {
     for (const element of elements) {
-      const look = lookAt(element, click);
-      if (look.opacity <= 0) continue;
-      const rect = group ? placedIn(look.rect, group.rect, group.rotation) : look.rect;
-      const rotation = (group?.rotation ?? 0) + look.rotation;
+      const appearance = appearanceAt(element, click);
+      if (appearance.opacity <= 0) continue;
+      const rect = group ? placedIn(appearance.rect, group.rect, group.rotation) : appearance.rect;
+      const rotation = (group?.rotation ?? 0) + appearance.rotation;
       if (element.kind.type === "Video")
         showing.push({
           element: element.id,

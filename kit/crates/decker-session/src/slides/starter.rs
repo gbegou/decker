@@ -1,4 +1,4 @@
-//! The look a new presentation starts with: a theme and the seven usual layouts.
+//! What a new presentation starts with: a theme and the seven usual layouts.
 //!
 //! The arrangement follows what good slide classes agree on: titles at the left, one
 //! accent color, a short rule under the title, a quiet foot with the name of the
@@ -59,7 +59,7 @@ pub(super) fn dress(presentation: &mut Presentation, name: &str) {
     presentation.push_element(&on, at(rule), filled());
 }
 
-/// The theme: its colors and the look of each kind of placeholder.
+/// The theme: its colors and the style of each kind of placeholder.
 fn theme(name: &str, size: Size) -> Theme {
     let palette = vec![
         ACCENT,
@@ -109,10 +109,10 @@ fn layout_of(name: &str, preset: Preset, theme: &str, size: Size) -> Layout {
     layout
 }
 
-/// Where a placeholder stands in this theme, and its look. A layout says only what
+/// Where a placeholder stands in this theme, and its style. A layout says only what
 /// differs from the theme, so that a change of the theme reaches it.
 fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
-    let look = |size: f64, bold: bool, color: Color, vertical: VerticalAlign| PlaceholderStyle {
+    let style = |size: f64, bold: bool, color: Color, vertical: VerticalAlign| PlaceholderStyle {
         size: Some(size),
         bold: Some(bold),
         color: Some(color),
@@ -121,14 +121,14 @@ fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
         ..PlaceholderStyle::default()
     };
     let (fractions, style) = match (preset, placeholder.name.as_str()) {
-        (Preset::Title, "title") => ([0.08, 0.22, 0.82, 0.3], look(46.0, true, INK, VerticalAlign::Bottom)),
-        (Preset::Title, _) => ([0.08, 0.58, 0.82, 0.2], look(24.0, false, QUIET, VerticalAlign::Top)),
-        (Preset::Section, "title") => ([0.08, 0.3, 0.84, 0.24], look(42.0, true, WHITE, VerticalAlign::Bottom)),
-        (Preset::Section, _) => ([0.08, 0.56, 0.84, 0.2], look(22.0, false, PALE, VerticalAlign::Top)),
-        (_, "title") => ([0.05, 0.045, 0.9, 0.115], look(34.0, true, INK, VerticalAlign::Bottom)),
-        (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], look(24.0, false, QUIET, VerticalAlign::Top)),
-        (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], look(24.0, true, ACCENT, VerticalAlign::Bottom)),
-        (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], look(24.0, true, ACCENT, VerticalAlign::Bottom)),
+        (Preset::Title, "title") => ([0.08, 0.22, 0.82, 0.3], style(46.0, true, INK, VerticalAlign::Bottom)),
+        (Preset::Title, _) => ([0.08, 0.58, 0.82, 0.2], style(24.0, false, QUIET, VerticalAlign::Top)),
+        (Preset::Section, "title") => ([0.08, 0.3, 0.84, 0.24], style(42.0, true, WHITE, VerticalAlign::Bottom)),
+        (Preset::Section, _) => ([0.08, 0.56, 0.84, 0.2], style(22.0, false, PALE, VerticalAlign::Top)),
+        (_, "title") => ([0.05, 0.045, 0.9, 0.115], style(34.0, true, INK, VerticalAlign::Bottom)),
+        (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], style(24.0, false, QUIET, VerticalAlign::Top)),
+        (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], style(24.0, true, ACCENT, VerticalAlign::Bottom)),
+        (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], style(24.0, true, ACCENT, VerticalAlign::Bottom)),
         (Preset::TwoContents, name) => (column(name, 0.22), body()),
         (Preset::Comparison, name) => (column(name, 0.3), body()),
         _ => ([0.05, 0.22, 0.9, 0.68], body()),
@@ -137,7 +137,7 @@ fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
     placeholder.style = style;
 }
 
-/// The look of a body: what the text of most slides has.
+/// The style of a body: what the text of most slides has.
 fn body() -> PlaceholderStyle {
     PlaceholderStyle { size: Some(24.0), bullets: Some(true), ..PlaceholderStyle::default() }
 }
@@ -174,7 +174,7 @@ fn foot(words: &str, align: Align) -> ElementKind {
 mod tests {
     use super::*;
 
-    /// A presentation with the starting look.
+    /// A presentation with the starting theme.
     fn dressed() -> Presentation {
         let mut presentation = Presentation::new();
         dress(&mut presentation, "Ocean");

@@ -53,7 +53,7 @@
   border: 0;
   border-top: 1px solid var(--line);
 }
-/* A hint, a count, a remark under a control. */
+/* A hint, a count, a note under a control. */
 :where(.hint) {
   font-size: var(--text-small);
   color: var(--ink-soft);

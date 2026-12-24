@@ -77,10 +77,10 @@ async function copyOfSample(change = async (_folder, toml) => toml) {
 export async function start() {
   const servePort = await freePort();
   // The person's settings and the logs are kept in a folder made for the run.
-  const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
+  const settingsFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
   const serve = spawn(decker, ["serve", "--port", String(servePort)], {
     stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+    env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder },
   });
   // `decker serve` prints one line once it listens.
   await new Promise((resolve, reject) => {
@@ -94,7 +94,7 @@ export async function start() {
 
   return {
     /** The folder the host keeps the person's settings and the logs in during this run. */
-    configFolder,
+    settingsFolder,
     /**
      * Opens a fresh copy of the sample in the presenter's window, a new page of the
      * browser. Gives the page, the folder and the port of `decker serve`. `scale` is
@@ -176,7 +176,7 @@ export async function start() {
       await browser.close();
       await site.stop();
       serve.kill();
-      await rm(configFolder, { recursive: true, force: true });
+      await rm(settingsFolder, { recursive: true, force: true });
     },
   };
 }

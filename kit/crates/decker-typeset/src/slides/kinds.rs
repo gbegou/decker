@@ -1,15 +1,15 @@
 //! The kinds of elements but text boxes and groups: shapes, pictures, videos, tables,
-//! formulas, Typst markup and plans. One function each, writing a call of the template.
+//! formulas, Typst markup and outlines. One function each, writing a call of the template.
 
 use decker_doc::Align;
 use decker_slides::{
-    ElementId, Formula, Look, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy, Shape, ShapeKind,
-    Size, TableBox, TypstBox, VerticalAlign, Video,
+    Appearance, ElementId, Formula, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy, Shape,
+    ShapeKind, Size, TableBox, TypstBox, VerticalAlign, Video,
 };
 
 use super::elements::Shown;
 use super::page::Scene;
-use super::text::{align_value, text_look, TextLook};
+use super::text::{align_value, text_style, TextStyle};
 use super::{color, maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Piece, Value};
 use crate::write::is_sound;
@@ -62,7 +62,7 @@ impl Writer<'_> {
             .arg(kind)
             .named("width", Value::Pt(size.width))
             .named("height", Value::Pt(size.height))
-            .named("fill", maybe_color(shown.look.fill.or(shape.fill)))
+            .named("fill", maybe_color(shown.appearance.fill.or(shape.fill)))
             .named("stroke", stroke(shape.stroke));
         call = match shape.kind {
             ShapeKind::Line | ShapeKind::Arrow => call.named("flip", shape.flip).named("reverse", shape.reverse),
@@ -76,17 +76,17 @@ impl Writer<'_> {
         if !shape.body.paragraphs.is_empty() {
             // The text of a shape is centred both ways unless it says otherwise, as in
             // PowerPoint.
-            let centred = TextLook {
+            let centred = TextStyle {
                 align: Some(Align::Center),
                 vertical: Some(VerticalAlign::Middle),
-                ..text_look(scene, None)
+                ..text_style(scene, None)
             };
             out.value(self.text_call(scene, id, &shape.body, &centred, shown));
         }
         out
     }
 
-    /// Writes a picture, cut and mirrored, with its caption under it when it has one.
+    /// Writes a picture, cut and flipped, with its caption under it when it has one.
     ///
     /// An ellipse is drawn as a box whose corners are rounded by half its shorter side:
     /// a circle for a square picture, a rounded oblong otherwise. Typst clips to a
@@ -170,9 +170,9 @@ impl Writer<'_> {
         content_of(call)
     }
 
-    /// Writes a plan: the sections of the presentation, the slide's own stressed, and
-    /// the subsections of that one under it when the plan asks for them.
-    pub(super) fn plan(&mut self, scene: &Scene, outline: &Outline) -> Content {
+    /// Writes an outline: the sections of the presentation, the slide's own stressed, and
+    /// the subsections of that one under it when the outline asks for them.
+    pub(super) fn outline(&mut self, scene: &Scene, outline: &Outline) -> Content {
         let sections = self.presentation.outline();
         // The section and the subsection the slide is in: the last of each that starts
         // at or before it (a subsection only if it comes after that section).
@@ -196,7 +196,7 @@ impl Writer<'_> {
                 ("current", stressed.into()),
             ]));
         }
-        let mut call = Call::new("slides.plan")
+        let mut call = Call::new("slides.outline")
             .arg(entries)
             .named("color", maybe_color(outline.color))
             .named("highlight", maybe_color(outline.highlight))
@@ -243,7 +243,7 @@ pub(super) fn video(video: &Video) -> Content {
 }
 
 /// Writes a formula, centred in its box; one Typst cannot read is shown as its source.
-pub(super) fn formula(scene: &Scene, formula: &Formula, look: &Look) -> Content {
+pub(super) fn formula(scene: &Scene, formula: &Formula, appearance: &Appearance) -> Content {
     if !is_sound(&formula.source) {
         return content_of(Call::new("decker.broken-math").arg(formula.source.as_str()));
     }
@@ -253,7 +253,7 @@ pub(super) fn formula(scene: &Scene, formula: &Formula, look: &Look) -> Content 
     if let Some(size) = formula.size.or(scene.layout.style.size) {
         call = call.named("size", Value::Pt(size));
     }
-    if let Some(chosen) = look.color.or(formula.color).or(scene.layout.style.color) {
+    if let Some(chosen) = appearance.color.or(formula.color).or(scene.layout.style.color) {
         call = call.named("color", color(chosen));
     }
     content_of(call.arg(math))

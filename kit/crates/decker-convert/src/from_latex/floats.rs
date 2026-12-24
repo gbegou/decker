@@ -51,7 +51,7 @@ impl Importer<'_> {
         if figure.pictures.is_empty() {
             let message = "A figure without a readable picture was left out.";
             let span = environment.body.first().map_or(decker_tex::Span::new(0, 0), |node| node.span);
-            return self.remark("latex.figure", span, message.to_string());
+            return self.report("latex.figure", span, message.to_string());
         }
         // Panels share the width of the figure: the width of each is not that of all.
         if figure.pictures.len() > 1 {
@@ -127,7 +127,7 @@ impl Importer<'_> {
             "A figure is a LaTeX drawing. To show it, typeset drawings/drawing-{rank}.tex with LaTeX into \
              drawings/drawing-{rank}.pdf."
         );
-        self.remark("latex.drawing", node.span, message);
+        self.report("latex.drawing", node.span, message);
         Some(Picture { source: format!("drawings/drawing-{rank}.pdf"), ..Picture::default() })
     }
 
@@ -139,7 +139,7 @@ impl Importer<'_> {
         let raw = Raw { typst: typst.to_string(), latex: node.span.slice(self.source).to_string() };
         self.add(BlockKind::Raw(raw), inside);
         let message = "A LaTeX drawing is kept for the LaTeX export: the page shows a note in its place.";
-        self.remark("latex.drawing", node.span, message.to_string());
+        self.report("latex.drawing", node.span, message.to_string());
     }
 
     /// One `\includegraphics[width=0.6\linewidth]{file}`: the picture, and its width
@@ -198,7 +198,7 @@ impl Importer<'_> {
         let message = format!("The picture {source} is in PostScript, which Typst cannot show. Convert it to {pdf}.");
         // The name of the file is the last argument; the optional ones may be left out.
         let span = command.arguments.last().map_or(decker_tex::Span::new(0, 0), |argument| argument.span);
-        self.remark("latex.postscript-picture", span, message);
+        self.report("latex.postscript-picture", span, message);
         pdf
     }
 
@@ -214,7 +214,7 @@ impl Importer<'_> {
         });
         let Some(tabular) = tabulars.first().and_then(|found| found.as_environment()) else {
             let message = "A table without a tabular was left out.";
-            return self.remark("latex.table", node.span, message.to_string());
+            return self.report("latex.table", node.span, message.to_string());
         };
         self.tabular(tabular, Some(caption), inside);
         let label =

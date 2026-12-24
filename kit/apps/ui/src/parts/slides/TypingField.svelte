@@ -11,7 +11,7 @@
   import { onMac } from "../../commands/shortcut";
   import { Naming } from "../../document/naming.svelte";
   import type { Line } from "../../document/place";
-  import { centerOf, turned } from "../../slides/geometry";
+  import { centerOf, rotated } from "../../slides/geometry";
   import type { SlideSource } from "../../slides/source";
   import { leavesText, typingInputOf } from "../../slides/typing";
   import type { ElementFrame } from "../../wire/ElementFrame";
@@ -78,7 +78,7 @@
   $effect(() => {
     const caret = source.text?.element === editing ? source.text?.caret : null;
     if (!field || !caret || !frame) return;
-    const at = turned({ x: caret.x, y: caret.top }, centerOf(frame.rect), frame.rotation);
+    const at = rotated({ x: caret.x, y: caret.top }, centerOf(frame.rect), frame.rotation);
     field.style.left = `${at.x * scale}px`;
     field.style.top = `${at.y * scale}px`;
     const box = field.getBoundingClientRect();

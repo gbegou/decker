@@ -16,7 +16,7 @@ use crate::text::TextBody;
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct TextBox {
     /// The placeholder of the slide's layout this box fills (`title`, `body2`), by name;
-    /// `None` for a box of its own. A box that fills a placeholder takes its look (size,
+    /// `None` for a box of its own. A box that fills a placeholder takes its style (size,
     /// font, bullets…) from it, wherever its paragraphs set none.
     pub placeholder: Option<String>,
     /// The text.
@@ -49,9 +49,9 @@ pub struct PictureBox {
     pub picture: Picture,
     /// The shape it is cut to.
     pub mask: Mask,
-    /// Drawn mirrored, left to right.
+    /// Drawn flipped, left to right.
     pub flip_horizontal: bool,
-    /// Drawn mirrored, top to bottom.
+    /// Drawn flipped, top to bottom.
     pub flip_vertical: bool,
 }
 
@@ -136,7 +136,7 @@ pub struct TypstBox {
 }
 
 /// The sections of the presentation as a list, the one the slide belongs to stressed and
-/// its subsections under it: a "plan" slide that comes back at each section.
+/// its subsections under it: an "outline" slide that comes back at each section.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Outline {
     /// The size of its text, in points; `None` for the theme's.
@@ -150,7 +150,7 @@ pub struct Outline {
 }
 
 impl Default for Outline {
-    /// A plan with the subsections of the current section.
+    /// An outline with the subsections of the current section.
     fn default() -> Outline {
         Outline { size: None, color: None, highlight: None, subsections: true }
     }

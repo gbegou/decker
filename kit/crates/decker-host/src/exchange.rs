@@ -80,7 +80,7 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, forma
         }
     };
     match done {
-        Ok(remarks) => Reply::Exported(remarks),
+        Ok(problems) => Reply::Exported(problems),
         Err(error) => Reply::Failed(error.to_string()),
     }
 }
@@ -91,12 +91,12 @@ pub(crate) fn import(source: &str, path: &str) -> Reply {
     let format = decker_convert::SourceFormat::of(Path::new(source));
     if format.is_some_and(decker_convert::SourceFormat::is_presentation) {
         return match decker_convert::import_presentation(Path::new(source), Path::new(path)) {
-            Ok((_, remarks)) => Reply::Imported(remarks),
+            Ok((_, problems)) => Reply::Imported(problems),
             Err(error) => Reply::Failed(error.to_string()),
         };
     }
     match decker_convert::import(Path::new(source), Path::new(path)) {
-        Ok((_, remarks)) => Reply::Imported(remarks),
+        Ok((_, problems)) => Reply::Imported(problems),
         Err(error) => Reply::Failed(error.to_string()),
     }
 }

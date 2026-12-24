@@ -44,7 +44,7 @@
   let fresh = $state(false);
 
   async function open(path: string, made = false, copied = false): Promise<void> {
-    // A file of layouts holds no slide to show: it is for making a presentation that has its look.
+    // A file of layouts holds no slide to show: it is for making a presentation that has its layouts.
     if (/\.dkl$/i.test(path)) return createFrom(path);
     failure = null;
     try {
@@ -111,9 +111,9 @@
     if (!path) return;
     failure = null;
     try {
-      const remarks = await importInto(backend, source, path);
+      const problems = await importInto(backend, source, path);
       await open(path);
-      imported = remarks;
+      imported = problems;
     } catch (error) {
       failure = reason(error);
     }
@@ -171,8 +171,8 @@
     <div class="toast" role="status">
       {say("import.done")}
       {#if imported.length > 0}
-        <ul class="remarks" aria-label={say("import.remarks")}>
-          {#each imported as remark}<li>{remark.message}</li>{/each}
+        <ul class="problems" aria-label={say("import.problems")}>
+          {#each imported as problem}<li>{problem.message}</li>{/each}
         </ul>
       {/if}
       <button type="button" onclick={() => (imported = null)}>{say("news.close")}</button>
@@ -210,7 +210,7 @@
 {/if}
 
 <style>
-  .remarks {
+  .problems {
     margin: 6px 0;
     padding-left: 1.2rem;
   }

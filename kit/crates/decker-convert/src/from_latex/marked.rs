@@ -201,9 +201,9 @@ mod tests {
     #[test]
     fn index_entries_are_marks() {
         assert_eq!(index_entry("tide!spring@\\emph{spring}|see{moon}"), ["tide", "\\emph{spring}"]);
-        let (text, _, remarks) = written("", "The tide\\index{tide!spring} rises.");
+        let (text, _, problems) = written("", "The tide\\index{tide!spring} rises.");
         assert!(text.contains("tide!spring") || text.contains("spring"), "{text}");
-        assert_eq!(remarks, 0);
+        assert_eq!(problems, 0);
     }
 
     #[test]
@@ -227,14 +227,14 @@ mod tests {
     fn acronyms_are_defined_in_the_notations_and_used_by_their_name() {
         let preamble = "\\newacronym{dns}{DNS}{direct numerical simulation}\n\
                         \\DeclareAcronym{les}{short = LES, long = {large-eddy simulation, or not}}\n";
-        let (text, made, remarks) = written(preamble, "A \\gls{dns}, two \\glspl{dns} and an \\ac{les}.");
+        let (text, made, problems) = written(preamble, "A \\gls{dns}, two \\glspl{dns} and an \\ac{les}.");
         assert!(text.contains("@dns") && text.contains("@les"), "{text}");
         let (name, file) = &made[0];
         assert_eq!(name, NOTATIONS_FILE);
         assert!(file.contains("[acronyms.dns]") && file.contains("large-eddy simulation, or not"), "{file}");
-        assert_eq!(remarks, 0, "{text}");
+        assert_eq!(problems, 0, "{text}");
         // One that nothing defines is said, and its name kept.
-        let (text, made, remarks) = written("", "A \\gls{dns}.");
-        assert!(text.contains("A dns.") && made.is_empty() && remarks == 1, "{text}");
+        let (text, made, problems) = written("", "A \\gls{dns}.");
+        assert!(text.contains("A dns.") && made.is_empty() && problems == 1, "{text}");
     }
 }

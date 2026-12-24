@@ -34,9 +34,9 @@ mod history;
 mod kept_text;
 mod labels;
 mod library;
+mod library_file;
 mod macros;
 mod manager;
-mod master;
 mod notation_library;
 mod notations;
 mod open;
@@ -68,12 +68,12 @@ pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATI
 pub use history::{FileEdit, History, Stepped};
 pub use labels::describe_block;
 pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryEntry, LibraryView};
+pub use library_file::{LibraryFile, LibraryText, Presence};
 pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
 pub use manager::{
     read_paper, read_references, ExportForm, FieldProposal, Focus, LibraryProposal, LibraryState, OpenLibrary,
     PaperText, Profile, ProposalAnswer, ProposalKind, Proposals,
 };
-pub use master::{Master, MasterText, Presence};
 pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
 pub use notations::{
     missing_from, notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead,
@@ -84,7 +84,7 @@ pub use open::{
     NotationsError, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
-pub use settings::{MasterKind, Settings, SettingsError, SETTINGS_FILE};
+pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, LayerPicture, MisspeltSlide, OpenPresentation,
     Pointer, Presenting, SlideDelta, SlideHistory, SlideInput, SlideLayer, SlideLayers, SlideMisspellings,

@@ -9,10 +9,10 @@ import type { ElementKind } from "../wire/ElementKind";
 import type { Rect } from "../wire/Rect";
 import type { Text } from "../wire/Text";
 
-/** An angle turned by some degrees, brought back between -180 (excluded) and 180. */
-export function turnedBy(angle: number, by: number): number {
-  const turned = (((angle + by) % 360) + 360) % 360;
-  return turned > 180 ? turned - 360 : turned;
+/** An angle rotated by some degrees, brought back between -180 (excluded) and 180. */
+export function rotatedBy(angle: number, by: number): number {
+  const rotated = (((angle + by) % 360) + 360) % 360;
+  return rotated > 180 ? rotated - 360 : rotated;
 }
 
 /** The elements of the slide, not inside a group, of a kind, in their order. */

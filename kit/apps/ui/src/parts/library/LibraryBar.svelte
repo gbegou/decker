@@ -1,17 +1,17 @@
 <!--
-  The top of a master file's list, shared by the bibliography and the notation panels: which
+  The top of a library file's list, shared by the bibliography and the notation panels: which
   file it is, buttons to choose, reload and clear it, the reminder that changes to it are
   outside the document's undo, and why it cannot be read when that is so.
 -->
 <script lang="ts">
   import type { OpenDocument } from "../../document/open.svelte";
-  import type { MasterKind } from "../../wire/MasterKind";
+  import type { LibraryKind } from "../../wire/LibraryKind";
   import { say } from "../../words/words";
 
   interface Props {
     document: OpenDocument;
-    /** Which master file this is. */
-    kind: MasterKind;
+    /** Which library file this is. */
+    kind: LibraryKind;
     /** Its path, when one is set. */
     path: string | null | undefined;
     /** Why it cannot be read, when that is so. */

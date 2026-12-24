@@ -1,4 +1,4 @@
-"""Slides from Python beyond text: shapes, videos, Typst figures, tables, the plan and the
+"""Slides from Python beyond text: shapes, videos, Typst figures, tables, the outline and the
 references; and builds (appear, disappear, move, color), checked before anything is sent,
 each one step of undo, undone whole when the program refuses a part."""
 
@@ -40,13 +40,13 @@ def test_every_kind_of_element_is_added(pres: decker.Presentation, tmp_path: Pat
     box = slide.add_shape("rectangle", 10, 10, 100, 50)
     figure = slide.add_figure(PLOT)
     table = slide.add_table([["Run", "Height"], ["1", "2.5 m"]])
-    plan = slide.add_outline()
+    outline = slide.add_outline()
     cited = slide.add_references()
     formula = slide.add_math("E = m c^2")
     clip = tmp_path / "wave.gif"
     clip.write_bytes(b"GIF89a\x01\x00\x01\x00\x00\x00\x00;")
     video = slide.add_video(clip)
-    assert [one.kind for one in (star, box, figure, table, plan, cited, formula, video)] == [
+    assert [one.kind for one in (star, box, figure, table, outline, cited, formula, video)] == [
         "shape", "shape", "typst", "table", "outline", "references", "formula", "video",
     ]
     assert box.rect == decker.Rect(10, 10, 100, 50)
@@ -67,7 +67,7 @@ def test_builds_are_added_checked_and_undone_whole(pres: decker.Presentation):
     formula = slide.add_formula("a^2 + b^2 = c^2")
     formula.appear(1)
     assert [(step["at"], step["changes"]["opacity"]) for step in formula.steps] == [(0, 0.0), (1, 1.0)]
-    formula.move_to(2, x=300, turn=90, seconds=1, easing="linear")
+    formula.move_to(2, x=300, rotation=90, seconds=1, easing="linear")
     moved = formula.steps[-1]
     assert moved["changes"]["rect"]["x"] == 300 and moved["changes"]["rotation"] == 90
     assert moved["easing"] == "Linear" and moved["duration"] == 1

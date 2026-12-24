@@ -26,7 +26,7 @@ One text, the same for the three apps and for `decker diagnose`, made by
 | Computer | system, language, keyboard layout, web view and its version, screens with their scales, windows |
 | Installation | what `decker doctor` says: programs, web view, folders, dictionaries, fonts, file kinds, Python |
 | Settings | those decker keeps |
-| Open document *n* | its shape: kinds of blocks and how many, lengths, pages, remarks by kind, container, lock |
+| Open document *n* | its shape: kinds of blocks and how many, lengths, pages, problems by kind, container, lock |
 | Window | who has the keyboard; keys seen, typed, handled by nobody; calls and their times; the selection and the caret; what was refused last |
 | Calls of the windows, Typesetting | how many, how many refused, mean and longest times |
 | Last problems | the last 40 errors and warnings of this run |
@@ -54,7 +54,7 @@ decker sends nothing by itself: there is no network access in any of this.
 
 ## The logs
 
-In the folder `logs` of decker's config folder (`%APPDATA%\decker\logs` on Windows,
+In the folder `logs` of decker's settings folder (`%APPDATA%\decker\logs` on Windows,
 `~/.config/decker/logs` on Linux, `~/Library/Application Support/decker/logs` on macOS):
 
 | File | What | At most |
@@ -107,7 +107,7 @@ window::keys: input insertText, 1 characters in textarea.field
 window::calls: #7 Input {session: 1, input: Type text(1)}
 host::diagnosis::watch: call Input s1: Done in 0.0 ms
 typeset::engine: typst: typeset in 11.4 ms
-host::diagnosis::watch: event Delta: revision 8, 1 of 1 pages changed, 0 remarks
+host::diagnosis::watch: event Delta: revision 8, 1 of 1 pages changed, 0 problems
 window::pushes: s1 Delta (34 kB)
 ```
 

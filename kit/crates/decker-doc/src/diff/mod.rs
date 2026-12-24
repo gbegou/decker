@@ -19,7 +19,7 @@
 //!    by word (`words.rs`).
 //! 3. What is left is a block removed or a block added, marked as a whole.
 //!
-//! A change of look alone (a word made bold) is not shown; the result has the look of the
+//! A change of style alone (a word made bold) is not shown; the result has the style of the
 //! new document. Neither is a change in the title block.
 //!
 //! ```

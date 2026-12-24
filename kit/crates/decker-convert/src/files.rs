@@ -142,9 +142,9 @@ pub(crate) fn companions(document: &Document) -> Vec<String> {
     names
 }
 
-/// The remark an export that cannot carry the Typst definitions of a document makes: they
+/// The problem an export that cannot carry the Typst definitions of a document makes: they
 /// are left out. `None` when the folder has none, or the file holds nothing.
-pub(crate) fn definitions_remark(from: &Path, code: &'static str) -> Option<decker_doc::Diagnostic> {
+pub(crate) fn definitions_problem(from: &Path, code: &'static str) -> Option<decker_doc::Diagnostic> {
     let text = std::fs::read_to_string(from.join(decker_typeset::DEFINITIONS_FILE)).ok()?;
     if text.trim().is_empty() {
         return None;

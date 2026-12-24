@@ -1,13 +1,13 @@
 //! The slide master, the layouts and the theme part.
 //!
 //! PowerPoint's file has one slide master here, made from decker's first theme: its
-//! background, its elements, its placeholders (the look of each kind of text), and its
+//! background, its elements, its placeholders (the style of each kind of text), and its
 //! fonts and colors, which go in the theme part (`theme1.xml`: `a:clrScheme`,
 //! `a:fontScheme`) and in the master's text styles (`p:txStyles`). Under it come the
 //! layouts:
 //!
 //! - every layout of the presentation, in order. One of the master's theme says only what
-//!   it changes, as in decker; one of another theme is written with that theme's look
+//!   it changes, as in decker; one of another theme is written with that theme's style
 //!   folded in ([`Layout::resolved`]), since the file has one master;
 //! - each theme a slide uses as its layout, under the theme's name;
 //! - a blank layout without a name, last, for the slides that use none.
@@ -15,7 +15,7 @@
 //! A placeholder is a `p:sp` with a `p:ph` that says its kind and its index; a slide's
 //! text box that fills it has the same `p:ph`. The kinds are PowerPoint's: `title`,
 //! `subtitle` (`subTitle`), `date` (`dt`), `footer` (`ftr`), `number` (`sldNum`), and the
-//! body for every other name. The look of its text is the first level of its list style
+//! body for every other name. The style of its text is the first level of its list style
 //! (`a:lvl1pPr`), with only what decker sets.
 
 use decker_doc::Align;
@@ -178,14 +178,14 @@ impl Writer<'_> {
     }
 
     /// The shapes of placeholders: each with its kind, its place when it has one, and the
-    /// look of its text.
+    /// style of its text.
     fn placeholder_shapes(&mut self, part: &mut Part, placeholders: &[Placeholder]) -> String {
         let mut out = String::new();
         for (rank, placeholder) in placeholders.iter().enumerate() {
             let id = part.next_id();
             let frame = placeholder
                 .rect
-                .map(|rect| super::markup::frame("a:xfrm", rect, super::markup::Turn::default()))
+                .map(|rect| super::markup::frame("a:xfrm", rect, super::markup::Orientation::default()))
                 .unwrap_or_default();
             let style = &placeholder.style;
             let anchor = style.vertical.map(|vertical| format!(" anchor=\"{}\"", anchor(vertical))).unwrap_or_default();
@@ -281,7 +281,7 @@ fn anchor(vertical: VerticalAlign) -> &'static str {
     }
 }
 
-/// The look of a placeholder's text as the first level of a list style: only what the
+/// The style of a placeholder's text as the first level of a list style: only what the
 /// style sets, so that the rest comes from the master as it does in decker.
 fn level_style(style: &PlaceholderStyle) -> String {
     let mut attributes = String::new();

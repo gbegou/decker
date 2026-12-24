@@ -28,8 +28,8 @@
 {#if work.exported}
   <Told
     text={say("export.done", { path: work.exported.path })}
-    remarks={work.exported.remarks}
-    label={say("export.remarks")}
+    problems={work.exported.problems}
+    label={say("export.problems")}
     onclose={() => (work.exported = null)}
   />
 {/if}

@@ -145,17 +145,17 @@ impl Host {
         let format = decker_convert::SourceFormat::of(Path::new(source));
         let presentation = format.is_some_and(decker_convert::SourceFormat::is_presentation);
         let kind = if presentation { Kind::Presentation } else { Kind::Document };
-        let mut remarks = Vec::new();
+        let mut problems = Vec::new();
         let made = self.make_file(path, kind, |folder| {
             let read = if presentation {
-                decker_convert::import_presentation(Path::new(source), folder).map(|(_, remarks)| remarks)
+                decker_convert::import_presentation(Path::new(source), folder).map(|(_, problems)| problems)
             } else {
-                decker_convert::import(Path::new(source), folder).map(|(_, remarks)| remarks)
+                decker_convert::import(Path::new(source), folder).map(|(_, problems)| problems)
             };
-            read.map(|found| remarks = found).map_err(|error| Failure::Said(error.to_string()))
+            read.map(|found| problems = found).map_err(|error| Failure::Said(error.to_string()))
         });
         if matches!(made, Reply::Done) {
-            Reply::Imported(remarks)
+            Reply::Imported(problems)
         } else {
             made
         }

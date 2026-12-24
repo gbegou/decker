@@ -36,7 +36,7 @@
 // Text
 // ---------------------------------------------------------------------------------------
 
-// Characters in the look of code. Not `raw`: the text stays ordinary text, which is what
+// Characters in the style of code. Not `raw`: the text stays ordinary text, which is what
 // lets a click find its characters.
 #let code(body) = text(font: mono, size: 0.9em, body)
 

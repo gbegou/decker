@@ -80,19 +80,19 @@ fn write(source: &Path, format: SourceFormat, output: &Path) -> Result<Vec<Diagn
         };
         return Err(format!("Could not write {}: {what}.", output.display()));
     }
-    let mut remarks = Vec::new();
+    let mut problems = Vec::new();
     // What is read is written into the folder `to`: the output itself, or a folder that is
     // packed as the output.
     let mut read = |to: &Path| -> Result<(), ConvertError> {
         if presentation {
-            // A presentation's remarks name their slide in their message.
+            // A presentation's problems name their slide in their message.
             let (read, found) = decker_convert::import_presentation(source, to)?;
             report::print_presentation(&read, &found);
-            remarks = found;
+            problems = found;
         } else {
             let (read, found) = decker_convert::import(source, to)?;
             report::print(&read, &found);
-            remarks = found;
+            problems = found;
         }
         Ok(())
     };
@@ -102,7 +102,7 @@ fn write(source: &Path, format: SourceFormat, output: &Path) -> Result<Vec<Diagn
     } else {
         read(output).map_err(|error| error.to_string())?;
     }
-    Ok(remarks)
+    Ok(problems)
 }
 
 /// A failure told as a sentence: what a new file's maker returns.

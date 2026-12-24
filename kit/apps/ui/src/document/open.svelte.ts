@@ -2,7 +2,7 @@
 //
 // The document itself lives on the Rust side, in a *session*. This class is the
 // window's end of it: it sends what the person does (keys, clicks, commands) and keeps
-// what the session answers (pages, the caret, remarks) for the components to draw.
+// what the session answers (pages, the caret, problems) for the components to draw.
 //
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn
 // again when it changes. That is why this file is called `.svelte.ts`.
@@ -288,11 +288,11 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
-   * What to do to show the place of a remark (its block, or its stretch of text);
+   * What to do to show the place of a problem (its block, or its stretch of text);
    * `null` when it has no place in the document.
    */
-  reach(remark: Diagnostic): (() => void) | null {
-    const place = remark.place;
+  reach(problem: Diagnostic): (() => void) | null {
+    const place = problem.place;
     if (place.type === "Block") return () => this.input({ type: "Select", value: { type: "Block", value: place.value } });
     if (place.type !== "Text") return null;
     const { block, part, start, end } = place.value;

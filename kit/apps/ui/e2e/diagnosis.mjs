@@ -42,7 +42,7 @@ async function choose(page, command, openHelp) {
  * call be refused by the program and gives the name of that call.
  */
 export function diagnosisTests(app) {
-  const log = (name) => readFile(join(app.rig().configFolder, "logs", name), "utf8").catch(() => "");
+  const log = (name) => readFile(join(app.rig().settingsFolder, "logs", name), "utf8").catch(() => "");
   const { until } = app;
 
   test("Copy diagnostics gives the facts of the window and the document, without its text", async () => {

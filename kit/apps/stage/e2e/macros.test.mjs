@@ -17,7 +17,7 @@ after(() => rig.stop());
 const slides = (page) => page.locator("[data-slide-item]").evaluateAll((items) => items.map((item) => item.dataset.slideItem));
 
 test("a macro adds a slide and one undo removes it", async () => {
-  const macros = join(rig.configFolder, "macros");
+  const macros = join(rig.settingsFolder, "macros");
   await mkdir(macros, { recursive: true });
   await writeFile(
     join(macros, "more.py"),

@@ -120,7 +120,7 @@ impl Fragment<'_> {
     }
 }
 
-/// A run of characters with its style: each look is one element around the characters.
+/// A run of characters with its style: each style is one element around the characters.
 fn run_html(text: &str, style: &CharStyle) -> String {
     let mut open = String::new();
     let mut close = String::new();

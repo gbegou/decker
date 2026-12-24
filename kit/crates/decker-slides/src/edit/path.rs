@@ -3,7 +3,7 @@
 //! A path keeps its nodes in fractions of its rectangle, so that it follows it. Drawing
 //! does not think that way: a node goes where the mouse is, often outside the rectangle.
 //! These commands take the nodes in points of the slide and make the rectangle the smallest
-//! one around the curve. For a turned path they are the points before it is turned, those
+//! one around the curve. For a rotated path they are the points before it is rotated, those
 //! its rectangle is in too.
 
 use super::insert::accent;
@@ -111,7 +111,7 @@ impl Editor<'_> {
     }
 
     /// Gives the path selected other nodes, in points of the slide (before the path is
-    /// turned). What of it did not move stays where it is.
+    /// rotated). What of it did not move stays where it is.
     ///
     /// # Errors
     ///

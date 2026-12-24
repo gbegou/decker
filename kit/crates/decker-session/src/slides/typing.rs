@@ -11,9 +11,9 @@
 //! box or a shape, and from a cell to the next of a table; Escape (in the window)
 //! leaves the text, which selects the element again.
 //!
-//! A click comes in points of the slide's page. A turned element's letters are known as
-//! if it were not turned, so the click is first turned back about the centre of the
-//! element's frame ([`decker_typeset::slides::Frame::unturn`]).
+//! A click comes in points of the slide's page. A rotated element's letters are known as
+//! if it were not rotated, so the click is first rotated back about the centre of the
+//! element's frame ([`decker_typeset::slides::Frame::unrotate`]).
 
 mod atoms;
 mod keys;
@@ -262,7 +262,7 @@ impl OpenPresentation {
     fn place_in(&mut self, element: ElementId, point: Point) -> Option<Position> {
         let frame = self.frame_of(element)?;
         let slide = self.shown_slide()?;
-        let own = frame.unturn(point);
+        let own = frame.unrotate(point);
         let found = self.view.letters(slide).and_then(|found| found.element(element)).and_then(|at| at.hit(own));
         let kind = &self.presentation.element(element)?.kind;
         let fallback = match kind {

@@ -39,7 +39,7 @@ fn the_first_pages_and_keys_do_not_wait_for_the_dictionary() {
     };
     let (session, _) = Session::open(place.path(), "Ana", Arc::new(Engine::new()), listener).expect("opens");
     let folder = config.path().to_path_buf();
-    session.change(move |open| (open.use_config_folder(Some(folder)), None));
+    session.change(move |open| (open.use_settings_folder(Some(folder)), None));
     session.send(Request::ShowAll);
 
     // Nobody has written in the pipe: the dictionary is not there, the pages are.

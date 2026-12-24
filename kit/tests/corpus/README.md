@@ -8,7 +8,7 @@ them; `docs/dev/building.md` shows how to add one.
 |---|---|---|
 | `formulas/typst-to-latex` | A Typst formula and the LaTeX it is exported as | `typst`, then `latex` or `error`; `notations` (lines `name arity`) when the formula uses notations |
 | `formulas/latex-to-typst` | A LaTeX formula, with its delimiters, and the Typst it is imported as | `latex`, `typst` |
-| `latex-to-document` | A piece of LaTeX and the document it is read as | `latex` (a whole file when it has `\documentclass`, a body otherwise), `document` (without its header when the piece is a body), `remarks` when the reader says something |
+| `latex-to-document` | A piece of LaTeX and the document it is read as | `latex` (a whole file when it has `\documentclass`, a body otherwise), `document` (without its header when the piece is a body), `problems` when the reader says something |
 
 `../arxiv/` holds the list of real papers used as a regression run, which are downloaded,
 not stored.

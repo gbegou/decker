@@ -26,7 +26,7 @@ from .records import Diagnostic
 from .errors import DeckerError, Refused
 from .slides import Element, ElementGone, Slide
 
-_LOOKS = {"ours": "Ours", "theirs": "Theirs"}
+_FORMATTING = {"ours": "Ours", "theirs": "Theirs"}
 _PDFS = {"talk": "Talk", "handout": "Handout", "everything": "Everything", "notes": "Notes"}
 
 #: What the program calls each format of ``Presentation.export``.
@@ -173,18 +173,18 @@ class Presentation:
         self,
         source: str | os.PathLike[str],
         slides: Sequence[int] | None = None,
-        look: str = "ours",
+        formatting: str = "ours",
         after: Slide | int | None = None,
     ) -> list[Slide]:
         """Inserts slides of another presentation (a ``.dks`` file, a folder, a ``.pptx`` file)
         after the slide ``after``, or at the end, and gives them. ``slides`` are ranks from 0;
         all of them when left out. Their pictures, notations, entries and definitions come along.
 
-        ``look="ours"`` gives them the layouts of this presentation that have the same names,
+        ``formatting="ours"`` gives them the layouts of this presentation that have the same names,
         ``"theirs"`` brings their layouts and themes. What did not come along is in
         :attr:`not_brought`."""
-        if look not in _LOOKS:
-            raise ValueError(f"look must be one of: {', '.join(_LOOKS)}")
+        if formatting not in _FORMATTING:
+            raise ValueError(f"formatting must be one of: {', '.join(_FORMATTING)}")
         path = str(Path(source).resolve())
         if slides is None:
             overview = self._host.call({"type": "SlidesOverview", "value": {"path": path}})["value"]
@@ -193,7 +193,7 @@ class Presentation:
         if isinstance(after, Slide):
             after = after.id
         self._call("SlidesSelect", selection={"type": "Slides", "value": [after]} if after is not None else {"type": "Nothing"})
-        reply = self._call("SlidesBring", path=path, slides=list(slides), look=_LOOKS[look])
+        reply = self._call("SlidesBring", path=path, slides=list(slides), formatting=_FORMATTING[formatting])
         self._brought(reply)
         return [Slide(self, one) for one in self._slide_ids() if one not in before]
 

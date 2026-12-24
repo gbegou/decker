@@ -32,7 +32,7 @@ struct Creating {
     /// For a presentation: the path of another (`.dks`, `.dkl`, `.pptx`) whose layouts and
     /// themes it starts with.
     #[serde(default)]
-    look_of: Option<String>,
+    layouts_from: Option<String>,
 }
 
 /// The document a tool works on.
@@ -208,12 +208,12 @@ fn create(desk: &Desk, caller: &Caller, asked: Creating) -> Answer {
         return Err(refuse(format!("{} is there already: `open_document` opens it.", shown(caller, &path))));
     }
     let (file, title) = (path.display().to_string(), asked.title);
-    let look = asked.look_of.map(|look| super::bring::other(caller, &look)).transpose()?;
-    if look.is_some() && ending != "dks" {
-        return Err(refuse("`look_of` is for presentations: the path must end in .dks."));
+    let from = asked.layouts_from.map(|from| super::bring::other(caller, &from)).transpose()?;
+    if from.is_some() && ending != "dks" {
+        return Err(refuse("`layouts_from` is for presentations: the path must end in .dks."));
     }
-    desk.call(if let Some(look) = look {
-        Call::CreateWithLayouts { path: file, title, layouts: look.display().to_string() }
+    desk.call(if let Some(from) = from {
+        Call::CreateWithLayouts { path: file, title, layouts: from.display().to_string() }
     } else if ending == "dks" {
         Call::CreatePresentation { path: file, title, theme: "Theme".to_string() }
     } else {

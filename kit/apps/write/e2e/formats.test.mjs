@@ -53,8 +53,8 @@ test("a Typst project opens as source beside its pages, says where Typst stops, 
   await source.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.type("#nothing()");
-  const remarks = page.getByRole("region", { name: "Problems" });
-  await remarks.getByText("unknown variable: nothing").waitFor();
+  const problems = page.getByRole("region", { name: "Problems" });
+  await problems.getByText("unknown variable: nothing").waitFor();
 
   // Mended, and saved with the keyboard still in the source.
   for (let count = 0; count < "#nothing()".length; count += 1) await page.keyboard.press("Backspace");
@@ -127,8 +127,8 @@ test("a LaTeX file is imported as a new document, with what was not understood",
   const answer = (dialog) => dialog.accept(answers.shift());
   page.on("dialog", answer);
   await menu(page, "File", "importFile");
-  const remarks = page.getByRole("list", { name: "Parts not imported" });
-  await remarks.getByText("nosuchcommand").waitFor();
+  const problems = page.getByRole("list", { name: "Parts not imported" });
+  await problems.getByText("nosuchcommand").waitFor();
   page.off("dialog", answer);
   assert.match(inside(target, "document.md"), /Imported words\./);
   await page.close();
@@ -139,8 +139,8 @@ test("an export says what it could not write", async () => {
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");
   page.once("dialog", (dialog) => dialog.accept(target));
   await menu(page, "File", "exportLatex");
-  const remarks = page.getByRole("list", { name: "Parts not exported" });
-  await remarks.getByText("Could not convert a formula to LaTeX").waitFor();
+  const problems = page.getByRole("list", { name: "Parts not exported" });
+  await problems.getByText("Could not convert a formula to LaTeX").waitFor();
   await page.close();
 });
 

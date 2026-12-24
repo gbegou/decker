@@ -8,14 +8,14 @@ decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import o
 .pptx) and the window of a presentation: the sorter on the left (a right click on a thumbnail, or its "⋯" button, opens the
 slide's menu, `SlideMenu.svelte`: duplicate, draft, delete, new slide, its visibility,
 and a new slide after it with each layout), the canvas with the
-notes under it, the inspector and the remarks on the right, the source of
+notes under it, the inspector and the problems on the right, the source of
 `presentation.toml` beside the canvas when asked. Its commands are in
 `stage/src/commands.ts`, its menus in `stage/src/menus.ts`, as in Write.
 
 The canvas (`parts/slides/Canvas.svelte`) shows the page of the slide as a picture and
 draws over it, in an SVG in slide points (`Overlay.svelte`), what the frames of the
 session say: an invisible box a top-level element to hit, the selection with its eight
-handles and its knob to turn, the ghosts of a drag and the guides it snaps to. It knows
+handles and its knob to rotate, the ghosts of a drag and the guides it snaps to. It knows
 nothing of the app: it takes a `SlideSource` (`slides/source.ts`), which
 `OpenPresentation` is, both for Stage and for a drawing in Write (see
 [drawings in a document](files.md#drawings-in-a-document)).
@@ -41,7 +41,7 @@ command for every kind of element, each sent as `InsertElement` with a `NewEleme
 what the element holds and where it goes is decided once, in
 `decker-slides/src/edit/insert.rs`, so a script inserts the same. The kinds are those of
 `ElementKind`: text box, picture, video (or animated GIF), shape, table, displayed
-formula, Typst element, plan, **references** (the list of the entries cited, printed
+formula, Typst element, outline, **references** (the list of the entries cited, printed
 where the element is: the first one of the presentation takes Typst's one
 `bibliography`, title left out; `slides.references` in the template), and group.
 Ready-made outlines (triangle, diamond, pentagon, hexagon, star, callout, block arrow)
@@ -49,8 +49,8 @@ are `NewElement::Polygon`: a closed `ShapeKind::Path` from `Polygon::path`, edit
 path. The Typst element starts from a short working example (`ui/src/slides/starters.ts`:
 a CeTZ drawing, a cetz-plot plot, a listing of code), and its panel shows the markup in a
 box of code (the field kind `code`). Slides made for a purpose (`AddPresetSlide` with a
-`NewSlide`: a plan, a section, the references; `edit/preset.rs`) are ordinary slides of
-a layout whose title says their purpose and whose body is the plan or the references.
+`NewSlide`: an outline, a section, the references; `edit/preset.rs`) are ordinary slides of
+a layout whose title says their purpose and whose body is the outline or the references.
 The slide number, the date and a footer (`AddField`, `edit/fields.rs`) are text boxes
 of the slide's **layout** holding `{{slide}} / {{slides}}`, `{{date}}`,
 `{{presentation}}`: variables are filled in the texts of layouts and themes only (a
@@ -62,11 +62,11 @@ a click puts one on it. Variables can be joined: `{{section, " | ", subsection}}
 
 The Arrange menu (`stage/src/arrangeCommands.ts`) orders (front, forward, backward,
 back), groups, aligns and spreads either by the selection or, with "Align to the slide",
-by the slide (`AlignToSlide`, `DistributeOnSlide`), turns by quarters, mirrors, gives the
-look of one element to others (`PasteStyle`, `edit/painter.rs`: fill, outline, text
+by the slide (`AlignToSlide`, `DistributeOnSlide`), rotates by quarters, flips, gives the
+style of one element to others (`PasteStyle`, `edit/painter.rs`: fill, outline, text
 alignment, size and font, a formula's size and color), locks and hides
 (`ElementAttrs::locked`, `hidden`; a locked element is skipped by every command that
-moves or turns, so neither a drag nor a nudge nor an align moves it, only its panel; a
+moves or rotates, so neither a drag nor a nudge nor an align moves it, only its panel; a
 hidden one is left out of the pages and of the frames). "Repeat" (Mod+Y) runs the last
 insert or arrangement again. The inspector lists the slide's elements front to back
 (`Layers.svelte`) with ↑ ↓, lock and hide. The View menu turns snapping off and shows a
@@ -77,7 +77,7 @@ grid of 20-point squares that drags snap to (`slides/snap.ts`, `Snapping`).
 of. Paths are the first one (`PathLayer.svelte`, its maths in `slides/paths.ts`): a line
 drawn by hand, a curve point by point, the points of a path edited. It works in points of
 the slide; `DrawPath` and `SetPath` (`edit/path.rs`) fit the box around the curve and keep
-the points in fractions of it. A turned element turns about the centre of its box, so a box
+the points in fractions of it. A rotated element rotates about the centre of its box, so a box
 that changes must move for the rest to stay in place: `Rect::replaced` works it out, for
 paths and for crops (`CropPicture`, `edit/crop.rs`). A crop is kept in points of the
 picture's natural size, which the session has Typst measure (`Call::SlidesPictureSize`),
@@ -119,7 +119,7 @@ as in a document (`slides/typing.ts` reuses `document/keys.ts`) and sent as
 `SlidesInput`; a press, a drag, a double or triple click inside the box are sent as
 points of the slide. The session answers with `SlideShown::text`: the caret and the
 boxes behind the selected letters, in the box's own directions; `Overlay.svelte`
-draws them in a group turned with the box (`rotate(angle cx cy)` about the centre of
+draws them in a group rotated with the box (`rotate(angle cx cy)` about the centre of
 its frame), the caret blinking while the keyboard is there. Escape, or a press
 outside the box, leaves the text and selects the box. Bold, italic, underline and
 strike are Stage's commands with Write's names and shortcuts; they send `Restyle`.
@@ -158,9 +158,9 @@ What differs, and why:
   caret from where the letters are on the page as last typeset (the geometry of the
   slide shown is read once after each typesetting and kept), and types, deletes and
   splits with the editor's commands. Each input is answered by a `SlideShown`, whose
-  `text` says where to draw the caret and the selection; a turned element's caret is
-  given unturned, with its frame's rotation to turn it by. A click on a turned box is
-  turned back by its frame (`Frame::unturn`) before it is looked up. Letters typed and
+  `text` says where to draw the caret and the selection; a rotated element's caret is
+  given unrotated, with its frame's rotation to rotate it by. A click on a rotated box is
+  rotated back by its frame (`Frame::unrotate`) before it is looked up. Letters typed and
   deleted in a row are one step of undo.
 - **Pages are reported by slide.** The presentation is typeset one page a slide; a
   page is sent again only when its drawing changed, and kept by the window under its
@@ -194,13 +194,13 @@ A presentation takes the same road, through `decker-typeset/src/slides/`, with t
 same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
 
 1. `slides::write`: one page a slide, or one a click (`Pages::Slides` for the canvas
-   and handouts, `Pages::Clicks` to present from: `Look::at(click)` of
+   and handouts, `Pages::Clicks` to present from: `Appearance::at(click)` of
    `decker-slides` says what each element looks like then). Each element is
    `slides.element(x:, y:, width:, height:, rotation:, [what it is])`; a group's
    elements are placed inside its box. The layout's elements (the theme's footer)
    come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`; numbers
    count the slides of the output made, see "Visibility" below). With
-   `Options::output`, only the slides of the talk or of the handout are written. The look
+   `Options::output`, only the slides of the talk or of the handout are written. The style
    of a text box comes from its paragraph, then its placeholder, then the layout and
    theme (`text.rs`).
 2. The texts inside elements are written by the document's own writer of texts
@@ -221,8 +221,8 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
    `Written`), and answered by the document's own `Geometry` (caret, stretch, hit,
    line, vertical), one for each element: an `ElementGeometry` only translates the
    names of its texts. What an element with text holds is written in a labelled box
-   (`slides.own`, label `decker-e-<id>`); the reading takes the turn away at that box,
-   so the places of a turned element are given in its own directions.
+   (`slides.own`, label `decker-e-<id>`); the reading takes the rotation away at that box,
+   so the places of a rotated element are given in its own directions.
 7. SVG and PDF come from `Compiled`, as for a document. `decker typeset` and
    `decker check` tell a presentation by the `presentation.toml` in the folder.
 
@@ -231,10 +231,10 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
 **The model.** A slide is a sequence of clicks, 0 to N; click 0 is the slide as it comes
 in, and N is the highest click of its elements' builds (`Slide::last_step`). Every build
 is a `Step` of an element (`decker-slides/src/animation.rs`): at a click it sets some of
-the element's look (place and size, turn, opacity, fill, color of its text) and says
+the element's appearance (place and size, rotation, opacity, fill, color of its text) and says
 how it gets there: its duration, delay and easing, whether it starts with the step
 before or after it (`Trigger`), and its rank among the steps of its click (`order`).
-How an element looks at click n is `Look::at(n)`: its own rectangle and turn, with every
+How an element looks at click n is `Appearance::at(n)`: its own rectangle and rotation, with every
 step up to n made in order. So the usual effects are all steps:
 
 | Effect | Steps |
@@ -242,7 +242,7 @@ step up to n made in order. So the usual effects are all steps:
 | Appear at click n | opacity 0 at click 0, opacity 1 at n |
 | Disappear at n | opacity 0 at n |
 | Emphasis (`color_at`) | fill or text color (or opacity) at n, and back at a later click if wanted |
-| Move, grow, turn | rectangle or rotation at n, played from the look at n−1 |
+| Move, grow, rotate | rectangle or rotation at n, played from the appearance at n−1 |
 
 There is no separate "effect" type to keep in step with these: a PowerPoint fly-in is a
 step whose rectangle starts off the slide; the PowerPoint export and import map steps to
@@ -267,7 +267,7 @@ slides, those of elements not yet shown counted: a note has one number at every 
 **Playing a click.** A slide with builds is drawn in **layers**, asked once with
 `SlidesLayers` (`decker-typeset/src/slides/layers.rs`): the elements that no build
 touches, a run of them at a time, as pictures of the whole slide; each element with builds
-alone, unturned, on a picture of its size with a margin around it, one picture for each
+alone, unrotated, on a picture of its size with a margin around it, one picture for each
 *state* (its size, its colors, the parts revealed: what cannot be had by moving a
 picture); and the notes at the foot, one picture for each set of them. A slide without
 builds stays one picture (`SlidesPresent`).
@@ -277,7 +277,7 @@ What happens is worked out once, in the shared front end (`ui/src/slides/timelin
 order; the first on the click, one "with" the step before starting with it, one "after"
 when it ends, each then waiting its delay), and `playingOf` how each element looks sixty
 times a second: its place, turn and opacity, and how far one picture has faded into the
-next. `parts/slides/LayeredSlide.svelte` puts each picture at the look of the click and
+next. `parts/slides/LayeredSlide.svelte` puts each picture at the appearance of the click and
 gives the instants to the browser (Web Animations), which only joins them. The page always
 describes the end of the click: when an animation ends, or is cancelled by the next click,
 what is left is right. `Screen.svelte` shows a slide this way for decker Talk's windows,
@@ -287,12 +287,12 @@ Stage's present mode and the preview of the timeline, so a build plays the same 
 **The canvas at a click.** Under the canvas of a slide with builds, a bar goes from "Everything"
 to each click (`SlideCanvas.svelte`). At a click the canvas draws the layers and takes the
 elements where they are then (`slides/clickView.ts`, a `SlideSource` over the
-presentation's own); a drag is sent as `PlaceAt { click, rects }` and a turn as `RotateAt`,
+presentation's own); a drag is sent as `PlaceAt { click, rects }` and a rotation as `RotateAt`,
 which change the element's build at that click, or add one. Typing leaves the click.
 
 A PDF has no time: the talk's PDF is one page a click, the handout one page a slide at its
 last click. PowerPoint has the reveal by paragraph as its own; a table or a drawing revealed
-part by part comes whole there, with a remark. A resized box with words fades from the
+part by part comes whole there, and is reported. A resized box with words fades from the
 words at one size to the words at the other: they are set again, not stretched.
 
 ## Visibility: the talk and the handout
@@ -379,7 +379,7 @@ drawn for one size of slide. Three layers bring them over, each with what it kno
    themes they use, or a whole design with no slide. It says what it needs (`Needs`: files,
    entries, acronyms, formula sources), takes other names for them, and fits itself to another
    size of slide. The commands (`edit/reuse.rs`) match layouts and themes by name. With *our*
-   look, a layout we lack comes in our theme; with *theirs*, one already here unchanged is used
+   formatting, a layout we lack comes in our theme; with *theirs*, one already here unchanged is used
    again and one whose name is taken is numbered ("Content 2").
 2. **The session** (`decker-session/src/slides/{reuse,carry}.rs`) copies what is needed into the
    folder. Nothing there is replaced: a file whose name is taken gets a number, an entry whose key
@@ -397,5 +397,5 @@ can stand in for one. Installers should register `.dkl` beside `.dks` ("decker l
 directly, it is refused for now with a sentence that says to apply it.
 
 While a layout is edited, the places of its slides are outlined on the canvas
-(`ui/src/slides/places.ts`) and set in the panel. Moving one changes the slides added after, not
+(`ui/src/slides/placeholders.ts`) and set in the panel. Moving one changes the slides added after, not
 those that are there, whose boxes have places of their own.

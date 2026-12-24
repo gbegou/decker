@@ -27,7 +27,7 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   /** The size the pages print at, or smaller so that their whole width shows (Pages.svelte says it). */
   fits: number;
   outline: boolean;
-  remarks: boolean;
+  problems: boolean;
   /** Whether the document is also shown as source, beside the pages. */
   source: boolean;
   /** Whether the panel of what is selected shows. */
@@ -310,7 +310,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
     ...diagnosisCommands(),
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
-    { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
+    { id: "toggleProblems", run: () => (window.problems = !window.problems), active: () => window.problems },
   );
   return registry;
 }

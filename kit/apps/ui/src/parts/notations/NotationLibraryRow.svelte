@@ -1,5 +1,5 @@
 <!--
-  One entry of the master notations file in the list: a summary, whether the document
+  One entry of the notation library in the list: a summary, whether the document
   has it and whether the document's differs, and what can be done with it: insert it in the
   text, add it to the document's file, select it with others.
 -->

@@ -20,7 +20,7 @@ import type { Diagnostic } from "../wire/Diagnostic";
 import type { EntrySummary } from "../wire/EntrySummary";
 import type { Event } from "../wire/Event";
 import type { ExportFormat } from "../wire/ExportFormat";
-import type { MasterKind } from "../wire/MasterKind";
+import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
 import type { Offer } from "../wire/Offer";
 import type { Outside } from "../wire/Outside";
@@ -254,7 +254,7 @@ export abstract class OpenFile {
    * Shows the window of the person's library, to cite here: the one that is open, in
    * whatever app, or a new one. Why it could not be is said where refusals are.
    */
-  async showLibrary(kind: MasterKind): Promise<void> {
+  async showLibrary(kind: LibraryKind): Promise<void> {
     try {
       await showLibrary(this.backend, kind, this.session);
     } catch (error) {

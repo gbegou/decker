@@ -23,11 +23,11 @@ use crate::theme::{Layout, Placeholder, Theme};
 
 /// Which look slides brought from another presentation have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
-pub enum BroughtLook {
-    /// The look of this presentation: its layouts of the same names, its theme.
+pub enum BroughtFormatting {
+    /// The formatting of this presentation: its layouts of the same names, its theme.
     #[default]
     Ours,
-    /// The look they had: their layouts and themes come along.
+    /// The formatting they had: their layouts and themes come along.
     Theirs,
 }
 
@@ -309,7 +309,7 @@ impl Fit {
         body.paragraphs.iter_mut().for_each(|paragraph| self.length(&mut paragraph.size));
     }
 
-    /// A place of a layout, with the size of its text.
+    /// A placeholder of a layout, with the size of its text.
     fn placeholder(&self, placeholder: &mut Placeholder) {
         placeholder.rect.iter_mut().for_each(|rect| self.rect(rect));
         self.length(&mut placeholder.style.size);

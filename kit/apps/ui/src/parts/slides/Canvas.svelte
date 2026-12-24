@@ -5,15 +5,15 @@
   - A click selects the element under it (Shift adds it or takes it out); a click
     beside every element chooses nothing, and a drag from there is a rubber band that
     selects what it touches (Shift: adds it).
-  - A drag moves what is selected; the handles resize it, the knob above turns it.
+  - A drag moves what is selected; the handles resize it, the knob above rotates it.
     Sides and middles snap to those of the slide and of the other elements (Alt: no
-    snapping); Shift keeps proportions, or turns by steps of 15°.
+    snapping); Shift keeps proportions, or rotates by steps of 15°.
   - The arrows nudge (Shift: by ten), Delete deletes, Tab goes to the next element,
     Escape chooses nothing.
   - A double click on a text box, a shape or a table types in it, the word under the
     mouse selected; Enter types at the end of its text. While a text is typed, the
     keys (TypingField.svelte) and the mouse go to the session, which moves the caret; the
-    caret and the selected letters are drawn by the Overlay, turned with the box.
+    caret and the selected letters are drawn by the Overlay, rotated with the box.
     Escape, or a click outside the box, leaves the text. Enter on a group types in the
     first element inside it with a text; on a picture, in its caption.
   - A picture dropped from the file manager is put where it was dropped (when the
@@ -36,7 +36,7 @@
   import type { Point } from "../../wire/Point";
   import type { Rect } from "../../wire/Rect";
   import { CanvasDrag, HANDLE, STEM } from "../../slides/drag.svelte";
-  import { centerOf, contains, hitAt, turned } from "../../slides/geometry";
+  import { centerOf, contains, hitAt, rotated } from "../../slides/geometry";
   import { canvasAction } from "../../slides/keys";
   import { SlideImages } from "../../slides/pages";
   import { isPicture, placePicture } from "../../slides/pictures";
@@ -44,11 +44,11 @@
   import { SNAPPING, type Snapping } from "../../slides/snap";
   import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
-  import { emptyPlace, enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
+  import { emptyPlaceholder, enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
   import LayeredSlide from "./LayeredSlide.svelte";
   import Overlay from "./Overlay.svelte";
-  import EmptyPlaces from "./EmptyPlaces.svelte";
+  import EmptyPlaceholders from "./EmptyPlaceholders.svelte";
   import TypingField from "./TypingField.svelte";
 
   interface Props {
@@ -63,7 +63,7 @@
     over?: Snippet<[number]>;
     /** What a drag snaps to, and the grid drawn (the View menu). */
     snapping?: Snapping;
-    /** The places of the layout being edited, outlined with their names. */
+    /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
   let { source, zoom, oncontext, onmenu, over, snapping = SNAPPING, places = [] }: Props = $props();
@@ -275,8 +275,8 @@
   function released(event: PointerEvent): void {
     selectingText = false;
     const clicked = dragging.release(event.shiftKey);
-    // A click, not a drag: an empty place of the layout is typed in at once.
-    if (clicked && !event.shiftKey && emptyPlace(source.element(clicked.element)) !== null) {
+    // A click, not a drag: an empty placeholder of the layout is typed in at once.
+    if (clicked && !event.shiftKey && emptyPlaceholder(source.element(clicked.element)) !== null) {
       source.input({ type: "Click", value: { ...pointOf(event), extend: false, count: 1 } });
       field?.focus();
     }
@@ -421,7 +421,7 @@
   function menuAtCaret(): void {
     const caret = text?.caret;
     if (!oncontext || !sheet || !caret || !editedFrame) return;
-    const at = turned({ x: caret.x, y: caret.bottom }, centerOf(editedFrame.rect), editedFrame.rotation);
+    const at = rotated({ x: caret.x, y: caret.bottom }, centerOf(editedFrame.rect), editedFrame.rotation);
     const box = sheet.getBoundingClientRect();
     oncontext(box.left + at.x * scale, box.top + at.y * scale + 2);
   }
@@ -482,7 +482,7 @@
         grid={snapping.grid}
         {places}
       />
-      <EmptyPlaces {source} {editing} {scale} />
+      <EmptyPlaceholders {source} {editing} {scale} />
       <TypingField
         bind:this={field}
         bind:focused

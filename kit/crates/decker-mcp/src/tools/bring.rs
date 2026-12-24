@@ -1,4 +1,4 @@
-//! The tool that takes slides, or the look, of another presentation.
+//! The tool that takes slides, or the formatting, of another presentation.
 //!
 //! The other presentation is only read, and the pictures, the notations and the entries its
 //! slides use come along (see `decker-session`, `slides/reuse.rs`). It takes files from another
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use decker_host::OpenedKind;
 use decker_session::{Carried, OpenPresentation};
-use decker_slides::{BroughtLook, SlideId};
+use decker_slides::{BroughtFormatting, SlideId};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -40,7 +40,7 @@ struct Bringing {
     after: Option<u64>,
     /// Whether the slides keep their source formatting, instead of taking the layouts here.
     #[serde(default)]
-    keep_look: bool,
+    keep_formatting: bool,
 }
 
 /// The tool.
@@ -82,7 +82,7 @@ fn bring(desk: &Desk, caller: &Caller, asked: Bringing) -> Answer {
         Ok((Edited { step, ..compared(&before, open.presentation()) }, carried))
     })?;
     let mut edited = edited.finished(desk, &opened)?;
-    edited.next = [remarks(&carried), edited.next].concat();
+    edited.next = [problems(&carried), edited.next].concat();
     Ok(Outcome::data(&edited))
 }
 
@@ -105,12 +105,12 @@ fn brought(
         return Err(no_slide(after));
     }
     let ranks: Vec<usize> = numbers.iter().map(|number| number - 1).collect();
-    let look = if asked.keep_look { BroughtLook::Theirs } else { BroughtLook::Ours };
-    open.bring_named(step, other, &ranks, look, asked.after.map(SlideId)).map_err(|error| error.to_string())
+    let formatting = if asked.keep_formatting { BroughtFormatting::Theirs } else { BroughtFormatting::Ours };
+    open.bring_named(step, other, &ranks, formatting, asked.after.map(SlideId)).map_err(|error| error.to_string())
 }
 
 /// What did not come along as it was, in sentences; empty when everything did.
-fn remarks(carried: &Carried) -> String {
+fn problems(carried: &Carried) -> String {
     let say = |names: &[String], what: &str| {
         if names.is_empty() {
             String::new()

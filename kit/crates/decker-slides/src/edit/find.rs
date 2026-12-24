@@ -64,7 +64,7 @@ impl Presentation {
 }
 
 impl Editor<'_> {
-    /// Puts words in the place of a stretch that was found, with the look of the first character
+    /// Puts words in the place of a stretch that was found, with the style of the first character
     /// they replace. The caret goes after them; for the notes, their slide is shown.
     ///
     /// # Errors

@@ -479,7 +479,7 @@ what Typst refuses come with every element: nothing to add for them.
 ## Add a LaTeX command or environment the importer understands
 
 The importer is `kit/crates/decker-convert/src/from_latex/`; it walks the tree the
-reader `decker-tex` gives. Start from a paper where the command shows as a remark
+reader `decker-tex` gives. Start from a paper where the command shows as a problem
 ("The command \\foo is not known").
 
 1. **Its arguments.** The reader must know how many the command takes, or what follows
@@ -489,7 +489,7 @@ reader `decker-tex` gives. Start from a paper where the command shows as a remar
 2. **What it means.**
    - In a line (a style, a symbol, a reference): `from_latex/inline.rs`, in `command`.
      A command with no meaning for a document (`\\vspace`, `\\noindent`) goes in `SILENT`:
-     it is left out without a remark.
+     it is left out without being reported.
    - A block or an environment: `from_latex/blocks.rs` (lists, theorems, quotations),
      `floats.rs` (figures, tables, code).
    - In a formula: `math/from_latex/` (see its module documentation: most symbols are
@@ -501,7 +501,7 @@ reader `decker-tex` gives. Start from a paper where the command shows as a remar
 4. **Check on real papers**: `kit/tests/arxiv/run.sh` (see `kit/tests/arxiv/README.md`)
    must not do worse than before.
 
-What cannot be converted is never dropped silently: call `remark` with a code and the
+What cannot be converted is never dropped silently: call `report` with a code and the
 place, and write something that typesets.
 
 ## Add an export format

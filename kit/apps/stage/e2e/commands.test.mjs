@@ -55,9 +55,9 @@ async function pick(page, at) {
   await page.locator("[data-element-panel]").waitFor();
 }
 
-/** That nothing on the slides is in error: the remarks open by themselves when there is one. */
+/** That nothing on the slides is in error: the problems open by themselves when there is one. */
 async function typesets(page, what) {
-  assert.equal(await page.locator(".remarks .error, [data-remark=Error]").count(), 0, `${what} is typeset`);
+  assert.equal(await page.locator(".problems .error, [data-problem=Error]").count(), 0, `${what} is typeset`);
 }
 
 /** The points of a ready-made shape. */
@@ -95,7 +95,7 @@ async function boxes() {
   return opened;
 }
 
-/** Aligning and spreading: the edge or the middle of each box, and what it must be. */
+/** Aligning and distributing: the edge or the middle of each box, and what it must be. */
 const ALIGNED = {
   alignLeft: ([x]) => x,
   alignCenter: ([x, , w]) => x + w / 2,
@@ -118,7 +118,7 @@ test("the six alignments line the boxes up by the edge they name, and undo puts 
   await page.close();
 });
 
-test("boxes spread evenly, turned, mirrored, sent back, locked and hidden are so in the file", async () => {
+test("boxes distributed, rotated, flipped, sent back, locked and hidden are so in the file", async () => {
   const { page, file } = await boxes();
   await run(page, "Arrange", "distributeHorizontally");
   const gaps = (all, from, size) => {
@@ -129,14 +129,14 @@ test("boxes spread evenly, turned, mirrored, sent back, locked and hidden are so
   await run(page, "Arrange", "distributeVertically");
   await settled(page, file, (all) => new Set(gaps(all, 1, 3)).size === 1, "the same room between the boxes, down");
   await run(page, "Arrange", "rotateRight");
-  await settled(page, file, (all) => all.every((one) => /rotation = 90/.test(one.text)), "the boxes turned");
+  await settled(page, file, (all) => all.every((one) => /rotation = 90/.test(one.text)), "the boxes rotated");
   await run(page, "Arrange", "rotateLeft");
-  await settled(page, file, (all) => all.every((one) => !/rotation = /.test(one.text)), "the boxes turned back");
-  // Mirrored together: what was at the top of the three is at the bottom.
+  await settled(page, file, (all) => all.every((one) => !/rotation = /.test(one.text)), "the boxes rotated back");
+  // Flipped together: what was at the top of the three is at the bottom.
   const up = (await elements(page, file)).map((one) => one.rect);
   const edge = Math.min(...up.map((one) => one[1])) + Math.max(...up.map((one) => one[1] + one[3]));
   await run(page, "Arrange", "flipVertical");
-  await settled(page, file, (all) => all.every((one, at) => Math.abs(one.rect[1] - (edge - up[at][1] - up[at][3])) < 0.1), "the boxes mirrored");
+  await settled(page, file, (all) => all.every((one, at) => Math.abs(one.rect[1] - (edge - up[at][1] - up[at][3])) < 0.1), "the boxes flipped");
   await page.keyboard.press("Control+z");
 
   // The first box alone, from the back to the front and back again.
@@ -156,7 +156,7 @@ test("boxes spread evenly, turned, mirrored, sent back, locked and hidden are so
   await page.close();
 });
 
-test("the look of a box is given to another; the boxes of one kind are selected together; a group comes apart", async () => {
+test("the style of a box is given to another; the boxes of one kind are selected together; a group comes apart", async () => {
   const { page, file } = await boxes();
   await page.keyboard.press("Escape");
   await pick(page, 0);
@@ -191,7 +191,7 @@ const INSERTED = {
   insertSlideTable: /type = "table"/,
   insertTypstFigure: /type = "typst"/,
   insertCodeListing: /type = "typst"/,
-  insertPlan: /type = "plan"/,
+  insertOutline: /type = "outline"/,
 };
 
 test("each thing of the Insert menu is put on the slide, typeset without an error, and undone", async () => {
@@ -265,7 +265,7 @@ test("each panel of the View menu opens and closes, and the zoom comes back", as
     toggleSlideSource: "source",
     toggleReview: "review",
     toggleVersions: "versions",
-    toggleRemarks: "remarks",
+    toggleProblems: "problems",
   })) {
     const shown = async () => (await page.locator(`[data-pane=${pane}]`).count()) > 0;
     const was = await shown();

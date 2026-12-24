@@ -19,7 +19,7 @@ after(() => rig.stop());
 const shots = process.env.DECKER_SHOTS;
 
 /**
- * Two slides. On the first, a box behind the title moves, turns and grows at click 1 over
+ * Two slides. On the first, a box behind the title moves, rotates and grows at click 1 over
  * two seconds and changes color at click 2; a list of three points comes from click 1, a
  * table of two rows under its header from click 2, a Typst drawing adds a bar a click.
  */

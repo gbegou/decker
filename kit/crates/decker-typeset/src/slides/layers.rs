@@ -1,28 +1,28 @@
 //! The layers of a slide with builds: what a window needs to play its clicks.
 //!
-//! A window that presents a slide moves, turns and fades its elements, which a picture of
+//! A window that presents a slide moves, rotates and fades its elements, which a picture of
 //! the whole slide does not allow. So the slide is typeset in pieces, laid one over the
 //! other by the window in the order of [`LayerOf::rank`]:
 //!
 //! - the elements that never change, together: what is behind the first element that
 //!   changes (with the background and the layout) is one picture, what is between two such
 //!   elements is another;
-//! - each element that changes, alone, unturned, on a page of its own size with
+//! - each element that changes, alone, unrotated, on a page of its own size with
 //!   [`LAYER_MARGIN`] around it (what an element draws may go beyond its frame). It has
 //!   one picture for each of its *states*: what it draws besides where it is (its size,
 //!   its colors, the parts that have come);
 //! - the notes at the foot of the slide, last, when it has any: one picture for each
 //!   click that shows others. The elements only mark them.
 //!
-//! The place, the turn and the opacity of an element are not drawn: the window gives them
-//! (`lookAt` and `timelineOf` in the front end), from the same steps as
-//! [`decker_slides::Look::at`].
+//! The place, the rotation and the opacity of an element are not drawn: the window gives them
+//! (`appearanceAt` and `timelineOf` in the front end), from the same steps as
+//! [`decker_slides::Appearance::at`].
 //!
 //! Before its layers, the slide is written whole, on a page that is not shown: the entries
 //! cited are numbered in the order of the text, and that page keeps the order of the
 //! editor's pages whatever the order of the layers.
 
-use decker_slides::{Element, ElementId, ElementKind, Look, Part, Rect, Size, Slide};
+use decker_slides::{Appearance, Element, ElementId, ElementKind, Part, Rect, Size, Slide};
 
 use super::elements::Shown;
 use super::page::{background, has_notes, in_layout_font, notes_in, Scene};
@@ -52,7 +52,7 @@ pub struct LayerOf {
 /// share a picture.
 #[derive(Debug, Clone, PartialEq)]
 struct State {
-    /// How it is shown, moved to the origin, unturned, fully seen.
+    /// How it is shown, moved to the origin, unrotated, fully seen.
     shown: Shown,
     /// The click, when the elements inside it (a group) have builds of their own.
     inside: Option<u32>,
@@ -61,9 +61,9 @@ struct State {
 /// The state of an element at a click.
 fn state(element: &Element, click: u32) -> State {
     let mut shown = Shown::of(element, Some(click));
-    let Rect { width, height, .. } = shown.look.rect;
+    let Rect { width, height, .. } = shown.appearance.rect;
     let rect = Rect::new(LAYER_MARGIN, LAYER_MARGIN, width.max(0.0), height.max(0.0));
-    shown.look = Look { rect, rotation: 0.0, opacity: 1.0, ..shown.look };
+    shown.appearance = Appearance { rect, rotation: 0.0, opacity: 1.0, ..shown.appearance };
     let moving = element.kind.children().iter().any(|child| child.last_step() > 0);
     State { shown, inside: moving.then_some(click) }
 }
@@ -74,7 +74,7 @@ fn state(element: &Element, click: u32) -> State {
 fn states(element: &Element, last: u32) -> Vec<(u32, State)> {
     let mut found: Vec<(u32, State)> = Vec::new();
     for click in 0..=last {
-        if element.look_at(click).opacity <= 0.0 {
+        if element.appearance_at(click).opacity <= 0.0 {
             continue;
         }
         let now = state(element, click);
@@ -91,7 +91,7 @@ fn states(element: &Element, last: u32) -> Vec<(u32, State)> {
 /// The texts with a note that are shown at a click, in an element and those inside it:
 /// two clicks that show the same share a picture of the notes.
 fn notes_shown(element: &Element, click: u32) -> Vec<(ElementId, Part)> {
-    if element.attrs.hidden || element.look_at(click).opacity <= 0.0 {
+    if element.attrs.hidden || element.appearance_at(click).opacity <= 0.0 {
         return Vec::new();
     }
     let shown = Shown::of(element, Some(click));
@@ -113,7 +113,7 @@ fn notes_shown(element: &Element, click: u32) -> Vec<(ElementId, Part)> {
 /// Whether an element is not on the pages at all.
 fn left_out(element: &Element) -> bool {
     // What never changes and is hidden from the start is never seen.
-    element.attrs.hidden || (element.last_step() == 0 && element.look_at(0).opacity <= 0.0)
+    element.attrs.hidden || (element.last_step() == 0 && element.appearance_at(0).opacity <= 0.0)
 }
 
 impl Writer<'_> {
@@ -141,7 +141,7 @@ impl Writer<'_> {
                 waiting = false;
             }
             for (from, state) in states(element, last) {
-                let Rect { width, height, .. } = state.shown.look.rect;
+                let Rect { width, height, .. } = state.shown.appearance.rect;
                 let mut body = Content::new();
                 let scene = Scene { click: Some(state.inside.unwrap_or(0)), ..scene };
                 self.placed(&scene, element, &state.shown, &mut body);

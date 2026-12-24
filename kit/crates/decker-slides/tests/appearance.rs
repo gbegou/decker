@@ -38,7 +38,7 @@ fn a_pentagon_and_a_star_are_regular_with_a_point_at_the_top() {
     for (polygon, inner) in [(Polygon::Pentagon, 0.5), (Polygon::Star, 0.2)] {
         let corners = polygon.corners();
         assert!(near(corners[0].0, 0.5) && near(corners[0].1, 0.0), "{polygon:?}: {corners:?}");
-        // The second corner is on the right: the outline turns as a clock does.
+        // The second corner is on the right: the outline rotates as a clock does.
         assert!(corners[1].0 > 0.5, "{polygon:?}: {corners:?}");
         for (rank, corner) in corners.iter().enumerate() {
             let expected = if polygon == Polygon::Star && rank % 2 == 1 { inner } else { 0.5 };
@@ -79,10 +79,10 @@ fn the_placeholders_of_every_layout_are_on_the_slide_and_apart() {
 #[test]
 fn a_title_page_is_centred_and_its_title_stands_out() {
     let layout = Layout::preset("Title", Preset::Title, Size::default());
-    let looks: Vec<_> = layout.placeholders.iter().map(|one| &one.style).collect();
-    assert!(looks.iter().all(|look| look.align == Some(Align::Center)), "{looks:?}");
-    assert_eq!((looks[0].bold, looks[1].bold), (Some(true), Some(false)));
-    assert!(looks[0].size > looks[1].size && looks[1].size.is_some_and(|size| size >= 18.0), "{looks:?}");
+    let styles: Vec<_> = layout.placeholders.iter().map(|one| &one.style).collect();
+    assert!(styles.iter().all(|style| style.align == Some(Align::Center)), "{styles:?}");
+    assert_eq!((styles[0].bold, styles[1].bold), (Some(true), Some(false)));
+    assert!(styles[0].size > styles[1].size && styles[1].size.is_some_and(|size| size >= 18.0), "{styles:?}");
 }
 
 #[test]

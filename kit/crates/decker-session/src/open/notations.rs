@@ -29,9 +29,9 @@ pub struct NotationsChanged {
     pub name: Option<String>,
     /// The names an import added or replaced.
     pub imported: Vec<String>,
-    /// The names copied from the master file or sent to it, with what they needed.
+    /// The names copied from the library file or sent to it, with what they needed.
     pub copied: Vec<String>,
-    /// The names the master file has differently and that were left as they were.
+    /// The names the library file has differently and that were left as they were.
     pub clashes: Vec<String>,
     /// How many entries a removal took out.
     pub count: usize,
@@ -61,7 +61,7 @@ pub(crate) struct Applied {
     pub renamed: Option<(String, String)>,
     /// What an import added or replaced.
     pub imported: Vec<String>,
-    /// What was copied from the master file.
+    /// What was copied from the library file.
     pub copied: Vec<String>,
     /// What clashed with it and was left.
     pub clashes: Vec<String>,
@@ -74,7 +74,7 @@ pub(crate) struct Applied {
 /// What a change may need besides the file it is made on.
 #[derive(Default)]
 pub(crate) struct Context<'a> {
-    /// The master notations file as last read.
+    /// The notation library as last read.
     pub library: Option<&'a NotationSource>,
     /// The names the document uses, formulas and acronyms.
     pub used: HashSet<String>,
@@ -208,7 +208,7 @@ fn apply_take(
 /// what it becomes, and what the form was opened with.
 type Asked = (Option<String>, EntryEdit, Option<Box<EntryEdit>>);
 
-/// Adds or changes one entry from the form, bringing along a group only the master file has.
+/// Adds or changes one entry from the form, bringing along a group only the library file has.
 fn apply_put(
     source: &mut NotationSource,
     (old, entry, was): Asked,
@@ -223,7 +223,7 @@ fn apply_put(
         _ => entry,
     };
     let entry = entry.entry(existing.as_ref());
-    // A group only the master file has is filed under: it comes along.
+    // A group only the library file has is filed under: it comes along.
     if let (Some(library), Some(group)) = (context.library, Some(entry_group(&entry))) {
         if !group.is_empty() && !set.groups.iter().any(|one| one.key == group) {
             adopt_group(source, library, &group)?;
@@ -238,7 +238,7 @@ fn apply_put(
     Ok(())
 }
 
-/// Makes a change that involves the master file, or that thins out the document's own entries.
+/// Makes a change that involves the library file, or that thins out the document's own entries.
 /// Apart from `apply` so that neither is long.
 fn apply_library(
     source: &mut NotationSource,
@@ -287,12 +287,12 @@ fn entry_group(entry: &Entry) -> String {
     }
 }
 
-/// Brings the group `key` of the master file, with its parents, into the file.
+/// Brings the group `key` of the library file, with its parents, into the file.
 fn adopt_group(source: &mut NotationSource, library: &NotationSource, key: &str) -> Result<(), NotationError> {
     source.adopt_groups(library, &[key.to_string()]).map(|_| ())
 }
 
-/// Copies `names` from the master file, saying what happened in `applied`. `policy` is what
+/// Copies `names` from the library file, saying what happened in `applied`. `policy` is what
 /// is done with a clash of the names asked for and with one of what they need.
 fn from_library(
     source: &mut NotationSource,
@@ -324,7 +324,7 @@ fn import(source: &mut NotationSource, items: Vec<ImportItem>) -> Result<Vec<Str
 }
 
 impl OpenDocument {
-    /// What a change of the notations may need besides the file: the master file, as last
+    /// What a change of the notations may need besides the file: the library file, as last
     /// read, and what the document uses.
     fn notations_context(&mut self, change: &NotationChange) -> Context<'_> {
         let wants_library = matches!(

@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use decker_science::bib::{fold, keywords_of, plain, BibEntry, BibSource, Known};
-use decker_session::{read_paper, MasterKind, OpenLibrary};
+use decker_session::{read_paper, LibraryKind, OpenLibrary};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -182,14 +182,14 @@ fn search(desk: &Desk, caller: &Caller, asked: Search) -> Answer {
     let wanted: Vec<&str> = query.split_whitespace().collect();
     let has = |text: &str| wanted.iter().all(|word| text.contains(word));
     let mut lines: Vec<String> = if asked.what == Kind::Notations {
-        let library = opened(desk, caller, asked.library.as_deref(), MasterKind::Notations)?;
+        let library = opened(desk, caller, asked.library.as_deref(), LibraryKind::Notations)?;
         let rows = library.notations_view().rows;
         rows.iter()
             .map(|row| super::super::references::notation_line(&row.entry))
             .filter(|line| has(&fold(line)))
             .collect()
     } else {
-        let library = opened(desk, caller, asked.library.as_deref(), MasterKind::Bibliography)?;
+        let library = opened(desk, caller, asked.library.as_deref(), LibraryKind::Bibliography)?;
         let keyword = asked.keyword.as_deref().map(fold);
         let tagged = |entry: &BibEntry| match &keyword {
             Some(keyword) => keywords_of(entry).items.iter().any(|one| fold(one) == *keyword),
@@ -226,7 +226,7 @@ fn read(desk: &Desk, caller: &Caller, asked: Reading) -> Answer {
     if asked.keys.len() > READ {
         return Err(refuse(format!("Read at most {READ} entries at once.")));
     }
-    let library = opened(desk, caller, asked.library.as_deref(), MasterKind::Bibliography)?;
+    let library = opened(desk, caller, asked.library.as_deref(), LibraryKind::Bibliography)?;
     let source = entries(&library)?;
     let texts = asked.keys.iter().map(|key| Ok(whole(&library, source, entry(source, key)?)));
     Ok(Outcome::text(texts.collect::<Result<Vec<String>, Stop>>()?.join("\n\n")))
@@ -280,7 +280,7 @@ fn alike<'a>(source: &'a BibSource, entry: &BibEntry) -> Vec<&'a BibEntry> {
 
 /// Reads pages of the PDF of an entry.
 fn paper(desk: &Desk, caller: &Caller, asked: Paper) -> Answer {
-    let library = opened(desk, caller, asked.library.as_deref(), MasterKind::Bibliography)?;
+    let library = opened(desk, caller, asked.library.as_deref(), LibraryKind::Bibliography)?;
     let key = entry(entries(&library)?, &asked.key)?.key.clone();
     let read = read_paper(&library.pdf_of(&key)?, asked.first_page, asked.pages.clamp(1, PAGES))?;
     let mut text = String::new();

@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use decker_slides::edit::{Change, EditError, Editor, Selection, Stamp};
 use decker_slides::{
-    Brought, BroughtLook, Container, ElementAttrs, ElementKind, Formula, Layout, PictureBox, Presentation, Preset,
-    Rect, Size, SlideAttrs, TextBody, TextBox, Theme, TypstBox,
+    Brought, BroughtFormatting, Container, ElementAttrs, ElementKind, Formula, Layout, PictureBox, Presentation,
+    Preset, Rect, Size, SlideAttrs, TextBody, TextBox, Theme, TypstBox,
 };
 use decker_text::{Citation, CitationItem, Inline, InlineKind, Text};
 
@@ -58,7 +58,7 @@ fn slides_take_our_layouts_of_the_same_names() {
     let mut ours = talk("Ocean", "Fira Sans");
     let brought = Brought::slides(&talk("Desert", "Libertinus Serif"), &[1]);
     let after = Selection::Slides(vec![ours.slides()[0].id]);
-    let change = edit(&mut ours, |editor| editor.bring_slides(&after, brought.clone(), BroughtLook::Ours));
+    let change = edit(&mut ours, |editor| editor.bring_slides(&after, brought.clone(), BroughtFormatting::Ours));
     let change = change.expect("the slide is brought");
     assert_eq!(layouts_used(&ours), ["Title", "Content", "Content"]);
     assert_eq!(names(&ours), (vec!["Title", "Content"], vec!["Ocean"]));
@@ -73,18 +73,19 @@ fn a_layout_we_lack_comes_along_in_our_theme() {
     theirs.push_layout(Layout { theme: Some("Desert".into()), ..columns });
     theirs.push_slide(SlideAttrs { layout: Some("Results".into()), ..SlideAttrs::default() });
     let brought = Brought::slides(&theirs, &[2]);
-    edit(&mut ours, |editor| editor.bring_slides(&Selection::default(), brought.clone(), BroughtLook::Ours))
+    edit(&mut ours, |editor| editor.bring_slides(&Selection::default(), brought.clone(), BroughtFormatting::Ours))
         .expect("the slide is brought");
     assert_eq!(names(&ours), (vec!["Title", "Content", "Results"], vec!["Ocean"]));
     assert_eq!(ours.layout("Results").and_then(|layout| layout.theme.as_deref()), Some("Ocean"));
 }
 
 #[test]
-fn slides_that_keep_their_look_bring_layouts_and_themes_once() {
+fn slides_that_keep_their_formatting_bring_layouts_and_themes_once() {
     let mut ours = talk("Ocean", "Fira Sans");
     let brought = Brought::slides(&talk("Ocean", "Libertinus Serif"), &[1]);
-    let bring =
-        |editor: &mut Editor<'_>| editor.bring_slides(&Selection::default(), brought.clone(), BroughtLook::Theirs);
+    let bring = |editor: &mut Editor<'_>| {
+        editor.bring_slides(&Selection::default(), brought.clone(), BroughtFormatting::Theirs)
+    };
     edit(&mut ours, bring).expect("the slide is brought");
     // Another theme has the name: theirs is renamed, and so is the layout, which is in it.
     assert_eq!(names(&ours), (vec!["Title", "Content", "Content 2"], vec!["Ocean", "Ocean 2"]));
@@ -100,7 +101,8 @@ fn slides_that_keep_their_look_bring_layouts_and_themes_once() {
 fn nothing_brought_changes_nothing() {
     let mut ours = talk("Ocean", "Fira Sans");
     let nothing = Brought::slides(&ours, &[9]);
-    let done = edit(&mut ours, |editor| editor.bring_slides(&Selection::default(), nothing.clone(), BroughtLook::Ours));
+    let done =
+        edit(&mut ours, |editor| editor.bring_slides(&Selection::default(), nothing.clone(), BroughtFormatting::Ours));
     assert!(matches!(done, Err(EditError::EmptyClipboard)));
 }
 

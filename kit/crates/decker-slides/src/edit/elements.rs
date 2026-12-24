@@ -1,12 +1,12 @@
-//! Commands on the elements selected: moving, resizing, turning and nudging them,
-//! aligning, spreading out, mirroring and ordering them, grouping them, deleting and
+//! Commands on the elements selected: moving, resizing, rotating and nudging them,
+//! aligning, distributing, flipping and ordering them, grouping them, deleting and
 //! duplicating them, and what an inspector changes in one.
 //!
 //! The arranging is worked out by the functions of `arrange.rs` and `group.rs`; the
 //! methods here take their elements from the selection and apply what they give.
 
 use super::{
-    align, align_to_slide, distribute, distribute_on_slide, mirror, outermost, place, reorder, slides::refresh,
+    align, align_to_slide, distribute, distribute_on_slide, flip, outermost, place, reorder, slides::refresh,
     transaction, ungroup, Alignment, Change, EditError, Editor, Order, Selection,
 };
 use crate::element::{ElementAttrs, ElementId, ElementKind};
@@ -57,7 +57,7 @@ impl Editor<'_> {
         self.commit(moving, selection.clone())
     }
 
-    /// Turns the elements selected to an angle, in degrees clockwise; a locked one stays.
+    /// Rotates the elements selected to an angle, in degrees clockwise; a locked one stays.
     ///
     /// # Errors
     ///
@@ -101,14 +101,14 @@ impl Editor<'_> {
         self.commit(aligning, selection.clone())
     }
 
-    /// Spreads out the elements selected (see [`distribute`]).
+    /// Distributes the elements selected (see [`distribute`]).
     ///
     /// # Errors
     ///
     /// As [`distribute`].
     pub fn distribute(&mut self, selection: &Selection, axis: Axis) -> Result<Change, EditError> {
-        let spreading = distribute(self.presentation, &chosen(selection)?, axis)?;
-        self.commit(spreading, selection.clone())
+        let distributing = distribute(self.presentation, &chosen(selection)?, axis)?;
+        self.commit(distributing, selection.clone())
     }
 
     /// Lines up the elements selected with their slide (see [`align_to_slide`]).
@@ -121,24 +121,24 @@ impl Editor<'_> {
         self.commit(aligning, selection.clone())
     }
 
-    /// Spreads out the elements selected across their slide (see [`distribute_on_slide`]).
+    /// Distributes the elements selected across their slide (see [`distribute_on_slide`]).
     ///
     /// # Errors
     ///
     /// As [`distribute_on_slide`].
     pub fn distribute_on_slide(&mut self, selection: &Selection, axis: Axis) -> Result<Change, EditError> {
-        let spreading = distribute_on_slide(self.presentation, &chosen(selection)?, axis)?;
-        self.commit(spreading, selection.clone())
+        let distributing = distribute_on_slide(self.presentation, &chosen(selection)?, axis)?;
+        self.commit(distributing, selection.clone())
     }
 
-    /// Mirrors the elements selected (see [`mirror`]).
+    /// Flips the elements selected (see [`flip`]).
     ///
     /// # Errors
     ///
-    /// As [`mirror`].
-    pub fn mirror(&mut self, selection: &Selection, axis: Axis) -> Result<Change, EditError> {
-        let mirroring = mirror(self.presentation, &chosen(selection)?, axis)?;
-        self.commit(mirroring, selection.clone())
+    /// As [`flip`].
+    pub fn flip(&mut self, selection: &Selection, axis: Axis) -> Result<Change, EditError> {
+        let flipping = flip(self.presentation, &chosen(selection)?, axis)?;
+        self.commit(flipping, selection.clone())
     }
 
     /// Brings the elements selected to the front or sends them back (see [`reorder`]).

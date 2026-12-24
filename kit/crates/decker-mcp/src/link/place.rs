@@ -45,7 +45,7 @@ impl Drop for Note {
 /// The folder where the apps of this person leave their files: in the folder the system
 /// gives for such things (`XDG_RUNTIME_DIR`), else beside the working folders.
 pub(super) fn folder() -> PathBuf {
-    let own = std::env::var_os("DECKER_CONFIG_FOLDER").is_some_and(|folder| !folder.is_empty());
+    let own = std::env::var_os("DECKER_SETTINGS_FOLDER").is_some_and(|folder| !folder.is_empty());
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|folder| folder.is_absolute());
     match runtime.filter(|_| cfg!(unix) && !own) {
         Some(runtime) => runtime.join("decker").join(FOLDER),

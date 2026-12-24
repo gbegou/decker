@@ -1,8 +1,8 @@
-//! Moving entries between two notation files: a document's and a person's master file.
+//! Moving entries between two notation files: a document's and a person's library file.
 //!
 //! The same move serves both ways. "Insert" and "Update from library" take entries from the
-//! master file into the document's; "Send to library" takes them from the document's into
-//! the master file. An entry never travels alone: the entries and styles it refers to
+//! library file into the document's; "Send to library" takes them from the document's into
+//! the library file. An entry never travels alone: the entries and styles it refers to
 //! (`@{name}`, `style`) and the groups it is in come with it, unless the target has them.
 //!
 //! Two files may not agree on their languages. A text written once for every language (a
@@ -348,7 +348,7 @@ mod tests {
 
     use super::*;
 
-    /// A master file: a style, a group tree, two notations that depend on others, an acronym.
+    /// A library file: a style, a group tree, two notations that depend on others, an acronym.
     const LIBRARY: &str = "languages = ['en', 'fr']\n\n[styles.vect]\ntemplate = 'bold(#1)'\n\n\
 [groups.flow]\ntitle = { en = 'Flow', fr = 'Écoulement' }\n\n[groups.flow.wall]\ntitle = 'Wall'\n\n\
 # the thickness, as the library has it\n[notations.thickness]\ngroup = 'flow.wall'\nstyle = 'vect'\nsymbol = 'delta'\n\n\

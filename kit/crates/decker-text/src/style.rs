@@ -1,4 +1,4 @@
-//! The look of characters: bold, italic, color and the rest.
+//! The style of characters: bold, italic, color and the rest.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -54,7 +54,7 @@ pub enum Script {
     Subscript,
 }
 
-/// The look of the characters of a run of text.
+/// The style of the characters of a run of text.
 ///
 /// The default value is plain text: every switch off, no color, no style, no link. A style
 /// is built from it by setting what differs; `..CharStyle::default()` means "and the rest
@@ -87,7 +87,7 @@ pub struct CharStyle {
     pub color: Option<Color>,
     /// The color behind the characters, as a highlighter's; `None` is no highlight.
     pub highlight: Option<Color>,
-    /// The name of a character style of the document ("Keyword", "Species"), whose look is
+    /// The name of a character style of the document ("Keyword", "Species"), whose style is
     /// defined once in the layout; `None` is no named style.
     pub named: Option<String>,
     /// The address the characters link to; `None` is not a link.
@@ -98,7 +98,7 @@ pub struct CharStyle {
     /// The language of the characters as a tag (`fr`, `en-GB`), or `zxx` for "no language,
     /// do not check"; `None` is the language of the block, else of the document.
     ///
-    /// Like a link it is not a look: clearing the formatting keeps it.
+    /// Like a link it is not a style: clearing the formatting keeps it.
     pub language: Option<String>,
 }
 
@@ -125,7 +125,7 @@ impl CharStyle {
             StyleChange::Named(name) => style.named = name.clone(),
             StyleChange::Link(target) => style.link = target.clone(),
             StyleChange::Language(tag) => style.language = tag.clone(),
-            // A link and a language are not looks: clearing the formatting keeps them.
+            // A link and a language are not styles: clearing the formatting keeps them.
             StyleChange::Clear => {
                 style = CharStyle { link: style.link, language: style.language, ..CharStyle::default() }
             }
@@ -148,7 +148,7 @@ pub enum StyleChange {
     Strike(bool),
     /// Sets or removes small capitals.
     SmallCaps(bool),
-    /// Sets or removes the code look.
+    /// Sets or removes the code style.
     Code(bool),
     /// Puts the characters on the line, above or below.
     Script(Script),

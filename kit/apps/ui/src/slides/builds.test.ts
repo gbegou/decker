@@ -17,7 +17,7 @@ describe("builds", () => {
     expect(stepWord(stepAt(1, { opacity: 1 }))).toBe("builds.appears");
     expect(stepWord(made.disappear(2))).toBe("builds.disappears");
     expect(stepWord(made.move(2, { x: 0, y: 0, width: 100, height: 10 }))).toBe("builds.moves");
-    expect(stepWord(made.spin(2, 0))).toBe("builds.turns");
+    expect(stepWord(made.spin(2, 0))).toBe("builds.rotates");
     expect(stepWord(made.emphasis(3, { red: 255, green: 0, blue: 0 }))).toBe("builds.colors");
     expect(isStartHide(stepAt(0, { opacity: 0 }))).toBe(true);
     expect(made.move(1, { x: 10, y: 0, width: 100, height: 10 }).changes.rect?.x).toBe(30);

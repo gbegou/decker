@@ -1,17 +1,17 @@
-//! The calls about the master files: the person's `.bib` library and notations file.
+//! The calls about the library files: the person's `.bib` library and notations file.
 //!
 //! They are the person's, not the document's, so none is a step of undo. Both files are
 //! chosen, read and changed the same way, which is why one file carries the calls of both;
-//! what each does is in `decker-session` (`library.rs`, `notation_library.rs`, `master.rs`).
+//! what each does is in `decker-session` (`library.rs`, `notation_library.rs`, `library_file.rs`).
 
-use decker_session::{LibraryChange, MasterKind, NotationLibraryChange};
+use decker_session::{LibraryChange, LibraryKind, NotationLibraryChange};
 
 use crate::host::Host;
 use crate::messages::{Call, Reply};
 use crate::SessionId;
 
 impl Host {
-    /// Answers a call about a master file. Any other call is given back (`Err`), for the
+    /// Answers a call about a library file. Any other call is given back (`Err`), for the
     /// rest of the host to answer.
     pub(crate) fn library_call(&self, call: Call) -> Result<Reply, Call> {
         let reply = match call {
@@ -39,8 +39,8 @@ impl Host {
         answered.unwrap_or_else(|| crate::host::unknown(session))
     }
 
-    /// Chooses a master file, or clears it.
-    fn choose_library(&self, session: SessionId, kind: MasterKind, path: Option<String>) -> Reply {
+    /// Chooses a library file, or clears it.
+    fn choose_library(&self, session: SessionId, kind: LibraryKind, path: Option<String>) -> Reply {
         self.in_library(session, move |open| match open.choose_library(kind, path.as_deref()) {
             Ok(changed) => Reply::LibraryChanged(Box::new(changed)),
             Err(error) => Reply::Failed(error),
@@ -56,7 +56,7 @@ impl Host {
         })
     }
 
-    /// Sends entries of the document to the master notations file (outside undo): the answer
+    /// Sends entries of the document to the notation library (outside undo): the answer
     /// says how many entries were written.
     fn change_notation_library(&self, session: SessionId, change: NotationLibraryChange) -> Reply {
         self.in_library(session, move |open| match open.change_notation_library(change) {

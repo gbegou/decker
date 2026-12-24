@@ -83,7 +83,7 @@ impl Editor<'_> {
         self.commit(adding, selection)
     }
 
-    /// Adds a slide made for a purpose (a plan, the start of a section, the references)
+    /// Adds a slide made for a purpose (an outline, the start of a section, the references)
     /// after those selected, as [`Editor::add_slide`] adds a plain one.
     ///
     /// # Errors

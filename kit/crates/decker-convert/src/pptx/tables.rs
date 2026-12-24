@@ -12,8 +12,8 @@ use decker_doc::Align;
 use decker_slides::TableBox;
 
 use super::elements::Placed;
-use super::markup::{emu, frame, hundredths, solid, Turn};
-use super::text::{paragraph_properties, Look};
+use super::markup::{emu, frame, hundredths, solid, Orientation};
+use super::text::{paragraph_properties, RunDefaults};
 use super::{Part, Writer};
 
 impl Writer<'_> {
@@ -42,8 +42,8 @@ impl Writer<'_> {
             body.push_str("</a:tr>");
         }
         let header = if table.table.header_rows > 0 { " firstRow=\"1\"" } else { "" };
-        // The frame of a table is never turned.
-        let frame = frame("p:xfrm", placed.rect, Turn::default());
+        // The frame of a table is never rotated.
+        let frame = frame("p:xfrm", placed.rect, Orientation::default());
         format!(
             "<p:graphicFrame><p:nvGraphicFramePr>{}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/>\
              </p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>{frame}<a:graphic>\
@@ -77,9 +77,9 @@ impl Writer<'_> {
             None => {}
         }
         let align = grid.columns.get(column).map(|own| own.align).unwrap_or(Align::Left);
-        let look = Look { size: table.size, font: None };
+        let defaults = RunDefaults { size: table.size, font: None };
         let text = grid.cell(row, column).cloned().unwrap_or_default();
-        let runs = self.runs(part, &text, &look);
+        let runs = self.runs(part, &text, &defaults);
         let size = table.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
         let end = format!("<a:endParaRPr{size}/>");
         let mut properties = String::new();

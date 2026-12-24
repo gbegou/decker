@@ -134,12 +134,12 @@ impl Importer<'_> {
             Ok(parsed) => parsed,
             Err(error) => {
                 let message = format!("Could not read the YAML header ({error}): it was left out.");
-                self.remark("pandoc.header", header.number, message);
+                self.report("pandoc.header", header.number, message);
                 return;
             }
         };
         let Some(Yaml::Hash(map)) = parsed.first() else {
-            self.remark("pandoc.header", header.number, "The YAML header is not a map: it was left out.".into());
+            self.report("pandoc.header", header.number, "The YAML header is not a map: it was left out.".into());
             return;
         };
         let mut meta = Metadata::default();

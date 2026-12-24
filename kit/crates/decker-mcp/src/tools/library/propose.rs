@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use decker_host::completed_notations;
 use decker_science::bib::{count_keywords, fold, normal_form, BibField, BibSource, Known};
 use decker_session::{
-    EntryEdit, EntryKind, FieldProposal, MasterKind, NotationChange, OpenLibrary, ProposalKind, Proposals, Spelled,
+    EntryEdit, EntryKind, FieldProposal, LibraryKind, NotationChange, OpenLibrary, ProposalKind, Proposals, Spelled,
     Words,
 };
 use schemars::JsonSchema;
@@ -207,7 +207,7 @@ fn refuse_known(source: &BibSource, fields: &[FieldProposal]) -> Result<(), Stop
 
 /// Proposes an entry.
 fn propose(desk: &Desk, caller: &Caller, asked: Entry) -> Answer {
-    let library = opened(desk, caller, asked.library.as_deref(), MasterKind::Bibliography)?;
+    let library = opened(desk, caller, asked.library.as_deref(), LibraryKind::Bibliography)?;
     let source = entries(&library)?;
     let key = asked.key.as_deref().map(|key| entry(source, key).map(|entry| entry.key.clone())).transpose()?;
     let mut fields = values(&asked, source)?;
@@ -246,7 +246,7 @@ fn attached(library: &OpenLibrary, key: Option<&str>, path: &std::path::Path) ->
 
 /// Proposes a notation.
 fn propose_notation(desk: &Desk, caller: &Caller, asked: Notation) -> Answer {
-    let library = opened(desk, caller, asked.library.as_deref(), MasterKind::Notations)?;
+    let library = opened(desk, caller, asked.library.as_deref(), LibraryKind::Notations)?;
     let view = library.notations_view();
     let language = view.languages.first().cloned().unwrap_or_else(|| "en".to_string());
     let existing = |name: &str| view.rows.iter().find(|row| row.entry.name == name).map(|row| row.entry.clone());

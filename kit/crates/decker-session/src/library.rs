@@ -1,8 +1,8 @@
-//! The master library: the person's own `.bib` file, from which entries are cited into
+//! The library: the person's own `.bib` file, from which entries are cited into
 //! documents, and where the single set of keywords is kept.
 //!
-//! How the file is named, read, kept parsed and changed is shared with the master
-//! notations file (`master.rs`). What is here is what is about entries: the summaries a
+//! How the file is named, read, kept parsed and changed is shared with the notation
+//! library (`library_file.rs`). What is here is what is about entries: the summaries a
 //! window lists, and the changes to keywords and the entries sent back.
 
 use std::collections::HashMap;
@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::companions::Companions;
-use crate::master::{Master, Presence};
-use crate::settings::{MasterKind, Settings};
+use crate::library_file::{LibraryFile, Presence};
+use crate::settings::{LibraryKind, Settings};
 
 /// A keyword and how many entries have it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -100,22 +100,22 @@ pub struct LibraryChanged {
     pub count: usize,
 }
 
-/// The master library of entries of an open document's person.
+/// The library of entries of an open document's person.
 #[derive(Debug, Clone)]
 pub struct Library {
-    /// The file, shared with the master notations (see `master.rs`).
-    master: Master<BibSource>,
+    /// The file, shared with the notation library (see `library_file.rs`).
+    file: LibraryFile<BibSource>,
 }
 
 impl Library {
     /// The library of the settings given.
     pub fn new(settings: Settings) -> Library {
-        Library { master: Master::new(settings, MasterKind::Bibliography) }
+        Library { file: LibraryFile::new(settings, LibraryKind::Bibliography) }
     }
 
     /// The entry of key `key` in the library as last read.
     pub fn entry(&self, key: &str) -> Option<&BibEntry> {
-        self.master.parsed().and_then(|source| source.entry(key))
+        self.file.parsed().and_then(|source| source.entry(key))
     }
 
     /// Whether an entry of the library and one of a document are the same, once the
@@ -126,7 +126,7 @@ impl Library {
 
     /// The library as last read, in pieces.
     pub fn source(&self) -> Option<&BibSource> {
-        self.master.parsed()
+        self.file.parsed()
     }
 
     /// Sets the library file (`None` clears the setting) and reads it.
@@ -135,22 +135,22 @@ impl Library {
     ///
     /// A sentence saying why the setting could not be saved.
     pub fn choose(&mut self, path: Option<&str>) -> Result<(), String> {
-        self.master.choose(path)
+        self.file.choose(path)
     }
 
     /// Reads the file again when `reload` is asked or the setting changed, else keeps what
     /// was read. A file that cannot be read leaves no library and says why.
     pub fn load(&mut self, reload: bool) {
-        self.master.load(reload);
+        self.file.load(reload);
     }
 
     /// The library for the panel, read again when `reload` is asked. `companions` tells which
     /// entries the document already has.
     pub fn view(&mut self, reload: bool, companions: &Companions) -> LibraryView {
         self.load(reload);
-        let path = self.master.path_text();
-        let Some(source) = self.master.parsed() else {
-            return LibraryView { path, error: self.master.error().map(str::to_string), ..Default::default() };
+        let path = self.file.path_text();
+        let Some(source) = self.file.parsed() else {
+            return LibraryView { path, error: self.file.error().map(str::to_string), ..Default::default() };
         };
         let mut mine: HashMap<&str, &BibEntry> = HashMap::new();
         for bibliography in &companions.bibliography {
@@ -189,7 +189,7 @@ impl Library {
     /// A sentence saying why: no library is set, the file cannot be read or written. The
     /// file is then as it was.
     pub fn change(&mut self, change: LibraryChange, texts: &[String]) -> Result<LibraryChanged, String> {
-        let count = self.master.rewrite(|source| apply(source, change, texts))?;
+        let count = self.file.rewrite(|source| apply(source, change, texts))?;
         Ok(LibraryChanged { count })
     }
 }

@@ -6,21 +6,21 @@
     /** What was done. */
     text: string;
     /** What there is to read: what could not be exported as it is, say. */
-    remarks?: string[];
+    problems?: string[];
     /** The name of that list, for a screen reader. */
     label?: string;
     /** Closes the line. */
     onclose: () => void;
   }
-  let { text, remarks = [], label, onclose }: Props = $props();
+  let { text, problems = [], label, onclose }: Props = $props();
 </script>
 
 <div class="question" role="status">
   {text}
   <button type="button" onclick={onclose}>{say("news.close")}</button>
-  {#if remarks.length > 0}
+  {#if problems.length > 0}
     <ul aria-label={label}>
-      {#each remarks as remark}<li>{remark}</li>{/each}
+      {#each problems as problem}<li>{problem}</li>{/each}
     </ul>
   {/if}
 </div>

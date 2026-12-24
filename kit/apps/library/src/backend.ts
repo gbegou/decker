@@ -7,13 +7,13 @@
 import type { Backend } from "$ui/backend/backend";
 import { askPath, fileFilter, withExtension } from "$ui/backend/files";
 import { SocketBackend } from "$ui/backend/socket";
-import type { MasterKind } from "$ui/wire/MasterKind";
+import type { LibraryKind } from "$ui/wire/LibraryKind";
 import { TauriBackend } from "./tauri";
 import { say } from "$ui/words/words";
 
 /** What a window is asked to show. */
 export interface Asked {
-  kind: MasterKind;
+  kind: LibraryKind;
   /** The file; `null` for the person's own library. */
   path: string | null;
   /** The document that asks: "Cite" goes to it. */
@@ -27,7 +27,7 @@ export interface LibraryBackend extends Backend {
   /** What this window is for; `null` when the person chooses. */
   asked(): Promise<Asked | null>;
   /** Says which file this window shows, once it is chosen. */
-  showing(kind: MasterKind, path: string): void;
+  showing(kind: LibraryKind, path: string): void;
   /** Hears when a document asks for this window, which is open already. */
   onAsked(listener: (from: string | null) => void): () => void;
   /** Hears the files dropped, and whether some are held over the window. */
@@ -37,7 +37,7 @@ export interface LibraryBackend extends Backend {
   /** Asks the person for one PDF. */
   choosePdf(): Promise<string | null>;
   /** Asks the person where to make a new library. */
-  chooseNewLibrary(kind: MasterKind): Promise<string | null>;
+  chooseNewLibrary(kind: LibraryKind): Promise<string | null>;
   /** Asks the person for a library of either kind. */
   chooseAnyLibrary(): Promise<string | null>;
   /** Asks for a document or a presentation, to know what it cites. */
@@ -47,10 +47,10 @@ export interface LibraryBackend extends Backend {
 }
 
 /** The name proposed for a new library. */
-export const NEW_FILE: Record<MasterKind, string> = { Bibliography: "library.bib", Notations: "notations.toml" };
+export const NEW_FILE: Record<LibraryKind, string> = { Bibliography: "library.bib", Notations: "notations.toml" };
 
 /** What a library file holds, by its ending. */
-export const kindOf = (path: string): MasterKind => (path.toLowerCase().endsWith(".toml") ? "Notations" : "Bibliography");
+export const kindOf = (path: string): LibraryKind => (path.toLowerCase().endsWith(".toml") ? "Notations" : "Bibliography");
 
 /** The backend of a page. */
 class BrowserBackend extends SocketBackend implements LibraryBackend {
@@ -99,7 +99,7 @@ class BrowserBackend extends SocketBackend implements LibraryBackend {
     return askPath(fileFilter("file.pdf", "pdf").name);
   }
 
-  async chooseNewLibrary(kind: MasterKind): Promise<string | null> {
+  async chooseNewLibrary(kind: LibraryKind): Promise<string | null> {
     const path = askPath(say("file.libraries"), NEW_FILE[kind]);
     return path ? withExtension(path, kind === "Notations" ? "toml" : "bib") : null;
   }

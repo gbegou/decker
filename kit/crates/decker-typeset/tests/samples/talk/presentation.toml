@@ -8,7 +8,7 @@ preamble = "#let depth = $h$"
 [[authors]]
 name = "Ana Lopes"
 
-# The theme: its fonts and colors, the look of its placeholders, and a footer drawn on
+# The theme: its fonts and colors, the style of its placeholders, and a footer drawn on
 # every slide, with the number of the slide and its section.
 [[themes]]
 name = "Ocean"
@@ -90,7 +90,7 @@ placeholder = "subtitle"
 [[slides.elements.paragraphs]]
 text = "Ana Lopes, with @cfd"
 
-# Slide 2: a plan, then text with bullets that appear one click after the other, a
+# Slide 2: an outline, then text with bullets that appear one click after the other, a
 # formula with the notations, a citation.
 [[slides]]
 layout = "Title and content"
@@ -127,7 +127,7 @@ opacity = 1.0
 duration = 0.3
 
 [[slides.elements]]
-type = "plan"
+type = "outline"
 rect = [660.0, 129.6, 260.0, 200.0]
 
 [[slides.elements]]

@@ -39,7 +39,7 @@ pub struct SlideLayers {
 /// One layer of a slide: an element that changes, or what does not.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct SlideLayer {
-    /// The element that changes: the window places, turns and fades its picture. `None`
+    /// The element that changes: the window places, rotates and fades its picture. `None`
     /// for a picture of the whole slide (what does not change, the notes).
     pub element: Option<ElementId>,
     /// The room around the element in its pictures, on each side, in points; 0 for a
@@ -71,9 +71,9 @@ pub struct ElementFrame {
     /// slide selects a group whole.
     pub group: Option<ElementId>,
     /// Its rectangle on the page, in points from the top left corner, before it is
-    /// turned.
+    /// rotated.
     pub rect: Rect,
-    /// How far it is turned clockwise about the centre of `rect`, in degrees.
+    /// How far it is rotated clockwise about the centre of `rect`, in degrees.
     pub rotation: f64,
 }
 
@@ -108,7 +108,7 @@ pub struct SlideShown {
 /// behind the selected letters, the style typing takes.
 ///
 /// The caret and the boxes are in points of the page **as if the element were not
-/// turned**: a window draws them turned with the element, by the rotation of its frame
+/// rotated**: a window draws them rotated with the element, by the rotation of its frame
 /// about the centre of the frame (see [`ElementFrame`]).
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct TextShown {

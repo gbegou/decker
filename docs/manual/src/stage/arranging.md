@@ -4,7 +4,7 @@
 
 - **Drag** an element to move it. Thin lines show when it is aligned with another or with the middle of the
   slide, and it snaps there. **View, Snap to guides** switches this off.
-- Drag a **corner** to change the size, the round handle above to **turn** it.
+- Drag a **corner** to change the size, the round handle above to **rotate** it.
 - **Shift+click** adds an element to the selection. Dragging on the empty slide selects what is in the
   rectangle.
 

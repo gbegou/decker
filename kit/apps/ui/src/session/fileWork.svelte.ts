@@ -18,7 +18,7 @@ export interface Elsewhere {
 /** The files a window reads and writes for the person, beside the one that is open. */
 export class FileWork {
   /** What was just exported: where, and what could not be written as it is; until the person has seen it. */
-  exported = $state<{ path: string; remarks: string[] } | null>(null);
+  exported = $state<{ path: string; problems: string[] } | null>(null);
 
   constructor(
     private readonly backend: Backend,
@@ -44,12 +44,12 @@ export class FileWork {
 
   /**
    * A message that only tells something done goes with the next key: nobody has to close it.
-   * One with remarks to read stays, until Escape or its button.
+   * One with problems to read stays, until Escape or its button.
    */
   dismiss(event: KeyboardEvent): void {
     if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
     this.file.told = null;
-    if (this.exported && (event.key === "Escape" || this.exported.remarks.length === 0)) this.exported = null;
+    if (this.exported && (event.key === "Escape" || this.exported.problems.length === 0)) this.exported = null;
   }
 
   /** Opens the address of a link in the browser, where the backend can. */
@@ -83,12 +83,12 @@ export class FileWork {
     const path = await this.backend.chooseTarget(name);
     if (!path) return;
     await this.attempt(async () => {
-      this.exported = { path, remarks: await write(path) };
+      this.exported = { path, problems: await write(path) };
     });
   }
 
   /** Asks where to write, under a proposed name, and exports in another format there. */
   exportAs(format: ExportFormat, name: string): Promise<void> {
-    return this.exportWith(name, async (path) => (await this.file.exportAs(format, path)).map((remark) => remark.message));
+    return this.exportWith(name, async (path) => (await this.file.exportAs(format, path)).map((problem) => problem.message));
   }
 }

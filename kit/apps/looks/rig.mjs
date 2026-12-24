@@ -37,10 +37,10 @@ function freePort() {
 /** Starts everything for the apps named. */
 export async function start(names) {
   const port = await freePort();
-  const configFolder = await mkdtemp(join(tmpdir(), "decker-looks-config-"));
+  const settingsFolder = await mkdtemp(join(tmpdir(), "decker-looks-config-"));
   const serve = spawn(decker, ["serve", "--assistants", "--port", String(port)], {
     stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+    env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder },
   });
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
@@ -88,7 +88,7 @@ export async function start(names) {
       await browser.close();
       for (const site of Object.values(sites)) await new Promise((resolve) => site.httpServer.close(resolve));
       serve.kill();
-      for (const folder of [configFolder, ...outs]) await rm(folder, { recursive: true, force: true });
+      for (const folder of [settingsFolder, ...outs]) await rm(folder, { recursive: true, force: true });
     },
   };
 }

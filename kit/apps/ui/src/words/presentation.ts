@@ -17,7 +17,7 @@ export const presentation = {
   "open.help@slides": help("Open another presentation."),
   "insertSymbolList.help@slides": explain("Insert the list of the notations used in the presentation."),
   "toggleVersions.help@slides": help("Show or hide the versions of the presentation, to save, compare or restore one."),
-  "toggleRemarks.help@slides": explain("Show or hide the errors and warnings about the presentation."),
+  "toggleProblems.help@slides": explain("Show or hide the errors and warnings about the presentation."),
   "openBibliography.help@slides": explain("Open your bibliography in decker Library, to cite from it in this presentation."),
   "openNotations.help@slides": explain("Open your notations in decker Library, to use them in this presentation."),
   "macros.document@slides": status("This presentation"),

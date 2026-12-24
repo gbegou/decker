@@ -76,7 +76,7 @@ fn the_slide_number_is_a_field() {
 }
 
 #[test]
-fn a_picture_is_cropped_masked_flipped_and_turned() {
+fn a_picture_is_cropped_masked_flipped_and_rotated() {
     let picture = PictureBox {
         picture: Picture {
             source: "dot.png".into(),
@@ -144,7 +144,7 @@ fn a_table_has_its_grid_its_merges_and_its_fills() {
 }
 
 #[test]
-fn a_turned_table_is_written_upright_and_reported() {
+fn a_rotated_table_is_written_upright_and_reported() {
     let attrs = ElementAttrs { rotation: 10.0, ..at(0.0, 0.0, 100.0, 40.0) };
     let (slide, diagnostics) =
         alone(attrs, ElementKind::Table(TableBox { table: Table::new(1, 1), ..TableBox::default() }));
@@ -153,7 +153,7 @@ fn a_turned_table_is_written_upright_and_reported() {
 }
 
 #[test]
-fn a_group_holds_its_elements_in_its_own_frame_and_turns() {
+fn a_group_holds_its_elements_in_its_own_frame_and_rotates() {
     let place = tempfile::tempdir().expect("a folder");
     let mut presentation = Presentation::new();
     let slide = presentation.push_slide(SlideAttrs::default());
@@ -212,10 +212,10 @@ fn typst_markup_is_a_placeholder_and_reported() {
 }
 
 #[test]
-fn a_plan_is_its_text_and_reported_once() {
+fn an_outline_is_its_text_and_reported_once() {
     let outline = Outline { size: None, color: None, highlight: None, subsections: false };
     let (_, diagnostics) = alone(at(0.0, 0.0, 100.0, 100.0), ElementKind::Outline(outline));
-    assert_eq!(codes(&diagnostics), ["pptx.plan"]);
+    assert_eq!(codes(&diagnostics), ["pptx.outline"]);
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn builds_are_animations_of_the_main_sequence() {
     assert!(slide.contains("presetClass=\"entr\""), "{slide}");
     assert!(slide.contains("<p:animRot by=\"5400000\">"), "{slide}");
     assert!(slide.contains("nodeType=\"afterEffect\""), "{slide}");
-    assert!(slide.contains("<p:cond delay=\"1000\"/>"), "the fill waits for the turn: {slide}");
+    assert!(slide.contains("<p:cond delay=\"1000\"/>"), "the fill waits for the rotation: {slide}");
     assert!(slide.contains("<p:attrName>fillcolor</p:attrName>"), "{slide}");
     assert!(slide.contains("presetClass=\"exit\""), "{slide}");
     assert!(!slide.contains("hidden=\"1\""), "it is shown later: {slide}");

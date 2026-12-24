@@ -1,7 +1,7 @@
 //! The presentation: its slides, layouts and themes, and how its elements are found.
 //!
 //! [`Presentation`] is all that `presentation.toml` says, in memory: the slides, and the layouts
-//! and themes that give them their look. As in a document, the content is private and changed by
+//! and themes that give them their style. As in a document, the content is private and changed by
 //! operations only (`operation.rs`), so that every change can be undone.
 //!
 //! An element is found by its number wherever it is: on a slide, on a layout, on a theme, or
@@ -46,7 +46,7 @@ pub enum Container {
     Theme(String),
 }
 
-/// A section or a subsection of the presentation, as the plan and the presenter list them.
+/// A section or a subsection of the presentation, as the outline and the presenter list them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Section {
     /// 1 for a section, 2 for a subsection.

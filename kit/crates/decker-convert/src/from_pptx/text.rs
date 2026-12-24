@@ -28,7 +28,7 @@ const MATH_FONT: &str = "Cambria Math";
 /// What the runs of a paragraph give it: its size and its font, from the first run that
 /// has them, and whether runs disagree.
 #[derive(Debug, Clone, Default)]
-struct Look {
+struct CommonStyle {
     /// The size of the characters, in points.
     size: Option<f64>,
     /// The font of the characters.
@@ -37,7 +37,7 @@ struct Look {
     mixed: bool,
 }
 
-impl Look {
+impl CommonStyle {
     /// Takes the size and font of a run.
     fn take(&mut self, size: Option<f64>, font: Option<String>) {
         match (self.size, size) {
@@ -54,7 +54,7 @@ impl Look {
 }
 
 impl Reader<'_> {
-    /// A text body; `inherit` is the look of its placeholder, for what its paragraphs do
+    /// A text body; `inherit` is the style of its placeholder, for what its paragraphs do
     /// not say.
     pub(super) fn body(&mut self, sheet: &Sheet, body: Node<'_, '_>, inherit: &PlaceholderStyle) -> TextBody {
         let properties = child(body, A, "bodyPr");
@@ -92,13 +92,13 @@ impl Reader<'_> {
             }
         }
         let align = properties.and_then(|properties| properties.attribute("algn")).map(align);
-        let mut look = Look::default();
-        let inlines = self.inlines(sheet, node, &mut look);
+        let mut common = CommonStyle::default();
+        let inlines = self.inlines(sheet, node, &mut common);
         if inlines.is_empty() {
             let end = child(node, A, "endParaRPr");
-            look.take(end.and_then(|end| number(end, "sz")).map(|size| size / 100.0), None);
+            common.take(end.and_then(|end| number(end, "sz")).map(|size| size / 100.0), None);
         }
-        if look.mixed {
+        if common.mixed {
             let message = "A paragraph with several fonts or text sizes takes those of its first characters.";
             self.once(&sheet.place, "pptx.sizes", message);
         }
@@ -106,8 +106,8 @@ impl Reader<'_> {
             text: Text::from_inlines(inlines),
             align: align.or(inherit.align).unwrap_or_default(),
             bullet,
-            size: look.size,
-            font: look.font,
+            size: common.size,
+            font: common.font,
         }
     }
 
@@ -119,7 +119,7 @@ impl Reader<'_> {
             if rank > 0 {
                 inlines.push(Inline::new(InlineKind::LineBreak));
             }
-            inlines.extend(self.inlines(sheet, paragraph, &mut Look::default()));
+            inlines.extend(self.inlines(sheet, paragraph, &mut CommonStyle::default()));
         }
         // A text that ends on breaks has empty paragraphs at its end, which are dropped.
         while inlines.last().is_some_and(|inline| matches!(inline.kind, InlineKind::LineBreak)) {
@@ -130,14 +130,14 @@ impl Reader<'_> {
 
     /// The runs, breaks, fields and formulas of a paragraph, with the size and font of
     /// its runs given to `look`.
-    fn inlines(&mut self, sheet: &Sheet, paragraph: Node<'_, '_>, look: &mut Look) -> Vec<Inline> {
+    fn inlines(&mut self, sheet: &Sheet, paragraph: Node<'_, '_>, common: &mut CommonStyle) -> Vec<Inline> {
         let mut inlines = Vec::new();
         for node in super::xml::elements(paragraph) {
             match node.tag_name().name() {
                 "r" | "fld" => {
                     let properties = child(node, A, "rPr");
                     let (style, size, font) = self.run_style(sheet, properties);
-                    look.take(size, font);
+                    common.take(size, font);
                     let words: String = children(node, A, "t").filter_map(|text| text.text()).collect();
                     let slide_number = node.tag_name().name() == "fld" && node.attribute("type") == Some("slidenum");
                     let words = if slide_number { String::from("{{number}}") } else { words };
