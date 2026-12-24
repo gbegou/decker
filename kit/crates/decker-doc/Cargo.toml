@@ -15,6 +15,8 @@ schemars.workspace = true
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 toml = "0.9"
+# Takes the accents off the letters of a title, for the name of a file or a label.
+unicode-normalization = "0.1"
 decker-text.workspace = true
 decker-layout.workspace = true
 decker-science.workspace = true

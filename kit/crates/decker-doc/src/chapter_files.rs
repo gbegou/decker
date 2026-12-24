@@ -1,0 +1,276 @@
+//! Chapters kept in files of their own: which there are, and what each holds.
+//!
+//! In memory a document is one list of blocks, whole. The heading of a chapter says in which
+//! file the chapter is kept ([`crate::Heading::file`]), and nothing else has to: a paragraph
+//! typed or pasted is in the file of the chapter it is in. Reading joins the files and saving
+//! splits them (`format/files.rs`); everything between works on the whole document.
+//!
+//! A file holds **one chapter**: from its heading of level 1 to the next heading of level 1.
+//! The lists that close the document (its bibliography, its index) belong to no chapter and
+//! stay in the file of the document. See `docs/dev/architecture/chapters.md`.
+
+use std::collections::BTreeSet;
+use std::ops::Range;
+
+use decker_text::Text;
+
+use crate::block::{Block, BlockAttrs, BlockKind, Heading};
+use crate::document::Document;
+use crate::label::{folded, slug};
+
+/// The folder decker puts the files of chapters in.
+const FOLDER: &str = "chapters";
+/// How the name of the file of a chapter ends.
+const ENDING: &str = ".md";
+/// What the title of a chapter whose file could not be read starts with.
+const UNREAD: &str = "Chapter not read: ";
+
+/// A chapter kept in a file of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChapterFile<'a> {
+    /// The file, from the folder of the document: `chapters/tank.md`.
+    pub file: &'a str,
+    /// The ranks of its blocks, its heading first.
+    pub blocks: Range<usize>,
+    /// Whether the file could not be read: the document only has a title that says so.
+    /// Such a file must not be written, or what it holds would be lost.
+    pub unread: bool,
+}
+
+/// Whether a name can be that of the file of a chapter: a file of the folder of the
+/// document, or of a folder in it, that ends in `.md`.
+///
+/// A document may come from anybody. A name with `..` or one that starts at the root of the
+/// disk would let it read and write elsewhere, so those are refused, with what some system
+/// does not take in a name, hidden files, and the file of the document itself.
+///
+/// ```
+/// use decker_doc::is_chapter_file_name;
+///
+/// assert!(is_chapter_file_name("chapters/tank.md"));
+/// assert!(!is_chapter_file_name("../tank.md"));
+/// assert!(!is_chapter_file_name("/etc/tank.md"));
+/// assert!(!is_chapter_file_name("document.md"));
+/// ```
+pub fn is_chapter_file_name(name: &str) -> bool {
+    /// Letters Windows takes in no name of file; `\` would also cut the name there.
+    const REFUSED: &str = "\\:*?\"<>|";
+    let fits = |part: &str| {
+        !part.is_empty()
+            // `..`, `.` and hidden files.
+            && !part.starts_with('.')
+            // Windows drops a dot or a space at the end: two names would be one file.
+            && !part.ends_with(['.', ' '])
+            && !part.starts_with(' ')
+            && !part.chars().any(|letter| letter.is_control() || REFUSED.contains(letter))
+    };
+    name.split('/').all(fits) && name.ends_with(ENDING) && name.to_lowercase() != "document.md"
+}
+
+/// The key two names share when they are one file on a disk that does not tell capitals
+/// apart, as those of Windows and macOS.
+pub(crate) fn same_file_key(name: &str) -> String {
+    name.to_lowercase()
+}
+
+/// The title that stands for a chapter whose file could not be read. It is known again by its
+/// words, so that the document is written back as it was read and the file is left alone.
+pub(crate) fn unread_heading(file: &str) -> Heading {
+    Heading { text: Text::plain(&format!("{UNREAD}{file}")), file: Some(file.to_string()), ..Heading::default() }
+}
+
+/// Whether blocks are only the title that stands for a chapter that could not be read.
+fn is_unread(blocks: &[Block], file: &str) -> bool {
+    let [Block { attrs, kind: BlockKind::Heading(heading), .. }] = blocks else { return false };
+    *attrs == BlockAttrs::default() && *heading == unread_heading(file)
+}
+
+/// The ranks of the blocks that are inside no other, as they are written in the file.
+fn outer_blocks(blocks: &[Block]) -> Vec<usize> {
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < blocks.len() {
+        found.push(at);
+        let inside = blocks[at + 1..].iter().take_while(|block| block.attrs.continues).count();
+        at += 1 + if blocks[at].kind.holds_blocks() { inside } else { 0 };
+    }
+    found
+}
+
+/// Where the lists that close a document start: the rank after its last block when there are
+/// none.
+fn closing_lists(blocks: &[Block], outer: &[usize]) -> usize {
+    let lists = outer.iter().rev().take_while(|rank| matches!(blocks[**rank].kind, BlockKind::Listing(_)));
+    lists.last().copied().unwrap_or(blocks.len())
+}
+
+/// The heading that starts a chapter, when a block is one.
+fn chapter_heading(block: &Block) -> Option<&Heading> {
+    match &block.kind {
+        BlockKind::Heading(heading) if heading.level == 1 => Some(heading),
+        _ => None,
+    }
+}
+
+impl Document {
+    /// The chapters of the document: the ranks of the blocks of each, its heading of level 1
+    /// first. What comes before the first heading, and the lists that close the document, are
+    /// in none.
+    pub fn chapters(&self) -> Vec<Range<usize>> {
+        let blocks = self.blocks();
+        let outer = outer_blocks(blocks);
+        let end = closing_lists(blocks, &outer);
+        let starts: Vec<usize> =
+            outer.into_iter().filter(|rank| *rank < end && chapter_heading(&blocks[*rank]).is_some()).collect();
+        let ends = starts.iter().skip(1).copied().chain([end]);
+        starts.iter().copied().zip(ends).map(|(start, end)| start..end).collect()
+    }
+
+    /// The chapters kept in a file of their own, in their order.
+    ///
+    /// A chapter whose file has a name that cannot be used, or the name of a chapter before it,
+    /// is left out: it is kept in the file of the document, so that no chapter is ever written
+    /// over another.
+    ///
+    /// ```
+    /// use std::collections::BTreeSet;
+    ///
+    /// let source = "Before.\n\n::: {.chapter file=\"chapters/tank.md\"}\n# The tank\n\nLong.\n:::\n\n# The end\n";
+    /// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+    /// let files = document.chapter_files();
+    /// assert_eq!(files.len(), 1);
+    /// assert_eq!((files[0].file, files[0].blocks.clone()), ("chapters/tank.md", 1..3));
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    pub fn chapter_files(&self) -> Vec<ChapterFile<'_>> {
+        let blocks = self.blocks();
+        let mut taken = BTreeSet::new();
+        let mut found = Vec::new();
+        for chapter in self.chapters() {
+            let Some(file) = chapter_heading(&blocks[chapter.start]).and_then(|heading| heading.file.as_deref()) else {
+                continue;
+            };
+            let unread = is_unread(&blocks[chapter.clone()], file);
+            let free = taken.insert(same_file_key(file));
+            // A chapter that was not read is written as it was found, whatever its name: it
+            // is never a file to write.
+            if unread || free && is_chapter_file_name(file) {
+                found.push(ChapterFile { file, blocks: chapter, unread });
+            }
+        }
+        found
+    }
+
+    /// The document with every chapter in the one file: for a format that has one file, and
+    /// for blocks taken out of the document.
+    #[must_use]
+    pub fn in_one_file(&self) -> Document {
+        let mut whole = self.clone();
+        for kind in whole.kinds_mut() {
+            if let BlockKind::Heading(heading) = kind {
+                heading.file = None;
+            }
+        }
+        whole
+    }
+
+    /// A name for the file of a chapter, from the label of its heading or else its title, that
+    /// none of the names `taken` is: `chapters/tank.md`, else `chapters/tank-2.md`.
+    pub(crate) fn chapter_file_name(&self, heading: &Block, taken: &BTreeSet<String>) -> String {
+        let label = heading.attrs.label.as_deref().map(|label| label.split_once(':').map_or(label, |(_, own)| own));
+        // `:` is in no name of file on Windows.
+        let from_label = label.map(|label| folded(label).replace(':', "-"));
+        let title = || heading.kind.text(&crate::Part::Body).map(|text| slug(&text.to_plain())).unwrap_or_default();
+        let words = from_label.unwrap_or_else(title);
+        let words = if words.is_empty() { "chapter" } else { &words };
+        let plain = format!("{FOLDER}/{words}{ENDING}");
+        let numbered = (2..).map(|number: usize| format!("{FOLDER}/{words}-{number}{ENDING}"));
+        let mut names = std::iter::once(plain.clone()).chain(numbered);
+        names.find(|name| !taken.contains(&same_file_key(name))).unwrap_or(plain)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::format;
+
+    /// A document from its text.
+    fn read(source: &str) -> Document {
+        format::read(source, &BTreeSet::new()).expect("a document")
+    }
+
+    /// A division that keeps a chapter with this title in a file.
+    fn kept(file: &str, title: &str) -> String {
+        format!("::: {{.chapter file=\"{file}\"}}\n# {title}\n\nWords.\n:::\n\n")
+    }
+
+    /// The files of a document with the blocks of each.
+    fn files(document: &Document) -> Vec<(&str, Range<usize>)> {
+        document.chapter_files().into_iter().map(|one| (one.file, one.blocks)).collect()
+    }
+
+    #[test]
+    fn names_that_leave_the_folder_or_fail_on_a_system_are_refused() {
+        for good in ["tank.md", "chapters/tank.md", "a/b/c.md", "chapters/été 2.md"] {
+            assert!(is_chapter_file_name(good), "{good}");
+        }
+        for bad in [
+            "",
+            ".md",
+            "tank",
+            "tank.txt",
+            "../a.md",
+            "a/../b.md",
+            "a/./b.md",
+            "/a.md",
+            "a//b.md",
+            "C:/a.md",
+            "a\\b.md",
+            "a\n.md",
+            ".git/a.md",
+            "a./b.md",
+            "a /b.md",
+            "a?.md",
+            "document.md",
+            "Document.MD",
+            "Document.md",
+        ] {
+            assert!(!is_chapter_file_name(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_chapter_goes_to_the_next_one_and_leaves_the_closing_lists() {
+        let source = format!(
+            "Before.\n\n{}# In place\n\n{}Typed after.\n\n::: {{#refs}}\n:::\n\n::: {{.index}}\n:::\n",
+            kept("chapters/a.md", "A"),
+            kept("chapters/b.md", "B")
+        );
+        let document = read(&source);
+        assert_eq!(files(&document), [("chapters/a.md", 1..3), ("chapters/b.md", 4..7)]);
+        assert_eq!(document.chapters(), [1..3, 3..4, 4..7]);
+        assert_eq!(document.blocks().len(), 9);
+    }
+
+    #[test]
+    fn a_title_inside_a_quotation_starts_no_chapter() {
+        let document = read(&format!("{}> Said.\n>\n> # Not a chapter\n\nAfter.\n", kept("a.md", "A")));
+        assert_eq!(files(&document), [("a.md", 0..5)]);
+    }
+
+    #[test]
+    fn two_chapters_never_have_one_file() {
+        let document = read(&(kept("tank.md", "A") + &kept("Tank.md", "B") + &kept("../c.md", "C")));
+        assert_eq!(files(&document), [("tank.md", 0..2)]);
+    }
+
+    #[test]
+    fn a_name_comes_from_the_label_or_the_title_and_is_new() {
+        let document = read("# The Énergie of a tank {#sec:energy:deep}\n\n# The Énergie of a tank\n\n# …\n");
+        let taken = BTreeSet::from(["chapters/the-energie-of.md".to_string()]);
+        let names: Vec<_> =
+            document.blocks().iter().map(|heading| document.chapter_file_name(heading, &taken)).collect();
+        assert_eq!(names, ["chapters/energy-deep.md", "chapters/the-energie-of-2.md", "chapters/chapter.md"]);
+    }
+}

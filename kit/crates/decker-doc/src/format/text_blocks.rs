@@ -45,6 +45,8 @@ pub(super) fn read_heading(reader: &Reader, line: &str) -> Draft {
         // `{-}` is pandoc's short form of `{.unnumbered}`.
         numbered: !(attrs.has("unnumbered") || attrs.has("-")),
         appendix: attrs.has("appendix"),
+        // It is said by what is around the chapter: see `containers.rs`.
+        file: None,
     };
     (block, BlockKind::Heading(heading))
 }

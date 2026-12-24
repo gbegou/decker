@@ -1,0 +1,345 @@
+//! A document in several files: `document.md` and one file for each chapter that has one.
+//!
+//! In `document.md` such a chapter is a division with nothing in it:
+//!
+//! ```text
+//! ::: {.chapter file="chapters/tank.md"}
+//! :::
+//! ```
+//!
+//! and `chapters/tank.md` holds the chapter, after a header that says where the document is
+//! and has the comments on the chapter:
+//!
+//! ```text
+//! +++
+//! main = "../document.md"
+//! +++
+//!
+//! # The tank {#sec:tank}
+//!
+//! The tank is 30 m long.
+//! ```
+//!
+//! [`write_files`] cuts a document into these texts and [`join`] puts them together again. The
+//! joined text has each chapter inside its division. It is also what [`write`](super::write)
+//! gives and [`read`](super::read) reads, so that whatever works on the text of a document
+//! (its source, its recovery copy, the comparison of two versions) works on one text.
+//!
+//! # Comments
+//!
+//! In each chapter file the comments are numbered from 1: two people can both add the first
+//! comment of their chapter, and their files do not depend on each other. Joining gives them
+//! the numbers that follow those of `document.md`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+
+use decker_text::markdown::Names;
+use decker_text::Text;
+
+use super::blocks::{read_blocks, write_blocks, Reader};
+use super::containers::{chapter_file, write_chapter};
+use super::scan::{closing_colons, Fences};
+use super::{assembled, header, labels_of, split_header, FormatError};
+use crate::block::Block;
+use crate::chapter_files::{is_chapter_file_name, same_file_key};
+use crate::comment::{Comment, CommentId};
+use crate::comment_ids::{ids_in, renumbered};
+use crate::document::Document;
+
+/// The texts of the files of a document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Texts {
+    /// The text of `document.md`.
+    pub main: String,
+    /// The file of each chapter that has one, with its text, in their order. A chapter that
+    /// could not be read is not among them: its file is not to be written.
+    pub chapters: Vec<(String, String)>,
+}
+
+/// A text put together by [`join`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Joined {
+    /// The text of the whole document, as [`read`](super::read) takes it.
+    pub text: String,
+    /// The chapters that are not in it, or not from their file: the name of the file as it is
+    /// written in `document.md`, and why.
+    pub faults: Vec<(String, ChapterFault)>,
+}
+
+/// Why the file of a chapter was not read. Each is the end of a sentence that starts with its
+/// name: "chapters/tank.md is not found".
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ChapterFault {
+    /// There is no such file.
+    #[error("is not found")]
+    NotFound,
+    /// Its name is not that of a file decker may read.
+    #[error("is not the name of a file in the folder of the document that ends in .md")]
+    Name,
+    /// A chapter before it has the same file.
+    #[error("is the file of another chapter too")]
+    Twice,
+    /// `document.md` has the chapter itself. That one is taken, and the file is left alone.
+    #[error("is not used: the chapter is in document.md")]
+    InPlace,
+    /// Its header has something else than the place of the document and comments.
+    #[error("has a header that cannot be read: {0}")]
+    Header(String),
+    /// Something it opens is never closed, and would take in the chapters after it.
+    #[error("has a block that is never closed")]
+    Unclosed,
+}
+
+/// Whether the text of a document has its chapters in it, or only the names of their files.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Chapters {
+    /// Inside their divisions: the joined text.
+    Inside,
+    /// Left out: the text of `document.md`.
+    Apart,
+}
+
+/// The lines of the blocks of a document, each chapter that has a file in its division.
+pub(super) fn body(document: &Document, chapters: Chapters) -> Vec<String> {
+    let blocks = document.blocks();
+    let mut lines = Vec::new();
+    // An empty line between what is there and what comes.
+    let mut add = |more: Vec<String>| {
+        if !lines.is_empty() && !more.is_empty() {
+            lines.push(String::new());
+        }
+        lines.extend(more);
+    };
+    let mut at = 0;
+    for chapter in document.chapter_files() {
+        add(write_blocks(&blocks[at..chapter.blocks.start], true));
+        let empty = chapter.unread || chapters == Chapters::Apart;
+        let inside = if empty { Vec::new() } else { write_blocks(&blocks[chapter.blocks.clone()], true) };
+        add(write_chapter(chapter.file, inside));
+        at = chapter.blocks.end;
+    }
+    add(write_blocks(&blocks[at..], true));
+    lines
+}
+
+/// Writes a document as the texts of its files.
+///
+/// A comment goes with the chapter its passage is in. One with passages in two files is
+/// written in both, and is two comments from then on; one without a passage stays in
+/// `document.md`.
+///
+/// # Errors
+///
+/// As [`write`](super::write).
+///
+/// ```
+/// use std::collections::BTreeSet;
+///
+/// let source = "::: {.chapter file=\"chapters/tank.md\"}\n# The tank\n:::\n";
+/// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+/// let texts = decker_doc::format::write_files(&document)?;
+/// assert_eq!(texts.main, "::: {.chapter file=\"chapters/tank.md\"}\n:::\n");
+/// assert_eq!(texts.chapters[0].0, "chapters/tank.md");
+/// assert_eq!(texts.chapters[0].1, "+++\nmain = \"../document.md\"\n+++\n\n# The tank\n");
+///
+/// // Joined, they are the text there was.
+/// let joined = decker_doc::format::join(&texts.main, |_| Some(texts.chapters[0].1.clone()));
+/// assert_eq!(joined.text, source);
+/// # Ok::<(), decker_doc::format::FormatError>(())
+/// ```
+pub fn write_files(document: &Document) -> Result<Texts, FormatError> {
+    let blocks = document.blocks();
+    let mut chapters = Vec::new();
+    // Where each comment is: only the ids of comments the document has count.
+    let known: BTreeSet<u64> = document.comments.iter().map(|comment| comment.id.0).collect();
+    let title_block = [&document.meta.title, &document.meta.summary];
+    let mut in_main: BTreeSet<u64> = title_block.into_iter().flat_map(Text::comment_ids).collect();
+    let mut in_chapters: BTreeSet<u64> = BTreeSet::new();
+    let mut at = 0;
+    for chapter in document.chapter_files() {
+        in_main.extend(ids_of(document, at..chapter.blocks.start));
+        at = chapter.blocks.end;
+        if chapter.unread {
+            continue;
+        }
+        let marked = ids_of(document, chapter.blocks.clone());
+        in_chapters.extend(marked.intersection(&known));
+        let text = chapter_text(document, chapter.file, &blocks[chapter.blocks.clone()], &marked)?;
+        chapters.push((chapter.file.to_string(), text));
+    }
+    in_main.extend(ids_of(document, at..blocks.len()));
+    let stays = |id: u64| in_main.contains(&id) || !in_chapters.contains(&id);
+    let comments: Vec<Comment> = document.comments.iter().filter(|one| stays(one.id.0)).cloned().collect();
+    let main = assembled(header::write(document, &comments)?, body(document, Chapters::Apart));
+    Ok(Texts { main, chapters })
+}
+
+/// The ids of the comments whose passages are in these blocks.
+fn ids_of(document: &Document, blocks: Range<usize>) -> BTreeSet<u64> {
+    document.blocks()[blocks].iter().flat_map(|block| ids_in(&block.kind)).collect()
+}
+
+/// The text of the file of a chapter. `marked` are the ids of the comments on it.
+fn chapter_text(
+    document: &Document,
+    file: &str,
+    blocks: &[Block],
+    marked: &BTreeSet<u64>,
+) -> Result<String, FormatError> {
+    // From 1 on, in the order they have.
+    let ids: BTreeMap<u64, u64> = marked.iter().copied().zip(1..).collect();
+    let comments: Vec<Comment> = document
+        .comments
+        .iter()
+        .filter_map(|comment| Some(Comment { id: CommentId(*ids.get(&comment.id.0)?), ..comment.clone() }))
+        .collect();
+    // One folder up for each folder the file is in.
+    let main = format!("{}document.md", "../".repeat(file.matches('/').count()));
+    let lines = if ids.is_empty() {
+        write_blocks(blocks, true)
+    } else {
+        write_blocks(&renumbered(blocks, &|id| ids.get(&id).copied().unwrap_or(id)), true)
+    };
+    Ok(assembled(header::write_chapter(main, &comments)?, lines))
+}
+
+/// Puts the files of a document together, as one text. `main` is the text of `document.md`;
+/// `read` gives the text of a file, from its name, or `None` when there is none.
+///
+/// Reading never fails on a chapter: one that is not there or cannot be read is left empty and
+/// told in [`Joined::faults`], so that the rest of a thesis opens. In the document it is then a
+/// title that says so ([`crate::ChapterFile::unread`]).
+///
+/// `read` is only asked for names that stay in the folder ([`is_chapter_file_name`]), each
+/// once.
+pub fn join(main: &str, mut read: impl FnMut(&str) -> Option<String>) -> Joined {
+    let main = main.replace("\r\n", "\n");
+    let (head, body) = split_header(&main);
+    let lines: Vec<&str> = body.lines().collect();
+    let highest = header::comment_ids(head).into_iter().chain(marked_in(body)).max().unwrap_or(0);
+    let mut joiner = Joiner { next_id: highest + 1, comments: Vec::new(), taken: BTreeSet::new(), faults: Vec::new() };
+    let mut out: Vec<String> = Vec::new();
+    let mut fences = Fences::default();
+    let mut at = 0;
+    while at < lines.len() {
+        let chapter = if fences.is_open() { None } else { chapter_file(lines[at]) };
+        let Some(file) = chapter else {
+            fences.is_inside(lines[at]);
+            out.push(lines[at].to_string());
+            at += 1;
+            continue;
+        };
+        let close = closing_colons(&lines, at).unwrap_or(lines.len());
+        let inside = &lines[at + 1..close];
+        if inside.iter().any(|line| !line.trim().is_empty()) {
+            // The chapter is here: it stays here, and its file as it is.
+            out.extend(inside.iter().map(ToString::to_string));
+            joiner.faults.push((file, ChapterFault::InPlace));
+        } else {
+            let text = joiner.chapter(&file, &mut read).unwrap_or_else(|fault| {
+                joiner.faults.push((file.clone(), fault));
+                Vec::new()
+            });
+            out.extend(write_chapter(&file, text));
+        }
+        at = close + 1;
+    }
+    // The header can only fail to be written if it could not be read, and is then left alone.
+    let head = header::with_comments(head, &joiner.comments).unwrap_or_default();
+    let mut text = head;
+    for line in out {
+        text.push_str(&line);
+        text.push('\n');
+    }
+    Joined { text, faults: joiner.faults }
+}
+
+/// What joining keeps from one chapter to the next.
+struct Joiner {
+    /// The next id for a comment of a chapter.
+    next_id: u64,
+    /// The comments of the chapters, with their new ids.
+    comments: Vec<Comment>,
+    /// The files asked for, to read none twice.
+    taken: BTreeSet<String>,
+    /// What went wrong.
+    faults: Vec<(String, ChapterFault)>,
+}
+
+impl Joiner {
+    /// The lines of a chapter from its file, ready to be put in a division.
+    fn chapter(
+        &mut self,
+        file: &str,
+        read: &mut impl FnMut(&str) -> Option<String>,
+    ) -> Result<Vec<String>, ChapterFault> {
+        if !is_chapter_file_name(file) {
+            return Err(ChapterFault::Name);
+        }
+        if !self.taken.insert(same_file_key(file)) {
+            return Err(ChapterFault::Twice);
+        }
+        let text = read(file).ok_or(ChapterFault::NotFound)?.replace("\r\n", "\n");
+        let (head, body) = split_header(&text);
+        let comments = header::read_chapter(head).map_err(|error| ChapterFault::Header(error.to_string()))?;
+        let lines: Vec<String> = body.trim_matches('\n').lines().map(str::to_string).collect();
+        // Most chapters go in as they are written.
+        if comments.is_empty() && marked_in(body).next().is_none() && is_closed(&lines) {
+            return Ok(lines);
+        }
+        let lines = self.rewritten(body, comments);
+        if is_closed(&lines) {
+            Ok(lines)
+        } else {
+            Err(ChapterFault::Unclosed)
+        }
+    }
+
+    /// A chapter read by itself and written again: its comments with new ids, and whatever it
+    /// opens closed.
+    fn rewritten(&mut self, body: &str, comments: Vec<Comment>) -> Vec<String> {
+        let lines: Vec<&str> = body.lines().collect();
+        // Only its own labels are known here. A name of another chapter is read as a citation,
+        // and written as it was.
+        let first = Names::default();
+        let labels = labels_of(&read_blocks(&Reader { names: &first, depth: 0 }, &lines, false));
+        let names = Names { labels, ..Names::default() };
+        let mut chapter = Document::new();
+        for (attrs, kind) in read_blocks(&Reader { names: &names, depth: 0 }, &lines, false) {
+            chapter.insert(usize::MAX, attrs, kind);
+        }
+        // Also for a mark whose comment is not in the header: it must not become the mark of
+        // a comment of another chapter.
+        let own = comments.iter().map(|comment| comment.id.0);
+        let old: BTreeSet<u64> = ids_of(&chapter, 0..chapter.blocks().len()).into_iter().chain(own).collect();
+        let ids: BTreeMap<u64, u64> = old.into_iter().zip(self.next_id..).collect();
+        let new = |id: u64| ids.get(&id).copied().unwrap_or(id);
+        self.next_id = ids.values().max().map_or(self.next_id, |last| last + 1);
+        let comments = comments.into_iter().map(|one| Comment { id: CommentId(new(one.id.0)), ..one });
+        self.comments.extend(comments);
+        write_blocks(&renumbered(chapter.blocks(), &new), true)
+    }
+}
+
+/// The ids in what looks like the mark of a comment, `{.comment id="3"}`. A formula or code may
+/// say the same: this only tells which numbers to stay away from.
+fn marked_in(text: &str) -> impl Iterator<Item = u64> + '_ {
+    text.split(".comment").skip(1).map(|after| {
+        let digits = after.trim_start().trim_start_matches("id=").trim_start_matches('"');
+        let end = digits.find(|letter: char| !letter.is_ascii_digit()).unwrap_or(digits.len());
+        digits[..end].parse().unwrap_or(0)
+    })
+}
+
+/// Whether lines close what they open, and nothing else: put in a division, they end where it
+/// ends.
+fn is_closed(lines: &[String]) -> bool {
+    let mut all = vec!["::: {.chapter}"];
+    all.extend(lines.iter().map(String::as_str));
+    all.push(":::");
+    closing_colons(&all, 0) == Some(all.len() - 1)
+}
+
+#[cfg(test)]
+mod tests;

@@ -122,6 +122,11 @@ pub struct Heading {
     /// The appendices start here: this section and the following ones are lettered
     /// (Appendix A, B…).
     pub appendix: bool,
+    /// The file its chapter is kept in, from the folder of the document
+    /// (`chapters/tank.md`); `None` when it is in the file of the document. It counts for a
+    /// heading of level 1 alone (see [`crate::Document::chapter_files`]).
+    #[serde(default)]
+    pub file: Option<String>,
 }
 
 impl Default for Heading {
@@ -130,7 +135,7 @@ impl Default for Heading {
     /// `Default` is written by hand here because the derived one would give level 0 and
     /// no number, which is not what a new heading is.
     fn default() -> Heading {
-        Heading { level: 1, text: Text::new(), numbered: true, appendix: false }
+        Heading { level: 1, text: Text::new(), numbered: true, appendix: false, file: None }
     }
 }
 

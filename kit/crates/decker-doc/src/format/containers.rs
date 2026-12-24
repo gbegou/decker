@@ -16,6 +16,9 @@
 //!
 //! ::: {.contents}
 //! :::
+//!
+//! ::: {.chapter file="chapters/tank.md"}
+//! :::
 //! ```
 //!
 //! A `:::` block with nothing but a label, a placement or a tracked change gives these to
@@ -24,7 +27,8 @@
 use decker_text::markdown::Attrs;
 use decker_text::Text;
 
-use crate::block::{Block, BlockAttrs, BlockKind, Listing, Paragraph, Quote, Styled, Theorem};
+use crate::block::{Block, BlockAttrs, BlockKind, Heading, Listing, Paragraph, Quote, Styled, Theorem};
+use crate::chapter_files::unread_heading;
 
 use super::blocks::{read_blocks, read_blocks_numbered, text_lines, write_blocks, Draft, Reader};
 use super::figure;
@@ -38,6 +42,10 @@ pub(super) const PAGE_BREAK: &str = "\\newpage";
 const STYLE: &str = "custom-style";
 /// The identifier pandoc gives the block where the bibliography is printed.
 const REFS: &str = "refs";
+/// The class of a chapter kept in a file of its own.
+const CHAPTER: &str = "chapter";
+/// The attribute that names the file of a chapter.
+const FILE: &str = "file";
 /// An empty text, written so that it is still a paragraph.
 pub(super) const NOTHING: &str = "[]{}";
 
@@ -146,6 +154,44 @@ fn read_body(reader: &Reader, inside: &[&str]) -> (Text, Vec<Draft>) {
     }
 }
 
+/// Writes a chapter kept in a file of its own: what it holds, or nothing where only the
+/// name of its file is wanted.
+pub(super) fn write_chapter(file: &str, lines: Vec<String>) -> Vec<String> {
+    let mut attrs = Attrs::default();
+    attrs.class(CHAPTER);
+    attrs.pair(FILE, file);
+    fenced(&attrs, lines)
+}
+
+/// The file of the chapter a line opens, when it opens one: `::: {.chapter file="tank.md"}`.
+pub(super) fn chapter_file(line: &str) -> Option<String> {
+    let inside = line.trim_end().strip_prefix(":::")?.trim_start_matches(':').trim();
+    let attrs = Attrs::parse(inside.strip_prefix('{')?.strip_suffix('}')?);
+    file_of(&attrs).map(str::to_string)
+}
+
+/// The file attributes give to a chapter, when they are those of one.
+fn file_of(attrs: &Attrs) -> Option<&str> {
+    attrs.get(FILE).filter(|_| attrs.has(CHAPTER))
+}
+
+/// Reads a chapter kept in a file: the file goes to its heading. One without a title gets an
+/// empty one, so that what it holds stays in its file. One that is empty was not read.
+fn read_chapter(reader: &Reader, inside: &[&str], file: &str, drafts: &mut Vec<Draft>) {
+    let mut chapter = read_blocks(&reader.inside(), inside, false);
+    if chapter.is_empty() {
+        drafts.push((BlockAttrs::default(), BlockKind::Heading(unread_heading(file))));
+        return;
+    }
+    if !matches!(chapter.first(), Some((_, BlockKind::Heading(heading))) if heading.level == 1) {
+        chapter.insert(0, (BlockAttrs::default(), BlockKind::Heading(Heading::default())));
+    }
+    if let Some((_, BlockKind::Heading(heading))) = chapter.first_mut() {
+        heading.file = Some(file.to_string());
+    }
+    drafts.extend(chapter);
+}
+
 /// Reads the `:::` block that starts at line `at`, and gives the line after it.
 pub(super) fn read_fenced(
     reader: &Reader,
@@ -164,7 +210,14 @@ pub(super) fn read_fenced(
     // A class with a brace in it (`:::} a`) is a slip: it could not be written back.
     let named = |class: &&String| !COMMON_CLASSES.contains(&class.as_str()) && !class.contains(['{', '}']);
     let kind_class = attrs.classes.iter().find(named);
-    if let Some(style) = attrs.get(STYLE) {
+    if let Some(file) = file_of(&attrs) {
+        if reader.depth == 0 {
+            read_chapter(reader, inside, file, drafts);
+        } else {
+            // A chapter in a chapter, or in a theorem, is what it holds: files do not nest.
+            read_wrapper(reader, inside, &Attrs::default(), numbers, drafts);
+        }
+    } else if let Some(style) = attrs.get(STYLE) {
         let (text, inner) = read_body(reader, inside);
         drafts.push((block, BlockKind::Styled(Styled { style: style.to_string(), text })));
         drafts.extend(inner);

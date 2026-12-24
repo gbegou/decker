@@ -273,7 +273,7 @@ impl Reader {
             Some(Role::Heading(level)) => {
                 // A heading is bold already: the bold is the style, not part of the text.
                 let plain = inlines.into_iter().map(unbolded).collect();
-                BlockKind::Heading(Heading { level: *level, text: text(plain), numbered: true, appendix: false })
+                BlockKind::Heading(Heading { level: *level, text: text(plain), ..Heading::default() })
             }
             Some(Role::Quote) => BlockKind::Quote(Quote { text: text(inlines) }),
             Some(Role::Item { level, ordered, start, done: done @ false }) => {

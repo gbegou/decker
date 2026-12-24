@@ -60,7 +60,7 @@ impl Importer<'_> {
         });
         let appendix = lettered && !self.appendix;
         self.appendix |= lettered;
-        let heading = Heading { level: level.clamp(1, 6), text, numbered: !unnumbered, appendix };
+        let heading = Heading { level: level.clamp(1, 6), text, numbered: !unnumbered, appendix, file: None };
         self.push(attrs, BlockKind::Heading(heading), bookmarks);
     }
 

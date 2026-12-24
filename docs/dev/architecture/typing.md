@@ -160,7 +160,19 @@ depends on the count. When they wait, they are not counted: the writer gives eac
   are short is cut from the first chapter on, which it is not otherwise.
 - Footnotes, pages and citations are still counted by Typst.
 
-What it saves: [speed](../speed.md#numbers-that-wait).
+**What it saves**, in milliseconds until all that does not wait is right. The 250 ms of the wait after a key are in it.
+
+| | | Letter | New section | Numbered formula | Citation | Update |
+|---|---|---|---|---|---|---|
+| 175 pages, no chapters | numbers follow | 840 | 2500 | 2270 | 2380 | – |
+| | numbers wait | 880 | 1350 | 1350 | 2060 | 400 to 3800 |
+| 195 pages in chapters | numbers follow | 550 | 1480 | 1560 | 2120 | – |
+| | numbers wait | 530 | 690 | 710 | 880 | 150 to 2600 |
+
+- **Without chapters the gain is partial**: an edit that adds something numbered still costs half more than a letter,
+  since Typst places every page after it again, and a citation gains nothing to speak of.
+- These are means of two or three turns on a machine that did other work (a load of 4 to 9), on 24 December 2026: good
+  for the order of size, not for a difference of 10 %. How they are measured is in [speed](../speed.md#numbers-that-wait).
 
 ## Between a window and a session
 

@@ -137,7 +137,7 @@ impl Importer<'_> {
         let text = self.text_of(&exprs);
         // The depth of a heading is the number of its `=`, a small number.
         let level = u8::try_from(heading.depth().get()).unwrap_or(u8::MAX);
-        let kind = BlockKind::Heading(Heading { level, text, numbered: true, appendix: false });
+        let kind = BlockKind::Heading(Heading { level, text, ..Heading::default() });
         self.push_heading(BlockAttrs { label, ..BlockAttrs::default() }, kind);
     }
 

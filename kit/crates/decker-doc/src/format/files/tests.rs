@@ -1,0 +1,121 @@
+//! Tests of a document in several files: cut, joined, and what is wrong in one of them.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::*;
+use crate::block::BlockKind;
+use crate::format::{read, write};
+
+/// `document.md` with two chapters in files.
+const MAIN: &str = "+++\ntitle = \"Tides\"\n\n[[comments]]\nid = 4\ntext = \"Main.\"\n+++\n\nBefore [the]{.comment id=\"4\"} chapters.\n\n::: {.chapter file=\"chapters/tank.md\"}\n:::\n\n::: {.chapter file=\"theory.md\"}\n:::\n\n::: {#refs}\n:::\n";
+
+/// The file of a chapter, with a comment.
+const TANK: &str = "+++\nmain = \"../document.md\"\n\n[[comments]]\nid = 1\ntext = \"Tank.\"\n+++\n\n# The tank {#sec:tank}\n\nA [deep]{.comment id=\"1\"} tank, as @sec:theory says.\n";
+
+/// The file of the other.
+const THEORY: &str = "+++\nmain = \"document.md\"\n\n[[comments]]\nid = 1\ntext = \"Theory.\"\n+++\n\n# Theory {#sec:theory}\n\nSee [@sec:tank]{.comment id=\"1\"} and [@tides].\n";
+
+/// Joins `main` with these files.
+fn joined(main: &str, files: &[(&str, &str)]) -> Joined {
+    let files: BTreeMap<&str, &str> = files.iter().copied().collect();
+    join(main, |name| files.get(name).map(ToString::to_string))
+}
+
+/// Reads a joined text.
+fn document(text: &str) -> Document {
+    read(text, &BTreeSet::new()).unwrap_or_else(|error| panic!("{error}\n{text}"))
+}
+
+#[test]
+fn files_joined_are_one_document_and_are_written_back_to_the_letter() {
+    let joined = joined(MAIN, &[("chapters/tank.md", TANK), ("theory.md", THEORY)]);
+    assert_eq!(joined.faults, []);
+    let whole = document(&joined.text);
+    let said: Vec<_> = whole.comments.iter().map(|comment| (comment.id.0, comment.note.text.as_str())).collect();
+    assert_eq!(said, [(4, "Main."), (5, "Tank."), (6, "Theory.")]);
+    let on: Vec<_> = crate::review(&whole).comments.into_iter().map(|one| (one.comment.id.0, one.quoted)).collect();
+    assert_eq!(on[..2], [(4, "the".to_string()), (5, "deep".to_string())]);
+    assert_eq!(on[2].0, 6);
+
+    let texts = write_files(&whole).expect("written");
+    assert_eq!(texts.main, MAIN);
+    assert_eq!(texts.chapters, [("chapters/tank.md".into(), TANK.into()), ("theory.md".into(), THEORY.into())]);
+    assert_eq!(write(&whole).expect("written"), joined.text);
+}
+
+#[test]
+fn a_chapter_that_is_not_there_opens_as_a_title_and_is_never_written() {
+    let joined = joined(MAIN, &[("theory.md", THEORY)]);
+    assert_eq!(joined.faults, [("chapters/tank.md".to_string(), ChapterFault::NotFound)]);
+    let whole = document(&joined.text);
+    let BlockKind::Heading(heading) = &whole.blocks()[1].kind else { panic!("a heading") };
+    assert_eq!(heading.text.to_plain(), "Chapter not read: chapters/tank.md");
+    assert!(whole.chapter_files()[0].unread);
+    let texts = write_files(&whole).expect("written");
+    assert_eq!(texts.main, MAIN);
+    let names: Vec<_> = texts.chapters.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["theory.md"]);
+}
+
+#[test]
+fn what_is_wrong_with_a_chapter_is_told_and_the_rest_opens() {
+    let kept = |file: &str| format!("::: {{.chapter file=\"{file}\"}}\n:::\n\n");
+    let main = kept("../a.md") + &kept("b.md") + &kept("B.md") + &kept("c.md") + "# End\n";
+    let joined = joined(
+        &main,
+        &[("../a.md", "secret"), ("b.md", "# B\n"), ("B.md", "# B\n"), ("c.md", "+++\ntitle = \"C\"\n+++\n\n# C\n")],
+    );
+    assert!(!joined.text.contains("secret"));
+    let faults: Vec<_> = joined.faults.iter().map(|(name, fault)| (name.as_str(), fault)).collect();
+    assert_eq!(faults[..2], [("../a.md", &ChapterFault::Name), ("B.md", &ChapterFault::Twice)]);
+    assert!(matches!(faults[2], ("c.md", ChapterFault::Header(why)) if why.contains("title")));
+    assert_eq!(document(&joined.text).blocks().len(), 5);
+    assert_eq!(write_files(&document(&joined.text)).expect("written").main, main);
+}
+
+#[test]
+fn a_chapter_written_in_place_stays_there_and_its_file_is_left_alone() {
+    let main = "::: {.chapter file=\"a.md\"}\n# Here\n:::\n";
+    let joined = joined(main, &[("a.md", "# There\n")]);
+    assert_eq!(joined.faults, [("a.md".to_string(), ChapterFault::InPlace)]);
+    let texts = write_files(&document(&joined.text)).expect("written");
+    assert_eq!((texts.main.as_str(), texts.chapters.len()), ("# Here\n", 0));
+}
+
+#[test]
+fn a_chapter_that_forgets_to_close_a_block_does_not_take_in_the_next() {
+    let main = "::: {.chapter file=\"a.md\"}\n:::\n\n::: {.chapter file=\"b.md\"}\n:::\n";
+    for open in ["# A\n\n```\ncode\n", "# A\n\n::: {.proof}\nDone.\n", "# A\n\n:::\n\nMore.\n", "# A\n\n$$\nx\n"] {
+        let joined = joined(main, &[("a.md", open), ("b.md", "# B\n")]);
+        assert_eq!(joined.faults, [], "{open}");
+        let whole = document(&joined.text);
+        let ranges: Vec<_> = whole.chapter_files().into_iter().map(|one| (one.file, one.blocks.len() > 1)).collect();
+        assert_eq!(ranges, [("a.md", true), ("b.md", false)], "{open}\n{}", joined.text);
+    }
+}
+
+#[test]
+fn a_chapter_without_a_title_keeps_what_it_holds_in_its_file() {
+    let whole = document(&joined("::: {.chapter file=\"a.md\"}\n:::\n", &[("a.md", "Words.\n")]).text);
+    let texts = write_files(&whole).expect("written");
+    assert_eq!(texts.chapters[0].1, "+++\nmain = \"document.md\"\n+++\n\n#\n\nWords.\n");
+}
+
+#[test]
+fn a_chapter_typed_at_the_end_of_a_file_goes_to_the_main_one() {
+    let files = [("a.md", "# A\n\n# New\n\nWords.\n")];
+    let whole = document(&joined("::: {.chapter file=\"a.md\"}\n:::\n", &files).text);
+    let texts = write_files(&whole).expect("written");
+    assert_eq!(texts.main, "::: {.chapter file=\"a.md\"}\n:::\n\n# New\n\nWords.\n");
+}
+
+#[test]
+fn a_comment_on_two_chapters_goes_with_each_and_one_on_nothing_stays() {
+    let source = "+++\n[[comments]]\nid = 2\ntext = \"Both.\"\n\n[[comments]]\nid = 7\ntext = \"Lost.\"\n+++\n\n::: {.chapter file=\"a.md\"}\n# [A]{.comment id=\"2\"}\n:::\n\n::: {.chapter file=\"b.md\"}\n# [B]{.comment id=\"2\"}\n:::\n";
+    let texts = write_files(&document(source)).expect("written");
+    assert!(texts.main.contains("id = 7") && !texts.main.contains("id = 2"), "{}", texts.main);
+    let files: BTreeMap<_, _> = texts.chapters.iter().cloned().collect();
+    let whole = document(&join(&texts.main, |name| files.get(name).cloned()).text);
+    let notes: Vec<_> = whole.comments.iter().map(|one| (one.id.0, one.note.text.as_str())).collect();
+    assert_eq!(notes, [(7, "Lost."), (8, "Both."), (9, "Both.")]);
+}

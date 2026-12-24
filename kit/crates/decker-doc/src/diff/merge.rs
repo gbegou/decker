@@ -22,8 +22,11 @@
 //!    wordings as a change to accept or reject).
 //! 4. Blocks both added at the same place are all kept, ours first.
 
-use super::{align, alike, Step};
-use crate::block::Block;
+use std::borrow::Cow;
+
+use super::{align, alike, exact, Step};
+use crate::block::{Block, BlockKind};
+use crate::comment_ids::SharedIds;
 use crate::document::Document;
 use crate::meta::Metadata;
 use crate::operation::Operation;
@@ -72,7 +75,14 @@ enum Level {
 /// ```
 ///
 /// Each field of the title block, and the layout, is theirs if they changed it, ours otherwise.
+///
+/// So is the file a chapter is kept in, apart from the rest of its heading: a co-author who
+/// corrects a title in Word, which knows no files, does not put the chapter back in the main one.
 pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
+    // Each copy numbered its comments on its own.
+    let mut ids = SharedIds::default();
+    let ours = &ids.of(ours);
+    let (base, theirs) = (&ids.of(base), &ids.of(theirs));
     // `iter().collect()` makes a list of references to the blocks: the functions below
     // pick among them without copying any.
     let (b, o, t): (Vec<&Block>, Vec<&Block>, Vec<&Block>) =
@@ -84,7 +94,8 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
     document.meta = title_block(&base.meta, &ours.meta, &theirs.meta);
     document.layout = if theirs.layout == base.layout { ours.layout.clone() } else { theirs.layout.clone() };
     for block in blocks {
-        document.insert(usize::MAX, block.attrs.clone(), block.kind.clone());
+        let block = block.into_owned();
+        document.insert(usize::MAX, block.attrs, block.kind);
     }
     // Our comments, and those of theirs we do not have.
     let known = |id| ours.comments.iter().any(|comment| comment.id == id);
@@ -127,14 +138,12 @@ fn title_block(base: &Metadata, ours: &Metadata, theirs: &Metadata) -> Metadata 
     meta
 }
 
-/// Whether two blocks are the same block, unchanged.
-fn exact(a: &Block, b: &Block) -> bool {
-    a.kind == b.kind && a.attrs == b.attrs
-}
-
-/// Whether two stretches hold the same blocks, unchanged.
-fn all_exact(a: &[&Block], b: &[&Block]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| exact(a, b))
+/// Whether two stretches hold the same blocks, unchanged. A chapter put in a file is a change
+/// at first, so that its heading is looked at by itself ([`one`]), and none when nothing
+/// more can be matched.
+fn all_same(a: &[&Block], b: &[&Block], level: Level) -> bool {
+    let files = |a: &Block, b: &Block| level == Level::Alike || file_of(a) == file_of(b);
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| exact(a, b) && files(a, b))
 }
 
 /// For each block of `base`, the rank of the block of `other` it is matched with.
@@ -159,7 +168,7 @@ fn three_way<'a>(
     theirs: &[&'a Block],
     level: Level,
     conflicts: &mut usize,
-) -> Vec<&'a Block> {
+) -> Vec<Cow<'a, Block>> {
     let (in_ours, in_theirs) = (matched(base, ours, level), matched(base, theirs, level));
     let mut merged = Vec::new();
     // Where the stretch being looked at starts in each document.
@@ -175,16 +184,40 @@ fn three_way<'a>(
     merged
 }
 
-/// The merged form of one block that the three documents have.
-fn one<'a>(base: &Block, ours: &'a Block, theirs: &'a Block, conflicts: &mut usize) -> &'a Block {
-    if exact(theirs, base) {
-        return ours;
+/// The file of the chapter a block starts, when it is the heading of one that has a file.
+fn file_of(block: &Block) -> Option<&String> {
+    match &block.kind {
+        BlockKind::Heading(heading) => heading.file.as_ref(),
+        _ => None,
     }
-    if !exact(ours, base) && !exact(ours, theirs) {
-        // Both edited it, differently.
-        *conflicts += 1;
+}
+
+/// The merged form of one block that the three documents have. `Cow` ("clone on write") is a
+/// block of one of them, or a new one made of two.
+fn one<'a>(base: &Block, ours: &'a Block, theirs: &'a Block, conflicts: &mut usize) -> Cow<'a, Block> {
+    let taken = if exact(theirs, base) {
+        ours
+    } else {
+        if !exact(ours, base) && !exact(ours, theirs) {
+            // Both edited it, differently.
+            *conflicts += 1;
+        }
+        theirs
+    };
+    let file = if file_of(theirs) == file_of(base) { file_of(ours) } else { file_of(theirs) };
+    if file == file_of(taken) {
+        return Cow::Borrowed(taken);
     }
-    theirs
+    let mut taken = taken.clone();
+    if let BlockKind::Heading(heading) = &mut taken.kind {
+        heading.file = file.cloned();
+    }
+    Cow::Owned(taken)
+}
+
+/// Blocks taken as they are.
+fn as_they_are<'a>(blocks: &[&'a Block]) -> Vec<Cow<'a, Block>> {
+    blocks.iter().map(|block| Cow::Borrowed(*block)).collect()
 }
 
 /// The merged form of a stretch between two blocks the three documents have.
@@ -194,22 +227,22 @@ fn stretch<'a>(
     theirs: &[&'a Block],
     level: Level,
     conflicts: &mut usize,
-) -> Vec<&'a Block> {
-    if all_exact(theirs, base) {
-        return ours.to_vec();
+) -> Vec<Cow<'a, Block>> {
+    if all_same(theirs, base, level) {
+        return as_they_are(ours);
     }
-    if all_exact(ours, base) || all_exact(ours, theirs) {
-        return theirs.to_vec();
+    if all_same(ours, base, level) || all_same(ours, theirs, level) {
+        return as_they_are(theirs);
     }
     // Both changed something here.
     match level {
         Level::Exact => three_way(base, ours, theirs, Level::Alike, conflicts),
         // Nothing of the base is left on one side at least. With no base at all, both
         // added blocks here: all are kept.
-        Level::Alike if base.is_empty() => ours.iter().chain(theirs).copied().collect(),
+        Level::Alike if base.is_empty() => [as_they_are(ours), as_they_are(theirs)].concat(),
         Level::Alike => {
             *conflicts += 1;
-            theirs.to_vec()
+            as_they_are(theirs)
         }
     }
 }
@@ -299,6 +332,47 @@ mod tests {
         let mut shown = diff(&ours, &merged.document, &Stamp { author: "Them".into(), date: String::new() });
         Editor::new(&mut shown, Stamp::default()).decide(&Scope::All, Decision::Reject).expect("rejected");
         assert_eq!(words(&shown), words(&ours));
+    }
+
+    /// A document from its text.
+    fn read(source: &str) -> Document {
+        crate::format::read(source, &std::collections::BTreeSet::new()).expect("a document")
+    }
+
+    #[test]
+    fn a_title_corrected_by_one_and_a_chapter_put_in_a_file_by_the_other_are_both_kept() {
+        let apart = "::: {.chapter file=\"a.md\"}\n# The wave tank\n\nWords.\n:::\n";
+        let base = read("# The wave tank\n\nWords.\n");
+        let theirs = read("# The long wave tank\n\nWords.\n");
+        for (ours, theirs) in [(read(apart), theirs.clone()), (theirs, read(apart))] {
+            let merged = merge(&base, &ours, &theirs);
+            assert_eq!(merged.conflicts, 0);
+            let BlockKind::Heading(heading) = &merged.document.blocks()[0].kind else { panic!("a heading") };
+            assert_eq!(
+                (heading.text.to_plain().as_str(), heading.file.as_deref()),
+                ("The long wave tank", Some("a.md"))
+            );
+        }
+        // Moving a chapter to a file alone is no change to show.
+        let shown = diff(&base, &read(apart), &Stamp::default());
+        assert!(crate::review(&shown).changes.is_empty());
+    }
+
+    #[test]
+    fn comments_that_two_people_numbered_the_same_stay_apart() {
+        let said = |id: u64, words: &str, on: &str| {
+            format!("+++\n[[comments]]\nid = {id}\ntext = \"{words}\"\n+++\n\n[{on}]{{.comment id=\"{id}\"}}\n\nEnd.\n")
+        };
+        let base = read("One.\n\nEnd.\n");
+        let (ours, theirs) = (read(&said(1, "Ours.", "One.")), read(&said(1, "Theirs.", "One.")));
+        let merged = merge(&base, &ours, &theirs).document;
+        let notes: Vec<_> = merged.comments.iter().map(|one| (one.id.0, one.note.text.as_str())).collect();
+        assert_eq!(notes, [(1, "Ours."), (2, "Theirs.")]);
+
+        // The same comment, numbered 1 here and 4 there, is no change.
+        let (ours, theirs) = (read(&said(1, "Deep?", "One.")), read(&said(4, "Deep?", "One.")));
+        let merged = merge(&theirs, &ours, &theirs);
+        assert_eq!((merged.conflicts, &merged.document), (0, &ours));
     }
 
     #[test]

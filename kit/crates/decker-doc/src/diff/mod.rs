@@ -53,6 +53,18 @@ use crate::operation::Operation;
 pub(crate) use align::{align, Step};
 pub use merge::{merge, Merged};
 
+/// Whether two blocks are the same, unchanged. The file their chapter is kept in is not
+/// looked at: nothing a reader sees differs.
+fn exact(a: &Block, b: &Block) -> bool {
+    a.attrs == b.attrs
+        && match (&a.kind, &b.kind) {
+            (BlockKind::Heading(a), BlockKind::Heading(b)) => {
+                (a.level, a.numbered, a.appendix, &a.text) == (b.level, b.numbered, b.appendix, &b.text)
+            }
+            (a, b) => a == b,
+        }
+}
+
 /// How alike two texts must be, from 0 to 1, for their blocks to be taken as one block
 /// that was edited rather than one removed and one added.
 const ALIKE: f64 = 0.5;
@@ -64,7 +76,7 @@ type Draft = (BlockAttrs, BlockKind);
 /// changes signed by `stamp`.
 pub fn diff(before: &Document, after: &Document, stamp: &Stamp) -> Document {
     let (old, new) = (before.blocks(), after.blocks());
-    let steps = align(old, new, |a, b| a.kind == b.kind && a.attrs == b.attrs);
+    let steps = align(old, new, exact);
     let mut drafts: Vec<Draft> = Vec::new();
     // The blocks removed and added since the last block that is the same in both.
     let (mut removed, mut added): (Vec<&Block>, Vec<&Block>) = (Vec::new(), Vec::new());
@@ -131,7 +143,7 @@ fn whole(block: &Block, change: Change, stamp: &Stamp) -> Draft {
 }
 
 /// Calls `change` for each text of a kind of block, with which text it is.
-fn each_text(kind: &mut BlockKind, mut change: impl FnMut(&Part, &mut Text)) {
+pub(crate) fn each_text(kind: &mut BlockKind, mut change: impl FnMut(&Part, &mut Text)) {
     let mut parts = kind.parts();
     // The caption a lone picture lost must show as a change: `parts` leaves out an empty one.
     if matches!(kind, BlockKind::Figure(_)) && !parts.contains(&Part::Picture(0)) {

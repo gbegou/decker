@@ -255,7 +255,23 @@ id: CommentId,
 /**
  * Resolved, or open again.
  */
-resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean } | { "type": "SetNumbersOnDemand", "value": boolean } | { "type": "ReplaceFound", "value": { 
+resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean } | { "type": "SetNumbersOnDemand", "value": boolean } | { "type": "KeepInFiles", "value": { 
+/**
+ * The headings of the chapters; none means all the chapters of the document.
+ */
+chapters: Array<BlockId>, } } | { "type": "KeepInMain", "value": { 
+/**
+ * The headings of the chapters; none means all the chapters of the document.
+ */
+chapters: Array<BlockId>, } } | { "type": "RenameChapterFile", "value": { 
+/**
+ * The heading of the chapter.
+ */
+chapter: BlockId, 
+/**
+ * The new name, from the folder of the document: `chapters/tank.md`.
+ */
+file: string, } } | { "type": "ReplaceFound", "value": { 
 /**
  * The find.
  */

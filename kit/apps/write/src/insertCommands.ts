@@ -45,7 +45,7 @@ export function insertCommands(document: OpenDocument, window: InsertWindow): Co
     shape("numberList", { type: "Item", value: { ordered: true } }, "Mod+Shift+O"),
     {
       id: "insertAppendix",
-      run: () => document.input({ type: "PutBlock", value: { type: "Heading", value: { level: 1, text: [], numbered: true, appendix: true } } }),
+      run: () => document.input({ type: "PutBlock", value: { type: "Heading", value: { level: 1, text: [], numbered: true, appendix: true, file: null } } }),
     },
   ];
 }

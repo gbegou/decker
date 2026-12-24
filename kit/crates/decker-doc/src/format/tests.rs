@@ -66,7 +66,7 @@ fn check(document: &Document, expected: &str) {
 
 #[test]
 fn headings_paragraphs_and_formulas() {
-    let unnumbered = Heading { level: 2, text: text("Thanks"), numbered: false, appendix: true };
+    let unnumbered = Heading { level: 2, text: text("Thanks"), numbered: false, appendix: true, file: None };
     let blocks = vec![
         (labelled("sec:tides"), BlockKind::Heading(Heading { text: text("The *tides*"), ..Heading::default() })),
         (BlockAttrs::default(), paragraph("The moon pulls. The sea follows.")),
@@ -458,7 +458,7 @@ fn an_empty_document_is_an_empty_file() {
 #[test]
 fn languages_are_written_in_pandocs_syntax_and_read_back() {
     let french = BlockAttrs { language: Some("fr".into()), ..BlockAttrs::default() };
-    let heading = Heading { level: 2, text: text("Résumé"), numbered: false, appendix: false };
+    let heading = Heading { level: 2, text: text("Résumé"), numbered: false, appendix: false, file: None };
     let mut document = document(vec![
         (BlockAttrs::default(), paragraph("As Poincaré wrote, [la vie]{lang=\"fr\"}.")),
         (french.clone(), paragraph("Nous étudions les vagues.")),

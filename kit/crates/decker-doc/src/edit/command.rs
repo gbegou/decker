@@ -240,6 +240,23 @@ pub enum Command {
     SetTracking(bool),
     /// [`Editor::set_numbers_on_demand`]: whether the numbers wait to be updated until asked.
     SetNumbersOnDemand(bool),
+    /// [`Editor::keep_in_files`]: chapters go in files of their own.
+    KeepInFiles {
+        /// The headings of the chapters; none means all the chapters of the document.
+        chapters: Vec<BlockId>,
+    },
+    /// [`Editor::keep_in_main`]: chapters go back in the file of the document.
+    KeepInMain {
+        /// The headings of the chapters; none means all the chapters of the document.
+        chapters: Vec<BlockId>,
+    },
+    /// [`Editor::rename_chapter_file`]: the file of a chapter takes another name.
+    RenameChapterFile {
+        /// The heading of the chapter.
+        chapter: BlockId,
+        /// The new name, from the folder of the document: `chapters/tank.md`.
+        file: String,
+    },
     /// [`Editor::replace_found`]: other words in the place of a find.
     ReplaceFound {
         /// The find.
@@ -352,6 +369,9 @@ impl Editor<'_> {
             Command::SetLayout(layout) => self.set_layout(*layout),
             Command::SetTracking(on) => self.set_tracking(on),
             Command::SetNumbersOnDemand(on) => self.set_numbers_on_demand(on),
+            Command::KeepInFiles { chapters } => self.keep_in_files(&chapters),
+            Command::KeepInMain { chapters } => self.keep_in_main(&chapters),
+            Command::RenameChapterFile { chapter, file } => self.rename_chapter_file(chapter, &file),
             Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
             Command::ReplaceAll { query, with } => self.replace_all(&query, &with),
             Command::ReplaceInTitleBlock { query, with } => self.replace_in_title_block(&query, &with),

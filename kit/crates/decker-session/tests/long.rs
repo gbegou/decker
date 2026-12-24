@@ -165,9 +165,13 @@ fn a_key_is_shown_before_the_whole_is_typeset_and_the_whole_follows() {
     let middle = paragraphs[paragraphs.len() / 2];
     desk.go(middle, 3);
     let wholes = desk.window.wholes;
-    for letter in "depths".chars() {
+    for (letter, revision) in "depths".chars().zip(1..) {
         desk.input(Input::Type(letter.to_string()));
-        let Event::Echo(echo) = desk.next() else { panic!("an echo") };
+        // On a slow machine the whole for the letters before may come in between; for this
+        // letter, the echo comes first.
+        let shown = std::iter::repeat_with(|| desk.next())
+            .find(|event| !matches!(event, Event::Delta(delta) if delta.revision < revision));
+        let Some(Event::Echo(echo)) = shown else { panic!("an echo") };
         assert!((1..=2).contains(&echo.patches.len()) && echo.pages.len() <= 1, "one page is drawn, not the document");
     }
     desk.input(Input::Put(Text::from_inlines(vec![Inline::math("a = b")])));

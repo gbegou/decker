@@ -22,8 +22,10 @@
 //! of [`Diagnostic`]s.
 
 mod block;
+mod chapter_files;
 mod citations;
 mod comment;
+mod comment_ids;
 mod diagnostic;
 mod diff;
 mod document;
@@ -45,13 +47,14 @@ pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,
 };
+pub use chapter_files::{is_chapter_file_name, ChapterFile};
 pub use citations::CitationUse;
 pub use comment::{Comment, CommentId, Message};
 pub use diagnostic::{Diagnostic, Place, Severity};
 pub use diff::{diff, merge, Merged};
 pub use document::{Document, Position};
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};
-pub use label::{label_fault, usable_label};
+pub use label::{folded, label_fault, slug, usable_label};
 pub use meta::{Author, Metadata};
 pub use notation_uses::{NotationUse, UseKind};
 pub use numbers::{cite, numbers, panel_letter, Counted, Number, Numbers, Target};

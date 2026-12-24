@@ -16,9 +16,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{BlockId, BlockKind, Document, Part};
+use decker_doc::{slug, BlockId, BlockKind, Document, Part};
 use decker_text::Text;
-use unicode_normalization::UnicodeNormalization;
 
 use crate::companions::Companions;
 
@@ -119,42 +118,6 @@ fn is_symbol(source: &str) -> bool {
     symbol.starts_with(char::is_alphabetic) && plain(symbol) && index.is_none_or(plain)
 }
 
-/// The first words of a text as they are written in a label: `the-wave-tank`.
-fn slug(text: &str) -> String {
-    /// Words beyond these make a label long and tell nothing more.
-    const WORDS: usize = 3;
-    // The name being typed after an `@` in this very text is left out: the label offered must
-    // be the same at each letter of it, up to the moment it is chosen.
-    let said: Vec<&str> = text.split_whitespace().filter(|word| !word.starts_with('@')).collect();
-    let folded = folded(&said.join(" "));
-    let words = folded.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
-    words.take(WORDS).collect::<Vec<_>>().join("-")
-}
-
-/// A text in lower case, its Latin letters without their accents: old LaTeX takes none in a
-/// label, and a person who looks for "été" may type "ete". Other scripts stay as they are.
-pub(crate) fn folded(text: &str) -> String {
-    let mut out = String::new();
-    for letter in text.nfc().flat_map(char::to_lowercase) {
-        match letter {
-            'ß' => out.push_str("ss"),
-            'æ' => out.push_str("ae"),
-            'œ' => out.push_str("oe"),
-            'ø' => out.push('o'),
-            'ł' => out.push('l'),
-            'đ' => out.push('d'),
-            'ı' => out.push('i'),
-            _ => {
-                // "é" is taken apart into "e" and its accent. Only for a plain Latin letter:
-                // a syllable of Korean would come apart too.
-                let first = std::iter::once(letter).nfd().next().filter(char::is_ascii);
-                out.push(first.unwrap_or(letter));
-            }
-        }
-    }
-    out
-}
-
 /// A label that nothing has: `fig:tank`, else `fig:tank-2`.
 fn free_label(prefix: &str, words: &str, taken: &BTreeSet<String>) -> String {
     let plain = format!("{prefix}:{words}");
@@ -222,10 +185,5 @@ mod tests {
             let text = format!("# Method{typed}\n\n$$ x $$\n");
             assert_eq!(labels(&text, ""), ["sec:method", "eq:method"], "{typed}");
         }
-    }
-
-    #[test]
-    fn letters_of_other_scripts_stay_whole() {
-        assert_eq!(folded("Água 한국 が Ωμέγα"), "agua 한국 が ωμέγα");
     }
 }

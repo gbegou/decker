@@ -23,6 +23,7 @@
 //! | language of a block | `::: {lang="fr"}` … `:::`, or `lang="fr"` among the braces of a heading, figure… |
 //! | language of some words | `[la vie]{lang="fr"}`; the document's: `language = "en-GB"` in the header |
 //! | contents, index… | `::: {.contents}` and `:::`; the bibliography `::: {#refs}` |
+//! | chapter in a file of its own | `::: {.chapter file="chapters/tank.md"}` … `:::` (see `files.rs`) |
 //!
 //! A block that continues another ([`crate::BlockAttrs::continues`]) is written inside
 //! it: within the `:::` of a theorem, after the `>` of a quotation, indented under a list
@@ -60,6 +61,7 @@ mod code;
 mod containers;
 mod equation;
 mod figure;
+mod files;
 mod header;
 mod lists;
 mod scan;
@@ -79,6 +81,7 @@ use crate::document::Document;
 use crate::operation::Operation;
 
 use blocks::{read_blocks, write_blocks, Draft, Reader};
+pub use files::{join, write_files, ChapterFault, Joined, Texts};
 
 /// Why a file could not be read or written.
 #[derive(Debug, thiserror::Error)]
@@ -102,8 +105,13 @@ pub enum FormatError {
 /// [`FormatError::WriteHeader`] if the header cannot be put in TOML, which no value of
 /// [`crate::Metadata`] is known to cause.
 pub fn write(document: &Document) -> Result<String, FormatError> {
-    let mut out = header::write(document)?;
-    let lines = write_blocks(document.blocks(), true);
+    let header = header::write(document, &document.comments)?;
+    Ok(assembled(header, files::body(document, files::Chapters::Inside)))
+}
+
+/// The text of a file: its header, then its lines after an empty one.
+fn assembled(header: String, lines: Vec<String>) -> String {
+    let mut out = header;
     if !out.is_empty() && !lines.is_empty() {
         out.push('\n');
     }
@@ -111,7 +119,7 @@ pub fn write(document: &Document) -> Result<String, FormatError> {
         out.push_str(&line);
         out.push('\n');
     }
-    Ok(out)
+    out
 }
 
 /// Writes one block as it is in the file, without what surrounds it: what a program that

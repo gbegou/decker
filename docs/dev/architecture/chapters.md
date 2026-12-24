@@ -1,7 +1,8 @@
 # Chapters in files of their own
 
-**A design, not built yet** (December 2026). It says how a thesis is kept as a main document and one file per chapter,
-how a chapter opens alone, and what this changes in the model, the files, the versions and the sharing.
+How a thesis is kept as a main document and one file per chapter, how a chapter opens alone, and what this changes in
+the model, the files, the versions and the sharing. **It is being built** (December 2026): see
+[what is there](#in-what-order).
 
 The decision everything follows from: **the files are how a document is kept, not what it is.** In memory a document
 stays one list of blocks, whole. A heading knows that its chapter is kept in a file. Reading joins the files, saving
@@ -56,7 +57,9 @@ The tank is 30 m long.
 | It also works in a paper whose level 1 is a section | nothing in the rule asks for chapters |
 | The header of a chapter holds `main`, and its comments. Anything else in it is refused | the title block and the layout have one place |
 | Names of pictures start from the folder of the main document, as in LaTeX | a paragraph can move to another chapter and keep its figure |
-| Comments are numbered from 1 in each file; the whole gives them numbers of its own | two people can both add the first comment of their chapter |
+| Comments are numbered from 1 in each chapter file; the whole gives them the numbers after those of `document.md` | two people can both add the first comment of their chapter |
+| A chapter written inside its division of `document.md` stays there, and its file is not read | nothing typed by hand is lost |
+| A file with a second heading of level 1 gives that one to `document.md`; one without a heading gets an empty one | one chapter per file, and what a file holds stays in it |
 | A name stays in the folder, ends in `.md`, has no `..`, and does not go through a link out of the folder. Another is refused | a document that comes by mail must not read or write elsewhere |
 | A new file takes its name from the label or the title, with `-2` when it is taken, capitals or not. A new title does not rename it | the history of a file stays readable |
 
@@ -75,13 +78,13 @@ pub struct Heading {
 }
 
 /// chapter_files.rs
-pub struct ChapterFile<'a> { pub file: &'a str, pub blocks: Range<usize> }
+pub struct ChapterFile<'a> { pub file: &'a str, pub blocks: Range<usize>, pub unread: bool }
 impl Document { pub fn chapter_files(&self) -> Vec<ChapterFile<'_>> }
 
 /// format/files.rs
 pub struct Texts { pub main: String, pub chapters: Vec<(String, String)> }
 pub fn write_files(document: &Document) -> Result<Texts, FormatError>;
-pub fn join(main: &str, read: impl FnMut(&str) -> Option<String>) -> Joined; // the text, and the files not found
+pub fn join(main: &str, read: impl FnMut(&str) -> Option<String>) -> Joined; // the text, and what is wrong with a file
 ```
 
 - **On the heading, not on each block.** A paragraph typed, moved or pasted needs no care: it is in the file of the
@@ -91,10 +94,17 @@ pub fn join(main: &str, read: impl FnMut(&str) -> Option<String>) -> Joined; // 
   it. `format::read` reads it. It is the text of the Source panel, of the recovery copy, of the comparison of versions
   and of what the assistants read. `write_files` cuts it, `join` puts it together, and both are tested one against the
   other on every sample.
+- **A chapter that could not be read** is a title in the document, "Chapter not read: chapters/tank.md". Known by these
+  words, it is written back as the empty division it was, and its file is not among those to write.
+- **A chapter file that forgets to close a block** (code, a division) would take in the chapters after it. `join` then
+  reads it alone and puts in what it says, closed.
+- **Merging** gives the same number to the same comment on the three sides, known by what was said, by whom and when.
+  The file of a chapter is merged apart from its heading: a title corrected in Word leaves the chapter in its file.
 - A copied heading loses its file. Should two have the same all the same, the second is written in `document.md` and
   **Problems** says so: a chapter is never written over another.
 - Commands: `KeepInFiles { chapters: Vec<BlockId> }`, `KeepInMain { chapters }`, `RenameChapterFile { chapter, file }`.
-  They change nothing on the disk until the document is saved.
+  An empty list means all the
+  chapters. They change nothing on the disk until the document is saved.
 
 ## Saving, and the promises
 
@@ -107,7 +117,7 @@ pub fn join(main: &str, read: impl FnMut(&str) -> Option<String>) -> Joined; // 
 | A file no longer named | it is removed only when it still holds what decker wrote. Otherwise it stays, and the person is told |
 | Someone else changed a chapter that has no unsaved work here | that chapter alone is read again, also with unsaved work in another |
 | Someone else changed a chapter that has unsaved work here | the question of today, which names the chapter |
-| A chapter file is missing or cannot be read | the document opens. The chapter shows its name and "File not found", **Problems** says so, and **its file is never written** until it is there again or the chapter is deleted |
+| A chapter file is missing or cannot be read | the document opens. The chapter shows "Chapter not read" and the name of its file, **Problems** says so, and **its file is never written** until it is there again or the chapter is deleted |
 | Save as, `.dkw` to folder and back | nothing to do: they copy the folder. The unsaved chapters go with `MainText`, which becomes a list |
 
 Undo still ends at a reload for the chapter that was read again; it goes on for the others.
@@ -154,7 +164,7 @@ A version stays the whole folder. What reads *the* text of a document reads the 
 | Restore | the folder | the same. From the window of a chapter, that chapter's file only |
 | Receive | merges `document.md` by blocks, copies other files | merges the joined texts the same way, so a paragraph they moved to another chapter follows. `take_files` leaves alone every file that is a chapter on either side |
 | Conflicts | counted | counted, and named by chapter |
-| Which side keeps a chapter in a file | | theirs if they changed it, as for the attributes of a block. It is not a tracked change: nothing printed differs |
+| Which side keeps a chapter in a file | | theirs if they changed it, apart from the rest of the heading. It is not a tracked change: nothing printed differs |
 | Send, Receive in the window of a chapter | | done on the whole, in the session of the main document, which is opened unseen when no window has it |
 
 With plain git, two people in two chapters never meet: that is the case it is made for.
@@ -167,7 +177,8 @@ With plain git, two people in two chapters never meet: that is the case it is ma
 - **LaTeX, export.** `main.tex` with `\include{chapters/tank}` (`\input` in a class without chapters, where `\include`
   would start a page), and one `.tex` for each. From the window of a chapter, `\includeonly{chapters/tank}` is written
   too, in a line of its own that says what to remove.
-- **Word, pandoc, Typst, Markdown, PDF**: the whole, as today. Word asks nothing on import: the command splits it after.
+- **Typst, export.** `main.typ` with `#include "chapters/tank.typ"`, and one `.typ` for each.
+- **Word, pandoc, Markdown, PDF**: the whole, as today. Word asks nothing on import: the command splits it after.
 - **Command line**: `decker typeset thesis --chapter chapters/tank.md`; `decker check` covers the files.
 - **Python**: `doc.chapters` (title, file, blocks), `doc.keep_in_files()`, `decker.open("thesis", chapter="tank")`.
 - **Assistants**: `chapter` in the tool that opens, the file beside each chapter in the outline, one operation to keep
@@ -182,20 +193,20 @@ With plain git, two people in two chapters never meet: that is the case it is ma
 
 ## In what order
 
-1. **The model and the text**: the field, `chapter_files`, `write_files`, `join`, the commands, their tests.
+1. **The model and the text**: the field, `chapter_files`, `write_files`, `join`, the commands, their tests. *Built.*
 2. **The disk**: saving, looking outside, recovery, missing files, `.dkw`, versions and sharing. The tests of the
    promises run again with chapters in files.
 3. **The main window**: the commands, the outline, Problems, the manual. *Useful by itself from here.*
 4. **A chapter alone**: the scope, the numbers, `.places`, the window.
-5. **LaTeX, the command line, Python, assistants.**
+5. **LaTeX and Typst, the command line, Python, assistants.**
 
-## To decide
+## What was chosen
 
-| | Question | Proposed |
+| | Question | Chosen |
 |---|---|---|
-| 1 | The numbers of the others: all from a small file, as agreed, or counted from the files with only the pages kept? | counted: they are right after an import, after receiving, and before any build |
+| 1 | The numbers of the others: all from a small file, or counted from the files with only the pages kept? | counted: they are right after an import, after receiving, and before any build |
 | 2 | One chapter per file, always? | yes. A file with two would need an end that somebody writes |
 | 3 | Names of pictures from the main folder, though other Markdown editors look beside the file? | from the main folder, as LaTeX does |
-| 4 | "Separate files both": chapters as files of a folder, or as `.dkw` files too? | files of a folder, and packed together in one `.dkw`. A `.dkw` per chapter would have a bibliography and versions of its own |
-| 5 | Can the title block and the layout be changed from the window of a chapter? | no: they are the thesis's |
+| 4 | Chapters as files of a folder, or as `.dkw` files too? | files of a folder, and packed together in one `.dkw`. A `.dkw` per chapter would have a bibliography and versions of its own |
+| 5 | Can the title block and the layout be changed from the window of a chapter? | no: they are the thesis's. The window says where to do it |
 | 6 | Should a new document of the Thesis layout start with its chapters in files? | no: one command does it when wanted |

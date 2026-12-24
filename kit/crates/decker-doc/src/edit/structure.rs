@@ -266,6 +266,11 @@ impl Editor<'_> {
             Some(id) => self.find(id)?.0 + 1,
             None => 0,
         };
+        // A chapter that is pasted is another chapter: the file stays that of the first.
+        let kind = match kind {
+            BlockKind::Heading(heading) => BlockKind::Heading(Heading { file: None, ..heading }),
+            other => other,
+        };
         let revision = self.tracking().then(|| self.stamp.revision(Tracked::Inserted));
         let attrs = BlockAttrs { continues, revision, ..BlockAttrs::default() };
         let block = self.document.new_block(attrs, kind);
@@ -393,7 +398,7 @@ fn kind_after(kind: &BlockKind, tail: Text) -> BlockKind {
         // A heading cut in its middle gives two headings; Enter at its end starts the
         // text of the section.
         BlockKind::Heading(heading) if !tail.is_empty() => {
-            BlockKind::Heading(Heading { text: tail, appendix: false, ..heading.clone() })
+            BlockKind::Heading(Heading { text: tail, appendix: false, file: None, ..heading.clone() })
         }
         BlockKind::ListItem(item) => BlockKind::ListItem(ListItem { text: tail, start: None, ..item.clone() }),
         _ => BlockKind::Paragraph(Paragraph { text: tail }),

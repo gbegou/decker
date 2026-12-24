@@ -47,6 +47,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod chapters;
 mod citations;
 mod command;
 mod draft;
@@ -70,6 +71,7 @@ use crate::comment::CommentId;
 use crate::document::{Document, Position};
 use crate::operation::{Operation, OperationError, Transaction};
 
+pub use chapters::ChapterFileError;
 pub use command::Command;
 pub use draft::Draft;
 pub use find::{in_place_of, Query};
@@ -182,6 +184,9 @@ pub enum EditError {
     /// The label asked for cannot be given, or the one there cannot be removed.
     #[error(transparent)]
     Label(#[from] LabelError),
+    /// A chapter cannot be kept in the file asked for.
+    #[error(transparent)]
+    ChapterFile(#[from] ChapterFileError),
     /// A file beside the document (a bibliography) could not be written while an undo or
     /// a redo put it back as it was.
     #[error("{0}")]

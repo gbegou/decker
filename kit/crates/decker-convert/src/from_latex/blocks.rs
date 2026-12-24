@@ -178,7 +178,7 @@ impl Importer<'_> {
                 if let Some(level) = heading_level(name) {
                     let title = command.mandatory(0).unwrap_or_default();
                     let text = self.text(title);
-                    let heading = Heading { level, text, numbered: !command.star, appendix: self.appendix };
+                    let heading = Heading { level, text, numbered: !command.star, appendix: self.appendix, file: None };
                     self.add(BlockKind::Heading(heading), inside);
                     // `\section{\label{sec:a}Title}`: the label is written in the title.
                     if let Some(label) = title.iter().find_map(label_of) {

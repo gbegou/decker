@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "e2f214731154c57e"
+SCHEMA_FINGERPRINT = "506cb5947495188c"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2111,6 +2111,34 @@ class Command_SetNumbersOnDemand(t.TypedDict):
     value: bool
 
 
+class Command_KeepInFiles_Value(t.TypedDict):
+    chapters: t.List["BlockId"]
+
+
+class Command_KeepInFiles(t.TypedDict):
+    type: t.Literal["KeepInFiles"]
+    value: "Command_KeepInFiles_Value"
+
+
+class Command_KeepInMain_Value(t.TypedDict):
+    chapters: t.List["BlockId"]
+
+
+class Command_KeepInMain(t.TypedDict):
+    type: t.Literal["KeepInMain"]
+    value: "Command_KeepInMain_Value"
+
+
+class Command_RenameChapterFile_Value(t.TypedDict):
+    chapter: "BlockId"
+    file: str
+
+
+class Command_RenameChapterFile(t.TypedDict):
+    type: t.Literal["RenameChapterFile"]
+    value: "Command_RenameChapterFile_Value"
+
+
 Command_ReplaceFound_Value = t.TypedDict("Command_ReplaceFound_Value", {"span": "Span", "with": str})
 
 
@@ -2151,7 +2179,7 @@ class Command_ReplaceInTitleBlock(t.TypedDict):
     value: "Command_ReplaceInTitleBlock_Value"
 
 
-Command = t.Union["Command_Insert", "Command_Replace", "Command_Delete", "Command_Restyle", "Command_Split", "Command_JoinBackward", "Command_JoinForward", "Command_Reshape", "Command_Indent", "Command_InsertBlock", "Command_RemoveBlock", "Command_MoveBlock", "Command_DeleteBetween", "Command_ChangeBlock", "Command_ChangeAttrs", "Command_SetLabel", "Command_SetBlockLanguage", "Command_InsertRow", "Command_InsertColumn", "Command_RemoveRow", "Command_RemoveColumn", "Command_MergeCells", "Command_UnmergeCells", "Command_SetColumn", "Command_SetHeaderRows", "Command_Decide", "Command_AddComment", "Command_RemoveComment", "Command_Reply", "Command_SetResolved", "Command_SetMetadata", "Command_SetLayout", "Command_SetTracking", "Command_SetNumbersOnDemand", "Command_ReplaceFound", "Command_RenameCitations", "Command_RenameNotation", "Command_ReplaceAll", "Command_ReplaceInTitleBlock"]
+Command = t.Union["Command_Insert", "Command_Replace", "Command_Delete", "Command_Restyle", "Command_Split", "Command_JoinBackward", "Command_JoinForward", "Command_Reshape", "Command_Indent", "Command_InsertBlock", "Command_RemoveBlock", "Command_MoveBlock", "Command_DeleteBetween", "Command_ChangeBlock", "Command_ChangeAttrs", "Command_SetLabel", "Command_SetBlockLanguage", "Command_InsertRow", "Command_InsertColumn", "Command_RemoveRow", "Command_RemoveColumn", "Command_MergeCells", "Command_UnmergeCells", "Command_SetColumn", "Command_SetHeaderRows", "Command_Decide", "Command_AddComment", "Command_RemoveComment", "Command_Reply", "Command_SetResolved", "Command_SetMetadata", "Command_SetLayout", "Command_SetTracking", "Command_SetNumbersOnDemand", "Command_KeepInFiles", "Command_KeepInMain", "Command_RenameChapterFile", "Command_ReplaceFound", "Command_RenameCitations", "Command_RenameNotation", "Command_ReplaceAll", "Command_ReplaceInTitleBlock"]
 
 
 class Comment(t.TypedDict):
@@ -2708,7 +2736,11 @@ class GroupRow(t.TypedDict):
     title: t.List["Words"]
 
 
-class Heading(t.TypedDict):
+class _Heading_Optional(t.TypedDict, total=False):
+    file: t.Optional[str]
+
+
+class Heading(_Heading_Optional):
     appendix: bool
     level: int
     numbered: bool

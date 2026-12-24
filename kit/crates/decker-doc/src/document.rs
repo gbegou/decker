@@ -112,6 +112,11 @@ impl Document {
         self.blocks.iter_mut().find(|block| block.id == id)
     }
 
+    /// What each block holds, lent for changing: the ids stay as they are.
+    pub(crate) fn kinds_mut(&mut self) -> impl Iterator<Item = &mut BlockKind> {
+        self.blocks.iter_mut().map(|block| &mut block.kind)
+    }
+
     /// The rank of a block in the document, from 0.
     pub fn index_of(&self, id: BlockId) -> Option<usize> {
         self.blocks.iter().position(|block| block.id == id)

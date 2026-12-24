@@ -124,7 +124,7 @@ impl Importer<'_> {
         let numbered = !matches!(named(args, "numbering"), Some(ast::Expr::None(_)));
         let exprs: Vec<ast::Expr> = markup.exprs().collect();
         let appendix = std::mem::take(&mut self.appendix_next);
-        Some(BlockKind::Heading(Heading { level, text: self.text_of(&exprs), numbered, appendix }))
+        Some(BlockKind::Heading(Heading { level, text: self.text_of(&exprs), numbered, appendix, file: None }))
     }
 
     /// A figure: of a picture, of pictures in a grid, of a table, of code. `None` for a

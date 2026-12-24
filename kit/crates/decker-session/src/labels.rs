@@ -7,11 +7,11 @@
 
 use std::collections::HashMap;
 
-use decker_doc::{numbers, Block, BlockKind, Document, Part};
+use decker_doc::{folded, numbers, Block, BlockKind, Document, Part};
 use decker_science::Candidate;
 
 use crate::companions::Companions;
-use crate::label_names::{folded, suggested};
+use crate::label_names::suggested;
 
 /// Something of the document that can be referred to.
 struct Referable {

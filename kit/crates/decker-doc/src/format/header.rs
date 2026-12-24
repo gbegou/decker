@@ -163,8 +163,52 @@ struct ReplyEntry {
     date: String,
 }
 
-/// Writes the header, with its `+++` lines; nothing when there is nothing to say.
-pub(super) fn write(document: &Document) -> Result<String, FormatError> {
+/// The header of the file of a chapter. The title block and the layout have one place, the
+/// file of the document: a field that is not here is refused, not dropped.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ChapterHeader {
+    /// The file of the document, from the folder of this one.
+    main: String,
+    /// The comments on the chapter, numbered from 1.
+    #[serde(skip_serializing_if = "is_default")]
+    comments: Vec<CommentEntry>,
+}
+
+/// Writes the header of the file of a chapter, with its `+++` lines.
+pub(super) fn write_chapter(main: String, comments: &[Comment]) -> Result<String, FormatError> {
+    let header = ChapterHeader { main, comments: comments.iter().map(comment_entry).collect() };
+    Ok(format!("{FENCE}\n{}{FENCE}\n", toml::to_string(&header)?))
+}
+
+/// Reads the comments of the header of the file of a chapter.
+pub(super) fn read_chapter(source: &str) -> Result<Vec<Comment>, FormatError> {
+    let header: ChapterHeader = toml::from_str(source)?;
+    Ok(header.comments.into_iter().map(comment).collect())
+}
+
+/// The ids of the comments in a header, given as TOML. Empty when it cannot be read: who
+/// reads the document is told then.
+pub(super) fn comment_ids(source: &str) -> Vec<u64> {
+    let header: Header = toml::from_str(source).unwrap_or_default();
+    header.comments.iter().map(|comment| comment.id).collect()
+}
+
+/// A header, given as TOML, with more comments, and its `+++` lines. The rest is as it was
+/// written; a header that cannot be read is left alone.
+pub(super) fn with_comments(source: &str, comments: &[Comment]) -> Result<String, FormatError> {
+    let as_it_is = || if source.is_empty() { String::new() } else { format!("{FENCE}\n{source}{FENCE}\n") };
+    let Ok(mut header) = toml::from_str::<Header>(source) else { return Ok(as_it_is()) };
+    if comments.is_empty() {
+        return Ok(as_it_is());
+    }
+    header.comments.extend(comments.iter().map(comment_entry));
+    Ok(format!("{FENCE}\n{}{FENCE}\n", toml::to_string(&header)?))
+}
+
+/// Writes the header, with its `+++` lines and these comments; nothing when there is nothing
+/// to say.
+pub(super) fn write(document: &Document, comments: &[Comment]) -> Result<String, FormatError> {
     let meta = &document.meta;
     // The usual layout is not written: a plain document has no header at all.
     let layout = if document.layout == Layout::default() { toml::Table::new() } else { document.layout.to_table()? };
@@ -182,7 +226,7 @@ pub(super) fn write(document: &Document) -> Result<String, FormatError> {
         authors: meta.authors.iter().map(author_entry).collect(),
         file: (&meta.file).into(),
         layout,
-        comments: document.comments.iter().map(comment_entry).collect(),
+        comments: comments.iter().map(comment_entry).collect(),
     };
     if header == Header::default() {
         return Ok(String::new());

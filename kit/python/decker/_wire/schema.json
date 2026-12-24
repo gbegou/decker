@@ -6165,6 +6165,88 @@
         {
           "properties": {
             "type": {
+              "const": "KeepInFiles",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "chapters": {
+                  "items": {
+                    "$ref": "#/$defs/BlockId"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "chapters"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "KeepInMain",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "chapters": {
+                  "items": {
+                    "$ref": "#/$defs/BlockId"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "chapters"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RenameChapterFile",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "chapter": {
+                  "$ref": "#/$defs/BlockId"
+                },
+                "file": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "chapter",
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "ReplaceFound",
               "type": "string"
             },
@@ -8144,6 +8226,13 @@
       "properties": {
         "appendix": {
           "type": "boolean"
+        },
+        "file": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "level": {
           "format": "uint8",

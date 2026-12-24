@@ -5,6 +5,7 @@
 //! is: letters, digits and `: . _ -`, with a letter or a digit at both ends.
 
 use decker_text::{Inline, InlineKind, Text};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::block::{BlockId, BlockKind, Part};
 use crate::document::{Document, Position};
@@ -64,6 +65,47 @@ pub fn usable_label(label: &str) -> String {
         }
     }
     out.trim_matches(|letter: char| !letter.is_alphanumeric()).to_string()
+}
+
+/// A text in lower case, its Latin letters without their accents: old LaTeX takes none in a
+/// label, and a person who looks for "été" may type "ete". Other scripts stay as they are.
+///
+/// ```
+/// assert_eq!(decker_doc::folded("L'Été à Brest"), "l'ete a brest");
+/// ```
+pub fn folded(text: &str) -> String {
+    let mut out = String::new();
+    for letter in text.nfc().flat_map(char::to_lowercase) {
+        match letter {
+            'ß' => out.push_str("ss"),
+            'æ' => out.push_str("ae"),
+            'œ' => out.push_str("oe"),
+            'ø' => out.push('o'),
+            'ł' => out.push('l'),
+            'đ' => out.push('d'),
+            'ı' => out.push('i'),
+            _ => {
+                // "é" is taken apart into "e" and its accent. Only for a plain Latin letter:
+                // a syllable of Korean would come apart too.
+                let first = std::iter::once(letter).nfd().next().filter(char::is_ascii);
+                out.push(first.unwrap_or(letter));
+            }
+        }
+    }
+    out
+}
+
+/// The first words of a text as they are written in a label or in the name of a file:
+/// `the-wave-tank`. Empty when the text has no letter and no digit.
+pub fn slug(text: &str) -> String {
+    /// Words beyond these make a label long and tell nothing more.
+    const WORDS: usize = 3;
+    // The name being typed after an `@` in this very text is left out: the label offered must
+    // be the same at each letter of it, up to the moment it is chosen.
+    let said: Vec<&str> = text.split_whitespace().filter(|word| !word.starts_with('@')).collect();
+    let folded = folded(&said.join(" "));
+    let words = folded.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
+    words.take(WORDS).collect::<Vec<_>>().join("-")
 }
 
 /// A cross-reference found in a text.
@@ -159,4 +201,14 @@ pub(crate) fn renamed(text: &Text, from: &str, to: &str) -> Option<Text> {
     });
     let text = Text::from_inlines(inlines.collect());
     changed.then_some(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn letters_of_other_scripts_stay_whole() {
+        assert_eq!(folded("Água 한국 が Ωμέγα"), "agua 한국 が ωμέγα");
+    }
 }

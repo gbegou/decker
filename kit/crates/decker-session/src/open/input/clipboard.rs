@@ -52,7 +52,8 @@ impl OpenDocument {
                 for block in blocks {
                     fragment.insert(fragment.blocks().len(), block.attrs, block.kind);
                 }
-                return decker_doc::format::write(&fragment).ok();
+                // A chapter that is copied does not take its file along.
+                return decker_doc::format::write(&fragment.in_one_file()).ok();
             }
         })
     }

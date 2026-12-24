@@ -6,9 +6,10 @@
 //! split into two paragraphs or merged by someone else's revision, with no offsets to keep
 //! right.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
-use crate::inline::Inline;
+use crate::inline::{Inline, InlineKind};
 use crate::text::Text;
 
 impl Text {
@@ -36,6 +37,37 @@ impl Text {
             inline
         };
         Text::from_inlines(self.into_inlines().into_iter().map(unmark).collect())
+    }
+
+    /// The text with each id of a comment changed by `id`, in its notes too: for a text that
+    /// goes into a document whose comments have other ids.
+    ///
+    /// `&dyn Fn` is any function, called through a pointer: the text of a note calls the
+    /// same one again.
+    pub fn renumber_comments(self, id: &dyn Fn(u64) -> u64) -> Text {
+        let change = |mut inline: Inline| {
+            for own in &mut inline.comments {
+                *own = id(*own);
+            }
+            inline.comments.sort_unstable();
+            if let InlineKind::Note(note) = &mut inline.kind {
+                note.content = std::mem::take(&mut note.content).renumber_comments(id);
+            }
+            inline
+        };
+        Text::from_inlines(self.into_inlines().into_iter().map(change).collect())
+    }
+
+    /// The ids of the comments whose passages are in the text or in its notes.
+    pub fn comment_ids(&self) -> BTreeSet<u64> {
+        let mut ids = BTreeSet::new();
+        for inline in self.inlines() {
+            ids.extend(&inline.comments);
+            if let InlineKind::Note(note) = &inline.kind {
+                ids.extend(note.content.comment_ids());
+            }
+        }
+        ids
     }
 
     /// The passages of comments in the text: each range of places with the id of its

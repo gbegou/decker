@@ -210,6 +210,6 @@ file with `winapi-util` (Unlicense or MIT, already there through `walkdir`). Not
 
 ## Letters without their accents
 
-The label suggested for a heading or a figure is made of its words without accents ("Énergie" gives
-`energie`): `decker-session` takes them off with `unicode-normalization` (MIT or Apache-2.0), already
-in the build through other crates. Nothing is copied into the source.
+The label suggested for a heading or a figure, and the name of the file of a chapter, are made of its
+words without accents ("Énergie" gives `energie`): `decker-doc` takes them off with
+`unicode-normalization` (MIT or Apache-2.0), already in the build through other crates. Nothing is copied into the source.

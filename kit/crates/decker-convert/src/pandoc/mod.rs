@@ -95,8 +95,9 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
         words: &preparer.labels.words,
     };
     markdown.push_str(&header.write());
-    // The copy has no title block and no layout, so the writer gives its blocks alone.
-    match decker_doc::format::write(&copy) {
+    // The copy has no title block and no layout, so the writer gives its blocks alone. What
+    // is exported is one file, whatever files the chapters are kept in.
+    match decker_doc::format::write(&copy.in_one_file()) {
         Ok(body) if !body.is_empty() => {
             if !markdown.is_empty() {
                 markdown.push('\n');

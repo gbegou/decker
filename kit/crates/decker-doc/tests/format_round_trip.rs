@@ -6,9 +6,10 @@
 //! list item does not continue a list item, texts have no space at their ends.
 #![allow(missing_docs, clippy::missing_docs_in_private_items)]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::format::{read, write};
+use decker_doc::edit::{Editor, Stamp};
+use decker_doc::format::{join, read, write, write_files};
 use decker_doc::{
     Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Crop, Document, Equation, Figure,
     FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation, Paragraph, Picture, Quote,
@@ -136,7 +137,7 @@ fn kind() -> impl Strategy<Value = BlockKind> {
     prop_oneof![
         4 => text().prop_map(|text| BlockKind::Paragraph(Paragraph { text })),
         2 => (1u8..=6, text(), any::<bool>(), any::<bool>())
-            .prop_map(|(level, text, numbered, appendix)| BlockKind::Heading(Heading { level, text, numbered, appendix })),
+            .prop_map(|(level, text, numbered, appendix)| BlockKind::Heading(Heading { level, text, numbered, appendix, file: None })),
         1 => (equation, any::<bool>()).prop_map(|(source, numbered)| BlockKind::Equation(Equation { source, numbered, ..Equation::default() })),
         1 => (proptest::collection::vec(picture(), 0..3), text(), share())
             .prop_map(|(pictures, caption, width)| BlockKind::Figure(Figure { pictures, caption, width })),
@@ -273,6 +274,32 @@ fn content(block: &Block) -> (&BlockAttrs, &BlockKind) {
     (&block.attrs, &block.kind)
 }
 
+/// The documents the other tests and the manual are made from.
+const SAMPLES: [&str; 4] = [
+    "crates/decker-typeset/tests/samples/science/document.md",
+    "tests/outside/paper/document.md",
+    "apps/looks/samples/paper/document.md",
+    "apps/manual/samples/pendulum/document.md",
+];
+
+#[test]
+fn a_sample_with_its_chapters_in_files_is_the_same_document() {
+    for sample in SAMPLES {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(sample);
+        let mut document = read(&std::fs::read_to_string(&path).expect(sample), &BTreeSet::new()).expect(sample);
+        Editor::new(&mut document, Stamp::default()).keep_in_files(&[]).expect("kept in files");
+        let texts = write_files(&document).expect("written");
+        assert!(!texts.chapters.is_empty(), "{sample}");
+        let files: BTreeMap<String, String> = texts.chapters.iter().cloned().collect();
+        let joined = join(&texts.main, |name| files.get(name).cloned());
+        assert_eq!(joined.faults, [], "{sample}");
+        let back = read(&joined.text, &BTreeSet::new()).expect(sample);
+        let without_ids = |document: &Document| write(&document.in_one_file()).expect("written");
+        assert_eq!(without_ids(&back), without_ids(&document), "{sample}");
+        assert_eq!(write_files(&back).expect("written again"), texts, "{sample}");
+    }
+}
+
 proptest! {
     #[test]
     fn a_document_written_and_read_is_the_same(document in document()) {
@@ -284,6 +311,41 @@ proptest! {
         prop_assert_eq!(&back.comments, &document.comments, "the file:\n{}", written);
         // Written again, the file is the same to the letter.
         prop_assert_eq!(write(&back).expect("written again"), written);
+    }
+
+    #[test]
+    fn chapters_cut_into_files_and_joined_are_the_same_document(document in document(), which in any::<u8>()) {
+        let mut document = document;
+        // Some chapters in files, some not.
+        let blocks = document.blocks();
+        let headings: Vec<_> = document.chapters().iter().map(|chapter| blocks[chapter.start].id).collect();
+        for (rank, heading) in headings.into_iter().enumerate() {
+            if which >> (rank % 8) & 1 == 1 {
+                Editor::new(&mut document, Stamp::default()).keep_in_files(&[heading]).expect("kept in a file");
+            }
+        }
+        let texts = write_files(&document).expect("written");
+        prop_assert_eq!(texts.chapters.len(), document.chapter_files().len());
+        let files: BTreeMap<String, String> = texts.chapters.iter().cloned().collect();
+        let joined = join(&texts.main, |name| files.get(name).cloned());
+        prop_assert_eq!(&joined.faults, &[], "the files:\n{:#?}", texts);
+        prop_assert_eq!(&joined.text, &write(&document).expect("written"), "the files:\n{:#?}", texts);
+        let back = read(&joined.text, &BTreeSet::new()).expect("read");
+        let (before, after): (Vec<_>, Vec<_>) = (document.blocks().iter().map(content).collect(), back.blocks().iter().map(content).collect());
+        prop_assert_eq!(after, before, "the file:\n{}", joined.text);
+        prop_assert_eq!(write_files(&back).expect("written again"), texts);
+        // In one file, it is the document without the names.
+        prop_assert_eq!(document.in_one_file().chapter_files().len(), 0);
+    }
+
+    #[test]
+    fn joining_never_mixes_two_chapters(first in "[ab \n>|:`$#*{}.-]{0,60}") {
+        let main = "::: {.chapter file=\"a.md\"}\n:::\n\n::: {.chapter file=\"b.md\"}\n:::\n";
+        let joined = join(main, |name| Some(if name == "a.md" { format!("# A\n{first}") } else { "# Last\n".into() }));
+        let document = read(&joined.text, &BTreeSet::new()).expect("read");
+        let files: Vec<_> = document.chapter_files().into_iter().map(|one| (one.file, one.blocks.len())).collect();
+        prop_assert_eq!(files.len(), 2, "{}", joined.text);
+        prop_assert_eq!(files[1], ("b.md", 1), "{}", joined.text);
     }
 
     #[test]

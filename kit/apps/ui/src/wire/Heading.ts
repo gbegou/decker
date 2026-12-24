@@ -22,4 +22,10 @@ numbered: boolean,
  * The appendices start here: this section and the following ones are lettered
  * (Appendix A, B…).
  */
-appendix: boolean, };
+appendix: boolean, 
+/**
+ * The file its chapter is kept in, from the folder of the document
+ * (`chapters/tank.md`); `None` when it is in the file of the document. It counts for a
+ * heading of level 1 alone (see [`crate::Document::chapter_files`]).
+ */
+file: string | null, };

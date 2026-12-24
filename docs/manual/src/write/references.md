@@ -59,8 +59,12 @@ do that only when you ask, choose **Edit, Number on demand**. The choice is kept
 - **F9** brings them all up to date, and so does a click on those words.
 - An exported file always has the right numbers: the pages are updated first.
 
-In a document [with chapters](layout.md#changing-the-layout), the chapter you write in stays right by itself. The
-other chapters wait.
+The gain depends on the document:
+
+- [With chapters](layout.md#changing-the-layout), an equation costs little more than a letter. The chapter you write
+  in stays right by itself, and the other chapters wait.
+- **Without chapters the gain is partial.** An equation takes about half the time it took, still more than a letter,
+  because all the pages after it are laid out again. A new citation takes as long as before.
 
 Page numbers, footnotes and the numbers of cited works are always up to date.
 
