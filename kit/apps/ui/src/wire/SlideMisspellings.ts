@@ -2,12 +2,12 @@
 import type { MisspeltSlide } from "./MisspeltSlide";
 
 /**
- * What the window is told about misspelt words in a slides delta; the twin of
+ * What the window is told about misspelled words in a slides delta; the twin of
  * [`crate::Misspellings`].
  */
 export type SlideMisspellings = { 
 /**
- * Whether `slides` lists every slide that has misspelt words: the window forgets what
+ * Whether `slides` lists every slide that has misspelled words: the window forgets what
  * it had.
  */
 whole: boolean, 

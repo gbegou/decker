@@ -4,7 +4,7 @@ import type { Part } from "./Part";
 import type { Spot } from "./Spot";
 
 /**
- * A misspelt word with where it is drawn: one box for each line it runs over.
+ * A misspelled word with where it is drawn: one box for each line it runs over.
  */
 export type Squiggle = { 
 /**

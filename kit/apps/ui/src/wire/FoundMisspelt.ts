@@ -2,7 +2,7 @@
 import type { Position } from "./Position";
 
 /**
- * A misspelt word found by "next misspelt word" (F7): where it starts and ends, and whether
+ * A misspelled word found by "next misspelled word" (F7): where it starts and ends, and whether
  * the search went round the end (or the start) of the document to find it, which the window
  * says.
  */

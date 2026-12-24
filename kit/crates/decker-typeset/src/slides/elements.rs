@@ -4,7 +4,7 @@
 //! `slides.element(x:, y:, width:, height:, rotation:, [what it is])`, in a region of the
 //! source that remembers which element it is (so that an error Typst finds there sets
 //! that element aside). What it is depends on its kind (`text.rs`, `kinds.rs`). What an
-//! element with text holds is put in a box labelled with the element (`slides.own`), so
+//! element with text holds is put in a box labeled with the element (`slides.own`), so
 //! that the places of its letters can be read back (`geometry.rs`).
 
 use decker_doc::Table;
@@ -22,7 +22,7 @@ fn has_text(kind: &ElementKind) -> bool {
     matches!(kind, ElementKind::Text(_) | ElementKind::Shape(_) | ElementKind::Table(_) | ElementKind::Picture(_))
 }
 
-/// What an element holds, in a box labelled with the element: the box is found again on
+/// What an element holds, in a box labeled with the element: the box is found again on
 /// the page, and what is inside it is read as if the element were not rotated.
 fn labelled(body: Content, element: ElementId) -> Content {
     let mut out = Content::new();

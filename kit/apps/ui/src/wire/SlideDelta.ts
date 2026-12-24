@@ -38,7 +38,7 @@ shown: SlideShown,
  */
 design: PageView | null, 
 /**
- * The misspelt words of the slides whose words changed since the last delta; `None`
+ * The misspelled words of the slides whose words changed since the last delta; `None`
  * when nothing differs (see [`SlideMisspellings`]).
  */
 misspelt: SlideMisspellings | null, 

@@ -61,7 +61,7 @@ pub struct Done {
 }
 
 /// What happened to the files of the document outside decker (another program wrote
-/// them, a synchronised folder brought a newer copy).
+/// them, a synchronized folder brought a newer copy).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Outside {
     /// Nothing.

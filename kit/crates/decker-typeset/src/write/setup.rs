@@ -1,5 +1,9 @@
 //! The layout and the title block as Typst values: what the template's `document`
 //! function is called with.
+//!
+//! The names given here (`table-above`, `own-numbers`…) are those `template/decker.typ` reads: Rust and Typst
+//! meet in this file, and the compiler checks neither side. An option added to the layout takes a
+//! line in [`layout`] and its use in the template; a test of the page is what shows that both agree.
 
 use decker_doc::{Author, Metadata, Part};
 use decker_layout::{HeadPiece, ResolvedHeads, HEADING_LEVELS};

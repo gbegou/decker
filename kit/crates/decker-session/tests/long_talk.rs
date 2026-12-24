@@ -238,7 +238,7 @@ fn choosing_another_slide_typesets_nothing() {
     let shown = loop {
         match desk.events.recv_timeout(Duration::from_secs(60)).expect("an answer") {
             Event::SlideShown(shown) => break shown,
-            // A dictionary that came: misspelt words, no page.
+            // A dictionary that came: misspelled words, no page.
             Event::SlideDelta(delta) => assert!(delta.pages.is_empty()),
             other => panic!("{other:?}"),
         }

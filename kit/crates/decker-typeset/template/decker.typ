@@ -101,7 +101,7 @@
   let tag = if text.region == none { language } else { language + "-" + lower(text.region) }
   let forms = others.at(tag, default: others.at(language, default: entry))
   let (short, long) = (forms.short, forms.long)
-  // An abbreviation has no long form: it is never spelt out.
+  // An abbreviation has no long form: it is never spelled out.
   if form == "short" or long == "" { short } else if form == "long" { long } else {
     let first = key not in acronym-used.get()
     let plural = if form == "plural" { "s" } else { "" }
@@ -263,7 +263,7 @@
 // A listing of code, with its caption when it has one.
 #let code-block(source, language: none, caption: none, captioned: false) = {
   let made = raw(source, block: true, lang: language)
-  // In a figure, things are centred: code keeps its left edge.
+  // In a figure, things are centered: code keeps its left edge.
   if captioned { figure(block(width: 100%, align(left, made)), caption: caption, kind: raw) } else { made }
 }
 
@@ -423,7 +423,7 @@
   }
 }
 
-// A running head or foot: what is at the left, in the centre and at the right. Printed on both
+// A running head or foot: what is at the left, in the center and at the right. Printed on both
 // sides of the sheet (`mirrored`), left and right change over on even pages, which are on the
 // left of the open book: what is at the outer edge stays there.
 #let running(heads, meta, words, mirrored: false) = {
@@ -623,7 +623,7 @@
     theorem-shown(it)
   } else { it }
 
-  // A caption of one line is centred; a longer one is a paragraph, not a pile of centred lines.
+  // A caption of one line is centered; a longer one is a paragraph, not a pile of centered lines.
   set figure(gap: 0.8em)
   show figure.caption: it => std.layout(room => {
     // The journals that number their tables I, II, III write TABLE I over them.

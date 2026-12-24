@@ -1,5 +1,5 @@
 //! Spell checking of a document: what the shared engine ([`crate::spelling`]) is given
-//! (the blocks' texts) and what the window is told (misspelt words by block).
+//! (the blocks' texts) and what the window is told (misspelled words by block).
 //!
 //! A document names a text by a block and a [`Part`]; the engine is told so by
 //! instantiating it with those: [`Spelling`] is the engine for documents.
@@ -18,7 +18,7 @@ use crate::spelling_text::{known_names, texts_of};
 /// blocks as sites.
 pub type Spelling = Checker<BlockId, Part>;
 
-/// One misspelt word: a range of places in one text of a block.
+/// One misspelled word: a range of places in one text of a block.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Misspelt {
     /// Which text of the block.
@@ -29,20 +29,20 @@ pub struct Misspelt {
     pub end: usize,
 }
 
-/// The misspelt words of one block, all its texts together. No words means the block is
+/// The misspelled words of one block, all its texts together. No words means the block is
 /// clean now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct MisspeltBlock {
     /// The block.
     pub block: BlockId,
-    /// Its misspelt words, in the order of its texts.
+    /// Its misspelled words, in the order of its texts.
     pub words: Vec<Misspelt>,
 }
 
-/// What the window is told about misspelt words in a delta.
+/// What the window is told about misspelled words in a delta.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Misspellings {
-    /// Whether `blocks` lists every block that has misspelt words: the window forgets
+    /// Whether `blocks` lists every block that has misspelled words: the window forgets
     /// what it had. When false, `blocks` are the blocks that changed and the window
     /// replaces only those.
     pub whole: bool,
@@ -53,7 +53,7 @@ pub struct Misspellings {
     pub no_dictionary: Vec<String>,
 }
 
-/// A misspelt word found by "next misspelt word" (F7): where it starts and ends, and whether
+/// A misspelled word found by "next misspelled word" (F7): where it starts and ends, and whether
 /// the search went round the end (or the start) of the document to find it, which the window
 /// says.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
@@ -155,11 +155,11 @@ impl Checker<BlockId, Part> {
         self.range_in(&passage, at.offset)
     }
 
-    /// The misspelt word after (`forward`) or before the places given (the ends of the
+    /// The misspelled word after (`forward`) or before the places given (the ends of the
     /// selection), as last checked: the first one starting at or after the last place, or
     /// the last one starting before the first place. With no place the search starts at the
     /// start (or end) of the document. Past the end it goes round, and says so. `None` when
-    /// nothing is misspelt.
+    /// nothing is misspelled.
     pub fn next_after(&self, document: &Document, places: &[Position], forward: bool) -> Option<FoundMisspelt> {
         let order = Order::new(document);
         let mut words: Vec<(Rank, BlockId, &Part, usize, usize)> = self

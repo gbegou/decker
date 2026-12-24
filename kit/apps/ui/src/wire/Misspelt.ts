@@ -2,7 +2,7 @@
 import type { Part } from "./Part";
 
 /**
- * One misspelt word: a range of places in one text of a block.
+ * One misspelled word: a range of places in one text of a block.
  */
 export type Misspelt = { 
 /**

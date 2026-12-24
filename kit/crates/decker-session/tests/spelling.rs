@@ -54,7 +54,7 @@ impl Setup {
         self.open.run(Command::Insert { at: at.clone(), text: Text::plain(words) }, Some(at)).expect("typed");
     }
 
-    /// The misspelt ranges the delta gives for a block (an empty list when it gives none).
+    /// The misspelled ranges the delta gives for a block (an empty list when it gives none).
     fn wrong(&self, delta: &Delta, index: usize) -> Vec<(usize, usize)> {
         let block = self.block(index);
         let found = delta.misspelt.iter().flat_map(|report| report.blocks.iter()).find(|one| one.block == block);

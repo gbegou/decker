@@ -26,7 +26,7 @@ fn starts_alone(blocks: &[Block], at: usize) -> bool {
     if block.attrs.continues {
         return false;
     }
-    // An item goes on the list before it, or the list of the item its neighbour continues.
+    // An item goes on the list before it, or the list of the item its neighbor continues.
     let is_item = |block: &Block| matches!(block.kind, BlockKind::ListItem(_));
     let before = blocks[..at].iter().rev().find(|block| !block.attrs.continues);
     !(is_item(block) && before.is_some_and(is_item))

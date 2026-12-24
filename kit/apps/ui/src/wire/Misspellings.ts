@@ -2,11 +2,11 @@
 import type { MisspeltBlock } from "./MisspeltBlock";
 
 /**
- * What the window is told about misspelt words in a delta.
+ * What the window is told about misspelled words in a delta.
  */
 export type Misspellings = { 
 /**
- * Whether `blocks` lists every block that has misspelt words: the window forgets
+ * Whether `blocks` lists every block that has misspelled words: the window forgets
  * what it had. When false, `blocks` are the blocks that changed and the window
  * replaces only those.
  */

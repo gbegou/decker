@@ -174,7 +174,7 @@ fn a_rotated_box_is_typed_in_where_its_letters_are_drawn() {
     open.run(Command::ChangeAttrs(attrs.clone())).unwrap();
     open.refresh(&Engine::new());
     // The caret is told in the box's own directions; on the page it is rotated about
-    // the centre of the box.
+    // the center of the box.
     open.select(&Selection::caret(Position::paragraph(id, 0, 3)));
     let (x, y) = caret_point(&mut open);
     let rect = attrs.rect;

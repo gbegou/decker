@@ -241,7 +241,7 @@ fn only_the_pictures_of_the_pages_looked_at_are_sent() {
 }
 
 /// The most a key may take to be shown in a long document, in the middle of the times tried:
-/// some ten times what it takes, for a machine busy with other work. Without optimisation the
+/// some ten times what it takes, for a machine busy with other work. Without optimization the
 /// typesetter is some ten times slower.
 const BUDGET: Duration = Duration::from_millis(if cfg!(debug_assertions) { 2000 } else { 200 });
 

@@ -50,7 +50,7 @@ fn the_first_pages_and_keys_do_not_wait_for_the_dictionary() {
     session.send(Request::Input(Input::Type("Ici ".to_string())));
     while next_delta(&events).revision != 1 {}
 
-    // The dictionary comes: the misspelt words are told, though nothing was typed.
+    // The dictionary comes: the misspelled words are told, though nothing was typed.
     std::fs::write(&words, "2\nsome\nici\n").expect("written");
     let told = loop {
         if let Some(told) = next_delta(&events).misspelt.filter(|told| !told.blocks.is_empty()) {

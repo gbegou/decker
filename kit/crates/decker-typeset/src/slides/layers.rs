@@ -15,7 +15,7 @@
 //!   click that shows others. The elements only mark them.
 //!
 //! The place, the rotation and the opacity of an element are not drawn: the window gives them
-//! (`appearanceAt` and `timelineOf` in the front end), from the same steps as
+//! (`appearanceAt` and `frameAt` in `timeline.ts` of the front end), from the same steps as
 //! [`decker_slides::Appearance::at`].
 //!
 //! Before its layers, the slide is written whole, on a page that is not shown: the entries

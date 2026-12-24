@@ -1,4 +1,7 @@
 //! The files a document reads while it is typeset: its pictures, its bibliography.
+//!
+//! The caller makes the [`Files`] of a folder and keeps them from one run to the next: a file is read
+//! when Typst first asks for it, and again only when it changed.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};

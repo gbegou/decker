@@ -154,7 +154,7 @@ fn paragraph(id: u64, text: &str) -> Block {
     Block { id: BlockId(id), attrs: BlockAttrs::default(), kind }
 }
 
-/// The documents tried: without optimisation Typst is some ten times slower, and only the one that
+/// The documents tried: without optimization Typst is some ten times slower, and only the one that
 /// has a little of everything is, on fewer pages. With `--release`, all of them.
 fn tried() -> (Vec<(&'static str, Filling)>, usize) {
     if cfg!(debug_assertions) {

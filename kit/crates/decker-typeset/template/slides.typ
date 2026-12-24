@@ -142,7 +142,7 @@
 )
 
 // An element at its place: its left and top edges, its size, rotated clockwise about its
-// centre by `rotation` degrees. What it is goes inside a box of its size.
+// center by `rotation` degrees. What it is goes inside a box of its size.
 #let element(x: 0pt, y: 0pt, width: 0pt, height: 0pt, rotation: 0, body) = place(
   top + left,
   dx: x,
@@ -337,7 +337,7 @@
 }
 
 // A video, which a page cannot play: its still picture (`poster`, content made by
-// `picture`) when it has one, else a grey box with the name of its file.
+// `picture`) when it has one, else a gray box with the name of its file.
 #let video(source, poster: none) = if poster != none { poster } else {
   block(width: 100%, height: 100%, fill: luma(80), align(center + horizon, text(
     fill: white,
@@ -390,7 +390,7 @@
   captioned(block(width: 100%, height: 100%, made), caption: caption)
 }
 
-// A displayed formula, centred in its box and made smaller if it does not fit.
+// A displayed formula, centered in its box and made smaller if it does not fit.
 #let formula(size: none, color: none, body) = {
   set text(size: size) if size != none
   set text(fill: color) if color != none

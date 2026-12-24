@@ -1,5 +1,5 @@
-//! When a long document or presentation is typeset whole, and where: on a thread of its own, once the person
-//! stops typing for a moment.
+//! When a long document or presentation is typeset whole, and where: on a thread of its own, once
+//! the person stops typing for a moment.
 //!
 //! One run at most is going on. Keys pressed meanwhile do not start others: when the run ends,
 //! one more is made for all of them.

@@ -202,7 +202,7 @@ pub(crate) fn read_pages(compiled: &Compiled, written: &Traces<'_>, pages: Range
 }
 
 /// Where the inside of a frame is on its page once its rotation is taken away: moved so
-/// that its centre stays where it is. `inside` is how the frame is placed, turn
+/// that its center stays where it is. `inside` is how the frame is placed, turn
 /// included; `size` is its size.
 fn unrotated(inside: Transform, size: Point) -> Transform {
     let centre = Point::new(size.x * 0.5, size.y * 0.5).transform(inside);
@@ -263,7 +263,7 @@ impl Reader<'_> {
         }
     }
 
-    /// A box the writer labelled: that of an atom or of a part of a block.
+    /// A box the writer labeled: that of an atom or of a part of a block.
     fn labelled(&mut self, label: &str, found: Spot) {
         if let Some(id) = label.strip_prefix(BLOCK_LABEL).and_then(|id| id.parse().ok()) {
             if let Some(rank) = self.index.by_id.get(&BlockId(id)).copied() {

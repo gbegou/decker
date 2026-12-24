@@ -2,7 +2,7 @@
 import type { SlideSite } from "./SlideSite";
 
 /**
- * One misspelt word of a slide: a range of places in one of its texts.
+ * One misspelled word of a slide: a range of places in one of its texts.
  */
 export type SlideMisspelt = { 
 /**

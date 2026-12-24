@@ -4,14 +4,26 @@
 //! typesets when the document settles, runs the checks, saves recovery copies, and sends
 //! back what changed in the view, with a revision number. It knows nothing of windows.
 //!
-//! The crate is read in this order: `folder` (the files), `companions` (notations and
-//! bibliography), `history` (undo), `view` (the pages), `check`, `count`, `complete`,
-//! then `open` ([`OpenDocument`]: all of it together, as plain calls, with the keyboard
-//! and the mouse in `open/input`), and last `worker` ([`Session`]: the thread).
+//! The crate is read in this order:
 //!
-//! Beside that road: `spelling` (which words are wrong), `library` and `master` (the
-//! person's own bibliography and notations, shared by all their documents), `window` (what a
-//! window asks of another through the session), `assistants` (who else works on the document).
+//! 1. `folder` (the files), `companions` (notations and bibliography), `history` (undo),
+//!    `view` (the pages), `check`, `count`, `complete`: the parts;
+//! 2. `open` ([`OpenDocument`]): all of it together, as plain calls, with the keyboard and the
+//!    mouse in `open/input`;
+//! 3. `requests` and `worker` ([`Session`]): the thread, and what is said to it and by it;
+//! 4. `typesetting` and `whole`: a long document typeset on a second thread, once the person
+//!    pauses; `saving`, `put_whole` and `recovery`: what is on the disk, and when.
+//!
+//! Beside that road:
+//!
+//! | Module | What it holds |
+//! |---|---|
+//! | `spelling` | which words are wrong |
+//! | `library`, `notation_library`, over `library_file` | the person's own bibliography and notations, from which documents take |
+//! | `manager` | such a file open by itself, in decker Library |
+//! | `settings` | the settings of the person |
+//! | `window` | what a window asks of another through the session |
+//! | `assistants`, `macros` | who else works on the document |
 //!
 //! **Why a thread for each file**: typesetting takes longer than a key press. The window hands
 //! over the key and goes on; the session works, and what waited meanwhile is typeset once.

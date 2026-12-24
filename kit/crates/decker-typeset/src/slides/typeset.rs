@@ -1,4 +1,11 @@
 //! From a presentation to pages, in one call: what Typst refuses is set aside.
+//!
+//! Typst gives no page at all when one formula is wrong. So [`typeset()`] works by rounds: write,
+//! compile, and if Typst refuses, find what the error is about, leave that out and begin again. It
+//! looks, in this order, at the Typst definitions of the folder, a damaged picture, the notations,
+//! the preamble, then the element whose source holds the place of the error. What was left out is in
+//! the result ([`Typeset`]), and [`Typeset::diagnostics`] says it in words. Documents have the same
+//! rounds, in `../typeset.rs`.
 
 use std::collections::BTreeMap;
 

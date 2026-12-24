@@ -4,7 +4,7 @@
 //! The simplest thing that works: the frames are worked out from the model, not read
 //! back from the pages. A slide's page has no margin and the size of the slide, and
 //! [`write()`](super::write()) places each element exactly at its rectangle, rotated about
-//! its centre; so the rectangle *is* where the element's frame is on the page, in the
+//! its center; so the rectangle *is* where the element's frame is on the page, in the
 //! same points. What an element draws may go beyond its frame (text too long for its
 //! box), as in PowerPoint; a click selects by the frame.
 //!
@@ -25,20 +25,20 @@ pub struct Frame {
     /// Its rectangle on the page, in points from the top left corner, before it is
     /// rotated.
     pub rect: Rect,
-    /// How far it is rotated clockwise about the centre of `rect`, in degrees.
+    /// How far it is rotated clockwise about the center of `rect`, in degrees.
     pub rotation: f64,
 }
 
 impl Frame {
     /// Whether a point of the page is inside the frame, rotated as it is.
     pub fn contains(&self, point: Point) -> bool {
-        // The point is rotated back about the centre, then tested against the rectangle
+        // The point is rotated back about the center, then tested against the rectangle
         // as if it were not rotated.
         let Point { x, y } = self.unrotate(point);
         x >= self.rect.x && x <= self.rect.right() && y >= self.rect.y && y <= self.rect.bottom()
     }
 
-    /// A point of the page rotated back about the centre of the frame: where it is in
+    /// A point of the page rotated back about the center of the frame: where it is in
     /// the element's own directions, as if the element were not rotated. The places of
     /// the letters of an element ([`super::ElementGeometry`]) are given so.
     pub fn unrotate(&self, point: Point) -> Point {
@@ -111,7 +111,7 @@ fn add(element: &Element, group: Option<ElementId>, parent: &Frame, click: Optio
         None => Frame { element: element.id, group: None, rect: appearance.rect, rotation: appearance.rotation },
         Some(_) => {
             // Placed in the group as if it were not rotated, then rotated with it about
-            // the group's centre.
+            // the group's center.
             let rect = appearance.rect.outside(&parent.rect);
             let centre = |rect: &Rect| Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
             let (own, of_group) = (centre(&rect), centre(&parent.rect));

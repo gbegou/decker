@@ -185,7 +185,7 @@ mod tests {
     use crate::folder::Folder;
     use std::collections::BTreeSet;
 
-    /// What is offered after `@` and what was typed, in a document with a labelled
+    /// What is offered after `@` and what was typed, in a document with a labeled
     /// section and figure, an acronym and an entry.
     fn offered(typed: &str) -> Vec<(Offered, String, String)> {
         let place = tempfile::tempdir().expect("a folder to write in");

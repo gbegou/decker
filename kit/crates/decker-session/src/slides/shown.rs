@@ -73,7 +73,7 @@ pub struct ElementFrame {
     /// Its rectangle on the page, in points from the top left corner, before it is
     /// rotated.
     pub rect: Rect,
-    /// How far it is rotated clockwise about the centre of `rect`, in degrees.
+    /// How far it is rotated clockwise about the center of `rect`, in degrees.
     pub rotation: f64,
 }
 
@@ -109,7 +109,7 @@ pub struct SlideShown {
 ///
 /// The caret and the boxes are in points of the page **as if the element were not
 /// rotated**: a window draws them rotated with the element, by the rotation of its frame
-/// about the centre of the frame (see [`ElementFrame`]).
+/// about the center of the frame (see [`ElementFrame`]).
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct TextShown {
     /// The element the text is in.
@@ -146,7 +146,7 @@ pub struct SlideDelta {
     /// slide that uses it and has nothing of its own shows it. Sent with every delta
     /// then; `None` otherwise.
     pub design: Option<PageView>,
-    /// The misspelt words of the slides whose words changed since the last delta; `None`
+    /// The misspelled words of the slides whose words changed since the last delta; `None`
     /// when nothing differs (see [`SlideMisspellings`]).
     pub misspelt: Option<SlideMisspellings>,
     /// Everything there is to say about the presentation, the most serious first. The

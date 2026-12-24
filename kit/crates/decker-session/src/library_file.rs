@@ -191,7 +191,7 @@ impl<T: LibraryText> LibraryFile<T> {
 
 #[cfg(test)]
 mod tests {
-    //! The shared behaviour of the library files, tried on the notations one.
+    //! The shared behavior of the library files, tried on the notations one.
 
     use super::*;
 

@@ -48,7 +48,7 @@ undo: string | null,
  */
 redo: string | null, 
 /**
- * The misspelt words of the blocks whose words changed since the last delta; `None`
+ * The misspelled words of the blocks whose words changed since the last delta; `None`
  * when nothing differs (see [`Misspellings`]).
  */
 misspelt: Misspellings | null, };

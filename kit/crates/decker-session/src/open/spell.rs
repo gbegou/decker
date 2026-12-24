@@ -21,7 +21,7 @@ use crate::spelling::{LanguageUse, Suggestion};
 use crate::spelling_document::{FoundMisspelt, Spelling};
 use crate::Selection;
 
-/// A misspelt word with where it is drawn: one box for each line it runs over.
+/// A misspelled word with where it is drawn: one box for each line it runs over.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct Squiggle {
     /// The block the word is in.
@@ -37,7 +37,7 @@ pub struct Squiggle {
 }
 
 impl OpenDocument {
-    /// The boxes of the misspelt words that are drawn on the pages `first` to `last`
+    /// The boxes of the misspelled words that are drawn on the pages `first` to `last`
     /// (both included). Asked by the window for the pages it shows, a moment after the
     /// pages changed, so that nothing is asked for each key. Empty while the pages are
     /// not typeset.
@@ -81,7 +81,7 @@ impl OpenDocument {
         self.spelling.awaits()
     }
 
-    /// Whether a dictionary has come: the next delta then tells the words it finds misspelt.
+    /// Whether a dictionary has come: the next delta then tells the words it finds misspelled.
     pub(crate) fn dictionaries_have_come(&mut self) -> bool {
         self.spelling.has_come()
     }
@@ -96,13 +96,13 @@ impl OpenDocument {
         self.spelling.set_on(on);
     }
 
-    /// Makes the next delta tell the misspelt words of the whole document: a window was
+    /// Makes the next delta tell the misspelled words of the whole document: a window was
     /// opened.
     pub fn forget_misspelt(&mut self) {
         self.spelling.resend();
     }
 
-    /// Makes the next delta carry every page and every misspelt word: a window was
+    /// Makes the next delta carry every page and every misspelled word: a window was
     /// opened and knows nothing yet.
     pub fn forget_reported(&mut self) {
         self.view.forget_reported();
@@ -153,9 +153,9 @@ impl OpenDocument {
         self.spelling.add_to_dictionary(word)
     }
 
-    /// The misspelt word after the selection (`forward`) or before it, going round at the
+    /// The misspelled word after the selection (`forward`) or before it, going round at the
     /// ends of the document: what F7 and Shift+F7 select. The selection is not moved here:
-    /// the window selects the word, as any other selection. `None` when nothing is misspelt.
+    /// the window selects the word, as any other selection. `None` when nothing is misspelled.
     pub fn next_misspelt(&mut self, forward: bool) -> Option<FoundMisspelt> {
         self.spelling.complete_in(&self.document);
         let places = match &self.selection {

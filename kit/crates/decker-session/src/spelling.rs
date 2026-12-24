@@ -14,7 +14,7 @@
 //!
 //! The work is split so that typing stays fast:
 //!
-//! - [`Checker`] keeps, for each text, the text as it was last checked and the misspelt
+//! - [`Checker`] keeps, for each text, the text as it was last checked and the misspelled
 //!   places found. A text equal to the one kept is not checked again: only what changed is.
 //! - Checking happens in [`Checker::check_items`], which a session calls when it builds a
 //!   delta (after typesetting), never while a key is being applied.
@@ -101,7 +101,7 @@ pub(crate) struct Passage<'a> {
     pub main: &'a str,
 }
 
-/// One misspelt word of a text: where the text is and the range in it.
+/// One misspelled word of a text: where the text is and the range in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Word<K> {
     /// Which text of the owner.
@@ -114,10 +114,10 @@ pub(crate) struct Word<K> {
 
 /// What a check found that the window does not know yet.
 pub(crate) struct Report<O, K> {
-    /// Whether `owners` lists every owner that has misspelt words (the window forgets what
+    /// Whether `owners` lists every owner that has misspelled words (the window forgets what
     /// it had), or only those that changed.
     pub whole: bool,
-    /// The owners to replace, each with all its misspelt words; none means it is clean.
+    /// The owners to replace, each with all its misspelled words; none means it is clean.
     pub owners: Vec<(O, Vec<Word<K>>)>,
     /// Languages found in the text that have no dictionary, listed once each.
     pub no_dictionary: Vec<String>,
@@ -129,7 +129,7 @@ struct Entry {
     text: Text,
     /// The language its owner gave it as it was then.
     language: Option<String>,
-    /// The misspelt ranges found, as `(start, end)`.
+    /// The misspelled ranges found, as `(start, end)`.
     wrong: Vec<(usize, usize)>,
     /// The round of [`Checker::check_items`] that last saw this text; older ones are dropped.
     seen: u64,
@@ -159,7 +159,7 @@ pub struct Checker<O, K> {
     language: String,
     /// What was found about each text.
     entries: HashMap<(O, K), Entry>,
-    /// What the window has been told, by owner, only for owners with misspelt words.
+    /// What the window has been told, by owner, only for owners with misspelled words.
     sent: HashMap<O, Vec<Word<K>>>,
     /// Languages already said to have no dictionary.
     said: BTreeSet<String>,
@@ -260,7 +260,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
     }
 
     /// Waits for the dictionaries being read and checks the texts with them: for a question of
-    /// the person about all misspelt words. What the window is told comes with the next report,
+    /// the person about all misspelled words. What the window is told comes with the next report,
     /// as it would have.
     pub(crate) fn complete<'a>(&mut self, items: impl Iterator<Item = Item<'a, O, K>>, language: &str) {
         if !self.on || !self.awaits() {
@@ -293,7 +293,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         self.checks
     }
 
-    /// Every misspelt word as last checked: its owner, its text and its range. The window
+    /// Every misspelled word as last checked: its owner, its text and its range. The window
     /// asks for their boxes on the pages (see `OpenDocument::squiggles`).
     pub fn wrong_words(&self) -> impl Iterator<Item = (O, &K, usize, usize)> {
         self.entries
@@ -368,7 +368,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         something.then_some(Report { whole: everything, owners, no_dictionary })
     }
 
-    /// Checks every text that is not as it was, and gives the misspelt words of the owners
+    /// Checks every text that is not as it was, and gives the misspelled words of the owners
     /// that have some.
     fn check_all<'a>(&mut self, items: impl Iterator<Item = Item<'a, O, K>>, main: &str) -> HashMap<O, Vec<Word<K>>> {
         let mut now: HashMap<O, Vec<Word<K>>> = HashMap::new();
@@ -385,7 +385,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         now
     }
 
-    /// The misspelt ranges of one text, from what was kept when the text is as it was.
+    /// The misspelled ranges of one text, from what was kept when the text is as it was.
     fn wrong_in(&mut self, item: &Item<'_, O, K>, main: &str) -> Vec<(usize, usize)> {
         let key = (item.owner, item.site.clone());
         if let Some(entry) = self.entries.get_mut(&key) {
@@ -406,7 +406,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         wrong
     }
 
-    /// The misspelt ranges of a text, language by language.
+    /// The misspelled ranges of a text, language by language.
     fn check_text(&mut self, text: &Text, language: Option<&str>, main: &str) -> Vec<(usize, usize)> {
         let places = places_of(text, language, main);
         let mut wrong = Vec::new();

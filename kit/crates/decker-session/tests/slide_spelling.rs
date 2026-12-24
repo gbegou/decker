@@ -51,13 +51,13 @@ impl Setup {
         self.open.run(Command::Insert(Text::plain(words))).expect("typed");
     }
 
-    /// The misspelt ranges the next delta gives for the first slide.
+    /// The misspelled ranges the next delta gives for the first slide.
     fn wrong_now(&mut self) -> Vec<(SlideSite, usize, usize)> {
         let delta = self.delta();
         self.wrong(&delta)
     }
 
-    /// The misspelt ranges the delta gives for the first slide.
+    /// The misspelled ranges the delta gives for the first slide.
     fn wrong(&self, delta: &SlideDelta) -> Vec<(SlideSite, usize, usize)> {
         let (slide, _) = self.title();
         let found = delta.misspelt.iter().flat_map(|report| report.slides.iter()).find(|one| one.slide == slide);

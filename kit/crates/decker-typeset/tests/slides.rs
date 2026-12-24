@@ -77,7 +77,7 @@ fn every_element_of_the_sample_has_a_frame_on_its_page() {
         let ids: Vec<_> = slide.elements.iter().flat_map(decker_slides::Element::ids).collect();
         let framed: Vec<_> = frames.iter().map(|frame| frame.element).collect();
         assert_eq!(framed, ids);
-        // A click at the centre of an element of the slide finds it, or one in front.
+        // A click at the center of an element of the slide finds it, or one in front.
         for frame in frames.iter().filter(|frame| frame.group.is_none()) {
             let centre = decker_slides::Point {
                 x: frame.rect.x + frame.rect.width / 2.0,

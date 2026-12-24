@@ -139,7 +139,7 @@ impl OpenDocument {
             let (start, end) = (other.min(at.offset), other.max(at.offset));
             return self.command(Command::Delete { span: Span { block: at.block, part: at.part.clone(), start, end } });
         }
-        // At the edge of the text. Only the body of a block joins its neighbour: a
+        // At the edge of the text. Only the body of a block joins its neighbor: a
         // cell or a caption ends there.
         if at.part != Part::Body {
             return Ok(false);
@@ -224,7 +224,7 @@ impl OpenDocument {
             }
             (Some(BlockKind::Table(_)), part) if matches!(part, Part::Cell { .. }) || !forward => {
                 // From the end of this cell forwards, from its start backwards: the
-                // step lands in the neighbouring text.
+                // step lands in the neighboring text.
                 let edge = Stop::At(self.document.text_edge(&focus, !forward));
                 if let Some(Stop::At(next)) =
                     self.document.step(&edge, forward).filter(|stop| stop.block() == focus.block)

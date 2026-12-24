@@ -1,5 +1,14 @@
 //! What can be done to an open presentation, and what a window is told of it: commands,
 //! the selection, undo, its source, copying, its pages.
+//!
+//! [`OpenPresentation`] is one type, whose methods are in several files: these are the ones every
+//! window uses. A change goes one way: [`OpenPresentation::run`] has the command made by the
+//! crate `decker-slides`, keeps what undoes it, takes the new selection, and notes that the
+//! pages are out of date. Nothing is typeset yet: the thread (`worker.rs`) does it when it has read
+//! all that waits, so that ten quick commands cost one typesetting.
+//!
+//! What a window is then told is in two sizes: a [`SlideShown`] for what a mere selection changes (the
+//! frames, the caret), at once; a [`SlideDelta`] with the pages that differ, after typesetting.
 
 use std::time::Instant;
 

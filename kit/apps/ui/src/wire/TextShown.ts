@@ -11,7 +11,7 @@ import type { Spot } from "./Spot";
  *
  * The caret and the boxes are in points of the page **as if the element were not
  * rotated**: a window draws them rotated with the element, by the rotation of its frame
- * about the centre of the frame (see [`ElementFrame`]).
+ * about the center of the frame (see [`ElementFrame`]).
  */
 export type TextShown = { 
 /**

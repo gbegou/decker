@@ -6,7 +6,7 @@
 //! formulas beside it. They are compiled into the program, so a talk looks the same on every
 //! computer, and the PDF carries the letters it uses.
 //!
-//! *To add a font*: its files and its licence in a folder of `fonts/`, a line in [`OWN`],
+//! *To add a font*: its files and its license in a folder of `fonts/`, a line in [`OWN`],
 //! and a line in `docs/dev/third-party.md`.
 
 /// The font of a new presentation. The template knows its name too: it sets the formulas
@@ -31,13 +31,13 @@ const OWN: [(&str, &[u8]); 7] = [
     ("FiraMath-Regular.otf", include_bytes!("../fonts/fira-math/FiraMath-Regular.otf")),
 ];
 
-/// The licences of [`OWN`], which must go wherever the files go.
+/// The licenses of [`OWN`], which must go wherever the files go.
 const LICENCES: [(&str, &[u8]); 2] = [
     ("FiraSans-OFL.txt", include_bytes!("../fonts/fira-sans/OFL.txt")),
     ("FiraMath-OFL.txt", include_bytes!("../fonts/fira-math/OFL.txt")),
 ];
 
-/// The files of [`SLIDE_FONT`] and [`SLIDE_MATH_FONT`] with their licences, by name: what a
+/// The files of [`SLIDE_FONT`] and [`SLIDE_MATH_FONT`] with their licenses, by name: what a
 /// presentation written as a Typst project takes along, for a Typst that does not have them.
 pub fn slide_font_files() -> impl Iterator<Item = (&'static str, &'static [u8])> {
     OWN.into_iter().chain(LICENCES)

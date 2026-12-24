@@ -294,7 +294,7 @@ fn the_elements_of_a_group_are_placed_in_fractions_of_it() {
     let typeset = sound(&presentation, &Options::default());
     assert!(typeset.written.source.contains("slides.element(x: 200pt, y: 0pt, width: 200pt, height: 200pt"));
     // The frame of the child is carried out of the group and rotated with it about the
-    // group's centre (300, 180): its centre (400, 180) goes to (300, 280).
+    // group's center (300, 180): its center (400, 180) goes to (300, 280).
     let found = frames(&presentation, slide, None);
     assert_eq!(found.len(), 2);
     let inner = found[1];

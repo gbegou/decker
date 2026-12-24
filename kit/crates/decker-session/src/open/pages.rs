@@ -51,7 +51,7 @@ pub struct Delta {
     pub undo: Option<String>,
     /// The name of the command it offers to redo, if any.
     pub redo: Option<String>,
-    /// The misspelt words of the blocks whose words changed since the last delta; `None`
+    /// The misspelled words of the blocks whose words changed since the last delta; `None`
     /// when nothing differs (see [`Misspellings`]).
     pub misspelt: Option<Misspellings>,
 }

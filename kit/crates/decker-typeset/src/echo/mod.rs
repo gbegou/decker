@@ -336,7 +336,7 @@ fn columns(layout: &ResolvedLayout, index: usize, width: f64) -> Vec<Column> {
     out
 }
 
-/// Notes what is in each labelled box of an atom.
+/// Notes what is in each labeled box of an atom.
 fn atoms(frame: &Frame, out: &mut HashMap<String, Frame>) {
     for (_, item) in frame.items() {
         if let FrameItem::Group(group) = item {

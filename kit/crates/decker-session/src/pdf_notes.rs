@@ -9,8 +9,7 @@
 //! Skip the details of the proof if short on time.
 //! ```
 //!
-//! A PDF carries no notes of its own; the old decker's viewer read and wrote this file, and so
-//! does Talk: the person can write the notes of a Beamer or PowerPoint talk once and find them
+//! A PDF carries no notes of its own. With this file the person can write the notes of a Beamer or PowerPoint talk once and find them
 //! at every rehearsal. A page with no section has no note.
 
 use std::path::{Path, PathBuf};

@@ -23,6 +23,6 @@ group: ElementId | null,
  */
 rect: Rect, 
 /**
- * How far it is rotated clockwise about the centre of `rect`, in degrees.
+ * How far it is rotated clockwise about the center of `rect`, in degrees.
  */
 rotation: number, };

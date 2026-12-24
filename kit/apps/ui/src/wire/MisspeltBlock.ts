@@ -3,7 +3,7 @@ import type { BlockId } from "./BlockId";
 import type { Misspelt } from "./Misspelt";
 
 /**
- * The misspelt words of one block, all its texts together. No words means the block is
+ * The misspelled words of one block, all its texts together. No words means the block is
  * clean now.
  */
 export type MisspeltBlock = { 
@@ -12,6 +12,6 @@ export type MisspeltBlock = {
  */
 block: BlockId, 
 /**
- * Its misspelt words, in the order of its texts.
+ * Its misspelled words, in the order of its texts.
  */
 words: Array<Misspelt>, };

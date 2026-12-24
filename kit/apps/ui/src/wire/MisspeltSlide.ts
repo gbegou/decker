@@ -3,7 +3,7 @@ import type { SlideId } from "./SlideId";
 import type { SlideMisspelt } from "./SlideMisspelt";
 
 /**
- * The misspelt words of one slide, all its texts together. No words means the slide is
+ * The misspelled words of one slide, all its texts together. No words means the slide is
  * clean now.
  */
 export type MisspeltSlide = { 
@@ -12,6 +12,6 @@ export type MisspeltSlide = {
  */
 slide: SlideId, 
 /**
- * Its misspelt words.
+ * Its misspelled words.
  */
 words: Array<SlideMisspelt>, };

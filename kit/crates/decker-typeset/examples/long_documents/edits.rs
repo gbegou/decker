@@ -60,7 +60,7 @@ pub enum Extra {
     Figures,
     /// An index.
     Index,
-    /// Acronyms, spelt out the first time.
+    /// Acronyms, spelled out the first time.
     Acronyms,
     /// The last chapter is an appendix.
     Appendix,

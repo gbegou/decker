@@ -1,5 +1,11 @@
 //! The kinds of elements but text boxes and groups: shapes, pictures, videos, tables,
 //! formulas, Typst markup and outlines. One function each, writing a call of the template.
+//!
+//! The function gives the *inside* of the element, for a box of the given size with its corner at
+//! (0, 0): the place, the rotation and the opacity are put around it by `elements.rs`, the same way
+//! for all. How the thing looks is written in `template/slides.typ`, under the name called here
+//! (`slides.shape`, `slides.table`…). To add a kind: a variant of `ElementKind` in
+//! `decker-slides`, a function here, a function in the template.
 
 use decker_doc::Align;
 use decker_slides::{
@@ -74,7 +80,7 @@ impl Writer<'_> {
         };
         let mut out = content_of(call);
         if !shape.body.paragraphs.is_empty() {
-            // The text of a shape is centred both ways unless it says otherwise, as in
+            // The text of a shape is centered both ways unless it says otherwise, as in
             // PowerPoint.
             let centred = TextStyle {
                 align: Some(Align::Center),
@@ -233,7 +239,7 @@ impl Writer<'_> {
     }
 }
 
-/// Writes a video: its still picture, or a grey box. A page cannot play it.
+/// Writes a video: its still picture, or a gray box. A page cannot play it.
 pub(super) fn video(video: &Video) -> Content {
     let mut call = Call::new("slides.video").arg(video.source.as_str());
     if let Some(poster) = &video.poster {
@@ -242,7 +248,7 @@ pub(super) fn video(video: &Video) -> Content {
     content_of(call)
 }
 
-/// Writes a formula, centred in its box; one Typst cannot read is shown as its source.
+/// Writes a formula, centered in its box; one Typst cannot read is shown as its source.
 pub(super) fn formula(scene: &Scene, formula: &Formula, appearance: &Appearance) -> Content {
     if !is_sound(&formula.source) {
         return content_of(Call::new("decker.broken-math").arg(formula.source.as_str()));

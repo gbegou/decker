@@ -115,7 +115,7 @@ pub struct Options {
 pub struct AcronymForms {
     /// The short form.
     pub short: String,
-    /// The long form; empty for an abbreviation, which is never spelt out.
+    /// The long form; empty for an abbreviation, which is never spelled out.
     pub long: String,
     /// The other languages (as the notations name them: `fr`, `pt-BR`), each with its
     /// short and long form.

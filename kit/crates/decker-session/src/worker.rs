@@ -511,7 +511,7 @@ impl Worker {
     }
 
     /// Asks whether the dictionaries being read have come. When one has, the pages are sent
-    /// again with the misspelt words.
+    /// again with the misspelled words.
     fn meet_dictionaries(&mut self) {
         if self.open.dictionaries_have_come() {
             log::debug!("a dictionary has come");

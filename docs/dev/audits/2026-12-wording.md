@@ -125,7 +125,7 @@ What it changed:
 ## The words in the code
 
 The code follows the interface: types, messages between programs, the files, the Python package and the tools for
-assistants. Each rename is one commit made by one script of `kit/tools/renames`, whose README lists them.
+assistants. Each rename is one commit.
 
 | Before | After | Where it shows outside the code |
 |---|---|---|

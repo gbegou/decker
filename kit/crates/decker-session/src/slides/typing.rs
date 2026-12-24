@@ -12,7 +12,7 @@
 //! leaves the text, which selects the element again.
 //!
 //! A click comes in points of the slide's page. A rotated element's letters are known as
-//! if it were not rotated, so the click is first rotated back about the centre of the
+//! if it were not rotated, so the click is first rotated back about the center of the
 //! element's frame ([`decker_typeset::slides::Frame::unrotate`]).
 
 mod atoms;

@@ -10,7 +10,7 @@
 //!   ([`Printed`]). One that is new prints `…` until the whole document is typeset;
 //! - a **note** prints its mark only: its text is at the foot of the page and stays there.
 //!
-//! Before and after the blocks, a word stands for the neighbours ([`Neighbour`]): whether a
+//! Before and after the blocks, a word stands for the neighbors ([`Neighbour`]): whether a
 //! paragraph starts with an indent depends on the one before it, and where the second word
 //! lands says how far what follows moves.
 

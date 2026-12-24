@@ -25,7 +25,7 @@ use crate::spelling_text::known_names;
 /// The spell checking of one open presentation: the engine, with slides as owners.
 pub type SlideSpelling = Checker<SlideId, SlideSite>;
 
-/// One misspelt word of a slide: a range of places in one of its texts.
+/// One misspelled word of a slide: a range of places in one of its texts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct SlideMisspelt {
     /// Which text.
@@ -36,21 +36,21 @@ pub struct SlideMisspelt {
     pub end: usize,
 }
 
-/// The misspelt words of one slide, all its texts together. No words means the slide is
+/// The misspelled words of one slide, all its texts together. No words means the slide is
 /// clean now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct MisspeltSlide {
     /// The slide.
     pub slide: SlideId,
-    /// Its misspelt words.
+    /// Its misspelled words.
     pub words: Vec<SlideMisspelt>,
 }
 
-/// What the window is told about misspelt words in a slides delta; the twin of
+/// What the window is told about misspelled words in a slides delta; the twin of
 /// [`crate::Misspellings`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct SlideMisspellings {
-    /// Whether `slides` lists every slide that has misspelt words: the window forgets what
+    /// Whether `slides` lists every slide that has misspelled words: the window forgets what
     /// it had.
     pub whole: bool,
     /// The slides to replace.
@@ -59,7 +59,7 @@ pub struct SlideMisspellings {
     pub no_dictionary: Vec<String>,
 }
 
-/// A misspelt word with where it is drawn on the slide shown. The boxes are in points of
+/// A misspelled word with where it is drawn on the slide shown. The boxes are in points of
 /// the page, **as if the element were not rotated** (like the caret): the window draws them
 /// rotated with the element's frame. Words in the notes have no boxes: the notes are a
 /// field of the window, which finds the words by their ranges.
@@ -162,7 +162,7 @@ impl OpenPresentation {
         result
     }
 
-    /// The boxes of the misspelt words of the slides of rank `first` to `last` (both
+    /// The boxes of the misspelled words of the slides of rank `first` to `last` (both
     /// included), for the red wavy lines. Words of the notes are given without boxes.
     pub fn squiggles(&mut self, first: usize, last: usize) -> Vec<SlideSquiggle> {
         let ids: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();
@@ -197,7 +197,7 @@ impl OpenPresentation {
         self.spelling.awaits()
     }
 
-    /// Whether a dictionary has come: the next delta then tells the words it finds misspelt.
+    /// Whether a dictionary has come: the next delta then tells the words it finds misspelled.
     pub(crate) fn dictionaries_have_come(&mut self) -> bool {
         self.spelling.has_come()
     }

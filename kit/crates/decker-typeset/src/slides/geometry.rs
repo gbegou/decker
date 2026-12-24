@@ -9,9 +9,9 @@
 //! the names.
 //!
 //! Lengths are in points of the slide's page, **as if the element were not rotated**:
-//! the writer puts what an element holds in a labelled box (`slides.own`), and the
+//! the writer puts what an element holds in a labeled box (`slides.own`), and the
 //! reading takes the rotation away there. A window draws the caret of a rotated box inside
-//! the element's frame, rotated with it about the centre of the frame
+//! the element's frame, rotated with it about the center of the frame
 //! ([`super::Frame::unrotate`] goes the other way, for a click).
 //!
 //! Only the page of one slide is read: the slide shown.

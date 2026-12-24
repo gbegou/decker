@@ -1,5 +1,13 @@
 //! A text, element by element: runs with their style, formulas, notes, citations,
 //! references.
+//!
+//! What is written is a tree of Typst ([`Content`], [`Call`]), not a string: a `#` or a `$` the
+//! person typed in a text is printed, never read as Typst code. Each piece keeps its [`Origin`] (which text, which character),
+//! from which `geometry` finds the letter under a click and the place of the caret.
+//!
+//! Typst refuses the whole document for a formula it cannot read or a reference to nothing. So these
+//! are looked for here, before Typst sees them, and written as what a person can recognize: the
+//! source of the formula, the missing label.
 
 use decker_doc::Part;
 use decker_text::{
@@ -194,7 +202,7 @@ impl Writer<'_> {
     /// Puts what an atom prints in a box that says which place it stands for.
     ///
     /// What Typst prints for a reference or a citation does not say where in the source it
-    /// comes from; a labelled box does, and is found again on the page. A box is not cut at
+    /// comes from; a labeled box does, and is found again on the page. A box is not cut at
     /// the end of a line, which suits these short things.
     ///
     /// When blocks are written alone, a stand-in takes its place (`alone.rs`).
