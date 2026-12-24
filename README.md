@@ -2,16 +2,16 @@
 
 <img src="branding/decker_lockup.svg" alt="decker" width="420">
 
-Three desktop programs for scientists, free and open source, for Windows, Linux and macOS:
+Four desktop programs for scientists, free and open source, for Windows, Linux and macOS:
 
 | | |
 |---|---|
 | **decker Write** | papers, reports and theses, typed on the page as it will be printed |
 | **decker Stage** | slides, with formulas, citations and builds |
 | **decker Talk** | presenting: the slides on the projector, the notes and the time in front of you |
+| **decker Library** | the bibliography and the notations that your papers and talks share |
 
-with **decker Library** for the bibliography and the notations, a command line, a Python
-package and a server for AI assistants.
+with a command line, a Python package and a server for AI assistants.
 
 Status: in development, no release yet.
 

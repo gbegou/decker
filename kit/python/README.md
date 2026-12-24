@@ -22,10 +22,14 @@ is not there, nothing works.
 
 ## Install
 
+The package is not on PyPI yet. Install it from a checkout of the repository:
+
 ```
-pip install decker-kit              # the package
-pip install "decker-kit[plot]"      # and matplotlib, for decker.plot
+pip install ./kit/python              # the package
+pip install "./kit/python[plot]"      # and matplotlib, for decker.plot
 ```
+
+For macros there is nothing to install: the apps bring the package with them.
 
 The `decker` program must be installed too. The package looks for it in this order:
 the `DECKER_BIN` environment variable, `decker` on your `PATH`, then `kit/target/release` and
@@ -33,7 +37,7 @@ the `DECKER_BIN` environment variable, `decker` on your `PATH`, then `kit/target
 If it is nowhere, you get `decker.ProgramNotFound` with these instructions.
 
 The version of the package and of the program must match (they check each other when the
-first document is opened; `decker.VersionMismatch` tells you which `pip install` to run).
+first document is opened, and `decker.VersionMismatch` says which version is wanted).
 
 ## Open, read
 
@@ -187,7 +191,7 @@ figure.reveal("steps", steps=3)            # a Typst figure reads its step in th
 table.reveal(None)                         # whole again
 ```
 
-Each call checks what it is given before anything is sent (a click from 1, a color `#rrggbb`, a pace among
+Each call checks what it is given before anything is sent (a click from 1, a color `#rrggbb`, an easing among
 `ease`, `linear`, `ease in`, `ease out`) and is one step of undo; inside `pres.step(...)`, a failure undoes the
 whole block. The macro `examples/macros/curves_one_per_click.py` makes a cetz-plot plot
 draw one curve more at each click (`if step >= 2 { plot.add(…) }`), in one element.

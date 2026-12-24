@@ -77,8 +77,10 @@ pub fn leave_from_terminal(command: Command, name: &'static str) -> Result<(), S
     let _ = std::fs::remove_file(&said);
     match ended {
         Some(status) if !status.success() => {
-            let words = String::from_utf8_lossy(&words);
-            Err(format!("Could not start {name}: it ended at once.\n{}", words.trim()).trim_end().to_string())
+            let words = String::from_utf8_lossy(&words).trim().to_string();
+            // An app that knows why it cannot start says it in a sentence of its own.
+            let told = words.starts_with("Could not start");
+            Err(if told { words } else { format!("Could not start {name}: it ended at once.\n{words}") })
         }
         // It runs, or it handed over to the one that runs already.
         _ => Ok(()),

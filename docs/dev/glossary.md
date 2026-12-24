@@ -107,8 +107,9 @@ the page with events.
 
 ## decker
 
-**Kit.** The whole: the libraries, the command line and the three apps. **decker Write**
-edits documents, **decker Stage** edits slides, **decker Talk** presents.
+**Kit.** The whole: the libraries, the command line and the four apps. **decker Write**
+edits documents, **decker Stage** edits slides, **decker Talk** presents, **decker Library**
+keeps the bibliography and the notations.
 
 **Document.** What Write edits: a folder with `document.md`, or that folder packed as one `.dkw` file.
 **Presentation.** What Stage edits and Talk shows: `presentation.toml`, or a `.dks` file. A `.dkl` file holds

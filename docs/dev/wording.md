@@ -1,6 +1,6 @@
 # The words of the interface
 
-How labels, commands, hints and messages are written in the three apps. The
+How labels, commands, hints and messages are written in the four apps. The
 words live in `kit/apps/ui/src/words/`; this page is the rule for writing them,
 and `glossary.md` holds the one word chosen for each thing.
 

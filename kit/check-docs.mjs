@@ -1,6 +1,7 @@
 // Checks the links of the documentation: every relative link of the Markdown pages leads to a
 // file, every `#anchor` to a heading, every picture is there, every page of the manual is in its
-// table of contents, and no picture of the manual is unused.
+// table of contents, and no picture of the manual is unused. A file of the code named between
+// backquotes (`decker-session/src/worker.rs`) must exist too: pages go stale that way first.
 //
 //   node check-docs.mjs        (in kit/; `check.mjs` runs it)
 //
@@ -45,7 +46,34 @@ function anchors(path) {
   return found;
 }
 
+/** Every file of the repository, as a path with `/`, without what is built or downloaded. */
+function files(folder) {
+  const skipped = new Set([".git", ".claude", "node_modules", "target", "dist", "__pycache__"]);
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    if (skipped.has(entry.name)) return [];
+    const path = join(folder, entry.name);
+    return entry.isDirectory() ? files(path) : [`/${relative(root, path).replaceAll("\\", "/")}`];
+  });
+}
+
+/** Pages about the code as it was or as it was to be: the files they name may be gone. */
+const PAST = /docs\/dev\/(history|parity|language|python)\.md$|\/audits\/|docs\/design\/audit/;
+
+/** Names that stand for a file the reader makes, for the Typst files of a document, or for one of Typst itself. */
+const EXAMPLES = /(^|\/)(my-?\w*|name|xx)\.[\w.]+$|^\/?\w+\.typ$|^typst\//;
+
+/** The files of the code that a page names between backquotes: `a/{b,c}.rs` is two. */
+function named(path) {
+  const words = [...readFileSync(path, "utf8").matchAll(/`([\w@./{},-]+\.(?:rs|ts|svelte|mjs|py|typ|css|sh|ps1|nsi))`/g)];
+  return words.flatMap(([, word]) => {
+    const [, before, choices, after] = /^([^{]*)\{([^}]*)\}(.*)$/.exec(word) ?? [];
+    return choices ? choices.split(",").map((choice) => before + choice + after) : [word];
+  });
+}
+
 const checked = [
+  join(root, "README.md"),
+  join(root, "branding", "README.md"),
   ...pages(join(root, "docs", "dev")),
   ...pages(join(root, "docs", "design")),
   ...pages(join(root, "docs", "manual")),
@@ -53,6 +81,7 @@ const checked = [
 ].filter((path) => existsSync(path));
 
 const wrong = [];
+const known = files(root);
 const reached = new Set();
 let links = 0;
 for (const page of checked) {
@@ -75,6 +104,14 @@ for (const page of checked) {
   }
 }
 
+// A page names a file from where its reader stands (`src/lib.rs`, `ui/src/keys.ts`): the end of a path is enough.
+for (const page of checked.filter((path) => !PAST.test(path.replaceAll("\\", "/")))) {
+  for (const name of new Set(named(page))) {
+    const end = `/${name.replace(/^(\.\.?\/)+/, "")}`;
+    if (!EXAMPLES.test(name) && !known.some((path) => path.endsWith(end))) wrong.push(`${relative(root, page)}: \`${name}\`: no file has this name`);
+  }
+}
+
 // The manual is a book: a page that its table of contents forgets cannot be reached.
 const contents = readFileSync(join(manual, "SUMMARY.md"), "utf8");
 for (const page of pages(manual)) {
@@ -91,4 +128,4 @@ if (wrong.length > 0) {
   console.error(`${wrong.length} thing(s) to correct in the documentation.`);
   process.exit(1);
 }
-console.log(`${checked.length} pages, ${links} links: all lead somewhere.`);
+console.log(`${checked.length} pages, ${links} links: all lead somewhere, and the files named are there.`);

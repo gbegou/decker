@@ -129,7 +129,7 @@ Size: about 1.2 MB of sources, of which the plugin is 0.1 MB, carried in the pro
 ## Spelling dictionaries
 
 Built into the program by `kit/crates/decker-spell` with `include_str!`, unmodified, copied
-from the old `crates/deck-spell/dictionaries`, each with its licence file beside it. They
+from the first version of decker, each with its licence file beside it. They
 are Hunspell files read by `spellbook` (MPL-2.0, a Rust dependency).
 
 | Dictionary | Licence | Where |
@@ -189,7 +189,7 @@ words; `deny.toml` lists it for these crates.
 ## Packaging tools (not carried, needed to build the installer)
 
 Nothing of these is in the installer or in the repository; they are programs the build runs
-(`kit/installer/`, see `building.md`, "The installer").
+(`kit/installer/`, see [the installer](installer.md)).
 
 | Tool | Used for | Licence | How to get it |
 | --- | --- | --- | --- |

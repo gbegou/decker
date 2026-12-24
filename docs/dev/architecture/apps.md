@@ -7,11 +7,10 @@ document, and the two managers.
 
 Under `kit/apps/`, one npm workspace:
 
-- `ui/`: what the three apps share, in Svelte and TypeScript.
+- `ui/`: what the four apps share, in Svelte and TypeScript.
 - `write/`: **decker Write**, for documents.
 - `stage/`: **decker Stage**, for slides.
 - `talk/`: **decker Talk**, for presenting.
-
 - `library/`: **decker Library**, for the bibliography and the notations of a person.
 
 The four are one program, `kit/crates/decker`, with the command line:
@@ -41,6 +40,10 @@ Inside `ui/src/`:
 | `session/` | `OpenFile`: what an open document and an open presentation share (is it saved, did it change outside, undo, saving, exports); `fileWork.svelte.ts`: what a window does with other files (a copy, an export), which `parts/FileNews.svelte` tells |
 | `document/` | `OpenDocument`: the window's end of a session (it sends inputs, keeps pages and caret). `keys.ts`: which key means what. Small helpers for tables, reviewing, plain texts; `fields.ts`: panels described as lists of fields |
 | `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `drag.svelte.ts` (a drag, from the press to the command), `keys.ts`, `selection.ts`, `typing.ts` (typing on the slide: which elements, where the caret starts, the keys, double clicks), `text.ts` (the notes in a plain field), `sorter.ts`, `present.ts` (the clicks, the moments of a talk, the keys of a speaker, transitions, videos), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs. For decker Talk: `talk.svelte.ts` (the presenter's state), `follow.svelte.ts` (the audience's end of a session), `timer.ts`, `notes.ts` (notes to read) |
+| `find/` | The state of the Find bar, for a document and for slides |
+| `library/` | A library open by itself: what decker Library and the managers of Write share (the list, its filters, the summaries) |
+| `icons/` | The icons, drawn for decker, and which command has which |
+| `tooltip/` | The hint shown under the mouse |
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
 | `words/` | Every word the person reads, one file for each part of the apps; each text says what it is ([the rules](../wording.md)) |
 | `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), problems, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode; for Talk the screen of a moment (`Screen`), the presenter's view (`Presenter`), the strip of slides, the notes to read |
@@ -116,8 +119,8 @@ side, and keeps the size and place of the window it runs in (Tauri's move and re
 events). Nothing needs a shell at build time.
 **In a browser** the window is a second page (`window.open` with the size as features,
 `BrowserPanelWindows`); the tests drive it (`write/e2e/managers.test.mjs`, the other
-Write tests start with the managers docked, `harness.mjs`). Not detachable: Stage has no
-manager, so it is left as it is.
+Write tests start with the managers docked, `harness.mjs`). decker Stage has no
+manager of its own: **Insert, Bibliography** and **Notations** open the libraries in [decker Library](managers.md).
 
 ## The bibliography manager
 
@@ -250,6 +253,5 @@ A release-only test holds 2,000 notations to a budget (`tests/library_budget.rs`
 The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The panel is
 `apps/ui/src/parts/notations/` (View > Notations, Insert > New notation; a window of its own
 by default, see "Windows on one session"); its logic is in
-`notations.ts` with tests. Left out: a typeset preview of the symbol (the form shows its
-source), editing styles, the command line, and decker Stage
-(its presentations have no manager).
+`notations.ts` with tests. A presentation has no manager
+(its notations come from the files of its folder).

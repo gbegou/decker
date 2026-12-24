@@ -1,12 +1,13 @@
 # decker
 
-Three desktop programs for scientists, and what they are made of.
+Four desktop programs for scientists, and what they are made of.
 
 | | |
 |---|---|
 | **decker Write** | papers, reports and theses, typed on the page as it will be printed |
 | **decker Stage** | slides, with formulas, citations and builds |
 | **decker Talk** | presenting: the slides on the projector, the notes and the time in front of you |
+| **decker Library** | the bibliography and the notations that your papers and talks share |
 
 ![A paper in decker Write](../docs/manual/src/images/write-window.png)
 

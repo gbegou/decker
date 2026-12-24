@@ -4,17 +4,51 @@
 //! app is then started again, once: the new one finds the mark of the old, says that decker met a
 //! problem, and offers the report; the session offers the work that was not saved. An app that
 //! fails again right after is left closed, with the reason in a small window of the system.
+//!
+//! One failure is no mistake of decker: Linux without a display (over ssh, on a server). The library
+//! of the windows panics then too; the person is told in a sentence, and the panic is only in the log.
 
+use std::panic::PanicHookInfo;
 use std::process::{Command, Stdio};
 use std::thread::ThreadId;
 
-use decker_host::diagnosis::{quiet, AFTER_CRASH};
+use decker_host::diagnosis::{self, quiet, AFTER_CRASH};
 
-use decker_mode::Start;
+use decker_mode::{App, Start};
 
 /// The options that say an app is run by another through pipes (decker Talk by decker Stage):
 /// started again it would have nobody to talk to.
 const JOINED: &str = "--follow";
+
+/// What the library of the windows says, as it panics, when Linux has no display for it.
+const NO_DISPLAY: &str = "Failed to initialize gtk";
+
+/// Keeps the text of the panic for want of a display out of the terminal. To be called before the
+/// reports of the panics are set up: they pass each panic on to this once it is in the log.
+pub fn hide_no_display() {
+    let print = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if !is_no_display(info) {
+            print(info);
+        }
+    }));
+}
+
+/// Whether a panic is the one for want of a display.
+fn is_no_display(info: &PanicHookInfo) -> bool {
+    let payload = info.payload();
+    let made = payload.downcast_ref::<String>().map(String::as_str);
+    made.or_else(|| payload.downcast_ref::<&str>().copied()).is_some_and(|said| said.starts_with(NO_DISPLAY))
+}
+
+/// What a person is told then.
+fn no_display(app: App) -> String {
+    format!(
+        "Could not start {}: no display was found. This is usual over ssh or on a server. Start it from \
+         the desktop of the computer.",
+        app.name()
+    )
+}
 
 /// Watches for a panic of the thread that calls it, which is the one that draws. `asked` is what
 /// the app was started with, to start it again.
@@ -24,9 +58,16 @@ pub fn watch_main_thread(asked: Start) {
     std::panic::set_hook(Box::new(move |info| {
         // First the report is written.
         before(info);
-        if std::thread::current().id() == main {
-            start_again(&asked);
+        if std::thread::current().id() != main {
+            return;
         }
+        if is_no_display(info) {
+            tell(&no_display(asked.app));
+            // The reason was told: the next start need not say that this one failed.
+            diagnosis::end();
+            std::process::exit(1);
+        }
+        start_again(&asked);
     }));
 }
 
@@ -80,4 +121,27 @@ pub fn tell(sentence: &str) {
         command
     };
     let _ = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_display_is_told_from_the_other_failures() {
+        // What tao 0.38 says (`platform_impl/linux/event_loop.rs`), and a mistake of decker.
+        let met = |sentence: &'static str| {
+            let (heard, hears) = std::sync::mpsc::channel();
+            let before = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| {
+                let _ = heard.send(is_no_display(info));
+            }));
+            let _ = std::panic::catch_unwind(|| std::panic::panic_any(sentence.to_string()));
+            std::panic::set_hook(before);
+            hears.recv().expect("the panic was heard")
+        };
+        assert!(met("Failed to initialize gtk backend!: BoolError { message: \"Failed to initialize GTK\" }"));
+        assert!(!met("index out of bounds: the len is 3 but the index is 3"));
+        assert!(no_display(App::Library).starts_with("Could not start decker Library: no display was found."));
+    }
 }

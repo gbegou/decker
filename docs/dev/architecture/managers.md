@@ -19,7 +19,7 @@ same pieces as a document's manager:
 
 A library has a number like a document (`SessionId`): the host looks for it among its libraries first
 (`decker-host/src/manager/mod.rs`, `manager_call`), so the lists and the forms (`ui/src/parts/bibliography`,
-`parts/notations`) work on either. What only a library has goes through `Call::Manager` (`messages.rs`).
+`parts/notations`) work on either. What only a library has goes through `Call::Manager` (`ManagerCall`, in `decker-host/src/manager/messages.rs`).
 
 | Folder | |
 |---|---|
@@ -110,7 +110,7 @@ Why `ureq` and `rustls` with `ring`: [third-party material](../third-party.md#pa
 `pdf.rs` reads the text of a PDF with `hayro-interpret`: the letters with their places, put back in words, lines
 and paragraphs. The title and the authors are those the file says of itself; many say nothing. No title is guessed from
 the first page: a DOI found there is worth more, since "Complete from DOI" then gives a record that is right. An entry is
-"To complete" when a needed field is missing: no field of decker's own is written for it. A PDF
+**Incomplete** when a needed field is missing: no field of decker's own is written for it. A PDF
 that is a scan has no text, and gives an entry named after its file.
 
 ## Assistants

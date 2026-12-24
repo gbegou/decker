@@ -1,14 +1,17 @@
 # decker: design of the rebuild
 
-Status: **approved on 7 December 2026.** The rebuild follows this document; a change of
-design is made here first, then in the code. Progress is kept in `docs/dev/progress.md`. It
+Status: **approved on 7 December 2026, and built**, all but the last stage: the new code is still in `kit/`, on the
+branch `rebuild` (section 16). Read it for the reasons of the big choices. For the code as it is, read
+[the architecture](../dev/architecture.md); where the two differ, the architecture is right, and this page says so
+where it matters. What works is in [progress](../dev/progress.md). It
 follows the audit (`audit-2026-12.md`) and the decisions taken with it:
 
 - decker is a **Kit**: *Decker is an Efficient, Cross-platform Kit for Editing and
-  Rendering*. Three desktop apps and a command line share one set of libraries:
-  **decker Write** (documents), **decker Stage** (slides), **decker Talk** (presenting).
-- The code is rebuilt in a new workspace, on the branch `rebuild`, beside the old code,
-  which stays as the reference until the switch. Files written by the old version need not
+  Rendering*. Its desktop apps and a command line share one set of libraries:
+  **decker Write** (documents), **decker Stage** (slides), **decker Talk** (presenting), and since
+  December **decker Library** (bibliography and notations).
+- The code is rebuilt in a new workspace, on the branch `rebuild`. The old code was beside it as the
+  reference until 23 December 2026; it is on the branch `main`. Files written by the old version need not
   open in the new one.
 - The code must be maintainable by its owner, who is new to Rust (see section 2).
 - A document has **versions**, kept with git, and the revisions of other people come in as
@@ -55,7 +58,7 @@ These are rules of the rebuild, checked in review and where possible by the comp
   their doc comment, which `cargo test` runs.
 - **A developer guide** (`docs/dev/`), written with the code, not after:
   - a tour of the architecture with a diagram, and what happens on one keystroke;
-  - one page per crate: its job, its main types, what it must never do;
+  - one page per area (a crate says itself, at the top of its `lib.rs`, what its job is);
   - recipes: *add a kind of block*, *add a layout option*, *teach the importer a LaTeX
     command*, *add a journal*, *add an operation*, *add a window command*;
   - how to build, test and debug; how to read a failing test;
@@ -68,12 +71,12 @@ These are rules of the rebuild, checked in review and where possible by the comp
 
 ## 3. Workspace
 
-New code lives under `kit/` until the switch, then moves to the root and the old code is
-deleted.
+The code lives under `kit/`; it moves to the root at the switch.
 
 ```
 kit/
   crates/
+    decker-disk      what a person is told when the system refuses a file
     decker-text      rich text: inline elements, character styles, revisions
     decker-science   notations, acronyms, bibliography, citation styles
     decker-layout    layouts: options, resolution, journals
@@ -84,6 +87,7 @@ kit/
     decker-convert   importers and exporters (LaTeX, Word, pandoc, Typst, PowerPoint)
     decker-spell     spelling: dictionaries, word splitting, suggestions
     decker-container a document or presentation packed as one file
+    decker-papers    the text of a PDF, DOIs and their records
     decker-history   versions of a folder with git: save, list, compare, share, merge
     decker-session   an open file: worker thread, undo, typesetting, checks, recovery
     decker-host      the messages between the windows and the sessions, the log, the macros
@@ -96,10 +100,10 @@ kit/
     decker-corpus    for tests only: reads the cases kept as files under tests/corpus
   apps/
     ui/              shared front end: shell, canvas, source editor, inspectors, commands, completion
-    write/  stage/  talk/
+    write/  stage/  talk/  library/      each with its browser tests, in e2e/
   tests/
     corpus/          cases as files: formulas, LaTeX, Word, documents, arXiv papers
-    e2e/
+    files/           files of each month, which later versions must still open
 ```
 
 Dependencies go one way, top to bottom of this list: `text` and `science` know nothing of
@@ -243,7 +247,8 @@ named structures, the same text, tables and figures as documents, operations wit
 - `Diagnostic { severity, code, message, place, hint }`, where `place` is a block, a range
   of text, or a file and line of an imported source. Importers, exporters and the
   typesetter return lists of them. Libraries never mention menus or apps.
-- Each crate has one error enumeration (`thiserror`); no `Result<_, String>`.
+- Each library has one error enumeration (`thiserror`). The host, the command line and `decker mcp`, whose
+  errors go straight to a person, return the sentence itself.
 
 ## 11. Sessions
 
@@ -286,7 +291,7 @@ line and any git host work on it too.
   into the main one.
 - This is collaboration by turns. Editing the same paragraph at the same moment, with two
   cursors, is out of scope.
-- Presentations get the same versions; comparing them as tracked changes comes later.
+- Presentations get the same versions. Two are compared slide by slide: added, removed, changed or moved.
 
 ## 13. Source editing
 

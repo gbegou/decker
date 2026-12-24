@@ -5,8 +5,6 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 ## In progress
 
-- **The words of the interface**, rewritten by [the wording rules](wording.md),
-  with a check.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.
@@ -36,8 +34,7 @@ behind it. Two levers, asked for by the owner and
 
 - Try `decker mcp` with the assistants' programs themselves (Claude Code,
   opencode, Cursor, VS Code…), and on a real Windows (its named pipe).
-- Comparing a presentation with an earlier version, as changes in the review
-  panel; proposing changes of the design; a mark on the canvas where a comment is.
+- Proposing changes of the design; a mark on the canvas where a comment is.
 
 ### Formats
 
@@ -63,11 +60,11 @@ looked at, what was found, what was fixed, what was left and why).
 
 1. **Docs** (first done in [December 2026](audits/2026-12-docs.md), whose list of
    problems is the start of the next fixes): every page of `docs/dev` against the code as it is; a user
-   manual for the three apps and the Python package, with pictures taken from
+   manual for the apps and the Python package, with pictures taken from
    the running apps; the README.
 2. **Tests** (first done in [December 2026](audits/2026-12-tests.md)): what no test covers (by crate and by window), tests that pass
    for the wrong reason, slow or unsteady tests, the Windows and macOS jobs.
-3. **Ergonomics**: each task of a scientist writing a paper and giving a talk,
+3. **Ergonomics** (first done in [December 2026](audits/2026-12-ergonomics.md)): each task of a scientist writing a paper and giving a talk,
    done by keyboard and by mouse in the running apps: steps too many, words
    unclear, things hard to find, errors that do not say what to do.
 4. **Looks** (first done in [December 2026](audits/2026-12-looks.md)): each window, panel and menu seen in light and dark, small and
@@ -79,9 +76,7 @@ looked at, what was found, what was fixed, what was left and why).
 - The old code and its workflows are deleted from `rebuild` (23 December 2026,
   on the owner's word); `main` still holds them. Left: move `kit/` to the
   root (keep the root `.cargo/config.toml`), and bring `rebuild` to `main`.
-- Continuous integration on Windows, macOS and Linux for every push.
-- Notices of bundled material in the installers.
-- Signed installers; release builds in public CI with checksums; the channels
+- [A release](installer.md#how-a-release-is-made): signed installers; release builds in public CI with checksums; the channels
   (winget, Homebrew, Flathub, PyPI, conda-forge).
-- macOS: the installer has never been run; opening a file by double click.
-- README and user documentation for the new apps.
+- macOS and Windows used by a person: CI starts and drives the programs, and sees neither an ugly page nor an
+  awkward gesture.
