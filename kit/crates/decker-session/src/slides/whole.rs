@@ -13,6 +13,7 @@ use decker_typeset::slides::{typeset_after, Options, PageOf, Typeset};
 use decker_typeset::{Engine, Files};
 
 use super::shown::SlidePage;
+use crate::letters::letters_said;
 use crate::view::page;
 use crate::whole::State;
 
@@ -88,6 +89,10 @@ impl SlideJob {
             &files,
             &presentation,
         )));
+        said.extend(letters_said(&engine.letters_apart(&done.compiled), |apart| {
+            let page = apart.page.and_then(|page| done.written.pages.get(page));
+            page.map_or(Place::Document, |page| Place::Slide { slide: page.slide.0, element: None })
+        }));
         let laid = SlidesLaid { typeset: Arc::new(done), reported, pages };
         SlideWhole { state, presentation, laid: Some(laid), said }
     }

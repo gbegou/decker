@@ -156,6 +156,15 @@ with its documentation, and the function that writes it in
 `decker-convert/src/latex/title.rs` (`people` calls it). Then the next journal of that
 kind is a file again.
 
+## What has been compiled
+
+The export of each journal is compiled with its own class by `kit/tests/outside/run.sh` when the class is there (the
+job `outside` of the CI installs those of TeX Live). Two have **never been compiled**: `jfm.cls` (JFM) and
+`svjour3.cls` (Springer journal). Neither is in TeX Live, and no repository of Cambridge or Springer Nature that holds
+them was found, only personal copies. Their records follow the publishers' instructions. `aa.cls` (A&A) is not in the
+CI either; it was compiled by hand. To check one: put the class where LaTeX finds it (`TEXINPUTS`) and run
+`kit/tests/outside/run.sh latex`.
+
 ## What a record does not hold yet
 
 - The names of figures and tables a journal prints (`Fig.`, `TABLE`) belong to its base

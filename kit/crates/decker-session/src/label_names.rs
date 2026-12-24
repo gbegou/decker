@@ -61,7 +61,7 @@ fn names_taken(document: &Document, companions: &Companions) -> BTreeSet<String>
     let mut taken = document.labels();
     taken.extend(companions.acronyms());
     for bibliography in &companions.bibliography {
-        taken.extend(bibliography.file.entries().map(|entry| entry.key.clone()));
+        taken.extend(bibliography.keys.iter().cloned());
     }
     taken
 }

@@ -46,6 +46,7 @@ mod history;
 mod kept_text;
 mod label_names;
 mod labels;
+mod letters;
 mod library;
 mod library_file;
 mod macros;

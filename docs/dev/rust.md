@@ -120,7 +120,7 @@ cover nearly all that is here.
 | **Asked of the compiler**, on the line above a type: `#[derive(Debug, Clone, PartialEq)]` gives printing for a test, `.clone()`, `==` | every type |
 | **Of the standard library**, written by hand: `Display` for how a value prints, `From` for how it is made from another | `impl From<ConvertError> for Said`, in [`decker-cli/src/import.rs`](../../kit/crates/decker-cli/src/import.rs) |
 | **decker's own**, so that a crate can use what it does not know: the host asks its `Neighbors`; who they are is decided in a crate above | `trait Neighbors`, in [`decker-host/src/manager/errands.rs`](../../kit/crates/decker-host/src/manager/errands.rs); `impl Neighbors for Apps`, in [`decker-mcp/src/link/neighbors.rs`](../../kit/crates/decker-mcp/src/link/neighbors.rs) |
-| **Of a library**, for it to call us: Typst asks a `World` for its files and fonts | `impl World for DeckerWorld`, in [`decker-typeset/src/engine.rs`](../../kit/crates/decker-typeset/src/engine.rs) |
+| **Of a library**, for it to call us: Typst asks a `World` for its files and fonts | `impl World for DeckerWorld`, in [`decker-typeset/src/engine/world.rs`](../../kit/crates/decker-typeset/src/engine/world.rs) |
 
 `impl Fn(&Case)` as a parameter is "any function that takes a case". `Box<dyn …>` and `Arc<dyn …>` are "some value with this
 trait, whichever, behind a pointer".

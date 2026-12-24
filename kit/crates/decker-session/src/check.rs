@@ -97,8 +97,7 @@ fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
         .companions
         .bibliography
         .iter()
-        .flat_map(|bibliography| bibliography.file.entries())
-        .map(|entry| entry.key.as_str())
+        .flat_map(|bibliography| bibliography.keys.iter().map(String::as_str))
         .collect();
     let named = !checked.document.meta.bibliography.is_empty();
     for atom in atoms(checked.document) {

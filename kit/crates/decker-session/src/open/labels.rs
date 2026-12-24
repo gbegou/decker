@@ -37,7 +37,7 @@ impl OpenDocument {
     /// Refuses a label that is the name of an entry or of an acronym: they are written
     /// `@name` too, and one of the two could not be reached any more.
     pub(super) fn check_name(&self, label: &str) -> Result<(), EditError> {
-        let cited = self.companions.bibliography.iter().any(|file| file.file.entry(label).is_some());
+        let cited = self.companions.bibliography.iter().any(|file| file.keys.contains(label));
         let name = match (cited, self.companions.acronyms().contains(label)) {
             (true, _) => "a citation key",
             (_, true) => "an acronym",

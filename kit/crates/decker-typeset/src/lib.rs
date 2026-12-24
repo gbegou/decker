@@ -22,6 +22,7 @@
 //! A drawing in a document (a figure whose picture is a presentation of one slide) is
 //! typeset as a presentation and put on the page as an SVG picture (`drawing.rs`).
 
+mod borrowed;
 mod bundled;
 mod compile;
 mod damaged;
@@ -48,6 +49,7 @@ mod timing;
 mod typeset;
 mod write;
 
+pub use borrowed::LettersApart;
 pub use bundled::{slide_font_files, SLIDE_FONT, SLIDE_MATH_FONT};
 pub use drawing::{typeset_drawing, DrawingTypeset};
 pub use echo::{Echo, EchoPage, Ground, PagePiece, PageStrip};

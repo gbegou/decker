@@ -21,6 +21,10 @@ Below that, everything can be changed: paper, margins, columns, font and size, l
 for reviewers, headers and footers, the headings, how sections, equations and lists are numbered, the style
 of citations. A field left empty keeps what the layout says.
 
+The fonts of decker have the Latin, Greek and Cyrillic letters. Other scripts (Japanese, Arabic, an emoji) are printed with
+a font of your computer, and a note names it: put the file of that font in the `fonts` folder of the document to
+get the same pages everywhere. A warning lists the characters that no font has.
+
 Useful ones:
 
 - **Line numbers**.

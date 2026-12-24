@@ -112,6 +112,19 @@ impl BibSource {
         }
         doubles
     }
+
+    /// The volumes Typst leaves out of the list, each with the key of its entry: it reads only a number
+    /// (`12`, `XII`) from BibTeX, not `B269` nor `12--13`, and says nothing.
+    pub fn volumes_not_printed(&self) -> Vec<(String, String)> {
+        let volume = |entry: &BibEntry| entry.get("volume").map(super::plain).filter(|volume| !is_number(volume));
+        self.entries().filter_map(|entry| Some((entry.key.clone(), volume(entry)?))).collect()
+    }
+}
+
+/// Whether Typst reads a value as a number: digits, or a Roman numeral. An empty one is not missed.
+fn is_number(value: &str) -> bool {
+    let value = value.trim();
+    value.chars().all(|c| c.is_ascii_digit()) || value.chars().all(|c| "IVXLCDM".contains(c.to_ascii_uppercase()))
 }
 
 /// The entry with its values rewritten; `None` when none has a command.
@@ -120,6 +133,11 @@ fn without_commands(entry: &BibEntry) -> Option<BibEntry> {
     for field in out.fields.iter_mut().filter(|field| !field.raw && !AS_THEY_ARE.contains(&field.name.as_str())) {
         if field.value.contains(['\\', '$', '~', '`']) {
             field.value = words(&field.value);
+        }
+        // Pages in several pieces (`1--5, 8`) are read as numbers and printed without their commas,
+        // "1–58". A comma between braces makes them words, printed as they are.
+        if field.name == "pages" && field.value.contains(',') && !field.value.contains('{') {
+            field.value = field.value.replace(',', "{,}");
         }
     }
     (out != *entry).then_some(out)
@@ -373,6 +391,18 @@ mod tests {
         assert_eq!(read("\\frac{a}{b} f(x)/2"), "$frac(a, b) f \\(x \\)\\/2$");
         assert_eq!(read("\\sin \\theta^\\circ"), "$\"sin\" θ^(°)$");
         assert_eq!(read(""), "");
+    }
+
+    #[test]
+    fn pages_in_pieces_keep_their_commas_and_volumes_that_are_no_number_are_told() {
+        let text = "@article{a, pages = {1--5, 8}, volume = {B269}}\n@article{b, pages = {1--5}, volume = {XII}}\n\
+                    @article{c, volume = {12--13}}\n@article{d, volume = 7}\n";
+        let mut file = BibSource::parse(text);
+        file.for_typst(&mut BTreeSet::new());
+        assert_eq!(file.entry("a").and_then(|entry| entry.get("pages")), Some("1--5{,} 8"));
+        assert_eq!(file.entry("b").and_then(|entry| entry.get("pages")), Some("1--5"));
+        let told = file.volumes_not_printed();
+        assert_eq!(told.iter().map(|(key, _)| key.as_str()).collect::<Vec<_>>(), ["a", "c"]);
     }
 
     #[test]

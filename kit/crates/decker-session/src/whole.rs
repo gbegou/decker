@@ -13,6 +13,7 @@ use std::sync::Arc;
 use decker_doc::{Diagnostic, Document, Place};
 use decker_typeset::{typeset_showing, Engine, Files, Ground, Options, Typeset};
 
+use crate::letters::{letters_said, place_in};
 use crate::view::{file_problem, looked, missing_font_diagnostics, Told};
 
 /// One state of a document and its files: two pages typeset from the same state are the same.
@@ -123,6 +124,8 @@ impl Job {
         };
         let mut said = said(&done);
         said.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, &files, &document)));
+        let apart = engine.letters_apart(&done.compiled);
+        said.extend(letters_said(&apart, |apart| place_in(&document, &apart.missing)));
         Whole { number, state, laid: Some(laid(done, document, &before)), said }
     }
 }

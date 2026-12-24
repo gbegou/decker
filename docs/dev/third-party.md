@@ -48,6 +48,9 @@ through the system's OpenSSL, linked dynamically, not carried.
 
 ## Fonts
 
+No font of the computer is carried: `fontdb` (MIT, already part of Typst) finds one for the letters decker's own do not
+have (`decker-typeset/src/borrowed.rs`).
+
 Built into the program by the `typst-assets` crate (`fonts` feature, the fonts of Typst
 itself), unmodified, with its `NOTICE` (in the notices file):
 

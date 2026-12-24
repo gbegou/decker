@@ -32,6 +32,9 @@ typst-render = "0.14"
 # forget what has not served for a while.
 comemo = "0.5"
 # The fonts decker comes with.
+# Finds the fonts of the computer, for the letters decker's fonts do not have (`borrowed.rs`). Typst
+# is built with it already.
+fontdb = "0.23"
 typst-assets = { version = "0.14", features = ["fonts"] }
 # Reading a PDF made elsewhere, to present it in decker Talk (`pdf_pages.rs`): the reader
 # Typst itself uses for PDF pictures (Apache-2.0), its SVG drawing, and the geometry it

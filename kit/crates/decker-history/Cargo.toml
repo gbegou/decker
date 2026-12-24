@@ -11,7 +11,6 @@ rust-version.workspace = true
 [dependencies]
 # What a person is told when the system refuses a file.
 decker-disk.workspace = true
-decker-doc.workspace = true
 # git as a library (libgit2, built with the crate: nothing to install). `https` lets it
 # talk to git hosts (GitHub, GitLab, a university's server) over the web. `vendored-libgit2`
 # keeps it to its own copy: a libgit2 found on the computer that builds (Homebrew's on a Mac)

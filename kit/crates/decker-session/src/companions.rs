@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 
 use decker_doc::{Diagnostic, Place};
-use decker_science::bib::BibSource;
+use decker_science::bib::{bib_keys, BibSource};
 use decker_science::notations::NOTATIONS_FILE;
 use decker_science::{BibFile, NotationSet};
 use decker_typeset::{readable_bib, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
@@ -27,6 +27,8 @@ pub struct Bibliography {
     pub name: String,
     /// Its entries, as they are in the file.
     pub file: BibFile,
+    /// The keys that can be cited, whatever the kind of file: a Hayagriva file has no `file` to edit.
+    pub keys: BTreeSet<String>,
     /// The text Typst is given. It is the text of the file, unless Typst would refuse
     /// it: then a mended copy (see [`decker_typeset::readable_bib`]).
     text: String,
@@ -142,6 +144,13 @@ impl Companions {
                             .with_hint("Give the other entry a key of its own."),
                     );
                 }
+                let volumes = source.volumes_not_printed();
+                if !volumes.is_empty() {
+                    let named: Vec<String> = volumes.iter().map(|(key, volume)| format!("{key} ({volume})")).collect();
+                    let message =
+                        format!("{name}: the PDF does not print a volume that is not a number: {}.", named.join(", "));
+                    self.bibliography_said.push(Diagnostic::warning("bibliography.volume", place(), message));
+                }
                 given = source.text();
             }
             let mended =
@@ -155,6 +164,7 @@ impl Companions {
             self.bibliography.push(Bibliography {
                 name: name.clone(),
                 file: BibFile::parse(&text),
+                keys: bib_keys(&text).into_iter().collect(),
                 mended: mended.text != text,
                 text: mended.text,
             });
