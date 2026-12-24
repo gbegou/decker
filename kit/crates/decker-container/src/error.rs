@@ -41,7 +41,7 @@ pub enum ContainerError {
     },
     /// The file is open in another window of decker already: opening it twice would lose
     /// the work of one of them.
-    #[error("{path} is already open in another decker window.")]
+    #[error("{path} is already open in another decker window. Close it there, then try again.")]
     Busy {
         /// The file.
         path: String,

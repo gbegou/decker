@@ -95,7 +95,7 @@ pub use notations::{
 };
 pub use open::{
     BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, Input, Key, NotationsChanged,
-    NotationsError, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle,
+    NotationsError, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart,
 };
 pub use pdf_check::{check_pdf, check_slides_pdf};
 pub use pdf_choices::{pages_of, PdfChoices};

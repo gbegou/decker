@@ -135,6 +135,7 @@ export const inspect = {
   "inspect.textColor": label("Text color"),
   "inspect.accent": label("Accent color"),
   "design.title": heading("Layouts and themes"),
+  "design.leave": command("Return to slides"),
   "design.theme": label("Theme"),
   "design.layout": label("Layout"),
   "design.of": status("Theme: {theme}"),

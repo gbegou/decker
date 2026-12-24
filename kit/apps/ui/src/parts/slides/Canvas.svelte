@@ -9,7 +9,7 @@
     Sides and middles snap to those of the slide and of the other elements (Alt: no
     snapping); Shift keeps proportions, or rotates by steps of 15°.
   - The arrows nudge (Shift: by ten), Delete deletes, Tab goes to the next element,
-    Escape chooses nothing.
+    Escape chooses nothing; once more, it leaves the layout edited (`onleave`).
   - A double click on a text box, a shape or a table types in it, the word under the
     mouse selected; Enter types at the end of its text. While a text is typed, the
     keys (TypingField.svelte) and the mouse go to the session, which moves the caret; the
@@ -59,6 +59,8 @@
     oncontext?: (x: number, y: number) => void;
     /** Called to open the menu of the elements selected, or of the empty slide: where. */
     onmenu?: (x: number, y: number) => void;
+    /** Called at Escape when nothing is chosen any more: leaves what is edited, if it can be left. */
+    onleave?: () => void;
     /** Drawn over the slide, given how many pixels a point takes: a tool that takes the mouse (PathLayer). */
     over?: Snippet<[number]>;
     /** What a drag snaps to, and the grid drawn (the View menu). */
@@ -66,7 +68,7 @@
     /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
-  let { source, zoom, oncontext, onmenu, over, snapping = SNAPPING, places = [] }: Props = $props();
+  let { source, zoom, oncontext, onmenu, onleave, over, snapping = SNAPPING, places = [] }: Props = $props();
 
   /** The room around the slide, in pixels. */
   const MARGIN = 32;
@@ -357,7 +359,8 @@
         if (chosen.length > 0) source.run({ type: "Delete" });
         break;
       case "deselect":
-        source.select(nothingIn(slide));
+        if (chosen.length === 0) onleave?.();
+        else source.select(nothingIn(slide));
         break;
       case "next": {
         const next = nextElement(top, chosen[0] ?? null, action.back);

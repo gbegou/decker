@@ -6,6 +6,7 @@
 //!   over: the window is told ([`Event::FileChanged`]) and asks the person, who may replace it
 //!   ([`Call::SaveOver`]), save a copy elsewhere, read it ([`Call::Reload`]), or go on working.
 //! - **Save as** writes the work, saved or not, at a new place, and nothing at the old one.
+//!   The session of a window then goes on with the copy (`going_on.rs`).
 //! - **The file of a document that is open is looked at** now and then: what a synchroniser brings
 //!   is read when there is no unsaved work here, and asked about when there is.
 
@@ -147,7 +148,13 @@ impl Host {
     /// Save as: writes the document or presentation as the person sees it at a new place: a file
     /// when the path ends in `.dkw` or `.dks`, a folder otherwise. The file or folder it comes
     /// from stays as it was last saved, and the work it did not have is not offered there again.
-    pub(crate) fn save_as(&self, session: SessionId, path: &str) -> Reply {
+    /// With `go_on`, the session goes on with the copy (see `going_on.rs`).
+    pub(crate) fn save_as(&self, session: SessionId, path: &str, go_on: bool) -> Reply {
+        if go_on && locked(&self.drawings).values().any(|owner| *owner == session) {
+            return Reply::Failed(format!(
+                "Could not save {path}: a drawing of the document is open. Close the drawing, then try again."
+            ));
+        }
         let work = match self.work_of(session) {
             Some(Ok(work)) => work,
             Some(Err(why)) => return Reply::Failed(why),
@@ -170,6 +177,9 @@ impl Host {
             locked(&working).kept_elsewhere(contents);
         }
         let revision = work.revision;
+        if go_on {
+            return self.go_on(session, Path::new(path), work.kind, revision);
+        }
         if self.change_for(session, move |open| (open.kept_elsewhere(revision), None)).is_none() {
             self.change_slides(session, move |open| {
                 open.kept_elsewhere(revision);

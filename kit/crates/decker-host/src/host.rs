@@ -374,6 +374,16 @@ impl Host {
         }
     }
 
+    /// No longer asks about the work of an earlier run: the session went on with a copy.
+    pub(crate) fn forget_offer(&self, session: SessionId) {
+        if let Some(opened) = self.sessions().get_mut(&session) {
+            opened.recovery = None;
+        }
+        if let Some(opened) = self.presentations().get_mut(&session) {
+            opened.recovery = None;
+        }
+    }
+
     /// Takes or drops the recovery copy of a session.
     fn recover(&self, session: SessionId, take: bool) -> Reply {
         let mut sessions = self.sessions();

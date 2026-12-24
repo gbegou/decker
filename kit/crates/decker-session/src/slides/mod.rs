@@ -277,6 +277,20 @@ impl OpenPresentation {
         self.saving.kept_elsewhere(&self.folder, revision);
     }
 
+    /// Goes on in the copy at `path`, just made of the state `revision` ("Save as"): the slides, what
+    /// can be undone and what is selected stay as they are, and what was typed since the copy was
+    /// made is unsaved there. The files beside the text are read again, from the copy.
+    pub fn goes_on(&mut self, path: &Path, revision: u64) {
+        let folder = Folder::of_presentation(path);
+        self.saving.goes_on(&self.folder, &folder, revision);
+        self.folder = folder;
+        self.companions.read_notations(&self.folder);
+        self.companions.read_bibliography(&self.folder, &self.presentation.meta.bibliography);
+        self.files_changed();
+        self.spelling.goes_on(self.folder.path());
+        self.seen = self.stamps();
+    }
+
     /// Has a function called now and then, before the folder is looked at, with whether there is
     /// unsaved work: the host uses it to bring the folder up to date with a `.dks` file.
     pub fn watch(&mut self, watch: impl FnMut(bool) + Send + 'static) {

@@ -9,8 +9,8 @@
 //!
 //! A file that is where it was, but changed, was not moved: a co-author or a synchroniser wrote
 //! it, and a file with its earlier content is a copy. Only when another file was put in the old
-//! place of one that was renamed does the work go to the renamed one, which is known by the
-//! moment it was made (`born` in its note).
+//! place of one that was renamed does the work go to the renamed one, which is known by its mark
+//! (`mark.rs`).
 
 use std::path::{Path, PathBuf};
 
@@ -57,7 +57,7 @@ pub(crate) fn start(area: &Area, root: &Path, tree: &Path, source: &Path) -> Res
         return Ok(Started { note, earlier: false });
     };
     log::info!("{} was elsewhere when it was last open: its unsaved work is taken from there", source.display());
-    let note = Note { source: note.source, tree: note.tree, opened: note.opened, born: note.born, ..orphan.note };
+    let note = Note { source: note.source, tree: note.tree, opened: note.opened, mark: note.mark, ..orphan.note };
     adopt(root, tree, &orphan.root, &orphan.tree, &note)?;
     Ok(Started { note, earlier: true })
 }
@@ -109,7 +109,7 @@ fn moved(area: &Area, root: &Path, note: &Note) -> Option<Orphan> {
         // A file is still there: this one is a copy, and the work is the other's, unless this
         // one is the very file that was there.
         let there = Stamp::of(Path::new(&theirs.source));
-        let same = theirs.born.is_some() && theirs.born == note.born && there != theirs.opened;
+        let same = theirs.mark.is_same_file(note.mark) && there != theirs.opened;
         if there.is_some() && !same {
             return None;
         }

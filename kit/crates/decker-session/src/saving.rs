@@ -131,6 +131,15 @@ impl Saving {
         }
     }
 
+    /// Goes on in `folder`, the copy that was made of the state `revision` ("Save as"): that state
+    /// is what is saved there. `from` is the folder the work came from, which keeps nothing of it.
+    pub fn goes_on(&mut self, from: &Folder, folder: &Folder, revision: u64) {
+        self.kept_elsewhere(from, revision);
+        // A copy has no recovery copy: there is nothing to offer.
+        (*self, _) = Saving::opened(folder);
+        self.was_read(revision);
+    }
+
     /// Sets what is called before each look at the folder.
     pub fn set_watch(&mut self, watch: impl FnMut(bool) + Send + 'static) {
         self.watch = Some(Box::new(watch));

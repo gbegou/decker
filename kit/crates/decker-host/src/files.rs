@@ -78,7 +78,7 @@ impl Host {
             }
             Call::Import { source, path } if is_file(&path) => self.import_into_file(&source, &path),
             Call::Join { place, path, key } if is_file(&path) => self.join_into_file(&place, &path, &key),
-            Call::SaveAs { session, path } => self.save_as(session, &path),
+            Call::SaveAs { session, path, go_on } => self.save_as(session, &path, go_on),
             Call::SaveOver { session } => self.save_over(session),
             Call::Reload { session } => self.reread(session),
             Call::Recover { session, take: false } => self.drop_earlier(session),

@@ -6,7 +6,8 @@
   change and makes it a step of undo. What this window keeps is only what is looked at.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { FOCUSABLE, nobodyHasKeyboard } from "$ui/commands/panes";
   import { onMac, shownShortcut } from "$ui/commands/shortcut";
   import { identifierIn, isSame, NOTHING, only, reduced, type Chosen, type Comparison, type Filter } from "$ui/library/browse";
   import type { OpenLibrary } from "$ui/library/open.svelte";
@@ -320,6 +321,23 @@
     started = started || search !== undefined;
   });
 
+  /** The column at the right. */
+  let sideBox: HTMLElement | undefined = $state();
+
+  // What had the keyboard may have gone with what was just done: a form saved, an import, a merge,
+  // a keyword changed. The list takes it, or the keywords while they are gone through one by one;
+  // else the next key would do nothing.
+  $effect(() => {
+    void [side, entries, chosen, leaving, exporting];
+    if (!started) return;
+    void tick().then(() => {
+      if (!nobodyHasKeyboard()) return;
+      const next = side.type === "keywords" ? sideBox?.querySelector<HTMLElement>(FOCUSABLE) : null;
+      if (next) next.focus();
+      else list?.focus();
+    });
+  });
+
   onMount(() => {
     return backend.onDrop(
       (files) => leave(() => void takeFiles(files)),
@@ -372,7 +390,7 @@
         {#if entries.unread.length > 0}<br />{say("manager.unread", { count: entries.unread.length, names: entries.unread.join(", ") })}{/if}
       </p>
     </div>
-    <div class="side">
+    <div class="side" bind:this={sideBox}>
       {#if leaving}
         <UnsavedForm
           name={about}

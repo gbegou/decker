@@ -1,6 +1,6 @@
 //! Where a new element goes when nobody chose a place: where nothing else is.
 //!
-//! An element that fills a slide (a picture, a table, a plot) takes the empty text place
+//! An element that fills a slide (a picture, a table, a formula, a plot) takes the empty text place
 //! the layout keeps for the content, which goes. Any other goes as near as it can to where
 //! its kind suits, over nothing; smaller if there is no room for it; and, on a full slide,
 //! a little aside of what it would hide, so that both can be seen and grabbed.
@@ -47,8 +47,8 @@ pub(super) fn room(
 
 /// Whether an element is the content of its slide, and so takes the place kept for it.
 fn fills(kind: &ElementKind) -> bool {
-    use ElementKind::{Outline, Picture, References, Table, Typst, Video};
-    matches!(kind, Picture(_) | Video(_) | Table(_) | Typst(_) | Outline(_) | References(_))
+    use ElementKind::{Formula, Outline, Picture, References, Table, Typst, Video};
+    matches!(kind, Picture(_) | Video(_) | Table(_) | Formula(_) | Typst(_) | Outline(_) | References(_))
 }
 
 /// The first text placeholder of the layout, other than a title, that is still empty.
@@ -62,7 +62,8 @@ fn empty_placeholder(presentation: &Presentation, container: &Container) -> Opti
 }
 
 /// The rectangle of an element in a text place. A picture and a video keep their
-/// proportions, in the middle; a table its height, from the top; the others take it all.
+/// proportions, in the middle; a table its height, from the top, and a formula its own, half way down; the
+/// others take it all.
 fn within(kind: &ElementKind, own: Rect, place: Rect) -> Rect {
     match kind {
         ElementKind::Picture(_) | ElementKind::Video(_) => {
@@ -70,6 +71,10 @@ fn within(kind: &ElementKind, own: Rect, place: Rect) -> Rect {
             let (width, height) = (own.width * scale, own.height * scale);
             let (left, top) = ((place.width - width) / 2.0, (place.height - height) / 2.0);
             Rect::new(place.x + left, place.y + top, width, height)
+        }
+        ElementKind::Formula(_) => {
+            let height = own.height.min(place.height);
+            Rect { y: place.y + (place.height - height) / 2.0, height, ..place }
         }
         ElementKind::Table(_) => Rect { height: own.height.min(place.height), ..place },
         _ => place,

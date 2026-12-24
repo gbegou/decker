@@ -101,16 +101,12 @@ export class OpenDocument extends DocumentCalls {
    * Opens the document at a path. `author` signs tracked changes and comments.
    * Throws `CallFailed` with the reason when it cannot be opened, and with `notDocument`
    * when the path is a presentation: its session is closed again.
-   *
-   * `copied` is the open document this one was just saved from ("Save as"): its pages show until
-   * the session of the copy sends its own, so that nobody sees their work gone, even for a moment.
    */
   static async open(
     backend: Backend,
     path: string,
     author: string,
     notDocument: string,
-    copied: OpenDocument | null = null,
   ): Promise<OpenDocument> {
     return openSession(backend, { type: "Open", value: { path, author } }, async (reply, early) => {
       if (reply.type !== "Opened") {
@@ -125,11 +121,6 @@ export class OpenDocument extends DocumentCalls {
       open.folder = reply.value.folder;
       open.sourceOnly = reply.value.source_only;
       open.author = author;
-      if (copied) {
-        open.pages = copied.pages;
-        open.patches = copied.patches;
-        open.counts = copied.counts;
-      }
       open.spell.start();
       open.hear(early);
       // Until the window has measured what it shows: enough for the tallest.

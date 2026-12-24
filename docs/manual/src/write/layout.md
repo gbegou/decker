@@ -1,7 +1,8 @@
 # Page layout and journals
 
-**View, Document and layout** opens the panel of the document. Its first part is the title, the authors,
-the abstract, the keywords and the language. The second is the layout of the pages.
+**View, Document and layout** opens the panel of the document; so does a click on
+the title or the authors on the page. Its first part is the title, the authors, the abstract, the keywords and the
+language. The second is the layout of the pages.
 
 ![The document in the layout of a journal](../images/write-layout.png)
 

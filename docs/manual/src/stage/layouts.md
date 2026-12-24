@@ -3,7 +3,8 @@
 A **theme** is the formatting of the whole talk: fonts, colors, background, a logo, a footer. A **layout** is a kind of
 slide made on that theme: "Title slide", "Title and content". Change one, and every slide that uses it follows.
 
-**Slide, Edit layouts and themes** shows them in place of the slides. Choose it again to come back.
+**Slide, Edit layouts and themes** shows them in place of the slides.
+**Return to slides**, above the list, or **Esc** comes back.
 
 ![Editing a layout](../images/stage-layouts.png)
 

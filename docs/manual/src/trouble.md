@@ -32,7 +32,7 @@ what to do for each thing that is missing.
 
 3. **The app does not start.** In a terminal, type `decker diagnose -o problem.zip` and send that file.
 
-On the start screens, the same commands are under "Something is wrong?". In decker Talk they are with the keys, under
+On the start screens, the same commands are under "Report problem". In decker Talk they are with the keys, under
 **F1**.
 
 Say also what you did, what you expected and what you saw.

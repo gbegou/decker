@@ -397,14 +397,19 @@ pub enum Call {
     },
     /// Save as: keep the document or presentation, as it is now, as a copy: in a file
     /// (`.dkw`, `.dks`) when the path ends so, otherwise in a folder, which must not exist
-    /// yet or be empty. The versions go with the copy. Answered by [`Reply::Done`]; the
-    /// window then opens the copy with [`Call::Open`]. This is how a document changes from
-    /// a folder to a file and back.
+    /// yet or be empty. The versions go with the copy. This is how a document changes from
+    /// a folder to a file and back. Answered by [`Reply::Done`], or, when the session goes on
+    /// with the copy, by [`Reply::Path`] with the folder its files are in from now on.
     SaveAs {
         /// The session.
         session: SessionId,
         /// The file or the folder of the copy.
         path: String,
+        /// Whether the session goes on with the copy, with all there is to undo and what is
+        /// selected, and leaves the original as it was last saved. Otherwise it goes on with
+        /// the original.
+        #[serde(default)]
+        go_on: bool,
     },
     /// Save over a file that someone else changed since it was opened (the answer to
     /// `Event::FileChanged` (of `decker-session`)): the person chose to

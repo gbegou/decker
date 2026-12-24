@@ -73,8 +73,8 @@
     oncreate: () => void;
     /** Opens the presentation at a path instead of this one. */
     onopenat: (path: string) => void;
-    /** Opens the copy this presentation was just saved as, instead of it. */
-    oncopied: (path: string) => void;
+    /** Notes that this file goes on at another path: it was saved there. */
+    onmoved: (path: string) => void;
     /** Asks for a PowerPoint file and opens it as a new presentation. */
     onimport: () => void;
     /** Opens the box where the person sets their name. */
@@ -82,7 +82,7 @@
     /** Asks for a file of layouts and where, and makes a new presentation from it. */
     onlayouts: () => void;
   }
-  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, oncopied, onimport, onsettings, onlayouts }: Props = $props();
+  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, onmoved, onimport, onsettings, onlayouts }: Props = $props();
 
   /** The canvas, to give it the keyboard back after a click elsewhere. */
   let canvas: SlideCanvas | undefined = $state();
@@ -91,7 +91,7 @@
 
   /** What this window does with other files: a copy, exports. */
   // svelte-ignore state_referenced_locally
-  const work = new FileWork(backend, presentation, { open: (path) => onopenat(path), copied: (path) => oncopied(path) });
+  const work = new FileWork(backend, presentation, { open: (path) => onopenat(path), moved: (path) => onmoved(path) });
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, presentation.session);
@@ -404,7 +404,7 @@
       <aside class="left" data-pane="sorter">
         <!-- While layouts and themes are edited, the strip lists them instead of the slides. -->
         {#if presentation.design}
-          <DesignSorter {presentation} {commands} items={["newLayout", "newTheme"]} />
+          <DesignSorter {presentation} {commands} items={["newLayout", "newTheme"]} onleave={() => commands.choose("editLayouts")} />
         {:else}
           <Sorter
             {presentation}
@@ -421,7 +421,7 @@
       <section class="source" data-pane="source"><Source document={presentation} markdown={false} title="slideSource.title" start={(text) => slideInSource(text, presentation.rank)} /></section>
     {/if}
     <main>
-      <div class="stage" data-pane="text"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>
+      <div class="stage" data-pane="text"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} onleave={() => presentation.design !== null && commands.choose("editLayouts")} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>
       {#if view.notes}
         <div class="notes" data-pane="notes"><Notes
             {presentation}

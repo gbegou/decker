@@ -233,6 +233,12 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         self.forget();
     }
 
+    /// Reads the words of the document in another folder from now on: the document went on in a copy.
+    pub fn goes_on(&mut self, folder: &Path) {
+        self.folder = folder.to_path_buf();
+        self.read_lists();
+    }
+
     /// From now on, no check waits for a dictionary: a text in a language whose dictionary is
     /// not read yet counts as right, and [`Checker::has_come`] says when to check again. A
     /// window's session works so: reading a dictionary takes long, and the first page and the

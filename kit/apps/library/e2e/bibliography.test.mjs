@@ -32,6 +32,8 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 const rows = (page) => page.locator(".entries [role=option]");
 /** The keys and names in the list, as they are read. */
 const listed = (page) => rows(page).locator(".title").allInnerTexts();
+/** Waits until the keyboard is in the list: after what was done, the arrows go through it. */
+const inList = (page) => until(() => page.evaluate(() => document.activeElement?.classList.contains("entries") ?? false), "the keyboard in the list");
 /** The side of the window that shows an entry. */
 const entry = (page, key) => page.getByRole("article", { name: key, exact: true });
 /** Answers the next questions for a path, in order. */
@@ -149,7 +151,7 @@ test("a new entry gets a key by the pattern; several are given a keyword, rename
   await form.getByLabel("Year").fill("2020");
   await form.getByRole("button", { name: "Save" }).click();
   await entry(page, "noe2020").waitFor();
-  await page.locator(".entries").focus();
+  await inList(page);
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+ArrowDown");
   await page.getByRole("combobox", { name: "Add keyword" }).fill("TIDES");
@@ -177,6 +179,7 @@ test("two records of one work become one, with what each had", async () => {
   assert.equal(await review.getByLabel("Use Author").isChecked(), false);
   await review.getByRole("button", { name: "Merge", exact: true }).click();
   await entry(page, "roe2001").waitFor();
+  await inList(page);
   const now = await read(file);
   assert.ok(now.includes("number = {3}") && !now.includes("roe-copy") && now.includes("x-shelf  = {B 12}"), now);
   await page.close();
@@ -300,6 +303,8 @@ test("the keywords are renamed and merged from one list", async () => {
   await until(async () => (await read(file)).match(/keywords\s+= \{(\w+)\}/g)?.length === 2, "the keyword");
   const words = [...(await read(file)).matchAll(/keywords\s+= \{(channels?)\}/g)].map((found) => found[1]);
   assert.equal(new Set(words).size, 1);
+  // The button went with what it did: the keyboard is on the next one, not on nothing.
+  await until(() => page.evaluate(() => document.activeElement?.closest(".keywords") !== null && document.activeElement?.tagName === "BUTTON"), "the keyboard in the keywords");
   await page.close();
 });
 

@@ -358,8 +358,9 @@ mod tests {
         let ana = Versions::start(&folder).expect("started");
         ana.save("First", &signer("Ana")).expect("saved");
         ana.share_with("strange://nowhere/paper").expect("noted");
-        assert!(said(ana.fetch(&key)).starts_with("Could not receive the changes: nothing was found at this address."));
-        assert!(said(ana.send(&key)).starts_with("Could not send your changes: nothing was found at this address."));
+        let (fetched, sent) = (said(ana.fetch(&key)), said(ana.send(&key)));
+        assert!(fetched.starts_with("Could not receive the changes: nothing was found at this address."), "{fetched}");
+        assert!(sent.starts_with("Could not send your changes: nothing was found at this address."), "{sent}");
     }
 
     #[test]

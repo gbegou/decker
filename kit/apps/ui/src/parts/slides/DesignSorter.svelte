@@ -17,8 +17,10 @@
     commands?: Registry;
     /** The commands of those buttons: a new layout, a new theme. */
     items?: CommandId[];
+    /** Goes back to the slides. */
+    onleave: () => void;
   }
-  let { presentation, commands, items: buttons = [] }: Props = $props();
+  let { presentation, commands, items: buttons = [], onleave }: Props = $props();
 
   /** Every theme and layout, as the canvas can show them, with what to call each. */
   const items = $derived.by(() => {
@@ -39,6 +41,9 @@
 
 <section class="pane designs" aria-label={say("design.title")}>
   <h2 class="pane-title">{say("design.title")}</h2>
+  <div class="buttons">
+    <button type="button" class="add back" data-design-leave aria-keyshortcuts="Escape" onclick={onleave}><Icon name="previous" size={14} />{say("design.leave")}</button>
+  </div>
   <ol>
     {#each items as item (`${item.container.type}:${item.container.value}`)}
       {@const shown = sameContainer(item.container, presentation.design)}
@@ -97,6 +102,9 @@
     margin: 6px 0 0;
     border: 1px solid var(--line-button);
     background-color: var(--button);
+  }
+  button.back {
+    margin-top: 0;
   }
   button.shown {
     border-color: var(--accent);

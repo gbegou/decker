@@ -392,7 +392,13 @@ session: SessionId,
 /**
  * The file or the folder of the copy.
  */
-path: string, } } | { "type": "SaveOver", "value": { 
+path: string, 
+/**
+ * Whether the session goes on with the copy, with all there is to undo and what is
+ * selected, and leaves the original as it was last saved. Otherwise it goes on with
+ * the original.
+ */
+go_on: boolean, } } | { "type": "SaveOver", "value": { 
 /**
  * The session.
  */

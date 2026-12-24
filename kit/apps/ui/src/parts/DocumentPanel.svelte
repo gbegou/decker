@@ -17,6 +17,7 @@
   import type { Author } from "../wire/Author";
   import type { Layout } from "../wire/Layout";
   import type { Metadata } from "../wire/Metadata";
+  import type { TitlePart } from "../wire/TitlePart";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
   import Fields from "./inspect/Fields.svelte";
@@ -106,6 +107,26 @@
     names().at(nameless)?.focus();
   }
 
+  /** The part of the title block whose field is to have the keyboard, until the fields are there. */
+  let wanted: TitlePart | null = $state(null);
+
+  /** Gives the keyboard to the field of a part of the title block. */
+  export function write(part: TitlePart): void {
+    wanted = part;
+  }
+
+  $effect(() => {
+    if (!wanted || !meta || !panel) return;
+    const part = wanted;
+    wanted = null;
+    // The fields are drawn after this: `tick` waits for them.
+    void tick().then(() => {
+      const field = panel?.querySelector<HTMLElement>(`[data-title-part=${part}]`);
+      field?.focus();
+      field?.scrollIntoView({ block: "center" });
+    });
+  });
+
   /** A list written in a field, one item after each comma. */
   const listOf = (typed: string): string[] =>
     typed
@@ -122,9 +143,9 @@
     <label>
       <span>{say("whole.documentTitle")}</span>
       {#if title === null}
-        <em>{say("whole.inSource")}</em>
+        <em data-title-part="Title" tabindex="-1">{say("whole.inSource")}</em>
       {:else}
-        <input value={title} onchange={(event) => changeMeta((copy) => (copy.title = textOf(event.currentTarget.value)))} />
+        <input data-title-part="Title" value={title} onchange={(event) => changeMeta((copy) => (copy.title = textOf(event.currentTarget.value)))} />
       {/if}
     </label>
 
@@ -134,6 +155,7 @@
         <div class="author">
           <input
             data-author-name
+            data-title-part="Authors"
             value={author.name}
             aria-label={say("whole.authorName")}
             placeholder={say("whole.authorName")}
@@ -176,6 +198,7 @@
       <button
         type="button"
         class="add"
+        data-title-part="Authors"
         onclick={() => void addAuthor()}
       >
         {say("whole.addAuthor")}
@@ -185,10 +208,11 @@
     <label>
       <span>{say("whole.summary")}</span>
       {#if summary === null}
-        <em>{say("whole.inSource")}</em>
+        <em data-title-part="Summary" tabindex="-1">{say("whole.inSource")}</em>
       {:else}
         <textarea
           rows="5"
+          data-title-part="Summary"
           value={summary}
           onchange={(event) => changeMeta((copy) => (copy.summary = textOf(event.currentTarget.value.trim())))}
         ></textarea>
@@ -197,6 +221,7 @@
     <label>
       <span>{say("whole.keywords")}</span>
       <input
+        data-title-part="Keywords"
         value={meta.keywords.join(", ")}
         placeholder={say("whole.keywordsHint")}
         onchange={(event) => changeMeta((copy) => (copy.keywords = listOf(event.currentTarget.value)))}

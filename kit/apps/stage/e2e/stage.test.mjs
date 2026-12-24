@@ -433,7 +433,9 @@ test("the start screen makes a new presentation and opens it", async () => {
   const page = await rig.startScreen();
   const folder = join(await mkdtemp(join(tmpdir(), "decker-stage-new-")), "tides");
   page.once("dialog", (dialog) => dialog.accept(folder));
-  await page.getByRole("button", { name: "New presentation…" }).click();
+  // With the key it has in the menus.
+  await page.locator("[aria-keyshortcuts='Ctrl+N']").waitFor();
+  await page.keyboard.press("Control+n");
   await page.waitForSelector(".sheet img");
   assert.equal(await status(page, "slides"), "1 slide");
   // No ending was typed: `.dks` is added and the presentation is one file.
@@ -461,7 +463,7 @@ test("a presentation kept as a file is saved as a folder and back", async () => 
   page.once("dialog", (dialog) => dialog.accept(folder));
   await menu(page, "File", "saveAsFolder");
   await until(() => stat(join(folder, "presentation.toml")).then(() => true, () => false), "the folder to be written");
-  // The window opens the copy: its menus are made anew, and are used only then.
+  // The window goes on with the copy.
   await until(async () => (await page.title()).includes("Café folder"), "the copy to be open");
   await page.waitForTimeout(900);
   assert.deepEqual(await page.evaluate(() => window.missing), [], "the slides stay on the screen");

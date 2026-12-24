@@ -68,3 +68,31 @@ test("the menu of a slide adds one after it with the layout chosen", async () =>
   await page.keyboard.press("Control+s");
   await until(async () => (await readFile(file, "utf8")).split('layout = "Title slide"').length === 3, "the new slide saved");
 });
+
+test("the strip follows the slide shown", async () => {
+  const { page } = await rig.open();
+  await count(page, 3);
+  for (let slide = 4; slide <= 10; slide += 1) {
+    await page.locator("[data-sorter-add]").click();
+    await count(page, slide);
+  }
+  /** Whether the thumbnail of the slide shown is whole in the strip. */
+  const inView = () =>
+    page.evaluate(() => {
+      const [list, item] = [document.querySelector(".sorter ol"), document.querySelector("[data-slide-item].shown")];
+      const [all, one] = [list.getBoundingClientRect(), item.getBoundingClientRect()];
+      return one.top >= all.top - 1 && one.bottom <= all.bottom + 1;
+    });
+  await until(inView, "the slide just added in the strip");
+  // Back to the first with the keys of the canvas.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  const all = await slides(page);
+  const shown = () => page.locator("[data-slide-item].shown").getAttribute("data-slide-item");
+  for (let rank = all.indexOf(await shown()); rank > 0; rank -= 1) {
+    await page.keyboard.press("PageUp");
+    await until(async () => (await shown()) === all[rank - 1], `slide ${rank}`);
+  }
+  await until(inView, "the first slide in the strip");
+  await page.close();
+});

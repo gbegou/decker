@@ -3,7 +3,7 @@
 mod pasting;
 
 use decker_doc::{BlockId, BlockKind, Part, Position};
-use decker_session::{Input, Key, OpenDocument, Selection, DOCUMENT_FILE};
+use decker_session::{Input, Key, OpenDocument, Selection, TitlePart, DOCUMENT_FILE};
 use decker_text::{StyleChange, Text};
 use decker_typeset::Engine;
 
@@ -240,21 +240,73 @@ fn tab_goes_from_cell_to_cell_in_a_table_and_deeper_in_a_list() {
 }
 
 #[test]
-fn the_arrows_reach_a_caption_with_nothing_in_it() {
-    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n\nText.\n");
-    let table = block(&open, 0);
+fn the_arrows_reach_a_caption_with_nothing_in_it_and_leave_the_table() {
+    let (_place, mut open) = open("Before.\n\n| a | b |\n|---|---|\n| c | d |\n\nText.\n");
+    let table = block(&open, 1);
     let caret_in = |part| Selection::caret(Position { block: table, part, offset: 0 });
     let cell = |row| Part::Cell { row, column: 1 };
-    // From the last row down: the caption, though it shows nothing on the page yet.
+    // Down from the last row: the text after the table.
     open.input(Input::Select(caret_in(cell(1)))).expect("selected");
     press(&mut open, Key::Down);
-    assert_eq!(open.selection(), &caret_in(Part::Caption));
-    // From the caption: up to the cells, down to the text after the table.
+    assert_eq!(caret(&open).map(|(rank, _)| rank), Some(2));
+    // Up from the first row: the caption, above the table though it shows nothing on the page yet;
+    // from there, the text before, or the first row again.
+    open.input(Input::Select(caret_in(cell(0)))).expect("selected");
     press(&mut open, Key::Up);
-    assert!(matches!(open.selection().focus(), Some(at) if at.part == cell(1)), "{:?}", open.selection());
+    assert_eq!(open.selection(), &caret_in(Part::Caption));
     press(&mut open, Key::Down);
-    press(&mut open, Key::Down);
-    assert_eq!(caret(&open), Some((1, 0)));
+    assert!(matches!(open.selection().focus(), Some(at) if at.part == cell(0)), "{:?}", open.selection());
+    press(&mut open, Key::Up);
+    press(&mut open, Key::Up);
+    assert_eq!(caret(&open).map(|(rank, _)| rank), Some(0));
+}
+
+#[test]
+fn down_from_a_table_at_the_end_of_the_document_makes_a_paragraph_after_it() {
+    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n");
+    let last = Position { block: block(&open, 0), part: Part::Cell { row: 1, column: 1 }, offset: 1 };
+    open.input(Input::Select(Selection::caret(last.clone()))).expect("selected");
+    assert!(press(&mut open, Key::Down));
+    assert_eq!((open.document().blocks().len(), caret(&open)), (2, Some((1, 0))));
+    // Pressed once more, there is a place to be: nothing is added.
+    open.refresh(&Engine::new());
+    assert!(!press(&mut open, Key::Down));
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(open.document().blocks().len(), 1);
+}
+
+/// Clicks once at a point of the first page.
+fn click(open: &mut OpenDocument, x: f64, y: f64) {
+    open.input(Input::Click { page: 0, x, y, extend: false, count: 1 }).expect("clicked");
+}
+
+#[test]
+fn a_click_on_the_title_block_names_its_field_and_leaves_the_caret_where_it_was() {
+    let head = "+++\ntitle = \"On tides\"\nabstract = \"A summary.\"\nkeywords = [\"sea\"]\n\n[[authors]]\nname = \"Ana\"\n+++\n\n";
+    let (_place, mut open) = open(&format!("{head}Text.\n"));
+    caret_at(&mut open, 0, 3);
+    let spot = |open: &OpenDocument, block, part| {
+        let geometry = open.view().geometry().expect("typeset");
+        let text = geometry.texts().iter().find(|text| text.block == block && text.part == part).expect("on the page");
+        text.spots.iter().flatten().next().copied().expect("drawn")
+    };
+    let title = spot(&open, decker_typeset::TITLE_BLOCK, Part::Body);
+    let summary = spot(&open, decker_typeset::TITLE_BLOCK, Part::Caption);
+    let text = spot(&open, block(&open, 0), Part::Body);
+    // The authors are printed between the title and the abstract, the keywords under it.
+    let clicks = [
+        (f64::midpoint(title.top, title.bottom), TitlePart::Title),
+        (f64::midpoint(title.bottom, summary.top), TitlePart::Authors),
+        (f64::midpoint(summary.top, summary.bottom), TitlePart::Summary),
+        (f64::midpoint(summary.bottom, text.top), TitlePart::Keywords),
+    ];
+    for (y, part) in clicks {
+        click(&mut open, title.left + 1.0, y);
+        assert_eq!((open.shown().title_part, caret(&open)), (Some(part), Some((0, 3))));
+    }
+    // A click in the text puts the caret there, and is not about the title block any more.
+    click(&mut open, text.left, text.top + 1.0);
+    assert_eq!((open.shown().title_part, caret(&open)), (None, Some((0, 0))));
 }
 
 #[test]

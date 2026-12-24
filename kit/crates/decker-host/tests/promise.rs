@@ -91,6 +91,46 @@ fn save_as_takes_the_unsaved_work_along_and_leaves_the_original_as_it_was_saved(
 }
 
 #[test]
+fn a_session_goes_on_with_its_copy_and_keeps_what_can_be_undone() {
+    for (name, making) in KINDS {
+        let place = Place::new();
+        let (host, _received) = place.host();
+        let path = made(&place, &host, name, making);
+        let session = open(&host, &path);
+        let saved = source(&host, session);
+        let work = type_in(&host, session, "new");
+        let copy = place.path(&format!("copy {name}"));
+        let going = call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": copy, "go_on": true}}));
+        assert_eq!(going["type"], "Path", "{name}: {going}");
+        let folder = PathBuf::from(going["value"].as_str().expect("a folder"));
+        assert!(text_file(&folder).is_file(), "{name}: {}", folder.display());
+        let now = |session: u64| call(&host, json!({"type": "Now", "value": {"session": session}}))["value"].clone();
+        assert_eq!((source(&host, session), &now(session)["modified"]), (work.clone(), &json!(false)), "{name}");
+
+        // The original is as it was, free for somebody else to open, and offers nothing.
+        let (asked, original) = offered(&host, &path);
+        assert_eq!((asked, source(&host, original)), (false, saved.clone()), "{name}");
+        close(&host, original);
+
+        // What was typed before the copy can be undone in it, and is saved in it.
+        let undo = if making == "Create" {
+            json!({"type": "Input", "value": {"session": session, "input": {"type": "Undo"}}})
+        } else {
+            json!({"type": "SlidesUndo", "value": {"session": session}})
+        };
+        assert_ne!(call(&host, undo)["type"], "Failed", "{name}");
+        assert_eq!(source(&host, session), saved, "{name}");
+        assert_eq!(now(session)["modified"], true, "{name}: the copy holds the work");
+        assert_eq!(call(&host, json!({"type": "Save", "value": {"session": session}})), json!({"type": "Done"}));
+        close(&host, session);
+        let (asked, copied) = offered(&host, &copy);
+        assert_eq!((asked, source(&host, copied)), (false, saved), "{name}");
+        close(&host, copied);
+        assert_eq!(place.working_folders(), 0, "{name}");
+    }
+}
+
+#[test]
 fn unsaved_work_is_found_after_the_file_is_renamed_and_dropping_it_gives_the_file_back() {
     for (name, making) in KINDS {
         let place = Place::new();

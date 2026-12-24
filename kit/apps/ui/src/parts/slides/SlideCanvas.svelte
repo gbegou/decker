@@ -30,6 +30,8 @@
     oncontext?: (x: number, y: number) => void;
     /** Called to open the menu of what is selected on the slide: where. */
     onmenu?: (x: number, y: number) => void;
+    /** Called at Escape when nothing is chosen. */
+    onleave?: () => void;
     /** The tool of paths in hand; `null` for none. */
     pathTool?: PathTool | null;
     /** Called when the tool of paths is done with. */
@@ -37,7 +39,7 @@
     /** What a drag snaps to, and the grid drawn. */
     snapping?: Snapping;
   }
-  let { presentation, zoom, oncontext, onmenu, pathTool = null, onpathdone = () => {}, snapping }: Props = $props();
+  let { presentation, zoom, oncontext, onmenu, onleave, pathTool = null, onpathdone = () => {}, snapping }: Props = $props();
 
   let canvas: Canvas | undefined = $state();
   const slide = $derived(findSlide(presentation.model, presentation.slide));
@@ -110,7 +112,7 @@
 {/snippet}
 
 <div class="canvas">
-  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {snapping} places={placeholdersOf(presentation.model, presentation.design)} over={pathTool ? pathLayer : undefined} /></div>
+  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {onleave} {snapping} places={placeholdersOf(presentation.model, presentation.design)} over={pathTool ? pathLayer : undefined} /></div>
   {#if last > 0}
     <div class="clicks" role="toolbar" aria-label={say("clicks.title")} data-clicks={click ?? "all"}>
       <button type="button" aria-pressed={click === null} data-view-click="all" data-tip={say("clicks.allHint")} onclick={() => presentation.viewClick(null)}>

@@ -50,6 +50,7 @@ mod full_path;
 mod home;
 mod kind;
 mod listing;
+mod mark;
 mod scratch;
 mod stamp;
 mod working;

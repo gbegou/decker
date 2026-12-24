@@ -106,17 +106,15 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   /**
    * Opens the presentation at a path (its folder, or its `presentation.toml`).
    * Throws `CallFailed` with the reason when it cannot be opened, or when what is
-   * there is a document and not a presentation. `copied` is the open presentation this one
-   * was just saved from, if it was: see `showsMeanwhile`.
+   * there is a document and not a presentation.
    */
   static async open(
     backend: Backend,
     path: string,
     author: string,
     notPresentation: string,
-    copied: OpenPresentation | null = null,
   ): Promise<OpenPresentation> {
-    return OpenPresentation.opening(backend, { type: "Open", value: { path, author } }, path, author, notPresentation, copied);
+    return OpenPresentation.opening(backend, { type: "Open", value: { path, author } }, path, author, notPresentation);
   }
 
   /**
@@ -135,7 +133,6 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     path: string,
     author: string,
     notPresentation: string,
-    copied: OpenPresentation | null = null,
   ): Promise<OpenPresentation> {
     return openSession(backend, call, async (reply, early) => {
       if (reply.type !== "Opened") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
@@ -147,24 +144,11 @@ export class OpenPresentation extends OpenFile implements SlideSource {
       open.recovery = reply.value.recovery;
       open.folder = reply.value.folder;
       open.author = author;
-      if (copied) open.showsMeanwhile(copied);
       open.spell.start();
       open.hear(early);
       void open.pull();
       return open;
     });
-  }
-
-  /**
-   * Shows what another presentation shows until the session of this one sends its own slides: this
-   * one is a copy of it, and nobody is to see their work gone, even for a moment. Nothing is
-   * selected in it, so that no key reaches an element by the number it had in the other.
-   */
-  private showsMeanwhile(other: OpenPresentation): void {
-    this.slides = other.slides;
-    this.pages = other.pages;
-    this.model = other.model;
-    this.shown = other.shown && { ...other.shown, revision: 0, selection: { type: "Nothing" }, text: null };
   }
 
   /** Makes a new presentation in a folder, with a title and a theme of that name. */

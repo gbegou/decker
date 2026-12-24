@@ -11,7 +11,7 @@ impl OpenDocument {
     pub(super) fn key(&mut self, key: Key, extend: bool, word: bool) -> Result<bool, EditError> {
         match key {
             Key::Left | Key::Right => self.sideways(key == Key::Right, extend, word),
-            Key::Up | Key::Down => self.vertical(key == Key::Down, extend),
+            Key::Up | Key::Down => return self.vertical(key == Key::Down, extend),
             Key::LineStart | Key::LineEnd => self.line_edge(key == Key::LineStart, extend),
             Key::DocumentStart | Key::DocumentEnd => {
                 let stop =
@@ -46,26 +46,38 @@ impl OpenDocument {
     }
 
     /// Where an arrow up or down goes for a caption with nothing in it, which has no line on
-    /// the pages: into it, down from the last row of its table; out of it, to the text before
-    /// or after. `found` is where the lines of the pages lead.
+    /// the pages. That of a table is above it: up from the first row leads there. From that of a
+    /// figure, to the text before or after. `found` is where the lines of the pages lead.
     fn by_empty_caption(&self, from: &Position, down: bool, found: Option<&Position>) -> Option<Stop> {
         if !self.document.text(from.block, &Part::Caption).is_some_and(|caption| caption.is_empty()) {
             return None;
         }
-        if from.part == Part::Caption {
-            return self.document.step(&Stop::At(from.clone()), down);
+        let is_table = matches!(self.document.block(from.block).map(|block| &block.kind), Some(BlockKind::Table(_)));
+        if !is_table {
+            return (from.part == Part::Caption).then(|| self.document.step(&Stop::At(from.clone()), down)).flatten();
         }
-        let Some(BlockKind::Table(table)) = self.document.block(from.block).map(|block| &block.kind) else {
-            return None;
-        };
-        let last = matches!(from.part, Part::Cell { row, .. } if row + 1 == table.rows.len());
         let leaves = found.is_none_or(|to| to.block != from.block);
-        (down && last && leaves).then_some(Stop::At(Position { block: from.block, part: Part::Caption, offset: 0 }))
+        let first = matches!(from.part, Part::Cell { row: 0, .. });
+        (!down && first && leaves).then_some(Stop::At(Position { block: from.block, part: Part::Caption, offset: 0 }))
+    }
+
+    /// Down past the end of a document that ends with a table, a figure or an equation: a new
+    /// paragraph after it, since no other place is there to go to. Gives whether it was made.
+    fn past_the_end(&mut self) -> Result<bool, EditError> {
+        let from = match &self.selection {
+            Selection::Text { focus, .. } if focus.part != Part::Body => focus.block,
+            Selection::Block(block) => *block,
+            _ => return Ok(false),
+        };
+        if self.document.blocks().last().is_none_or(|last| last.id != from) {
+            return Ok(false);
+        }
+        self.command(paragraph_after(from))
     }
 
     /// The up and down arrows: one line on the pages.
-    fn vertical(&mut self, down: bool, extend: bool) {
-        let Some(geometry) = self.view.geometry() else { return };
+    fn vertical(&mut self, down: bool, extend: bool) -> Result<bool, EditError> {
+        let Some(geometry) = self.view.geometry() else { return Ok(false) };
         let target = match &self.selection {
             Selection::Nothing => None,
             // From a block as a whole: what is before or after it.
@@ -77,13 +89,20 @@ impl OpenDocument {
                 self.column = column;
                 let found = column.and_then(|x| geometry.vertical(focus, down, x));
                 let caption = if extend { None } else { self.by_empty_caption(focus, down, found.as_ref()) };
-                // Past the first or the last line: the start or the end of the text.
-                caption.or_else(|| Some(Stop::At(found.unwrap_or_else(|| self.document.text_edge(focus, !down)))))
+                // The caption of a table is written after its cells and drawn above them: what
+                // the lines lead to can be the table again, from its last row.
+                caption.or_else(|| found.map(Stop::At))
             }
         };
-        if let Some(stop) = target {
+        if down && !extend && target.is_none() && self.past_the_end()? {
+            return Ok(true);
+        }
+        // Past the first or the last line: the start or the end of the text.
+        let edge = || self.selection.focus().map(|focus| Stop::At(self.document.text_edge(focus, !down)));
+        if let Some(stop) = target.or_else(edge) {
             self.selection = self.moved_to(stop, extend);
         }
+        Ok(false)
     }
 
     /// Home and End: the ends of the line the caret is on.

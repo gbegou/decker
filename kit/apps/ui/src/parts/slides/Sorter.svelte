@@ -91,6 +91,13 @@
   onDestroy(() => images.clear());
 
   let list: HTMLOListElement | undefined = $state();
+  // The slide shown stays in view in the strip, whoever went to it: the arrows on the canvas, a
+  // new slide, a search. The nearest scroll that shows it: a click on a thumbnail moves nothing.
+  $effect(() => {
+    void presentation.slides;
+    if (presentation.slide === null) return;
+    list?.querySelector(`[data-slide-item="${presentation.slide}"]`)?.scrollIntoView({ block: "nearest" });
+  });
   /** The slides chosen, or the one shown when none is chosen in the sorter. */
   const chosen = $derived.by(() => {
     const slides = chosenSlides(presentation.selection);

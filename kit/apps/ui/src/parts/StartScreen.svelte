@@ -7,6 +7,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "../icons/Icon.svelte";
+  import { onMac, shortcutOf, shownShortcut } from "../commands/shortcut";
   import type { IconName } from "../icons/icons";
   import { nameOf } from "../settings/settings";
   import { say } from "../words/words";
@@ -17,6 +18,8 @@
     name: string;
     icon: IconName;
     run: () => void;
+    /** Its keys ("Mod+O"), those it has in the menus once something is open. */
+    shortcut?: string;
   }
 
   interface Props {
@@ -38,7 +41,20 @@
     children?: Snippet;
   }
   let { title, lead, actions, lately, onopen, failure, hint, name, onname, children }: Props = $props();
+
+  const mac = onMac();
+
+  /** The keys of the actions work from anywhere on the screen, also while the name is typed. */
+  function keyDown(event: KeyboardEvent): void {
+    const pressed = shortcutOf(event, mac);
+    const action = pressed === null ? undefined : actions.find((one) => one.shortcut === pressed);
+    if (!action || document.querySelector("[role=dialog], dialog[open]")) return;
+    event.preventDefault();
+    action.run();
+  }
 </script>
+
+<svelte:window onkeydown={keyDown} />
 
 <div class="start" class:alone={lately.length === 0}>
   <div class="sheet">
@@ -50,8 +66,9 @@
     <div class="columns">
       <div class="actions-column">
         {#each actions as action, rank (action.name)}
-          <button type="button" class={rank === 0 ? "main" : "row-button"} onclick={action.run}>
+          <button type="button" class={rank === 0 ? "main" : "row-button"} aria-keyshortcuts={action.shortcut && shownShortcut(action.shortcut, mac)} onclick={action.run}>
             <Icon name={action.icon} />{action.name}
+            {#if action.shortcut}<kbd aria-hidden="true">{shownShortcut(action.shortcut, mac)}</kbd>{/if}
           </button>
         {/each}
         {#if hint}<p class="hint">{hint}</p>{/if}
@@ -133,6 +150,13 @@
   .actions-column .main {
     min-height: 36px;
     margin-bottom: var(--space-2);
+  }
+  .actions-column kbd {
+    margin-left: auto;
+  }
+  /* On the filled button, the color of its name: the soft one does not read there. */
+  .main kbd {
+    color: inherit;
   }
   .actions-column .hint {
     padding: var(--space-4) 12px 0;

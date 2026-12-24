@@ -11,8 +11,10 @@ import type { OpenFile } from "./openFile.svelte";
 export interface Elsewhere {
   /** Opens what is at a path. */
   open: (path: string) => void;
-  /** Opens the copy just made. */
-  copied: (path: string) => void;
+  /** Notes that the file goes on at another path: a copy was just made there. */
+  moved: (path: string) => void;
+  /** Ends what is open inside the file (a drawing), before a copy of it is made. */
+  settle?: () => Promise<void>;
 }
 
 /** The files a window reads and writes for the person, beside the one that is open. */
@@ -57,13 +59,14 @@ export class FileWork {
     await this.attempt(async () => this.backend.openAddress?.(address));
   }
 
-  /** Asks where, keeps a copy there (a file, or a folder), and opens the copy. */
+  /** Asks where, keeps a copy there (a file, or a folder), and goes on with the copy. */
   async saveAs(asFolder = false): Promise<void> {
     const path = await (asFolder ? this.backend.chooseNewFolder() : this.backend.chooseNewDocument());
     if (!path) return;
     await this.attempt(async () => {
+      await this.elsewhere.settle?.();
       await this.file.saveAs(path);
-      this.elsewhere.copied(path);
+      this.elsewhere.moved(path);
     });
   }
 

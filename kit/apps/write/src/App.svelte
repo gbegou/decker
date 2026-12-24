@@ -39,11 +39,11 @@
   /** Whether the box of the settings shows. */
   let settings = $state(false);
 
-  /** Opens the document at a path. `copied`: it is a copy of the open one, which was just saved there. */
-  async function open(path: string, copied = false): Promise<void> {
+  /** Opens the document at a path. */
+  async function open(path: string): Promise<void> {
     failure = null;
     try {
-      const opened = await OpenDocument.open(backend, path, name, say("start.notDocument"), copied ? document : null);
+      const opened = await OpenDocument.open(backend, path, name, say("start.notDocument"));
       await document?.close();
       document = opened;
       remember(localStorage, path);
@@ -53,6 +53,12 @@
       // A document that is gone is not offered again.
       forget(localStorage, path);
     }
+    lately = recent(localStorage);
+  }
+
+  /** The open file goes on under another name ("Save as"): that is the one opened lately. */
+  function onmoved(path: string): void {
+    remember(localStorage, path);
     lately = recent(localStorage);
   }
 
@@ -176,7 +182,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} {windows} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} oncopied={(path) => void open(path, true)} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->
@@ -204,8 +210,8 @@
     title={say("start.title")}
     lead={say("start.lead")}
     actions={[
-      { name: say("start.new"), icon: "newFile", run: create },
-      { name: say("start.open"), icon: "file", run: choose },
+      { name: say("start.new"), icon: "newFile", run: create, shortcut: "Mod+N" },
+      { name: say("start.open"), icon: "file", run: choose, shortcut: "Mod+O" },
       { name: say("start.openFolder"), icon: "folder", run: chooseFolder },
       { name: say("start.import"), icon: "import", run: importFile },
       { name: say("openBibliography"), icon: "library", run: openLibrary },

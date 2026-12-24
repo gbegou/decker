@@ -177,6 +177,12 @@ test("Save as takes the unsaved work into the new file, and the old one stays as
   await page.waitForTimeout(900);
   assert.deepEqual(await empty(), [], "the window never shows less than the work");
   assert.deepEqual(await readFile(file), before);
+  // Nothing moved: the cursor is where it was, and what was typed before can be undone.
+  await page.keyboard.type(" And rock.");
+  await until(async () => (await status(page, "words")) === "8 words", "the words typed in the copy");
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await until(async () => (await status(page, "words")) === "4 words", "the words typed before the copy to be undone");
   await page.close();
   const original = await rig.openAt(file);
   assert.equal(await status(original, "words"), "4 words");

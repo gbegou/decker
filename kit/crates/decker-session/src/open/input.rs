@@ -214,6 +214,9 @@ pub struct Shown {
     /// Whether the caret is in a caption that has no words yet. Nothing on the page tells
     /// where it is: a window writes there that a caption is typed.
     pub empty_caption: bool,
+    /// The part of the title block that was just clicked: the window goes to its field. The
+    /// selection stays where it was.
+    pub title_part: Option<TitlePart>,
 }
 
 /// How close to a line of text a click must be, in points, to put the caret in it
@@ -234,6 +237,7 @@ impl OpenDocument {
     /// [`EditError`] when a command does not apply; nothing is changed then.
     pub fn input(&mut self, input: Input) -> Result<bool, EditError> {
         self.mend_selection();
+        self.title_part = None;
         if self.selection == Selection::Nothing && matches!(input, Input::Type(_) | Input::Key { key: Key::Enter, .. })
         {
             // Typed with no caret (nothing clicked yet, or its block just went away): it goes
@@ -317,7 +321,8 @@ impl OpenDocument {
         let empty_caption = self.selection.focus().is_some_and(|focus| {
             focus.part == Part::Caption && self.document.text(focus.block, &focus.part).is_none_or(Text::is_empty)
         });
-        Shown { selection: self.selection.clone(), caret, boxes, style, shape, atom, selected, section, empty_caption }
+        let (selection, title_part) = (self.selection.clone(), self.title_part);
+        Shown { selection, caret, boxes, style, shape, atom, selected, section, empty_caption, title_part }
     }
 
     /// The counts of the selected text (see [`Shown::selected`]).
@@ -579,6 +584,7 @@ mod mouse;
 mod paste;
 
 pub use clipboard::Copied;
+pub use mouse::TitlePart;
 
 /// A paragraph to add after a block.
 fn paragraph_after(block: BlockId) -> Command {

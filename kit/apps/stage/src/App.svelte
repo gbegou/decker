@@ -43,12 +43,12 @@
   /** Whether the open presentation was just made here. */
   let fresh = $state(false);
 
-  async function open(path: string, made = false, copied = false): Promise<void> {
+  async function open(path: string, made = false): Promise<void> {
     // A file of layouts holds no slide to show: it is for making a presentation that has its layouts.
     if (/\.dkl$/i.test(path)) return createFrom(path);
     failure = null;
     try {
-      const opened = await OpenPresentation.open(backend, path, name, say("stage.notPresentation"), copied ? presentation : null);
+      const opened = await OpenPresentation.open(backend, path, name, say("stage.notPresentation"));
       await presentation?.close();
       fresh = made;
       presentation = opened;
@@ -58,6 +58,12 @@
       // A presentation that is gone is not offered again.
       forget(localStorage, path);
     }
+    lately = recent(localStorage);
+  }
+
+  /** The open file goes on under another name ("Save as"): that is the one opened lately. */
+  function onmoved(path: string): void {
+    remember(localStorage, path);
     lately = recent(localStorage);
   }
 
@@ -165,7 +171,7 @@
 {#if presentation}
   <!-- The key makes a fresh editor for another presentation. -->
   {#key presentation.session}
-    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} oncopied={(path) => void open(path, false, true)} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
+    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} {onmoved} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
   {/key}
   {#if imported}
     <div class="toast" role="status">
@@ -190,9 +196,9 @@
     title={say("stage.title")}
     lead={say("stage.lead")}
     actions={[
-      { name: say("stage.new"), icon: "newFile", run: create },
+      { name: say("stage.new"), icon: "newFile", run: create, shortcut: "Mod+N" },
       { name: say("stage.newFromLayouts"), icon: "layouts", run: () => createFrom() },
-      { name: say("stage.open"), icon: "file", run: choose },
+      { name: say("stage.open"), icon: "file", run: choose, shortcut: "Mod+O" },
       { name: say("stage.openFolder"), icon: "folder", run: chooseFolder },
       { name: say("stage.import"), icon: "import", run: importFile },
       { name: say("openBibliography"), icon: "library", run: openLibrary },

@@ -13,8 +13,10 @@ rust-version.workspace = true
 decker-disk.workspace = true
 decker-doc.workspace = true
 # git as a library (libgit2, built with the crate: nothing to install). `https` lets it
-# talk to git hosts (GitHub, GitLab, a university's server) over the web.
-git2 = { version = "0.20", default-features = false, features = ["https"] }
+# talk to git hosts (GitHub, GitLab, a university's server) over the web. `vendored-libgit2`
+# keeps it to its own copy: a libgit2 found on the computer that builds (Homebrew's on a Mac)
+# would be needed on every computer decker runs on, and may say and allow other things.
+git2 = { version = "0.20", default-features = false, features = ["https", "vendored-libgit2"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 ts-rs.workspace = true

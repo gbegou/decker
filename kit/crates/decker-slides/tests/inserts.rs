@@ -167,6 +167,15 @@ fn a_picture_takes_the_empty_text_place_and_a_second_shape_does_not_hide_the_fir
     assert_eq!(kinds, ["Text", "Picture"]);
     let rect = after.slide(new).unwrap().elements[1].attrs.rect;
     assert!((rect.width / rect.height - 4.0).abs() < 1e-9, "its own proportions: {rect:?}");
+    // A formula takes the place too, half way down it.
+    let place = with_places.slide(new).unwrap().elements[1].attrs.rect;
+    let what = NewElement::Formula { source: "E = m c^2".into() };
+    let (after, _) = run(&with_places, Command::InsertElement { what, rect: None }, &shown);
+    let kinds: Vec<&str> = after.slide(new).unwrap().elements.iter().map(|element| element.kind.word()).collect();
+    assert_eq!(kinds, ["Text", "Formula"]);
+    let rect = after.slide(new).unwrap().elements[1].attrs.rect;
+    assert_eq!((rect.x, rect.width), (place.x, place.width));
+    assert!((rect.y + rect.height / 2.0 - place.y - place.height / 2.0).abs() < 1e-9, "{rect:?} in {place:?}");
     // Two shapes, one after the other.
     let shape = || Command::InsertElement { what: NewElement::Shape(ShapeKind::Rectangle), rect: None };
     let (one, _) = run(&presentation, shape(), &on);

@@ -21,6 +21,7 @@
   import { drawn } from "../document/sheet";
   import { caretOf, underlines, visiblePages } from "../document/spelling";
   import { isPicture } from "../slides/pictures";
+  import type { TitlePart } from "../wire/TitlePart";
   import { say } from "../words/words";
   import Offers from "./Offers.svelte";
 
@@ -38,8 +39,10 @@
      * menu key at the caret. Gets where to open it, in pixels from the top left of the window.
      */
     oncontext?: (x: number, y: number) => void;
+    /** Called when the person clicks the title block, which is written in a panel and not on the page. */
+    ontitle?: (part: TitlePart) => void;
   }
-  let { document, zoom, fits = $bindable(1), readonly = false, oncontext }: Props = $props();
+  let { document, zoom, fits = $bindable(1), readonly = false, oncontext, ontitle }: Props = $props();
 
   const mac = onMac();
 
@@ -197,6 +200,11 @@
     // A click elsewhere ends what was being completed.
     naming.close();
     const { x, y } = place(event, event.currentTarget as HTMLElement);
+    // Once for each click, and not each time the selection is described again.
+    void document.nextShown().then(() => {
+      const part = document.shown?.title_part;
+      if (part) ontitle?.(part);
+    });
     // `detail` counts the clicks in a row: 2 for a double click.
     document.input({ type: "Click", value: { page, x, y, extend: event.shiftKey, count: event.detail } });
   }
@@ -394,7 +402,7 @@
           {/key}
           {#if document.shown?.empty_caption}
             <!-- Nothing on the page says that the caret is in a caption: these words do. -->
-            <div class="caption-here" style:left="{caret.x * scale + 4}px" style:top="{caret.top * scale}px">
+            <div class="caption-here" style:left="{caret.x * scale + 4}px" style:top="{caret.top * scale}px" style:line-height="{(caret.bottom - caret.top) * scale}px">
               {say("caption.here")}
             </div>
           {/if}

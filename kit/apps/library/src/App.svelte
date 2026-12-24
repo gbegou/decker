@@ -85,6 +85,7 @@
     name: string;
     icon: IconName;
     run: () => void;
+    shortcut?: string;
   }
   /** What the start screen offers: a library of the kind asked for, or one of the two. */
   const actions: Action[] = $derived.by(() => {
@@ -93,7 +94,7 @@
       return [
         { name: say("manager.bibliography"), icon: "library", run: () => void show("Bibliography", null) },
         { name: say("manager.notations"), icon: "formula", run: () => void show("Notations", null) },
-        { name: say("manager.openFile"), icon: "folder", run: () => void openAny() },
+        { name: say("manager.openFile"), icon: "folder", run: () => void openAny(), shortcut: "Mod+O" },
       ];
     }
     return [

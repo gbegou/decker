@@ -82,7 +82,9 @@ is a bug, not a choice.
 
 - The new file or folder holds the work as it is on the screen, unsaved changes included, with its versions.
 - The original stays exactly as it was last saved, and does not offer that work at its next opening.
-- The window goes on with the copy. Its undo starts empty.
+- The window goes on with the copy as if only the name had changed: what can be undone, the cursor and the place in
+  the document stay. A copy that cannot be made leaves the window with the original.
+- It is refused while a drawing of the document is open. Write closes the drawing first, so a person does not meet this.
 - It works when the original's disk does not: it is the way out when a save fails.
 
 **The recovery copy**
@@ -101,7 +103,8 @@ is a bug, not a choice.
 - After a crash or a closing: a `.dkw` or `.dks` opened under its new name offers its unsaved work, as long as
   its contents are those the work started from, and nothing is left at the old place. A copy does not take the
   work of its original, also when a co-author changed the original since. When another file was put in the old
-  place, the renamed one is known by the moment it was made, which a rename keeps and a copy does not.
+  place, the renamed one is known by the number its disk gives it (`mark.rs`), which a rename keeps and a copy does
+  not, together with the date it was made: Linux gives the number of a deleted file to the next one.
   A folder carries its recovery copy with it.
 - While it is open: Save makes it again under the old name, and says so. decker does not guess where it went.
 
@@ -113,13 +116,21 @@ is a bug, not a choice.
   here), or keep working.
 - A `.dkw` that is still arriving, and is not whole, changes nothing until it is.
 
-**What is not promised**: undo across a closing or a "Save as"; merging two versions by itself (that is what
-[sharing](sharing.md) is for); the last 15 seconds before a power cut.
+**What is not promised**: undo across a closing; merging two versions by itself (that is what
+[sharing](sharing.md) is for); the last 15 seconds before a power cut. Nor, for a `.dkw` or `.dks` file:
+
+- After a crash, a file moved to another disk while a different file took its old place is not offered its unsaved
+  work: the work stays with the old place.
+- The same on a disk that gives its files no lasting numbers (some network shares, memory cards), wherever the file
+  was moved. The work is never given to a wrong file there, and opening the file at the old place offers it.
+- A file on a disk that is unplugged looks like one that is gone, so a copy of it opened meanwhile can be offered its
+  unsaved work.
 
 **How it is kept.** `decker-session/src/saving.rs` holds what is saved, kept aside and offered, for documents and
 presentations alike; `recovery.rs` the names of the copies; `put_whole.rs` a write that is whole or not at all.
 For files, `decker-container/src/working.rs` and `earlier.rs` (finding the work of a file that was renamed), and
-`decker-host/src/saving.rs` (Save as, the question, reading the version of someone else).
+`decker-host/src/saving.rs` (Save as, the question, reading the version of someone else) and `going_on.rs` (the session that goes on with its
+copy).
 
 **The tests.** `decker-container/src/tests_faults.rs` (every write failing in turn) and `tests/promise.rs` (renames, a
 stop between two steps); `decker-session/tests/open.rs`; `decker-host/tests/promise.rs`, each line for

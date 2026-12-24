@@ -42,7 +42,7 @@ mod spell;
 
 pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError};
-pub use input::{Copied, Input, Key, Selection, Shown};
+pub use input::{Copied, Input, Key, Selection, Shown, TitlePart};
 pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};
 pub use notations::{NotationsChanged, NotationsError};
 pub use pages::{Delta, EchoDelta};
@@ -108,6 +108,8 @@ pub struct OpenDocument {
     typing: Option<Typing>,
     /// What is selected.
     selection: Selection,
+    /// The part of the title block that was clicked last, until something else is done.
+    title_part: Option<TitlePart>,
     /// How far from the left of the page the up and down arrows aim, while they are
     /// being pressed.
     column: Option<f64>,
@@ -165,6 +167,7 @@ impl OpenDocument {
             saving,
             typing: None,
             selection: Selection::Nothing,
+            title_part: None,
             column: None,
             seen: Vec::new(),
             spelling,
@@ -399,6 +402,20 @@ impl OpenDocument {
     /// on ("Save as"): this file stays as it was last saved.
     pub fn kept_elsewhere(&mut self, revision: u64) {
         self.saving.kept_elsewhere(&self.folder, revision);
+    }
+
+    /// Goes on in the copy at `path`, just made of the state `revision` ("Save as"): the text, what
+    /// can be undone and what is selected stay as they are, and what was typed since the copy was
+    /// made is unsaved there. The files beside the text are read again, from the copy.
+    pub fn goes_on(&mut self, path: &Path, revision: u64) {
+        let folder = Folder::at(path);
+        self.saving.goes_on(&self.folder, &folder, revision);
+        self.folder = folder;
+        self.companions.read_notations(&self.folder);
+        self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
+        self.files_changed();
+        self.spelling.goes_on(self.folder.path());
+        self.seen = self.stamps();
     }
 
     /// Has a function called now and then, before the folder is looked at, with whether there is

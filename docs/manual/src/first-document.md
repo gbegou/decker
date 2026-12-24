@@ -20,7 +20,7 @@ there takes you to it.
 
 5. Type a formula: press **Ctrl+M**. The panel on the right opens, with an example to type over.
    Type `T = 2 pi sqrt(ell/g)` and press **Enter**. Press **→** to go on after the formula.
-6. Give the paper its real title: **View, Document and layout**. The panel has the title, the
+6. Give the paper its real title: click the title on the page. The panel that opens has the title, the
    authors, the abstract, and the layout of the page. In the list **Template**, choose a journal:
    the pages change at once.
 7. Press **Ctrl+S** to save. The status bar at the bottom says "Saved".

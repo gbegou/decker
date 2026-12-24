@@ -42,6 +42,7 @@
   import { documentCounts } from "$ui/document/pages";
   import type { Review as Reviewed } from "$ui/wire/Review";
   import type { Span } from "$ui/wire/Span";
+  import type { TitlePart } from "$ui/wire/TitlePart";
   import type { InlineKind } from "$ui/wire/InlineKind";
   import type { Input } from "$ui/wire/Input";
   import { NEW_FORMULA, textWith } from "$ui/document/atoms";
@@ -72,19 +73,21 @@
     oncreate: () => void;
     /** Opens the document in a folder instead of this one. */
     onopenat: (path: string) => void;
-    /** Opens the copy this document was just saved as, instead of it. */
-    oncopied: (path: string) => void;
+    /** Notes that this file goes on at another path: it was saved there. */
+    onmoved: (path: string) => void;
     /** Asks for a file of another format and opens it as a new document. */
     onimport: () => void;
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, windows, onopen, oncreate, onopenat, oncopied, onimport, onsettings }: Props = $props();
+  let { backend, document, windows, onopen, oncreate, onopenat, onmoved, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
   /** The panel of what is selected, to give it the keyboard after an insertion. */
   let inspector: Inspector | undefined = $state();
+  /** The panel of the whole document, to give the keyboard to a field of the title block. */
+  let whole: DocumentPanel | undefined = $state();
 
   /** The tracked changes and the comments, as the session last listed them. */
   let review: Reviewed | null = $state(null);
@@ -108,7 +111,11 @@
 
   /** What this window does with other files: a copy, exports. */
   // svelte-ignore state_referenced_locally
-  const work = new FileWork(backend, document, { open: (path) => onopenat(path), copied: (path) => oncopied(path) });
+  const work = new FileWork(backend, document, { open: (path) => onopenat(path), moved: (path) => onmoved(path), settle: closeDrawing });
+  /** Ends the drawing that is open: a copy of the document is made with what it holds. */
+  function closeDrawing(): Promise<void> {
+    return drawings.close();
+  }
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
@@ -261,6 +268,12 @@
     if (words) document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
     const mark: InlineKind = { type: "IndexMark", value: { entry: [words || say("index.new")] } };
     insert({ type: "Put", value: textWith(mark) }, true);
+  }
+
+  /** Opens the panel of the whole document at the field of what was clicked in the title block. */
+  function writeTitle(part: TitlePart): void {
+    view.whole = true;
+    void tick().then(() => whole?.write(part));
   }
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
@@ -433,7 +446,7 @@
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
+    <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} ontitle={writeTitle} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.problems}
@@ -447,7 +460,7 @@
           </div>
         {/if}
         {#if view.whole}
-          <div class="half" data-pane="whole"><DocumentPanel {document} /></div>
+          <div class="half" data-pane="whole"><DocumentPanel bind:this={whole} {document} /></div>
         {/if}
         {#if view.review}
           <div class="half" data-pane="review">

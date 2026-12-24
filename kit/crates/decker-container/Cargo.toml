@@ -24,6 +24,11 @@ thiserror = "2"
 # The lines of the log (docs/dev/diagnosing.md).
 log.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# The number Windows gives a file (`mark.rs`): the standard library has no stable way to it, and
+# this one is safe. Already in the build through `walkdir`.
+winapi-util = "0.1.11"
+
 [dev-dependencies]
 tempfile = "3"
 # Random folders and files, for the tests of `tests_faults.rs`.

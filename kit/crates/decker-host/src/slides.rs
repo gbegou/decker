@@ -30,7 +30,7 @@ pub(crate) struct OpenedSlides {
     session: SlideSession,
     /// The text of the recovery copy found when it was opened, until the person has
     /// said what to do with it.
-    recovery: Option<String>,
+    pub(crate) recovery: Option<String>,
 }
 
 /// A question about an open presentation: a function that reads it and gives the reply.

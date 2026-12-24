@@ -2486,6 +2486,10 @@
             },
             "value": {
               "properties": {
+                "go_on": {
+                  "default": false,
+                  "type": "boolean"
+                },
                 "path": {
                   "type": "string"
                 },
@@ -16108,6 +16112,16 @@
         },
         "style": {
           "$ref": "#/$defs/CharStyle"
+        },
+        "title_part": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitlePart"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -19638,6 +19652,26 @@
         "text"
       ],
       "type": "object"
+    },
+    "TitlePart": {
+      "oneOf": [
+        {
+          "const": "Title",
+          "type": "string"
+        },
+        {
+          "const": "Authors",
+          "type": "string"
+        },
+        {
+          "const": "Summary",
+          "type": "string"
+        },
+        {
+          "const": "Keywords",
+          "type": "string"
+        }
+      ]
     },
     "TrackedChange": {
       "properties": {

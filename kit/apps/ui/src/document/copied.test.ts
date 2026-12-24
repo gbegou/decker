@@ -11,6 +11,9 @@ function program() {
   const listeners = new Set<Listener>();
   let sessions = 0;
   const call = async (call: Call): Promise<Reply> => {
+    if (call.type === "SaveAs") {
+      return call.value.path === "taken" ? { type: "Failed", value: "It is there already." } : { type: "Path", value: "/work/b" };
+    }
     if (call.type !== "Open") return { type: "Done" };
     sessions += 1;
     return {
@@ -37,16 +40,21 @@ function program() {
   return { backend: { call, listen } as unknown as Backend, say };
 }
 
-test("a copy just saved shows the work until its own pages come, and a document just opened says nothing", async () => {
+test("a document saved under another name goes on with its pages and its session", async () => {
   const { backend, say } = program();
-  const first = await OpenDocument.open(backend, "a.dkw", "", "");
-  expect(first.counts).toBeNull();
+  const open = await OpenDocument.open(backend, "a.dkw", "", "");
   say(1, 6);
-  const copy = await OpenDocument.open(backend, "b.dkw", "", "", first);
-  expect(copy.counts?.words).toBe(6);
-  expect(copy.pages[0]?.svg).toBe("<svg>6</svg>");
-  say(2, 7);
-  expect(copy.counts?.words).toBe(7);
-  expect(copy.pages[0]?.svg).toBe("<svg>7</svg>");
-  expect(first.counts?.words).toBe(6);
+  open.recovery = true;
+  await open.saveAs("b.dkw");
+  expect([open.session, open.path, open.name, open.folder]).toEqual([1, "b.dkw", "b", "/work/b"]);
+  expect(open.counts?.words).toBe(6);
+  // The work of an earlier run was that of the file left behind.
+  expect(open.recovery).toBe(false);
+});
+
+test("a copy that cannot be made leaves the document where it is", async () => {
+  const { backend } = program();
+  const open = await OpenDocument.open(backend, "a.dkw", "", "");
+  await expect(open.saveAs("taken")).rejects.toThrow("It is there already.");
+  expect(open.path).toBe("a.dkw");
 });

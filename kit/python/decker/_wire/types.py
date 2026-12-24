@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "c0e7dbb5ca2d702a"
+SCHEMA_FINGERPRINT = "488e7122dac89cf5"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -829,7 +829,11 @@ class Call_ExportPdf(t.TypedDict):
     value: "Call_ExportPdf_Value"
 
 
-class Call_SaveAs_Value(t.TypedDict):
+class _Call_SaveAs_Value_Optional(t.TypedDict, total=False):
+    go_on: bool
+
+
+class Call_SaveAs_Value(_Call_SaveAs_Value_Optional):
     path: str
     session: "SessionId"
 
@@ -5113,6 +5117,7 @@ class _Shown_Optional(t.TypedDict, total=False):
     section: t.Optional["Counts"]
     selected: t.Optional["Counts"]
     shape: t.Optional["Shape"]
+    title_part: t.Optional["TitlePart"]
 
 
 class Shown(_Shown_Optional):
@@ -6189,6 +6194,9 @@ class Theorem(t.TypedDict):
     kind: str
     name: str
     text: "Text"
+
+
+TitlePart = t.Literal["Title", "Authors", "Summary", "Keywords"]
 
 
 class TrackedChange(t.TypedDict):

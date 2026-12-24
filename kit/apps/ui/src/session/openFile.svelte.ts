@@ -63,6 +63,8 @@ export async function importInto(backend: Backend, source: string, path: string)
 export abstract class OpenFile {
   /** The name of the person: it signs tracked changes, comments and versions. */
   author = "";
+  /** Where it is: another place after "Save as". */
+  path = $state("");
   /** The folder its files are in: its own for a folder, the working folder for a `.dkw` or `.dks` file. */
   folder = "";
 
@@ -113,9 +115,9 @@ export abstract class OpenFile {
     protected readonly backend: Backend,
     /** The number of the session. */
     readonly session: SessionId,
-    /** Where it is. */
-    readonly path: string,
+    path: string,
   ) {
+    this.path = path;
     this.versions = new VersionCalls(backend, this);
   }
 
@@ -196,14 +198,21 @@ export abstract class OpenFile {
   }
 
   /**
-   * Keeps a copy, as it is now, at `path`: a file when it ends as one (`.dkw`, `.dks`),
-   * otherwise a folder, which must not exist yet or be empty. The versions go with it.
+   * Keeps a copy, as it is now, at `path`, and goes on with it: a file when it ends as one
+   * (`.dkw`, `.dks`), otherwise a folder, which must not exist yet or be empty. The versions
+   * go with it. What is selected and what can be undone stay as they are.
    * Throws `CallFailed` with the reason when it cannot.
    */
   async saveAs(path: string): Promise<void> {
     this.flush();
-    const reply = await this.backend.call({ type: "SaveAs", value: { session: this.session, path } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    const reply = await this.backend.call({ type: "SaveAs", value: { session: this.session, path, go_on: true } });
+    if (reply.type !== "Path") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+    this.path = path;
+    this.folder = reply.value;
+    // What was still to be answered was about the file it came from.
+    this.recovery = this.fileChanged = this.unwritten = false;
+    this.outside = "Nothing";
+    this.refused = null;
   }
 
   /** Reads it again from its file, dropping what was not saved. */

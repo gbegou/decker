@@ -6,6 +6,7 @@ import type { InlineKind } from "./InlineKind";
 import type { Selection } from "./Selection";
 import type { Shape } from "./Shape";
 import type { Spot } from "./Spot";
+import type { TitlePart } from "./TitlePart";
 
 /**
  * What a window draws of the selection.
@@ -53,4 +54,9 @@ section: Counts | null,
  * Whether the caret is in a caption that has no words yet. Nothing on the page tells
  * where it is: a window writes there that a caption is typed.
  */
-empty_caption: boolean, };
+empty_caption: boolean, 
+/**
+ * The part of the title block that was just clicked: the window goes to its field. The
+ * selection stays where it was.
+ */
+title_part: TitlePart | null, };

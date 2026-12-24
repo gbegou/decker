@@ -66,3 +66,27 @@ test("the theme's elements are moved on the canvas and its font set in its panel
   await page.waitForSelector(".sheet[data-slide] img");
   await page.close();
 });
+
+test("the layouts are left with their button, or with Escape", async () => {
+  const { page } = await rig.open();
+  const back = async () => {
+    await until(async () => (await page.locator("[data-slide-item]").count()) === 3, "the slides in the strip");
+    await page.waitForSelector(".sheet[data-slide] img");
+  };
+  await menu(page, "Slide", "editLayouts");
+  await page.locator("[data-design-leave]").click();
+  await back();
+  // The first Escape chooses nothing, the second leaves.
+  await menu(page, "Slide", "editLayouts");
+  await page.locator('[data-design-item="Theme:Ocean"]').click();
+  await until(async () => (await elements(page)).length === 2, "the elements of the theme");
+  const box = await page.locator("rect.frame[data-element]").first().boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.locator("[data-element-panel]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-element-panel]").waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-design-leave]").count(), 1);
+  await page.keyboard.press("Escape");
+  await back();
+  await page.close();
+});

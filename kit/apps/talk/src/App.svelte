@@ -159,7 +159,7 @@
     title={say("talk.title")}
     lead={say("talk.lead")}
     actions={[
-      { name: say("talk.open"), icon: "file", run: choose },
+      { name: say("talk.open"), icon: "file", run: choose, shortcut: "Mod+O" },
       { name: say("talk.openFolder"), icon: "folder", run: chooseFolder },
     ]}
     {lately}

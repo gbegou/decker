@@ -177,3 +177,17 @@ test("a note, a lemma and a block of code are added and written in the file", as
   assert.match(text, /```python\nprint\(1\)\n  # twice\n```/);
   await page.close();
 });
+
+test("the arrow down leaves a table that ends the document, and what is typed is after it", async () => {
+  const { page, file } = await rig.open("# Data\n\n| a | b |\n|---|---|\n| c | d |\n");
+  await page.getByRole("button", { name: "Data" }).click();
+  // Into the table, through its two rows and out of it.
+  for (let press = 0; press < 3; press += 1) {
+    await page.keyboard.press("ArrowDown");
+    await caretAtRest(page);
+  }
+  await page.keyboard.type("After.");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\| *c *\| *d *\|\n\nAfter\.\n$/);
+  await page.close();
+});

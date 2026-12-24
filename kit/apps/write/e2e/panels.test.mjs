@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
-import { atEndOfMethod, menu, savedMatching, selectLastWord, status, TEXT } from "./steps.mjs";
+import { atEndOfMethod, menu, save, savedMatching, selectLastWord, status, TEXT } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -183,5 +183,34 @@ test("a new author is typed at once, name after name, with spaces in them", asyn
   await add.click();
   assert.equal(await panel.locator("[data-author-name]").count(), 3);
   await savedMatching(page, file, /name = "Ana Maria Lopes"[\s\S]*name = "Ben Roe"/);
+  await page.close();
+});
+
+test("a click on the title or on an author goes to its field, and what is typed is the title", async () => {
+  const head = '+++\ntitle = "On tides"\nabstract = "A summary."\n\n[[authors]]\nname = "Ana Roe"\n+++\n\n';
+  const { page, file } = await rig.open(head + TEXT);
+  /** Clicks in the middle of the page, at a height given as a part of the page. */
+  const click = async (part) => {
+    const box = await page.locator("[data-page='0']").boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + part * box.height);
+  };
+  /** The part of the title block whose field has the keyboard. */
+  const field = () => page.evaluate(() => document.activeElement?.dataset.titlePart ?? null);
+  // Down the page from its top: the title is the first thing met, then the authors.
+  const met = [];
+  for (let part = 0.08; part < 0.3; part += 0.01) {
+    await click(part);
+    await page.waitForTimeout(80);
+    const now = await field();
+    if (now && met.at(-1) !== now) met.push(now);
+    if (now === "Title") await page.keyboard.press("Control+a");
+    if (now === "Title" && met.length === 1) await page.keyboard.type("Of tides");
+    if (met.length === 3) break;
+  }
+  assert.deepEqual(met, ["Title", "Authors", "Summary"]);
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /title = "Of tides"/);
+  assert.match(text, /# Introduction\n\nThe first paragraph\./);
   await page.close();
 });
