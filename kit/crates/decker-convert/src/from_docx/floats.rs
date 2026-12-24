@@ -21,6 +21,9 @@ use super::{text, File, Importer};
 /// The resolution of a picture that does not say its own, as decker's export takes it.
 const USUAL_DPI: f64 = 72.0;
 
+/// How pandoc-crossref names the bookmark of a formula it numbers.
+const CROSSREF: &str = "eq:";
+
 /// Points in an English Metric Unit, DrawingML's unit of length.
 const POINTS_PER_EMU: f64 = 1.0 / 12_700.0;
 
@@ -107,10 +110,14 @@ impl Importer<'_> {
             self.once("docx.picture", "Some pictures are missing: the file only links to them.");
             return None;
         };
+        let mut drawing = drawing.clone();
+        if let Some(name) = self.kept.pictures.get(&crc32fast::hash(&bytes)) {
+            drawing.name.clone_from(name);
+        }
         let source = match self.written.get(&drawing.part) {
             Some(name) => name.clone(),
             None => {
-                let name = self.file_name(drawing);
+                let name = self.file_name(&drawing);
                 self.written.insert(drawing.part.clone(), name.clone());
                 self.files.push(File { name: name.clone(), content: bytes.clone() });
                 name
@@ -287,7 +294,8 @@ impl Importer<'_> {
         let mut bookmarks = Some(bookmarks);
         let count = line.display.len();
         for (rank, source) in line.display.iter().enumerate() {
-            let (source, own) = word_number(source);
+            let labelled = line.bookmarks.iter().any(|name| name.starts_with(CROSSREF));
+            let (source, own) = word_number(source, labelled);
             numbered |= own;
             let equation = Equation { source, numbered: numbered && rank + 1 == count, ..Equation::default() };
             self.push(attrs.clone(), BlockKind::Equation(equation), bookmarks.take().unwrap_or_default());
@@ -413,8 +421,14 @@ pub(super) fn is_number_in_brackets(words: &str) -> bool {
 }
 
 /// A formula without the number Word 365 puts at its end (`E = m c#(1)`), and whether it
-/// had one.
-fn word_number(source: &str) -> (String, bool) {
+/// had one. `labelled`: by pandoc-crossref, which puts the number after a space only, `E = m c (1)`; in
+/// another formula, that is a product.
+fn word_number(source: &str, labelled: bool) -> (String, bool) {
+    if let Some(at) = source.rfind('(').filter(|at| labelled && *at > 0) {
+        if is_number_in_brackets(&source[at..]) {
+            return (source[..at].trim_end().to_string(), true);
+        }
+    }
     if let Some(at) = source.rfind('#') {
         let rest = source[at + 1..].trim();
         let number = rest.strip_prefix('(').and_then(|rest| rest.strip_suffix(')'));
@@ -437,6 +451,8 @@ mod tests {
         assert_eq!(caption_head("Table A.1 – Results"), Some(11));
         assert_eq!(caption_head("The tank."), None);
         assert!(is_number_in_brackets("(12)") && !is_number_in_brackets("(a word)"));
-        assert_eq!(word_number("E = m c#(1)"), (String::from("E = m c"), true));
+        assert_eq!(word_number("E = m c#(1)", false), (String::from("E = m c"), true));
+        assert_eq!(word_number("E = m c^2 (1)", true), (String::from("E = m c^2"), true));
+        assert_eq!(word_number("y = f (1)", false), (String::from("y = f (1)"), false));
     }
 }

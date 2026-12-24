@@ -78,6 +78,17 @@ pub(super) fn unbolded(text: Text) -> Text {
     Text::from_inlines(inlines.collect())
 }
 
+/// The text with its words in bold.
+pub(super) fn bold(text: Text) -> Text {
+    let inlines = text.into_inlines().into_iter().map(|mut inline| {
+        if let InlineKind::Run(run) = &mut inline.kind {
+            run.style.bold = true;
+        }
+        inline
+    });
+    Text::from_inlines(inlines.collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

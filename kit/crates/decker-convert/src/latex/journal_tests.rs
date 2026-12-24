@@ -71,6 +71,12 @@ fn ieee_writes_a_block_for_each_author() {
 }
 
 #[test]
+fn astronomy_and_astrophysics_declares_a_theorem_with_its_fonts() {
+    let tex = super::write(&read(&format!("{}{THEOREMS}", paper_for("aa", &[]))), None).tex;
+    assert!(tex.contains("\\newtheorem{claim}{Claim}{\\bfseries}{\\itshape}\n"), "{tex}");
+}
+
+#[test]
 fn jhep_is_found_by_its_package() {
     let text =
         paper_for("article", &[]).replace("options = []", "options = []\npreamble = \"\\\\usepackage{jheppub}\"");
@@ -108,6 +114,10 @@ const MORE: &str = "\nAs @stokes1847 and @airy1845 [p. 3] say, in [-@airy1845]. 
                     Tides[]{.index entry=\"tide\"} and waves[]{.index entry=\"wave\"}.\n\n\
                     ::: {.symbols}\n:::\n\n::: {.acronyms}\n:::\n\n::: {.index}\n:::\n";
 
+/// The kinds of theorem few classes declare. The class of Astronomy & Astrophysics has a way of its own to.
+const THEOREMS: &str = "\n::: {.claim}\nA.\n:::\n\n::: {.case}\nB.\n:::\n\n::: {.property}\nC.\n:::\n\n\
+                        ::: {.conjecture}\nD.\n:::\n";
+
 /// The notations `MORE` uses.
 const NOTATIONS: &str = "[notations.velocity]\nsymbol = 'bold(u)'\ndescription = 'Velocity'\n\n\
                          [acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n";
@@ -125,7 +135,7 @@ fn typesets(class: &str, options: &[&str]) {
     std::fs::write(from.join("figures/tank.png"), PICTURE).expect("written");
     std::fs::write(from.join("references.bib"), REFERENCES).expect("written");
     let notations = decker_science::notations::NotationSet::from_toml(NOTATIONS).expect("a valid set");
-    let paper = read(&format!("{}{MORE}", paper_for(class, options)));
+    let paper = read(&format!("{}{MORE}{THEOREMS}", paper_for(class, options)));
     let (written, _) = export(&paper, Some(&notations), &from, &to).expect("exported");
     assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
     let passed = run("pdflatex", "main.tex", &to);

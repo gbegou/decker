@@ -204,15 +204,43 @@ fn one<'a>(base: &Block, ours: &'a Block, theirs: &'a Block, conflicts: &mut usi
         }
         theirs
     };
-    let file = if file_of(theirs) == file_of(base) { file_of(ours) } else { file_of(theirs) };
-    if file == file_of(taken) {
-        return Cow::Borrowed(taken);
+    in_file(taken, merged_file(base, ours, theirs))
+}
+
+/// The file of a chapter whose heading the three documents have: theirs when they changed it.
+fn merged_file<'a>(base: &Block, ours: &'a Block, theirs: &'a Block) -> Option<&'a String> {
+    file_of(if file_of(theirs) == file_of(base) { ours } else { theirs })
+}
+
+/// A block, the heading of a chapter kept in this file.
+fn in_file<'a>(block: &'a Block, file: Option<&String>) -> Cow<'a, Block> {
+    if file == file_of(block) {
+        return Cow::Borrowed(block);
     }
-    let mut taken = taken.clone();
-    if let BlockKind::Heading(heading) = &mut taken.kind {
+    let mut block = block.clone();
+    if let BlockKind::Heading(heading) = &mut block.kind {
         heading.file = file.cloned();
     }
-    Cow::Owned(taken)
+    Cow::Owned(block)
+}
+
+/// Their blocks, taken where their titles of chapters have nothing of those of the base ("Tides" became "The sea").
+/// When nobody added or removed a chapter there, each title still takes the place of one, and its chapter stays in
+/// the file it is in.
+fn taken_from_them<'a>(base: &[&'a Block], ours: &[&'a Block], theirs: &[&'a Block]) -> Vec<Cow<'a, Block>> {
+    let starts_chapter = |block: &&&'a Block| matches!(&block.kind, BlockKind::Heading(heading) if heading.level == 1);
+    let titles = |blocks: &[&'a Block]| -> Vec<&'a Block> { blocks.iter().filter(starts_chapter).copied().collect() };
+    let (in_base, in_ours) = (titles(base), titles(ours));
+    let count = titles(theirs).len();
+    if in_base.len() != count || in_ours.len() != count {
+        return as_they_are(theirs);
+    }
+    let mut replaced = in_base.into_iter().zip(in_ours);
+    let taken = theirs.iter().map(|block| match Some(block).filter(starts_chapter).and_then(|_| replaced.next()) {
+        Some((base, ours)) => in_file(block, merged_file(base, ours, block)),
+        None => Cow::Borrowed(*block),
+    });
+    taken.collect()
 }
 
 /// Blocks taken as they are.
@@ -232,7 +260,7 @@ fn stretch<'a>(
         return as_they_are(ours);
     }
     if all_same(ours, base, level) || all_same(ours, theirs, level) {
-        return as_they_are(theirs);
+        return taken_from_them(base, ours, theirs);
     }
     // Both changed something here.
     match level {
@@ -242,7 +270,7 @@ fn stretch<'a>(
         Level::Alike if base.is_empty() => [as_they_are(ours), as_they_are(theirs)].concat(),
         Level::Alike => {
             *conflicts += 1;
-            as_they_are(theirs)
+            taken_from_them(base, ours, theirs)
         }
     }
 }

@@ -87,3 +87,19 @@ fn changes_tracked_in_word_are_taken_as_made() {
     let back = back(&file, None, place.path()).expect("read");
     assert_eq!(back.theirs, "The first paragraph of all.\n");
 }
+
+#[test]
+fn chapters_stay_in_their_files_when_the_word_file_comes_back() {
+    let place = tempfile::tempdir().expect("a folder");
+    let text = "::: {.chapter file=\"chapters/waves.md\"}\n# Waves\n\nThey rise.\n:::\n\n\
+                ::: {.chapter file=\"chapters/tides.md\"}\n# Tides\n\nThey fall.\n:::\n\n# Last\n\nWords.\n";
+    let ours = document(text);
+    let file = crate::docx::write(&ours, None, place.path()).expect("written").bytes;
+    // A title of a chapter, and a paragraph of the other.
+    let file = edited(&edited(&file, "Tides", "Tides at sea", "Ben"), "They rise.", "They rise and break.", "Ben");
+    let back = back(&file, None, place.path()).expect("read");
+    let merged = decker_doc::merge(&document(&back.base.expect("a base")), &ours, &document(&back.theirs));
+    assert_eq!(merged.conflicts, 0);
+    let wanted = text.replace("# Tides", "# Tides at sea").replace("They rise.", "They rise and break.");
+    assert_eq!(decker_doc::format::write(&merged.document).expect("written"), wanted);
+}

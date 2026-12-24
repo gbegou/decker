@@ -149,7 +149,7 @@ impl Writer<'_> {
     /// declares.
     fn theorem(&mut self, block: &Block, theorem: &Theorem, inside: &[Block]) -> String {
         self.packages.insert("amsthm");
-        let environment = environment_name(&theorem.kind);
+        let environment = environment_name(&theorem.kind, &self.layout.latex_class.journal().latex.defines);
         self.theorems.insert(theorem.kind.clone());
         let name = if theorem.name.is_empty() { String::new() } else { format!("[{}]", escape(&theorem.name)) };
         let text = self.text(&theorem.text, block.id);
@@ -300,11 +300,14 @@ fn without_continues(inside: &[Block]) -> Vec<Block> {
 }
 
 /// The name of the environment of a kind of theorem: its letters only, since LaTeX
-/// names are made of letters.
-pub(super) fn environment_name(kind: &str) -> String {
+/// names are made of letters. `defined` are the environments the class has itself. A case is
+/// `onecase` in the other classes: those of the physicists and the astronomers have a command `\case`.
+pub(super) fn environment_name(kind: &str, defined: &[String]) -> String {
     let letters: String = kind.chars().filter(char::is_ascii_alphabetic).collect();
     if letters.is_empty() {
         String::from("theorem")
+    } else if letters.eq_ignore_ascii_case("case") && !defined.iter().any(|name| name == "case") {
+        String::from("onecase")
     } else {
         letters.to_lowercase()
     }

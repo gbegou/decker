@@ -183,14 +183,19 @@ impl Writer<'_> {
     fn declarations(&mut self) -> String {
         let mut out = String::new();
         // Some journals' classes define the usual theorems themselves.
-        let defined = &self.layout.latex_class.journal().latex.defines;
+        let journal = self.layout.latex_class.journal();
+        let defined = &journal.latex.defines;
+        // The class of Astronomy & Astrophysics has a `\newtheorem` of its own, which takes two fonts as well.
+        let fonts =
+            if journal.latex.classes.iter().any(|class| class == "aa") { "{\\bfseries}{\\itshape}" } else { "" };
         for kind in &self.theorems {
             // `proof` is an environment `amsthm` already has.
-            if kind != "proof" && !defined.contains(&environment_name(kind)) {
+            let environment = environment_name(kind, defined);
+            if kind != "proof" && !defined.contains(&environment) {
                 let title = escape(&self.layout.words.theorem(kind));
                 // With the star, no number: remarks and examples have none on the pages.
                 let star = if (Theorem { kind: kind.clone(), ..Theorem::default() }).is_numbered() { "" } else { "*" };
-                let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}", environment_name(kind));
+                let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}{fonts}", environment);
             }
         }
         if self.notations.is_some() {

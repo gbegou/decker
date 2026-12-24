@@ -25,6 +25,8 @@ pub(super) struct Kept {
     pub files: Vec<File>,
     /// The label or the citation key each bookmark stands for, by the bookmark's name.
     pub names: HashMap<String, String>,
+    /// The name of the file of each picture, by the checksum of what is in it.
+    pub pictures: HashMap<u32, String>,
     /// The authors of each entry as a sentence names them, by key: "Knuth and Lamport".
     pub authors: HashMap<String, String>,
     /// The document as it was exported, in the file format.
@@ -59,6 +61,12 @@ impl Kept {
                     }
                 }
                 "document" => kept.original = Some(content.to_string()),
+                "picture" => {
+                    let checksum = node.attribute("crc32").and_then(|sum| u32::from_str_radix(sum, 16).ok());
+                    if let Some(checksum) = checksum {
+                        kept.pictures.insert(checksum, content.to_string());
+                    }
+                }
                 "name" => {
                     if let Some(bookmark) = node.attribute("bookmark") {
                         kept.names.insert(bookmark.to_string(), content.to_string());

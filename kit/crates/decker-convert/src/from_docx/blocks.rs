@@ -198,6 +198,11 @@ impl Importer<'_> {
             Role::Quote => {
                 self.push(attrs, BlockKind::Quote(Quote { text }), bookmarks);
             }
+            Role::Term => {
+                let message = "Definition lists were converted to paragraphs with the term in bold.";
+                self.once("docx.definition-list", message);
+                self.push(attrs, BlockKind::Paragraph(Paragraph { text: text::bold(text) }), bookmarks);
+            }
             Role::Own(name) if self.container == Container::Styled(name.clone()) => {
                 self.continued(text, attrs, bookmarks);
             }

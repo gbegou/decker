@@ -9,6 +9,7 @@
 //! <kept xmlns="urn:decker:word">
 //!   <file name="references.bib">@book{doe, …}</file>
 //!   <file name="other.bib" missing="true"/>            (it could not be read)
+//!   <picture crc32="cbf43926">figures/tank.png</picture>
 //!   <name bookmark="_Ref3_fig_tank_a">fig:tank-a</name>
 //!   <name bookmark="_Cite1_doe_2020">doe-2020</name>
 //!   <document>+++ … the document in its file format … </document>
@@ -67,6 +68,14 @@ impl Writer<'_> {
                 Ok(text) => out.push_str(&format!("<file name=\"{}\">{}</file>", xml(name), xml(&text))),
                 Err(_) => out.push_str(&format!("<file name=\"{}\" missing=\"true\"/>", xml(name))),
             }
+        }
+        // LibreOffice gives the pictures names of its own: they are known by what is in them.
+        for media in &self.media {
+            out.push_str(&format!(
+                "<picture crc32=\"{:08x}\">{}</picture>",
+                crc32fast::hash(&media.bytes),
+                xml(&media.source)
+            ));
         }
         // In the order of the names, so that a document gives the same file every time.
         let mut names: Vec<(&String, &String)> = self.bookmarks.iter().chain(&self.cite_bookmarks).collect();

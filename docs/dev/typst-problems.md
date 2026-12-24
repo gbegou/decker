@@ -42,3 +42,14 @@ PDF and export a page range") instead of crashing, so there is nothing left to r
 **What decker does.** It leaves the tags out when only some of the pages are written, and refuses a standard that needs them
 (`Compiled::pdf_as` in `kit/crates/decker-typeset/src/output.rs`; [PDF](architecture/pdf.md)). This
 stays right with a newer Typst, which has no tags for a part of a document either.
+
+## A volume that is not a whole number is not printed
+
+**Typst 0.14.2, the library `hayagriva` 0.9.1.** `volume = {B269}`, `{12--13}` or `{IV-1/W1}` in a BibTeX file is left out
+of the list of entries, and nothing says so: only a whole number is taken from the field.
+
+**Upstream it is settled.** `hayagriva` 0.10 takes the field as it is (its issue 463).
+
+**What decker does.** The problem `bibliography.volume` names the entries (`BibSource::volumes_not_printed` in
+`kit/crates/decker-science/src/bib/typst.rs`). Word, PowerPoint and LaTeX print the volume. When Typst comes with that
+version, the problem and the function go.

@@ -163,15 +163,15 @@ fn write_and_replace<W: Write + Seek>(
         // that knows no such rights is no reason not to save.
         let _ = std::fs::set_permissions(temporary, rights);
     }
-    replace(temporary, target)
+    replace(target, || std::fs::rename(temporary, target))
 }
 
-/// Renames the new file over the old one, trying again a few times: a program that watches
-/// the folder may hold the old one for a moment.
-fn replace(temporary: &Path, target: &Path) -> Result<(), ContainerError> {
+/// Puts the new file in the place of the old one, trying again a few times: a program that watches
+/// the folder may hold the old one for a moment. `rename` does it once.
+fn replace(target: &Path, mut rename: impl FnMut() -> std::io::Result<()>) -> Result<(), ContainerError> {
     let mut tries = 0;
     loop {
-        match std::fs::rename(temporary, target) {
+        match rename() {
             Ok(()) => return Ok(()),
             Err(source) if tries + 1 >= RENAME_TRIES => return Err(ContainerError::io(target, source)),
             Err(error) => {
@@ -353,6 +353,26 @@ mod tests {
         std::fs::write(root.join(".document.md.recovery"), "unsaved").expect("recovery");
         std::fs::write(root.join("document.md.decker-new"), "half").expect("half");
         home
+    }
+
+    #[test]
+    fn a_file_another_program_holds_for_a_moment_is_replaced_in_the_end() {
+        let refused = || Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        let mut tries = 0;
+        let held = |tries: &mut u32, free_at: u32| {
+            *tries += 1;
+            if *tries < free_at {
+                refused()
+            } else {
+                Ok(())
+            }
+        };
+        replace(Path::new("paper.dkw"), || held(&mut tries, 3)).expect("replaced");
+        assert_eq!(tries, 3);
+        // One held for good is told, after a number of tries.
+        tries = 0;
+        replace(Path::new("paper.dkw"), || held(&mut tries, u32::MAX)).expect_err("still held");
+        assert_eq!(tries, RENAME_TRIES);
     }
 
     #[test]

@@ -9,10 +9,15 @@
 //! - [`not_saved`] and [`not_opened`] also say what could not be done.
 //! - [`why`] is only the reason, for a sentence of the caller.
 //!
+//! [`portable`] keeps some refusals from happening: it gives a new file a name every system takes.
+//!
 //! The words of the system are not lost: each of them writes them to the log, which
 //! "Copy diagnostics" shows.
 
 mod cause;
+mod names;
+
+pub use names::portable;
 
 use std::io::Error;
 use std::path::Path;

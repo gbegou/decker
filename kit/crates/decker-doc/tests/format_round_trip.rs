@@ -274,6 +274,16 @@ fn content(block: &Block) -> (&BlockAttrs, &BlockKind) {
     (&block.attrs, &block.kind)
 }
 
+/// What the comments on each block say, in the order of the blocks: their numbers may change.
+fn said(document: &Document) -> Vec<Vec<String>> {
+    let note = |id: u64| {
+        let comment = document.comments.iter().find(|comment| comment.id.0 == id);
+        comment.map_or(String::from("no such comment"), |comment| comment.note.text.clone())
+    };
+    let texts = document.blocks().iter().map(|block| block.kind.text(&decker_doc::Part::Body));
+    texts.map(|text| text.map(Text::comment_ids).into_iter().flatten().map(note).collect()).collect()
+}
+
 /// The documents the other tests and the manual are made from.
 const SAMPLES: [&str; 4] = [
     "crates/decker-typeset/tests/samples/science/document.md",
@@ -336,6 +346,36 @@ proptest! {
         prop_assert_eq!(write_files(&back).expect("written again"), texts);
         // In one file, it is the document without the names.
         prop_assert_eq!(document.in_one_file().chapter_files().len(), 0);
+    }
+
+    #[test]
+    fn comments_stay_on_their_words_when_chapters_are_cut_into_files(
+        chapters in proptest::collection::vec((any::<bool>(), proptest::collection::vec(0u64..6, 0..4)), 1..5),
+    ) {
+        // Each paragraph has the comment of its number; 0 is none. The same one can be in two chapters.
+        let mut source = String::new();
+        for (chapter, (in_file, marked)) in chapters.iter().enumerate() {
+            let paragraph = |(at, id): (usize, &u64)| match id {
+                0 => format!("\nWords {at}.\n"),
+                id => format!("\n[Words {at}]{{.comment id=\"{id}\"}}.\n"),
+            };
+            let text = format!("# C{chapter}\n{}", marked.iter().enumerate().map(paragraph).collect::<String>());
+            let kept = format!("::: {{.chapter file=\"c{chapter}.md\"}}\n{text}:::\n");
+            source.push_str(&format!("{}\n", if *in_file { kept } else { text }));
+        }
+        let mut document = read(&source, &BTreeSet::new()).expect("read");
+        for id in 1..6 {
+            let note = Message { text: format!("Note {id}"), author: "Ana".into(), date: String::new() };
+            let comment = Comment { id: CommentId(id), note, replies: Vec::new(), resolved: false };
+            document.apply(Operation::PutComment { comment }).expect("put");
+        }
+        let texts = write_files(&document).expect("written");
+        let files: BTreeMap<String, String> = texts.chapters.iter().cloned().collect();
+        let joined = join(&texts.main, |name| files.get(name).cloned());
+        prop_assert_eq!(&joined.faults, &[], "the files:\n{:#?}", texts);
+        let back = read(&joined.text, &BTreeSet::new()).expect("read");
+        prop_assert_eq!(said(&back), said(&document), "the files:\n{:#?}", texts);
+        prop_assert_eq!(write_files(&back).expect("written again"), texts);
     }
 
     #[test]

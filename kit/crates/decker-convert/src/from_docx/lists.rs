@@ -4,13 +4,14 @@
 //! level is written: its numeral (`w:numFmt`: `decimal`, `bullet`, `upperLetter`…) and
 //! the number it starts at. A *numbering instance* (`w:num`), which paragraphs name by
 //! its id, uses an abstract numbering and may start its levels elsewhere
-//! (`w:startOverride`). Paragraphs that share an instance count together.
+//! (`w:startOverride`). Paragraphs count together when their instances share an abstract numbering: an
+//! instance goes on from the one before, unless it says where it starts. Its start counts once, at its first item.
 //!
 //! A decker list item has a number only when it does not follow the one before
 //! ([`decker_doc::ListItem::start`]): [`Counter`] counts the items as Word does and as
 //! decker would, and gives the number where the two differ.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use roxmltree::Node;
 
@@ -22,10 +23,15 @@ const LEVELS: usize = 9;
 /// How one numbering instance numbers its levels.
 #[derive(Debug, Clone, Default)]
 struct Instance {
+    /// The abstract numbering it uses, whose count it shares.
+    of: String,
     /// The numeral of each level (`decimal`, `bullet`…).
     formats: HashMap<u8, String>,
     /// The number each level starts at, where it is not 1.
     starts: HashMap<u8, u32>,
+    /// The levels whose start the instance says itself: its first item there does not go on from another
+    /// instance.
+    own_starts: HashSet<u8>,
 }
 
 /// The numbering instances of a document, by their ids.
@@ -58,12 +64,14 @@ impl Numbering {
         for node in root.children().filter(|node| is(*node, "num")) {
             let (Some(id), Some(of)) = (attr(node, "numId"), value(Some(node), "abstractNumId")) else { continue };
             let mut instance = abstracts.get(of).cloned().unwrap_or_default();
+            instance.of = of.to_string();
             // The instance's own starts win over those of its abstract numbering.
             for level in node.children().filter(|node| is(*node, "lvlOverride")) {
                 let rank = attr(level, "ilvl").and_then(|rank| rank.parse::<u8>().ok());
                 let start = child(level, "startOverride").and_then(|start| attr(start, "val"));
                 if let (Some(rank), Some(start)) = (rank, start.and_then(|start| start.parse().ok())) {
                     instance.starts.insert(rank, start);
+                    instance.own_starts.insert(rank);
                 }
             }
             numbering.instances.insert(id.to_string(), instance);
@@ -89,8 +97,10 @@ impl Numbering {
 /// Counts the items of lists as they are read.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Counter {
-    /// The numbers Word has given so far at each level of each instance.
+    /// The numbers Word has given so far at each level of each abstract numbering, by its id.
     word: HashMap<String, [u32; LEVELS]>,
+    /// The levels of the instances that have had an item: their own start is used.
+    started: HashSet<(String, u8)>,
     /// The numbers decker would give at each level of the list being read; all 0 when no
     /// list is being read.
     decker: [u32; LEVELS],
@@ -106,8 +116,12 @@ impl Counter {
     /// decker would give anyway.
     pub(super) fn item(&mut self, numbering: &Numbering, id: &str, level: u8) -> Option<u32> {
         let rank = usize::from(level).min(LEVELS - 1);
-        let counts = self.word.entry(id.to_string()).or_insert([0; LEVELS]);
-        counts[rank] = if counts[rank] == 0 { numbering.start(id, level) } else { counts[rank] + 1 };
+        let instance = numbering.instances.get(id);
+        let shared = instance.map_or(id, |instance| instance.of.as_str());
+        let counts = self.word.entry(shared.to_string()).or_insert([0; LEVELS]);
+        let first = self.started.insert((id.to_string(), level));
+        let starts = first && instance.is_some_and(|instance| instance.own_starts.contains(&level));
+        counts[rank] = if starts || counts[rank] == 0 { numbering.start(id, level) } else { counts[rank] + 1 };
         counts[rank + 1..].fill(0);
         let number = counts[rank];
         let expected = self.decker[rank] + 1;
@@ -155,5 +169,9 @@ mod tests {
         counter.interrupt();
         assert_eq!(counter.item(&numbering, "2", 0), Some(4));
         assert_eq!(counter.item(&numbering, "2", 0), None);
+        // LibreOffice gives the item after a start of its own the instance of the other items of the list.
+        assert_eq!(counter.item(&numbering, "1", 0), None);
+        counter.interrupt();
+        assert_eq!(counter.item(&numbering, "1", 0), Some(7));
     }
 }

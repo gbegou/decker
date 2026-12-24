@@ -81,6 +81,8 @@ fn free_name(name: &str, taken: &mut BTreeSet<String>) -> String {
     let path = Path::new(name);
     let stem = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     let kind = path.extension().map(|kind| format!(".{}", kind.to_string_lossy())).unwrap_or_default();
+    let whole = decker_disk::portable(&format!("{stem}{kind}"));
+    let stem = whole.strip_suffix(&kind).unwrap_or(&whole);
     let mut own = format!("pictures/{stem}{kind}");
     let mut rank = 2;
     while !taken.insert(own.clone()) {

@@ -4,7 +4,7 @@
 use decker_doc::{BlockKind, Theorem};
 use decker_text::Text;
 
-use super::tests::{field, import, p, r, styled, written};
+use super::tests::{field, import, p, r, styled, written, NAMESPACES};
 
 /// The body of a document as Word writes it: a title block typed, a heading, references,
 /// a citation of Zotero, a note, a numbered formula, a figure, a list and a table.
@@ -193,4 +193,34 @@ fn theorems_typed_in_word() {
     );
     let BlockKind::Theorem(proof) = &document.blocks()[1].kind else { panic!("a proof") };
     assert_eq!(proof.text, Text::plain("Évident."));
+}
+
+#[test]
+fn the_styles_pandoc_gives_ordinary_paragraphs_say_nothing() {
+    let paragraph = |style: &str, text: &str| {
+        format!("<w:p><w:pPr><w:pStyle w:val=\"{style}\"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>")
+    };
+    let style = |id: &str, name: &str, based: &str| {
+        format!(
+            "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>\
+             <w:basedOn w:val=\"{based}\"/></w:style>"
+        )
+    };
+    let styles = format!(
+        "<w:styles {NAMESPACES}>{}{}{}{}</w:styles>",
+        style("BodyText", "Body Text", "Normal"),
+        style("FirstParagraph", "First Paragraph", "BodyText"),
+        style("DefinitionTerm", "Definition Term", "Normal"),
+        style("Mine", "Mine", "BodyText")
+    );
+    let body = [
+        paragraph("FirstParagraph", "One."),
+        paragraph("DefinitionTerm", "Water"),
+        paragraph("Definition", "A liquid."),
+        paragraph("Mine", "Own."),
+    ];
+    let imported = import(&body.concat(), &[("word/styles.xml", &styles)]);
+    let expected = "One.\n\n**Water**\n\nA liquid.\n\n::: {custom-style=\"Mine\"}\nOwn.\n:::\n";
+    assert!(written(&imported.document).ends_with(expected), "{}", written(&imported.document));
+    assert_eq!(imported.diagnostics.len(), 1, "{:?}", imported.diagnostics);
 }

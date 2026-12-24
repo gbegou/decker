@@ -83,6 +83,8 @@ pub(super) enum Role {
     Bibliography,
     /// A paragraph in a style of the document's own, by its name.
     Own(String),
+    /// The term of a definition list (pandoc's).
+    Term,
     /// An ordinary paragraph.
     Normal,
 }
@@ -158,6 +160,11 @@ impl Styles {
             .or_else(|| chain.iter().find_map(|style| heading_level(&style.name.to_lowercase())));
         if let Some(level) = level.filter(|level| *level < 9) {
             return Role::Heading(level + 1);
+        }
+        // Only by its own name: a style of the person's own may well be based on the body text.
+        let name = chain.first().map(|style| style.name.to_lowercase()).unwrap_or_default();
+        if ["first paragraph", "compact", "body text", "definition term"].contains(&name.as_str()) {
+            return if name == "definition term" { Role::Term } else { Role::Normal };
         }
         for style in &chain {
             if let Some(role) = named_role(&style.name.to_lowercase()) {

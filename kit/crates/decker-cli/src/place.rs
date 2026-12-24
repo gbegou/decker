@@ -103,7 +103,8 @@ mod tests {
 
         let by_file = Named::of(&file).unwrap();
         assert!(by_file.folder().join("document.md").is_file());
-        let full = place.path().canonicalize().unwrap();
+        // On Windows the full path of the system has a start of its own, which the program does not show.
+        let full = decker_session::existing_path(place.path()).unwrap();
         assert_eq!(by_file.pdf(PathBuf::new()), full.join("Thèse n°2.pdf"));
         assert_eq!(by_file.like_folder().unwrap(), full.join("Thèse n°2"));
         let copy = by_file.folder().to_path_buf();

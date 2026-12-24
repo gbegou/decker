@@ -415,6 +415,7 @@ impl<'p> Importer<'p> {
         }
         self.settings();
         self.tie_labels();
+        self.saved_by_libreoffice();
         // The bibliography decker's export kept in the file, under its own name.
         self.document.meta.bibliography.append(&mut self.kept.bibliography);
         self.files.append(&mut self.kept.files);
@@ -447,6 +448,17 @@ impl<'p> Importer<'p> {
         let tracking = tree.root_element().children().find(|node| package::is(*node, "trackRevisions"));
         self.document.meta.track_changes =
             tracking.is_some_and(|node| !matches!(package::attr(node, "val"), Some("0" | "false" | "off")));
+    }
+
+    /// Says what LibreOffice does to the formulas of a file that decker wrote: nobody would look for it.
+    fn saved_by_libreoffice(&mut self) {
+        let program = self.package.text("docProps/app.xml").unwrap_or_default();
+        let has_formulas = self.package.text("word/document.xml").is_some_and(|text| text.contains("<m:oMath"));
+        if self.kept.original.is_some() && has_formulas && program.contains("<Application>LibreOffice") {
+            let message = "LibreOffice saved this file. It may have changed the formulas: bold and script letters, \
+                           binomials and lines aligned at a sign. Compare them with your document.";
+            self.warn("docx.libreoffice", message.to_string());
+        }
     }
 
     /// The title from the properties of the file, for a document whose text has none.

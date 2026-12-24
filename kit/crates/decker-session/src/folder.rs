@@ -404,7 +404,7 @@ impl Folder {
         let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
         let pictures = folder.join(PICTURES_FOLDER);
         std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
-        let target = pictures.join(format!("{stem}{extension}"));
+        let target = pictures.join(decker_disk::portable(&format!("{stem}{extension}")));
         put_whole(&target, bytes, true).map_err(|source| self.io(&target, source))?;
         Ok(written(target.strip_prefix(&folder).unwrap_or(&target)))
     }
@@ -414,6 +414,9 @@ impl Folder {
     fn store(&self, folder: &Path, stem: &str, extension: &str, bytes: &[u8]) -> Result<String, FolderError> {
         let pictures = folder.join(PICTURES_FOLDER);
         std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
+        // A picture from this computer may have a name that another system refuses.
+        let whole = decker_disk::portable(&format!("{stem}{extension}"));
+        let stem = whole.strip_suffix(extension).unwrap_or(&whole);
         // The first name that is free, or that holds this very picture already.
         let mut number = 1;
         let target = loop {
@@ -494,6 +497,16 @@ mod tests {
         assert_eq!(decker_doc::format::write(&back).expect("it is written"), "Deep water.\n");
         let names: Vec<_> = std::fs::read_dir(place.path()).expect("the folder").flatten().collect();
         assert_eq!(names.len(), 1, "only document.md: {names:?}");
+    }
+
+    #[test]
+    fn a_picture_is_copied_under_a_name_every_system_takes() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        let folder = Folder::at(place.path());
+        assert_eq!(folder.take_in_bytes("a:b?.png", b"one").expect("written"), "figures/a-b-.png");
+        assert_eq!(folder.take_in_bytes("CON.png", b"two").expect("written"), "figures/_CON.png");
+        assert_eq!(folder.take_in_bytes("CON.png", b"three").expect("written"), "figures/_CON-2.png");
+        assert_eq!(folder.put_in_bytes("a|b.png", b"four").expect("written"), "figures/a-b.png");
     }
 
     #[test]
