@@ -55,9 +55,9 @@ async function pick(page, at) {
   await page.locator("[data-element-panel]").waitFor();
 }
 
-/** That nothing on the slides is in error: the remarks open by themselves when there is one. */
+/** That nothing on the slides is in error: the problems open by themselves when there is one. */
 async function typesets(page, what) {
-  assert.equal(await page.locator(".remarks .error, [data-remark=Error]").count(), 0, `${what} is typeset`);
+  assert.equal(await page.locator(".problems .error, [data-problem=Error]").count(), 0, `${what} is typeset`);
 }
 
 /** The points of a ready-made shape. */
@@ -265,7 +265,7 @@ test("each panel of the View menu opens and closes, and the zoom comes back", as
     toggleSlideSource: "source",
     toggleReview: "review",
     toggleVersions: "versions",
-    toggleRemarks: "remarks",
+    toggleProblems: "problems",
   })) {
     const shown = async () => (await page.locator(`[data-pane=${pane}]`).count()) > 0;
     const was = await shown();

@@ -46,8 +46,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   find: boolean;
   /** Whether the versions show. */
   versions: boolean;
-  /** Whether the remarks show. */
-  remarks: boolean;
+  /** Whether the problems show. */
+  problems: boolean;
   /** Whether the presentation shows as its file, beside the slide. */
   source: boolean;
   /** Whether the command palette is open. */
@@ -258,7 +258,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
-    { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
+    { id: "toggleProblems", run: () => (window.problems = !window.problems), active: () => window.problems },
     {
       id: "toggleSlideSource",
       shortcut: "Mod+Alt+S",

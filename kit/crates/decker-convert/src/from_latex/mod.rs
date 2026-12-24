@@ -180,7 +180,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         diagnostics: Vec::new(),
     };
     for problem in &tree.problems {
-        importer.remark(problem.kind.code(), problem.span, problem.message.clone());
+        importer.report(problem.kind.code(), problem.span, problem.message.clone());
     }
     // Before the texts, which use the acronyms.
     let notations = importer.acronym_file();
@@ -273,7 +273,7 @@ fn keep_class(document: &Document, source: &str, folder: &Path, to: &Path) -> Re
 
 impl Importer<'_> {
     /// Notes something that was not understood, at a place of the source.
-    fn remark(&mut self, code: &'static str, span: Span, message: String) {
+    fn report(&mut self, code: &'static str, span: Span, message: String) {
         let place = Place::File { name: self.file.to_string(), line: Some(span.line(self.source)) };
         self.diagnostics.push(Diagnostic::warning(code, place, message));
     }
@@ -281,7 +281,7 @@ impl Importer<'_> {
     /// Notes a command that is not known, once for each name.
     fn unknown_command(&mut self, name: &str, span: Span) {
         if self.unknown.insert(name.to_string()) {
-            self.remark(
+            self.report(
                 "latex.unknown-command",
                 span,
                 format!(

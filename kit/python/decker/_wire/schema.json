@@ -14363,7 +14363,7 @@
                 "from": {
                   "type": "string"
                 },
-                "remarks": {
+                "problems": {
                   "items": {
                     "$ref": "#/$defs/Diagnostic"
                   },
@@ -14373,7 +14373,7 @@
               "required": [
                 "from",
                 "conflicts",
-                "remarks"
+                "problems"
               ],
               "type": "object"
             }

@@ -164,7 +164,7 @@ pub fn import(
     }
     log::info!("importing {} as {format:?}", from.display());
     // The Word importer gives its files with their content, the others by name: only
-    // the document and the remarks are the same for all.
+    // the document and the problems are the same for all.
     Ok(match format {
         SourceFormat::Latex => {
             let imported = from_latex::import(from, to)?;

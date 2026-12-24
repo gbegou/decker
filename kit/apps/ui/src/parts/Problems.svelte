@@ -1,6 +1,6 @@
 <!--
   What decker has to say about a document or a presentation: entries that are not
-  found, pictures that are missing, what the typesetter refuses. A click on a remark
+  found, pictures that are missing, what the typesetter refuses. A click on a problem
   about a place goes there.
 -->
 <script lang="ts">
@@ -9,51 +9,51 @@
   import { say } from "../words/words";
 
   /**
-   * What has remarks: an open document or an open presentation. `reach` gives what
-   * to do to show the place of a remark, `null` when it has no place to show.
+   * What has problems: an open document or an open presentation. `reach` gives what
+   * to do to show the place of a problem, `null` when it has no place to show.
    */
-  export interface Remarked {
+  export interface HasProblems {
     diagnostics: Diagnostic[];
-    reach(remark: Diagnostic): (() => void) | null;
+    reach(problem: Diagnostic): (() => void) | null;
   }
 
   interface Props {
-    document: Remarked;
-    /** Called after the place of a remark was shown: the keyboard goes back. */
+    document: HasProblems;
+    /** Called after the place of a problem was shown: the keyboard goes back. */
     onwent?: () => void;
   }
   let { document, onwent }: Props = $props();
 
   /** The word for each severity. */
   const severities: Record<Diagnostic["severity"], keyof Words> = {
-    Error: "remarks.error",
-    Warning: "remarks.warning",
-    Note: "remarks.note",
+    Error: "problems.error",
+    Warning: "problems.warning",
+    Note: "problems.note",
   };
 
-  function go(remark: Diagnostic): void {
-    const show = document.reach(remark);
+  function go(problem: Diagnostic): void {
+    const show = document.reach(problem);
     if (!show) return;
     show();
     onwent?.();
   }
 </script>
 
-<section class="pane remarks" aria-label={say("remarks.title")}>
-  <h2 class="pane-title">{say("remarks.title")}</h2>
-  {#each document.diagnostics as remark}
-    <button type="button" class="row-button {remark.severity.toLowerCase()}" disabled={!document.reach(remark)} onclick={() => go(remark)}>
-      <strong>{say(severities[remark.severity])}</strong>
-      {remark.message}
-      {#if remark.hint}<em>{remark.hint}</em>{/if}
+<section class="pane problems" aria-label={say("problems.title")}>
+  <h2 class="pane-title">{say("problems.title")}</h2>
+  {#each document.diagnostics as problem}
+    <button type="button" class="row-button {problem.severity.toLowerCase()}" disabled={!document.reach(problem)} onclick={() => go(problem)}>
+      <strong>{say(severities[problem.severity])}</strong>
+      {problem.message}
+      {#if problem.hint}<em>{problem.hint}</em>{/if}
     </button>
   {:else}
-    <p>{say("remarks.empty")}</p>
+    <p>{say("problems.empty")}</p>
   {/each}
 </section>
 
 <style>
-  .remarks {
+  .problems {
     overflow: auto;
   }
   button {

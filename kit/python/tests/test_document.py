@@ -166,8 +166,8 @@ def test_the_page_is_measured_and_typeset_and_exported(doc: decker.Document, tmp
     pdf = tmp_path / "out.pdf"
     doc.export_pdf(pdf)
     assert pdf.read_bytes().startswith(b"%PDF")
-    remarks = doc.export(tmp_path / "out.docx", "word")
-    assert remarks == [] or all(isinstance(one, decker.Diagnostic) for one in remarks)
+    problems = doc.export(tmp_path / "out.docx", "word")
+    assert problems == [] or all(isinstance(one, decker.Diagnostic) for one in problems)
     assert (tmp_path / "out.docx").exists()
     with pytest.raises(ValueError):
         doc.export(tmp_path / "x", "rtf")

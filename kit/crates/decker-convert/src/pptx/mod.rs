@@ -135,7 +135,7 @@ struct Writer<'a> {
     /// The text written last held a formula as Office math, so that its shape needs a
     /// stand-in (see `elements.rs`).
     wrote_math: bool,
-    /// The kinds of remarks made once for the whole file.
+    /// The kinds of problems reported once for the whole file.
     said: BTreeSet<&'static str>,
     /// What could not be written as it is.
     diagnostics: Vec<Diagnostic>,

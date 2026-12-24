@@ -11,7 +11,7 @@ import { TABLE_MENU } from "./commands";
 /** The menus of a Typst project: it is edited as source, so most commands are not for it. */
 export const PROJECT_MENUS: Menu[] = [
   { title: "menu.file", items: ["newDocument", "open", "openFolder", "importFile", "save", "saveAs", "saveAsFolder", "|", "exportPdf", "|", "settings"] },
-  { title: "menu.view", items: ["toggleRemarks", "|", "zoomIn", "zoomOut", "zoomReset"] },
+  { title: "menu.view", items: ["toggleProblems", "|", "zoomIn", "zoomOut", "zoomReset"] },
   { title: "menu.help", items: DIAGNOSIS_ITEMS },
 ];
 
@@ -51,7 +51,7 @@ export function documentMenus(macros: Macros): Menu[] {
     {
       title: "menu.view",
       items: [
-        "toggleOutline", "toggleSource", "toggleInspector", "properties", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleRemarks",
+        "toggleOutline", "toggleSource", "toggleInspector", "properties", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleProblems",
         "|",
         "nextPane", "previousPane", "|",
         "zoomIn", "zoomOut", "zoomReset",

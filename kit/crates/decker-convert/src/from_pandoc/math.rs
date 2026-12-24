@@ -155,7 +155,7 @@ impl Importer<'_> {
                 Some(name) => format!("math {name}"),
                 None => format!("math {number} {}", problem.message),
             };
-            self.remark_once(&key, problem.code, number, problem.message.clone());
+            self.report_once(&key, problem.code, number, problem.message.clone());
         }
         converted
     }

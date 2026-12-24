@@ -82,7 +82,7 @@ fn bring(desk: &Desk, caller: &Caller, asked: Bringing) -> Answer {
         Ok((Edited { step, ..compared(&before, open.presentation()) }, carried))
     })?;
     let mut edited = edited.finished(desk, &opened)?;
-    edited.next = [remarks(&carried), edited.next].concat();
+    edited.next = [problems(&carried), edited.next].concat();
     Ok(Outcome::data(&edited))
 }
 
@@ -110,7 +110,7 @@ fn brought(
 }
 
 /// What did not come along as it was, in sentences; empty when everything did.
-fn remarks(carried: &Carried) -> String {
+fn problems(carried: &Carried) -> String {
     let say = |names: &[String], what: &str| {
         if names.is_empty() {
             String::new()

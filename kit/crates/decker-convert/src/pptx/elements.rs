@@ -128,7 +128,7 @@ impl Writer<'_> {
         if !self.wrote_math {
             return shape;
         }
-        // The stand-in says again what the shape said: its remarks are not made twice.
+        // The stand-in says again what the shape said: its problems are not reported twice.
         let said = self.diagnostics.len();
         self.math_as_text = true;
         let stand_in = write(self, part);

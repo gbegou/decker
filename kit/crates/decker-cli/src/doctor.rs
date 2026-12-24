@@ -3,7 +3,7 @@
 use decker_host::diagnosis::{doctor, Check, Health};
 
 /// Runs the command. Fails when something decker cannot do without is missing; what is only
-/// useful (a dictionary, Python) is a remark.
+/// useful (a dictionary, Python) is a problem.
 pub fn run() -> Result<(), String> {
     let checks = doctor();
     for check in &checks {

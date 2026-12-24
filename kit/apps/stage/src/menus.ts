@@ -76,7 +76,7 @@ export function menusOf(macros: Macros): Menu[] {
     {
       title: "menu.view",
       items: [
-        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleVersions", "toggleRemarks", "|",
+        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleVersions", "toggleProblems", "|",
         "toggleSnapping", "toggleGrid", "|",
         "nextClick", "previousClick", "|",
         "nextPane", "previousPane", "|",

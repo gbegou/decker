@@ -60,7 +60,7 @@ what the key does not change. So the work is split in two:
    (`whole.rs`), while the session goes on answering. It settles what an echo leaves: a line that must go
    to the next page, the numbers of the formulas after a new one, the table of contents. If the document
    changed meanwhile, the echo is made again on the new pages and one more whole follows: work is never
-   piled up. When the pages show the document as it is, an `Event::Delta` carries them with the remarks,
+   piled up. When the pages show the document as it is, an `Event::Delta` carries them with the problems,
    the counts and the misspelt words.
 
 An echo is always made from pages typeset whole and the document as it is, never from another echo, so

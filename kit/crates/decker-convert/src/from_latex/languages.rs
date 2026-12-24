@@ -79,7 +79,7 @@ impl Importer<'_> {
     fn unknown_language(&mut self, name: &str, span: Span) {
         if self.unknown.insert(format!("language {name}")) {
             let message = format!("The language {name} is not supported: its text takes the language around it.");
-            self.remark("latex.language", span, message);
+            self.report("latex.language", span, message);
         }
     }
 

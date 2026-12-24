@@ -89,7 +89,7 @@ impl Problem {
         format!("{place}{}{hint}", self.message)
     }
 
-    /// The problem a remark of decker is, at a place already in words.
+    /// The problem a diagnostic of decker is, at a place already in words.
     fn of(diagnostic: &Diagnostic, place: Option<String>) -> Problem {
         let severity = match diagnostic.severity {
             Severity::Error => "error",

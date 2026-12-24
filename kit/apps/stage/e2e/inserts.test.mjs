@@ -68,7 +68,7 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   assert.match(toml, /shape = "Path"/);
   assert.match(toml, /cetz-plot:0\.1\.4/);
   assert.match(toml, /type = "references"/);
-  // Nothing was refused by Typst: no remark of an error (the panel of remarks opens by itself on one).
+  // Nothing was refused by Typst: no problem of an error (the panel of problems opens by itself on one).
   // What Typst refuses comes with the picture of the slide.
   await until(async () => (await shownSlide(page)) !== pictured, "the slide with the references");
   assert.equal(await page.locator("aside.right button.error").count(), 0);

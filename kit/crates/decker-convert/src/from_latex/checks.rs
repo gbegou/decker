@@ -61,7 +61,7 @@ impl Importer<'_> {
             let span = self.references.get(&label).copied().unwrap_or_default();
             let message =
                 format!("The label \"{label}\" does not exist: cross-references to it are written \"{UNPLACED}\".");
-            self.remark("latex.unknown-label", span, message);
+            self.report("latex.unknown-label", span, message);
         }
     }
 
@@ -87,13 +87,13 @@ impl Importer<'_> {
         if self.document.meta.bibliography.is_empty() {
             if let Some(span) = missing.values().min_by_key(|span| span.start) {
                 let message = "The document has citations but no bibliography: citations show their keys.";
-                self.remark("latex.no-bibliography", *span, message.to_string());
+                self.report("latex.no-bibliography", *span, message.to_string());
             }
             return;
         }
         for (key, span) in missing {
             let message = format!("The cited entry \"{key}\" is not in the bibliography.");
-            self.remark("latex.unknown-entry", span, message);
+            self.report("latex.unknown-entry", span, message);
         }
     }
 }

@@ -154,7 +154,7 @@ diagnostics list is sent whole each time. The `Delta` (`decker-session/src/open/
 gets a lighter field, `misspelt: Option<Vec<Misspelt>>` (`None` = unchanged), each one
 `{ block, part, start, end }` in the offsets of `Position`. The window draws a red wavy
 line under each range from the same geometry it uses for the selection. The word that
-holds the caret while typing is not underlined. The remarks list shows only a count.
+holds the caret while typing is not underlined. The problems list shows only a count.
 
 **What is skipped:** formulas, code (blocks and `code` runs), raw Typst and LaTeX,
 citation keys and `@label`s, labels, URLs and link addresses, words with a digit, words

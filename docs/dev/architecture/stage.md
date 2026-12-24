@@ -8,7 +8,7 @@ decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import o
 .pptx) and the window of a presentation: the sorter on the left (a right click on a thumbnail, or its "⋯" button, opens the
 slide's menu, `SlideMenu.svelte`: duplicate, draft, delete, new slide, its visibility,
 and a new slide after it with each layout), the canvas with the
-notes under it, the inspector and the remarks on the right, the source of
+notes under it, the inspector and the problems on the right, the source of
 `presentation.toml` beside the canvas when asked. Its commands are in
 `stage/src/commands.ts`, its menus in `stage/src/menus.ts`, as in Write.
 
@@ -292,7 +292,7 @@ which change the element's build at that click, or add one. Typing leaves the cl
 
 A PDF has no time: the talk's PDF is one page a click, the handout one page a slide at its
 last click. PowerPoint has the reveal by paragraph as its own; a table or a drawing revealed
-part by part comes whole there, with a remark. A resized box with words fades from the
+part by part comes whole there, and is reported. A resized box with words fades from the
 words at one size to the words at the other: they are set again, not stretched.
 
 ## Visibility: the talk and the handout

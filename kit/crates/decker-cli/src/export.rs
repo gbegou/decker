@@ -103,9 +103,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             // One file, not a folder: `report-word` becomes `report.docx` when no
             // place is given.
             let to = if arguments.output.is_some() { output.clone() } else { word_file(&output) };
-            let remarks = decker_convert::docx::export(document, companions.notations.as_ref(), folder, &to)
+            let problems = decker_convert::docx::export(document, companions.notations.as_ref(), folder, &to)
                 .map_err(|error| error.to_string())?;
-            report::print(document, &remarks);
+            report::print(document, &problems);
             println!("{}", to.display());
             return Ok(());
         }

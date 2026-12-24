@@ -155,7 +155,7 @@ impl Importer<'_> {
             }
             ast::Expr::Label(label) => {
                 let message = format!("The label <{}> is on unsupported content: it was left out.", label.get());
-                self.remark("typst.label", self.line(label.span()), message);
+                self.report("typst.label", self.line(label.span()), message);
             }
             ast::Expr::FuncCall(call) => self.inline_call(call, out),
             ast::Expr::ContentBlock(block) => {
@@ -248,7 +248,7 @@ impl Importer<'_> {
     fn as_text(&mut self, node: &typst_syntax::SyntaxNode, out: &mut String) {
         let source = source_of(node);
         let message = format!("Kept as text: {}.", source.lines().next().unwrap_or_default());
-        self.remark("typst.kept-as-text", self.line(node.span()), message);
+        self.report("typst.kept-as-text", self.line(node.span()), message);
         out.push_str(&escaped(&source));
     }
 }

@@ -346,7 +346,7 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
         }
     };
     match done {
-        Ok(remarks) => Reply::Exported(remarks),
+        Ok(problems) => Reply::Exported(problems),
         Err(why) => Reply::Failed(why),
     }
 }

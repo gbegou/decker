@@ -109,7 +109,7 @@ pub enum Reply {
         /// change, and rejecting it keeps ours.
         conflicts: usize,
         /// What was not understood in the file, and what was done instead.
-        remarks: Vec<Diagnostic>,
+        problems: Vec<Diagnostic>,
     },
     /// A presentation, whole. Boxed because it is large.
     SlidesModel(Box<Presentation>),

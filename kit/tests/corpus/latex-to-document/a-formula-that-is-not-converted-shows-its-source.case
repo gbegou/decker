@@ -6,5 +6,5 @@ A formula that is not converted shows its source.
 $$ a "\\unknowncommandzz{" b "}" $$
 
 Then $x >> 1$ for \$5.
-=== remarks
+=== problems
 math.unknown-command: The math command `\unknowncommandzz` is not supported: it is shown as is.

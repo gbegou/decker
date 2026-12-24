@@ -12,6 +12,6 @@ folder = sys.argv[1] if len(sys.argv) > 1 else "talk"
 with decker.open(folder) as talk:
     print(f"{talk.slide_count} slide(s)")
     talk.export_pdf("talk-handout.pdf", of="handout")
-    for remark in talk.export_pptx("talk.pptx"):
-        print(remark)
+    for problem in talk.export_pptx("talk.pptx"):
+        print(problem)
     talk.slide_png(0, dpi=96, path="slide-1.png")

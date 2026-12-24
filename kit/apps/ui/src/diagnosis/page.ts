@@ -20,7 +20,7 @@ export interface DocumentState {
 /** What a window shows of its document, one line each. */
 export function documentLines(open: DocumentState): string[] {
   const pages = "length" in open.pages ? open.pages.length : open.pages.size;
-  const errors = open.diagnostics.filter((remark) => remark.severity === "Error").length;
+  const errors = open.diagnostics.filter((problem) => problem.severity === "Error").length;
   return [
     `document: ${pages} pages here, revision ${open.revision}, ${open.modified ? "not saved" : "saved"}, ${open.diagnostics.length} problems, ${errors} errors`,
     `selection: ${open.shown ? shapeOf(open.shown.selection) : "none"}`,

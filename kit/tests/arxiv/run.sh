@@ -17,9 +17,9 @@ decker="${DECKER:-$here/../../target/release/decker}"
 [ -x "$decker" ] || { echo "no $decker: run cargo build --release -p decker" >&2; exit 1; }
 mkdir -p "$results"
 table="$results/results.tsv"
-printf 'paper\ttypesets\tpages\tpages of the original\tformulas with a remark\tcommands not known\terrors when typesetting\n' > "$table"
+printf 'paper\ttypesets\tpages\tpages of the original\tformulas with a problem\tcommands not known\terrors when typesetting\n' > "$table"
 
-# The count of the remarks whose kind starts with a prefix, in the tally of an import.
+# The count of the problems whose kind starts with a prefix, in the tally of an import.
 count() { awk -F'\t' -v prefix="$1" 'index($1, prefix) == 1 { sum += $2 } END { print sum + 0 }' "$2"; }
 
 for paper in $(tail -n +2 "$here/baseline.tsv" | cut -f1); do
@@ -35,7 +35,7 @@ for paper in $(tail -n +2 "$here/baseline.tsv" | cut -f1); do
   fi
   out="$results/$paper"
   rm -rf "$out"
-  "$decker" import "$main" -o "$out" --tally > "$out.import" 2> "$out.remarks"
+  "$decker" import "$main" -o "$out" --tally > "$out.import" 2> "$out.problems"
   formulas="$(count math. "$out.import")"
   commands="$(count latex.unknown-command "$out.import")"
   # A paper that makes the typesetter run away is given up after two minutes.
@@ -58,7 +58,7 @@ summary() {
         if (gap <= 1 || gap <= $4 / 10) near += 1
       }
     }
-    END { printf "%d of %d typeset; %d formulas with a remark; %d commands not known; %d of %d within a page (or a tenth) of the original\n",
+    END { printf "%d of %d typeset; %d formulas with a problem; %d commands not known; %d of %d within a page (or a tenth) of the original\n",
           typeset, papers, formulas, commands, near, compared }' "$1"
 }
 echo "before: $(summary "$here/baseline.tsv")"

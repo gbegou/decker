@@ -225,9 +225,9 @@ pub fn export(
     }
     std::fs::write(to, &written.bytes).map_err(io)?;
     log::info!("Word file written, {} bytes: {}", written.bytes.len(), to.display());
-    let mut remarks = written.diagnostics;
-    remarks.extend(crate::files::definitions_remark(from, "docx.definitions"));
-    Ok(remarks)
+    let mut problems = written.diagnostics;
+    problems.extend(crate::files::definitions_problem(from, "docx.definitions"));
+    Ok(problems)
 }
 
 impl<'a> Writer<'a> {

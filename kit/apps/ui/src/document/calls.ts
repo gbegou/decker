@@ -210,7 +210,7 @@ export abstract class DocumentCalls extends OpenFile {
    * changes under their name. Gives their name, how many places both changed, and what
    * was not understood in the file.
    */
-  async mergeWord(path: string): Promise<{ from: string; conflicts: number; remarks: Diagnostic[] }> {
+  async mergeWord(path: string): Promise<{ from: string; conflicts: number; problems: Diagnostic[] }> {
     this.flush();
     const reply = await this.backend.call({ type: "MergeWord", value: { session: this.session, path } });
     if (reply.type === "Merged") return reply.value;

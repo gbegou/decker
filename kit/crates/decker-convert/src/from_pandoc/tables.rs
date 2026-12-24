@@ -36,7 +36,7 @@ impl Pass<'_, '_> {
         }
         let kept = self.other_table(start)?;
         let message = "A grid or simple table is kept as code: decker reads only pipe tables.".to_string();
-        self.importer.remark("pandoc.table", self.number(start), message);
+        self.importer.report("pandoc.table", self.number(start), message);
         if let Some(caption) = caption {
             self.push(at, String::new());
             self.push(at, caption);
