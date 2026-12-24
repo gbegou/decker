@@ -12,7 +12,7 @@
   session, so they entry from another window; `onwent` then asks the pages' window to show the
   place and take the keyboard.
 
-  The panel has two sources, this document's entries and the person's master library
+  The panel has two sources, this document's entries and the person's library
   (`LibraryList.svelte`), and two views of each: the entries, and their keywords
   (`KeywordsView.svelte`). A keyword chosen in either filters the list; the search box
   matches keywords too.
@@ -62,7 +62,7 @@
   let form: BibEntryForm | undefined = $state();
   /** What to do once the person agreed to drop what the form holds; `null`: nothing waits. */
   let leaving: (() => void) | null = $state.raw(null);
-  /** Whose entries are listed: this document's or the master library's. */
+  /** Whose entries are listed: this document's or the library's. */
   let source: "document" | "library" = $state("document");
   /** Whether the list shows the entries or their keywords. */
   let mode: "entries" | "keywords" = $state("entries");

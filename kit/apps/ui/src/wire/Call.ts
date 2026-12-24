@@ -10,9 +10,9 @@ import type { ExportFormat } from "./ExportFormat";
 import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
 import type { LibraryChange } from "./LibraryChange";
+import type { LibraryKind } from "./LibraryKind";
 import type { MacroScope } from "./MacroScope";
 import type { ManagerCall } from "./ManagerCall";
-import type { MasterKind } from "./MasterKind";
 import type { NotationChange } from "./NotationChange";
 import type { NotationLibraryChange } from "./NotationLibraryChange";
 import type { PagePart } from "./PagePart";
@@ -582,9 +582,9 @@ reload: boolean, } } | { "type": "ChooseLibrary", "value": {
  */
 session: SessionId, 
 /**
- * Which master file.
+ * Which library file.
  */
-kind: MasterKind, 
+kind: LibraryKind, 
 /**
  * The path of the file; `None` clears the setting.
  */

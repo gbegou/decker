@@ -10,7 +10,7 @@
   import { askLibraries, OpenLibrary } from "$ui/library/open.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
   import { forget, recent, remember } from "$ui/settings/settings";
-  import type { MasterKind } from "$ui/wire/MasterKind";
+  import type { LibraryKind } from "$ui/wire/LibraryKind";
   import { say } from "$ui/words/words";
   import { kindOf, type LibraryBackend } from "./backend";
   import BibliographyWindow from "./BibliographyWindow.svelte";
@@ -24,7 +24,7 @@
 
   let library: OpenLibrary | null = $state.raw(null);
   /** What the person came for, while there is no library to show for it. */
-  let wanted: MasterKind | null = $state(null);
+  let wanted: LibraryKind | null = $state(null);
   /** Whether what to show is known: nothing flashes before. */
   let ready = $state(false);
   let failure: string | null = $state(null);
@@ -32,7 +32,7 @@
   /** The document that asked for this window. */
   let from: string | null = $state(null);
 
-  async function show(kind: MasterKind, path: string | null): Promise<void> {
+  async function show(kind: LibraryKind, path: string | null): Promise<void> {
     failure = null;
     try {
       const open = await OpenLibrary.open(backend, kind, path);
@@ -51,7 +51,7 @@
   }
 
   /** Takes a file as the person's own library, and shows it. */
-  async function own(kind: MasterKind, path: string | null | undefined, isNew: boolean): Promise<void> {
+  async function own(kind: LibraryKind, path: string | null | undefined, isNew: boolean): Promise<void> {
     if (!path) return;
     try {
       if (isNew) await askLibraries(backend, { type: "Create", value: { kind, path } });

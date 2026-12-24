@@ -146,8 +146,8 @@ merges (a rename to a keyword that exists) or deletes one over a whole `BibSourc
 the entries that have the keyword go through `BibSource::put`, so the others are not rewritten,
 and an entry keeps its own separator (one with fewer than two keywords takes the file's).
 
-**The master library.** The same mechanism serves the bibliography and the notations
-(`decker-session/src/master.rs`: `Master<T>`, `MasterKind`, `Presence`). The person names each master
+**The library.** The same mechanism serves the bibliography and the notations
+(`decker-session/src/library_file.rs`: `LibraryFile<T>`, `LibraryKind`, `Presence`). The person names each library
 file in `settings.toml` of the config folder (`bibliography_library`, `notations_library`),
 the file is read once and again on Reload, a write is atomic and rewrites only what changed,
 and an entry of the document is compared with its twin of the file (`Presence`: in the
@@ -243,7 +243,7 @@ adapts single texts to the target's languages; a clash with other content is rep
 resolved (`Clash::Keep` / `Take`). `decker-session/src/notation_library.rs` gives the panel
 summaries only (name, kind, symbol, tags, in the document, differs); `open/notations.rs`
 makes `FromLibrary`, `UpdateFromLibrary`, `AddMissing` and `KeepUsed` as one step of undo;
-`Send` writes the master file outside the undo. The host calls are `NotationLibrary`,
+`Send` writes the library file outside the undo. The host calls are `NotationLibrary`,
 `ChangeNotationLibrary` and the shared `ChooseLibrary` (`decker-host/src/library.rs`).
 A release-only test holds 2,000 notations to a budget (`tests/library_budget.rs`).
 

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use decker_session::{Event, MasterKind, Proposals, Settings};
+use decker_session::{Event, LibraryKind, Proposals, Settings};
 
 use super::{locked, Libraries};
 use crate::host::{Host, Pusher};
@@ -63,12 +63,12 @@ impl Host {
 }
 
 /// The two kinds of libraries, with a name for each.
-const KINDS: [(&str, MasterKind); 2] =
-    [("bibliography", MasterKind::Bibliography), ("notations", MasterKind::Notations)];
+const KINDS: [(&str, LibraryKind); 2] =
+    [("bibliography", LibraryKind::Bibliography), ("notations", LibraryKind::Notations)];
 
 impl Seen {
     /// Notes the dates, and says which of the person's own libraries and which proposals changed.
-    fn look(&mut self, libraries: &Libraries, settings: &Settings) -> (Vec<MasterKind>, Vec<SessionId>) {
+    fn look(&mut self, libraries: &Libraries, settings: &Settings) -> (Vec<LibraryKind>, Vec<SessionId>) {
         let mut own = Vec::new();
         for (name, kind) in KINDS {
             let now = settings.library(kind).and_then(|path| {
@@ -129,7 +129,7 @@ mod tests {
         let settings = Settings::at(Some(home.path().join("settings")));
         let file = home.path().join("library.bib");
         std::fs::write(&file, "@book{doe,\n  title = {Tides},\n}\n").expect("written");
-        let library = OpenLibrary::open(&file, MasterKind::Bibliography).expect("opened");
+        let library = OpenLibrary::open(&file, LibraryKind::Bibliography).expect("opened");
         let libraries = Libraries::default();
         locked(&libraries.open).insert(SessionId(1), Arc::new(Mutex::new(library)));
 

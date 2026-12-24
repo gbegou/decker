@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use decker_session::{create_presentation, Key, MasterKind, Offered, OpenPresentation, Settings, SlideInput};
+use decker_session::{create_presentation, Key, LibraryKind, Offered, OpenPresentation, Settings, SlideInput};
 use decker_slides::edit::{Command, NewElement, NewSlide, Position, Selection};
 use decker_slides::{Container, ElementId, Part, Rect, SlideId};
 use decker_text::{InlineKind, Math, StyleChange};
@@ -281,9 +281,10 @@ fn a_formula_is_typed_between_dollars_and_edited_in_its_panel() {
 fn an_entry_of_the_library_is_cited_on_a_slide_and_copied_beside_it() {
     let place = folder();
     let config = tempfile::tempdir().unwrap();
-    let master = config.path().join("master.bib");
-    std::fs::write(&master, "@book{knuth1984, title = {The TeXbook}, author = {Donald Knuth}, year = 1984}\n").unwrap();
-    Settings::at(Some(config.path().to_path_buf())).set_library(MasterKind::Bibliography, Some(&master)).unwrap();
+    let library = config.path().join("library.bib");
+    std::fs::write(&library, "@book{knuth1984, title = {The TeXbook}, author = {Donald Knuth}, year = 1984}\n")
+        .unwrap();
+    Settings::at(Some(config.path().to_path_buf())).set_library(LibraryKind::Bibliography, Some(&library)).unwrap();
     let mut open = open(place.path());
     open.use_config_folder(Some(config.path().to_path_buf()));
     let (_, id) = title(&open);

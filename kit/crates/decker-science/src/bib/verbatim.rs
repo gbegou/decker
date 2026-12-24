@@ -1,7 +1,7 @@
 //! Entries copied between files as the text they were written in, and the question
 //! whether two entries are the same work.
 //!
-//! The master library and a document's file are two `.bib` files that share entries. Copying
+//! The library and a document's file are two `.bib` files that share entries. Copying
 //! an entry from one to the other must lose nothing (a field this program does not know, a
 //! comment inside the entry, the owner's layout), so the text of the entry travels as it is
 //! ([`BibSource::entry_text`], [`BibSource::put_text`]). Deciding whether the two copies of a

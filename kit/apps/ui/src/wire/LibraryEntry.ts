@@ -37,6 +37,6 @@ summary: string,
  */
 in_document: boolean, 
 /**
- * Whether the document's entry is not the same as the master file's.
+ * Whether the document's entry is not the same as the library file's.
  */
 differs: boolean, };

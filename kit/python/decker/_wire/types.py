@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "5cd4a430ba8d83ab"
+SCHEMA_FINGERPRINT = "2510260cf2b16bcc"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1092,7 +1092,7 @@ class _Call_ChooseLibrary_Value_Optional(t.TypedDict, total=False):
 
 
 class Call_ChooseLibrary_Value(_Call_ChooseLibrary_Value_Optional):
-    kind: "MasterKind"
+    kind: "LibraryKind"
     session: "SessionId"
 
 
@@ -2466,7 +2466,7 @@ class Event_Ink(t.TypedDict):
 
 class Event_Library(t.TypedDict):
     type: t.Literal["Library"]
-    value: "MasterKind"
+    value: "LibraryKind"
 
 
 class Event_Macro(t.TypedDict):
@@ -2982,6 +2982,9 @@ class LibraryEntry(t.TypedDict):
     year: str
 
 
+LibraryKind = t.Literal["Bibliography", "Notations"]
+
+
 class LibraryNotation(t.TypedDict):
     description: str
     differs: bool
@@ -3007,7 +3010,7 @@ class _LibraryState_Optional(t.TypedDict, total=False):
 
 
 class LibraryState(_LibraryState_Optional):
-    kind: "MasterKind"
+    kind: "LibraryKind"
     old_encoding: bool
     path: str
     revision: int
@@ -3156,7 +3159,7 @@ class _ManagerCall_Open_Value_Optional(t.TypedDict, total=False):
 
 
 class ManagerCall_Open_Value(_ManagerCall_Open_Value_Optional):
-    kind: "MasterKind"
+    kind: "LibraryKind"
 
 
 class ManagerCall_Open(t.TypedDict):
@@ -3165,7 +3168,7 @@ class ManagerCall_Open(t.TypedDict):
 
 
 class ManagerCall_Create_Value(t.TypedDict):
-    kind: "MasterKind"
+    kind: "LibraryKind"
     path: str
 
 
@@ -3179,7 +3182,7 @@ class _ManagerCall_Choose_Value_Optional(t.TypedDict, total=False):
 
 
 class ManagerCall_Choose_Value(_ManagerCall_Choose_Value_Optional):
-    kind: "MasterKind"
+    kind: "LibraryKind"
 
 
 class ManagerCall_Choose(t.TypedDict):
@@ -3364,7 +3367,7 @@ class ManagerCall_Places(t.TypedDict):
 
 
 class ManagerCall_UsedIn_Value(t.TypedDict):
-    kind: "MasterKind"
+    kind: "LibraryKind"
     place: str
 
 
@@ -3390,7 +3393,7 @@ _ManagerCall_Show_Value_Optional = t.TypedDict("_ManagerCall_Show_Value_Optional
 
 
 class ManagerCall_Show_Value(_ManagerCall_Show_Value_Optional):
-    kind: "MasterKind"
+    kind: "LibraryKind"
 
 
 class ManagerCall_Show(t.TypedDict):
@@ -3520,9 +3523,6 @@ class Mask_Rounded(t.TypedDict):
 
 
 Mask = t.Union["Mask_Rectangle", "Mask_Ellipse", "Mask_Rounded"]
-
-
-MasterKind = t.Literal["Bibliography", "Notations"]
 
 
 class Math(t.TypedDict):

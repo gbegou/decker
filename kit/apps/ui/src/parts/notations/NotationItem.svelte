@@ -28,9 +28,9 @@
     onmove: (direction: "up" | "down") => void;
     /** A click on one of its uses. */
     ongo: (use: NotationUse) => void;
-    /** Takes the master file's version of this entry. Offered when it differs. */
+    /** Takes the library file's version of this entry. Offered when it differs. */
     onupdate?: () => void;
-    /** Writes this entry into the master file. Offered when a master file is set. */
+    /** Writes this entry into the library file. Offered when a library file is set. */
     onsend?: () => void;
   }
   let { row, draw, oninsert, alone = false, usedIn = null, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();

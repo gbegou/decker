@@ -1,5 +1,5 @@
 <!--
-  The master library in the panel: the file it is read from, and its entries as a list to
+  The library in the panel: the file it is read from, and its entries as a list to
   cite from.
 
   "Cite" and "Add to document" copy the entry into the document's `.bib` file as the text

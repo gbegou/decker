@@ -17,7 +17,7 @@ import type { MacroReview } from "../wire/MacroReview";
 import type { ManagerCall } from "../wire/ManagerCall";
 import type { ManagerOptions } from "../wire/ManagerOptions";
 import type { ManagerReply } from "../wire/ManagerReply";
-import type { MasterKind } from "../wire/MasterKind";
+import type { LibraryKind } from "../wire/LibraryKind";
 import type { NotationChange } from "../wire/NotationChange";
 import type { Notations } from "../wire/Notations";
 import type { NotationsChanged } from "../wire/NotationsChanged";
@@ -46,7 +46,7 @@ export async function libraryOptions(backend: Backend, call: ManagerCall = { typ
 }
 
 /** Shows the window of a library, whoever has it: `from` is the document that asks. */
-export async function showLibrary(backend: Backend, kind: MasterKind, from: SessionId | null = null, path: string | null = null): Promise<void> {
+export async function showLibrary(backend: Backend, kind: LibraryKind, from: SessionId | null = null, path: string | null = null): Promise<void> {
   await askLibraries(backend, { type: "Show", value: { kind, path, from } });
 }
 
@@ -73,7 +73,7 @@ export class OpenLibrary {
    * Opens a library file, or the person's own when `path` is `null`. Gives `null` when they have
    * none yet, and throws `CallFailed` with the reason when the file cannot be opened.
    */
-  static async open(backend: Backend, kind: MasterKind, path: string | null): Promise<OpenLibrary | null> {
+  static async open(backend: Backend, kind: LibraryKind, path: string | null): Promise<OpenLibrary | null> {
     const reply = await askLibraries(backend, { type: "Open", value: { kind, path } });
     if (reply?.type === "NoLibrary") return null;
     if (reply?.type !== "Opened") throw new CallFailed("unexpected answer");

@@ -2,7 +2,7 @@
 import type { EntryKind } from "./EntryKind";
 
 /**
- * One entry of the master file, as a window lists it: a summary, not the entry.
+ * One entry of the library file, as a window lists it: a summary, not the entry.
  */
 export type LibraryNotation = { 
 /**
@@ -15,7 +15,7 @@ name: string,
 kind: EntryKind, 
 /**
  * The symbol in Typst, or the short and long forms of an acronym, in the default
- * language of the master file.
+ * language of the library file.
  */
 summary: string, 
 /**
@@ -35,6 +35,6 @@ tags: Array<string>,
  */
 in_document: boolean, 
 /**
- * Whether the document's entry is not the same as the master file's.
+ * Whether the document's entry is not the same as the library file's.
  */
 differs: boolean, };

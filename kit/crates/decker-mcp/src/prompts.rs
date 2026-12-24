@@ -2,7 +2,7 @@
 //! written. There is one, "Summarize paper", since a good summary for one person needs what the
 //! person wrote about themselves, the rules of the library, and the order of the tools.
 
-use decker_session::{MasterKind, OpenLibrary, Settings};
+use decker_session::{LibraryKind, OpenLibrary, Settings};
 use serde_json::{json, Value};
 
 use crate::rpc::{Failure, INVALID_PARAMS};
@@ -50,9 +50,9 @@ pub fn got(params: &Value, settings: &Settings) -> Result<Value, Failure> {
         return Err(wrong(format!("There is no prompt {}.", params["name"])));
     }
     let key = params["arguments"]["key"].as_str().unwrap_or_default().trim().trim_start_matches('@');
-    let path = settings.library(MasterKind::Bibliography);
+    let path = settings.library(LibraryKind::Bibliography);
     let path = path.ok_or_else(|| wrong("Choose a library in decker Library first.".to_string()))?;
-    let library = OpenLibrary::open(&path, MasterKind::Bibliography).map_err(wrong)?;
+    let library = OpenLibrary::open(&path, LibraryKind::Bibliography).map_err(wrong)?;
     let entry = library.bibliography().and_then(|source| source.entry(key));
     let entry = entry.ok_or_else(|| wrong(format!("The library has no entry with the key “{key}”.")))?;
     library.pdf_of(key).map_err(wrong)?;

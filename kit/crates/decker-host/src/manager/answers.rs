@@ -7,7 +7,7 @@ use decker_papers::identifier;
 use decker_papers::lookup::{self, Registry};
 use decker_science::bib::{BibSource, KEY_PARTS};
 use decker_science::csl::STYLES;
-use decker_session::{BibEntryEdit, ExportForm, MasterKind, OpenLibrary};
+use decker_session::{BibEntryEdit, ExportForm, LibraryKind, OpenLibrary};
 
 use super::errands::{Done, Errand, Gift, Shown};
 use super::messages::{ManagerCall, ManagerOptions, ManagerReply};
@@ -151,7 +151,7 @@ impl Host {
     }
 
     /// Opens a library, the person's own when no path is given.
-    fn open_manager(&self, kind: MasterKind, path: Option<String>) -> Reply {
+    fn open_manager(&self, kind: LibraryKind, path: Option<String>) -> Reply {
         let Some(path) = path.map(PathBuf::from).or_else(|| self.library_settings().library(kind)) else {
             return said(ManagerReply::NoLibrary);
         };
@@ -175,8 +175,8 @@ impl Host {
             key_pattern: settings.key_pattern(),
             key_parts: KEY_PARTS.iter().map(ToString::to_string).collect(),
             styles: STYLES.iter().map(|(name, shown)| ((*name).to_string(), (*shown).to_string())).collect(),
-            bibliography: place(MasterKind::Bibliography),
-            notations: place(MasterKind::Notations),
+            bibliography: place(LibraryKind::Bibliography),
+            notations: place(LibraryKind::Notations),
         }
     }
 
@@ -209,7 +209,7 @@ impl Host {
     }
 
     /// The names a document uses, open or not.
-    fn used_in(&self, kind: MasterKind, place: PathBuf) -> Reply {
+    fn used_in(&self, kind: LibraryKind, place: PathBuf) -> Reply {
         match self.send_out(Errand::Used(kind, place.clone())) {
             Done::Names(names) => return said(ManagerReply::Names(names)),
             Done::Failed(why) => return Reply::Failed(why),
@@ -234,7 +234,7 @@ impl Host {
         let (kind, text) = {
             let open = locked(&library);
             let kind = open.kind();
-            let form = if kind == MasterKind::Notations { ExportForm::Notations } else { ExportForm::Bibtex };
+            let form = if kind == LibraryKind::Notations { ExportForm::Notations } else { ExportForm::Bibtex };
             match open.exported(&names, form) {
                 Ok(text) => (kind, text),
                 Err(why) => return Reply::Failed(why),
@@ -248,7 +248,7 @@ impl Host {
     }
 
     /// Shows the window of a library: here, in the program that has it, or in one started now.
-    fn show_library(&self, kind: MasterKind, path: Option<String>, from: Option<SessionId>) -> Reply {
+    fn show_library(&self, kind: LibraryKind, path: Option<String>, from: Option<SessionId>) -> Reply {
         let path = path.map(PathBuf::from).or_else(|| self.library_settings().library(kind));
         let path = path.map(|path| decker_session::full_path(&path));
         let from = from.and_then(|session| {

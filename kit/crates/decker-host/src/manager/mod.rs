@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use decker_session::{Event, MasterKind, OpenLibrary, Settings};
+use decker_session::{Event, LibraryKind, OpenLibrary, Settings};
 
 pub use errands::{Done, Errand, Gift, Neighbors, OpenPlace, Shown};
 pub use messages::{ManagerCall, ManagerOptions, ManagerReply};
@@ -67,7 +67,7 @@ impl Host {
     }
 
     /// Opens a library file, and gives its number.
-    fn open_library(&self, path: &Path, kind: MasterKind) -> Result<SessionId, String> {
+    fn open_library(&self, path: &Path, kind: LibraryKind) -> Result<SessionId, String> {
         let open = OpenLibrary::open(path, kind)?;
         let session = self.next_id();
         locked(&self.libraries.open).insert(session, Arc::new(Mutex::new(open)));

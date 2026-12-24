@@ -19,7 +19,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use decker_host::{Call, Host, Push, Reply, Shown};
 use decker_mcp::link::{door, neighbors};
-use decker_session::MasterKind;
+use decker_session::LibraryKind;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WebviewWindowBuilder};
 
 use crate::identity;
@@ -87,7 +87,7 @@ fn asked(window: WebviewWindow, windows: State<'_, Windows>) -> Option<Shown> {
 // As above.
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command]
-fn showing(window: WebviewWindow, windows: State<'_, Windows>, kind: MasterKind, path: String) {
+fn showing(window: WebviewWindow, windows: State<'_, Windows>, kind: LibraryKind, path: String) {
     if let Err(error) = window.set_icon(icon_of(kind)) {
         log::warn!("the icon of the window did not change: {error}");
     }
@@ -135,15 +135,15 @@ fn leave_start(app: &AppHandle) {
 }
 
 /// The icon of the windows of a kind of library: it tells the two apart in the task bar.
-fn icon_of(kind: MasterKind) -> tauri::image::Image<'static> {
+fn icon_of(kind: LibraryKind) -> tauri::image::Image<'static> {
     match kind {
-        MasterKind::Bibliography => tauri::include_image!("icons/library/bibliography.png"),
-        MasterKind::Notations => tauri::include_image!("icons/library/notations.png"),
+        LibraryKind::Bibliography => tauri::include_image!("icons/library/bibliography.png"),
+        LibraryKind::Notations => tauri::include_image!("icons/library/notations.png"),
     }
 }
 
 /// Makes a window, whose title follows its page's.
-fn make(app: &AppHandle, label: &str, kind: Option<MasterKind>) -> tauri::Result<()> {
+fn make(app: &AppHandle, label: &str, kind: Option<LibraryKind>) -> tauri::Result<()> {
     let mut builder = WebviewWindowBuilder::new(app, label, identity::page(App::Library, ""))
         .title("decker Library")
         .inner_size(SIZE.0, SIZE.1)

@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use decker_session::{BibChange, MasterKind, NotationChange, Selection, SlideInput};
+use decker_session::{BibChange, LibraryKind, NotationChange, Selection, SlideInput};
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -32,7 +32,7 @@ pub struct OpenPlace {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Gift {
     /// What they are.
-    pub kind: MasterKind,
+    pub kind: LibraryKind,
     /// Them, as BibTeX or as a notation file.
     pub text: String,
     /// Their keys or names.
@@ -50,7 +50,7 @@ pub enum Errand {
     /// What it has open.
     Places,
     /// What the document at a full path cites, or the notations it uses.
-    Used(MasterKind, PathBuf),
+    Used(LibraryKind, PathBuf),
     /// To put entries in the document at a full path.
     Give(PathBuf, Gift),
     /// To show the window of a library.
@@ -61,7 +61,7 @@ pub enum Errand {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Shown {
     /// What it holds.
-    pub kind: MasterKind,
+    pub kind: LibraryKind,
     /// Its full path; `None` for the window that offers to choose one.
     pub path: Option<PathBuf>,
     /// The full path of the document that asks.
@@ -189,7 +189,7 @@ impl Host {
     }
 
     /// What an open document cites, or the notations it uses, each once.
-    pub(super) fn used_by(&self, kind: MasterKind, session: SessionId) -> Vec<String> {
+    pub(super) fn used_by(&self, kind: LibraryKind, session: SessionId) -> Vec<String> {
         let document = self.on_document(session, move |open| (names_in(open, kind), None));
         document
             .or_else(|| self.on_presentation(session, move |open| (names_in_slides(open, kind), false)))
@@ -204,11 +204,11 @@ impl Host {
             return Done::Failed("Place the cursor in the document first.".to_string());
         }
         let reply = match kind {
-            MasterKind::Bibliography => {
+            LibraryKind::Bibliography => {
                 let change = Box::new(BibChange::Take { text, replace, cite: insert });
                 self.call(Call::ChangeBibEntries { session, file: None, change })
             }
-            MasterKind::Notations => {
+            LibraryKind::Notations => {
                 let change = Box::new(NotationChange::Take { text, names, replace, insert });
                 self.call(Call::ChangeNotations { session, change })
             }
@@ -223,7 +223,7 @@ impl Host {
 
     /// Puts entries in an open presentation. What it has already stays as it is.
     fn give_presentation(&self, session: SessionId, gift: Gift) -> Done {
-        if gift.kind == MasterKind::Notations {
+        if gift.kind == LibraryKind::Notations {
             return Done::Failed(
                 "Could not add notations to a presentation: decker Stage does not support it yet. Export the \
                  notations, then add the file to the presentation folder."
@@ -251,10 +251,10 @@ impl Host {
 }
 
 /// What a document cites, or the notations it uses.
-fn names_in(open: &decker_session::OpenDocument, kind: MasterKind) -> Vec<String> {
+fn names_in(open: &decker_session::OpenDocument, kind: LibraryKind) -> Vec<String> {
     let names: Vec<String> = match kind {
-        MasterKind::Bibliography => open.document().citation_uses().into_iter().map(|used| used.key).collect(),
-        MasterKind::Notations => {
+        LibraryKind::Bibliography => open.document().citation_uses().into_iter().map(|used| used.key).collect(),
+        LibraryKind::Notations => {
             let seen = decker_session::notations(open.document(), open.companions().notations.as_ref(), None);
             let used = seen.rows.into_iter().filter(|row| !row.uses.is_empty()).map(|row| row.entry.name);
             used.collect()
@@ -264,14 +264,14 @@ fn names_in(open: &decker_session::OpenDocument, kind: MasterKind) -> Vec<String
 }
 
 /// The entries of the files of a presentation that its text names.
-fn names_in_slides(open: &decker_session::OpenPresentation, kind: MasterKind) -> Vec<String> {
+fn names_in_slides(open: &decker_session::OpenPresentation, kind: LibraryKind) -> Vec<String> {
     let companions = open.companions();
     let known: Vec<String> = match kind {
-        MasterKind::Bibliography => {
+        LibraryKind::Bibliography => {
             let files = companions.bibliography.iter();
             files.flat_map(|file| file.file.entries().map(|entry| entry.key.clone())).collect()
         }
-        MasterKind::Notations => {
+        LibraryKind::Notations => {
             let set = companions.notations.iter();
             set.flat_map(|set| set.notations.iter().map(|one| one.name.clone())).collect()
         }

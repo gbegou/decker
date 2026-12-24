@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use decker_session::{
-    BibChange, BibEntryEdit, BibEntryField, ExportForm, FieldProposal, MasterKind, NotationChange, OpenLibrary,
+    BibChange, BibEntryEdit, BibEntryField, ExportForm, FieldProposal, LibraryKind, NotationChange, OpenLibrary,
     ProposalAnswer, ProposalKind, Proposals, Settings,
 };
 
@@ -18,7 +18,7 @@ fn library(text: impl AsRef<[u8]>) -> (OpenLibrary, tempfile::TempDir, PathBuf) 
     let place = tempfile::tempdir().expect("a folder");
     let path = place.path().join("all.bib");
     std::fs::write(&path, text).expect("written");
-    (OpenLibrary::open(&path, MasterKind::Bibliography).expect("opened"), place, path)
+    (OpenLibrary::open(&path, LibraryKind::Bibliography).expect("opened"), place, path)
 }
 
 /// What a file holds.
@@ -202,12 +202,12 @@ fn proposals_wait_until_the_person_answers_each() {
 fn a_notation_file_is_changed_undone_and_exported() {
     let place = tempfile::tempdir().expect("a folder");
     let path = place.path().join("all.toml");
-    OpenLibrary::create(&path, MasterKind::Notations).expect("made");
-    assert!(OpenLibrary::create(&path, MasterKind::Notations).is_err(), "nothing is written over");
+    OpenLibrary::create(&path, LibraryKind::Notations).expect("made");
+    assert!(OpenLibrary::create(&path, LibraryKind::Notations).is_err(), "nothing is written over");
     let text = "# mine\nlanguages = [\"en\"]\n[notations.speed]\nsymbol = 'u'\ndescription = 'Speed'\nunits = 'm/s'\n\
                 [notations.energy]\nsymbol = 'u'\ndescription = 'Energy'\n[acronyms.piv]\nshort = 'PIV'\nlong = 'velocimetry'\n";
     std::fs::write(&path, text).expect("written");
-    let mut open = OpenLibrary::open(&path, MasterKind::Notations).expect("opened");
+    let mut open = OpenLibrary::open(&path, LibraryKind::Notations).expect("opened");
     assert_eq!(open.notations_view().conflicts, [["speed", "energy"]]);
     open.change_notations(NotationChange::Remove { name: "energy".into() }).expect("changed");
     assert!(open.notations_view().conflicts.is_empty() && read(&path).contains("# mine"));
@@ -219,7 +219,7 @@ fn a_notation_file_is_changed_undone_and_exported() {
     let latex = open.exported(&names, ExportForm::LatexPreamble).expect("exported");
     assert!(latex.contains("\\newcommand{\\speed}") && !latex.contains("energy"), "{latex}");
     assert!(open.exported(&names, ExportForm::TypstModule).expect("exported").contains("#let speed"));
-    assert!(OpenLibrary::open(&place.path().join("none.toml"), MasterKind::Notations).is_err());
+    assert!(OpenLibrary::open(&place.path().join("none.toml"), LibraryKind::Notations).is_err());
 }
 
 #[test]

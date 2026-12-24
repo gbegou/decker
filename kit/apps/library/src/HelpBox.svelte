@@ -3,11 +3,11 @@
   import { onMac, shownShortcut } from "$ui/commands/shortcut";
   import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import { dialog } from "$ui/parts/dialog";
-  import type { MasterKind } from "$ui/wire/MasterKind";
+  import type { LibraryKind } from "$ui/wire/LibraryKind";
   import { say } from "$ui/words/words";
 
   interface Props {
-    kind: MasterKind;
+    kind: LibraryKind;
     onclose: () => void;
   }
   let { kind, onclose }: Props = $props();

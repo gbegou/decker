@@ -2,7 +2,7 @@
 //! changing a keyword in every entry of a file.
 //!
 //! A BibTeX `keywords` field is one text, `turbulence, boundary layer`, with commas or
-//! semicolons between the words. The owner keeps one master file and wants one set of
+//! semicolons between the words. The owner keeps one library file and wants one set of
 //! keywords, so this module answers three questions: what are the keywords of an entry
 //! ([`Keywords`]), are two spellings the same word ([`fold`] for suggestions, [`normal_form`]
 //! for near-duplicates), and how is a keyword renamed, merged or deleted over a whole file

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use decker_host::pipes::Remote;
 use decker_host::{Errand, ErrandDone, Neighbors, Shown};
-use decker_session::MasterKind;
+use decker_session::LibraryKind;
 use serde_json::json;
 
 use super::reach::Reach;
@@ -84,19 +84,19 @@ fn arguments(shown: &Shown) -> Vec<std::ffi::OsString> {
 /// then shows its start screen.
 #[must_use]
 pub fn shown_by(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Option<Shown> {
-    let mut shown = Shown { kind: MasterKind::Bibliography, path: None, from: None };
+    let mut shown = Shown { kind: LibraryKind::Bibliography, path: None, from: None };
     let mut said = false;
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
         let word = argument.to_string_lossy();
-        if let Some(kind) = MasterKind::of_word(&word) {
+        if let Some(kind) = LibraryKind::of_word(&word) {
             (shown.kind, said) = (kind, true);
         } else if word == "--from" {
             shown.from = arguments.next().map(PathBuf::from);
         } else if !word.starts_with('-') {
             let path = PathBuf::from(&argument);
             if !said && path.extension().is_some_and(|end| end.eq_ignore_ascii_case("toml")) {
-                shown.kind = MasterKind::Notations;
+                shown.kind = LibraryKind::Notations;
             }
             // A second start has another folder than the program that will open the file.
             shown.path = Some(std::path::absolute(&path).unwrap_or(path));
@@ -143,7 +143,7 @@ fn take_turn_in(folder: &Path, shown: Option<&Shown>, patience: Duration) -> io:
     let since = Instant::now();
     let apps = Apps::besides(None);
     // The window it had last, when nothing is named.
-    let any = Shown { kind: MasterKind::Bibliography, path: None, from: None };
+    let any = Shown { kind: LibraryKind::Bibliography, path: None, from: None };
     let errand = Errand::Show(shown.cloned().unwrap_or(any));
     loop {
         match lock.try_lock() {
@@ -177,11 +177,11 @@ mod tests {
         let read = |words: &[&str]| shown_by(words.iter().map(std::ffi::OsString::from));
         assert_eq!(read(&[]), None);
         assert_eq!(read(&["--debug"]), None);
-        assert_eq!(read(&["notations"]).map(|one| (one.kind, one.path)), Some((MasterKind::Notations, None)));
+        assert_eq!(read(&["notations"]).map(|one| (one.kind, one.path)), Some((LibraryKind::Notations, None)));
         let file = read(&["my.toml"]).expect("a file");
-        assert!(file.kind == MasterKind::Notations && file.path.is_some_and(|path| path.is_absolute()));
+        assert!(file.kind == LibraryKind::Notations && file.path.is_some_and(|path| path.is_absolute()));
         let whole = Shown {
-            kind: MasterKind::Bibliography,
+            kind: LibraryKind::Bibliography,
             path: Some(std::env::temp_dir().join("a b.bib")),
             from: Some(std::env::temp_dir().join("paper")),
         };
@@ -194,7 +194,7 @@ mod tests {
         let folder = home.path().join("run");
         let soon = Duration::from_millis(300);
         let first = take_turn_in(&folder, None, soon).expect("locked").expect("the first");
-        let shown = Shown { kind: MasterKind::Notations, path: Some("/a.toml".into()), from: None };
+        let shown = Shown { kind: LibraryKind::Notations, path: Some("/a.toml".into()), from: None };
         // The first has no door yet: the second waits, then says so.
         let late = take_turn_in(&folder, Some(&shown), soon).expect_err("nobody answers");
         assert_eq!(late.kind(), io::ErrorKind::TimedOut);

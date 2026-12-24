@@ -4,7 +4,7 @@
 import type { Backend, ClipboardContents, Listener } from "$ui/backend/backend";
 import { contentsOf, pngOf } from "$ui/backend/clipboard";
 import type { Call } from "$ui/wire/Call";
-import type { MasterKind } from "$ui/wire/MasterKind";
+import type { LibraryKind } from "$ui/wire/LibraryKind";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { invoke } from "@tauri-apps/api/core";
@@ -121,7 +121,7 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [pictures] });
   }
 
-  async chooseLibrary(kind: MasterKind): Promise<string | null> {
+  async chooseLibrary(kind: LibraryKind): Promise<string | null> {
     const filter = kind === "Notations" ? fileFilter("file.notations", "toml") : fileFilter("file.bibtex", "bib");
     return open({ multiple: false, filters: [filter] });
   }

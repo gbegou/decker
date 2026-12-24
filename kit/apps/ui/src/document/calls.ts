@@ -13,7 +13,7 @@ import type { BibChange } from "../wire/BibChange";
 import type { LibraryChange } from "../wire/LibraryChange";
 import type { LibraryChanged } from "../wire/LibraryChanged";
 import type { LibraryView } from "../wire/LibraryView";
-import type { MasterKind } from "../wire/MasterKind";
+import type { LibraryKind } from "../wire/LibraryKind";
 import type { NotationLibraryChange } from "../wire/NotationLibraryChange";
 import type { NotationLibraryView } from "../wire/NotationLibraryView";
 import type { Review } from "../wire/Review";
@@ -98,7 +98,7 @@ export abstract class DocumentCalls extends OpenFile {
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
-  /** The person's master library, as summaries; `reload` reads its file again. */
+  /** The person's library, as summaries; `reload` reads its file again. */
   async library(reload = false): Promise<LibraryView | null> {
     const reply = await this.backend.call({ type: "Library", value: { session: this.session, reload } });
     return reply.type === "Library" ? reply.value : null;
@@ -115,28 +115,28 @@ export abstract class DocumentCalls extends OpenFile {
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
-  /** Asks the person for a master file; `null` when they change their mind or this backend cannot ask. */
-  async chooseLibrary(kind: MasterKind): Promise<string | null> {
+  /** Asks the person for a library file; `null` when they change their mind or this backend cannot ask. */
+  async chooseLibrary(kind: LibraryKind): Promise<string | null> {
     return (await this.backend.chooseLibrary?.(kind)) ?? null;
   }
 
   /**
-   * Sets a master file (the `.bib` library or the notations file), or clears the setting
+   * Sets a library file (the `.bib` library or the notations file), or clears the setting
    * with `null`; the session reads it. Throws `CallFailed` with the reason.
    */
-  async setLibrary(kind: MasterKind, path: string | null): Promise<void> {
+  async setLibrary(kind: LibraryKind, path: string | null): Promise<void> {
     const reply = await this.backend.call({ type: "ChooseLibrary", value: { session: this.session, kind, path } });
     if (reply.type !== "LibraryChanged") throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
-  /** The person's master notations file, as summaries; `reload` reads its file again. */
+  /** The person's notation library, as summaries; `reload` reads its file again. */
   async notationLibrary(reload = false): Promise<NotationLibraryView | null> {
     const reply = await this.backend.call({ type: "NotationLibrary", value: { session: this.session, reload } });
     return reply.type === "NotationLibrary" ? reply.value : null;
   }
 
   /**
-   * Sends entries of the document to the master notations file (not a step of undo). Throws
+   * Sends entries of the document to the notation library (not a step of undo). Throws
    * `CallFailed` with the reason when it cannot be done.
    */
   async changeNotationLibrary(change: NotationLibraryChange): Promise<LibraryChanged> {

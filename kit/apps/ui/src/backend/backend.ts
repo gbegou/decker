@@ -11,7 +11,7 @@
 
 import type { HandedFiles } from "./handed";
 import type { Call } from "../wire/Call";
-import type { MasterKind } from "../wire/MasterKind";
+import type { LibraryKind } from "../wire/LibraryKind";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 
@@ -84,11 +84,11 @@ export interface Backend {
   pastedRich?(): Promise<ClipboardContents>;
 
   /**
-   * Asks the person for one of their master files: the `.bib` library or the notations
+   * Asks the person for one of their library files: the `.bib` library or the notations
    * file. Gives its path, or `null` when they change their mind. A backend without it
    * cannot choose a library.
    */
-  chooseLibrary?(kind: MasterKind): Promise<string | null>;
+  chooseLibrary?(kind: LibraryKind): Promise<string | null>;
 
   /**
    * Asks the person where to make a new document or presentation: a file, proposed as

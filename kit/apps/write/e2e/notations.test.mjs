@@ -150,11 +150,11 @@ test("an entry of the library is added to the document with what it needs", asyn
   const library =
     "languages = ['en']\n\n[styles.vect]\ntemplate = 'bold(#1)'\n\n[notations.flux]\nsymbol = { typst = 'phi', latex = '\\phi' }\ndescription = 'Flux'\n\n" +
     "[notations.field]\nsymbol = { typst = '@{flux} + vect(E)', latex = '\\phi' }\nstyle = 'vect'\ndescription = 'Field'\n";
-  const { page, folder } = await rig.open(`# Method\n\nText.\n`, { "master.toml": library });
+  const { page, folder } = await rig.open(`# Method\n\nText.\n`, { "library.toml": library });
   const panel = page.getByRole("region", { name: "Notations" });
   await menu(page, "View", "toggleNotations");
   await panel.getByRole("button", { name: "Library", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept(join(folder, "master.toml")));
+  page.once("dialog", (dialog) => dialog.accept(join(folder, "library.toml")));
   await panel.getByRole("button", { name: "Choose library…" }).click();
   await panel.getByRole("article", { name: "field" }).waitFor();
   await panel.getByRole("article", { name: "field" }).getByRole("button", { name: "Add to document" }).click();

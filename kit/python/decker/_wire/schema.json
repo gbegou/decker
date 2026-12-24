@@ -3214,7 +3214,7 @@
             "value": {
               "properties": {
                 "kind": {
-                  "$ref": "#/$defs/MasterKind"
+                  "$ref": "#/$defs/LibraryKind"
                 },
                 "path": {
                   "type": [
@@ -7413,7 +7413,7 @@
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/MasterKind"
+              "$ref": "#/$defs/LibraryKind"
             }
           },
           "required": [
@@ -9184,6 +9184,18 @@
       ],
       "type": "object"
     },
+    "LibraryKind": {
+      "oneOf": [
+        {
+          "const": "Bibliography",
+          "type": "string"
+        },
+        {
+          "const": "Notations",
+          "type": "string"
+        }
+      ]
+    },
     "LibraryNotation": {
       "properties": {
         "description": {
@@ -9260,7 +9272,7 @@
           ]
         },
         "kind": {
-          "$ref": "#/$defs/MasterKind"
+          "$ref": "#/$defs/LibraryKind"
         },
         "old_encoding": {
           "type": "boolean"
@@ -9777,7 +9789,7 @@
             "value": {
               "properties": {
                 "kind": {
-                  "$ref": "#/$defs/MasterKind"
+                  "$ref": "#/$defs/LibraryKind"
                 },
                 "path": {
                   "type": [
@@ -9807,7 +9819,7 @@
             "value": {
               "properties": {
                 "kind": {
-                  "$ref": "#/$defs/MasterKind"
+                  "$ref": "#/$defs/LibraryKind"
                 },
                 "path": {
                   "type": "string"
@@ -9835,7 +9847,7 @@
             "value": {
               "properties": {
                 "kind": {
-                  "$ref": "#/$defs/MasterKind"
+                  "$ref": "#/$defs/LibraryKind"
                 },
                 "path": {
                   "type": [
@@ -10381,7 +10393,7 @@
             "value": {
               "properties": {
                 "kind": {
-                  "$ref": "#/$defs/MasterKind"
+                  "$ref": "#/$defs/LibraryKind"
                 },
                 "place": {
                   "type": "string"
@@ -10462,7 +10474,7 @@
                   ]
                 },
                 "kind": {
-                  "$ref": "#/$defs/MasterKind"
+                  "$ref": "#/$defs/LibraryKind"
                 },
                 "path": {
                   "type": [
@@ -10876,18 +10888,6 @@
             "value"
           ],
           "type": "object"
-        }
-      ]
-    },
-    "MasterKind": {
-      "oneOf": [
-        {
-          "const": "Bibliography",
-          "type": "string"
-        },
-        {
-          "const": "Notations",
-          "type": "string"
         }
       ]
     },

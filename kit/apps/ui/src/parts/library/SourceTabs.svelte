@@ -1,5 +1,5 @@
 <!--
-  The switch between a document's own list and the person's master file, shared by the
+  The switch between a document's own list and the person's library file, shared by the
   bibliography and the notation panels: two buttons, "This document" and "Library".
 -->
 <script lang="ts">

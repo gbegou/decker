@@ -183,7 +183,7 @@ impl Host {
     }
 
     /// Offers a call to each part of the host that answers its own family of calls
-    /// (macros, scripts, libraries, presentations, Typst projects, the bibliography, the master files,
+    /// (macros, scripts, libraries, presentations, Typst projects, the bibliography, the library files,
     /// notations, spelling, the clipboard, drawings),
     /// in turn. `Ok` is the answer of the part that took it; `Err` gives the call back
     /// when none did, for [`Host::call_here`].

@@ -1,14 +1,14 @@
-//! A person's master file: the one file, named by a setting, that documents take what they
-//! need from. The master `.bib` and the master `notations.toml` are two of them and work
+//! A person's library file: the one file, named by a setting, that documents take what they
+//! need from. The library `.bib` and the library `notations.toml` are two of them and work
 //! the same way, so what they share is here once.
 //!
 //! * the path is a per-person setting ([`Settings`]), chosen and cleared by a window;
 //! * the file is read when a panel opens, when asked and when it changed, and kept parsed
-//!   ([`Master::load`]) so that a window gets summaries of thousands of entries at once;
+//!   ([`LibraryFile::load`]) so that a window gets summaries of thousands of entries at once;
 //! * a change to the file reads it again first, changes only what it is about (so an edit
 //!   made by another program meanwhile is not lost) and writes it whole or not at all
-//!   ([`Master::rewrite`]); it is outside the undo history of any document;
-//! * a document's entry and its twin in the master file are compared the same way
+//!   ([`LibraryFile::rewrite`]); it is outside the undo history of any document;
+//! * a document's entry and its twin in the library file are compared the same way
 //!   ([`Presence`]).
 
 use std::path::PathBuf;
@@ -21,10 +21,10 @@ use ts_rs::TS;
 
 use crate::kept_text;
 use crate::manager::stamp;
-use crate::settings::{MasterKind, Settings};
+use crate::settings::{LibraryKind, Settings};
 
-/// What a master file holds once read: made from its text, and able to give it back.
-pub trait MasterText: Sized {
+/// What a library file holds once read: made from its text, and able to give it back.
+pub trait LibraryText: Sized {
     /// Reads the text. Reading never fails: what is wrong with the text is kept to be
     /// told, not thrown.
     fn parse(text: &str) -> Self;
@@ -32,7 +32,7 @@ pub trait MasterText: Sized {
     fn kept(&self) -> String;
 }
 
-impl MasterText for BibSource {
+impl LibraryText for BibSource {
     fn parse(text: &str) -> Self {
         BibSource::parse(text)
     }
@@ -42,7 +42,7 @@ impl MasterText for BibSource {
     }
 }
 
-/// A master notations file read: its text, and the set that text means (or why it does not
+/// A notation library read: its text, and the set that text means (or why it does not
 /// mean one).
 #[derive(Debug, Clone)]
 pub struct LibraryNotations {
@@ -52,7 +52,7 @@ pub struct LibraryNotations {
     pub set: Result<NotationSet, String>,
 }
 
-impl MasterText for LibraryNotations {
+impl LibraryText for LibraryNotations {
     fn parse(text: &str) -> Self {
         let source = NotationSource::parse(text);
         let set = source.set().map_err(|error| error.to_string());
@@ -64,18 +64,18 @@ impl MasterText for LibraryNotations {
     }
 }
 
-/// Whether the document has an entry, and whether it differs from its twin in the master
-/// file. A window marks both on a row of the master file's list.
+/// Whether the document has an entry, and whether it differs from its twin in the library
+/// file. A window marks both on a row of the library file's list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Presence {
     /// Whether the document has an entry of this name.
     pub in_document: bool,
-    /// Whether the document's entry is not the same as the master file's.
+    /// Whether the document's entry is not the same as the library file's.
     pub differs: bool,
 }
 
 impl Presence {
-    /// Compares the document's entry (`mine`, if it has one) with the master file's
+    /// Compares the document's entry (`mine`, if it has one) with the library file's
     /// (`theirs`), `same` saying when two are the same.
     pub fn of<T>(mine: Option<&T>, theirs: &T, same: impl Fn(&T, &T) -> bool) -> Presence {
         Presence { in_document: mine.is_some(), differs: mine.is_some_and(|mine| !same(mine, theirs)) }
@@ -93,23 +93,23 @@ struct Loaded<T> {
     stamp: Option<(SystemTime, u64)>,
 }
 
-/// A master file of one kind: its setting, and what was last read from it.
+/// A library file of one kind: its setting, and what was last read from it.
 #[derive(Debug, Clone)]
-pub struct Master<T> {
+pub struct LibraryFile<T> {
     /// Where the person's settings are.
     settings: Settings,
     /// Which file this is.
-    kind: MasterKind,
+    kind: LibraryKind,
     /// The file as last read.
     loaded: Option<Loaded<T>>,
     /// Why the last reading failed.
     error: Option<String>,
 }
 
-impl<T: MasterText> Master<T> {
-    /// The master file of a kind, named in `settings`; nothing is read yet.
-    pub fn new(settings: Settings, kind: MasterKind) -> Master<T> {
-        Master { settings, kind, loaded: None, error: None }
+impl<T: LibraryText> LibraryFile<T> {
+    /// The library file of a kind, named in `settings`; nothing is read yet.
+    pub fn new(settings: Settings, kind: LibraryKind) -> LibraryFile<T> {
+        LibraryFile { settings, kind, loaded: None, error: None }
     }
 
     /// The path the setting names, if it names one.
@@ -191,37 +191,37 @@ impl<T: MasterText> Master<T> {
 
 #[cfg(test)]
 mod tests {
-    //! The shared behaviour of the master files, tried on the notations one.
+    //! The shared behaviour of the library files, tried on the notations one.
 
     use super::*;
 
-    /// A master file in a folder, with settings in another.
-    fn master(text: &str) -> (Master<LibraryNotations>, tempfile::TempDir, PathBuf) {
+    /// A library file in a folder, with settings in another.
+    fn library(text: &str) -> (LibraryFile<LibraryNotations>, tempfile::TempDir, PathBuf) {
         let place = tempfile::tempdir().expect("a folder");
         let file = place.path().join("notations.toml");
         std::fs::write(&file, text).expect("written");
-        let mut master = Master::new(Settings::at(Some(place.path().join("settings"))), MasterKind::Notations);
-        master.choose(Some(&file.to_string_lossy())).expect("chosen");
-        (master, place, file)
+        let mut library = LibraryFile::new(Settings::at(Some(place.path().join("settings"))), LibraryKind::Notations);
+        library.choose(Some(&file.to_string_lossy())).expect("chosen");
+        (library, place, file)
     }
 
     #[test]
     fn a_file_is_read_again_when_it_changed_and_when_asked() {
-        let (mut master, _place, file) = master("[notations.aa]\nsymbol = 'a'\n");
-        assert_eq!(master.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 1);
+        let (mut library, _place, file) = library("[notations.aa]\nsymbol = 'a'\n");
+        assert_eq!(library.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 1);
         std::fs::write(&file, "[notations.aa]\nsymbol = 'a'\n[notations.bb]\nsymbol = 'b'\n").expect("written");
-        master.load(false);
-        assert_eq!(master.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 2);
+        library.load(false);
+        assert_eq!(library.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 2);
     }
 
     #[test]
     fn a_change_keeps_what_another_program_wrote_meanwhile_and_skips_a_no_op_write() {
-        let (mut master, _place, file) = master("[notations.aa]\nsymbol = 'a'\n");
+        let (mut library, _place, file) = library("[notations.aa]\nsymbol = 'a'\n");
         std::fs::write(&file, "[notations.aa]\nsymbol = 'a'\n# added elsewhere\n").expect("written");
         let before = std::fs::metadata(&file).expect("exists").modified().expect("a time");
-        assert_eq!(master.rewrite(|_| Ok(0)).expect("nothing to do"), 0);
+        assert_eq!(library.rewrite(|_| Ok(0)).expect("nothing to do"), 0);
         assert_eq!(std::fs::metadata(&file).expect("exists").modified().expect("a time"), before);
-        master
+        library
             .rewrite(|parsed| {
                 parsed
                     .source
@@ -235,11 +235,11 @@ mod tests {
 
     #[test]
     fn a_missing_file_says_why_and_a_cleared_setting_reads_nothing() {
-        let (mut master, place, _file) = master("");
-        master.choose(Some(&place.path().join("nothing.toml").to_string_lossy())).expect("chosen");
-        assert!(master.parsed().is_none() && master.error().is_some());
-        master.choose(None).expect("cleared");
-        assert!(master.parsed().is_none() && master.error().is_none() && master.path().is_none());
+        let (mut library, place, _file) = library("");
+        library.choose(Some(&place.path().join("nothing.toml").to_string_lossy())).expect("chosen");
+        assert!(library.parsed().is_none() && library.error().is_some());
+        library.choose(None).expect("cleared");
+        assert!(library.parsed().is_none() && library.error().is_none() && library.path().is_none());
     }
 
     #[test]

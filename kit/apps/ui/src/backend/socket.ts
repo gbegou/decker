@@ -5,7 +5,7 @@
 // (The Rust side of this is kit/crates/decker-cli/src/serve.rs.)
 
 import type { Call } from "../wire/Call";
-import type { MasterKind } from "../wire/MasterKind";
+import type { LibraryKind } from "../wire/LibraryKind";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 import type { Backend, ClipboardContents, Listener } from "./backend";
@@ -162,7 +162,7 @@ export class SocketBackend implements Backend {
     return askPath(fileFilter("file.reusable", "dks", "dkl", "pptx").name);
   }
 
-  async chooseLibrary(kind: MasterKind): Promise<string | null> {
+  async chooseLibrary(kind: LibraryKind): Promise<string | null> {
     return askPath((kind === "Notations" ? fileFilter("file.notations", "toml") : fileFilter("file.bibtex", "bib")).name);
   }
 
