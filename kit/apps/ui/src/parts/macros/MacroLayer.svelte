@@ -31,11 +31,9 @@
   /** Whether what was typed makes a usable file name. */
   const usable = $derived(macroFileName(name) !== "");
 
-  /** Makes the macro and forgets what was typed. */
-  function make(): void {
-    if (!usable) return;
-    void macros.make(macroFileName(name), scope, from === "" ? null : from);
-    name = "";
+  /** Makes the macro and forgets what was typed; the name stays when it is refused, to be changed. */
+  async function make(): Promise<void> {
+    if (usable && (await macros.make(macroFileName(name), scope, from === "" ? null : from))) name = "";
   }
 </script>
 
@@ -69,11 +67,12 @@
       class="dialog box"
       onsubmit={(event) => {
         event.preventDefault();
-        make();
+        void make();
       }}
     >
       <h2>{say("macros.newTitle")}</h2>
       <label>{say("macros.newName")} <input bind:value={name} /></label>
+      {#if macros.problem}<p class="problem" role="alert">{macros.problem}</p>{/if}
       <label>
         {say("macros.newScope")}
         <select bind:value={scope}>
@@ -106,6 +105,11 @@
     flex-direction: column;
     gap: 10px;
     padding: 20px;
+  }
+  .problem {
+    margin: 0;
+    color: var(--error);
+    overflow-wrap: anywhere;
   }
   .soft {
     color: var(--ink-soft);

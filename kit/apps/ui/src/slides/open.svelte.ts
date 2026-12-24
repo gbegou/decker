@@ -14,36 +14,23 @@
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn
 // again when it changes. That is why this file is called `.svelte.ts`.
 
-import type { EntrySummary } from "../wire/EntrySummary";
-import type { Spelled } from "../wire/Spelled";
 import type { Query } from "../wire/Query";
 import type { SlideSpan } from "../wire/SlideSpan";
-import { VersionCalls } from "../document/versions";
-import { Unsent } from "../document/unsent";
 import type { Backend } from "../backend/backend";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
-import { messageOf } from "../diagnosis/lines";
-import { InOrder } from "../document/order";
 import { readLatex } from "../document/latex";
 import { looksLikeWorks, textOf } from "../document/plain";
-import { nameOf } from "../settings/settings";
-import { showLibrary } from "../library/open.svelte";
-import type { MasterKind } from "../wire/MasterKind";
 import type { Call } from "../wire/Call";
 import type { Clipboard } from "../wire/Clipboard";
 import type { Container } from "../wire/Container";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
-import type { ExportFormat } from "../wire/ExportFormat";
 import type { ElementId } from "../wire/ElementId";
 import type { Event } from "../wire/Event";
-import type { Offer } from "../wire/Offer";
-import type { Outside } from "../wire/Outside";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
-import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
 import type { Size } from "../wire/Size";
 import type { SlideCommand } from "../wire/SlideCommand";
@@ -63,6 +50,8 @@ import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
 import { SlideSpell } from "./spell.svelte";
 import type { SlideSource } from "./source";
+import { OpenFile, openSession } from "../session/openFile.svelte";
+import type { Now } from "../wire/Now";
 
 /**
  * What decker last copied: the copy as the session gave it, and the same as plain
@@ -74,7 +63,7 @@ let copied: { clipboard: Clipboard; plain: string } | null = null;
 /** The size of a slide when nothing says otherwise: 16:9, as a new presentation has. */
 const USUAL_SIZE: Size = { width: 960, height: 540 };
 
-export class OpenPresentation implements SlideSource {
+export class OpenPresentation extends OpenFile implements SlideSource {
   /** The slides, in order. */
   slides = $state.raw<SlideId[]>([]);
   /** The page of each slide, once it has arrived. */
@@ -87,51 +76,15 @@ export class OpenPresentation implements SlideSource {
   model = $state.raw<Presentation | null>(null);
   /** The revision the model is of. */
   modelRevision = $state(-1);
-  /** What there is to say about the presentation, the most serious first. */
-  diagnostics = $state.raw<Diagnostic[]>([]);
-  /** Whether the session holds changes that it has not written in the folder of the presentation. */
-  private changed = $state(false);
-  /** Whether a save is on its way, or failed: the session wrote the folder, the file does not hold the work yet. */
-  private unwritten = $state(false);
-
-  /** Whether it has changes that are not saved. */
-  get modified(): boolean {
-    return this.changed || this.unwritten;
-  }
-  set modified(modified: boolean) {
-    this.changed = modified;
-  }
-
-  /** The names of what undo and redo would do, `null` when there is nothing. */
-  undoName = $state<string | null>(null);
-  redoName = $state<string | null>(null);
-  /** The number of the state of the presentation: it grows with every change. */
-  revision = $state(0);
-  /** Why the last thing asked was refused, until the next thing asked. */
-  refused = $state<string | null>(null);
-  /** What the last thing asked did, when nothing on the slide shows it; until the person closes it. */
-  told = $state<string | null>(null);
-  /** Whether unsaved work of an earlier run waits for the person to decide. */
-  recovery = $state(false);
-  /** What happened to the file outside decker, until the person has seen it. */
-  outside = $state<Outside>("Nothing");
-
   /**
    * The slide viewed at a click of its builds on the canvas, and that click; `null` when it
    * is shown with everything on it. See `viewedClick`.
    */
   private viewed = $state<{ slide: SlideId; click: number } | null>(null);
 
-  /** The name of the person: it signs what is signed. */
-  author = "";
-
   /** Called each time the session says it saved: a drawing's document then shows it again. */
   onsaved: (() => void) | null = null;
 
-  /** What its fields hold back until a pause in the typing. */
-  readonly unsent = new Unsent();
-  /** Stops listening to the pushes. */
-  private stop: () => void = () => {};
   /** Whether the model is being asked for now. */
   private pulling = false;
   /**
@@ -143,40 +96,10 @@ export class OpenPresentation implements SlideSource {
 
   /** Spelling: the misspelt words and the calls about them. */
   readonly spell: SlideSpell;
-  /** Its versions. */
-  readonly versions: VersionCalls;
-  /** Those waiting for the next description of the selection: see `nextShown`. */
-  private shownWaiting: (() => void)[] = [];
-  /** The folder the files of the presentation are in: its own for a folder, the working folder for a `.dks` file. */
-  folder = "";
-  /** Whether someone else changed the file since it was opened here, with unsaved work here: saving does not write it. */
-  fileChanged = $state(false);
 
-  private constructor(
-    private backend: Backend,
-    /** The number of the session. */
-    readonly session: SessionId,
-    /** Where the presentation is. */
-    readonly path: string,
-  ) {
+  private constructor(backend: Backend, session: SessionId, path: string) {
+    super(backend, session, path);
     this.spell = new SlideSpell(backend, session);
-    this.versions = new VersionCalls(backend, this);
-  }
-
-  /**
-   * Resolves when the session next describes the selection (after a click or a key), or
-   * after `patience` milliseconds if it does not: for a menu that opens where a click put
-   * the caret.
-   */
-  nextShown(patience = 400): Promise<void> {
-    return new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      const timer = setTimeout(done, patience);
-      this.shownWaiting.push(done);
-    });
   }
 
   /**
@@ -213,30 +136,22 @@ export class OpenPresentation implements SlideSource {
     notPresentation: string,
     copied: OpenPresentation | null = null,
   ): Promise<OpenPresentation> {
-    // The first pages may be pushed before the answer to "open" is handled: pushes are
-    // kept from now, and those of this session are read once its number is known.
-    const early: Push[] = [];
-    const stopEarly = backend.listen((push) => early.push(push));
-    const reply = await backend.call(call);
-    stopEarly();
-    if (reply.type !== "Opened") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
-    if (reply.value.kind !== "Presentation") {
-      await backend.call({ type: "Close", value: { session: reply.value.session } });
-      throw new CallFailed(notPresentation);
-    }
-    const open = new OpenPresentation(backend, reply.value.session, path);
-    open.recovery = reply.value.recovery;
-    open.folder = reply.value.folder;
-    open.author = author;
-    if (copied) open.showsMeanwhile(copied);
-    open.spell.start();
-    const hear = (push: Push) => {
-      if (push.session === open.session) open.receive(push.event);
-    };
-    early.forEach(hear);
-    open.stop = backend.listen(hear);
-    void open.pull();
-    return open;
+    return openSession(backend, call, async (reply, early) => {
+      if (reply.type !== "Opened") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+      if (reply.value.kind !== "Presentation") {
+        await backend.call({ type: "Close", value: { session: reply.value.session } });
+        throw new CallFailed(notPresentation);
+      }
+      const open = new OpenPresentation(backend, reply.value.session, path);
+      open.recovery = reply.value.recovery;
+      open.folder = reply.value.folder;
+      open.author = author;
+      if (copied) open.showsMeanwhile(copied);
+      open.spell.start();
+      open.hear(early);
+      void open.pull();
+      return open;
+    });
   }
 
   /**
@@ -255,21 +170,6 @@ export class OpenPresentation implements SlideSource {
   static async create(backend: Backend, path: string, title: string, theme: string): Promise<void> {
     const reply = await backend.call({ type: "CreatePresentation", value: { path, title, theme } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
-  }
-
-  /**
-   * Reads a PowerPoint file as a new presentation in the folder `path`. Gives what was
-   * not understood; throws `CallFailed` with the reason when it cannot be read.
-   */
-  static async importFrom(backend: Backend, source: string, path: string): Promise<Diagnostic[]> {
-    const reply = await backend.call({ type: "Import", value: { source, path } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-    return reply.type === "Imported" ? reply.value : [];
-  }
-
-  /** The name of the presentation: its folder's name. */
-  get name(): string {
-    return nameOf(this.path);
   }
 
   /** The slide shown on the canvas; `null` when none is. */
@@ -320,12 +220,6 @@ export class OpenPresentation implements SlideSource {
     return findElement(this.model, id);
   }
 
-  /** Signs what is signed from now on with a name. */
-  setAuthor(author: string): void {
-    this.author = author;
-    void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
-  }
-
   /**
    * Selects something else. Elements of the slide shown, and slides, are chosen at once
    * (a key pressed right after acts on them); what the session says of it follows, with
@@ -346,7 +240,7 @@ export class OpenPresentation implements SlideSource {
       this.shown = { ...shown, selection };
     }
     this.selecting += 1;
-    this.ask({ type: "SlidesSelect", value: { session: this.session, selection } }, () => {
+    this.ask({ type: "SlidesSelect", value: { session: this.session, selection } }, undefined, () => {
       // A selection refused is not answered with a `SlideShown`.
       this.selecting = Math.max(0, this.selecting - 1);
     });
@@ -391,20 +285,8 @@ export class OpenPresentation implements SlideSource {
     if (next && this.design === null && this.slide !== null) this.show(next.id);
   }
 
-  /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
-  readonly order = new InOrder(() => this.catchUp());
-
-  /** Asks the session where things stand now, ahead of the slides. */
-  private async catchUp(): Promise<void> {
-    // The answer would else be that there is nothing to save, just after a key in the source.
-    this.flush();
-    const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
-    if (reply.type !== "Now") return;
-    const { slides, modified, undo, redo } = reply.value;
+  protected override takeShown({ slides }: Now): void {
     if (slides) this.shown = slides;
-    this.modified = modified;
-    this.undoName = undo;
-    this.redoName = redo;
   }
 
   /** Runs an editing command on what is selected. */
@@ -419,31 +301,10 @@ export class OpenPresentation implements SlideSource {
   input(input: SlideInput): void {
     this.order.send(() => {
       this.selecting += 1;
-      this.ask({ type: "SlidesInput", value: { session: this.session, input } }, () => {
+      this.ask({ type: "SlidesInput", value: { session: this.session, input } }, undefined, () => {
         this.selecting = Math.max(0, this.selecting - 1);
       });
     });
-  }
-
-  /**
-   * What can complete a name being typed after `@` (works, acronyms), or in a formula
-   * (notations): the same as in a document.
-   */
-  async complete(typed: string, formula = false): Promise<Offer[]> {
-    const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
-    return reply.type === "Offers" ? reply.value : [];
-  }
-
-  /** What the person wrote about these entries: those that have a summary. */
-  async summaries(keys: string[]): Promise<EntrySummary[]> {
-    const reply = await this.backend.call({ type: "Summaries", value: { session: this.session, keys } });
-    return reply.type === "Summaries" ? reply.value : [];
-  }
-
-  /** Draws symbols as they print, each an SVG; `null` for one that cannot be drawn. */
-  async drawSymbols(symbols: Spelled[]): Promise<(string | null)[]> {
-    const reply = await this.backend.call({ type: "DrawSymbols", value: { symbols } });
-    return reply.type === "Drawn" ? reply.value : symbols.map(() => null);
   }
 
   /** Reads a formula written in LaTeX as Typst math; `null` when it cannot. */
@@ -460,57 +321,10 @@ export class OpenPresentation implements SlideSource {
     this.order.send(() => this.ask({ type: "SlidesRedo", value: { session: this.session } }));
   }
 
-  save(): void {
-    this.flush();
-    // Said to be saved only once the file is: it can be full, held by another program, or changed by someone.
-    this.unwritten = this.modified || this.fileChanged;
-    this.ask({ type: "Save", value: { session: this.session } }, undefined, () => (this.unwritten = false));
-  }
-
-  /**
-   * Saves over the file even though someone else changed it since it was opened here: what
-   * the person chose when asked. Throws `CallFailed` with the reason when it cannot.
-   */
-  async saveOver(): Promise<void> {
-    this.flush();
-    const reply = await this.backend.call({ type: "SaveOver", value: { session: this.session } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-    this.fileChanged = false;
-    this.unwritten = false;
-  }
-
-  /**
-   * Keeps a copy of the presentation, as it is now, at `path`: a `.dks` file when it ends so,
-   * otherwise a folder, which must not exist yet or be empty. The versions go with it. Throws
-   * `CallFailed` with the reason when it cannot.
-   */
-  async saveAs(path: string): Promise<void> {
-    this.flush();
-    const reply = await this.backend.call({ type: "SaveAs", value: { session: this.session, path } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-  }
-
-  /** Has what was typed and not sent yet sent now. */
-  flush(): void {
-    this.unsent.send();
-  }
-
   /** Every place where some words are, in the slides and their notes. */
   async find(query: Query): Promise<SlideSpan[]> {
     const reply = await this.backend.call({ type: "Find", value: { session: this.session, query } });
     return reply.type === "FoundInSlides" ? reply.value : [];
-  }
-
-  /** Reads the presentation again from its file, dropping what was not saved. */
-  reload(): void {
-    this.outside = "Nothing";
-    this.ask({ type: "Reload", value: { session: this.session } }, undefined, () => (this.fileChanged = this.unwritten = false));
-  }
-
-  /** Takes the recovered work as the presentation, or drops it. */
-  recover(take: boolean): void {
-    this.recovery = false;
-    this.ask({ type: "Recover", value: { session: this.session, take } });
   }
 
   /** Puts what is selected on the clipboard. Gives whether there was something. */
@@ -567,50 +381,11 @@ export class OpenPresentation implements SlideSource {
     }
   }
 
-  /**
-   * Shows the window of the person's library, to cite in this presentation: the one that is open, in
-   * whatever app, or a new one. Why it could not be is said where refusals are.
-   */
-  async showLibrary(kind: MasterKind): Promise<void> {
-    try {
-      await showLibrary(this.backend, kind, this.session);
-    } catch (error) {
-      this.refused = say("manager.notShown", { why: error instanceof Error ? error.message : String(error) });
-    }
-  }
-
-  /**
-   * Makes a picture part of the presentation (it is copied into its folder unless it is
-   * there already) and gives the path an element names it by.
-   */
-  async addPicture(path: string): Promise<string> {
-    const reply = await this.backend.call({ type: "AddPicture", value: { session: this.session, path } });
-    if (reply.type === "Path") return reply.value;
-    throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
-  }
-
-  /** Makes a picture given as bytes (base64) part of the presentation: see `AddPictureData`. */
-  async addPictureData(name: string, data: string): Promise<string> {
-    const reply = await this.backend.call({ type: "AddPictureData", value: { session: this.session, name, data } });
-    if (reply.type === "Path") return reply.value;
-    // The window shows why, wherever the picture came from (a drop, a paste).
-    this.refused = reply.type === "Failed" ? reply.value : "no path";
-    throw new CallFailed(this.refused);
-  }
-
   /** Writes a PDF: of the handout, of the talk, or of every slide. Resolves when it is written. */
   async exportPdf(path: string, of: SlidesPdf): Promise<void> {
     this.flush();
     const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, of } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
-  }
-
-  /** Writes the presentation in another format. Gives what could not be written as the presentation has it. */
-  async exportAs(format: ExportFormat, path: string): Promise<Diagnostic[]> {
-    this.flush();
-    const reply = await this.backend.call({ type: "Export", value: { session: this.session, format, path } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-    return reply.type === "Exported" ? reply.value : [];
   }
 
   /** The page of a slide at a click, to present it; `null` when there is no such slide. */
@@ -632,17 +407,6 @@ export class OpenPresentation implements SlideSource {
     return naturalSize(this.backend, this.session, source);
   }
 
-  /** The presentation as its file, `presentation.toml`, as it would be saved now. */
-  async source(): Promise<string> {
-    const reply = await this.backend.call({ type: "Source", value: { session: this.session } });
-    return reply.type === "Source" ? reply.value : "";
-  }
-
-  /** Makes the presentation the one this text of `presentation.toml` describes. */
-  setSource(text: string): void {
-    this.ask({ type: "SetSource", value: { session: this.session, text } });
-  }
-
   /**
    * What to do to show the place of a remark (the slide it is about, and its element),
    * `null` when it has no place on a slide.
@@ -660,25 +424,6 @@ export class OpenPresentation implements SlideSource {
     this.flush();
     this.stop();
     await this.backend.call({ type: "Close", value: { session: this.session } });
-  }
-
-  /**
-   * Makes a call whose result comes as pushes. Why it was refused, or could not be made at all,
-   * is kept for the window: the status bar says it (the log has it already, see diagnosis/calls.ts).
-   */
-  private ask(call: Call, failed?: () => void, done?: () => void): void {
-    this.refused = null;
-    const refuse = (reason: string) => {
-      this.refused = reason;
-      failed?.();
-    };
-    this.backend.call(call).then(
-      (reply) => {
-        if (reply.type === "Failed") refuse(reply.value);
-        else done?.();
-      },
-      (error: unknown) => refuse(say("call.failed", { reason: messageOf(error) })),
-    );
   }
 
   /**
@@ -723,7 +468,7 @@ export class OpenPresentation implements SlideSource {
   }
 
   /** Takes in what the session says. */
-  private receive(event: Event): void {
+  protected override receive(event: Event): void {
     switch (event.type) {
       case "SlideDelta":
         this.takeDelta(event.value);
@@ -733,28 +478,14 @@ export class OpenPresentation implements SlideSource {
         // the last one is shown.
         this.selecting = Math.max(0, this.selecting - 1);
         if (this.selecting === 0 && event.value.revision >= this.revision) this.shown = event.value;
-        this.shownWaiting.splice(0).forEach((done) => done());
-        break;
-      case "Refused":
-        this.refused = event.value;
+        this.described();
         break;
       case "Saved":
-        this.modified = false;
+        super.receive(event);
         this.onsaved?.();
         break;
-      case "Outside":
-        this.outside = event.value;
-        break;
-      case "MadeAgain":
-        this.told = say("outside.madeAgain", { path: event.value });
-        break;
-      case "FileChanged":
-        this.fileChanged = true;
-        this.unwritten = true;
-        break;
       default:
-        // The events of documents (`Delta`, `Shown`, `Done`) are not sent for slides.
-        break;
+        super.receive(event);
     }
   }
 }

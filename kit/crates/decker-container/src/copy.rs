@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::error::ContainerError;
-use crate::zipped::{listing_with, MainText};
+use crate::listing::{listing_with, MainText};
 
 /// Copies the folder of a document, with everything a file would carry (the versions
 /// included; see `zipped.rs` for what stays out), to a place that does not exist yet or is

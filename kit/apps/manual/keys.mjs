@@ -6,7 +6,7 @@
 //
 // The tables are functions of the open document (`commandsOf(document, window)`), called here
 // with stand-ins: only the names and the keys are read, no command is run. The order is that
-// of the menus, read from the source of the windows (`Editor.svelte`).
+// of the menus (`menus.ts` of each app).
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,14 +21,6 @@ const standIn = new Proxy(function () {}, {
   get: (_, name) => (name === Symbol.toPrimitive ? () => "" : name === Symbol.iterator ? [][Symbol.iterator] : standIn),
   apply: () => standIn,
 });
-
-/** The menus written in an `Editor.svelte`, as `[{ title, items }]`. */
-async function menusOf(app, constant, parts) {
-  const source = await readFile(join(apps, app, "src/Editor.svelte"), "utf8");
-  const found = source.match(new RegExp(`const ${constant}: Menu\\[\\] = (\\[[\\s\\S]*?\\n  \\]);`));
-  if (!found) throw new Error(`no list of menus named ${constant} in ${app}/src/Editor.svelte`);
-  return new Function(...Object.keys(parts), `return ${found[1]};`)(...Object.values(parts));
-}
 
 /** Fails when two commands of an app have the same keys: only the first would ever run. */
 function oneEach(app, commands) {
@@ -65,19 +57,15 @@ let text;
 try {
   const { say, speakOfSlides } = await load("ui/src/words/words.ts");
   const { shownShortcut } = await load("ui/src/commands/shortcut.ts");
-  const { DIAGNOSIS_ITEMS } = await load("ui/src/diagnosis/commands.ts");
-  const { TABLE_MENU } = await load("stage/src/tableCommands.ts");
   const { SPEAKER_KEYS } = await load("ui/src/talk/keys.ts");
-  const parts = { DIAGNOSIS_ITEMS, TABLE_MENU, macros: null };
-
   /** The tables of an app: one for each menu, a line for each command. */
-  const tables = async (app, constant) => {
+  const tables = async (app, menus) => {
     speakOfSlides(app === "stage");
     const { commandsOf } = await load(`${app}/src/commands.ts`);
     const commands = commandsOf(standIn, standIn);
     oneEach(app, commands.all());
     if (app === "stage") aboutSlides(commands.all(), say);
-    return (await menusOf(app, constant, parts))
+    return (await load(`${app}/src/menus.ts`))[menus](standIn)
       .map(({ title, items }) => {
         const lines = items
           .filter((id) => id !== "|")
@@ -106,7 +94,7 @@ Ctrl and **⌥** for Alt.
 ${await tables("write", "documentMenus")}
 ## decker Stage
 
-${await tables("stage", "menus")}
+${await tables("stage", "menusOf")}
 ## decker Talk
 
 These keys work in the window of the speaker and in that of the audience, so a clicker works too.

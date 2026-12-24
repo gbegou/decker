@@ -94,7 +94,7 @@
         void macros.choose(null);
       }}>{say("macros.pythonAutomatic")}</button>
     <button type="button" onclick={() => void macros.openFolder("Person")}>{say("openMacroFolder")}</button>
-    <button type="button" onclick={() => (macros.making = true)}>{say("newMacro")}</button>
+    <button type="button" disabled={macros.busy} onclick={() => macros.startMaking()}>{say("newMacro")}</button>
   </div>
 </section>
 

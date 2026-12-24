@@ -1,0 +1,50 @@
+<!--
+  The lines over the pages about the file that is open: what was just done with it, and what the
+  person is asked: to recover unsaved work, to choose when someone else changed the file.
+-->
+<script lang="ts">
+  import type { FileWork } from "../session/fileWork.svelte";
+  import type { OpenFile } from "../session/openFile.svelte";
+  import { say } from "../words/words";
+  import Told from "./Told.svelte";
+
+  interface Props {
+    /** The document or the presentation. */
+    file: OpenFile;
+    /** What the window does with files. */
+    work: FileWork;
+  }
+  let { file, work }: Props = $props();
+</script>
+
+{#if file.told}<Told text={file.told} onclose={() => (file.told = null)} />{/if}
+{#if file.recovery}
+  <div class="question" role="alert">
+    {say("recovery.question")}
+    <button type="button" data-answer="take" onclick={() => file.recover(true)}>{say("recovery.take")}</button>
+    <button type="button" data-answer="drop" onclick={() => file.recover(false)}>{say("recovery.drop")}</button>
+  </div>
+{/if}
+{#if work.exported}
+  <Told
+    text={say("export.done", { path: work.exported.path })}
+    remarks={work.exported.remarks}
+    label={say("export.remarks")}
+    onclose={() => (work.exported = null)}
+  />
+{/if}
+{#if file.fileChanged}
+  <div class="question" role="alert" data-question="file-changed">
+    {say("fileChanged.question")}
+    <button type="button" data-answer="replace" onclick={() => void work.replaceTheirVersion()}>{say("fileChanged.replace")}</button>
+    <button type="button" data-answer="copy" onclick={() => void work.saveAs()}>{say("fileChanged.copy")}</button>
+    <button type="button" data-answer="reload" onclick={() => file.reload()}>{say("outside.reload")}</button>
+    <button type="button" data-answer="keep" onclick={() => (file.fileChanged = false)}>{say("fileChanged.keep")}</button>
+  </div>
+{/if}
+{#if file.outside === "Reloaded"}
+  <div class="question">
+    {say("outside.reloaded")}
+    <button type="button" onclick={() => (file.outside = "Nothing")}>{say("news.close")}</button>
+  </div>
+{/if}

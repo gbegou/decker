@@ -49,7 +49,9 @@ mod error;
 mod full_path;
 mod home;
 mod kind;
+mod listing;
 mod scratch;
+mod stamp;
 mod working;
 mod zipped;
 
@@ -62,6 +64,7 @@ pub use error::ContainerError;
 pub use full_path::{existing_path, full_path};
 pub use home::Home;
 pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION_EXTENSION};
+pub use listing::MainText;
 pub use scratch::Scratch;
 pub use working::{Finished, Saved, Working};
-pub use zipped::{pack, pack_with, peek, unpack, MainText};
+pub use zipped::{pack, pack_with, peek, unpack};

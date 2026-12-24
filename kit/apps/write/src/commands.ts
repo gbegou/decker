@@ -4,6 +4,7 @@
 // menus read the registry. Their names and help are in the words table
 // (kit/apps/ui/src/words/en.ts) under the same id.
 
+import { say } from "$ui/words/words";
 import { Registry, type CommandId } from "$ui/commands/registry";
 import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
@@ -156,10 +157,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     if (way === "split") {
       const merged = mergeAt(kind.value, cell);
       if (merged) document.run({ type: "UnmergeCells", value: { block: cell.block, row: merged.row, column: merged.column } });
+      else document.refused = say("splitCell.none");
       return;
     }
     const merge = widerMerge(kind.value, cell, way);
     if (merge) document.run({ type: "MergeCells", value: { block: cell.block, merge } });
+    else document.refused = say("mergeCells.none");
   };
   const inCell = (): boolean => cellOf(document.shown?.selection) !== null;
 

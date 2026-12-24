@@ -8,7 +8,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { onMac, shownShortcut } from "$ui/commands/shortcut";
-  import { compared, identifierIn, isSame, mergedFields, NOTHING, only, reduced, takenOf, type Chosen, type Comparison, type Filter } from "$ui/library/browse";
+  import { identifierIn, isSame, NOTHING, only, reduced, type Chosen, type Comparison, type Filter } from "$ui/library/browse";
   import type { OpenLibrary } from "$ui/library/open.svelte";
   import KeywordsView from "$ui/parts/bibliography/KeywordsView.svelte";
   import PasteImport from "$ui/parts/bibliography/PasteImport.svelte";
@@ -28,6 +28,7 @@
   import Filters from "./Filters.svelte";
   import LookUp from "./LookUp.svelte";
   import SeveralEntries from "./SeveralEntries.svelte";
+  import { mergeOffer, proposalOffer, recordOffer, type Offer } from "./offers";
   import type { Tools } from "./tools";
 
   interface Props {
@@ -40,23 +41,6 @@
   const SORTS: SortBy[] = ["author", "year", "title", "key"];
   /** The fields the form leaves to other places of the window. */
   const ELSEWHERE = ["comment", "annotation", "annote", "review", "file"];
-
-  /** Values offered for an entry, to be taken one by one. */
-  interface Offer {
-    title: string;
-    /** Who offers, when it is an assistant. */
-    by?: string;
-    why: string;
-    /** The entry there is; `null` for a new one. */
-    old: string | null;
-    rows: Comparison[];
-    kind: { now: string; value: string } | null;
-    apply: string;
-    /** Takes what was chosen; gives the key of the entry written. */
-    take: (rows: Comparison[], kind: string | null) => Promise<string | null>;
-    /** What leaving it means, for a proposal: it is answered with a no. */
-    leave?: () => Promise<void>;
-  }
 
   /** What the right side shows in place of the entry chosen. */
   type Side =
@@ -231,59 +215,20 @@
 
   /** Shows a record found for an identifier beside the entry it is for, or as a new entry. */
   function offerRecord(record: WorkEdit, old: string | null): void {
-    const now = all.find((work) => work.key === old) ?? null;
-    offer({
-      title: say("manager.compare.lookUp"),
-      why: "",
-      old,
-      rows: compared(now?.fields ?? [], record.fields),
-      kind: now && now.kind === record.kind ? null : { now: now?.kind ?? "", value: record.kind },
-      apply: say(old === null ? "manager.compare.create" : "manager.compare.apply"),
-      take: (rows, kind) => library.takeFields(old, kind, null, takenOf(rows)),
-    });
+    offer(recordOffer(library, all, record, old));
   }
 
   function review(proposal: LibraryProposal): void {
-    if (proposal.what.type !== "Entry") return;
-    const { key, new_key, kind, fields } = proposal.what.value;
-    const now = all.find((work) => work.key === key) ?? null;
-    offer({
-      title: key === null ? say("manager.compare.new") : say("manager.compare.change", { key }),
-      by: proposal.by,
-      why: proposal.why,
-      old: key,
-      rows: fields.map((field) => ({ ...field, take: field.now.trim() === "" })),
-      kind: kind && kind !== now?.kind ? { now: now?.kind ?? "", value: kind } : null,
-      apply: say(key === null ? "manager.compare.create" : "manager.compare.apply"),
-      take: (rows, taken) => library.answer(proposal.id, { type: "Fields", value: { key: key === null ? new_key : null, kind: taken, fields: takenOf(rows) } }),
-      leave: async () => void (await library.answer(proposal.id, { type: "Dismiss" })),
-    });
+    offer(proposalOffer(library, all, proposal));
   }
 
   /** Offers to make one entry of several: the first one chosen stays. */
   function merge(): void {
-    const [into, ...others] = chosen.keys.flatMap((key) => all.find((work) => work.key === key) ?? []);
-    if (!into || others.length === 0) return;
-    offer({
-      title: say("manager.compare.merge", { key: into.key }),
-      why: "",
-      old: into.key,
-      rows: compared(into.fields, mergedFields(into, others)).map((row) => (row.name === "file" ? { ...row, take: true } : row)),
-      kind: null,
-      apply: say("manager.mergeTitle"),
-      take: async (rows) => {
-        const taken = takenOf(rows);
-        const names = new Set(taken.map((field) => field.name));
-        const fields = [...into.fields.filter((field) => !names.has(field.name)), ...taken];
-        const work = { kind: into.kind, key: into.key, fields };
-        await library.changeWorks({ type: "Merge", value: { into: into.key, from: others.map((other) => other.key), work } });
-        return into.key;
-      },
-    });
+    offer(mergeOffer(library, chosen.keys.flatMap((key) => all.find((work) => work.key === key) ?? [])));
   }
 
-  function offer(next: Offer): void {
-    leave(() => (side = { type: "offer", offer: next }));
+  function offer(next: Offer | null): void {
+    if (next) leave(() => (side = { type: "offer", offer: next }));
   }
 
   async function takeOffer(rows: Comparison[], kind: string | null): Promise<void> {

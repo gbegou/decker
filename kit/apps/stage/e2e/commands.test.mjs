@@ -255,3 +255,69 @@ test("the rows and columns of a table are added where asked, taken out, joined a
   await settled(page, file, (all) => !size(all).includes("corner"), "the first row gone");
   await page.close();
 });
+
+test("each panel of the View menu opens and closes, and the zoom comes back", async () => {
+  const { page } = await boxes();
+  for (const [command, pane] of Object.entries({
+    toggleSorter: "sorter",
+    toggleNotes: "notes",
+    toggleInspector: "inspector",
+    toggleSlideSource: "source",
+    toggleReview: "review",
+    toggleVersions: "versions",
+    toggleRemarks: "remarks",
+  })) {
+    const shown = async () => (await page.locator(`[data-pane=${pane}]`).count()) > 0;
+    const was = await shown();
+    await run(page, "View", command);
+    await until(async () => (await shown()) !== was, `${command} to change the window`);
+    if (!was) assert.ok((await page.locator(`[data-pane=${pane}]`).innerText()).trim() !== "", `${pane} shows something`);
+    await run(page, "View", command);
+    await until(async () => (await shown()) === was, `${command} to change it back`);
+  }
+  await run(page, "Macros", "toggleMacros");
+  await page.locator("[data-pane=macros]").waitFor();
+  await run(page, "Macros", "toggleMacros");
+  await page.locator("[data-pane=macros]").waitFor({ state: "detached" });
+
+  const width = async () => (await page.locator(".sheet").first().boundingBox()).width;
+  const start = await width();
+  await run(page, "View", "zoomIn");
+  await until(async () => (await width()) > start + 5, "a larger slide");
+  await run(page, "View", "zoomReset");
+  await until(async () => Math.abs((await width()) - start) < 1, "the slide as it was");
+  await run(page, "View", "zoomOut");
+  await until(async () => (await width()) < start - 5, "a smaller slide");
+  await page.close();
+});
+
+test("the last command is done again, and the fields of the footer and the references have their commands", async () => {
+  const { page, file } = await rig.open();
+  await page.locator("[data-slide-item]").nth(1).click();
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 0, "the elements of the slide");
+  const count = () => page.locator("rect.frame[data-element]").count();
+  const before = await count();
+  await run(page, "Insert", "insertEllipse");
+  await until(async () => (await count()) === before + 1, "the ellipse");
+  await run(page, "Edit", "repeatLast");
+  await until(async () => (await count()) === before + 2, "another ellipse");
+
+  const text = async () => {
+    await page.keyboard.press("Control+s");
+    return readFile(file, "utf8");
+  };
+  for (const [command, written] of [["insertDateField", /\{\{date\}\}/], ["insertFooterField", /\{\{presentation\}\}/]]) {
+    const start = await text();
+    await run(page, "Insert", command);
+    await until(async () => {
+      const now = await text();
+      return now !== start && written.test(now);
+    }, `${command} in the file`);
+    await typesets(page, command);
+  }
+  const slides = await page.locator("[data-slide-item]").count();
+  await run(page, "Slide", "newReferencesSlide");
+  await until(async () => (await page.locator("[data-slide-item]").count()) === slides + 1, "the slide of references");
+  await until(async () => /type = "references"/.test(await text()), "the references in the file");
+  await page.close();
+});

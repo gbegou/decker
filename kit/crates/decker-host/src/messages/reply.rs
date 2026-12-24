@@ -1,0 +1,222 @@
+//! What a window is answered: [`Reply`]. See `messages.rs`.
+
+use super::{Now, OpenedKind, OutlineEntry, SessionId};
+use crate::clipboard::{LatexFormula, RichCopy};
+use crate::diagnosis::DiagnosisReply;
+use crate::follow::Followed;
+use crate::macros::{Interpreter, MacroConsent, MacroList};
+use crate::manager::ManagerReply;
+use crate::scripting::Measures;
+use crate::sharing::Received;
+use crate::talk::PdfTalk;
+use crate::versions::VersionList;
+use decker_doc::edit::Span;
+use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review};
+use decker_layout::Layout;
+use decker_session::{
+    Carried, EntrySummary, FoundMisspelt, LanguageUse, LibraryChanged, LibraryView, MacroReview, NotationLibraryView,
+    Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle,
+    SlidesCompared, SlidesOverview, Squiggle, Suggestion, WorkChanged, Works,
+};
+use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
+use decker_slides::Presentation;
+use serde::Serialize;
+use ts_rs::TS;
+// For the links of the documentation only.
+#[cfg(doc)]
+use super::Call;
+
+/// The answer to a [`Call`].
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+#[serde(tag = "type", content = "value")]
+pub enum Reply {
+    /// Done. What it changed, if anything, comes as pushes.
+    Done,
+    /// The call could not be done, with why as a sentence for the person.
+    Failed(String),
+    /// A document was opened.
+    Opened {
+        /// The session to name in the calls that follow.
+        session: SessionId,
+        /// Whether the last run left unsaved work: the person is asked whether to
+        /// take it, and [`Call::Recover`] says which.
+        recovery: bool,
+        /// Whether what was opened is a Typst project: it is edited as source only,
+        /// and few calls mean something for it (see `project.rs`). The same as `kind`
+        /// being [`OpenedKind::Project`], kept for the windows that read it.
+        source_only: bool,
+        /// What was opened.
+        kind: OpenedKind,
+        /// The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
+        /// file, its working folder. Pictures and videos are read from it.
+        folder: String,
+    },
+    /// What is selected and what can be undone.
+    Now(Box<Now>),
+    /// The headings of the document, in order.
+    Outline(Vec<OutlineEntry>),
+    /// A block; `None` when the document has no such block (any more).
+    Block(Option<Box<Block>>),
+    /// The title block and the layout.
+    Whole {
+        /// The title block.
+        meta: Box<Metadata>,
+        /// The layout.
+        layout: Box<Layout>,
+    },
+    /// What can complete the name being typed.
+    Offers(Vec<Offer>),
+    /// The entries asked about that have a summary.
+    Summaries(Vec<EntrySummary>),
+    /// The document as source.
+    Source(String),
+    /// The places where the words looked for are, in the order of the document.
+    Found(Vec<Span>),
+    /// The places where the words looked for are, in the reading order of the presentation.
+    FoundInSlides(Vec<SlideSpan>),
+    /// The selection as source; `None` when nothing is selected.
+    Copied(Option<String>),
+    /// The selection as source and as HTML; `None` when nothing is selected.
+    CopiedRich(Option<RichCopy>),
+    /// A formula of LaTeX in Typst's math.
+    Formula(LatexFormula),
+    /// The tracked changes and the comments. Boxed because it is large.
+    Review(Box<Review>),
+    /// The layouts a document can start from, the usual one first.
+    Bases(Vec<Layout>),
+    /// The names of fonts, in alphabetical order.
+    Fonts(Vec<String>),
+    /// The path of a file, relative to the document's folder.
+    Path(String),
+    /// The versions of the document. Boxed because it is large.
+    Versions(Box<VersionList>),
+    /// The shared place asks who is there: the window asks the person for a user name
+    /// and an access token, and makes the call again with them.
+    NeedsKey,
+    /// What receiving brought.
+    Received(Received),
+    /// The document was written in another format: what could not be written as the
+    /// document has it, and what was done instead. Empty when all of it was.
+    Exported(Vec<Diagnostic>),
+    /// A file of another format was read as a new document: what was not understood,
+    /// and what was done instead. Empty when all of it was.
+    Imported(Vec<Diagnostic>),
+    /// A Word file was merged into the document.
+    Merged {
+        /// Who saved the file last: their name signs the changes.
+        from: String,
+        /// How many places both sides had changed: their wording shows there as a
+        /// change, and rejecting it keeps ours.
+        conflicts: usize,
+        /// What was not understood in the file, and what was done instead.
+        remarks: Vec<Diagnostic>,
+    },
+    /// A presentation, whole. Boxed because it is large.
+    SlidesModel(Box<Presentation>),
+    /// What is selected in a presentation, copied.
+    SlidesCopied {
+        /// The copy: the window keeps it on the clipboard as its JSON, and sends it
+        /// back to paste ([`decker_slides::edit::Command::Paste`]).
+        clipboard: Clipboard,
+        /// The same as plain text, for other programs.
+        plain: String,
+    },
+    /// The page of a slide at a click; `None` when there is no such slide. Boxed
+    /// because a page is large.
+    SlidesPage(Option<Box<SlidePage>>),
+    /// The layers of the slide asked for ([`Call::SlidesLayers`]); `None` when it has no
+    /// builds (its page is shown), or when the presentation has no such slide.
+    SlidesLayers(Option<Box<SlideLayers>>),
+    /// The slides of another presentation, to choose from. Boxed because it is large.
+    SlidesOverview(Box<SlidesOverview>),
+    /// What changed between two versions of a presentation. Boxed because it is large.
+    SlidesCompared(Box<SlidesCompared>),
+    /// The natural size of a picture, in points; `None` for a file that is no picture.
+    PictureSize(Option<decker_slides::Size>),
+    /// Slides or layouts were brought: what the person should know of it.
+    SlidesBrought(Carried),
+    /// A window is attached to a session: what it holds.
+    Followed(Followed),
+    /// The works of the bibliography. Boxed because it is large.
+    Works(Box<Works>),
+    /// What a change of the works did.
+    WorksChanged(Box<WorkChanged>),
+    /// The master library, as summaries. Boxed because it is large.
+    Library(Box<LibraryView>),
+    /// What a change of a master file did.
+    LibraryChanged(Box<LibraryChanged>),
+    /// The master notations file, as summaries. Boxed because it is large.
+    NotationLibrary(Box<NotationLibraryView>),
+    /// The notations of the document. Boxed because it is large.
+    Notations(Box<Notations>),
+    /// What a change of the notations did.
+    NotationsChanged(Box<NotationsChanged>),
+    /// Symbols drawn, each as an SVG picture; `None` for one that cannot be.
+    Drawn(Vec<Option<String>>),
+    /// The definitions of a preamble, each with what accepting it would do.
+    PreambleRead(Vec<MacroReview>),
+    /// The word at a place and its suggestions; `None` when there is no word there.
+    Suggestions(Option<Suggestion>),
+    /// The next misspelt word of a document; `None` when nothing is misspelt.
+    NextMisspelt(Option<FoundMisspelt>),
+    /// The languages of the document and which have a dictionary.
+    Languages(Vec<LanguageUse>),
+    /// The misspelt words with their boxes on the pages asked for.
+    Squiggles(Vec<Squiggle>),
+    /// The misspelt words of the slides asked for (ranks `first` to `last`), with their boxes
+    /// on the slide.
+    SlideSquiggles(Vec<SlideSquiggle>),
+    // The replies of scripts (see `scripting.rs`).
+    /// The host's side of the handshake.
+    Hello {
+        /// The protocol the host speaks.
+        protocol: u32,
+        /// The version of the program.
+        decker: String,
+        /// The fingerprint of the schema the Python types were generated from.
+        schema: String,
+        /// What the host can do, by name.
+        capabilities: Vec<String>,
+    },
+    /// The answers of a batch, in the order of its calls; the last is a failure when the
+    /// batch stopped.
+    Batch(Vec<Reply>),
+    /// All the blocks of the document, at a revision. A script keeps them until the
+    /// revision changes.
+    Blocks {
+        /// The revision of the document they are of.
+        revision: u64,
+        /// The blocks, in order.
+        blocks: Vec<Block>,
+    },
+    /// What is selected.
+    Selection(Selection),
+    /// The pages are typeset: how it came out.
+    Settled(Settled),
+    /// The blocks that Markdown made, in order.
+    Inserted(Vec<BlockId>),
+    /// A picture, as PNG bytes in base64 (JSON has no bytes).
+    Png(String),
+    /// The sizes of the page and the text.
+    Measures(Measures),
+    /// What is selected in a presentation.
+    SlidesSelection(SlideSelection),
+    // The replies of macros (see `macros/`).
+    /// The macros of a document, and what the window needs to show them.
+    MacroList(Box<MacroList>),
+    /// Which Python runs macros.
+    MacroInterpreter(Interpreter),
+    /// The macro came with the document and the person has not agreed yet to run those: the
+    /// window shows its text and asks, then makes the call again with `consent`.
+    MacroNeedsConsent(MacroConsent),
+    /// What a window asked for a diagnosis. Boxed because the state is large.
+    Diagnosis(Box<DiagnosisReply>),
+    /// What the window of a library is answered.
+    Manager(Box<ManagerReply>),
+
+    // The replies of decker Talk (see `talk.rs`).
+    /// The pages and notes of a PDF opened to be presented. Boxed because it is large.
+    PdfTalk(Box<PdfTalk>),
+    /// A page of a PDF; `None` when there is no such page. Boxed because a page is large.
+    PdfPage(Option<Box<PageView>>),
+}

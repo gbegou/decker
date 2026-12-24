@@ -63,3 +63,16 @@ export async function menu(page, title, command) {
   await page.getByRole("menuitem", { name: title, exact: true }).click();
   await page.locator(`[data-menu-command=${command}]`).click();
 }
+
+/** The box of the caret once it has stopped moving: every key sent has been answered. */
+export async function caretAtRest(page) {
+  let last = null;
+  return until(async () => {
+    const box = await page.locator(".caret").boundingBox();
+    const still = box && last && Math.abs(box.x - last.x) < 0.5 && Math.abs(box.y - last.y) < 0.5;
+    last = box;
+    // Looked at again after a moment longer than a key takes to come back.
+    if (!still) await new Promise((resolve) => setTimeout(resolve, 250));
+    return still ? box : null;
+  }, "the caret to rest");
+}

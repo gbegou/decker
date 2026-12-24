@@ -33,7 +33,8 @@ use crate::earlier::{start, Started, FRESH, OLD};
 use crate::error::ContainerError;
 use crate::full_path::existing_path;
 use crate::kind::Kind;
-use crate::zipped::{content_stamp, pack, peek, quick_stamp, unpack};
+use crate::stamp::{content_stamp, quick_stamp};
+use crate::zipped::{pack, peek, unpack};
 
 /// The name of the note kept beside a working folder.
 pub(crate) const NOTE_FILE: &str = "work.json";

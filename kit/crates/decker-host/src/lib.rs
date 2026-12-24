@@ -26,6 +26,7 @@ mod clipboard;
 mod compare;
 pub mod diagnosis;
 mod drawing;
+mod exchange;
 mod files;
 mod follow;
 pub mod frame;
