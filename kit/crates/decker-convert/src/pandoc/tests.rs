@@ -114,7 +114,7 @@ fn citations_and_cross_references_are_kept() {
     assert!(markdown.contains("Deep **water** [@stokes1847, p. 3], as @airy1845 said."), "{markdown}");
     assert!(markdown.contains("See @fig:tank and @eq:one."), "{markdown}");
     assert!(markdown.contains("![The tank.](figures/tank.png){#fig:tank width=\"60%\"}"), "{markdown}");
-    assert!(markdown.contains(": The runs. {#tab:runs}"), "{markdown}");
+    assert!(markdown.contains(": The runs. {#tbl:runs}"), "{markdown}");
     assert!(markdown.contains("::: {#refs}\n:::"), "{markdown}");
 }
 
@@ -204,4 +204,33 @@ fn pandoc_reads_the_exported_file() {
     let html = std::fs::read_to_string(to.join("paper.html")).expect("read");
     // `--citeproc` found the entries cited.
     assert!(html.contains("Fellowes"), "{html}");
+}
+
+#[test]
+fn references_are_those_of_pandoc_crossref() {
+    let text = "# Method {#sec:method}\n\n# Thanks {#sec:thanks .unnumbered}\n\nSee @tab:runs, @run:speed, @thm:a, -@sec:method, \
+                [@sec:method]{.page} and @sec:thanks.\n\n| a |\n| --- |\n| 1 |\n\n: Runs. {#tab:runs widths=\"40%\"}\n\n\
+                ```python\nrun()\n```\n\n: Speed. {#run:speed}\n\n::: {#thm:a .theorem name=\"Lagrange\"}\nTrue.\n:::\n\n\
+                ::: {.proof}\nClear.\n:::\n\n$$ x $$ {.unnumbered}\n\n::: {.tables}\n:::\n";
+    let written = written(text);
+    for expected in [
+        "codeBlockCaptions: true\n",
+        "See @tbl:runs, @lst:speed, [Theorem\u{a0}1](#thm:a), [-@sec:method], [-@sec:method] and [Thanks](#sec:thanks).",
+        ": Runs. {#tbl:runs}\n",
+        ": Speed. {#lst:speed}\n",
+        "\n**Theorem 1 (Lagrange).**\nTrue.\n",
+        "\n*Proof.*\nClear.\n",
+        "\n$$ x $$\n",
+        "```{=latex}\n\\listoftables\n```",
+    ] {
+        assert!(written.markdown.contains(expected), "{expected:?} is not in\n{}", written.markdown);
+    }
+    let codes: Vec<&str> = written.diagnostics.iter().map(|said| said.code).collect();
+    assert_eq!(codes, ["pandoc.page"]);
+}
+
+#[test]
+fn captions_are_in_the_language_of_the_document() {
+    let markdown = written("+++\nlanguage = \"fr\"\n+++\n\nBonjour.\n").markdown;
+    assert!(markdown.contains("tableTitle: \"Tableau\"\n"), "{markdown}");
 }

@@ -110,6 +110,13 @@ const KNOWN_LATEX: &[(&str, &str)] = &[(
 ",
 )];
 
+/// What comes back otherwise from pandoc's Markdown: the label of a table, which pandoc-crossref wants to start
+/// with `tbl:`.
+const KNOWN_PANDOC: &[(&str, &str)] = &[(
+    "table",
+    "| Run | Depth |\n| --- | ---: |\n| A | 1.2 |\n| B | 3.4 |\n\n: The runs. {#tbl:runs}\n\nSee @tbl:runs.\n",
+)];
+
 #[test]
 fn a_document_comes_back_from_latex() {
     check("LaTeX", KNOWN_LATEX, &|document, from, to| {
@@ -120,7 +127,7 @@ fn a_document_comes_back_from_latex() {
 
 #[test]
 fn a_document_comes_back_from_pandoc_markdown() {
-    check("pandoc", &[], &|document, from, to| {
+    check("pandoc", KNOWN_PANDOC, &|document, from, to| {
         let file = to.join("paper.md");
         decker_convert::pandoc::export(document, None, from, &file).expect("exported");
         file

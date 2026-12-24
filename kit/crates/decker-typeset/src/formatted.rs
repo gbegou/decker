@@ -72,6 +72,30 @@ pub fn cites_by_author(style: &str) -> Option<bool> {
     Some(formats.next().is_some_and(|format| !matches!(format, CitationFormat::Numeric | CitationFormat::Label)))
 }
 
+/// The brackets a bundled style puts around a whole citation, inside which words of the person go: `(see Roe,
+/// 2001; also Doe, 1999)`. `None` for a style that puts them around each entry, as that of the IEEE does (the
+/// words are then before them: `see [1], also [2]`), that has none (a raised number, a note), or that is not a
+/// bundled one.
+///
+/// ```
+/// use decker_typeset::citation_brackets;
+///
+/// assert_eq!((citation_brackets("apa"), citation_brackets("vancouver")), (Some(('(', ')')), Some(('(', ')'))));
+/// assert_eq!((citation_brackets("ieee"), citation_brackets("nature")), (None, None));
+/// ```
+#[must_use]
+pub fn citation_brackets(style: &str) -> Option<(char, char)> {
+    let Style::Independent(style) = ArchivedStyle::by_name(style)?.get() else { return None };
+    let layout = style.citation.layout;
+    if layout.vertical_align == Some(VerticalAlign::Sup) {
+        return None;
+    }
+    // The American Physical Society has a space before its bracket.
+    let bracket = |affix: Option<String>| affix?.trim().chars().next();
+    let around = (bracket(layout.prefix)?, bracket(layout.suffix)?);
+    matches!(around, ('(', ')') | ('[', ']')).then_some(around)
+}
+
 /// What a citation of a style can say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Ways {
@@ -79,6 +103,8 @@ pub(crate) struct Ways {
     pub(crate) by_author: bool,
     /// Whether it prints a place in the work, `p. 3`.
     pub(crate) has_locators: bool,
+    /// The brackets around a whole citation, as [`citation_brackets`] gives them.
+    pub(crate) brackets: Option<(char, char)>,
 }
 
 /// What the citations of a bundled style can say. A style of the person's own, which only Typst reads,
@@ -90,7 +116,7 @@ pub(crate) fn ways_of(style: &str) -> Ways {
     if let Some(ways) = known.get(style) {
         return *ways;
     }
-    let ways = tried(style).unwrap_or(Ways { by_author: true, has_locators: true });
+    let ways = tried(style).unwrap_or(Ways { by_author: true, has_locators: true, brackets: None });
     known.insert(style.to_string(), ways);
     ways
 }
@@ -110,7 +136,7 @@ fn tried(name: &str) -> Option<Ways> {
     let request = BibliographyRequest { style: &style, locale: Some(LocaleCode::en_us()), locale_files: &locales };
     let printed = driver.finish(request).citations;
     let has_locators = printed.first().is_some_and(|printed| has_place(&printed.citation));
-    Some(Ways { by_author: !notes && cites_by_author(name)?, has_locators })
+    Some(Ways { by_author: !notes && cites_by_author(name)?, has_locators, brackets: citation_brackets(name) })
 }
 
 /// Whether the place in the work is somewhere in what a style made.

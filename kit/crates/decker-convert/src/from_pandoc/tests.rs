@@ -63,7 +63,7 @@ fn keys_decker_does_not_use_are_said_in_one_note() {
     assert_eq!(imported.diagnostics.len(), 1, "{:?}", imported.diagnostics);
     let note = &imported.diagnostics[0];
     assert_eq!((note.code, note.severity), ("pandoc.header-key", decker_doc::Severity::Note));
-    assert!(note.message.contains("figPrefix, csl"), "{}", note.message);
+    assert!(note.message.contains("left out: csl."), "{}", note.message);
 }
 
 #[test]
@@ -297,6 +297,8 @@ fn the_pandoc_export_comes_back_as_it_was() {
     let back = decker_doc::format::write(&imported.document).expect("written");
     let expected = decker_doc::format::write(&original).expect("written");
     // The formulas went to TeX and back: the same formula, written otherwise.
+    // pandoc-crossref knows a table by `tbl:`.
+    let expected = expected.replace("#tab:runs", "#tbl:runs");
     let expected = expected.replace("integral_0^oo e^(-x) dif x", "integral_0^infinity e^(- x) dif x");
     assert_eq!(back, expected, "{}", exported.markdown);
 }
@@ -310,4 +312,25 @@ fn the_blocks_of_the_way_back_are_those_of_the_document() {
     };
     assert_eq!(kinds(&imported.document), kinds(&original));
     assert!(matches!(imported.document.blocks()[0].kind, BlockKind::Listing(decker_doc::Listing::Contents)));
+}
+
+#[test]
+fn what_the_export_says_for_pandoc_crossref_comes_back() {
+    let text =
+        "+++\nlanguage = \"fr\"\n+++\n\n::: {.figures}\n:::\n\n# Méthode {#sec:method}\n\nVoir @thm:a, -@thm:a, \
+                -@tab:runs et -@sec:method.\n\n| a |\n| --- |\n| 1 |\n\n: Les essais. {#tab:runs}\n\n\
+                ::: {#thm:a .theorem name=\"Lagrange\"}\n**Toujours** vrai.\n:::\n\n::: {.proof}\nVoilà.\n:::\n";
+    let exported = crate::pandoc::write(&document(text), None);
+    let imported = read(&exported.markdown, "paper.md");
+    assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+    let back = decker_doc::format::write(&imported.document).expect("written");
+    let expected = decker_doc::format::write(&document(text)).expect("written");
+    assert_eq!(back, expected.replace("tab:runs", "tbl:runs"), "{}", exported.markdown);
+}
+
+#[test]
+fn a_theorem_that_starts_in_bold_keeps_its_words() {
+    let text = "::: {.theorem}\n**Every wave breaks.** Always.\n:::\n";
+    let back = decker_doc::format::write(&read(text, "paper.md").document).expect("written");
+    assert!(back.contains("**Every wave breaks.**\nAlways."), "{back}");
 }

@@ -32,6 +32,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use decker_doc::Metadata;
+use decker_layout::Words;
 use decker_text::markdown;
 use decker_text::Text;
 
@@ -47,6 +48,10 @@ pub(super) struct Header<'a> {
     pub packages: &'a BTreeSet<&'static str>,
     /// Whether to ask pandoc for a table of contents.
     pub contents: bool,
+    /// Whether a listing of code has a caption, which pandoc-crossref reads only when told to.
+    pub listings: bool,
+    /// The words of the language, for the captions of pandoc-crossref, which knows only the English ones.
+    pub words: &'a Words,
 }
 
 impl Header<'_> {
@@ -70,6 +75,10 @@ impl Header<'_> {
         if self.contents {
             out.push_str("toc: true\n");
         }
+        if self.listings {
+            out.push_str("codeBlockCaptions: true\n");
+        }
+        out.push_str(&self.captions());
         if !self.packages.is_empty() {
             // A raw LaTeX block, so that pandoc passes the lines on to LaTeX untouched,
             // and leaves them out of the other formats.
@@ -93,6 +102,29 @@ impl Header<'_> {
         }
         out.push_str("---\n");
         out
+    }
+
+    /// "Figure", "Table" and the others for pandoc-crossref, in a document that is not in English.
+    fn captions(&self) -> String {
+        let language = self.meta.language.as_str();
+        if language.is_empty() || language.split(['-', '_']).next() == Some("en") {
+            return String::new();
+        }
+        let words = self.words;
+        let named = [
+            ("figureTitle", &words.figure),
+            ("figPrefix", &words.figure),
+            ("tableTitle", &words.table),
+            ("tblPrefix", &words.table),
+            ("listingTitle", &words.listing),
+            ("lstPrefix", &words.listing),
+            ("eqnPrefix", &words.equation),
+            ("secPrefix", &words.section),
+            ("lofTitle", &words.figures),
+            ("lotTitle", &words.tables),
+            ("lolTitle", &words.listings),
+        ];
+        named.iter().map(|(key, word)| format!("{key}: {}\n", quoted(word))).collect()
     }
 
     /// The lists `author` and `institute`; empty without authors.

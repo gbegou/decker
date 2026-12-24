@@ -93,6 +93,33 @@ impl Scan {
     }
 }
 
+/// A cross-reference as the pandoc export writes those decker says otherwise, and the place after it: the
+/// number alone, `[-@fig:tank]`, and a link to what pandoc-crossref does not number,
+/// `[Theorem 1](#thm:stokes)`. `closed` is the bracket that ends `inner`.
+fn crossref(scan: &Scan, inner: &str, closed: usize) -> Option<(String, usize)> {
+    if let Some(label) = inner.strip_prefix("-@") {
+        let known = ["fig:", "tbl:", "tab:", "lst:", "eq:", "sec:"].iter().any(|start| label.starts_with(start));
+        return (known && !label.contains([',', ';', ' '])).then(|| (inner.to_string(), closed + 1));
+    }
+    if scan.get(closed + 1) != Some('(') || scan.get(closed + 2) != Some('#') {
+        return None;
+    }
+    let end = scan.find(closed, ")")?;
+    let label = scan.slice(closed + 3, end);
+    let words: Vec<&str> = inner.split_whitespace().collect();
+    let number = words.last()?;
+    // "1", "2.1", "A.3", "B".
+    let is_number = |part: &str| {
+        let letter = part.len() == 1 && part.chars().all(|c| c.is_ascii_uppercase());
+        letter || (!part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
+    };
+    if !label.contains(':') || label.contains(' ') || words.len() > 2 || !number.split('.').all(is_number) {
+        return None;
+    }
+    let alone = if words.len() == 1 { "-" } else { "" };
+    Some((format!("{alone}@{label}"), end + 1))
+}
+
 impl Importer<'_> {
     /// Rewrites a text of pandoc Markdown (several lines, with no empty line among them),
     /// whose first line is line `number` of the source.
@@ -195,6 +222,9 @@ impl Importer<'_> {
             return;
         };
         let inner = scan.slice(at + 1, close);
+        if let Some((reference, next)) = crossref(scan, &inner, close) {
+            return scan.copy(&reference, next);
+        }
         let (id, end) = match scan.get(close + 1) {
             Some('(' | '{') => (None, close + 1),
             Some('[') => match closing_bracket(scan, close + 1) {

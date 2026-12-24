@@ -64,6 +64,10 @@ const DIV_CLASSES: [&str; 13] = [
 pub(super) const MATH_ENVIRONMENTS: [&str; 7] =
     ["equation", "align", "gather", "multline", "flalign", "alignat", "eqnarray"];
 
+/// The TeX commands that make a list, which pandoc-crossref knows too, with decker's div for each.
+const LISTS: [(&str, &str); 3] =
+    [("\\listoffigures", "figures"), ("\\listoftables", "tables"), ("\\listoflistings", "listings")];
+
 /// The TeX commands that end a page, alone on their line: decker's page break.
 const PAGE_BREAKS: [&str; 3] = ["\\newpage", "\\pagebreak", "\\clearpage"];
 
@@ -82,14 +86,23 @@ pub(super) struct Pass<'p, 'a> {
     /// For each div open, whether its fences are kept: those of a div decker does not
     /// know are dropped, and its content kept.
     divs: Vec<bool>,
+    /// Whether a theorem has just started: its heading may be written in its text.
+    theorem: bool,
 }
 
 impl Importer<'_> {
     /// The pass over the blocks of `lines`, the first of which is line `first` of the
     /// source.
     pub(super) fn blocks(&mut self, lines: &[&str], first: usize) -> Vec<Line> {
-        let mut pass =
-            Pass { importer: self, lines, first, out: Vec::new(), lists: Lists::default(), divs: Vec::new() };
+        let mut pass = Pass {
+            importer: self,
+            lines,
+            first,
+            out: Vec::new(),
+            lists: Lists::default(),
+            divs: Vec::new(),
+            theorem: false,
+        };
         let mut at = 0;
         while at < lines.len() {
             at = pass.step(at);
@@ -165,6 +178,10 @@ impl Pass<'_, '_> {
     fn taken_out(&mut self, at: usize) -> Option<usize> {
         let line = self.lines[at];
         let start = line.trim_start();
+        if let Some((_, class)) = LISTS.iter().find(|(command, _)| *command == start.trim_end()) {
+            self.list_of(at, class);
+            return Some(at + 1);
+        }
         if PAGE_BREAKS.contains(&start.trim_end()) {
             self.push_verbatim(at, "\\newpage".to_string());
             return Some(at + 1);
@@ -247,11 +264,22 @@ impl Pass<'_, '_> {
         Some((at + 2 + inside).min(self.lines.len()))
     }
 
+    /// Writes one of decker's lists.
+    fn list_of(&mut self, at: usize, class: &str) {
+        self.push(at, format!("::: {{.{class}}}"));
+        self.push(at, String::from(":::"));
+    }
+
     /// Writes code between backticks, more than any line of it starts with, then its
     /// caption and its label when the info string gives them.
     fn write_code(&mut self, at: usize, indent: usize, info: &str, body: &[String]) {
         let pad = " ".repeat(indent);
         let (language, caption) = self.code_info(at, info);
+        if let ("{=latex}", [command]) = (language.as_str(), body) {
+            if let Some((_, class)) = LISTS.iter().find(|(known, _)| *known == command.trim()) {
+                return self.list_of(at, class);
+            }
+        }
         let longest = body.iter().map(|line| line.trim_start().chars().take_while(|c| *c == '`').count()).max();
         let ticks = "`".repeat(longest.unwrap_or(0).max(2) + 1);
         self.push_verbatim(at, format!("{pad}{ticks}{language}"));
@@ -440,6 +468,7 @@ impl Pass<'_, '_> {
         }
         let kept = !attrs.is_empty();
         self.divs.push(kept);
+        self.theorem = attrs.classes.iter().any(|class| THEOREMS.contains(&class.as_str()));
         if kept {
             self.push(at, format!("::: {}", attrs.write()));
         }
@@ -473,7 +502,10 @@ impl Pass<'_, '_> {
     /// A line of text, outside lists: a heading has the `#` it may end with taken off, a
     /// line block (`| line`) becomes lines ended by a break.
     fn text_line(&mut self, at: usize) -> usize {
-        let line = self.lines[at];
+        let mut line = self.lines[at];
+        if std::mem::take(&mut self.theorem) {
+            line = without_heading(line);
+        }
         let start = line.trim_start();
         if start.starts_with('#') {
             let text = line.trim_end();
@@ -506,6 +538,31 @@ impl Pass<'_, '_> {
             self.push(index, format!("{text}{end}"));
         }
         Some(at + count)
+    }
+}
+
+/// The first line of a theorem without the heading written in it, `**Theorem 1 (Stokes).**` or `*Proof.*`, which
+/// decker prints by itself.
+fn without_heading(line: &str) -> &str {
+    let start = line.trim_start();
+    let sign = if start.starts_with("**") { "**" } else { "*" };
+    let Some((heading, rest)) = start.strip_prefix(sign).and_then(|inside| inside.split_once(sign)) else {
+        return line;
+    };
+    let Some(heading) = heading.strip_suffix('.') else { return line };
+    let numbered = heading.split_once(" (").map_or(heading, |(numbered, _)| numbered);
+    let words: Vec<&str> = numbered.split_whitespace().collect();
+    // Its word, then its number, unless it has none: a sentence in bold is not a heading.
+    let is_heading = match words.as_slice() {
+        [word] => word.chars().all(char::is_alphabetic),
+        [.., number] if words.len() <= 3 => number.chars().any(|c| c.is_ascii_digit()),
+        _ => false,
+    };
+    if is_heading {
+        // The export ends the line there when the text starts in the same style.
+        rest.trim_start().trim_start_matches('\\')
+    } else {
+        line
     }
 }
 

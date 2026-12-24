@@ -26,6 +26,11 @@ pub(crate) struct Bibliography {
     cited: Vec<String>,
     /// Citations by author and year, rather than by number.
     author_year: bool,
+    /// The brackets of a citation.
+    brackets: (char, char),
+    /// Whether they are around the whole citation, so that the words before an entry are inside:
+    /// `(see Knuth, 1984)`. Around each entry, the words are before them: `see [1], also [2]`.
+    words_inside: bool,
     /// The word between two authors, in the language of the document.
     and: String,
 }
@@ -74,9 +79,13 @@ impl Bibliography {
                 }
             }
         }
+        // As the pages have them, which know nothing of the brackets of a style of the person's own.
+        let around = decker_typeset::citation_brackets(style);
         let style = decker_science::csl::nearest_style(style, folder);
         let author_year = decker_typeset::cites_by_author(&style).unwrap_or(false);
-        (Bibliography { entries, cited, author_year, and: and.to_string() }, diagnostics)
+        let brackets = around.unwrap_or(if author_year { ('(', ')') } else { ('[', ']') });
+        let words_inside = around.is_some();
+        (Bibliography { entries, cited, author_year, brackets, words_inside, and: and.to_string() }, diagnostics)
     }
 
     /// Whether an entry of the bibliography is cited.
@@ -110,14 +119,23 @@ impl Bibliography {
         }
     }
 
-    /// A citation, as pieces of text in reading order: `[`, `1`, `, p. 3]`.
+    /// A citation, as pieces of text in reading order: `[`, `1`, `, p. 3`, `]`.
     pub(crate) fn citation(&self, citation: &Citation) -> Vec<Cited> {
-        let (open, close) = if self.author_year { ("(", ")") } else { ("[", "]") };
+        let (open, close) = self.brackets;
         let separator = if self.author_year { "; " } else { ", " };
         let is_narrative = citation.form == CitationForm::Narrative;
         let mut out = Vec::new();
         if !is_narrative {
-            out.push(Cited { text: open.to_string(), key: None });
+            // The words before the bracket are linked with it to their entry, which is how the import of a Word
+            // file tells them from those of the sentence.
+            let first = citation.items.first().filter(|item| !self.words_inside && !item.prefix.is_empty());
+            out.push(match first {
+                Some(item) => Cited {
+                    text: format!("{} {open}", item.prefix),
+                    key: Some(item.key.clone()).filter(|key| self.entries.contains_key(key)),
+                },
+                None => Cited { text: open.to_string(), key: None },
+            });
         }
         let mut pieces = Vec::new();
         for (rank, item) in citation.items.iter().enumerate() {
@@ -131,8 +149,13 @@ impl Bibliography {
             // In the sentence: the authors, then the year or the number in brackets.
             let (start, end) = if is_narrative {
                 (format!("{between}{} {open}{before}", self.authors(&item.key)), format!("{after}{close}"))
-            } else {
+            } else if self.words_inside || before.is_empty() {
                 (format!("{between}{before}"), after)
+            } else if rank == 0 {
+                (String::new(), after)
+            } else {
+                // The brackets of the entry before end, and others open after the words.
+                (format!("{close}{between}{before}{open}"), after)
             };
             pieces.push(Cited { text: start, key: None });
             pieces.push(self.label(item, citation.form));
@@ -297,13 +320,36 @@ mod tests {
 
     #[test]
     fn a_citation_reads_as_its_style_says() {
-        assert_eq!(printed("ieee", CitationForm::Parenthetical), "[see 2, p. 3, 1, ?none]");
+        assert_eq!(printed("ieee", CitationForm::Parenthetical), "see [2, p. 3, 1, ?none]");
+        assert_eq!(printed("vancouver", CitationForm::Parenthetical), "(see 2, p. 3, 1, ?none)");
         assert_eq!(printed("apa", CitationForm::Parenthetical), "(see Stokes, 1847, p. 3; Airy and Lamb, 1845; ?none)");
         assert_eq!(
             printed("apa", CitationForm::Narrative),
             "Stokes (see 1847, p. 3); Airy and Lamb (1845); none (?none)"
         );
         assert_eq!(printed("ieee", CitationForm::Narrative), "Stokes [see 2, p. 3]; Airy and Lamb [1]; none [?none]");
+    }
+
+    #[test]
+    fn words_between_two_entries_are_between_their_brackets() {
+        let brackets = |style: &str| {
+            let (mut works, _) =
+                Bibliography::read(&[], Path::new("."), vec!["a".into(), "b".into()], (style, "and"), "x");
+            for key in ["a", "b"] {
+                let file = BibFile::parse(&format!("@book{{{key}, author={{Doe, J.}}, year={{1999}}}}"));
+                works.entries.insert(key.into(), file.entry(key).expect("read").clone());
+            }
+            let item = |key: &str, prefix: &str| CitationItem {
+                key: key.into(),
+                prefix: prefix.into(),
+                locator: String::new(),
+            };
+            let items = vec![item("a", ""), item("b", "also")];
+            let citation = Citation { items, form: CitationForm::Parenthetical };
+            works.citation(&citation).into_iter().map(|piece| piece.text).collect::<String>()
+        };
+        assert_eq!(brackets("ieee"), "[1], also [2]");
+        assert_eq!(brackets("apa"), "(Doe, 1999; also Doe, 1999)");
     }
 
     #[test]

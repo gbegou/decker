@@ -227,7 +227,9 @@ impl Importer<'_> {
                     None => key.split_once('_').map_or(key, |(_, key)| key).to_string(),
                 };
                 let at = self.revision_of(&field);
-                let item = decker_text::CitationItem { key, prefix: String::new(), locator: String::new() };
+                // The words before a citation, with the bracket that opens it (`citations.rs`).
+                let prefix = Some(shown).filter(|shown| shown.ends_with(['[', '('])).unwrap_or_default();
+                let item = decker_text::CitationItem { key, prefix, locator: String::new() };
                 let citation = Citation { items: vec![item], form: CitationForm::Parenthetical };
                 self.with_revision(at, |importer| importer.emit(line, InlineKind::Citation(citation)));
             } else if anchor.starts_with("_Ref") {

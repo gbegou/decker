@@ -6,12 +6,13 @@
 #   openxml   Word and PowerPoint files, by the validator of the Open XML SDK (needs `dotnet`)
 #   pandoc    the Markdown for pandoc, with pandoc-crossref
 #   typst     the Typst projects, by Typst's own command: the pages must be decker's (needs `pdftoppm`)
+#   verapdf   the PDFs in the standards for archives and for screen readers (needs `mvn` and Java 17)
 #   latex     the LaTeX folder in the layout of each journal whose class is installed (latexmk)
 #   mcp       the MCP server, by the official Python SDK (needs `pip install mcp jsonschema`)
 #
 # A program that is not installed fails its check: name the checks you can run. `DECKER` is the program to
 # try (default: `target/debug/decker`), `PYTHON` the Python with the SDK, `KEEP` a new folder for what is written.
-set -u
+set -u -o pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 decker="${DECKER:-$here/../../target/debug/decker}"
 [ -x "$decker" ] || { echo "no $decker: run cargo build -p decker" >&2; exit 1; }
@@ -48,8 +49,14 @@ openxml() {
   try "the Open XML SDK accepts them" dotnet run --project "$work/openxml" -- "$work"/{paper,blind}.docx "$work"/{talk,blind}.pptx
 }
 
+# A reference or an entry that is not found is only said, and attributes pandoc does not know are printed as text.
 pandoc_reads() {
-  (cd "$work/pandoc" && command pandoc main.md --filter pandoc-crossref --citeproc --standalone --output "$1")
+  local said
+  (cd "$work/pandoc" && command pandoc main.md --filter pandoc-crossref --citeproc --standalone --output "$1") 2>&1 \
+    | tee "$work/pandoc.log" || return 1
+  if grep -iE "undefined|not found" "$work/pandoc.log"; then return 1; fi
+  said="$(command pandoc "$work/pandoc/$1" --to plain --wrap none)" || return 1
+  if grep -nE "\{[#.][a-z]+|¿|@[a-z]+:" <<< "$said"; then echo "is printed as text in $1"; return 1; fi
 }
 
 pandoc() {
@@ -76,6 +83,22 @@ typst() {
     try "decker typesets the $what" env FONTCONFIG_FILE="$no_fonts" "$decker" typeset "$here/$what" -o "$work/decker-$what.pdf"
     try "the pages of the $what are the same" same_pages "$work/typst-$what" "$work/decker-$what"
   done
+}
+
+verapdf() {
+  local what standard files=()
+  for what in paper talk; do
+    for standard in a-2b a-2a a-3b a-3a a-4 ua-1; do
+      local pdf="$work/$what-$standard.pdf" name="${standard#a-}"
+      try "decker writes the $what in $standard" "$decker" typeset "$here/$what" --standard "$standard" -o "$pdf"
+      files+=("${name/-/}=$pdf")
+    done
+    try "decker writes the $what in a-2b, anonymous" "$decker" typeset "$here/$what" --standard a-2b --anonymous -o "$work/$what-anonymous.pdf"
+    files+=("2b=$work/$what-anonymous.pdf")
+  done
+  # Built outside the repository, so that no file of the build is left in it.
+  cp -r "$here/verapdf" "$work/verapdf"
+  try "veraPDF accepts them all" mvn --quiet --batch-mode --file "$work/verapdf/pom.xml" compile exec:java -Dexec.args="${files[*]}"
 }
 
 # latexmk gives an error when a citation or a reference is not found, too.
@@ -130,10 +153,10 @@ mcp() {
   try "the MCP Python SDK drives the server" "${PYTHON:-python3}" "$here/mcp_client.py" "$decker" "$work/assistant"
 }
 
-if [ $# -eq 0 ]; then set -- openxml pandoc typst latex mcp; fi
+if [ $# -eq 0 ]; then set -- openxml pandoc typst verapdf latex mcp; fi
 for check in "$@"; do
   case "$check" in
-    openxml | pandoc | typst | latex | mcp) "$check" ;;
+    openxml | pandoc | typst | verapdf | latex | mcp) "$check" ;;
     *) echo "no check named $check" >&2; exit 1 ;;
   esac
 done

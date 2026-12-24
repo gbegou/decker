@@ -10,11 +10,15 @@
 //! Doe [see →_Cite1_doe   , p. 3]                            narrative
 //! ```
 //!
+//! In a style that puts its brackets around each entry, the words are before them. `see [` is then one
+//! piece, a link to the entry as well, which tells its words from those of the sentence: Fields read it as a
+//! citation that has a prefix already. Between two entries, `], also [` is one piece.
+//!
 //! Each piece is a run of its own. Fields read each link as a citation of one entry;
 //! [`gather`] puts the pieces around back into the citation, so that what comes back is
 //! one citation of its entries, with their prefixes and locators, and no text around.
 
-use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind};
+use decker_text::{CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind};
 
 /// The elements of a paragraph with the citations of decker's export gathered.
 pub(super) fn gather(inlines: Vec<Inline>) -> Vec<Inline> {
@@ -24,6 +28,22 @@ pub(super) fn gather(inlines: Vec<Inline>) -> Vec<Inline> {
     let mut out: Vec<Inline> = Vec::with_capacity(inlines.len());
     let mut at = 0;
     while at < inlines.len() {
+        if let Some((words, open)) = words_before(&inlines[at]) {
+            let [words, open] = [format!("{words} "), open.to_string()].map(|words| printed_at(&inlines[at], &words));
+            // In the order of the styles that have the words inside.
+            let mut opened = vec![open.clone(), words.clone()];
+            match parenthetical(&mut opened, &inlines, at + 1) {
+                Some((citation, end)) => {
+                    out.push(citation);
+                    at = end;
+                }
+                None => {
+                    out.extend([words, open]);
+                    at += 1;
+                }
+            }
+            continue;
+        }
         if is_citation(&inlines[at]) {
             if let Some((citation, end)) = parenthetical(&mut out, &inlines, at) {
                 out.push(citation);
@@ -40,6 +60,20 @@ pub(super) fn gather(inlines: Vec<Inline>) -> Vec<Inline> {
         at += 1;
     }
     out
+}
+
+/// The words of a link that is only the start of a citation, `see [`, and its bracket.
+fn words_before(inline: &Inline) -> Option<(&str, &str)> {
+    let InlineKind::Citation(citation) = &inline.kind else { return None };
+    let words = citation.items.first()?.prefix.as_str();
+    let (words, open) = words.split_at_checked(words.len().checked_sub(1)?)?;
+    Some((words.trim_end(), open)).filter(|(_, open)| ["[", "("].contains(open))
+}
+
+/// Words in the place of an element, in its tracked change and under its comments.
+fn printed_at(inline: &Inline, words: &str) -> Inline {
+    let run = Inline::run(words, CharStyle::default());
+    Inline { kind: run.kind, ..inline.clone() }
 }
 
 /// Whether an element is a citation of one entry, not gathered yet.
@@ -77,22 +111,21 @@ fn parenthetical(out: &mut Vec<Inline>, inlines: &[Inline], at: usize) -> Option
         cited.prefix = std::mem::take(&mut prefix);
         next += 1;
         let after = inlines.get(next).and_then(text)?;
-        if after.starts_with(", ") && after != ", " {
+        // `, also ` is before the next entry, and ends with a space.
+        if after.starts_with(", ") && !after.ends_with(' ') {
             cited.locator = after[2..].to_string();
             next += 1;
         }
         items.push(cited);
         match inlines.get(next).and_then(text)? {
             words if words == close => break,
-            "; " | ", " => {
+            // `; also `, or `], also [`: brackets of its own for the next entry, and its words before them.
+            words => {
+                let words = words.strip_prefix(close).and_then(|words| words.strip_suffix(open)).unwrap_or(words);
+                let words = words.strip_prefix("; ").or_else(|| words.strip_prefix(", "))?;
+                prefix = if words.is_empty() { String::new() } else { words.strip_suffix(' ')?.to_string() };
                 next += 1;
-                // A prefix of the next entry, if it has one.
-                if let Some(words) = inlines.get(next).and_then(text) {
-                    prefix = words.strip_suffix(' ')?.to_string();
-                    next += 1;
-                }
             }
-            _ => return None,
         }
     }
     let dropped = if items[0].prefix.is_empty() { 1 } else { 2 };
@@ -166,7 +199,7 @@ fn split_narrative(words: &str) -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use decker_text::{CharStyle, Text};
+    use decker_text::Text;
 
     /// A run of words.
     fn words(text: &str) -> Inline {
@@ -200,5 +233,26 @@ mod tests {
         assert_eq!(citation.items.len(), 2);
         assert_eq!((citation.items[0].prefix.as_str(), citation.items[0].locator.as_str()), ("see", "p. 3"));
         assert_eq!(citation.items[1].key, "roe");
+    }
+
+    #[test]
+    fn words_inside_the_brackets_go_to_the_entry_after_them() {
+        let inlines = vec![words("("), cited("doe"), words(", also "), cited("roe"), words(", p. 3"), words(")")];
+        let text = Text::from_inlines(gather(inlines));
+        let InlineKind::Citation(citation) = &text.inlines()[0].kind else { panic!("a citation") };
+        let [first, second] = citation.items.as_slice() else { panic!("two entries") };
+        assert_eq!((first.locator.as_str(), second.prefix.as_str(), second.locator.as_str()), ("", "also", "p. 3"));
+    }
+
+    #[test]
+    fn words_between_two_brackets_are_those_of_the_second_entry() {
+        let mut before = cited("doe");
+        let InlineKind::Citation(citation) = &mut before.kind else { panic!("a citation") };
+        citation.items[0].prefix = "see [".into();
+        let inlines = vec![before, cited("doe"), words("], also ["), cited("roe"), words("]")];
+        let text = Text::from_inlines(gather(inlines));
+        let InlineKind::Citation(citation) = &text.inlines()[0].kind else { panic!("a citation") };
+        let words: Vec<&str> = citation.items.iter().map(|item| item.prefix.as_str()).collect();
+        assert_eq!((text.inlines().len(), words), (1, vec!["see", "also"]));
     }
 }

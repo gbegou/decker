@@ -226,7 +226,7 @@ impl Importer<'_> {
             "text" => self.text_call(call, &positional, &args),
             // decker's own boxes hold a citation, a page, an acronym: a style is not lost.
             "box" if args.is_empty() && self.exported => match super::cited::citation_in(&positional) {
-                Some(cited) => cited,
+                Some(cited) => cited.after(out),
                 None => self.inside(&positional),
             },
             "box" | "lower" => {

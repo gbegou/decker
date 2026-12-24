@@ -19,9 +19,10 @@ use super::calls::aligns;
 use super::{arguments, arguments_of, callee, named, share, source_of, string, Importer};
 
 /// The functions of decker's template that make a part of a text.
-const INLINE: [&str; 11] = [
+const INLINE: [&str; 12] = [
     "decker.acronym",
     "decker.anchor",
+    "decker.bare",
     "decker.broken-math",
     "decker.code",
     "decker.commented",

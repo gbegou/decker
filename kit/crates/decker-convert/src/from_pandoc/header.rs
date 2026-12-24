@@ -75,6 +75,22 @@ pub(super) fn is_definition(line: &str) -> bool {
     DEFINITIONS.iter().any(|command| line.starts_with(command))
 }
 
+/// The keys the pandoc export writes for pandoc-crossref.
+const CROSSREF: [&str; 12] = [
+    "codeBlockCaptions",
+    "eqnPrefix",
+    "figPrefix",
+    "figureTitle",
+    "listingTitle",
+    "lofTitle",
+    "lolTitle",
+    "lotTitle",
+    "lstPrefix",
+    "secPrefix",
+    "tableTitle",
+    "tblPrefix",
+];
+
 impl Importer<'_> {
     /// Reads the front of the file: its definitions go to the macros, and its YAML
     /// header is found.
@@ -165,6 +181,8 @@ impl Importer<'_> {
                         document.insert(0, BlockAttrs::default(), BlockKind::Listing(Listing::Contents));
                     }
                 }
+                // What pandoc-crossref is told: decker has the words of each language.
+                other if CROSSREF.contains(&other) => {}
                 other => ignored.push(other.to_string()),
             }
         }

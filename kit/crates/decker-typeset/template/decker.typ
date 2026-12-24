@@ -73,6 +73,13 @@
 // A name decker does not know: a label, an entry of the bibliography, an acronym.
 #let missing(name) = text(fill: problem-color, "[" + name + "?]")
 
+// A citation without the brackets its style puts around it: they are written around the words
+// that come with it, "(see Roe, 2001)".
+#let bare(cited) = {
+  show regex("^\u{a0}?[(\\[]|[)\\]]$"): none
+  cited
+}
+
 // A formula Typst cannot read, shown as it was written.
 #let broken-math(source) = text(fill: problem-color, font: mono, size: 0.9em, source)
 

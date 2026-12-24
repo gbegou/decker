@@ -58,6 +58,16 @@ by Typst's own command with decker's.
 What decker exports, `from_typst/exported.rs` reads back: a function added to the template needs a line there, and
 `from_typst/tests.rs` exports a whole document and imports it again.
 
+**Words before a citation** (`[see @smith2022]`). Typst's `cite` has a place for the page (`supplement`) and none for
+them, so decker writes them as text, where the citation style has them; Word and PowerPoint print the same.
+
+| The style has its brackets | Printed | In the Typst exported | Read back |
+|---|---|---|---|
+| around the whole citation (APA, Chicago, Vancouver, Elsevier, APS…) | `(see Smith, 2022)` | `(see #box[#decker.bare(cite(…)))]` | in the citation: its bracket is open before the box |
+| around each entry (IEEE), or none (Nature) | `see [1], also [2]` | `see #box[#cite(…), also #cite(…)]` | "also" in the citation; "see" as a word of the sentence, for nothing tells it from one |
+
+From Word all of them come back in the citation: the words are in the link to the entry.
+
 What all of them share:
 
 - **An exporter is a function from a document to text or bytes** (`write`), and a

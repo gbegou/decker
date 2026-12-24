@@ -48,6 +48,8 @@
 //!
 //! - a displayed formula is numbered when it has a label or a numbering environment, as
 //!   pandoc-crossref has it: a numbered formula without a label comes back unnumbered;
+//! - a label starts as pandoc-crossref wants it: that of a table, `tab:runs`, comes back as `tbl:runs`;
+//! - a table comes back without widths, merged cells and more than one header row;
 //! - a formula goes to TeX and back, so its Typst may be written differently (the same
 //!   formula, with other spaces or parentheses), and a notation comes back expanded;
 //! - the authors' e-mail addresses and ORCID identifiers are not in the export;

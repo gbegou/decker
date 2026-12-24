@@ -109,7 +109,7 @@ jobs:
   # What other programs say of the files decker writes: Microsoft's Open XML validator,
   # pandoc, Typst's own command, LaTeX with the journals' classes, an MCP client.
   outside:
-    name: outside programs (Word and PowerPoint rules, pandoc, Typst, LaTeX, MCP)
+    name: outside programs (Word and PowerPoint rules, pandoc, Typst, PDF standards, LaTeX, MCP)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -120,6 +120,13 @@ jobs:
           workspaces: kit
           key: outside
           cache-on-failure: true
+      # veraPDF, which checks the PDF standards, is a Java library: Maven fetches it.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: kit/tests/outside/verapdf/pom.xml
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
@@ -129,7 +136,7 @@ jobs:
       - name: The programs decker writes for
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils latexmk lmodern cm-super fonts-cmu \
+          sudo apt-get install -y --no-install-recommends maven poppler-utils latexmk lmodern cm-super fonts-cmu \
             fonts-hosny-amiri fonts-noto-color-emoji fonts-dejavu texlive-latex-extra texlive-science \
             texlive-publishers texlive-bibtex-extra texlive-fonts-recommended texlive-fonts-extra \
             texlive-lang-french texlive-lang-japanese texlive-lang-chinese texlive-lang-arabic texlive-luatex

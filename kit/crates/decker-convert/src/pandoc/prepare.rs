@@ -8,9 +8,11 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Document, Equation, Listing, Paragraph, Place};
+use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Document, Equation, Listing, Paragraph, Place, Raw};
 use decker_science::notations::NotationSet;
 use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, Run, Text};
+
+use super::labels::Labels;
 
 /// The extensions of the pictures pandoc can put in what it writes. A decker drawing or
 /// a Typst source is not one of them.
@@ -29,19 +31,25 @@ pub(super) struct Preparer<'a> {
     pub packages: BTreeSet<&'static str>,
     /// Whether the document prints its table of contents somewhere.
     pub contents: bool,
+    /// Whether a listing of code has a caption.
+    pub listings: bool,
+    /// The labels, and what they stand for.
+    pub labels: Labels,
     /// What could not be written as it is.
     pub diagnostics: Vec<Diagnostic>,
 }
 
 impl<'a> Preparer<'a> {
-    /// A preparer for a document in `language`, with its notations.
-    pub fn new(notations: Option<&'a NotationSet>, language: &'a str) -> Preparer<'a> {
+    /// A preparer for a document, with its notations.
+    pub fn new(notations: Option<&'a NotationSet>, document: &'a Document) -> Preparer<'a> {
         Preparer {
             notations,
-            language,
+            language: &document.meta.language,
             block_language: None,
             packages: BTreeSet::new(),
             contents: false,
+            listings: false,
+            labels: Labels::of(document),
             diagnostics: Vec::new(),
         }
     }
@@ -75,7 +83,7 @@ impl<'a> Preparer<'a> {
     /// block before are kept of its attributes: the others are layout, or a tracked change.
     fn block(&mut self, block: &Block) -> (BlockAttrs, BlockKind) {
         let attrs = BlockAttrs {
-            label: block.attrs.label.clone(),
+            label: block.attrs.label.as_ref().map(|label| self.labels.name(label)),
             continues: block.attrs.continues,
             language: block.attrs.language.clone(),
             ..BlockAttrs::default()
@@ -87,6 +95,7 @@ impl<'a> Preparer<'a> {
         }
         self.check(&block.kind, &place);
         let mut kind = block.kind.clone();
+        self.for_crossref(block, &mut kind);
         for part in kind.parts() {
             if let Some(text) = kind.text_mut(&part) {
                 // `std::mem::take` moves the text out and leaves an empty one in its place,
@@ -94,7 +103,50 @@ impl<'a> Preparer<'a> {
                 *text = self.text(std::mem::take(text), &place);
             }
         }
+        if let (BlockKind::Theorem(was), BlockKind::Theorem(theorem)) = (&block.kind, &mut kind) {
+            let heading = self.labels.theorem_heading(block, was);
+            let text = std::mem::take(&mut theorem.text).into_inlines();
+            // A text that starts in the same style would join the heading: it goes on a line of its own.
+            let style = |inline: &Inline| match &inline.kind {
+                InlineKind::Run(run) => Some((run.style.bold, run.style.italic)),
+                _ => None,
+            };
+            let joins = text.first().is_some_and(|first| style(first) == style(&heading));
+            let heading = [
+                heading,
+                if joins { Inline::new(InlineKind::LineBreak) } else { Inline::run(" ", CharStyle::default()) },
+            ];
+            theorem.text = Text::from_inlines(heading.into_iter().chain(text).collect());
+        }
         (attrs, kind)
+    }
+
+    /// Writes what is around the texts of a block as pandoc-crossref has it.
+    fn for_crossref(&mut self, block: &Block, kind: &mut BlockKind) {
+        match kind {
+            BlockKind::Figure(figure) => {
+                for label in figure.pictures.iter_mut().filter_map(|picture| picture.label.as_mut()) {
+                    *label = self.labels.name(label);
+                }
+            }
+            BlockKind::Table(table) => {
+                table.merges.clear();
+                table.header_rows = table.header_rows.min(1);
+                table.columns.iter_mut().for_each(|column| column.width = None);
+            }
+            BlockKind::Code(code) => self.listings |= !code.caption.is_empty() || block.attrs.label.is_some(),
+            BlockKind::Listing(list) => {
+                let command = match list {
+                    Listing::Figures => "\\listoffigures",
+                    Listing::Tables => "\\listoftables",
+                    Listing::Codes => "\\listoflistings",
+                    _ => return,
+                };
+                // pandoc-crossref makes the list where this command is, whatever the output.
+                *kind = BlockKind::Raw(Raw { latex: command.to_string(), ..Raw::default() });
+            }
+            _ => {}
+        }
     }
 
     /// Notes what pandoc cannot be told of a block, which is written all the same.
@@ -134,6 +186,11 @@ impl<'a> Preparer<'a> {
                 InlineKind::Math(math) => self.inline_math(&math.source, here.as_deref(), place),
                 InlineKind::Note(note) => InlineKind::Note(Note { content: self.text(note.content, place) }),
                 InlineKind::IndexMark(_) => continue,
+                InlineKind::Reference(reference) => {
+                    let (kind, warning) = self.labels.reference(&reference, place);
+                    self.diagnostics.extend(warning);
+                    kind
+                }
                 InlineKind::Acronym(acronym) => self.acronym(&acronym, here.as_deref(), place),
                 // Anything else is written by pandoc as decker writes it.
                 other => other,
@@ -182,7 +239,9 @@ impl<'a> Preparer<'a> {
             Some(environment) => format!("\\begin{{{environment}}}\n{}\n\\end{{{environment}}}", converted.latex),
             None => converted.latex,
         };
-        (attrs, BlockKind::Equation(Equation { source, numbered: equation.numbered, ..Equation::default() }))
+        // A formula has a number when it has a label: `{.unnumbered}` would be printed.
+        let attrs = BlockAttrs { label: attrs.label.filter(|_| equation.numbered), ..attrs };
+        (attrs, BlockKind::Equation(Equation { source, numbered: true, ..Equation::default() }))
     }
 
     /// Converts a formula from Typst to TeX math, the names of the notations becoming

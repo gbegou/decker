@@ -45,7 +45,8 @@ Double-click a cross-reference or a citation to select it. The panel then offers
 - for a **cross-reference**: its form, for example the number alone.
 
 Some numbered styles (APS, Nature, Elsevier) have no room for a place in the paper: decker prints it after the
-number, "[1] (p. 3)". Words before a citation are printed before its brackets: "see [1]".
+number, "[1] (p. 3)". Words before a citation go where the
+style puts them: "(see Smith, 2022)" in most, "see [1]" in that of the IEEE.
 
 ## When it leads nowhere
 

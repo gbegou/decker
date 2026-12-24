@@ -111,11 +111,11 @@ Between lists.
 1. A new list from one
 2. Two
 
-![The tank & its *waves*, at $h_0$.](tank.png){#fig:tank width="60%"}
+![The tank & its *waves*, at $h_0$.](tank.png){#fig:tank width="60%" alt="A long tank with a wave in it"}
 
 ::: {#fig:two .subfigures}
-![From the side](tank.png){#fig:two-a}
-![From above](flux.svg)
+![From the side](tank.png){#fig:two-a alt="The tank from the side"}
+![From above](flux.svg){alt="Three arrows into a box"}
 
 Two panels.
 :::
@@ -181,7 +181,7 @@ In the appendix, @fig:app and @eq:app.
 
 $$ x = y $$ {#eq:app}
 
-![In the appendix.](tank.png){#fig:app width="30%"}
+![In the appendix.](tank.png){#fig:app width="30%" alt="The tank again"}
 
 ::: {.symbols}
 :::

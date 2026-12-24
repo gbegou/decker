@@ -26,6 +26,8 @@
 //! - an acronym (`@dns`) is the words of its short form (its long form where the text
 //!   asks for it), from the notations, or its key without them;
 //! - index marks are dropped: pandoc makes no index;
+//! - labels and cross-references are those of pandoc-crossref, and theorems have their heading (`labels.rs`);
+//! - a table has no widths, no merged cells and one header row: pandoc prints such attributes as text;
 //! - it has no header and no layout: pandoc gets the title block from the YAML header
 //!   this module writes (`header.rs`), and a layout is decker's.
 //!
@@ -35,10 +37,11 @@
 //! it writes. They come first so that the formulas of the title and of the abstract are
 //! expanded too.
 //!
-//! The modules are read in this order: `prepare` (the copy), `header` (the YAML), and
+//! The modules are read in this order: `prepare` (the copy), `labels` (cross-references), `header` (the YAML), and
 //! this file, which puts them together.
 
 mod header;
+mod labels;
 mod prepare;
 
 use std::path::Path;
@@ -77,7 +80,7 @@ pub struct Written {
 pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
     let shown = crate::anonymous::document(document);
     let document = shown.as_ref();
-    let mut preparer = Preparer::new(notations, &document.meta.language);
+    let mut preparer = Preparer::new(notations, document);
     let copy = preparer.document(document);
     let title = preparer.text(document.meta.title.clone(), &Place::Document);
     let summary = preparer.text(document.meta.summary.clone(), &Place::Document);
@@ -88,6 +91,8 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
         summary: &summary,
         packages: &preparer.packages,
         contents: preparer.contents,
+        listings: preparer.listings,
+        words: &preparer.labels.words,
     };
     markdown.push_str(&header.write());
     // The copy has no title block and no layout, so the writer gives its blocks alone.

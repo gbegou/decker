@@ -10,8 +10,11 @@
 //! | `#box[#cite(<a>) (p. 3), also #cite(<b>)]` | `[@a, p. 3; also @b]` |
 //! | `#box[(#cite(<a>, form: "year"), p. 3)]` | `[-@a, p. 3]` |
 //!
-//! The words before the first entry are outside the box and stay words of the sentence. In a style of
-//! numbers, a citation by its year alone is printed as any other, and comes back as one.
+//! | `(see #box[#decker.bare[#cite(<a>)];; also #decker.bare[#cite(<b>)])]` | `[see @a; also @b]` |
+//!
+//! The last is for a style whose brackets are around the whole: the one that opens is before the box, with the
+//! first words. In the other styles nothing tells the words before the first entry from those of the sentence,
+//! and they stay there. In a style of numbers, a citation by its year alone is printed as any other, and comes back as one.
 
 use typst_syntax::ast::{self, AstNode};
 
@@ -40,17 +43,117 @@ impl Entry {
     }
 }
 
-/// The citation a box holds, in decker's Markdown; `None` when it holds anything else.
-pub(super) fn citation_in(positional: &[ast::Expr]) -> Option<String> {
+/// The citation of a box.
+pub(super) struct Cited {
+    /// It in decker's Markdown, complete unless `opened` says otherwise.
+    written: String,
+    /// The bracket that opens it, which is before the box with its first words.
+    opened: Option<char>,
+}
+
+impl Cited {
+    /// The citation as it goes after `out`, from which its first words are taken.
+    pub(super) fn after(self, out: &mut String) -> String {
+        let Some(at) = self.opened.and_then(|open| out.rfind(open)) else { return self.written };
+        let words = out[at + 1..].trim().to_string();
+        out.truncate(at);
+        // A bracket is escaped in Markdown.
+        if out.ends_with('\\') {
+            out.pop();
+        }
+        match words.as_str() {
+            "" => self.written,
+            words => self.written.replacen('[', &format!("[{words} "), 1),
+        }
+    }
+}
+
+/// The citation a box holds; `None` when it holds anything else.
+pub(super) fn citation_in(positional: &[ast::Expr]) -> Option<Cited> {
     let [ast::Expr::ContentBlock(block)] = positional else { return None };
+    if let Some(entries) = words_inside(block.body().exprs()) {
+        let (entries, opened) = entries;
+        return Some(Cited { written: in_brackets(&entries), opened: Some(opened) });
+    }
+    Some(Cited { written: with_own_brackets(block)?, opened: None })
+}
+
+/// Several entries as one citation.
+fn in_brackets(entries: &[Entry]) -> String {
+    format!("[{}]", entries.iter().map(Entry::written).collect::<Vec<_>>().join("; "))
+}
+
+/// The characters an element of markup prints, when it is only that.
+fn characters(expr: ast::Expr) -> Option<String> {
+    Some(match expr {
+        ast::Expr::Text(text) => text.get().to_string(),
+        ast::Expr::Space(_) => String::from(" "),
+        ast::Expr::Escape(escape) => escape.get().to_string(),
+        ast::Expr::Shorthand(shorthand) => shorthand.get().to_string(),
+        _ => return None,
+    })
+}
+
+/// The entries of a box that ends with a bracket opened before it, and that bracket.
+fn words_inside<'a>(exprs: impl Iterator<Item = ast::Expr<'a>>) -> Option<(Vec<Entry>, char)> {
+    let mut entries: Vec<Entry> = Vec::new();
+    let mut words = String::new();
+    // Gives the words since the last entry to it (its place) and to the next (its words).
+    let share_out = |entries: &mut Vec<Entry>, words: &str| -> Option<String> {
+        let Some(last) = entries.last_mut() else { return words.is_empty().then(String::new) };
+        let (place, prefix) = words.rsplit_once("; ").or_else(|| words.rsplit_once(", "))?;
+        if !place.is_empty() {
+            last.locator = place.strip_prefix(", ")?.to_string();
+        }
+        Some(prefix.trim().to_string())
+    };
+    for expr in exprs {
+        if let Some(characters) = characters(expr) {
+            words.push_str(&characters);
+            continue;
+        }
+        let ast::Expr::FuncCall(call) = expr else { return None };
+        let prefix = share_out(&mut entries, &std::mem::take(&mut words))?;
+        let first = entries.len();
+        match callee(call).as_str() {
+            "cite" => entries.push(entry(call)?),
+            "decker.bare" => {
+                let (positional, _) = arguments(call);
+                // One entry alone is written without brackets.
+                let inside: Vec<ast::Expr> = match positional.as_slice() {
+                    [ast::Expr::ContentBlock(block)] => block.body().exprs().collect(),
+                    [one] => vec![*one],
+                    _ => return None,
+                };
+                for expr in inside {
+                    let ast::Expr::FuncCall(call) = expr else { return None };
+                    entries.push(entry(call)?);
+                }
+            }
+            _ => return None,
+        }
+        entries.get_mut(first)?.prefix = prefix;
+    }
+    let (rest, open) = match words.strip_suffix(')') {
+        Some(rest) => (rest, '('),
+        None => (words.strip_suffix(']')?, '['),
+    };
+    if !rest.is_empty() {
+        entries.last_mut()?.locator = rest.strip_prefix(", ")?.to_string();
+    }
+    Some((entries, open)).filter(|(entries, _)| !entries.is_empty())
+}
+
+/// The citation of a box in which each entry has the brackets of its own.
+fn with_own_brackets(block: &ast::ContentBlock) -> Option<String> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut words = String::new();
     for expr in block.body().exprs() {
+        if let Some(characters) = characters(expr) {
+            words.push_str(&characters);
+            continue;
+        }
         match expr {
-            ast::Expr::Text(text) => words.push_str(text.get()),
-            ast::Expr::Space(_) => words.push(' '),
-            ast::Expr::Escape(escape) => words.push(escape.get()),
-            ast::Expr::Shorthand(shorthand) => words.push(shorthand.get()),
             ast::Expr::FuncCall(call) if callee(call) == "cite" => {
                 let mut entry = entry(call)?;
                 let before = after(entries.last_mut(), &std::mem::take(&mut words))?;
@@ -70,7 +173,7 @@ pub(super) fn citation_in(positional: &[ast::Expr]) -> Option<String> {
             "" => format!("@{}", one.key),
             locator => format!("@{} [{locator}]", one.key),
         }),
-        several => Some(format!("[{}]", several.iter().map(Entry::written).collect::<Vec<_>>().join("; "))),
+        several => Some(in_brackets(several)),
     }
 }
 
@@ -79,7 +182,9 @@ fn entry(call: ast::FuncCall) -> Option<Entry> {
     let (positional, args) = arguments(call);
     let Some(ast::Expr::Label(label)) = positional.first() else { return None };
     let locator = match named(&args, "supplement") {
-        Some(ast::Expr::ContentBlock(block)) => super::source_of(block.body().to_untyped()).trim().to_string(),
+        Some(ast::Expr::ContentBlock(block)) => {
+            super::source_of(block.body().to_untyped()).trim().replace('\u{2060}', "")
+        }
         _ => String::new(),
     };
     let form = named(&args, "form").and_then(string).unwrap_or_default();
@@ -146,6 +251,15 @@ mod tests {
             ("#box[#cite(<a>, supplement: [p. 3]);; also #cite(<b>)]", "[@a, p. 3; also @b]"),
             ("#box[(#cite(<a>, form: \"year\"), p. 3)]", "[-@a, p. 3]"),
             ("#box[(#cite(<a>, form: \"year\"))]", "[-@a]"),
+            ("(see #box[#decker.bare[#cite(<a>)];; also #decker.bare[#cite(<b>)#cite(<c>)])]", "[see @a; also @b; @c]"),
+            ("(see #box[#decker.bare[#cite(<a>)], p. 3, also #decker.bare[#cite(<b>)])]", "[see @a, p. 3; also @b]"),
+            ("(#box[#decker.bare[#cite(<a>)];; see #decker.bare[#cite(<b>)])]", "[@a; see @b]"),
+            (
+                "(see #box[#decker.bare(cite(<a>, supplement: [p. 3 (top)\u{2060}]));; also #decker.bare(cite(<b>)))]",
+                "[see @a, p. 3 (top); also @b]",
+            ),
+            ("(see #box[#cite(<a>, form: \"year\"), p. 3)]", "[see -@a, p. 3]"),
+            ("\\[see #box[#decker.bare[#cite(<a>, supplement: [p. 3])]\\]]", "[see @a, p. 3]"),
         ] {
             assert_eq!(back(&format!("See {typst} here.")), format!("See {markdown} here."), "{typst}");
         }

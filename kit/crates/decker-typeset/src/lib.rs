@@ -61,7 +61,7 @@ pub use engine::{
 pub use exported::{slides_for_export, typeset_for_export, Exported};
 pub use files::{Files, FONTS_FOLDER};
 pub use fonts::{families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, MissingFont};
-pub use formatted::{cites_by_author, formatted};
+pub use formatted::{citation_brackets, cites_by_author, formatted};
 pub use formulas::draw_formulas;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};
