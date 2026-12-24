@@ -60,8 +60,7 @@ folder name.
 kinds now keep it. A working folder inside the document would have been packed into itself.
 Comparing only file times missed an edit by hand in the working folder, so cleanliness also
 compares a checksum of the contents. Not done: no incremental save, no encryption, no
-"reveal working folder" button, and macOS passes a double-clicked file by Apple event, which
-the apps do not handle yet.
+"reveal working folder" button.
 
 ## What is promised
 

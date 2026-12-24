@@ -9,6 +9,7 @@
 // end, they go through a web socket to `decker serve` (see ./socket.ts). The rest of
 // the front end only knows this interface, so it does not care which one it has.
 
+import type { HandedFiles } from "./handed";
 import type { Call } from "../wire/Call";
 import type { MasterKind } from "../wire/MasterKind";
 import type { Push } from "../wire/Push";
@@ -135,6 +136,12 @@ export interface Backend {
    * program. A backend without it opens no links.
    */
   openAddress?(address: string): Promise<void>;
+
+  /**
+   * The files the system hands over while the app runs (a double-click on a Mac): see
+   * `./handed.ts`. A browser has none.
+   */
+  handed?: HandedFiles;
 }
 
 /** A reply that says the call failed, as an error to throw. */

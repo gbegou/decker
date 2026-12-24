@@ -6,7 +6,7 @@
 //! Dock).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 /// The command that starts an app: `word` is what names it on a command line (`talk`), `name` what
 /// a person calls it (`decker Talk`). The caller adds what it is started with.
@@ -23,6 +23,25 @@ pub fn app(word: &str, name: &str) -> Result<Command, String> {
     let mut command = Command::new(program.unwrap_or_else(|| still_there(own)));
     command.arg(word);
     Ok(command)
+}
+
+/// Starts an app and leaves it: it lives on its own, in no terminal. The debug mode of this run is
+/// its too. `name` is what a person calls it.
+///
+/// # Errors
+///
+/// A sentence when the system refuses.
+pub fn leave(mut command: Command, name: &'static str) -> Result<(), String> {
+    if decker_host::diagnosis::debug_is_on() {
+        command.arg("--debug");
+    }
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("Could not start {name}: {}.", decker_disk::why(command.get_program(), &error)))?;
+    // Waited for when it ends, so that it leaves nothing behind.
+    std::thread::spawn(move || log::debug!("the {name} started here ended: {:?}", child.wait()));
+    Ok(())
 }
 
 /// The program of the bundle of an app, given the program of the bundle beside it:

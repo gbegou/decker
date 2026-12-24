@@ -42,7 +42,7 @@ Decided or accepted, so that nobody hunts them as bugs. The bugs found by the au
 **Everywhere**
 
 - The installers are not signed.
-- On a Mac, a double-click on a file does not open it yet, and the web inspector is missing.
+- On a Mac, the web inspector is missing.
 - The interface is in English only.
 
 What the old decker had and this one has not is in [parity](parity.md).
