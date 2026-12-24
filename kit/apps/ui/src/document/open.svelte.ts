@@ -7,35 +7,29 @@
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn
 // again when it changes. That is why this file is called `.svelte.ts`.
 
-import { Unsent } from "./unsent";
-import { InOrder } from "./order";
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { say } from "../words/words";
-import { showLibrary } from "../library/open.svelte";
-import type { MasterKind } from "../wire/MasterKind";
 import type { Access } from "../wire/Access";
 import type { VersionId } from "../wire/VersionId";
 import type { Block } from "../wire/Block";
-import type { Call } from "../wire/Call";
 import type { Command } from "../wire/Command";
 import type { Counts } from "../wire/Counts";
 import type { Delta } from "../wire/Delta";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { Event } from "../wire/Event";
 import type { Input } from "../wire/Input";
-import type { Outside } from "../wire/Outside";
 import type { EchoDelta } from "../wire/EchoDelta";
 import type { EchoPage } from "../wire/EchoPage";
-import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
+import type { Now } from "../wire/Now";
 import type { Shown } from "../wire/Shown";
 import type { WindowRequest } from "../wire/WindowRequest";
-import { nameOf } from "../settings/settings";
 import { base64Of, pictureName } from "../slides/pictures";
 import { planPaste, type PasteMode } from "./clipboard";
 import { readLatex } from "./latex";
+import { openSession } from "../session/openFile.svelte";
 import { DocumentCalls } from "./calls";
 import { mergePages, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
@@ -66,64 +60,22 @@ export class OpenDocument extends DocumentCalls {
   patches = $state.raw<ReadonlyMap<number, EchoPage>>(new Map());
   /** Whether a long document is taking more than a moment to be laid out: its pages are not all there or right. */
   laying = $state(false);
-  /** What was just done that does not show on the pages, as a sentence; `null` when nothing is to say. */
-  told = $state<string | null>(null);
   /** The selection as the session last described it: caret, boxes, style. */
   shown = $state.raw<Shown | null>(null);
-  /** What there is to say about the document, the most serious first. */
-  diagnostics = $state.raw<Diagnostic[]>([]);
   /** How long the document is; `null` until it is known, which is not the same as empty. */
   counts = $state.raw<Counts | null>(null);
-  /** Whether the session holds changes that it has not written in the folder of the document. */
-  private changed = $state(false);
-  /** Whether a save is on its way, or failed: the session wrote the folder, the file does not hold the work yet. */
-  private unwritten = $state(false);
-
-  /** Whether it has changes that are not saved. */
-  get modified(): boolean {
-    return this.changed || this.unwritten;
-  }
-  set modified(modified: boolean) {
-    this.changed = modified;
-  }
-
-  /** The names of what undo and redo would do, `null` when there is nothing. */
-  undoName = $state<string | null>(null);
-  redoName = $state<string | null>(null);
-  /** The number of the state of the document: it grows with every change. */
-  revision = $state(0);
   /** Grows when the person's library changed elsewhere: a manager that shows it asks again. */
   libraryRevision = $state(0);
-  /** Why the last thing asked was refused, until the next thing asked. */
-  refused = $state<string | null>(null);
-  /** Whether unsaved work of an earlier run waits for the person to decide. */
-  recovery = $state(false);
-  /** What happened to the file outside decker, until the person has seen it. */
-  outside = $state<Outside>("Nothing");
-  /** The folder the files of the document are in: its own for a folder, the working folder for a `.dkw` file. */
-  folder = "";
-  /** Whether someone else changed the file since it was opened here, with unsaved work here: saving does not write it. */
-  fileChanged = $state(false);
-
   /**
    * Whether this is a Typst project: it is edited as source only, the pages are
    * there to look at.
    */
   sourceOnly = false;
-  /** What its fields hold back until a pause in the typing. */
-  readonly unsent = new Unsent();
-
   /** The timer that says the pages take long: see `SLOW`. */
   private slow: ReturnType<typeof setTimeout> | null = null;
 
-  /** Stops listening to the pushes. */
-  private stop: () => void = () => {};
-
   /** Misspelt words, suggestions and the person's answers to them. */
   readonly spell: DocumentSpell;
-
-  /** Those waiting for the next description of the selection: see `nextShown`. */
-  private shownWaiters: (() => void)[] = [];
 
   /** Whether the session was closed (by the window that opened it): see `follow`. */
   closed = $state(false);
@@ -134,15 +86,14 @@ export class OpenDocument extends DocumentCalls {
   private constructor(
     backend: Backend,
     session: SessionId,
-    /** Where the document is. */
-    readonly path: string,
+    path: string,
     /**
      * Whether this window opened the session. A window that only follows it (a manager in a
      * window of its own) does not close it, and does not keep the pages.
      */
     private readonly owner = true,
   ) {
-    super(backend, session);
+    super(backend, session, path);
     this.spell = new DocumentSpell(backend, session);
   }
 
@@ -161,38 +112,30 @@ export class OpenDocument extends DocumentCalls {
     notDocument: string,
     copied: OpenDocument | null = null,
   ): Promise<OpenDocument> {
-    // The first pages may be pushed before the answer to "open" is handled: pushes
-    // are kept from now, and those of this session are read once its number is known.
-    const early: Push[] = [];
-    const stopEarly = backend.listen((push) => early.push(push));
-    const reply = await backend.call({ type: "Open", value: { path, author } });
-    stopEarly();
-    if (reply.type !== "Opened") {
-      throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
-    }
-    if (reply.value.kind === "Presentation" || reply.value.kind === "Pdf") {
-      await backend.call({ type: "Close", value: { session: reply.value.session } });
-      throw new CallFailed(notDocument);
-    }
-    const open = new OpenDocument(backend, reply.value.session, path);
-    open.recovery = reply.value.recovery;
-    open.folder = reply.value.folder;
-    open.sourceOnly = reply.value.source_only;
-    open.author = author;
-    if (copied) {
-      open.pages = copied.pages;
-      open.patches = copied.patches;
-      open.counts = copied.counts;
-    }
-    open.spell.start();
-    const hear = (push: Push) => {
-      if (push.session === open.session) open.receive(push.event);
-    };
-    early.forEach(hear);
-    open.stop = backend.listen(hear);
-    // Until the window has measured what it shows: enough for the tallest.
-    open.look(0, 2);
-    return open;
+    return openSession(backend, { type: "Open", value: { path, author } }, async (reply, early) => {
+      if (reply.type !== "Opened") {
+        throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+      }
+      if (reply.value.kind === "Presentation" || reply.value.kind === "Pdf") {
+        await backend.call({ type: "Close", value: { session: reply.value.session } });
+        throw new CallFailed(notDocument);
+      }
+      const open = new OpenDocument(backend, reply.value.session, path);
+      open.recovery = reply.value.recovery;
+      open.folder = reply.value.folder;
+      open.sourceOnly = reply.value.source_only;
+      open.author = author;
+      if (copied) {
+        open.pages = copied.pages;
+        open.patches = copied.patches;
+        open.counts = copied.counts;
+      }
+      open.spell.start();
+      open.hear(early);
+      // Until the window has measured what it shows: enough for the tallest.
+      open.look(0, 2);
+      return open;
+    });
   }
 
   /**
@@ -201,19 +144,12 @@ export class OpenDocument extends DocumentCalls {
    * it does shows in every window. Throws `CallFailed` when no such session is open.
    */
   static async follow(backend: Backend, session: SessionId): Promise<OpenDocument> {
-    // Pushes are kept from now, as in `open`: one sent while the answer is on its way is not lost.
-    const early: Push[] = [];
-    const stopEarly = backend.listen((push) => early.push(push));
-    const reply = await backend.call({ type: "Follow", value: { session } });
-    stopEarly();
-    if (reply.type !== "Followed") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
-    const follower = new OpenDocument(backend, session, reply.value.path, false);
-    const hear = (push: Push) => {
-      if (push.session === session) follower.receive(push.event);
-    };
-    early.forEach(hear);
-    follower.stop = backend.listen(hear);
-    return follower;
+    return openSession(backend, { type: "Follow", value: { session } }, (reply, early) => {
+      if (reply.type !== "Followed") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+      const follower = new OpenDocument(backend, session, reply.value.path, false);
+      follower.hear(early);
+      return follower;
+    });
   }
 
   /**
@@ -236,42 +172,8 @@ export class OpenDocument extends DocumentCalls {
     return reply.type === "NeedsKey" ? "NeedsKey" : "Done";
   }
 
-  /**
-   * Reads a file of another format (LaTeX, pandoc Markdown, Typst, Word) as a new
-   * document in the folder `path`. Gives what was not understood; throws `CallFailed`
-   * with the reason when the file cannot be read or the folder holds a document.
-   */
-  static async importFrom(backend: Backend, source: string, path: string): Promise<Diagnostic[]> {
-    const reply = await backend.call({ type: "Import", value: { source, path } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-    return reply.type === "Imported" ? reply.value : [];
-  }
-
-  /** The name of the document: its folder's name. */
-  get name(): string {
-    return nameOf(this.path);
-  }
-
-  /** Signs the tracked changes and the comments made from now on with a name. */
-  setAuthor(author: string): void {
-    this.author = author;
-    void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
-  }
-
-  /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
-  readonly order = new InOrder(() => this.catchUp());
-
-  /** Asks the session where things stand now, ahead of the pages. */
-  private async catchUp(): Promise<void> {
-    // The answer would else be that there is nothing to save, just after a key in the source.
-    this.flush();
-    const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
-    if (reply.type !== "Now") return;
-    const { shown, modified, undo, redo } = reply.value;
+  protected override takeShown({ shown }: Now): void {
     if (shown) this.shown = shown;
-    this.modified = modified;
-    this.undoName = undo;
-    this.redoName = redo;
   }
 
   /** Passes on what the person did: a key, typed text, a click. */
@@ -286,21 +188,6 @@ export class OpenDocument extends DocumentCalls {
     void this.backend.call({ type: "Look", value: { session: this.session, ...pages } }).catch(() => {});
   }
 
-  /**
-   * Waits until the session next describes the selection (after a click, for instance), or
-   * for `patience` milliseconds when it does not: a click that changes nothing is not
-   * answered.
-   */
-  nextShown(patience = 400): Promise<void> {
-    return new Promise((resolve) => {
-      const timer = setTimeout(resolve, patience);
-      this.shownWaiters.push(() => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-  }
-
   /** Runs an editing command: what a panel or a menu does. */
   run(command: Command): void {
     this.order.send(() => {
@@ -308,56 +195,6 @@ export class OpenDocument extends DocumentCalls {
       const before = selection?.type === "Text" ? selection.value.focus : null;
       this.ask({ type: "Run", value: { session: this.session, command, before } });
     });
-  }
-
-  save(): void {
-    this.flush();
-    // Said to be saved only once the file is: it can be full, held by another program, or changed by someone.
-    this.unwritten = this.modified || this.fileChanged;
-    this.ask({ type: "Save", value: { session: this.session } }, () => (this.unwritten = false));
-  }
-
-  /**
-   * Saves over the file even though someone else changed it since it was opened here: what
-   * the person chose when asked. Throws `CallFailed` with the reason when it cannot.
-   */
-  async saveOver(): Promise<void> {
-    this.flush();
-    const reply = await this.backend.call({ type: "SaveOver", value: { session: this.session } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-    this.fileChanged = false;
-    this.unwritten = false;
-  }
-
-  /**
-   * Keeps a copy of the document, as it is now, at `path`: a `.dkw` file when it ends so,
-   * otherwise a folder, which must not exist yet or be empty. The versions go with it.
-   * Throws `CallFailed` with the reason when it cannot.
-   */
-  async saveAs(path: string): Promise<void> {
-    this.flush();
-    const reply = await this.backend.call({ type: "SaveAs", value: { session: this.session, path } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-  }
-
-  /**
-   * Has what was typed and not sent yet sent now: before anything that reads the
-   * document as the person sees it (saving, a version).
-   */
-  override flush(): void {
-    this.unsent.send();
-  }
-
-  /** Reads the document again from its file, dropping what was not saved. */
-  reload(): void {
-    this.outside = "Nothing";
-    this.ask({ type: "Reload", value: { session: this.session } }, () => (this.fileChanged = this.unwritten = false));
-  }
-
-  /** Takes the recovered work as the document, or drops it. */
-  recover(take: boolean): void {
-    this.recovery = false;
-    this.ask({ type: "Recover", value: { session: this.session, take } });
   }
 
   /**
@@ -436,29 +273,6 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
-   * Makes a picture given as bytes (base64) part of the document: one pasted from the
-   * clipboard has no file of its own. Gives the path a figure names it by.
-   */
-  async addPictureData(name: string, data: string): Promise<string> {
-    const reply = await this.backend.call({ type: "AddPictureData", value: { session: this.session, name, data } });
-    if (reply.type === "Path") return reply.value;
-    this.refused = reply.type === "Failed" ? reply.value : "no path";
-    throw new CallFailed(this.refused);
-  }
-
-  /**
-   * Shows the window of the person's library, to cite in this document: the one that is open, in
-   * whatever app, or a new one. Why it could not be is said where refusals are.
-   */
-  async showLibrary(kind: MasterKind): Promise<void> {
-    try {
-      await showLibrary(this.backend, kind, this.session);
-    } catch (error) {
-      this.refused = say("manager.notShown", { why: messageOf(error) });
-    }
-  }
-
-  /**
    * Shows what changed since a version, as tracked changes in the document. One undo
    * takes the marks away.
    */
@@ -471,15 +285,6 @@ export class OpenDocument extends DocumentCalls {
   /** Has the pages typeset again: a drawing of the document was saved. */
   refresh(): void {
     this.ask({ type: "Refresh", value: { session: this.session } });
-  }
-
-  /**
-   * Makes the document the one this source describes: what the source editor does
-   * with what was typed in it. A source that cannot be read is refused, and the
-   * document stays as it was.
-   */
-  setSource(text: string): void {
-    this.ask({ type: "SetSource", value: { session: this.session, text } });
   }
 
   /**
@@ -519,21 +324,6 @@ export class OpenDocument extends DocumentCalls {
     if (this.owner) await this.backend.call({ type: "Close", value: { session: this.session } });
   }
 
-  /**
-   * Makes a call whose result comes as pushes. Why it was refused, or could not be made at all,
-   * is kept for the window: the status bar says it (the log has it already, see diagnosis/calls.ts).
-   */
-  private ask(call: Call, done?: () => void): void {
-    this.refused = null;
-    this.backend.call(call).then(
-      (reply) => {
-        if (reply.type === "Failed") this.refused = reply.value;
-        else done?.();
-      },
-      (error: unknown) => (this.refused = say("call.failed", { reason: messageOf(error) })),
-    );
-  }
-
   /** Takes in the pages of a delta or an echo, with what to draw over them. */
   private takePages(delta: Delta | EchoDelta, patches: EchoPage[]): void {
     // A manager in a window of its own has no use for the pages.
@@ -555,7 +345,7 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /** Takes in what the session says. */
-  private receive(event: Event): void {
+  protected override receive(event: Event): void {
     switch (event.type) {
       case "Delta": {
         const delta = event.value;
@@ -579,16 +369,7 @@ export class OpenDocument extends DocumentCalls {
         break;
       case "Shown":
         this.shown = event.value;
-        this.shownWaiters.splice(0).forEach((wake) => wake());
-        break;
-      case "Refused":
-        this.refused = event.value;
-        break;
-      case "Saved":
-        this.modified = false;
-        break;
-      case "Outside":
-        this.outside = event.value;
+        this.described();
         break;
       case "Window":
         this.requestListeners.forEach((listen) => listen(event.value));
@@ -599,16 +380,8 @@ export class OpenDocument extends DocumentCalls {
       case "Library":
         this.libraryRevision += 1;
         break;
-      case "MadeAgain":
-        this.told = say("outside.madeAgain", { path: event.value });
-        break;
-      case "FileChanged":
-        this.fileChanged = true;
-        this.unwritten = true;
-        break;
-      case "Done":
-        // The pages and the caret that follow say all there is to say.
-        break;
+      default:
+        super.receive(event);
     }
   }
 }

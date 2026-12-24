@@ -1,7 +1,8 @@
 // What a window asks about an open document, and what it has done to its files, its works, its
 // notations and its versions: one call to the session each, with its answer.
 //
-// `OpenDocument` (`open.svelte.ts`) adds what the window keeps of the document.
+// What it has in common with a presentation is in `OpenFile` (`session/openFile.svelte.ts`), which
+// this extends. `OpenDocument` (`open.svelte.ts`) adds what the window keeps of the document.
 
 import { CallFailed } from "../backend/backend";
 import type { LatexFormula } from "../wire/LatexFormula";
@@ -23,60 +24,22 @@ import type { NotationsChanged } from "../wire/NotationsChanged";
 import type { WorkChanged } from "../wire/WorkChanged";
 import type { Works } from "../wire/Works";
 import type { Access } from "../wire/Access";
-import type { ExportFormat } from "../wire/ExportFormat";
 import type { Received } from "../wire/Received";
 import type { VersionList } from "../wire/VersionList";
-import type { EntrySummary } from "../wire/EntrySummary";
-import type { Spelled } from "../wire/Spelled";
 import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
 import type { Diagnostic } from "../wire/Diagnostic";
-import type { Offer } from "../wire/Offer";
 import type { OutlineEntry } from "../wire/OutlineEntry";
 import { readLatex } from "./latex";
-import { VersionCalls } from "./versions";
-import type { Backend } from "../backend/backend";
-import type { SessionId } from "../wire/SessionId";
+import { OpenFile } from "../session/openFile.svelte";
 
 /** The calls about one open document. */
-export abstract class DocumentCalls {
-  /** The name of the person: it signs tracked changes, comments and versions. */
-  author = "";
-
-  /** Its versions. */
-  readonly versions: VersionCalls;
-
-  constructor(
-    protected readonly backend: Backend,
-    /** The number of the session. */
-    readonly session: SessionId,
-  ) {
-    this.versions = new VersionCalls(backend, this);
-  }
-
-  /** Has what was typed and not sent yet sent now. */
-  abstract flush(): void;
-
+export abstract class DocumentCalls extends OpenFile {
   /** The headings of the document, in order. */
   async outline(): Promise<OutlineEntry[]> {
     const reply = await this.backend.call({ type: "Outline", value: { session: this.session } });
     return reply.type === "Outline" ? reply.value : [];
-  }
-
-  /**
-   * What can complete a name being typed after `@` (labels, works, acronyms), or in
-   * a formula (notations).
-   */
-  async complete(typed: string, formula = false): Promise<Offer[]> {
-    const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
-    return reply.type === "Offers" ? reply.value : [];
-  }
-
-  /** What the person wrote about these entries: those that have a summary. */
-  async summaries(keys: string[]): Promise<EntrySummary[]> {
-    const reply = await this.backend.call({ type: "Summaries", value: { session: this.session, keys } });
-    return reply.type === "Summaries" ? reply.value : [];
   }
 
   /** Reads a formula written in LaTeX as Typst math. */
@@ -201,12 +164,6 @@ export abstract class DocumentCalls {
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
-  /** Draws symbols as they print, each an SVG; `null` for one that cannot be drawn. */
-  async drawSymbols(symbols: Spelled[]): Promise<(string | null)[]> {
-    const reply = await this.backend.call({ type: "DrawSymbols", value: { symbols } });
-    return reply.type === "Drawn" ? reply.value : symbols.map(() => null);
-  }
-
   /** Reads the macros and acronyms of a LaTeX preamble: what accepting each would do. */
   async readPreamble(text: string): Promise<MacroReview[]> {
     const reply = await this.backend.call({ type: "ReadPreamble", value: { session: this.session, text } });
@@ -261,16 +218,6 @@ export abstract class DocumentCalls {
   }
 
   /**
-   * Makes a picture part of the document (it is copied into the document's folder
-   * unless it is there already) and gives the path a figure names it by.
-   */
-  async addPicture(path: string): Promise<string> {
-    const reply = await this.backend.call({ type: "AddPicture", value: { session: this.session, path } });
-    if (reply.type === "Path") return reply.value;
-    throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
-  }
-
-  /**
    * Makes a new, empty drawing in the document's folder and gives the path a figure
    * names it by (`figures/drawing-1.drawing`).
    */
@@ -280,28 +227,10 @@ export abstract class DocumentCalls {
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
   }
 
-  /** The document as source: its Markdown, as it would be saved now. */
-  async source(): Promise<string> {
-    const reply = await this.backend.call({ type: "Source", value: { session: this.session } });
-    return reply.type === "Source" ? reply.value : "";
-  }
-
   /** Writes the pages as a PDF file. Resolves when the file is written. */
   async exportPdf(path: string): Promise<void> {
     this.flush();
     const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
-  }
-
-  /**
-   * Writes the document in another format: at a folder for a format made of several
-   * files (a Typst project), at a file otherwise. Gives what could not be written as
-   * the document has it (nothing, most often). Throws `CallFailed` with the reason.
-   */
-  async exportAs(format: ExportFormat, path: string): Promise<Diagnostic[]> {
-    this.flush();
-    const reply = await this.backend.call({ type: "Export", value: { session: this.session, format, path } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
-    return reply.type === "Exported" ? reply.value : [];
   }
 }

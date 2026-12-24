@@ -1,0 +1,351 @@
+// What an open document and an open presentation have in common, as a window sees them.
+//
+// Both live on the Rust side, in a session. This class is the window's end of what a file is,
+// whatever it holds: is it saved, did someone else change it, what would undo take back, why was
+// the last thing refused; and the calls that mean the same for both. `OpenDocument`
+// (`document/open.svelte.ts`) and `OpenPresentation` (`slides/open.svelte.ts`) add what they show.
+//
+// The fields marked `$state` are Svelte "runes": a component that reads one is drawn
+// again when it changes. That is why this file is called `.svelte.ts`.
+
+import { CallFailed, type Backend } from "../backend/backend";
+import { messageOf } from "../diagnosis/lines";
+import { InOrder } from "../document/order";
+import { Unsent } from "../document/unsent";
+import { VersionCalls } from "../document/versions";
+import { showLibrary } from "../library/open.svelte";
+import { nameOf } from "../settings/settings";
+import type { Call } from "../wire/Call";
+import type { Diagnostic } from "../wire/Diagnostic";
+import type { EntrySummary } from "../wire/EntrySummary";
+import type { Event } from "../wire/Event";
+import type { ExportFormat } from "../wire/ExportFormat";
+import type { MasterKind } from "../wire/MasterKind";
+import type { Now } from "../wire/Now";
+import type { Offer } from "../wire/Offer";
+import type { Outside } from "../wire/Outside";
+import type { Push } from "../wire/Push";
+import type { Reply } from "../wire/Reply";
+import type { SessionId } from "../wire/SessionId";
+import type { Spelled } from "../wire/Spelled";
+import { say } from "../words/words";
+
+/**
+ * Makes a call that opens a session, or attaches to one, and gives its answer to `made`, with
+ * what was pushed meanwhile. The first pages may come before the answer is handled: pushes are
+ * kept from the call on, and those of the session are read once its number is known
+ * (`OpenFile.hear`). `made` is called at once, so that none falls between the two.
+ */
+export async function openSession<T>(
+  backend: Backend,
+  call: Call,
+  made: (reply: Reply, early: Push[]) => T | Promise<T>,
+): Promise<T> {
+  const early: Push[] = [];
+  const stopEarly = backend.listen((push) => early.push(push));
+  const reply = await backend.call(call);
+  stopEarly();
+  return made(reply, early);
+}
+
+/**
+ * Reads a file of another format as a new document or presentation at `path`. Gives what was not
+ * understood; throws `CallFailed` with the reason when the file cannot be read, or when there is
+ * something at `path` already.
+ */
+export async function importInto(backend: Backend, source: string, path: string): Promise<Diagnostic[]> {
+  const reply = await backend.call({ type: "Import", value: { source, path } });
+  if (reply.type === "Failed") throw new CallFailed(reply.value);
+  return reply.type === "Imported" ? reply.value : [];
+}
+
+/** An open document or presentation. */
+export abstract class OpenFile {
+  /** The name of the person: it signs tracked changes, comments and versions. */
+  author = "";
+  /** The folder its files are in: its own for a folder, the working folder for a `.dkw` or `.dks` file. */
+  folder = "";
+
+  /** Whether the session holds changes that it has not written in the folder. */
+  private changed = $state(false);
+  /** Whether a save is on its way, or failed: the session wrote the folder, the file does not hold the work yet. */
+  private unwritten = $state(false);
+
+  /** Whether it has changes that are not saved. */
+  get modified(): boolean {
+    return this.changed || this.unwritten;
+  }
+  set modified(modified: boolean) {
+    this.changed = modified;
+  }
+
+  /** The names of what undo and redo would do, `null` when there is nothing. */
+  undoName = $state<string | null>(null);
+  redoName = $state<string | null>(null);
+  /** The number of its state: it grows with every change. */
+  revision = $state(0);
+  /** What there is to say about it, the most serious first. */
+  diagnostics = $state.raw<Diagnostic[]>([]);
+  /** Why the last thing asked was refused, until the next thing asked. */
+  refused = $state<string | null>(null);
+  /** What was just done that does not show on the pages, as a sentence; `null` when nothing is to say. */
+  told = $state<string | null>(null);
+  /** Whether unsaved work of an earlier run waits for the person to decide. */
+  recovery = $state(false);
+  /** What happened to the file outside decker, until the person has seen it. */
+  outside = $state<Outside>("Nothing");
+  /** Whether someone else changed the file since it was opened here, with unsaved work here: saving does not write it. */
+  fileChanged = $state(false);
+
+  /** What its fields hold back until a pause in the typing. */
+  readonly unsent = new Unsent();
+  /** Its versions. */
+  readonly versions: VersionCalls;
+  /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
+  readonly order = new InOrder(() => this.catchUp());
+
+  /** Stops listening to the pushes. */
+  protected stop: () => void = () => {};
+  /** Those waiting for the next description of the selection: see `nextShown`. */
+  private shownWaiters: (() => void)[] = [];
+
+  constructor(
+    protected readonly backend: Backend,
+    /** The number of the session. */
+    readonly session: SessionId,
+    /** Where it is. */
+    readonly path: string,
+  ) {
+    this.versions = new VersionCalls(backend, this);
+  }
+
+  /** Its name: that of its file or its folder. */
+  get name(): string {
+    return nameOf(this.path);
+  }
+
+  /** Takes in what is selected, of an answer to "where do things stand". */
+  protected abstract takeShown(now: Now): void;
+
+  /** Signs what is signed from now on with a name. */
+  setAuthor(author: string): void {
+    this.author = author;
+    void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
+  }
+
+  /** Asks the session where things stand now, ahead of the pages. */
+  private async catchUp(): Promise<void> {
+    // The answer would else be that there is nothing to save, just after a key in the source.
+    this.flush();
+    const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
+    if (reply.type !== "Now") return;
+    this.takeShown(reply.value);
+    this.modified = reply.value.modified;
+    this.undoName = reply.value.undo;
+    this.redoName = reply.value.redo;
+  }
+
+  /**
+   * Waits until the session next describes the selection (after a click, for instance), or
+   * for `patience` milliseconds when it does not: a click that changes nothing is not
+   * answered.
+   */
+  nextShown(patience = 400): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, patience);
+      this.shownWaiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  /** Wakes those waiting for a description of the selection: one came. */
+  protected described(): void {
+    this.shownWaiters.splice(0).forEach((wake) => wake());
+  }
+
+  /**
+   * Has what was typed and not sent yet sent now: before anything that reads the
+   * document as the person sees it (saving, a version).
+   */
+  flush(): void {
+    this.unsent.send();
+  }
+
+  save(): void {
+    this.flush();
+    // Said to be saved only once the file is: it can be full, held by another program, or changed by someone.
+    this.unwritten = this.modified || this.fileChanged;
+    this.ask({ type: "Save", value: { session: this.session } }, () => (this.unwritten = false));
+  }
+
+  /**
+   * Saves over the file even though someone else changed it since it was opened here: what
+   * the person chose when asked. Throws `CallFailed` with the reason when it cannot.
+   */
+  async saveOver(): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SaveOver", value: { session: this.session } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    this.fileChanged = false;
+    this.unwritten = false;
+  }
+
+  /**
+   * Keeps a copy, as it is now, at `path`: a file when it ends as one (`.dkw`, `.dks`),
+   * otherwise a folder, which must not exist yet or be empty. The versions go with it.
+   * Throws `CallFailed` with the reason when it cannot.
+   */
+  async saveAs(path: string): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SaveAs", value: { session: this.session, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /** Reads it again from its file, dropping what was not saved. */
+  reload(): void {
+    this.outside = "Nothing";
+    this.ask({ type: "Reload", value: { session: this.session } }, () => (this.fileChanged = this.unwritten = false));
+  }
+
+  /** Takes the recovered work, or drops it. */
+  recover(take: boolean): void {
+    this.recovery = false;
+    this.ask({ type: "Recover", value: { session: this.session, take } });
+  }
+
+  /** The text of its file (Markdown, or the TOML of a presentation), as it would be saved now. */
+  async source(): Promise<string> {
+    const reply = await this.backend.call({ type: "Source", value: { session: this.session } });
+    return reply.type === "Source" ? reply.value : "";
+  }
+
+  /**
+   * Makes it what this source describes: what the source editor does with what was typed in
+   * it. A source that cannot be read is refused, and everything stays as it was.
+   */
+  setSource(text: string): void {
+    this.ask({ type: "SetSource", value: { session: this.session, text } });
+  }
+
+  /**
+   * What can complete a name being typed after `@` (labels, works, acronyms), or in
+   * a formula (notations).
+   */
+  async complete(typed: string, formula = false): Promise<Offer[]> {
+    const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
+    return reply.type === "Offers" ? reply.value : [];
+  }
+
+  /** What the person wrote about these entries: those that have a summary. */
+  async summaries(keys: string[]): Promise<EntrySummary[]> {
+    const reply = await this.backend.call({ type: "Summaries", value: { session: this.session, keys } });
+    return reply.type === "Summaries" ? reply.value : [];
+  }
+
+  /** Draws symbols as they print, each an SVG; `null` for one that cannot be drawn. */
+  async drawSymbols(symbols: Spelled[]): Promise<(string | null)[]> {
+    const reply = await this.backend.call({ type: "DrawSymbols", value: { symbols } });
+    return reply.type === "Drawn" ? reply.value : symbols.map(() => null);
+  }
+
+  /**
+   * Shows the window of the person's library, to cite here: the one that is open, in
+   * whatever app, or a new one. Why it could not be is said where refusals are.
+   */
+  async showLibrary(kind: MasterKind): Promise<void> {
+    try {
+      await showLibrary(this.backend, kind, this.session);
+    } catch (error) {
+      this.refused = say("manager.notShown", { why: messageOf(error) });
+    }
+  }
+
+  /**
+   * Takes a picture in (it is copied into the folder unless it is there already) and gives the
+   * path a figure or an element names it by.
+   */
+  async addPicture(path: string): Promise<string> {
+    const reply = await this.backend.call({ type: "AddPicture", value: { session: this.session, path } });
+    if (reply.type === "Path") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+  }
+
+  /**
+   * Takes in a picture given as bytes (base64): one pasted from the clipboard has no file of
+   * its own. Gives the path it is named by; `refused` says why it could not be, wherever the
+   * picture came from (a drop, a paste).
+   */
+  async addPictureData(name: string, data: string): Promise<string> {
+    const reply = await this.backend.call({ type: "AddPictureData", value: { session: this.session, name, data } });
+    if (reply.type === "Path") return reply.value;
+    this.refused = reply.type === "Failed" ? reply.value : "no path";
+    throw new CallFailed(this.refused);
+  }
+
+  /**
+   * Writes it in another format: at a folder for a format made of several files (a Typst
+   * project), at a file otherwise. Gives what could not be written as it is here (nothing,
+   * most often). Throws `CallFailed` with the reason.
+   */
+  async exportAs(format: ExportFormat, path: string): Promise<Diagnostic[]> {
+    this.flush();
+    const reply = await this.backend.call({ type: "Export", value: { session: this.session, format, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "Exported" ? reply.value : [];
+  }
+
+  /**
+   * Makes a call whose result comes as pushes. Why it was refused, or could not be made at all,
+   * is kept for the window: the status bar says it (the log has it already, see diagnosis/calls.ts).
+   */
+  protected ask(call: Call, done?: () => void, failed?: () => void): void {
+    this.refused = null;
+    const refuse = (reason: string) => {
+      this.refused = reason;
+      failed?.();
+    };
+    this.backend.call(call).then(
+      (reply) => {
+        if (reply.type === "Failed") refuse(reply.value);
+        else done?.();
+      },
+      (error: unknown) => refuse(say("call.failed", { reason: messageOf(error) })),
+    );
+  }
+
+  /** Listens to what the session says, from what it said while it was being opened (see `openSession`). */
+  protected hear(early: Push[]): void {
+    const hear = (push: Push) => {
+      if (push.session === this.session) this.receive(push.event);
+    };
+    early.forEach(hear);
+    this.stop = this.backend.listen(hear);
+  }
+
+  /** Takes in what the session says; what is of one kind of file only, its class takes first. */
+  protected receive(event: Event): void {
+    switch (event.type) {
+      case "Refused":
+        this.refused = event.value;
+        break;
+      case "Saved":
+        this.modified = false;
+        break;
+      case "Outside":
+        this.outside = event.value;
+        break;
+      case "MadeAgain":
+        this.told = say("outside.madeAgain", { path: event.value });
+        break;
+      case "FileChanged":
+        this.fileChanged = true;
+        this.unwritten = true;
+        break;
+      default:
+        // The pages and the caret that follow say all there is to say of the others.
+        break;
+    }
+  }
+}

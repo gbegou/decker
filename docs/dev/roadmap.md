@@ -7,8 +7,6 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **The words of the interface**, rewritten by [the wording rules](wording.md),
   with a check.
-- **The bugs the audits left**: files over the size rule, commands that no browser test
-  runs.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.

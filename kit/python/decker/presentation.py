@@ -22,7 +22,7 @@ from typing import Any
 from ._step import Step
 from ._text import plain
 from ._transport import Link, shared
-from .document import Diagnostic
+from .records import Diagnostic
 from .errors import DeckerError, Refused
 from .slides import Element, ElementGone, Slide
 

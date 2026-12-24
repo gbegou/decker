@@ -78,3 +78,46 @@ test("a macro that came with the document asks once before it runs", async () =>
   await until(async () => (await page.locator("[data-outcome=Done]").count()) > 0, "the macro to end");
   assert.equal(await page.getByRole("dialog", { name: /came with this document/ }).count(), 0);
 });
+
+test("a macro is made from the menu, listed and run; a name that is taken is said in the box, which stays", async () => {
+  const { page } = await rig.open(TEXT);
+  await menu(page, "Macros", "newMacro");
+  const box = page.getByRole("dialog", { name: "New macro" });
+  await box.getByLabel("Macro name").fill("Count the tides");
+  await box.getByRole("button", { name: "Create" }).click();
+  await box.waitFor({ state: "detached" });
+  const listed = page.locator('[data-macro="count_the_tides.py"]');
+  await listed.waitFor();
+  assert.match(await readFile(join(rig.configFolder, "macros", "count_the_tides.py"), "utf8"), /import decker/);
+  await listed.getByRole("button", { name: "Run" }).click();
+  await page.locator("[data-outcome=Done]").waitFor();
+
+  await menu(page, "Macros", "newMacro");
+  await box.getByLabel("Macro name").fill("Count the tides");
+  await box.getByRole("button", { name: "Create" }).click();
+  await box.getByText(/already exists/).waitFor();
+  assert.equal(await box.getByLabel("Macro name").inputValue(), "Count the tides", "the name is there to change");
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
+});
+
+test("a macro that does not end is stopped from the menu, and what it did is undone", async () => {
+  await put(
+    join(rig.configFolder, "macros"),
+    "endless.py",
+    '"""Never ends"""\nimport time\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Half done.")\ndoc.flush()\nprint("started", flush=True)\nwhile True:\n    time.sleep(0.1)\n',
+  );
+  const { page, file } = await rig.open(TEXT);
+  await run(page, "Never ends");
+  await until(async () => /started/.test(await page.locator(".macros").innerText()), "the macro to have begun");
+  await menu(page, "Macros", "stopMacro");
+  await page.locator("[data-outcome=Stopped]").waitFor();
+  await until(async () => (await page.locator("[data-macro-running]").count()) === 0, "the bar to go");
+  // The document can be edited again, without what the macro had added.
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" After.");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /After\./);
+  assert.doesNotMatch(text, /Half done/);
+});

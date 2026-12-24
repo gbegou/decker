@@ -13,6 +13,7 @@
   import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
   import { OpenPresentation } from "$ui/slides/open.svelte";
+  import { importInto } from "$ui/session/openFile.svelte";
   import { createWithLayouts } from "$ui/slides/reuse.svelte";
   import type { Diagnostic } from "$ui/wire/Diagnostic";
   import { say } from "$ui/words/words";
@@ -110,7 +111,7 @@
     if (!path) return;
     failure = null;
     try {
-      const remarks = await OpenPresentation.importFrom(backend, source, path);
+      const remarks = await importInto(backend, source, path);
       await open(path);
       imported = remarks;
     } catch (error) {

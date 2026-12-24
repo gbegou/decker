@@ -10,7 +10,7 @@ slide's menu, `SlideMenu.svelte`: duplicate, draft, delete, new slide, its visib
 and a new slide after it with each layout), the canvas with the
 notes under it, the inspector and the remarks on the right, the source of
 `presentation.toml` beside the canvas when asked. Its commands are in
-`stage/src/commands.ts`, its menus in `stage/src/Editor.svelte`, as in Write.
+`stage/src/commands.ts`, its menus in `stage/src/menus.ts`, as in Write.
 
 The canvas (`parts/slides/Canvas.svelte`) shows the page of the slide as a picture and
 draws over it, in an SVG in slide points (`Overlay.svelte`), what the frames of the

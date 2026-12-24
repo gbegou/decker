@@ -12,13 +12,12 @@
   import { onMac } from "$ui/commands/shortcut";
   import { Assistants } from "$ui/assistants/assistants.svelte";
   import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
-  import { DIAGNOSIS_ITEMS } from "$ui/diagnosis/commands";
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import { documentLines } from "$ui/diagnosis/page";
   import { Macros } from "$ui/macros/macros.svelte";
   import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
   import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
-  import Menus, { type Menu } from "$ui/parts/Menus.svelte";
+  import Menus from "$ui/parts/Menus.svelte";
   import FindBar from "$ui/parts/FindBar.svelte";
   import FormatBar from "$ui/parts/FormatBar.svelte";
   import Help from "$ui/parts/Help.svelte";
@@ -44,6 +43,9 @@
   import { NEW_FORMULA, textWith } from "$ui/document/atoms";
   import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
+  import { FileWork } from "$ui/session/fileWork.svelte";
+  import FileNews from "$ui/parts/FileNews.svelte";
+  import { menusOf } from "./menus";
   import { canvasMenu } from "./canvasMenu";
   import { TABLE_MENU } from "./tableCommands";
   import type { Version } from "$ui/wire/Version";
@@ -54,7 +56,6 @@
   import { isIn, shownNumber } from "$ui/slides/visibility";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
-  import type { ExportFormat } from "$ui/wire/ExportFormat";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
   import { onDestroy, tick } from "svelte";
@@ -88,6 +89,9 @@
   /** The panel of properties, to give it the keyboard when a formula is put in a text. */
   let inspector: SlideInspector | undefined = $state();
 
+  /** What this window does with other files: a copy, exports. */
+  // svelte-ignore state_referenced_locally
+  const work = new FileWork(backend, presentation, { open: (path) => onopenat(path), copied: (path) => oncopied(path) });
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, presentation.session);
@@ -118,12 +122,12 @@
     presenting: false,
     pathTool: null,
     format: null,
-    openAddress: (address) => void openAddress(address),
+    openAddress: (address) => void work.openAddress(address),
     language: null,
     open: () => onopen(),
-    openFolder: () => void openFolder(),
-    saveAs: () => void saveAs(),
-    saveAsFolder: () => void saveAs(true),
+    openFolder: () => void work.openFolder(),
+    saveAs: () => void work.saveAs(),
+    saveAsFolder: () => void work.saveAs(true),
     create: () => oncreate(),
     importFile: () => onimport(),
     settings: () => onsettings(),
@@ -137,10 +141,10 @@
     exportClicksPdf: () => void exportPdf("Talk", `${presentation.name}-talk.pdf`),
     exportEverythingPdf: () => void exportPdf("Everything", `${presentation.name}-everything.pdf`),
     exportNotesPdf: () => void exportPdf("Notes", `${presentation.name}-notes.pdf`),
-    exportPowerPoint: () => void exportAs("PowerPoint", `${presentation.name}.pptx`),
-    exportPng: () => void exportAs("Png", `${presentation.name}-png`),
-    exportSvg: () => void exportAs("Svg", `${presentation.name}-svg`),
-    exportTypst: () => void exportAs("TypstProject", `${presentation.name}-typst`),
+    exportPowerPoint: () => void work.exportAs("PowerPoint", `${presentation.name}.pptx`),
+    exportPng: () => void work.exportAs("Png", `${presentation.name}-png`),
+    exportSvg: () => void work.exportAs("Svg", `${presentation.name}-svg`),
+    exportTypst: () => void work.exportAs("TypstProject", `${presentation.name}-typst`),
     typeNext: () => canvas?.typeNext(),
     insertPicture: () => void insertPicture(),
     insertVideo: () => void insertVideo(),
@@ -164,82 +168,8 @@
     if (span) view.notes = true;
   });
 
-  /** The menu bar: every command is in one of these. */
-  const menus: Menu[] = [
-    {
-      title: "menu.file",
-      items: [
-        "newPresentation", "newFromLayouts", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "toggleVersions", "|",
-        "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportNotesPdf", "|",
-        "exportPowerPoint", "exportPng", "exportSvg", "exportTypst", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
-      ],
-    },
-    {
-      title: "menu.edit",
-      items: [
-        "undo", "redo", "repeatLast", "|", "cut", "copy", "paste", "duplicate", "deleteSelection", "|",
-        "copyStyle", "pasteStyle", "|", "find", "selectAllElements", "selectSameKind", "|", "palette",
-      ],
-    },
-    {
-      title: "menu.insert",
-      items: [
-        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addWorks", "openBibliography", "openNotations", "|",
-        "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
-        "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
-        "insertFreehand", "insertPath", "|",
-        "insertTypstFigure", "insertPlot", "insertCodeListing", "|",
-        "insertPlan", "insertReferences", "|",
-        "insertSlideNumber", "insertDateField", "insertFooterField",
-      ],
-    },
-    {
-      title: "menu.format",
-      items: [
-        "bold", "italic", "underline", "strike", "code", "|",
-        "superscript", "subscript", "smallCaps", "|",
-        "highlight", "textColor", "|",
-        "link", "openLink", "removeLink", "|",
-        "clearStyle", "|",
-        "languageSelection", "languageTextBox", "languagePresentation", "toggleSpelling", "nextMisspelt", "previousMisspelt",
-      ],
-    },
-    {
-      title: "menu.slide",
-      items: [
-        "newSlide", "newPlanSlide", "newSectionSlide", "newReferencesSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
-        "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
-        "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
-      ],
-    },
-    { title: "menu.table", items: ["insertSlideTable", "|", ...TABLE_MENU], names: { insertSlideTable: "insertTable.inMenu" } },
-    {
-      title: "menu.arrange",
-      items: [
-        "bringToFront", "bringForward", "sendBackward", "sendToBack", "|", "groupElements", "ungroupElements", "|",
-        "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom", "|",
-        "distributeHorizontally", "distributeVertically", "alignToSlide", "|",
-        "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "editPoints", "|", "appearNext", "|", "lockElements", "hideElements",
-      ],
-    },
-    {
-      title: "menu.macros",
-      items: ["newMacro", "openMacroFolder", "stopMacro", "toggleMacros", "macroInterpreter"],
-      more: () => macros.entries(),
-      onopen: () => void macros.refresh(),
-    },
-    {
-      title: "menu.view",
-      items: [
-        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleVersions", "toggleRemarks", "|",
-        "toggleSnapping", "toggleGrid", "|",
-        "nextClick", "previousClick", "|",
-        "nextPane", "previousPane", "|",
-        "zoomIn", "zoomOut", "zoomReset",
-      ],
-    },
-    { title: "menu.help", items: ["help", "|", ...DIAGNOSIS_ITEMS] },
-  ];
+  /** The menu bar. */
+  const menus = menusOf(macros);
 
   // A presentation just shown takes the keyboard, as a document does.
   let ready = false;
@@ -258,16 +188,6 @@
     if (shown) shown.hidden = view.presenting;
   });
 
-  /**
-   * A message that only tells something done goes with the next key: nobody has to close it.
-   * One with remarks to read stays, until Escape or its button.
-   */
-  function dismiss(event: KeyboardEvent): void {
-    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
-    presentation.told = null;
-    if (exported && (event.key === "Escape" || exported.remarks.length === 0)) exported = null;
-  }
-
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
   function keyDown(event: KeyboardEvent): void {
     // While presenting, the keys are the presentation's.
@@ -276,7 +196,7 @@
     // The hidden field of the canvas (`.field`), which takes the keys of a text typed on
     // the slide, is not a field of a panel: the shortcuts (bold, undo) work there.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
-    dismiss(event);
+    work.dismiss(event);
     if (commands.press(event, onMac(), inField)) event.preventDefault();
     else if (nobodyHasKeyboard()) canvas?.strayKey(event);
     else if (leavesPane(event)) canvas?.focus();
@@ -324,95 +244,44 @@
   async function present(fromHere: boolean): Promise<void> {
     const why = await presentWithTalk(presentation, fromHere ? presentation.slide : null);
     if (why === null) return;
-    refuse(why);
+    work.refuse(why);
     view.presenting = true;
   }
   // When a talk given by Talk ends, the slide it stopped at is shown here.
   // svelte-ignore state_referenced_locally
   onDestroy(onPresented(backend, presentation));
 
-  /** Says why something the person asked could not be done. */
-  function refuse(error: unknown): void {
-    presentation.refused = String(error instanceof Error ? error.message : error);
-  }
-
-  /** Opens the address of a link in the browser, where the backend can. */
-  async function openAddress(address: string): Promise<void> {
-    try {
-      await backend.openAddress?.(address);
-    } catch (error) {
-      refuse(error);
-    }
-  }
-
-  /** Asks where, keeps a copy of the presentation there (a file, or a folder), and opens the copy. */
-  async function saveAs(asFolder = false): Promise<void> {
-    const path = await (asFolder ? backend.chooseNewFolder() : backend.chooseNewDocument());
-    if (!path) return;
-    try {
-      await presentation.saveAs(path);
-      oncopied(path);
-    } catch (error) {
-      refuse(error);
-    }
-  }
-
-  /** Asks for a folder and opens it as a presentation instead of this one. */
-  async function openFolder(): Promise<void> {
-    const path = await backend.chooseFolder();
-    if (path) onopenat(path);
-  }
-
-  /** The file was changed by someone else: the person replaces their version, or saves a copy. */
-  async function replaceTheirVersion(): Promise<void> {
-    try {
-      await presentation.saveOver();
-    } catch (error) {
-      refuse(error);
-    }
-  }
-
-  /** What was just exported: where, and what could not be written as it is. */
-  let exported = $state<{ path: string; remarks: string[] } | null>(null);
-
-  async function exportPdf(pages: SlidesPdf, name: string): Promise<void> {
-    const path = await backend.chooseTarget(name);
-    if (!path) return;
-    try {
+  /** Asks where and writes a PDF of the slides, their clicks or their notes. */
+  function exportPdf(pages: SlidesPdf, name: string): Promise<void> {
+    return work.exportWith(name, async (path) => {
       await presentation.exportPdf(path, pages);
-      exported = { path, remarks: [] };
-    } catch (error) {
-      refuse(error);
-    }
+      return [];
+    });
   }
 
+  /** Asks where and writes the layouts and themes as a file of their own. */
   async function saveLayouts(): Promise<void> {
     const path = await reuse.saveLayouts();
-    if (path) exported = { path, remarks: [] };
-  }
-
-  /** Asks where to write, under a proposed name, and exports in another format there. */
-  async function exportAs(format: ExportFormat, name: string): Promise<void> {
-    const path = await backend.chooseTarget(name);
-    if (!path) return;
-    try {
-      const remarks = await presentation.exportAs(format, path);
-      exported = { path, remarks: remarks.map((remark) => remark.message) };
-    } catch (error) {
-      refuse(error);
-    }
+    if (path) work.exported = { path, remarks: [] };
   }
 
   /** Asks for a picture, makes it part of the presentation, and puts it on the slide. */
   async function insertPicture(): Promise<void> {
-    const path = await backend.choosePicture();
+    await insertFile(await backend.choosePicture(), "Picture");
+  }
+
+  /** Asks for a video or an animated picture, makes it part of the presentation, and puts it on the slide. */
+  async function insertVideo(): Promise<void> {
+    await insertFile(await (backend.chooseVideo?.() ?? backend.choosePicture()), "Video");
+  }
+
+  /** Puts the file chosen, if one was, on the slide. */
+  async function insertFile(path: string | null, type: "Picture" | "Video"): Promise<void> {
     if (!path) return;
-    try {
+    await work.attempt(async () => {
       const source = await presentation.addPicture(path);
-      presentation.run({ type: "InsertElement", value: { what: { type: "Picture", value: { source } }, rect: null } });
-    } catch (error) {
-      refuse(error);
-    }
+      presentation.run({ type: "InsertElement", value: { what: { type, value: { source } }, rect: null } });
+    });
     canvas?.focus();
   }
 
@@ -443,19 +312,6 @@
     }
     view.inspector = true;
     void tick().then(() => inspector?.focusSoon());
-  }
-
-  /** Asks for a video or an animated picture, makes it part of the presentation, and puts it on the slide. */
-  async function insertVideo(): Promise<void> {
-    const path = await (backend.chooseVideo?.() ?? backend.choosePicture());
-    if (!path) return;
-    try {
-      const source = await presentation.addPicture(path);
-      presentation.run({ type: "InsertElement", value: { what: { type: "Video", value: { source } }, rect: null } });
-    } catch (error) {
-      refuse(error);
-    }
-    canvas?.focus();
   }
 
   /** What the status bar counts: the slides, and which one is shown. */
@@ -532,7 +388,7 @@
       style={presentation.text?.style}
       mode={view.format}
       onchange={(value) => presentation.run({ type: "Restyle", value })}
-      onopen={(address) => void openAddress(address)}
+      onopen={(address) => void work.openAddress(address)}
       onclose={() => {
         view.format = null;
         canvas?.focus();
@@ -541,45 +397,7 @@
   {/if}
 
   <input bind:this={worksField} type="file" accept=".bib,.json" hidden data-works-file onchange={() => void worksChosen()} />
-  {#if presentation.told}
-    <div class="question" role="status">
-      {presentation.told}
-      <button type="button" onclick={() => (presentation.told = null)}>{say("news.close")}</button>
-    </div>
-  {/if}
-  {#if presentation.recovery}
-    <div class="question" role="alert">
-      {say("recovery.question")}
-      <button type="button" data-answer="take" onclick={() => presentation.recover(true)}>{say("recovery.take")}</button>
-      <button type="button" data-answer="drop" onclick={() => presentation.recover(false)}>{say("recovery.drop")}</button>
-    </div>
-  {/if}
-  {#if exported}
-    <div class="question" role="status">
-      {say("export.done", { path: exported.path })}
-      <button type="button" onclick={() => (exported = null)}>{say("news.close")}</button>
-      {#if exported.remarks.length > 0}
-        <ul aria-label={say("export.remarks")}>
-          {#each exported.remarks as remark}<li>{remark}</li>{/each}
-        </ul>
-      {/if}
-    </div>
-  {/if}
-  {#if presentation.fileChanged}
-    <div class="question" role="alert" data-question="file-changed">
-      {say("fileChanged.question")}
-      <button type="button" data-answer="replace" onclick={() => void replaceTheirVersion()}>{say("fileChanged.replace")}</button>
-      <button type="button" data-answer="copy" onclick={() => void saveAs()}>{say("fileChanged.copy")}</button>
-      <button type="button" data-answer="reload" onclick={() => presentation.reload()}>{say("outside.reload")}</button>
-      <button type="button" data-answer="keep" onclick={() => (presentation.fileChanged = false)}>{say("fileChanged.keep")}</button>
-    </div>
-  {/if}
-  {#if presentation.outside === "Reloaded"}
-    <div class="question">
-      {say("outside.reloaded")}
-      <button type="button" onclick={() => (presentation.outside = "Nothing")}>{say("news.close")}</button>
-    </div>
-  {/if}
+  <FileNews file={presentation} {work} />
 
   <div class="middle">
     {#if view.sorter}
@@ -766,12 +584,5 @@
   }
   .half + .half {
     border-top: 1px solid var(--line);
-  }
-  .question button {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    padding: 3px 10px;
-    cursor: pointer;
   }
 </style>

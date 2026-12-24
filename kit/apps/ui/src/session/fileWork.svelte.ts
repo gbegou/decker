@@ -1,0 +1,94 @@
+// What the window of a file does with files: a copy of it elsewhere, exports, the version of
+// someone else replaced. Each asks the person where, does it, and keeps what there is to say for
+// `parts/FileNews.svelte`: what was written, or why it could not be.
+
+import type { Backend } from "../backend/backend";
+import { messageOf } from "../diagnosis/lines";
+import type { ExportFormat } from "../wire/ExportFormat";
+import type { OpenFile } from "./openFile.svelte";
+
+/** What the window does with a path: it opens it, in place of what it shows. */
+export interface Elsewhere {
+  /** Opens what is at a path. */
+  open: (path: string) => void;
+  /** Opens the copy just made. */
+  copied: (path: string) => void;
+}
+
+/** The files a window reads and writes for the person, beside the one that is open. */
+export class FileWork {
+  /** What was just exported: where, and what could not be written as it is; until the person has seen it. */
+  exported = $state<{ path: string; remarks: string[] } | null>(null);
+
+  constructor(
+    private readonly backend: Backend,
+    private readonly file: OpenFile,
+    private readonly elsewhere: Elsewhere,
+  ) {}
+
+  /** Says why something the person asked could not be done. */
+  refuse(error: unknown): void {
+    this.file.refused = messageOf(error);
+  }
+
+  /** Does something; when it cannot be done, says why. Gives whether it was. */
+  async attempt(work: () => Promise<void>): Promise<boolean> {
+    try {
+      await work();
+      return true;
+    } catch (error) {
+      this.refuse(error);
+      return false;
+    }
+  }
+
+  /**
+   * A message that only tells something done goes with the next key: nobody has to close it.
+   * One with remarks to read stays, until Escape or its button.
+   */
+  dismiss(event: KeyboardEvent): void {
+    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+    this.file.told = null;
+    if (this.exported && (event.key === "Escape" || this.exported.remarks.length === 0)) this.exported = null;
+  }
+
+  /** Opens the address of a link in the browser, where the backend can. */
+  async openAddress(address: string): Promise<void> {
+    await this.attempt(async () => this.backend.openAddress?.(address));
+  }
+
+  /** Asks where, keeps a copy there (a file, or a folder), and opens the copy. */
+  async saveAs(asFolder = false): Promise<void> {
+    const path = await (asFolder ? this.backend.chooseNewFolder() : this.backend.chooseNewDocument());
+    if (!path) return;
+    await this.attempt(async () => {
+      await this.file.saveAs(path);
+      this.elsewhere.copied(path);
+    });
+  }
+
+  /** Asks for a folder and opens what it holds in place of this. */
+  async openFolder(): Promise<void> {
+    const path = await this.backend.chooseFolder();
+    if (path) this.elsewhere.open(path);
+  }
+
+  /** The file was changed by someone else, and the person replaces their version. */
+  async replaceTheirVersion(): Promise<void> {
+    await this.attempt(() => this.file.saveOver());
+  }
+
+  /** Asks where to write, under a proposed name, and has `write` write there. It gives what it could not write as it is. */
+  async exportWith(name: string, write: (path: string) => Promise<string[]>): Promise<void> {
+    const path = await this.backend.chooseTarget(name);
+    if (!path) return;
+    await this.attempt(async () => {
+      this.exported = { path, remarks: await write(path) };
+    });
+  }
+
+  /** Asks where to write, under a proposed name, and exports in another format there. */
+  exportAs(format: ExportFormat, name: string): Promise<void> {
+    return this.exportWith(name, async (path) => (await this.file.exportAs(format, path)).map((remark) => remark.message));
+  }
+}

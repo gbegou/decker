@@ -1,7 +1,7 @@
 // The words of slides: builds set at a click, drawn paths, and what is reused from one presentation to another.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, empty, example, explain, heading, help, hint, label, name, option, status, type Table } from "./kinds";
+import { command, empty, error, example, explain, heading, help, hint, label, name, option, status, type Table } from "./kinds";
 
 export const slides = {
   // The bar of clicks under the canvas.
@@ -44,8 +44,10 @@ export const slides = {
   "mergeRight.help": help("Merge the current cell with the one on its right."),
   "mergeDown": command("Merge down"),
   "mergeDown.help": help("Merge the current cell with the one below."),
+  "mergeCells.none": error("Could not merge the cells: the current cell is at the edge of the table. Add a row or a column first."),
   "splitCell": command("Split cell"),
   "splitCell.help": help("Split the current merged cell into its original cells."),
+  "splitCell.none": error("Could not split the cell: it is not merged."),
   // What of a picture shows.
   "cut.title": heading("Shape and crop"),
   "cut.shape": label("Crop to shape"),

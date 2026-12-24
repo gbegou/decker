@@ -11,10 +11,7 @@ export function macroCommands(macros: Macros): Command[] {
     { id: "toggleMacros", run: () => (macros.panel = !macros.panel), active: () => macros.panel },
     {
       id: "newMacro",
-      run: () => {
-        macros.panel = true;
-        macros.making = true;
-      },
+      run: () => macros.startMaking(),
       enabled: () => !macros.busy,
     },
     { id: "openMacroFolder", run: () => void macros.openFolder("Person") },

@@ -11,8 +11,9 @@ use std::path::{Path, PathBuf};
 
 use crate::area::Area;
 use crate::error::ContainerError;
+use crate::stamp::content_stamp;
 use crate::working::{has_recovery, lock, read_note, unsaved, write_note, Note, Stamp};
-use crate::zipped::{content_stamp, unpack};
+use crate::zipped::unpack;
 
 /// The folder, beside the working folder, where a file is unpacked before it takes its place.
 pub(crate) const FRESH: &str = ".fresh";
