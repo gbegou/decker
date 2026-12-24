@@ -40,7 +40,7 @@ container: string,
  */
 keywords: Array<string>, 
 /**
- * Whether the person's library has a work with this key; `None` when no library has
+ * Whether the person's library has an entry with this key; `None` when no library has
  * been read.
  */
 in_library: boolean | null, 

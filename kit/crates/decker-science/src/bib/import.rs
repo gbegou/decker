@@ -170,7 +170,7 @@ fn csl_kind(kind: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// The entries of a CSL-JSON text, as entries.
+/// The items of a CSL-JSON text, as entries.
 fn csl_json(text: &str) -> Result<Vec<BibEntry>, BibError> {
     let value: Value = serde_json::from_str(text).map_err(|error| BibError::NotCsl(error.to_string()))?;
     let items = match value {

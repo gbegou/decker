@@ -136,7 +136,7 @@ after (`FileEdit` in `history.rs`), so undo and redo write it back. A change tha
 concerns the text is part of the same step: renaming a key runs
 `Command::RenameCitations` (every citation of it, notes included), and a first work in a
 document that names no bibliography makes `references.bib` and names it in the title
-block. `entries()` (`bib_entries.rs`) is the question the window asks: each work with its fields,
+block. `bib_entries()` (`bib_entries.rs`) is the question the window asks: each entry with its fields,
 what it lacks for its type, and where it is cited (`Document::citation_uses`).
 
 **Keywords.** `bib/keywords.rs` reads the `keywords` field (commas or semicolons, braces
@@ -144,7 +144,7 @@ protect a comma), folds a keyword for matching (`fold`: case and accents) and fo
 near-duplicates (`normal_form`: also hyphen/space and a plural `s`), counts them, and renames,
 merges (a rename to a keyword that exists) or deletes one over a whole `BibSource`. Only
 the entries that have the keyword go through `BibSource::put`, so the others are not rewritten,
-and an entry keeps its own separator (a work with fewer than two keywords takes the file's).
+and an entry keeps its own separator (one with fewer than two keywords takes the file's).
 
 **The master library.** The same mechanism serves the bibliography and the notations
 (`decker-session/src/master.rs`: `Master<T>`, `MasterKind`, `Presence`). The person names each master

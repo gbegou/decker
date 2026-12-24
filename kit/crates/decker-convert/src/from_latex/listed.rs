@@ -70,7 +70,7 @@ impl Importer<'_> {
     }
 }
 
-/// The text of a work in plain characters: a formula in it (`$L_q$`) is written as
+/// The text of an entry in plain characters: a formula in it (`$L_q$`) is written as
 /// its Typst math, a note left out.
 fn entry_text(text: &Text) -> String {
     let mut plain = String::new();
@@ -85,7 +85,7 @@ fn entry_text(text: &Text) -> String {
     plain
 }
 
-/// The text of a work as the note of a `.bib` entry. Braces must pair in a `.bib`
+/// The text of an entry as the note of a `.bib` entry. Braces must pair in a `.bib`
 /// file, and a lone `$` opens a formula that never ends for the reader of Typst, which
 /// then refuses the whole file: the text is a note to print, they are left out. `&`,
 /// `#`, `_` and `%` mean something to that reader too, and are written after a

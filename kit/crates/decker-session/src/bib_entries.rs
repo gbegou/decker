@@ -71,7 +71,7 @@ pub struct BibEntryRow {
     pub container: String,
     /// Its keywords.
     pub keywords: Vec<String>,
-    /// Whether the person's library has a work with this key; `None` when no library has
+    /// Whether the person's library has an entry with this key; `None` when no library has
     /// been read.
     pub in_library: Option<bool>,
     /// Whether the library's work with this key is not the same as this one.
@@ -169,7 +169,7 @@ pub fn bib_entries_of(name: &str, source: &BibSource) -> BibEntries {
     }
 }
 
-/// One entry as an entry.
+/// One entry, as a window lists it.
 fn row(file: &str, entry: &BibEntry, uses: &[CitationUse], library: Option<&Library>) -> BibEntryRow {
     let twin = library.filter(|library| library.source().is_some()).map(|library| library.entry(&entry.key));
     BibEntryRow {

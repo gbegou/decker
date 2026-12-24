@@ -48,8 +48,8 @@ Outside the table, 554 messages and texts were rewritten.
 | `insertFormula.help` | Put a formula in the line of text, at the caret. | Insert a formula in the line, at the cursor. |
 | `insertEquation.help` | Add an equation on a line of its own, with a number. | Insert a numbered equation on its own line. |
 | `insertCitation.help` | Name a figure, a section, an acronym or a work to refer to it here. Typing @ does the same. | Cite an entry of the bibliography, or refer to a figure, an equation or a section. Typing @ does the same. |
-| `addWorks` | Works from a .bib file… | Entries from .bib file… |
-| `addWorks.help` | Copy the works of a bibliography file (yours, or one from a journal) here, to cite them with @. Dropping the file does the same. | Add the entries of a .bib file to the bibliography, to cite them with @. You can also drop the file on the window. |
+| `addBibEntries` | Works from a .bib file… | Entries from .bib file… |
+| `addBibEntries.help` | Copy the works of a bibliography file (yours, or one from a journal) here, to cite them with @. Dropping the file does the same. | Add the entries of a .bib file to the bibliography, to cite them with @. You can also drop the file on the window. |
 | `insertNote.help` | Add a note at the caret; it is printed at the foot of the page. | Insert a footnote at the cursor. |
 | `insertCode.help` | Add a block of code, printed as it is typed. | Insert a block of code. |
 | `insertPageBreak.help` | Start a new page here: what follows is printed on the next page. | Start a new page at the cursor. |
@@ -131,7 +131,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `find.previous` | The one before (Shift+Enter) | Previous (Shift+Enter) |
 | `find.next` | The next one (Enter) | Next (Enter) |
 | `find.matchCase` | Capitals count | Match case |
-| `works.imported` | {added} {added\|work\|works} added to the bibliography, {there} already there. Type @ in a text to cite one. | {added} {added\|entry\|entries} added to the bibliography, {there} already there. Type @ in the text to cite one. |
+| `entries.imported` | {added} {added\|work\|works} added to the bibliography, {there} already there. Type @ in a text to cite one. | {added} {added\|entry\|entries} added to the bibliography, {there} already there. Type @ in the text to cite one. |
 | `raw.typst` | Typst markup, printed as it is | Typst markup |
 | `raw.latex` | What the LaTeX export writes instead (left out when empty) | LaTeX replacement |
 | `index.entry` | Entry; a ! before a sub-entry | Entry |
@@ -545,7 +545,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `builds.disappears` | disappears | Disappear |
 | `builds.moves` | moves | Move |
 | `builds.turns` | turns | Rotate |
-| `builds.colours` | changes colour | Change color |
+| `builds.colors` | changes colour | Change color |
 | `builds.changes` | changes | Change |
 | `builds.spinNext` | Turn | Rotate |
 | `builds.emphasisNext` | Colour the text | Change text color |
@@ -853,8 +853,8 @@ Outside the table, 554 messages and texts were rewritten.
 | Name | Before | After |
 |---|---|---|
 | `toggleBibliography.help` | Open the bibliography manager in its own window (or bring it forward): add, edit, import and cite works. Its Dock button puts it beside the pages, where this command shows and hides it. | Open the bibliography manager, to add, edit, import and cite entries. It opens in its own window, or beside the pages when docked. |
-| `newWork` | New work… | New entry… |
-| `newWork.help` | Add a work to the bibliography. | Add an entry to the bibliography. |
+| `newBibEntry` | New work… | New entry… |
+| `newBibEntry.help` | Add a work to the bibliography. | Add an entry to the bibliography. |
 | `form.unsaved` | What you changed in {name} is not saved. | Discard the changes to {name}? |
 | `form.unsavedNew` | What you typed in the form is not saved. | Discard the new entry? |
 | `form.stay` | Go on with it | Continue editing |
@@ -888,7 +888,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `bibliography.kind.inbook` | Part of a book | Book section |
 | `bibliography.kind.phdthesis` | Doctoral thesis | PhD thesis |
 | `bibliography.source.document` | This document | Document |
-| `bibliography.mode.works` | Works | Entries |
+| `bibliography.mode.entries` | Works | Entries |
 | `library.path` | Library file: {path} | Library: {path} |
 | `library.none` | No library chosen. Your library is your own .bib file with all your works: you can cite from it into any document. | No library yet. Choose the .bib file that holds all your entries, to cite from it in any document. |
 | `library.clear` | Clear | Remove library |
@@ -917,7 +917,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `keywords.suggestions` | Keywords already used | Existing keywords |
 | `keywords.clearFilter` | Clear the filter | Clear filter |
 | `keywords.none` | No keywords yet. | No keywords yet. Add keywords to your entries to filter by them. |
-| `keywords.works` | {count} {count\|work\|works} | {count} {count\|entry\|entries} |
+| `keywords.entries` | {count} {count\|work\|works} | {count} {count\|entry\|entries} |
 | `keywords.show` | Show the works | Show entries |
 | `keywords.newName` | New name of {keyword} | New name ({keyword}) |
 | `keywords.renameDo` | Rename it | Rename |

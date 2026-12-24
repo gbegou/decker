@@ -1,7 +1,7 @@
 //! The citations of decker's export, gathered with what is printed around them.
 //!
 //! decker's export writes a citation as text: its brackets, each entry's prefix, a link
-//! to the entry's entry in the list (`_Cite3_doe_book`, whose text is the number or the
+//! to the entry in the list (`_Cite3_doe_book`, whose text is the number or the
 //! authors and year), its locator, and the separators between entries:
 //!
 //! ```text

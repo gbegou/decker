@@ -85,7 +85,7 @@ fn said(host: &Host, file: &Path) -> String {
 /// What decker made wrongly of a file that month, and what it makes of it now. The files are read
 /// as they were; only what is worked out from them is mended, so the record is read so.
 const MENDED: &[(&str, &str)] = &[
-    // The title of a work as it prints: `\TeX` and `\LaTeX` were left out of it.
+    // The title of an entry as it prints: `\TeX` and `\LaTeX` were left out of it.
     (" book The book ", " book The TeXbook "),
     (" book : A Document ", " book LaTeX: A Document "),
 ];

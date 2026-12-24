@@ -119,15 +119,14 @@ What it changed:
   what to do; the words of the system go to the log, which Copy diagnostics shows.
 - The answers to assistants keep plain sentences ("There is no such place"), in the terms of the interface.
 - "The presentation has no element ElementId(7)" is for an error of the program, not of the person.
-
-## Not sure
-
-- What git says when sharing fails ("failed to resolve address") is still shown in its own words.
+- What git says when sharing fails ("failed to resolve address") goes to the log too: the person reads what could not
+  be done, why (no network, wrong address, no permission, changes sent meanwhile) and what to do.
 
 ## Still to do
 
-The code still says `work`, `colour`, `look` and `turn` in its types, its messages between programs, the Python
-package and the names of the tools for assistants. Each is renamed in a commit of its own.
+The code still says `look` and `turn` in its types, its messages between programs, the Python
+package and the names of the tools for assistants. Each is renamed in a commit of its own, by a script of
+`kit/tools/renames`, as `work` (now `entry`) and `colour` (now `color`) were.
 
 ## What holds it
 

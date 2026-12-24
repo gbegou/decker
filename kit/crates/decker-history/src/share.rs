@@ -20,6 +20,7 @@ use git2::{Repository, Tree};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::trouble::{Doing, DECLINED};
 use crate::versions::{signature_of, version_of};
 use crate::{HistoryError, Signer, Version, VersionId, Versions};
 
@@ -87,12 +88,17 @@ impl Versions {
     /// [`HistoryError::NotShared`], [`HistoryError::Access`], or [`HistoryError::Git`]
     /// when the place cannot be reached.
     pub fn fetch(&self, key: &Access) -> Result<(), HistoryError> {
+        self.fetch_for(Doing::Receiving, key)
+    }
+
+    /// Does what [`Versions::fetch`] says, for what `doing` names in an error.
+    fn fetch_for(&self, doing: Doing, key: &Access) -> Result<(), HistoryError> {
         let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
         let mut options = FetchOptions::new();
         options.remote_callbacks(self.callbacks(key)).download_tags(AutotagOption::None);
         // No names given: what the settings of the shared place say is fetched, that
         // is every line of work of the others.
-        remote.fetch(&[] as &[&str], Some(&mut options), None).map_err(reading)?;
+        remote.fetch(&[] as &[&str], Some(&mut options), None).map_err(|error| refused(doing, error))?;
         Ok(())
     }
 
@@ -194,7 +200,7 @@ impl Versions {
     /// [`HistoryError::Access`], [`HistoryError::Git`].
     pub fn send(&self, key: &Access) -> Result<(), HistoryError> {
         let ours = self.latest()?;
-        self.fetch(key)?;
+        self.fetch_for(Doing::Sending, key)?;
         if let Some(theirs) = self.their_latest()? {
             if ours != theirs && !self.repository.graph_descendant_of(ours, theirs)? {
                 return Err(HistoryError::Behind);
@@ -203,10 +209,13 @@ impl Versions {
         let branch = self.branch()?;
         let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
         let mut options = PushOptions::new();
-        options.remote_callbacks(self.callbacks(key));
+        let mut callbacks = self.callbacks(key);
+        // The server can take the connection and refuse the versions: git then says it here only.
+        callbacks.push_update_reference(|_, refusal| refusal.map_or(Ok(()), |why| Err(not_taken(why))));
+        options.remote_callbacks(callbacks);
         // "Our line of work becomes the line of the same name over there."
         let lines = format!("refs/heads/{branch}:refs/heads/{branch}");
-        remote.push(&[lines.as_str()], Some(&mut options)).map_err(reading)?;
+        remote.push(&[lines.as_str()], Some(&mut options)).map_err(|error| refused(Doing::Sending, error))?;
         // git notes what the shared place now has, so that the next comparison knows
         // without asking it again.
         self.repository.reference(&format!("refs/remotes/{SHARED}/{branch}"), ours, true, "sent")?;
@@ -230,7 +239,7 @@ impl Versions {
         let mut nothing = git2::build::CheckoutBuilder::new();
         nothing.dry_run();
         builder.with_checkout(nothing);
-        let repository = builder.clone(place.trim(), folder).map_err(reading)?;
+        let repository = builder.clone(place.trim(), folder).map_err(|error| refused(Doing::Joining, error))?;
         crate::versions::exact_bytes(&repository)?;
         repository.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))?;
         Ok(Versions { repository, folder: folder.to_path_buf() })
@@ -273,13 +282,21 @@ fn id_in(tree: &Tree, path: &Path) -> Option<Oid> {
 }
 
 /// An error of git while talking to a shared place, as ours: a refusal to let us in is
-/// told apart, so that the window can ask for a key.
-fn reading(error: git2::Error) -> HistoryError {
-    if error.code() == ErrorCode::Auth {
-        HistoryError::Access
-    } else {
-        HistoryError::Git(error)
+/// told apart, so that the window can ask for a key, and so are changes sent meanwhile.
+fn refused(doing: Doing, error: git2::Error) -> HistoryError {
+    match error.code() {
+        ErrorCode::Auth => HistoryError::Access,
+        ErrorCode::NotFastForward => HistoryError::Behind,
+        _ => HistoryError::of_git(doing, error),
     }
+}
+
+/// Why the server did not take our versions, from its one line of text: someone sent theirs in
+/// the meantime ("fetch first"), or a rule of the place refuses them.
+fn not_taken(why: &str) -> git2::Error {
+    let meanwhile = ["non-fast-forward", "fetch first", "stale"].iter().any(|piece| why.contains(piece));
+    let code = if meanwhile { ErrorCode::NotFastForward } else { ErrorCode::GenericError };
+    git2::Error::new(code, git2::ErrorClass::Reference, format!("{DECLINED}: {why}"))
 }
 
 /// What git calls back while it talks to a shared place: here, only "who are you?".
@@ -320,6 +337,40 @@ mod tests {
     /// Writes the document of a folder.
     fn write(folder: &Path, text: &str) {
         std::fs::write(folder.join("document.md"), text).expect("written");
+    }
+
+    #[test]
+    fn an_address_that_leads_nowhere_is_said_without_gits_words() {
+        let place = tempfile::tempdir().expect("a folder");
+        let key = Access::default();
+        let nowhere = place.path().join("nowhere").display().to_string();
+        let said = |result: Result<(), HistoryError>| result.expect_err("refused").to_string();
+
+        let joined = Versions::join(&nowhere, &place.path().join("copy"), &key).map(|_| ());
+        assert_eq!(
+            said(joined),
+            "Could not open the shared document: nothing was found at this address. Check the address, or ask for \
+             access to it."
+        );
+        let folder = place.path().join("ana");
+        std::fs::create_dir(&folder).expect("made");
+        write(&folder, "One.\n");
+        let ana = Versions::start(&folder).expect("started");
+        ana.save("First", &signer("Ana")).expect("saved");
+        ana.share_with("strange://nowhere/paper").expect("noted");
+        assert!(said(ana.fetch(&key)).starts_with("Could not receive the changes: nothing was found at this address."));
+        assert!(said(ana.send(&key)).starts_with("Could not send your changes: nothing was found at this address."));
+    }
+
+    #[test]
+    fn versions_the_server_does_not_take_are_told_apart() {
+        let of = |why: &str| super::refused(super::Doing::Sending, super::not_taken(why));
+        assert!(matches!(of("fetch first"), HistoryError::Behind));
+        assert_eq!(
+            of("protected branch hook declined").to_string(),
+            "Could not send your changes: the server did not accept them. Ask the owner of the shared document what \
+             it refuses, then try again."
+        );
     }
 
     #[test]

@@ -34,6 +34,9 @@ export function addressOpener(search: string): (address: string) => void {
 /** What `decker serve` sends: an answer to a call, or a push. */
 type Received = { id: number; reply: Reply } | { push: Push };
 
+/** What every call is answered once the program behind the page is gone. */
+const STOPPED: Reply = { type: "Failed", value: "decker serve has stopped" };
+
 export class SocketBackend implements Backend {
   private socket: WebSocket;
   /** Resolves once the socket is open: calls made before that wait for it. */
@@ -62,15 +65,17 @@ export class SocketBackend implements Backend {
     this.socket.onmessage = (message) => this.receive(JSON.parse(message.data as string) as Received);
     // A socket that closes answers nothing more: the calls that wait are told so.
     this.socket.onclose = () => {
-      for (const resolve of this.waiting.values()) resolve({ type: "Failed", value: "decker serve has stopped" });
+      for (const resolve of this.waiting.values()) resolve(STOPPED);
       this.waiting.clear();
     };
   }
 
   async call(call: Call): Promise<Reply> {
     await this.opened;
-    // A closed socket takes a message without a word and never answers.
-    if (this.socket.readyState > WebSocket.OPEN) throw new Error("decker serve has stopped");
+    // A closed socket takes a message without a word and never answers: the call is answered as
+    // those that waited when it closed, for the page goes on asking by itself (the spelling of
+    // what was typed last), and nobody handles an error there.
+    if (this.socket.readyState > WebSocket.OPEN) return STOPPED;
     const id = ++this.last;
     return new Promise((resolve) => {
       this.waiting.set(id, resolve);

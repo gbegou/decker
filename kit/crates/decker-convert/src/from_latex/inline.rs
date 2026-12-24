@@ -331,7 +331,7 @@ const SILENT: &[&str] = &[
     "qed",
     "qedhere",
     "and",
-    // The words between the parts of a work in a list BibTeX made.
+    // The words between the parts of an entry in a list BibTeX made.
     "newblock",
     // Groups and spacing written as commands.
     "begingroup",

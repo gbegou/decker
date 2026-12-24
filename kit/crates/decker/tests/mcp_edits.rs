@@ -171,10 +171,8 @@ fn what_a_document_can_refer_to_is_listed_and_a_notation_set_by_name_is_printed_
     assert!(!list(&mut server, "notations").contains("#vel"));
     change(&mut server, json!({"op": "remove_entry", "key": "lamb"}));
     assert!(list(&mut server, "entries").contains("none"));
-    let why = server.refusal(
-        "edit_references",
-        json!({"document": "paper", "change": {"op": "add_entries", "bibtex": "Lamb 1932"}}),
-    );
+    let not_bibtex = json!({"op": "add_entries", "bibtex": "Lamb 1932"});
+    let why = server.refusal("edit_references", json!({"document": "paper", "change": not_bibtex}));
     assert!(why.contains("BibTeX"), "{why}");
     server.end();
 }

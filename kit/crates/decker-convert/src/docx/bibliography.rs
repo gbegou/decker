@@ -95,12 +95,12 @@ impl Bibliography {
         self.cited.iter().any(|key| self.entries.contains_key(key))
     }
 
-    /// The number of a work in a numbered style: its rank among the entries cited.
+    /// The number of an entry in a numbered style: its rank among the entries cited.
     fn number(&self, key: &str) -> usize {
         self.cited.iter().position(|cited| cited == key).map_or(0, |rank| rank + 1)
     }
 
-    /// "Knuth", "Knuth and Lamport", "Knuth et al.": the authors of a work as a citation
+    /// "Knuth", "Knuth and Lamport", "Knuth et al.": the authors of an entry as a citation
     /// names them.
     fn authors(&self, key: &str) -> String {
         let Some(entry) = self.entries.get(key) else { return key.to_string() };
@@ -126,7 +126,7 @@ impl Bibliography {
 }
 
 impl Writer<'_> {
-    /// A citation, as text, each entry linked to its entry in the list.
+    /// A citation, as text, each entry cited linked to its place in the list.
     pub(super) fn citation(&mut self, citation: &Citation) -> String {
         let author_year = self.bibliography.author_year;
         let (open, close) = if author_year { ("(", ")") } else { ("[", "]") };
@@ -182,7 +182,7 @@ impl Writer<'_> {
         }
     }
 
-    /// `label` linked to the entry of a work in the list; plain for an entry not there.
+    /// `label` linked to its entry in the list; plain for one not there.
     fn cited_link(&mut self, item: &CitationItem, label: &str) -> String {
         if !self.bibliography.entries.contains_key(&item.key) {
             return self.words(&format!("?{}", item.key));

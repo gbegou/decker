@@ -124,7 +124,7 @@ impl Importer<'_> {
         }
     }
 
-    /// An entry of a list of entries, which decker makes again from the bibliography: the list
+    /// An entry of a printed bibliography, which decker makes again from the bibliography: the list
     /// is noted where it is, without its title.
     fn bibliography_entry(&mut self) {
         if self.bibliography_at.is_some() {

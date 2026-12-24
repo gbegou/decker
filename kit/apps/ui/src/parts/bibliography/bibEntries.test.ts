@@ -123,7 +123,7 @@ describe("the form", () => {
     for (const bad of ["", "a b", "a,b", "a{b", 'a"b']) expect(isUsableKey(bad)).toBe(false);
   });
 
-  it("cites a work in the form of a citation inline", () => {
+  it("cites an entry in the form of a citation inline", () => {
     const inline = citationOf("knuth1984");
     expect(inline.kind).toEqual({
       type: "Citation",

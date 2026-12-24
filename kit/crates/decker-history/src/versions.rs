@@ -10,6 +10,8 @@ use git2::{IndexAddOption, ObjectType, Oid, Repository, Signature, Sort, StatusO
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::trouble::Doing;
+
 /// The files of decker that are no part of a document: the copy written while saving
 /// and the recovery copy (see `decker-session`, `folder.rs`). They are named in the
 /// `.gitignore` of a folder when its versions are started.
@@ -22,9 +24,15 @@ const NO_EMAIL: &str = "unknown@decker.invalid";
 /// Why something about versions could not be done.
 #[derive(Debug, thiserror::Error)]
 pub enum HistoryError {
-    /// git refused: the message is its own.
-    #[error("{0}")]
-    Git(#[from] git2::Error),
+    /// git refused something in the folder, or the server something of the sharing. What is
+    /// said is ours (`trouble.rs`); git's own words are in the log.
+    #[error("{}", crate::trouble::sentence(*.doing, .source))]
+    Git {
+        /// What was being done.
+        doing: Doing,
+        /// What git said.
+        source: git2::Error,
+    },
     /// A file could not be read or written.
     #[error("{}", decker_disk::refused(.path, .source))]
     Io {
@@ -56,6 +64,21 @@ pub enum HistoryError {
     /// password) are needed, or those given were refused.
     #[error("The server refused the user name or the access token. Check them, then try again.")]
     Access,
+}
+
+impl HistoryError {
+    /// An error of git while doing something; its own words go to the log.
+    pub(crate) fn of_git(doing: Doing, source: git2::Error) -> HistoryError {
+        crate::trouble::note(doing, &source);
+        HistoryError::Git { doing, source }
+    }
+}
+
+/// An error of git about the versions of the folder: what `?` makes of it.
+impl From<git2::Error> for HistoryError {
+    fn from(source: git2::Error) -> HistoryError {
+        HistoryError::of_git(Doing::Versions, source)
+    }
 }
 
 /// The identity of a version: the id of its commit, as 40 letters and digits.
