@@ -10,17 +10,18 @@ inside the file.
 ![Two versions](../images/write-versions.png)
 
 - **Compare** shows what changed since that version, as [tracked changes](review.md). When nothing
-  changed, nothing shows.
-- **Restore** makes the document as it was then. What you had is not lost: it can be undone.
+  changed, the status bar says so.
+- **Restore** makes the document as it was then. What you had is saved as a version first.
 
 Saving (Ctrl+S) writes the file and makes no version.
 
-Stage has the same panel for a presentation, with **Restore** but without **Compare** or **Sharing**.
+Stage has the same panel for a presentation, without **Sharing**. Its **Compare** lists the
+[slides that changed](../stage/slides.md#versions).
 
 ## Working with others
 
 Each person has a copy. The copies meet in a **shared place**: a folder everyone can reach (a network
-drive, a synchronised folder) or the address of a git repository.
+drive, a synchronized folder) or the address of a git repository.
 
 **To start**: in the same panel, write the place under **Sharing** and click **Share**.
 
@@ -35,4 +36,5 @@ Then, both of you:
 
 You need not take turns. When two people changed the same words, both changes are shown and you choose.
 
-Everyone should give their name on the start screen first, or all changes are signed "Unknown".
+Everyone should give their name first, on the start screen or with **File, Your name…**: it is how the others know
+whose changes they read.

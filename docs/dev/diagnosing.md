@@ -5,9 +5,9 @@ computer. This page says what to send, how to read it, and how to make decker sa
 
 ## Something went wrong: what to send
 
-1. If decker still answers: **Help, Record a problem**, make the problem happen again, press
+1. If decker still answers: **Help, Record problem**, make the problem happen again, press
    **Stop and save** in the status bar, and send the file it writes.
-2. If it does not happen again, or once was enough: **Help, Save a diagnostics file…**, and send
+2. If it does not happen again, or once was enough: **Help, Save diagnostics…**, and send
    that file (or **Copy diagnostics**, and paste).
 3. If the app does not start: `decker diagnose -o problem.zip` in a terminal, and send that file.
 
@@ -17,7 +17,7 @@ and in the managers. After a failure decker says so at its next start and offers
 
 ## What is in the diagnostics, and what is not
 
-One text, the same for the three apps and for `decker diagnose`, made by
+One text, the same for the four apps and for `decker diagnose`, made by
 `kit/crates/decker-host/src/diagnosis/report.rs`. Its sections:
 
 | Section | What it tells |
@@ -35,7 +35,7 @@ One text, the same for the three apps and for `decker diagnose`, made by
 
 The zip adds the logs, the last three reports and, after a recording, its own log. The pictures of
 the windows that a recording takes show the document: they go in only when the person chooses
-"Save with the pictures".
+**Save with screenshots…**.
 
 Never in it: the text of a document, the letters typed, the content of a file, a password or the key
 of a shared folder, the person's name. The home folder is written `~`. How this is held:
@@ -73,7 +73,7 @@ time (UTC)               level program#run who module         message
 ```
 
 `write#2b70` is one run of decker Write; `who` is a session (`s1`), a window (`main`,
-`panel-notations-1`, `audience`) or a thread. The three apps write in the same files. The lines of a
+`panel-notations-1`, `audience`) or a thread. The four apps write in the same files. The lines of a
 window have the module `window::…` and their own time, but come together a few times a second, so
 they stand a little lower than their time says. The diagnostics put the end of the log in order; for a
 whole file, `sort decker-debug.log`.
@@ -82,7 +82,7 @@ whole file, `sort decker-debug.log`.
 
 Three ways to switch it on:
 
-- **Help, Debug mode**: stays on, for the three apps, until switched off. The status bar says so,
+- **Help, Debug mode**: stays on, for the four apps, until switched off. The status bar says so,
   with the path of the log.
 - `--debug`, for one run: `decker write --debug report.dkw`, `decker --debug typeset report.dkw`.
 - `DECKER_DEBUG=1`, for all that is started with it. `DECKER_DEBUG=0` keeps it off whatever was chosen.

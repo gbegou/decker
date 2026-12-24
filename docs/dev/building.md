@@ -4,13 +4,113 @@ Everything here is run in the folder `kit/`.
 
 ## What you need
 
+On **Windows without administrator rights and without Visual Studio**, follow
+[the steps below](#windows-step-by-step); they bring all of this. Elsewhere:
+
 - **Rust**, installed with [rustup](https://rustup.rs). `cargo` is Rust's build tool: it
   downloads dependencies, compiles, runs tests and builds the documentation.
 - **Node** (version 22 or later), for the front end of the apps. `npm` is its build tool,
   the counterpart of `cargo`. Run `npm ci` once in `kit/apps/` to download what the front
   end depends on (`check.sh` does it when it has not been done).
 - On Linux, the libraries Tauri builds a window with: `libwebkit2gtk-4.1-dev`,
-  `libgtk-3-dev`, `librsvg2-dev`. Windows and macOS have what is needed.
+  `libgtk-3-dev`, `librsvg2-dev`. On macOS, Apple's command line tools: `xcode-select --install`.
+- **Python** 3.10 or later with `pytest`, `matplotlib` and `numpy`, for the tests of the Python package.
+
+### Windows, step by step
+
+For an **Anaconda PowerShell prompt**, without administrator rights and without Visual Studio. These are the commands that
+CI runs at each push, on a fresh Windows (`.github/actions/windows-gnu`, `.github/workflows/kit.yml`), written out one by
+one. They were compared with CI and **not tried by a person at a desk**. What CI does not run is marked.
+
+The conda environment gives Node, Python, NSIS (which makes the installer) and gcc, the C compiler that a few of the
+libraries need. Rust comes from rustup, with its **GNU** toolchain, the one that needs nothing of Microsoft's. The file
+`.cargo/config.toml` of the repository joins the two: it names conda's gcc, so build with the environment active.
+
+**Once.** Clone the repository in a folder with a short path, such as `C:\src\decker`, since the build makes deep folders.
+Then, in that folder:
+
+1. Make the environment. It takes some minutes.
+
+   ```powershell
+   conda env create -f conda/environment-windows.yml
+   ```
+
+2. Enter it. The prompt then starts with `(decker)`. Do this in each new prompt.
+
+   ```powershell
+   conda activate decker
+   ```
+
+3. Get Rust, unless `rustup --version` answers already (*not run by CI, whose machine has rustup*). Download
+   `rustup-init.exe` from [rustup.rs](https://rustup.rs) and start it. It installs in your own folder. It says that the
+   Visual Studio tools are missing: go on without them. Then open a new prompt and do step 2 again.
+
+4. Add the GNU toolchain.
+
+   ```powershell
+   rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component clippy,rustfmt
+   ```
+
+5. Make it the one that is used.
+
+   ```powershell
+   rustup default stable-x86_64-pc-windows-gnu
+   ```
+
+6. Look at the result: the line `host` must end in `windows-gnu`.
+
+   ```powershell
+   rustc -vV
+   ```
+
+7. Look for the C compiler: a path in the environment must show.
+
+   ```powershell
+   Get-Command x86_64-w64-mingw32-gcc
+   ```
+
+8. Get what the tests of the Python package need.
+
+   ```powershell
+   python -m pip install pytest matplotlib numpy
+   ```
+
+9. Get what the front end needs.
+
+   ```powershell
+   cd kit\apps
+   ```
+
+   ```powershell
+   npm ci
+   ```
+
+**Then**, whenever you want, in the same folder `kit\apps`:
+
+- The installer. It is in `kit\target\installer` at the end; the first time takes 15 to 40 minutes.
+
+  ```powershell
+  npm run installer
+  ```
+
+- decker Write while you work on it (*not run by CI*).
+
+  ```powershell
+  cd write
+  ```
+
+  ```powershell
+  npm run tauri dev
+  ```
+
+- Every check, from the folder of the repository.
+
+  ```powershell
+  node kit/check.mjs
+  ```
+
+If PowerShell refuses `npm` because "running scripts is disabled on this system", write `npm.cmd` in its place. Other
+difficulties are in [the installer's page](installer.md#first-test-on-windows).
 
 ## Everyday commands
 
@@ -24,7 +124,7 @@ Everything here is run in the folder `kit/`.
 | `cargo fmt --all` | Formats the code; never format by hand |
 | `cargo clippy --workspace --all-targets` | Runs the linter |
 | `cargo doc --workspace --no-deps --open` | Builds the reference and opens it |
-| `./check.sh` | Everything CI checks; run it before each commit (on Windows: `node check.mjs`) |
+| `node check.mjs` (or `./check.sh`) | Everything CI checks; run it before each commit |
 
 ## Running decker Write while working on it
 
@@ -58,7 +158,7 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 |---|---|
 | `npm run check` | Checks the types of the front end (TypeScript, Svelte) |
 | `npm test` | Runs its unit tests |
-| `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
+| `npm run e2e` (in `write/`, `stage/`, `talk/` or `library/`) | Drives the app of that folder in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
 | `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the four apps, then how much of each source file they ran |
 | `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the four apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
 
@@ -76,7 +176,7 @@ Beamer PDF given on the command line (on one virtual screen Talk starts in its o
 mode; the script shows the presenter's view with V).
 Stage's plays a build, and takes a slide and a file of layouts from another presentation, through
 the system's dialogs. Write's and Stage's start `decker mcp` as an assistant would and check that it
-lists what the window has open. All three copy the diagnostics (`apps/ui/smoke/steps.mjs`).
+lists what the window has open. Write's, Stage's and Talk's copy the diagnostics (`apps/ui/smoke/steps.mjs`).
 A script finds things by what marks them (`[data-slide-item]`), never by their place in a list.
 Write's also does what a person does, with the system's own mouse and keyboard rather than
 WebDriver's (`apps/ui/smoke/desktop.mjs`): "New document…", a name typed in the system's save
@@ -134,6 +234,37 @@ The Python package starts `decker host` with the first `decker` it finds (`DECKE
    And nothing leaves the machine: the pages are opened with `addresses=keep`, so a link
    "opened" is only noted in `globalThis.deckerAddresses` (`addressOpener` in
    `ui/src/backend/socket.ts`), and no tab or network is involved.
+
+## Which test for which change
+
+`check.sh` runs nearly everything and takes long: it is for before a commit. While you work, run the few tests that look at what you
+change. Rust commands are typed in `kit/`, `npm` ones in `kit/apps/`.
+
+| You changed | Run | Then, if it passes |
+|---|---|---|
+| Rust in one crate | `cargo test -p decker-doc` (that crate) | the crates that use it, below |
+| Text, blocks, an editing command (`decker-text`, `decker-doc`) | the same | `cargo test -p decker-session` |
+| Slides, an element, a build (`decker-slides`) | `cargo test -p decker-slides` | `cargo test -p decker-session --test slides --test slide_session --test slide_typing`; `npm run e2e:stage` |
+| The look of the pages (`decker-typeset`, `decker-layout`) | `cargo test -p decker-typeset` | look at a page: `cargo run -p decker -- typeset report.dkw -o out.pdf` |
+| An importer or an exporter (`decker-convert`, `decker-tex`) | `cargo test -p decker-convert` | convert a real file, and open the result in Word or LaTeX |
+| The format of `document.md` or `presentation.toml` | `cargo test -p decker-doc --test format_round_trip` (or `-p decker-slides`) | `cargo test -p decker-host --test old_files`: files of earlier months still open |
+| Saving, the lock, the recovery copy | `cargo test -p decker-container`, `cargo test -p decker-session` | `cargo test -p decker-host --test promise` |
+| A message between the window and the host | [write the types again](recipes.md#change-a-type-that-travels-to-a-window), `cargo test -p decker-host` | `npm run check`; the tests of Python |
+| The command line, `decker mcp` | `cargo test -p decker --no-default-features`, `cargo test -p decker-cli -p decker-mcp` | the command itself, in a terminal |
+| TypeScript or Svelte | `npm run check`, `npm test` | the browser tests of that app: `npm run e2e:write`, `e2e:stage`, `e2e:talk`, `e2e:library` |
+| `kit/apps/ui`, which the four apps share | the same | the browser tests of the four: `npm run e2e` |
+| The window itself: how an app starts, menus of the system, opening a file | the app, by hand: `npm run tauri dev` in its folder | [`npm run smoke`](#running-decker-write-while-working-on-it), then CI for the two other systems |
+| A label, a message | `npm run words:check` | `npm run manual:keys` if a command or a shortcut changed |
+| Something that could be slower | the budgets in [Speed](speed.md) | |
+| The Python package | `python3 -m pytest -q` in `kit/python/` | |
+| The documentation | `node check-docs.mjs` | `cargo doc -p decker-doc --no-deps` for the comments of a crate |
+| The installer | `npm run installer`, then its script `verify-…` in `kit/installer/` | CI |
+
+The browser tests drive the program that is there: after a change in Rust, `cargo build -p decker` first, and after a change of a
+page, `npm run build -w write`. Those of Python need the program too.
+
+Before a commit: `node check.mjs`. **It does not run the browser tests, nor the smoke tests**: run those of the app you touched. CI
+runs all of them on each push to `rebuild`.
 
 ## What the tests cover
 

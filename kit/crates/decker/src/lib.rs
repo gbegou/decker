@@ -40,7 +40,7 @@ pub fn start() -> bool {
     let arguments: Vec<_> = given.collect();
     match Start::read(&name, &arguments) {
         Some(asked) => open(asked),
-        None => decker_cli::run(),
+        None => decker_cli::run(cfg!(feature = "apps")),
     }
 }
 
@@ -59,6 +59,6 @@ fn open(start: Start) -> bool {
 /// A program built without the windows (the feature `apps`) has no app to run.
 #[cfg(not(feature = "apps"))]
 fn open(start: Start) -> bool {
-    eprintln!("decker: Could not open {}. This version has only the command line.", start.app.name());
+    eprintln!("decker: {}", start.app.not_in_this_version());
     false
 }

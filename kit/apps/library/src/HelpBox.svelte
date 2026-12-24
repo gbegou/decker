@@ -5,6 +5,7 @@
   import { dialog } from "$ui/parts/dialog";
   import type { LibraryKind } from "$ui/wire/LibraryKind";
   import { say } from "$ui/words/words";
+  import { keysOf } from "./keys";
 
   interface Props {
     kind: LibraryKind;
@@ -13,24 +14,8 @@
   let { kind, onclose }: Props = $props();
 
   const mac = onMac();
-  const KEYS = [
-    ["search", "Mod+F"],
-    ["new", "Mod+N"],
-    ["edit", "Enter"],
-    ["cite", "Mod+Enter"],
-    ["move", "↑ ↓"],
-    ["extend", "Shift+↑ ↓"],
-    ["all", "Mod+A"],
-    ["delete", "Delete"],
-    ["undo", "Mod+Z"],
-    ["save", "Mod+Enter"],
-    ["help", "F1"],
-    ["close", "Mod+W"],
-  ] as const;
-  /** The notations have the keys of the window, not those of the list. */
-  const ofBoth = ["undo", "help", "close"];
   // svelte-ignore state_referenced_locally
-  const shown = KEYS.filter(([name]) => kind === "Bibliography" || ofBoth.includes(name));
+  const shown = keysOf(kind);
 </script>
 
 <div class="veil" role="presentation" onclick={(event) => event.target === event.currentTarget && onclose()}>

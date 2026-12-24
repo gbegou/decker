@@ -2,7 +2,7 @@
 //!
 //! Compiled in with `include_str!`: English from SCOWL 2020.12.07 (United States, United
 //! Kingdom with "-ise" spellings, United Kingdom with Oxford "-ize" spellings, Canada,
-//! Australia) and French (Grammalecte). Their licences are in the files beside them and in
+//! Australia) and French (Grammalecte). Their licenses are in the files beside them and in
 //! `docs/dev/third-party.md`.
 //!
 //! British academic writing uses both spellings: `en-GB` ("organise") is SCOWL's

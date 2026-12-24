@@ -76,6 +76,7 @@ class Match:
         self._document._run({"type": "AddComment", "value": {"span": self._span, "words": words}})
 
     def _check(self) -> None:
+        """Refuses to work on words that may have moved since they were found."""
         if self._edits != self._document._edits:
             raise StaleMatch("The document changed since these words were found: find them again.")
 
@@ -147,7 +148,7 @@ class Document:
         """Saves the document: ``document.md`` and the files beside it are written, and a
         ``.dkw`` file is packed again, the versions with it.
 
-        When someone else changed the file since it was opened (a synchronised folder, a
+        When someone else changed the file since it was opened (a synchronized folder, a
         co-author), nothing is written and :class:`Refused` says so; ``overwrite=True``
         replaces their version with yours."""
         self._flush()
@@ -522,6 +523,7 @@ class Document:
         return model[block_id]
 
     def _index_of(self, block_id: int) -> int:
+        """The rank of a block in the document, from 0."""
         order, _ = self._model()
         if block_id not in order:
             raise BlockGone(f"The block #{block_id} is no longer in the document.")

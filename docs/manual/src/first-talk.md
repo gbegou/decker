@@ -13,10 +13,9 @@ Here is the window with a talk under way. The slides are on the left, the slide 
 you can change of it on the right.
 
 1. **Double-click the title** and type yours. Press **Escape** when done.
-2. Press **Ctrl+Shift+N** for a new slide. It takes the layout of the slide before it: in the panel
-   on the right, choose **Title and content** in the list **Layout**.
-3. The new slide looks empty, but it has places for a title and a text. Double-click near the top
-   and type a title; double-click below and type. Each **Enter** starts a new point.
+2. Press **Ctrl+Shift+N** for a new slide. It has a place for a title and one for a text, and the cursor is in the
+   first: type the title.
+3. Press **Tab** to go to the text, and type. Each **Enter** starts a new point.
 
 ![Typing on a new slide](images/stage-text.png)
 

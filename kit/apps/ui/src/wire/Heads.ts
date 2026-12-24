@@ -2,7 +2,7 @@
 
 /**
  * What is printed at the head or at the foot of a page: three texts, at the left, the
- * centre and the right.
+ * center and the right.
  *
  * In a text, `{title}` prints the title of the document, `{authors}` its authors,
  * `{section}` the title of the current section of level 1, `{page}` the number of the
@@ -10,14 +10,14 @@
  */
 export type Heads = { 
 /**
- * At the left.
+ * The text at the left; empty for none.
  */
 left: string, 
 /**
- * In the centre.
+ * The text in the center; empty for none.
  */
 center: string, 
 /**
- * At the right.
+ * The text at the right; empty for none.
  */
 right: string, };

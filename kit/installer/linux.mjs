@@ -8,7 +8,7 @@
 //                                                              decker Library
 //   /usr/share/mime/packages/decker.xml                         the .dkw and .dks file types
 //   /usr/share/icons/hicolor/<size>/apps/decker-<app>.png       its icon
-//   /usr/share/doc/decker/                                      licences and notices
+//   /usr/share/doc/decker/                                      licenses and notices
 // Needs `dpkg-deb`, which every Debian-family system has. Other systems (Fedora, Arch):
 // build an AppImage or rpm later; not done (docs/dev/installer.md says why).
 

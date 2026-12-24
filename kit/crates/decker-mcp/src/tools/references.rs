@@ -1,5 +1,14 @@
 //! The tools for what the text refers to: entries, labels, notations, layouts, pictures,
 //! macros.
+//!
+//! `list_references` says by which names a text may refer to these things, so that an assistant
+//! does not guess a label. `edit_references` changes the document's bibliography and notations, each
+//! call as one step of undo with the assistant's name; for a presentation it only adds entries,
+//! the rest being done in the app. `add_picture` puts a picture in the folder of the document, which
+//! an edit then names.
+//!
+//! These are the files of an open document. The person's own libraries are in `library/`, where
+//! an assistant only proposes.
 
 use std::path::Path;
 

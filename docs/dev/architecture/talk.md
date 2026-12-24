@@ -81,7 +81,7 @@ and `Start`, `Extend`, `Undo`, `Erase`, `Clear`); the host keeps the strokes per
 for the session and pushes each change as `Event::Ink`, and the audience's window draws
 the same (`parts/talk/InkLayer.svelte`). Points are in ten-thousandths of the slide's width
 and height with the pressure, sent once a frame while a stroke is drawn. Ink is never
-saved: it belongs to the talk, as in the old decker, and goes with the session. A small
+saved: it belongs to the talk, and goes with the session. A small
 toolbar of the tools shows over the slide while the mouse moves, and hides when it rests.
 Colors and widths: six pens, four highlighters, three widths.
 
@@ -110,7 +110,7 @@ Identity are not drawn, nor JPEG 2000 pictures (the feature is not turned on).
 - **Notes** come from the file beside the PDF, `talk.notes.md` for `talk.pdf`, as in the
   old decker viewer: a `# 3` heading starts the notes of page 3. The presenter edits the
   note of a page in place (`PdfSetNote`), and the file is written again with every page's
-  note (`decker-host/src/pdf_notes.rs`).
+  note (`decker-session/src/pdf_notes.rs`).
 - **Beamer's notes on a second screen** (`show notes on second screen=right`): a page
   much wider than a slide (more than 2.3 times as wide as high) is cut in two; the
   audience sees the left half, the presenter reads the right half as the notes (a

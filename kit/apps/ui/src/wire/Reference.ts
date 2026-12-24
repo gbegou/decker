@@ -2,7 +2,7 @@
 import type { ReferenceForm } from "./ReferenceForm";
 
 /**
- * A cross-reference to a labelled block: a figure, a table, an equation, a section.
+ * A cross-reference to a labeled block: a figure, a table, an equation, a section.
  */
 export type Reference = { 
 /**

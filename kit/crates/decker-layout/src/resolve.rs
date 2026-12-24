@@ -27,7 +27,7 @@ pub struct ResolvedLayout {
     pub headings: ResolvedHeadings,
     /// How equations, figures, tables and pages are numbered.
     pub numbering: Numbering,
-    /// How the items of numbered lists are labelled.
+    /// How the items of numbered lists are labeled.
     pub list_numbering: Pattern,
     /// Captions and the names in them.
     pub captions: ResolvedCaptions,
@@ -37,7 +37,7 @@ pub struct ResolvedLayout {
     pub header: ResolvedHeads,
     /// The foot of every page.
     pub footer: ResolvedHeads,
-    /// Notes.
+    /// Where notes are printed, and their numbers.
     pub notes: ResolvedNotes,
     /// The style citations are printed in: a name Typst knows, or a CSL file.
     pub citation_style: String,
@@ -157,11 +157,11 @@ pub enum HeadPiece {
 /// apart into pieces.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ResolvedHeads {
-    /// At the left.
+    /// The pieces at the left; none when nothing is printed there.
     pub left: Vec<HeadPiece>,
-    /// In the centre.
+    /// The pieces in the center.
     pub center: Vec<HeadPiece>,
-    /// At the right.
+    /// The pieces at the right.
     pub right: Vec<HeadPiece>,
 }
 
@@ -172,7 +172,7 @@ impl ResolvedHeads {
     }
 }
 
-/// Notes.
+/// Where notes are printed, and how they are numbered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedNotes {
     /// Printed together at the end instead of at the foot of pages.

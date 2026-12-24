@@ -21,6 +21,8 @@ decker-layout.workspace = true
 decker-slides.workspace = true
 decker-typeset.workspace = true
 decker-session.workspace = true
+# The names of the apps and of the commands, which the program knows before it reads the command line.
+decker-mode.workspace = true
 decker-convert.workspace = true
 decker-history.workspace = true
 decker-host.workspace = true
@@ -41,6 +43,4 @@ log.workspace = true
 workspace = true
 
 [dev-dependencies]
-# The names of the commands, which the program knows before it reads the command line.
-decker-mode.workspace = true
 tempfile = "3"

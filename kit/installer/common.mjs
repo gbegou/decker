@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 /** The `kit/` folder (this file is in `kit/installer/`). */
 export const kit = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** The repository root, one level above `kit/`: the licence files are there. */
+/** The repository root, one level above `kit/`: the license files are there. */
 export const root = resolve(kit, "..");
 
 /** Cargo's `target` folder (the same one `cargo` uses, so the build is shared). */
@@ -40,7 +40,8 @@ export const apps = [
   },
 ];
 
-/** The path of an icon of an app. */
+/** The path of an icon of an app. They are made by `branding/install_icons.py`, but for decker
+ *  Library's. */
 export const icon = (app, file) => join(kit, "crates", "decker", "icons", app.id, file);
 
 /** Whether this computer is Windows (programs end in `.exe` there). */
@@ -122,11 +123,11 @@ export function copyPythonPackage(folder) {
 }
 
 /** The notices of everything carried that is not decker's own, written by build.mjs before
- *  the packaging (`third-party-notices.mjs`): the licence texts of the crates, the Typst
+ *  the packaging (`third-party-notices.mjs`): the license texts of the crates, the Typst
  *  packages, the dictionaries and the JavaScript of the pages. */
 export const noticesFile = join(out, "THIRD-PARTY-NOTICES.txt");
 
-/** The texts to install beside the programs: the two licences and the third-party notices. */
+/** The texts to install beside the programs: the two licenses and the third-party notices. */
 export const notices = [
   join(root, "LICENSE-MIT"),
   join(root, "LICENSE-APACHE"),

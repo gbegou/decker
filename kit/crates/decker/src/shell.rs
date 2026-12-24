@@ -32,8 +32,10 @@ static OPENED: AtomicBool = AtomicBool::new(false);
 /// reports of its failures, its name for the system. The first thing an app does.
 pub fn start(asked: &Asked) {
     let how = Start { debug: asked.has(DEBUG), app: true, after_crash: asked.has(AFTER_CRASH) };
+    failure::hide_no_display();
     diagnosis::start(asked.app.program(), how);
     failure::watch_main_thread(asked.clone());
+    failure::need_display(asked.app);
     identity::announce(asked.app);
 }
 

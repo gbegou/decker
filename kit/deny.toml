@@ -2,8 +2,7 @@
 #
 #     cargo deny check licenses sources bans advisories
 #
-# from kit/ (see docs/dev/third-party.md, "Checking the Rust dependencies"). The root
-# deny.toml is the old code's.
+# from kit/ (see docs/dev/third-party.md, "Checking the Rust dependencies").
 #
 # Every licence below lets decker be given away as a program under its own licence (MIT OR
 # Apache-2.0) with the notices of the others (kit/installer/third-party-notices.mjs gathers

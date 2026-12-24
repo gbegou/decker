@@ -33,5 +33,5 @@ Useful ones:
 
 ## Authors and institutions
 
-Each author has a name and an e-mail. Institutions are written in the source for now: open **View,
-Source** and see how [the header](../files.md#the-header-of-a-document) names them.
+Each author has a name, an e-mail and **Institutions**: write several with semicolons between them. Authors who write the
+same institution share it, and it is printed once.

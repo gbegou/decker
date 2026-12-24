@@ -42,7 +42,7 @@ import type { Revision } from "./Revision";
  *
  * # Normal form
  *
- * A text never holds an empty run, nor two neighbouring runs with the same style and the
+ * A text never holds an empty run, nor two neighboring runs with the same style and the
  * same tracked change and comments: they are merged. A run holds no new-line character: each is a
  * [`InlineKind::LineBreak`] of its own. Two texts that read the same are therefore equal
  * (`==`). The elements are private so that this always holds; [`Text::inlines`] reads

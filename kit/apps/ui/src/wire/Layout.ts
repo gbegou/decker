@@ -15,7 +15,7 @@ import type { TextOptions } from "./TextOptions";
  * How a document looks on the page.
  *
  * `#[serde(default)]` lets a file leave out any group or option, which then takes its
- * default; `deny_unknown_fields` refuses a misspelt name rather than ignoring it.
+ * default; `deny_unknown_fields` refuses a misspelled name rather than ignoring it.
  */
 export type Layout = { 
 /**
@@ -45,7 +45,7 @@ headings: Headings,
  */
 numbering: Numbering, 
 /**
- * Lists.
+ * The signs and numbers of lists.
  */
 lists: Lists, 
 /**
@@ -53,7 +53,7 @@ lists: Lists,
  */
 captions: Captions, 
 /**
- * Tables.
+ * The rules of tables.
  */
 tables: Tables, 
 /**

@@ -22,7 +22,7 @@ use super::preamble::Preamble;
 
 /// One TeX point (`pt`) in layout points.
 pub(super) const PT: f64 = 72.0 / 72.27;
-/// One millimetre in layout points.
+/// One millimeter in layout points.
 pub(super) const MM: f64 = 72.0 / 25.4;
 /// One inch in layout points.
 pub(super) const INCH: f64 = 72.0;
@@ -151,7 +151,7 @@ impl ClassPage {
     /// The margins `article` leaves, worked out as its size files do (`size10.clo`):
     /// the text as wide as its line, or the paper less two inches when that is
     /// narrower; as many lines as fit in the paper less three and a half inches; the
-    /// text centred across (two fifths of the room at the left when two-sided), and
+    /// text centered across (two fifths of the room at the left when two-sided), and
     /// down the page with the head above it and the foot below.
     pub(super) fn margins(&self) -> Margins {
         let (width, height) = self.sheet();

@@ -1,4 +1,8 @@
 //! The tools that show the result: a picture of a page or a slide, and what is wrong.
+//!
+//! Both typeset the document as it is open, with the edits not saved yet. `render` gives a PNG,
+//! for a model that can look at pictures. `check` gives the problems as data ([`Problem`]): each
+//! names its place by the id the other tools take, so that an assistant can go and mend it.
 
 use decker_doc::{Diagnostic, Place, Severity};
 use decker_host::{OpenedKind, OpenedPlace};

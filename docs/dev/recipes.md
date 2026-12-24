@@ -23,7 +23,7 @@ Before you commit, `node kit/check.mjs` runs every check. It names the step you 
 
 ## A new command, from the menu to the file
 
-An example to do once, to know the way: **Edit, Duplicate the paragraph** (Ctrl+D) in decker Write. It was done
+An example to do once, to know the way: **Edit, Duplicate paragraph** (Ctrl+D) in decker Write. It was done
 exactly as written here on 22 December 2026, tested, and thrown away. It takes about an hour.
 
 **1. The edit**, in `kit/crates/decker-doc/src/edit/structure.rs`, beside `remove_block`:
@@ -292,9 +292,9 @@ What an app can ask of an open document.
 - **Anything else** (a new thing to do with the files, say):
   1. a method of `OpenDocument` in `kit/crates/decker-session/src/open/mod.rs`, with a test
      in `tests/open.rs`: the logic is there, without threads;
-  2. a variant of `Request` in `src/worker.rs` and its arm in `Worker::handle`, which
+  2. a variant of `Request` in `src/requests.rs` and its arm in `Worker::handle` (`src/worker.rs`), which
      calls the method and sets `self.stale = true` if the pages must be shown again;
-  3. a variant of `Event` if the app must hear of something new.
+  3. a variant of `Event` (`src/requests.rs`) if the app must hear of something new.
 
 To let a window use it: a variant of `Call` in
 `kit/crates/decker-host/src/messages/call.rs` (and of `Reply`, in `reply.rs`, if it answers with something
@@ -439,7 +439,19 @@ The words ("Figure", "Contents", "References") are in
 
 - A word: a field of `Words` in `src/words.rs`, and a line in **every** language file (a
   test fails if one is missing). Pass it to the template in `write/setup.rs` (`words`).
-- A language: a file `words/xx.toml` and its line in `src/words.rs`.
+- A language, for the printed words and all that follows from it:
+  1. `words/xx.toml` (the first lines of `en.toml` explain the keys) and its line in `FILES` of `src/words.rs` (and its
+     count). A test refuses an incomplete file.
+  2. The words decker writes in the text itself ("page 3", "References", "Outline"): each `match` of
+     `kit/crates/decker-science/src/words.rs`. Without its line, a language has the English ones and no test says so.
+  3. The region a new document has, if it is not to be left out: `USUAL_REGIONS` in `decker-layout/src/locale.rs`.
+  4. The names LaTeX and Word have for it: a row of `ROWS` in `kit/crates/decker-convert/src/languages.rs`. Most
+     languages of Europe are there.
+  5. The lists of the window: `COMMON` and `BARE` in `kit/apps/ui/src/document/languages.ts`, and the names in the words.
+  6. Spelling needs nothing here: the dictionaries of the computer are used. To carry one in the program, a
+     `BuiltIn` in `kit/crates/decker-spell/src/builtin.rs`, with its license in `docs/dev/third-party.md`.
+  7. Two tests take Swedish as the language decker does not have (`locale.rs`, `words.rs`): if you add Swedish, give them
+     another.
 
 ## Add a kind of slide element
 
@@ -480,7 +492,7 @@ what Typst refuses come with every element: nothing to add for them.
 
 The importer is `kit/crates/decker-convert/src/from_latex/`; it walks the tree the
 reader `decker-tex` gives. Start from a paper where the command shows as a problem
-("The command \\foo is not known").
+("The command \\foo is not supported").
 
 1. **Its arguments.** The reader must know how many the command takes, or what follows
    it is read as text. Commands of LaTeX and of the common packages are in
@@ -523,7 +535,7 @@ models to read first).
 4. Tests: one per kind of block, and one that opens the result with the real program
    when it is installed (pdflatex, pandoc, LibreOffice: see the existing tests).
 5. Make it reachable: a variant of `ExportFormat` in `decker-host/src/messages.rs` and
-   its arm in `host.rs` (`export`), then
+   its arm in `exchange.rs` (`export`), or in `slides.rs` (`exported`) for a presentation, then
    [the types of the window](#change-a-type-that-travels-to-a-window); `--to` in
    `decker-cli/src/export.rs`; a command in Write
    ([Add a command of the interface](#add-a-command-of-the-interface-toolbar-shortcut)).
@@ -566,9 +578,17 @@ fetched.
 
 ## Move to a new version of Typst
 
-Typst promises nothing about its Rust functions, and decker uses many. The files that do say so in their first lines
-(search `What to check at an upgrade` in `kit/crates/decker-typeset`). Three follow the inside of Typst closely and
-must be read beside its source:
+Typst promises nothing about its Rust functions, and decker uses many. The version is in two files,
+`kit/crates/decker-typeset/Cargo.toml` (all the `typst…` lines, and `comemo`, which must be the one Typst uses) and
+`kit/crates/decker-convert/Cargo.toml` (`typst-syntax`); `cargo update` then takes it. The compiler shows most of what
+changed.
+
+What it cannot show is where decker relies on how Typst works. Those places say `Written for Typst` and the version, and
+what to look at: search these words in `kit/crates`, and write the new version when you have checked one. Read Typst's
+own list of changes for the templates (`template/decker.typ`, `template/slides.typ`). The bundled packages may need a newer
+version too ([a bundled package](#add-a-bundled-typst-package)), and `third-party.md` names the versions.
+
+Three files follow the inside of Typst closely and must be read beside its source:
 
 1. `src/compile.rs`: the loop that lays a document out until its numbers hold. Compare with `compile_impl` in
    `typst/src/lib.rs`, line by line.

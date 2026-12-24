@@ -52,9 +52,9 @@ fn a_document_is_described_without_its_text() {
 fn the_file_to_send_holds_the_diagnostics_and_the_logs() {
     let home = tempfile::tempdir().expect("a folder");
     document(home.path());
-    let output = decker(home.path(), &["diagnose", "essay", "-o", "problem.zip"]);
+    let output = decker(home.path(), &["diagnose", "essay", "-o", "to send/problem.zip"]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let file = std::fs::File::open(home.path().join("problem.zip")).expect("the file was written");
+    let file = std::fs::File::open(home.path().join("to send/problem.zip")).expect("the file was written");
     let mut zip = zip::ZipArchive::new(file).expect("a zip");
     let names: Vec<String> = zip.file_names().map(ToString::to_string).collect();
     assert!(names.iter().any(|name| name.ends_with("diagnostics.txt")), "{names:?}");

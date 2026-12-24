@@ -5,8 +5,12 @@
 //! the apps apart by it: `decker-talk.exe` on Windows (the taskbar), `decker Talk.app` on a Mac (the
 //! Dock).
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use super::place;
 
 /// The command that starts an app: `word` is what names it on a command line (`talk`), `name` what
 /// a person calls it (`decker Talk`). The caller adds what it is started with.
@@ -25,23 +29,73 @@ pub fn app(word: &str, name: &str) -> Result<Command, String> {
     Ok(command)
 }
 
+/// How long a command of a terminal watches the app it started. An app that cannot run (no screen, a
+/// library of the system missing) ends within a fraction of it.
+const WATCHED: Duration = Duration::from_secs(1);
+
+/// How often it looks.
+const LOOK: Duration = Duration::from_millis(20);
+
 /// Starts an app and leaves it: it lives on its own, in no terminal. The debug mode of this run is
 /// its too. `name` is what a person calls it.
 ///
 /// # Errors
 ///
 /// A sentence when the system refuses.
-pub fn leave(mut command: Command, name: &'static str) -> Result<(), String> {
-    if decker_host::diagnosis::debug_is_on() {
-        command.arg("--debug");
-    }
-    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("Could not start {name}: {}.", decker_disk::why(command.get_program(), &error)))?;
+pub fn leave(command: Command, name: &'static str) -> Result<(), String> {
+    let mut child = spawn(command, name, Stdio::null())?;
     // Waited for when it ends, so that it leaves nothing behind.
     std::thread::spawn(move || log::debug!("the {name} started here ended: {:?}", child.wait()));
     Ok(())
+}
+
+/// Starts an app from a terminal: watches it for a moment, then leaves it as [`leave`] does. An app
+/// that failed meanwhile would otherwise be a command that ends well and shows nothing.
+///
+/// What the app says goes to a file, not to a pipe: it outlives this command, and a program that
+/// writes to a pipe nobody holds any more fails.
+///
+/// # Errors
+///
+/// A sentence when the system refuses, or with what the app said when it ended in a failure.
+pub fn leave_from_terminal(command: Command, name: &'static str) -> Result<(), String> {
+    let folder = place::folder();
+    let said = folder.join(format!("start-{}.txt", std::process::id()));
+    // Without the file the app is started all the same, and what it says is lost.
+    let errors = place::private(&folder).and_then(|()| File::create(&said)).map_or_else(|_| Stdio::null(), Stdio::from);
+    let mut child = spawn(command, name, errors)?;
+    let since = Instant::now();
+    let ended = loop {
+        match child.try_wait() {
+            Ok(None) if since.elapsed() < WATCHED => std::thread::sleep(LOOK),
+            Ok(ended) => break ended,
+            Err(_) => break None,
+        }
+    };
+    let words = std::fs::read(&said).unwrap_or_default();
+    // The app may still hold the file: the system then removes it when the app ends.
+    let _ = std::fs::remove_file(&said);
+    match ended {
+        Some(status) if !status.success() => {
+            let words = String::from_utf8_lossy(&words).trim().to_string();
+            // An app that knows why it cannot start says it in a sentence of its own.
+            let told = words.starts_with("Could not start");
+            Err(if told { words } else { format!("Could not start {name}: it ended at once.\n{words}") })
+        }
+        // It runs, or it handed over to the one that runs already.
+        _ => Ok(()),
+    }
+}
+
+/// Starts an app in no terminal, in the debug mode of this run, with what it says going to `errors`.
+fn spawn(mut command: Command, name: &str, errors: Stdio) -> Result<Child, String> {
+    if decker_host::diagnosis::debug_is_on() {
+        command.arg("--debug");
+    }
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(errors);
+    command
+        .spawn()
+        .map_err(|error| format!("Could not start {name}: {}.", decker_disk::why(command.get_program(), &error)))
 }
 
 /// The program of the bundle of an app, given the program of the bundle beside it:
@@ -74,6 +128,28 @@ mod tests {
         let command = app("talk", "decker Talk").expect("a command");
         assert_eq!(Path::new(command.get_program()), std::env::current_exe().expect("this program"));
         assert_eq!(command.get_args().collect::<Vec<_>>(), ["talk"]);
+    }
+
+    /// Not a test: a program that runs longer than it is watched, for the test below.
+    #[test]
+    #[ignore = "started by the test of `leave_from_terminal`"]
+    fn a_program_that_stays() {
+        std::thread::sleep(WATCHED * 3);
+    }
+
+    #[test]
+    fn an_app_that_ends_in_a_failure_at_once_is_told_with_what_it_said() {
+        let start = |arguments: &[&str]| {
+            // This program of tests, which refuses an option it does not know.
+            let mut command = Command::new(std::env::current_exe().expect("this program"));
+            command.args(arguments);
+            leave_from_terminal(command, "decker Library")
+        };
+        let refused = start(&["--no-such-option"]).expect_err("it failed");
+        assert!(refused.starts_with("Could not start decker Library: it ended at once.\n"), "{refused}");
+        assert!(refused.contains("no-such-option"), "{refused}");
+        assert_eq!(start(&["--list"]), Ok(()), "one that ended well handed over");
+        assert_eq!(start(&["--ignored", "a_program_that_stays"]), Ok(()), "one that runs is left");
     }
 
     #[test]

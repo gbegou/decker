@@ -1,4 +1,14 @@
 //! How each edit of `edit_presentation` is made, on a draft of the presentation.
+//!
+//! `edit_slides.rs` says what an edit is ([`SlideEdit`]) and answers the call; here [`drafted`]
+//! makes the edits, one after another, on a copy. If one is refused the copy is dropped, and the
+//! presentation is as it was: an assistant never leaves half of what it asked for. The operations
+//! gathered in the [`Draft`] are then applied as one step of undo, or kept as proposed changes.
+//!
+//! An edit gives fields as JSON (`{"rect": [40, 60, 300, 80]}`), with the names they have in
+//! the file of a presentation. They are laid over the fields the slide or element has, and the
+//! whole is read as the file is (`decker_slides::format`): so a wrong name or value is refused with
+//! the same sentence as in a file. `in_full` first writes in full the short forms an assistant may use.
 
 use std::collections::{BTreeMap, BTreeSet};
 

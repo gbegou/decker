@@ -24,7 +24,7 @@ use crate::model::Layout;
 #[derive(Debug, thiserror::Error)]
 pub enum LayoutError {
     /// The layout names a base decker does not have: it comes from a newer decker, or the
-    /// name is misspelt.
+    /// name is misspelled.
     #[error("there is no base layout named `{name}` in version {version}")]
     UnknownBase {
         /// The name asked for.
@@ -32,7 +32,7 @@ pub enum LayoutError {
         /// The version asked for.
         version: u32,
     },
-    /// An option is misspelt or has a value that cannot be read.
+    /// An option is misspelled or has a value that cannot be read.
     #[error("the layout cannot be read: {0}")]
     Invalid(#[from] toml::de::Error),
     /// The layout could not be put in TOML.
@@ -75,7 +75,7 @@ impl Layout {
     /// # Errors
     ///
     /// [`LayoutError::UnknownBase`] if decker does not have the base;
-    /// [`LayoutError::Invalid`] if an option is misspelt or cannot be read.
+    /// [`LayoutError::Invalid`] if an option is misspelled or cannot be read.
     pub fn from_table(saved: &Table) -> Result<Layout, LayoutError> {
         // Read alone, the table gives the name of the base (and the default options).
         let named: Layout = saved.clone().try_into()?;

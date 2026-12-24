@@ -447,7 +447,7 @@ impl Pass<'_, '_> {
     }
 
     /// Keeps of the classes of a div those decker knows, a short name of a theorem made
-    /// whole; gives the others. A div labelled as a figure, `{#fig:x}`, holds the
+    /// whole; gives the others. A div labeled as a figure, `{#fig:x}`, holds the
     /// pictures of one, as pandoc-crossref has it.
     fn known_classes(&self, attrs: &mut Attrs) -> Vec<String> {
         let mut dropped = Vec::new();

@@ -1,5 +1,10 @@
 //! The markup of a Typst document, block by block: paragraphs, headings, lists,
 //! formulas, code, and the rules (`#set`, `#show`) that give the title block or are kept.
+//!
+//! Typst's tree has no paragraphs: words, spaces, formulas and calls follow each other in one row.
+//! [`Importer::markup`] goes through the row and gathers what belongs to a text, until an empty line
+//! or an element that is a block by itself ends the paragraph. A label comes after what it names, so it
+//! is given to the block just made.
 
 use typst_syntax::ast::{self, AstNode};
 

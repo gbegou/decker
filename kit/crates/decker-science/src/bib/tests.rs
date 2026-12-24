@@ -1,5 +1,6 @@
-//! The tests of the old implementation (`crates/deck-core/src/bib.rs`), with their
-//! expected texts unchanged: they hold the new code to the old behaviour.
+//! Tests of the bibliography: BibTeX read and written back with nothing lost. The expected texts
+//! date from the first decker: a difference is a change of behavior, to be made on purpose or not
+//! at all.
 
 use super::*;
 

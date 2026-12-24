@@ -268,7 +268,7 @@ impl Writer<'_> {
         )
     }
 
-    /// A text box that shows a source as code, centred.
+    /// A text box that shows a source as code, centered.
     fn source_box(&mut self, part: &mut Part, placed: &Placed<'_>, source: &str, size: Option<f64>) -> String {
         let text = Text::styled(source, CharStyle { code: true, ..CharStyle::default() });
         let paragraph = Paragraph { text, align: decker_doc::Align::Center, size, ..Paragraph::default() };
@@ -297,7 +297,7 @@ impl Writer<'_> {
         self.framed_stand_in(part, placed, "References", "References")
     }
 
-    /// A framed box of grey words standing in for what PowerPoint cannot draw, with a
+    /// A framed box of gray words standing in for what PowerPoint cannot draw, with a
     /// description.
     fn framed_stand_in(&mut self, part: &mut Part, placed: &Placed<'_>, words: &str, description: &str) -> String {
         let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };

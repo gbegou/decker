@@ -14,8 +14,8 @@ puts a comment aside, **Delete** removes it.
 removed words struck through, each with a name and a date. In the panel, **Accept** or **Reject** them one
 by one, or all together from the Review menu.
 
-Your name comes from the start screen, or **File, Your name…**. Without one your changes are signed
-"Unknown".
+Your name comes from the start screen, or **File, Your name…**. If you gave none, decker asks for it when you start
+tracking.
 
 The PDF shows the changes as they are on the page. Accept or reject them before you export the final one.
 

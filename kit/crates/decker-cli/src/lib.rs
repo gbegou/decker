@@ -126,8 +126,10 @@ impl Command {
 }
 
 /// Reads the command line of the program, does what it says, and says whether it went well.
+///
+/// `has_apps` is whether the program was built with its windows: `decker bibliography` opens one.
 #[must_use]
-pub fn run() -> bool {
+pub fn run(has_apps: bool) -> bool {
     let arguments = Arguments::parse();
     let how = diagnosis::Start { debug: arguments.debug, ..diagnosis::Start::default() };
     diagnosis::start(arguments.command.program(), how);
@@ -140,8 +142,8 @@ pub fn run() -> bool {
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),
         Command::Mcp(arguments) => mcp::run(&arguments),
-        Command::Bibliography(arguments) => library::run(LibraryKind::Bibliography, &arguments),
-        Command::Notations(arguments) => library::run(LibraryKind::Notations, &arguments),
+        Command::Bibliography(arguments) => library::run(LibraryKind::Bibliography, &arguments, has_apps),
+        Command::Notations(arguments) => library::run(LibraryKind::Notations, &arguments, has_apps),
         Command::Diagnose(arguments) => diagnose::run(&arguments),
         Command::Doctor => doctor::run(),
     };

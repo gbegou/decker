@@ -4,7 +4,7 @@
 //! text of a document. A document given is opened as a private copy, typeset once, and
 //! described by numbers.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use decker_host::diagnosis;
 
@@ -26,6 +26,8 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let text = diagnosis::diagnose(arguments.document.as_deref())?;
     match &arguments.output {
         Some(file) => {
+            let folder = file.parent().unwrap_or(Path::new(""));
+            std::fs::create_dir_all(folder).map_err(|error| decker_disk::not_saved(file, &error))?;
             diagnosis::save_file(file, &text)?;
             println!("{}", file.display());
         }

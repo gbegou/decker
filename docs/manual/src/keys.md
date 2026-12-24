@@ -3,7 +3,8 @@
 
 # Commands and keys
 
-Every command of the three apps, menu by menu, with its keys. In an app, **F1** shows the keys,
+Every command of decker Write and decker Stage, menu by menu, with its keys, then the keys of decker Talk and decker
+Library. In an app, **F1** shows the keys,
 and **Ctrl+Shift+P** in Write and Stage finds a command by its name. On a Mac, read **⌘** for
 Ctrl and **⌥** for Alt.
 
@@ -411,3 +412,23 @@ These keys work in the window of the speaker and in that of the audience, so a c
 | S | Swap screens |
 | V | Presenter view |
 | Escape | Deselect tool, end talk |
+
+## decker Library
+
+The keys of the bibliography. The window of the notations has only
+**Undo, redo**, **Help** and **Close window**.
+
+| Keys | What they do |
+|---|---|
+| `Ctrl+F` | Search |
+| `Ctrl+N` | New entry |
+| `Enter` | Edit entry |
+| `Ctrl+Enter` | Cite in document |
+| `↑ ↓` | Next, previous entry |
+| `Shift+↑ ↓` | Extend selection |
+| `Ctrl+A` | Select all |
+| `Delete` | Delete |
+| `Ctrl+Z` | Undo, redo |
+| `Ctrl+Enter` | Save form |
+| `F1` | Help |
+| `Ctrl+W` | Close window |

@@ -4,14 +4,14 @@
 //! (`mainSeq`) of clicks, each click a list of groups that start one after the other
 //! ("after previous"), each group a list of effects that start together ("with
 //! previous"). An effect (`p:par` with a `p:cTn` that says its class: `entr`, `exit`,
-//! `emph`, `path`) holds behaviours, each on one shape (`p:spTgt spid`):
+//! `emph`, `path`) holds behaviors, each on one shape (`p:spTgt spid`):
 //!
 //! | decker's step changes | PowerPoint's effect |
 //! |---|---|
 //! | the opacity to 1 | a fade in (`entr`): `style.visibility` set, `animEffect` in |
 //! | the opacity to 0 | a fade out (`exit`) |
 //! | the opacity to something between | transparency (`emph`, `style.opacity` set) |
-//! | the rectangle | a motion path of its centre (`path`) and a scale about it (`emph`) |
+//! | the rectangle | a motion path of its center (`path`) and a scale about it (`emph`) |
 //! | the rotation | a spin (`emph`, `animRot`) |
 //! | the fill, the color of the text | a fill color, a font color (`emph`, `animClr`) |
 //!
@@ -74,7 +74,7 @@ struct Played<'s> {
     before: Appearance,
 }
 
-/// One behaviour of an effect: PowerPoint's number for the effect, its class, and its
+/// One behavior of an effect: PowerPoint's number for the effect, its class, and its
 /// XML.
 type Behaviour = (u32, &'static str, String);
 
@@ -349,8 +349,8 @@ fn visibility(clock: &mut Clock, opacity: f64, duration: i64, target: &str) -> B
     }
 }
 
-/// A change of rectangle: its centre moved along a path, measured in shares of the
-/// slide, and its size scaled about its centre.
+/// A change of rectangle: its center moved along a path, measured in shares of the
+/// slide, and its size scaled about its center.
 fn motion(clock: &mut Clock, before: Rect, after: Rect, duration: i64, target: &str, slide: Size) -> Vec<Behaviour> {
     let centre = |rect: Rect| (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
     let ((from_x, from_y), (to_x, to_y)) = (centre(before), centre(after));

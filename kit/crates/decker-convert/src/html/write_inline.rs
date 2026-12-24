@@ -19,7 +19,7 @@ pub(super) struct Fragment<'a> {
     pub(super) language: String,
     /// The language of the block being written, when it has one of its own.
     pub(super) block: Option<String>,
-    /// The acronyms already spelt out in this fragment.
+    /// The acronyms already spelled out in this fragment.
     pub(super) expanded: BTreeSet<String>,
 }
 

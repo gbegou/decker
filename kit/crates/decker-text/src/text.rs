@@ -71,7 +71,7 @@ pub enum TextError {
 ///
 /// # Normal form
 ///
-/// A text never holds an empty run, nor two neighbouring runs with the same style and the
+/// A text never holds an empty run, nor two neighboring runs with the same style and the
 /// same tracked change and comments: they are merged. A run holds no new-line character: each is a
 /// [`InlineKind::LineBreak`] of its own. Two texts that read the same are therefore equal
 /// (`==`). The elements are private so that this always holds; [`Text::inlines`] reads
@@ -300,7 +300,7 @@ impl Text {
         for inline in self.inlines.iter_mut() {
             let end = start + inline.len();
             if place < end {
-                // A run could be emptied or made equal to its neighbour through this loan,
+                // A run could be emptied or made equal to its neighbor through this loan,
                 // which would break the normal form: only atoms are lent.
                 return (!matches!(inline.kind, InlineKind::Run(_))).then_some(&mut inline.kind);
             }
@@ -360,7 +360,7 @@ fn split(inlines: Vec<Inline>, offset: usize) -> (Vec<Inline>, Vec<Inline>) {
     (before, after)
 }
 
-/// Puts a list of elements in normal form: no empty run, and neighbouring runs with the
+/// Puts a list of elements in normal form: no empty run, and neighboring runs with the
 /// same style and tracked change merged.
 fn normalised(inlines: Vec<Inline>) -> Vec<Inline> {
     let mut result: Vec<Inline> = Vec::with_capacity(inlines.len());

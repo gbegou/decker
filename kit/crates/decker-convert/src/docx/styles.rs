@@ -13,7 +13,7 @@
 //! ```
 //!
 //! The ids and names of Word's own styles (`Heading1`, `heading 1`, `Title`, `caption`,
-//! `Quote`…) are kept, so that Word recognises them: its outline, its table of contents
+//! `Quote`…) are kept, so that Word recognizes them: its outline, its table of contents
 //! and its style gallery work on the export as on a document made in Word. A style the
 //! document defines itself (a paragraph in a "Key point" style, characters in a
 //! "Species" style) becomes a plain style of that name, for the co-author to change.
@@ -118,7 +118,7 @@ fn fonts(font: &str) -> String {
     format!("<w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\" w:cs=\"{font}\" w:eastAsia=\"{font}\"/>")
 }
 
-/// Centred, without the indent of the first line.
+/// Centered, without the indent of the first line.
 const CENTRED: &str = "<w:ind w:firstLine=\"0\"/><w:jc w:val=\"center\"/>";
 
 impl Writer<'_> {

@@ -9,7 +9,7 @@ On the start screen, or in the File menu, **Import…** reads:
 
 You choose the main file, then where to keep the new document. The first file is not changed.
 
-A message then lists what was left out, for example "The command \ac is not known: it was left out". Read
+A message then lists what was left out, for example "The command \mybox is not supported: it was left out." Read
 it: the list is short for most papers, and tells you where to look. The layout of a known journal class is
 recognized.
 

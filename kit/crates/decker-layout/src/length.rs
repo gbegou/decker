@@ -4,11 +4,11 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Points in a millimetre. A point is 1/72 of an inch, an inch 25.4 mm.
+/// Points in a millimeter. A point is 1/72 of an inch, an inch 25.4 mm.
 const POINTS_PER_MM: f64 = 72.0 / 25.4;
 
-/// How far a length may be from a round number of millimetres and still be written in
-/// millimetres, in points. A hundredth of a point cannot be seen on a page.
+/// How far a length may be from a round number of millimeters and still be written in
+/// millimeters, in points. A hundredth of a point cannot be seen on a page.
 const TOLERANCE: f64 = 0.01;
 
 /// A length. It is kept in points (1/72 of an inch), the unit of type; in a file it is
@@ -43,7 +43,7 @@ impl Length {
         Length(points)
     }
 
-    /// A length of so many millimetres.
+    /// A length of so many millimeters.
     pub fn mm(millimetres: f64) -> Length {
         Length(millimetres * POINTS_PER_MM)
     }
@@ -58,7 +58,7 @@ impl Length {
 /// printed for a person.
 impl fmt::Display for Length {
     /// Writes the length in the unit that says it best: points when it is a whole number
-    /// of points, millimetres when it is a whole or half number of millimetres, points
+    /// of points, millimeters when it is a whole or half number of millimeters, points
     /// with their decimals otherwise.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let points = self.0;

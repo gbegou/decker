@@ -61,7 +61,7 @@ a click puts one on it. Variables can be joined: `{{section, " | ", subsection}}
 (`variables.rs`).
 
 The Arrange menu (`stage/src/arrangeCommands.ts`) orders (front, forward, backward,
-back), groups, aligns and spreads either by the selection or, with "Align to the slide",
+back), groups, aligns and spreads either by the selection or, with **Align to slide**,
 by the slide (`AlignToSlide`, `DistributeOnSlide`), rotates by quarters, flips, gives the
 style of one element to others (`PasteStyle`, `edit/painter.rs`: fill, outline, text
 alignment, size and font, a formula's size and color), locks and hides
@@ -89,8 +89,8 @@ is the menu of the word, with the rows and columns when the text is a cell's. A 
 table leaves the caret in its cell, or the nearest left (`caret_in`, `edit/tables.rs`), so
 that its panel (`CellPanel.svelte`) goes on being about the same place.
 
-**Layouts and themes are edited on the same canvas.** Slide › "Edit layouts and
-themes" selects a layout (or a theme) with nothing of it chosen:
+**Layouts and themes are edited on the same canvas.** **Slide, Edit layouts and
+themes** selects a layout (or a theme) with nothing of it chosen:
 `Selection::Elements` whose container is `Container::Layout` or `Container::Theme`.
 Everything follows from that selection. The session sends the frames of that layout's
 elements (`decker_typeset::slides::design_frames`) in `SlideShown`, and, in each
@@ -349,9 +349,8 @@ at every change.
 Each PDF is then the whole of its compile; an output with no slide gives no PDF but a
 sentence that says why. A fourth, `SlidesPdf::Notes`, is for the speaker: a sheet of A4 for
 each slide of the talk, the slide above and its notes under it
-(`decker-typeset/src/slides/notes_page.rs`). Stage's File menu has the PDFs ("Export the handout as
-PDF (one page per slide)", "Export the talk as PDF (one page per click)", "Export
-everything as PDF, drafts too"); the terminal has `decker typeset talk --of
+(`decker-typeset/src/slides/notes_page.rs`). Stage's File menu has the PDFs (**Export handout (PDF)…**,
+**Export talk (PDF)…**, **Export all slides (PDF)…**, **Export speaker notes (PDF)…**); the terminal has `decker typeset talk --of
 handout|talk|everything|notes` (handout by default; `--notes` also writes the file of notes
 Talk reads beside a PDF). The same outputs are written as pictures or as a Typst project
 (`decker export talk --to svg|png|typst`, `decker-session/src/slides/outputs.rs`). The window asks for one with
@@ -393,8 +392,8 @@ drawn for one size of slide. Three layers bring them over, each with what it kno
 
 A **file of layouts** (`.dkl`, `Kind::Layouts` of `decker-container`) is a presentation without
 slides, packed as the other files are. Everything above serves it unchanged, and any presentation
-can stand in for one. Installers should register `.dkl` beside `.dks` ("decker layouts"); opened
-directly, it is refused for now with a sentence that says to apply it.
+can stand in for one. Opened directly, it
+starts a new presentation with these layouts (`createFrom` in `apps/stage/src/App.svelte`).
 
 While a layout is edited, the places of its slides are outlined on the canvas
 (`ui/src/slides/placeholders.ts`) and set in the panel. Moving one changes the slides added after, not

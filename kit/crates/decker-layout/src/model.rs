@@ -18,7 +18,7 @@ pub const DEFAULT_BASE: &str = "A4 article";
 /// How a document looks on the page.
 ///
 /// `#[serde(default)]` lets a file leave out any group or option, which then takes its
-/// default; `deny_unknown_fields` refuses a misspelt name rather than ignoring it.
+/// default; `deny_unknown_fields` refuses a misspelled name rather than ignoring it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Layout {
@@ -36,11 +36,11 @@ pub struct Layout {
     pub headings: Headings,
     /// How equations, figures, tables and pages are numbered.
     pub numbering: Numbering,
-    /// Lists.
+    /// The signs and numbers of lists.
     pub lists: Lists,
     /// Captions of figures and tables.
     pub captions: Captions,
-    /// Tables.
+    /// The rules of tables.
     pub tables: Tables,
     /// What is printed at the head and the foot of pages.
     pub running: Running,
@@ -109,7 +109,7 @@ pub struct Page {
     pub width: Length,
     /// The height of the sheet.
     pub height: Length,
-    /// The margins.
+    /// The blank left on the four sides of the block of text.
     pub margins: Margins,
     /// The number of columns of text.
     pub columns: u8,
@@ -254,7 +254,7 @@ pub struct Numbering {
     pub roman_front_matter: bool,
 }
 
-/// Lists.
+/// How lists look.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Lists {
@@ -300,7 +300,7 @@ pub struct Citations {
     pub style: String,
 }
 
-/// Tables.
+/// How tables look.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Tables {
@@ -309,7 +309,7 @@ pub struct Tables {
 }
 
 /// What is printed at the head or at the foot of a page: three texts, at the left, the
-/// centre and the right.
+/// center and the right.
 ///
 /// In a text, `{title}` prints the title of the document, `{authors}` its authors,
 /// `{section}` the title of the current section of level 1, `{page}` the number of the
@@ -317,11 +317,11 @@ pub struct Tables {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Heads {
-    /// At the left.
+    /// The text at the left; empty for none.
     pub left: String,
-    /// In the centre.
+    /// The text in the center; empty for none.
     pub center: String,
-    /// At the right.
+    /// The text at the right; empty for none.
     pub right: String,
 }
 

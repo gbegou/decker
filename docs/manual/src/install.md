@@ -54,7 +54,8 @@ dictionaries, the fonts, Python. Python (3.10 or newer) is needed only for
 
 ## Building it yourself
 
-You need Rust, Node 22 or newer and, on Windows, NSIS. In the folder `kit/apps` of the source code:
+You need Rust, Node 22 or newer and, on Windows, a C compiler and NSIS: `docs/dev/building.md` says how to get them
+without administrator rights. In the folder `kit/apps` of the source code:
 
 ```text
 npm ci

@@ -18,7 +18,7 @@ use crate::document::Document;
 use crate::edit::{Scope, Span};
 
 /// How many characters of a passage are given with a change or a comment: enough to
-/// recognise it in a list.
+/// recognize it in a list.
 const QUOTED: usize = 80;
 
 /// The tracked changes and the comments of a document.

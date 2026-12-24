@@ -173,7 +173,7 @@ fn written(mut fields: Value) -> String {
 }
 
 /// Cuts the numbers of a value to four decimals: a point of a slide is a third of a
-/// millimetre, and the elements of a group are placed in fractions of it.
+/// millimeter, and the elements of a group are placed in fractions of it.
 fn round(value: &mut Value) {
     match value {
         Value::Number(number) => {

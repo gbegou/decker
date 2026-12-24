@@ -158,7 +158,7 @@ fn big_endian(bytes: &[u8], at: usize) -> Option<u32> {
 
 /// The size of a PNG picture. A PNG file is a signature, then chunks (a length, a name,
 /// the data, a checksum); the first, `IHDR`, gives the size, and a `pHYs` chunk, if any,
-/// the resolution in pixels per metre.
+/// the resolution in pixels per meter.
 fn png_size(bytes: &[u8]) -> Option<Size> {
     let width = big_endian(bytes, 16)?;
     let height = big_endian(bytes, 20)?;
@@ -167,7 +167,7 @@ fn png_size(bytes: &[u8]) -> Option<Size> {
     while let Some(length) = big_endian(bytes, at) {
         let name = bytes.get(at + 4..at + 8)?;
         if name == b"pHYs" && bytes.get(at + 16) == Some(&1) {
-            // Unit 1 is the metre: an inch is 0.0254 of one.
+            // Unit 1 is the meter: an inch is 0.0254 of one.
             dpi = big_endian(bytes, at + 8).map(|per_metre| f64::from(per_metre) * 0.0254);
         }
         if name == b"IDAT" || name == b"IEND" {
@@ -192,7 +192,7 @@ fn jpeg_size(bytes: &[u8]) -> Option<Size> {
         let length = usize::from(u16::from_be_bytes([*bytes.get(at + 2)?, *bytes.get(at + 3)?]));
         if marker == 0xe0 && bytes.get(at + 4..at + 9) == Some(b"JFIF\0".as_slice()) {
             let density = f64::from(u16::from_be_bytes([*bytes.get(at + 12)?, *bytes.get(at + 13)?]));
-            // Unit 1: dots per inch; unit 2: per centimetre.
+            // Unit 1: dots per inch; unit 2: per centimeter.
             dpi = match bytes.get(at + 11)? {
                 1 => Some(density),
                 2 => Some(density * 2.54),

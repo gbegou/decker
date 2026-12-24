@@ -106,7 +106,7 @@ pub enum CitationForm {
     YearOnly,
 }
 
-/// A cross-reference to a labelled block: a figure, a table, an equation, a section.
+/// A cross-reference to a labeled block: a figure, a table, an equation, a section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Reference {
     /// The label of the target: `fig:tank`.

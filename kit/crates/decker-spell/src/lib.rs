@@ -1,7 +1,7 @@
 //! Spell checking with Hunspell dictionaries.
 //!
 //! This crate knows nothing of documents, sessions or windows: it takes text and a
-//! language tag and says which words are misspelt. What the text holds that is not
+//! language tag and says which words are misspelled. What the text holds that is not
 //! language (a formula, code) is the caller's to hide before asking, by replacing it with
 //! a space.
 //!

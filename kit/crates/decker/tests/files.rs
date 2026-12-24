@@ -50,6 +50,19 @@ fn a_document_file_is_typeset_checked_and_exported_beside_itself() {
 }
 
 #[test]
+fn a_pdf_is_written_in_a_folder_that_is_made_for_it() {
+    let home = tempfile::tempdir().expect("a folder");
+    let (file, pdf) = (document(home.path()), home.path().join("out/été/final.pdf"));
+    succeeds(home.path(), &["typeset".as_ref(), file.as_os_str(), "-o".as_ref(), pdf.as_os_str()]);
+    assert!(pdf.is_file());
+    // A file stands where the folder would go: the refusal is said.
+    let inside = file.join("final.pdf");
+    let refused = decker(home.path(), &["typeset".as_ref(), file.as_os_str(), "-o".as_ref(), inside.as_os_str()]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("Could not save"));
+}
+
+#[test]
 fn a_file_of_another_format_is_imported_as_a_document_file_by_default() {
     let home = tempfile::tempdir().expect("a folder");
     let source = home.path().join("note finale.md");

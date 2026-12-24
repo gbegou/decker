@@ -31,7 +31,7 @@ is `decker-mcp`; its `lib.rs` has a table of the modules.
 
 Six of the tools are about the person's libraries and need no document: see [the managers](managers.md#assistants).
 
-**The tools are made for their reader.** They are twenty-nine, not the hundred calls of a
+**The tools are made for their reader.** They are thirty, not the hundred and twenty calls of a
 window. An assistant has little room and asks once for all it wants: `edit_document` and
 `edit_presentation` take a list of edits, made one after the other on a draft
 (`edit::Draft` of `decker-doc` and `decker-slides`: a copy, with the operations that made
@@ -55,7 +55,7 @@ request says who sends it. Most programs still shake hands (2025-11-25, 2025-06-
 **Our own protocol layer.** The official Rust SDK (`rmcp`, Apache-2.0) was looked at and not
 taken. It rests on an async runtime (tokio, futures, tracing and what they bring), where the
 Kit has threads and channels everywhere; what we use of the protocol is three requests and one
-question. That is `rpc.rs`, `protocol.rs` and `server.rs`, under 900 lines with their tests, nothing new
+question. That is `rpc.rs`, `protocol.rs` and `server.rs`, some 900 lines with their tests, nothing new
 to build on Windows, and the official schema was used to check every kind of answer. If the server
 ever needs resources, prompts or HTTP, look at the SDK again.
 

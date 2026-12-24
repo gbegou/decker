@@ -70,7 +70,7 @@ with decker.open("pendulum") as doc:
 ## Figures
 
 `decker.plot` makes matplotlib figures as wide as your text, with its font, so that the letters in the figure have
-the size of the text around it.
+the size of the text around it. It needs matplotlib: `pip install matplotlib`.
 
 ```python
 import decker

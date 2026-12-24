@@ -8,6 +8,7 @@
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -113,9 +114,23 @@ pub fn shown_by(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Opti
 ///
 /// A sentence when the system refuses.
 pub fn start(shown: &Shown) -> Result<(), String> {
+    program::leave(library(shown)?, "decker Library")
+}
+
+/// Does the same for a command of a terminal, which also says when decker Library fails at once.
+///
+/// # Errors
+///
+/// As [`program::leave_from_terminal`].
+pub fn start_from_terminal(shown: &Shown) -> Result<(), String> {
+    program::leave_from_terminal(library(shown)?, "decker Library")
+}
+
+/// The command that starts decker Library on a library.
+fn library(shown: &Shown) -> Result<Command, String> {
     let mut command = program::app("library", "decker Library")?;
     command.args(arguments(shown));
-    program::leave(command, "decker Library")
+    Ok(command)
 }
 
 /// The sign that this program is the one that has the windows of the libraries. Keep it until

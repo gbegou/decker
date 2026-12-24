@@ -1,7 +1,6 @@
-//! The tests of the old implementation (`crates/deck-core/src/notations.rs`), with their
-//! expected texts unchanged: they hold the new code to the old behaviour. A few long
-//! tests were cut in two or three to fit the length a function may have; nothing they
-//! check was dropped.
+//! Tests of the notation files: read, checked, changed, written, and the Typst and LaTeX made of
+//! them. The expected texts date from the first decker, whose documents rely on them: a
+//! difference is a change of behavior, to be made on purpose or not at all.
 
 use super::*;
 

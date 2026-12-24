@@ -29,8 +29,8 @@ Formulas are written in Typst's math, which is close to what you would say aloud
 Two letters together are a name: write `a b` for a product, not `ab`. The
 [Typst reference](https://typst.app/docs/reference/math/) has the whole list of signs.
 
-When decker cannot read a formula, a red message takes the place of the whole paragraph until you correct it.
-This also happens for a moment while you type a long name. The rest of the document is still typeset. **View, Problems** lists these places; a click goes there.
+When decker cannot read a formula, a red message takes its place until you correct it, also for a moment while you
+type a long name. The text around it stays. **View, Problems** lists these places; a click goes there.
 
 ## From LaTeX
 
