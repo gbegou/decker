@@ -9,7 +9,7 @@ import type { ElementId } from "../wire/ElementId";
 import type { Presentation } from "../wire/Presentation";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
-import { kindOf } from "./places";
+import { kindOf } from "./placeholders";
 
 /** An element among some, those inside groups too; `null` when it is not there. */
 export function findIn(elements: readonly Element[], id: ElementId): Element | null {

@@ -107,10 +107,10 @@ export function nextPress(last: Press | null, time: number, x: number, y: number
 }
 
 /**
- * The place of a layout an element fills while it has no text yet (`title`, `body2`), else
+ * The placeholder of a layout an element fills while it has no text yet (`title`, `body2`), else
  * `null`: the canvas says there what to do, and a single click types in it.
  */
-export function emptyPlace(element: Element | null | undefined): string | null {
+export function emptyPlaceholder(element: Element | null | undefined): string | null {
   if (element?.kind.type !== "Text") return null;
   const { placeholder, body } = element.kind.value;
   return body.paragraphs.every((paragraph) => paragraph.text.length === 0) ? placeholder : null;

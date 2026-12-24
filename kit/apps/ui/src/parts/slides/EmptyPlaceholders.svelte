@@ -1,12 +1,12 @@
 <!--
-  What to do in the places of a slide that have no text yet: "Click to add a title".
+  What to do in the placeholders of a slide that have no text yet: "Click to add a title".
 
   Drawn over the slide on the canvas only: neither the slides presented nor the PDF have it.
 -->
 <script lang="ts">
   import type { SlideSource } from "../../slides/source";
-  import { kindOf } from "../../slides/places";
-  import { emptyPlace } from "../../slides/typing";
+  import { kindOf } from "../../slides/placeholders";
+  import { emptyPlaceholder } from "../../slides/typing";
   import type { ElementId } from "../../wire/ElementId";
   import { say } from "../../words/words";
 
@@ -19,13 +19,13 @@
   }
   let { source, editing, scale }: Props = $props();
 
-  /** The empty places, with what each says. */
+  /** The empty placeholders, with what each says. */
   const empty = $derived(
     source.frames.flatMap((frame) => {
-      const place = frame.element === editing ? null : emptyPlace(source.element(frame.element));
-      if (place === null) return [];
-      const kind = kindOf(place);
-      const words = kind === "title" ? "place.addTitle" : kind === "subtitle" ? "place.addSubtitle" : "place.addText";
+      const placeholder = frame.element === editing ? null : emptyPlaceholder(source.element(frame.element));
+      if (placeholder === null) return [];
+      const kind = kindOf(placeholder);
+      const words = kind === "title" ? "placeholder.addTitle" : kind === "subtitle" ? "placeholder.addSubtitle" : "placeholder.addText";
       return [{ frame, says: say(words) }];
     }),
   );
@@ -34,7 +34,7 @@
 {#each empty as { frame, says } (frame.element)}
   <div
     class="empty"
-    data-empty-place={frame.element}
+    data-empty-placeholder={frame.element}
     style:left="{frame.rect.x * scale}px"
     style:top="{frame.rect.y * scale}px"
     style:width="{frame.rect.width * scale}px"

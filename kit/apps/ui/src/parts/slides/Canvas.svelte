@@ -44,11 +44,11 @@
   import { SNAPPING, type Snapping } from "../../slides/snap";
   import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
-  import { emptyPlace, enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
+  import { emptyPlaceholder, enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
   import LayeredSlide from "./LayeredSlide.svelte";
   import Overlay from "./Overlay.svelte";
-  import EmptyPlaces from "./EmptyPlaces.svelte";
+  import EmptyPlaceholders from "./EmptyPlaceholders.svelte";
   import TypingField from "./TypingField.svelte";
 
   interface Props {
@@ -63,7 +63,7 @@
     over?: Snippet<[number]>;
     /** What a drag snaps to, and the grid drawn (the View menu). */
     snapping?: Snapping;
-    /** The places of the layout being edited, outlined with their names. */
+    /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
   let { source, zoom, oncontext, onmenu, over, snapping = SNAPPING, places = [] }: Props = $props();
@@ -275,8 +275,8 @@
   function released(event: PointerEvent): void {
     selectingText = false;
     const clicked = dragging.release(event.shiftKey);
-    // A click, not a drag: an empty place of the layout is typed in at once.
-    if (clicked && !event.shiftKey && emptyPlace(source.element(clicked.element)) !== null) {
+    // A click, not a drag: an empty placeholder of the layout is typed in at once.
+    if (clicked && !event.shiftKey && emptyPlaceholder(source.element(clicked.element)) !== null) {
       source.input({ type: "Click", value: { ...pointOf(event), extend: false, count: 1 } });
       field?.focus();
     }
@@ -482,7 +482,7 @@
         grid={snapping.grid}
         {places}
       />
-      <EmptyPlaces {source} {editing} {scale} />
+      <EmptyPlaceholders {source} {editing} {scale} />
       <TypingField
         bind:this={field}
         bind:focused

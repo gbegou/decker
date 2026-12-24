@@ -13,7 +13,7 @@
   import { drawable, hold, release, type HeldLayers } from "../../slides/layers";
   import { findSlide } from "../../slides/model";
   import type { OpenPresentation } from "../../slides/open.svelte";
-  import { placesOf } from "../../slides/places";
+  import { placeholdersOf } from "../../slides/placeholders";
   import type { Snapping } from "../../slides/snap";
   import type { PathTool } from "../../slides/source";
   import type { Slide } from "../../wire/Slide";
@@ -110,7 +110,7 @@
 {/snippet}
 
 <div class="canvas">
-  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {snapping} places={placesOf(presentation.model, presentation.design)} over={pathTool ? pathLayer : undefined} /></div>
+  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {snapping} places={placeholdersOf(presentation.model, presentation.design)} over={pathTool ? pathLayer : undefined} /></div>
   {#if last > 0}
     <div class="clicks" role="toolbar" aria-label={say("clicks.title")} data-clicks={click ?? "all"}>
       <button type="button" aria-pressed={click === null} data-view-click="all" data-tip={say("clicks.allHint")} onclick={() => presentation.viewClick(null)}>

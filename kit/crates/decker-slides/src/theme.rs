@@ -58,7 +58,7 @@ impl PlaceholderStyle {
     }
 }
 
-/// A named place of a layout, `title` or `body2`, with the style its text starts with.
+/// A named placeholder of a layout, `title` or `body2`, with the style its text starts with.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Placeholder {
     /// Its name. Its kind is the name without the digits at its end: `body2` is a `body`.

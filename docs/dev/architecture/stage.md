@@ -397,5 +397,5 @@ can stand in for one. Installers should register `.dkl` beside `.dks` ("decker l
 directly, it is refused for now with a sentence that says to apply it.
 
 While a layout is edited, the places of its slides are outlined on the canvas
-(`ui/src/slides/places.ts`) and set in the panel. Moving one changes the slides added after, not
+(`ui/src/slides/placeholders.ts`) and set in the panel. Moving one changes the slides added after, not
 those that are there, whose boxes have places of their own.

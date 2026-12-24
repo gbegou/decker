@@ -16,7 +16,7 @@
   import type { TextShown } from "../../wire/TextShown";
   import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Rotated } from "../../slides/geometry";
   import { gridLines, type Guides } from "../../slides/snap";
-  import { placeName } from "../../slides/places";
+  import { placeholderName } from "../../slides/placeholders";
   import { wave, type Underline } from "../../slides/spelling";
 
   interface Props {
@@ -47,7 +47,7 @@
     squiggles?: { line: Underline; frame: ElementFrame }[];
     /** The side of the squares of the grid drawn under the rest, in points; `null` for none. */
     grid?: number | null;
-    /** The places of the layout being edited, outlined with their names. */
+    /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
   let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], grid = null, places = [] }: Props = $props();
@@ -77,8 +77,8 @@
   aria-hidden="true"
 >
   {#each places as { name, rect } (name)}
-    <rect class="place" data-place-outline={name} x={rect.x} y={rect.y} width={rect.width} height={rect.height} />
-    <text class="place-name" x={rect.x + points(6)} y={rect.y + points(16)} font-size={points(12)}>{placeName(name)}</text>
+    <rect class="placeholder" data-placeholder-outline={name} x={rect.x} y={rect.y} width={rect.width} height={rect.height} />
+    <text class="placeholder-name" x={rect.x + points(6)} y={rect.y + points(16)} font-size={points(12)}>{placeholderName(name)}</text>
   {/each}
   {#each frames as frame (frame.element)}
     {#if frame.group === null}
@@ -252,14 +252,14 @@
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
-  .place {
+  .placeholder {
     fill: none;
     stroke: var(--paper-accent);
     stroke-width: 1px;
     stroke-dasharray: 5 4;
     vector-effect: non-scaling-stroke;
   }
-  .place-name {
+  .placeholder-name {
     fill: var(--paper-accent);
     font-family: inherit;
   }

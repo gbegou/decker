@@ -309,7 +309,7 @@ impl Fit {
         body.paragraphs.iter_mut().for_each(|paragraph| self.length(&mut paragraph.size));
     }
 
-    /// A place of a layout, with the size of its text.
+    /// A placeholder of a layout, with the size of its text.
     fn placeholder(&self, placeholder: &mut Placeholder) {
         placeholder.rect.iter_mut().for_each(|rect| self.rect(rect));
         self.length(&mut placeholder.style.size);
