@@ -36,7 +36,7 @@ pub enum Offered {
     Acronym,
     /// A notation: its name, in a formula.
     Notation,
-    /// An entry that is only in the person's master library: choosing it copies the entry
+    /// An entry that is only in the person's library: choosing it copies the entry
     /// into the bibliography, then cites it.
     LibraryEntry,
 }
@@ -94,7 +94,7 @@ pub struct Names<'a> {
     pub language: &'a str,
     /// The notations and the bibliography.
     pub companions: &'a Companions,
-    /// The person's master library of entries, when there is one.
+    /// The person's library of entries, when there is one.
     pub library: Option<&'a BibSource>,
 }
 

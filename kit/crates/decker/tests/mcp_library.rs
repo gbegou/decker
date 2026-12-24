@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use assistant::Server;
 use decker_session::{
-    BibChange, BibEntryField, FieldProposal, Focus, LibraryProposal, MasterKind, OpenLibrary, Profile, ProposalAnswer,
+    BibChange, BibEntryField, FieldProposal, Focus, LibraryKind, LibraryProposal, OpenLibrary, Profile, ProposalAnswer,
     ProposalKind, Proposals, Settings,
 };
 use serde_json::{json, Value};
@@ -34,10 +34,10 @@ struct Person {
 /// A person with a library, a profile and a paper on their desk.
 fn person() -> Person {
     let home = tempfile::tempdir().expect("a folder");
-    let library = home.path().join("master.bib");
+    let library = home.path().join("library.bib");
     std::fs::write(&library, LIBRARY).expect("written");
     let settings = Settings::at(Some(home.path().join("decker")));
-    settings.set_library(MasterKind::Bibliography, Some(&library)).expect("chosen");
+    settings.set_library(LibraryKind::Bibliography, Some(&library)).expect("chosen");
     let focus = vec![Focus { keyword: "tides".into(), text: "Which range of depths?".into() }];
     settings.set_profile(&Profile { text: "I model tidal bores.".into(), focus }).expect("kept");
     let paper = pdf(&["Tidal bores in a narrow channel", "Anna Roe, 2024", "We measure the jump of the depth."]);
@@ -77,7 +77,7 @@ fn pdf(lines: &[&str]) -> Vec<u8> {
 impl Person {
     /// Opens the library, as its window does.
     fn opens(&self) -> OpenLibrary {
-        OpenLibrary::open(&self.library, MasterKind::Bibliography).expect("opens")
+        OpenLibrary::open(&self.library, LibraryKind::Bibliography).expect("opens")
     }
 
     /// What waits for them.
@@ -204,8 +204,8 @@ fn what_would_not_be_true_or_not_be_the_assistants_is_refused() {
 fn a_new_entry_and_a_notation_are_proposed_and_taken() {
     let person = person();
     let symbols = person.home.path().join("symbols.toml");
-    OpenLibrary::create(&symbols, MasterKind::Notations).expect("made");
-    person.settings.set_library(MasterKind::Notations, Some(&symbols)).expect("chosen");
+    OpenLibrary::create(&symbols, LibraryKind::Notations).expect("made");
+    person.settings.set_library(LibraryKind::Notations, Some(&symbols)).expect("chosen");
     let mut server = Server::start(person.home.path(), &[]);
     server.text(
         "propose_entry",
@@ -219,7 +219,7 @@ fn a_new_entry_and_a_notation_are_proposed_and_taken() {
     let waiting = person.proposals();
     let key = person.takes(&mut library, &waiting[0]).expect("a key");
     assert!(library.pdf_of(&key).is_ok(), "{}", library.bibliography().expect("entries").text());
-    let mut notations = OpenLibrary::open(&symbols, MasterKind::Notations).expect("opens");
+    let mut notations = OpenLibrary::open(&symbols, LibraryKind::Notations).expect("opens");
     let one = Proposals::of(&person.settings, &symbols).list().remove(0);
     let ProposalKind::Notation { entry, .. } = one.what else { panic!("a notation") };
     notations.answer(&person.settings, one.id, ProposalAnswer::Notation(entry)).expect("taken");

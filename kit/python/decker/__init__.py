@@ -129,7 +129,7 @@ def create_presentation(
 ) -> Presentation:
     """Makes a new presentation and opens it: a ``.dks`` file when ``path`` ends so, otherwise a
     folder (made if it is not there). ``theme`` is the name of its theme. With
-    ``layouts``, a file of layouts (``.dkl``) or another presentation, it has their look instead."""
+    ``layouts``, a file of layouts (``.dkl``) or another presentation, it has theirs instead."""
     host = shared.acquire()
     try:
         value = {"path": str(Path(path).resolve()), "title": title}

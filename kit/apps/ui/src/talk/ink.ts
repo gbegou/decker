@@ -131,7 +131,7 @@ export function smoothPath(points: readonly [number, number][]): string {
  */
 export function inkLines(stroke: InkStroke, ratio: number): InkLine[] {
   const tall = INK_UNIT * ratio;
-  const look = {
+  const style = {
     color: stroke.color,
     opacity: stroke.tool === "Highlighter" ? 0.38 : 1,
     square: stroke.tool === "Highlighter",
@@ -139,7 +139,7 @@ export function inkLines(stroke: InkStroke, ratio: number): InkLine[] {
   const points = stroke.points;
   if (stroke.tool === "Highlighter" || points.every((point) => point[2] === points[0]?.[2])) {
     const factor = stroke.tool === "Highlighter" ? 1 : pressureFactor(points[0]?.[2] ?? USUAL_PRESSURE);
-    return [{ ...look, d: smoothPath(points.map((point) => placed(point, tall))), width: stroke.width * factor }];
+    return [{ ...style, d: smoothPath(points.map((point) => placed(point, tall))), width: stroke.width * factor }];
   }
   const lines: InkLine[] = [];
   let run: [number, number][] = [placed(points[0]!, tall)];
@@ -147,12 +147,12 @@ export function inkLines(stroke: InkStroke, ratio: number): InkLine[] {
   for (const point of points.slice(1)) {
     run.push(placed(point, tall));
     if (point[2] !== pressure) {
-      lines.push({ ...look, d: smoothPath(run), width: stroke.width * pressureFactor((pressure + point[2]) / 2) });
+      lines.push({ ...style, d: smoothPath(run), width: stroke.width * pressureFactor((pressure + point[2]) / 2) });
       run = [placed(point, tall)];
       pressure = point[2];
     }
   }
-  if (run.length > 1) lines.push({ ...look, d: smoothPath(run), width: stroke.width * pressureFactor(pressure) });
+  if (run.length > 1) lines.push({ ...style, d: smoothPath(run), width: stroke.width * pressureFactor(pressure) });
   return lines;
 }
 

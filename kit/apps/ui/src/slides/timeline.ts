@@ -3,19 +3,19 @@
 // (decker Talk, Stage's present mode and its builds preview) all read it from here, so a
 // build plays the same everywhere.
 //
-// A look is what `Look::at` gives in decker-slides (animation.rs): the steps of an
+// An appearance is what `Appearance::at` gives in decker-slides (animation.rs): the steps of an
 // element up to a click, made in the order of their clicks. The start of a step among
 // those of its click: the steps are taken in their order (`order`, then the order of the
 // elements, back to front); the first starts on the click; a step "with" the one before
 // starts with it, a step "after" it starts when it ends; each then waits its own delay.
 //
 // An element is drawn as pictures, one for each of its *states* (its size, its colors,
-// the parts revealed: see layers.rs in decker-typeset). Its place, turn and opacity are
+// the parts revealed: see layers.rs in decker-typeset). Its place, rotation and opacity are
 // worked out here for the picture to be put at; when the state changes too, the new
 // picture comes in over the old one (`mixed`).
 //
 // Rather than asking the browser to join a start and an end with an easing of its own,
-// the looks are worked out sixty times a second (`framesOf`) and the browser only joins
+// the appearances are worked out sixty times a second (`framesOf`) and the browser only joins
 // these. So steps that overlap on one element, each at its own pace, simply add up, and
 // what a test checks at an instant is what is seen then.
 
@@ -34,8 +34,8 @@ const FRAMES_A_SECOND = 60;
 /** At most so many for a click, however long it is. */
 const MOST_FRAMES = 600;
 
-/** How an element looks at a click (as `Look` in decker-slides). */
-export interface Look {
+/** How an element looks at a click (as `Appearance` in decker-slides). */
+export interface Appearance {
   rect: Rect;
   rotation: number;
   opacity: number;
@@ -44,22 +44,22 @@ export interface Look {
 }
 
 /** A look with the changes of a step made to it. */
-function changed(look: Look, changes: Step["changes"]): Look {
+function changed(appearance: Appearance, changes: Step["changes"]): Appearance {
   return {
-    rect: changes.rect ?? look.rect,
-    rotation: changes.rotation ?? look.rotation,
-    opacity: changes.opacity ?? look.opacity,
-    fill: changes.fill ?? look.fill,
-    color: changes.color ?? look.color,
+    rect: changes.rect ?? appearance.rect,
+    rotation: changes.rotation ?? appearance.rotation,
+    opacity: changes.opacity ?? appearance.opacity,
+    fill: changes.fill ?? appearance.fill,
+    color: changes.color ?? appearance.color,
   };
 }
 
 /** How an element looks at a click: its own place, with the changes of its steps up to the click. */
-export function lookAt(element: Element, click: number): Look {
-  const own: Look = { rect: element.attrs.rect, rotation: element.attrs.rotation, opacity: 1, fill: null, color: null };
+export function appearanceAt(element: Element, click: number): Appearance {
+  const own: Appearance = { rect: element.attrs.rect, rotation: element.attrs.rotation, opacity: 1, fill: null, color: null };
   // `sort` keeps the order of steps of one click.
   const reached = element.attrs.steps.filter((step) => step.at <= click).sort((a, b) => a.at - b.at);
-  return reached.reduce((look, step) => changed(look, step.changes), own);
+  return reached.reduce((appearance, step) => changed(appearance, step.changes), own);
 }
 
 /** How many parts an element is revealed in; 0 when it comes whole (`Element::reveal_parts`). */
@@ -163,8 +163,8 @@ export function eased(easing: Easing, share: number): number {
 
 /** An element at an instant of a click. */
 export interface Frame {
-  /** Where it is, how turned and how visible. (Its colors are those of its pictures.) */
-  look: Look;
+  /** Where it is, how rotated and how visible. (Its colors are those of its pictures.) */
+  appearance: Appearance;
   /** How much of the picture of the click is there over the picture of the click before, from 0 to 1. */
   mixed: number;
 }
@@ -182,8 +182,8 @@ function rectBetween(from: Rect, to: Rect, share: number): Rect {
   };
 }
 
-/** Whether a change asks for another picture of the element: anything but its place, turn or opacity. */
-function redraws(changes: Step["changes"] | null, before: Look): boolean {
+/** Whether a change asks for another picture of the element: anything but its place, rotation or opacity. */
+function redraws(changes: Step["changes"] | null, before: Appearance): boolean {
   if (!changes || changes.fill || changes.color) return true;
   const rect = changes.rect;
   return rect !== null && (rect.width !== before.rect.width || rect.height !== before.rect.height);
@@ -194,22 +194,22 @@ function redraws(changes: Step["changes"] | null, before: Look): boolean {
  * before, each change up to then made as far as it has gone.
  */
 export function frameAt(element: Element, click: number, plays: readonly Play[], seconds: number): Frame {
-  const look = { ...lookAt(element, click - 1) };
+  const appearance = { ...appearanceAt(element, click - 1) };
   let mixed = 0;
   let redrawn = false;
   for (const play of plays.filter((one) => one.element === element.id)) {
     const share = play.duration > 0 ? (seconds - play.start) / play.duration : seconds >= play.start ? 1 : 0;
     const gone = eased(play.easing, share);
-    if (redraws(play.changes, look)) {
+    if (redraws(play.changes, appearance)) {
       redrawn = true;
       mixed = Math.max(mixed, gone);
     }
     if (gone <= 0 || !play.changes) continue;
-    if (play.changes.rect) look.rect = rectBetween(look.rect, play.changes.rect, gone);
-    if (play.changes.rotation !== null) look.rotation = between(look.rotation, play.changes.rotation, gone);
-    if (play.changes.opacity !== null) look.opacity = between(look.opacity, play.changes.opacity, gone);
+    if (play.changes.rect) appearance.rect = rectBetween(appearance.rect, play.changes.rect, gone);
+    if (play.changes.rotation !== null) appearance.rotation = between(appearance.rotation, play.changes.rotation, gone);
+    if (play.changes.opacity !== null) appearance.opacity = between(appearance.opacity, play.changes.opacity, gone);
   }
-  return { look, mixed: redrawn ? mixed : 1 };
+  return { appearance, mixed: redrawn ? mixed : 1 };
 }
 
 /** A click worked out, ready to play. */
@@ -234,7 +234,7 @@ export function playingOf(slide: Slide, click: number): Playing {
   return { seconds, frames };
 }
 
-/** Where a look puts an element on a slide of a size, as CSS values in percents of the slide. */
+/** Where an appearance puts an element on a slide of a size, as CSS values in percents of the slide. */
 export interface Placed {
   left: string;
   top: string;
@@ -244,28 +244,28 @@ export interface Placed {
   opacity: number;
 }
 
-/** Where a look puts a box (a video) on a slide of `size` points: its rectangle in percents of the slide, turned about its centre. */
-export function placedAt(look: Look, size: { width: number; height: number }): Placed {
+/** Where an appearance puts a box (a video) on a slide of `size` points: its rectangle in percents of the slide, rotated about its centre. */
+export function placedAt(appearance: Appearance, size: { width: number; height: number }): Placed {
   const percent = (value: number, of: number) => `${of > 0 ? (value / of) * 100 : 0}%`;
   return {
-    left: percent(look.rect.x, size.width),
-    top: percent(look.rect.y, size.height),
-    width: percent(look.rect.width, size.width),
-    height: percent(look.rect.height, size.height),
-    transform: `rotate(${look.rotation}deg)`,
-    opacity: look.opacity,
+    left: percent(appearance.rect.x, size.width),
+    top: percent(appearance.rect.y, size.height),
+    width: percent(appearance.rect.width, size.width),
+    height: percent(appearance.rect.height, size.height),
+    transform: `rotate(${appearance.rotation}deg)`,
+    opacity: appearance.opacity,
   };
 }
 
 /**
- * The CSS transform that puts a picture at a look. The picture shows a box of `drawn`
+ * The CSS transform that puts a picture at an appearance. The picture shows a box of `drawn`
  * points and stands with that box centred on the slide's top left corner; it is moved to
- * the look's centre, turned, and stretched to the look's size. `scale` is the pixels of a
+ * the appearance's centre, rotated, and stretched to the appearance's size. `scale` is the pixels of a
  * point.
  */
-export function transformTo(look: Look, drawn: { width: number; height: number }, scale: number): string {
-  const { x, y, width, height } = look.rect;
+export function transformTo(appearance: Appearance, drawn: { width: number; height: number }, scale: number): string {
+  const { x, y, width, height } = appearance.rect;
   const stretch = (to: number, from: number) => (from > 0 ? to / from : 1);
   const [across, down] = [(x + width / 2) * scale, (y + height / 2) * scale];
-  return `translate(${across}px, ${down}px) rotate(${look.rotation}deg) scale(${stretch(width, drawn.width)}, ${stretch(height, drawn.height)})`;
+  return `translate(${across}px, ${down}px) rotate(${appearance.rotation}deg) scale(${stretch(width, drawn.width)}, ${stretch(height, drawn.height)})`;
 }

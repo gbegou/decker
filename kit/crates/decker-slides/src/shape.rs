@@ -67,13 +67,13 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// The shape mirrored in its own rectangle: lines and arrows change direction, a path
-    /// is turned over. Its text stays readable.
-    pub fn mirrored(&self, axis: Axis) -> Shape {
+    /// The shape flipped in its own rectangle: lines and arrows change direction, a path
+    /// is flipped. Its text stays readable.
+    pub fn flipped(&self, axis: Axis) -> Shape {
         let mut shape = self.clone();
         match shape.kind {
             ShapeKind::Line | ShapeKind::Arrow => {
-                // Mirrored either way, the line joins the other two corners; mirrored left
+                // Flipped either way, the line joins the other two corners; flipped left
                 // to right, its start and its end change sides as well.
                 shape.flip = !shape.flip;
                 if axis == Axis::Horizontal {
@@ -82,9 +82,9 @@ impl Shape {
             }
             ShapeKind::Path => {
                 for node in &mut shape.path {
-                    node.point = mirror_point(node.point, axis, true);
-                    node.before = node.before.map(|handle| mirror_point(handle, axis, false));
-                    node.after = node.after.map(|handle| mirror_point(handle, axis, false));
+                    node.point = flip_point(node.point, axis, true);
+                    node.before = node.before.map(|handle| flip_point(handle, axis, false));
+                    node.after = node.after.map(|handle| flip_point(handle, axis, false));
                 }
             }
             ShapeKind::Rectangle | ShapeKind::Ellipse => {}
@@ -95,7 +95,7 @@ impl Shape {
 
 /// The ready-made outlines the Insert menu offers besides rectangles and ellipses. Each
 /// becomes a closed [`ShapeKind::Path`] (see [`Polygon::path`]): once on the slide it is
-/// an ordinary path, filled, outlined, holding text, mirrored and animated as any shape.
+/// an ordinary path, filled, outlined, holding text, flipped and animated as any shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Polygon {
     /// A triangle pointing up.
@@ -151,8 +151,8 @@ fn regular(count: usize, inner: f64) -> Vec<(f64, f64)> {
         .collect()
 }
 
-/// A point of a path mirrored: a position across the unit square, or an offset.
-fn mirror_point(point: Point, axis: Axis, position: bool) -> Point {
+/// A point of a path flipped: a position across the unit square, or an offset.
+fn flip_point(point: Point, axis: Axis, position: bool) -> Point {
     // A position `x` goes to `1 - x`; an offset only changes sign.
     let turn = |value: f64| if position { 1.0 - value } else { -value };
     match axis {
@@ -176,25 +176,25 @@ mod tests {
     }
 
     #[test]
-    fn a_path_mirrored_twice_is_the_same() {
+    fn a_path_flipped_twice_is_the_same() {
         let node = PathNode {
             point: Point { x: 0.25, y: 0.5 },
             before: Some(Point { x: -0.1, y: 0.0 }),
             after: Some(Point { x: 0.1, y: 0.2 }),
         };
         let shape = Shape { kind: ShapeKind::Path, path: vec![node], ..Shape::default() };
-        let once = shape.mirrored(Axis::Horizontal);
+        let once = shape.flipped(Axis::Horizontal);
         assert_eq!(once.path[0].point, Point { x: 0.75, y: 0.5 });
         assert_eq!(once.path[0].after, Some(Point { x: -0.1, y: 0.2 }));
-        assert_eq!(once.mirrored(Axis::Horizontal), shape);
+        assert_eq!(once.flipped(Axis::Horizontal), shape);
     }
 
     #[test]
-    fn an_arrow_mirrored_left_to_right_points_the_other_way() {
+    fn an_arrow_flipped_left_to_right_points_the_other_way() {
         let arrow = Shape { kind: ShapeKind::Arrow, ..Shape::default() };
-        let mirrored = arrow.mirrored(Axis::Horizontal);
-        assert!(mirrored.flip && mirrored.reverse);
-        let upside_down = arrow.mirrored(Axis::Vertical);
+        let flipped = arrow.flipped(Axis::Horizontal);
+        assert!(flipped.flip && flipped.reverse);
+        let upside_down = arrow.flipped(Axis::Vertical);
         assert!(upside_down.flip && !upside_down.reverse);
     }
 }

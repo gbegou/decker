@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { centerOf, turned } from "../../slides/geometry";
+  import { centerOf, rotated } from "../../slides/geometry";
   import { corner, drawnPath, freehand, held, nearest, onSlide, toggled, withNode, withoutNode, type Hold } from "../../slides/paths";
   import type { PathTool, SlideSource } from "../../slides/source";
   import { chosenElements } from "../../slides/selection";
@@ -82,18 +82,18 @@
     const next = tool === "points" && hover && !hold ? [corner(hover)] : [];
     return drawnPath([...nodes, ...next], closed);
   });
-  /** How the layer turns with the path edited. */
-  const turn = $derived.by(() => {
+  /** How the layer rotates with the path edited. */
+  const rotation = $derived.by(() => {
     if (!edited?.frame.rotation) return undefined;
     const center = centerOf(edited.frame.rect);
     return `rotate(${edited.frame.rotation} ${center.x} ${center.y})`;
   });
 
-  /** Where the mouse is, in points of the slide, before the path edited is turned. */
+  /** Where the mouse is, in points of the slide, before the path edited is rotated. */
   function pointOf(event: MouseEvent): Point {
     const box = layer!.getBoundingClientRect();
     const point = { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
-    const straight = edited ? turned(point, centerOf(edited.frame.rect), -edited.frame.rotation) : point;
+    const straight = edited ? rotated(point, centerOf(edited.frame.rect), -edited.frame.rotation) : point;
     // To a hundredth of a point: the file keeps no digits that nobody can see.
     return { x: Math.round(straight.x * 100) / 100, y: Math.round(straight.y * 100) / 100 };
   }
@@ -237,7 +237,7 @@
   oncontextmenu={(event) => (event.preventDefault(), event.stopPropagation())}
   onkeydown={keyDown}
 >
-  <g transform={turn}>
+  <g transform={rotation}>
     <path class="halo" d={shown} />
     <path class="line" d={shown} />
     {#if tool !== "freehand"}

@@ -69,11 +69,11 @@ export function holdsCaret(word: { site: SlideSite; start: number; end: number }
   return word.start <= caret.offset && caret.offset <= word.end;
 }
 
-/** One line of a wavy underline on the slide: a box, the element it is in (to be turned with it). */
+/** One line of a wavy underline on the slide: a box, the element it is in (to be rotated with it). */
 export interface Underline {
-  /** The element whose frame turns the box. */
+  /** The element whose frame rotates the box. */
   element: ElementId;
-  /** The box, in points of the page as if the element were not turned. */
+  /** The box, in points of the page as if the element were not rotated. */
   box: Spot;
   /** Names the word and its line, to key the drawing by. */
   key: string;
@@ -96,7 +96,7 @@ export function underlines(squiggles: SlideSquiggle[], caret: SlidePosition | nu
   return lines;
 }
 
-/** The frame of an element, to turn what is drawn with it. */
+/** The frame of an element, to rotate what is drawn with it. */
 export function frameOf(frames: ElementFrame[], element: ElementId): ElementFrame | undefined {
   return frames.find((frame) => frame.element === element);
 }

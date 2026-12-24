@@ -25,9 +25,9 @@
 // The size of text where neither the paragraph, the placeholder nor the theme gives one.
 #let text-size = 20pt
 // What stands out where the theme has no accent: the header of a table, the current
-// section of a plan.
+// section of an outline.
 #let default-accent = rgb("#1f4e8c")
-// The sections of a plan that are not the current one, where the plan sets no color.
+// The sections of an outline that are not the current one, where the outline sets no color.
 #let default-other = luma(140)
 // The space between the edge of a text box and its text: what PowerPoint leaves.
 #let text-inset = (x: 7.2pt, y: 3.6pt)
@@ -86,7 +86,7 @@
 
 // One page: a slide, or a slide at one click. `marks` are the headings that give the PDF
 // its bookmarks: `(level:, title:)`, the section, the subsection, the title of the slide.
-// `font` is the font of its layout: what tables, formulas, plans and captions are set in,
+// `font` is the font of its layout: what tables, formulas, outlines and captions are set in,
 // and texts that choose none.
 #let slide(background: none, font: none, marks: (), body) = page(fill: background, in-font(font, {
   for mark in marks { heading(level: mark.level, mark.title) }
@@ -141,7 +141,7 @@
   in-font(font, body),
 )
 
-// An element at its place: its left and top edges, its size, turned clockwise about its
+// An element at its place: its left and top edges, its size, rotated clockwise about its
 // centre by `rotation` degrees. What it is goes inside a box of its size.
 #let element(x: 0pt, y: 0pt, width: 0pt, height: 0pt, rotation: 0, body) = place(
   top + left,
@@ -152,7 +152,7 @@
 
 // The box of what an element holds, as large as the element. decker labels it with the
 // element (`<decker-e-7>`) when the element has text: the box is then found on the page,
-// and the places of its letters are read as if the element were not turned.
+// and the places of its letters are read as if the element were not rotated.
 #let own(body) = box(width: 100%, height: 100%, body)
 
 // Something on a page that is not seen and takes no room: the list of entries, which
@@ -299,7 +299,7 @@
 // A picture filling its box. `crop` is what is cut off its edges (left, bottom, right,
 // top, in points of its natural size); what is left is stretched to the box, as
 // PowerPoint does. `radius` rounds the corners, `ellipse` cuts to an ellipse;
-// `flip-x` and `flip-y` mirror it.
+// `flip-x` and `flip-y` flip it.
 #let picture(source, crop: none, radius: 0pt, ellipse: false, flip-x: false, flip-y: false, alt: none) = {
   // The file is read here, before `layout`: a missing file is then reported at the call
   // of `picture`, in the element it belongs to. Inside `layout`, Typst no longer knows
@@ -346,7 +346,7 @@
 }
 
 // ---------------------------------------------------------------------------------------
-// Tables, formulas, Typst, plans
+// Tables, formulas, Typst, outlines
 // ---------------------------------------------------------------------------------------
 
 // A table filling its box. `cells` are in reading order, each `(row:, colspan:, rowspan:,
@@ -419,7 +419,7 @@
 
 // The sections of the presentation, the current one stressed. `entries` are `(level:,
 // title:, current:)`; subsections are indented under their section.
-#let plan(entries, size: none, color: none, highlight: none, accent: none) = {
+#let outline(entries, size: none, color: none, highlight: none, accent: none) = {
   set text(size: size) if size != none
   let other = if color == none { default-other } else { color }
   let stressed = if highlight != none { highlight } else if accent != none { accent } else { default-accent }

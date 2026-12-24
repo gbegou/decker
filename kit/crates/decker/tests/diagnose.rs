@@ -8,12 +8,12 @@ use std::process::{Command, Output};
 /// A word that is only in the document: found anywhere else, the text of a person has leaked.
 const SECRET: &str = "Zanzibarquium";
 
-/// Runs `decker` with its config folder in a folder of the test.
+/// Runs `decker` with its settings folder in a folder of the test.
 fn decker(home: &Path, arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_decker"))
         .args(arguments)
         .current_dir(home)
-        .env("DECKER_CONFIG_FOLDER", home.join("config"))
+        .env("DECKER_SETTINGS_FOLDER", home.join("config"))
         .env_remove("DECKER_DEBUG")
         .output()
         .expect("the program runs")

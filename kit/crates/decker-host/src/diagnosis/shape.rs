@@ -3,7 +3,7 @@
 //! A bug often depends on the document (a figure in a theorem, two hundred slides, a file on
 //! a network disk), and the document cannot be asked for. So the diagnostics count: the blocks
 //! by kind, the words, the pages, what the checks found by the short name of each kind of
-//! remark (`citation.unknown`), and say how the file stands: locked, unsaved, changed outside.
+//! problem (`citation.unknown`), and say how the file stands: locked, unsaved, changed outside.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc::RecvTimeoutError;
@@ -21,28 +21,28 @@ use crate::messages::SessionId;
 /// How long a document may take to describe itself.
 const PATIENCE: Duration = Duration::from_secs(2);
 
-/// What the checks last found in each open document: how many remarks of each kind.
-static REMARKS: Mutex<Option<HashMap<SessionId, BTreeMap<&'static str, usize>>>> = Mutex::new(None);
+/// What the checks last found in each open document: how many problems of each kind.
+static PROBLEMS: Mutex<Option<HashMap<SessionId, BTreeMap<&'static str, usize>>>> = Mutex::new(None);
 
-/// Notes what an event says of the remarks of a document.
+/// Notes what an event says of the problems of a document.
 pub(crate) fn note(session: SessionId, event: &Event) {
     let found: &[Diagnostic] = match event {
         Event::Delta(delta) => &delta.diagnostics,
         Event::SlideDelta(delta) => &delta.diagnostics,
         _ => return,
     };
-    let mut remarks = REMARKS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut problems = PROBLEMS.lock().unwrap_or_else(PoisonError::into_inner);
     let mut counts = BTreeMap::new();
-    for remark in found {
-        *counts.entry(remark.code).or_default() += 1;
+    for problem in found {
+        *counts.entry(problem.code).or_default() += 1;
     }
-    remarks.get_or_insert_with(HashMap::new).insert(session, counts);
+    problems.get_or_insert_with(HashMap::new).insert(session, counts);
 }
 
-/// The remarks last found in a document, by kind.
-fn remarks_of(session: SessionId) -> String {
-    let remarks = REMARKS.lock().unwrap_or_else(PoisonError::into_inner);
-    remarks.as_ref().and_then(|all| all.get(&session)).map_or("not known yet".to_string(), listed)
+/// The problems last found in a document, by kind.
+fn problems_of(session: SessionId) -> String {
+    let problems = PROBLEMS.lock().unwrap_or_else(PoisonError::into_inner);
+    problems.as_ref().and_then(|all| all.get(&session)).map_or("not known yet".to_string(), listed)
 }
 
 /// Counts as a line: `figure 3, heading 12`; `none` when there are none.
@@ -165,7 +165,7 @@ impl Host {
                 Err(RecvTimeoutError::Disconnected) => vec![fact("state", "its thread has ended")],
             },
         };
-        facts.push(fact("remarks", remarks_of(id)));
+        facts.push(fact("problems", problems_of(id)));
         let host = self.clone();
         facts.extend(
             within(PATIENCE, move || host.file_state(id))

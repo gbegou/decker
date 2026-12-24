@@ -179,7 +179,7 @@ fn tidy(source: &str) -> String {
 
 impl Importer<'_> {
     /// Notes something that was not understood, or was changed, at a line of the source.
-    fn remark(&mut self, code: &'static str, line: usize, message: String) {
+    fn report(&mut self, code: &'static str, line: usize, message: String) {
         let place = Place::File { name: self.file.to_string(), line: Some(line) };
         self.diagnostics.push(Diagnostic::warning(code, place, message));
     }
@@ -194,9 +194,9 @@ impl Importer<'_> {
     }
 
     /// Notes something that was not understood, once for each `key`.
-    fn remark_once(&mut self, key: &str, code: &'static str, line: usize, message: String) {
+    fn report_once(&mut self, key: &str, code: &'static str, line: usize, message: String) {
         if self.reported.insert(key.to_string()) {
-            self.remark(code, line, message);
+            self.report(code, line, message);
         }
     }
 

@@ -3,4 +3,4 @@
 /**
  * What a slide made for a purpose holds.
  */
-export type NewSlide = { "type": "Plan" } | { "type": "Section", "value": string } | { "type": "References" };
+export type NewSlide = { "type": "Outline" } | { "type": "Section", "value": string } | { "type": "References" };

@@ -19,7 +19,7 @@ import { hitAt } from "./geometry";
 import type { HeldLayers } from "./layers";
 import { chosenElements } from "./selection";
 import type { SlideSource } from "./source";
-import { lookAt } from "./timeline";
+import { appearanceAt } from "./timeline";
 import { enteredBy, startOfTyping, typable } from "./typing";
 
 /** The frames of the elements of a slide at a click, back to front: those seen then. */
@@ -28,8 +28,8 @@ export function framesAt(slide: Slide, frames: readonly ElementFrame[], click: n
     const element = frame.group === null ? slide.elements.find((one) => one.id === frame.element) : undefined;
     // What is inside a group goes with it: the canvas takes the group whole.
     if (!element) return [];
-    const look = lookAt(element, click);
-    return look.opacity <= 0 ? [] : [{ ...frame, rect: look.rect, rotation: look.rotation }];
+    const appearance = appearanceAt(element, click);
+    return appearance.opacity <= 0 ? [] : [{ ...frame, rect: appearance.rect, rotation: appearance.rotation }];
   });
 }
 

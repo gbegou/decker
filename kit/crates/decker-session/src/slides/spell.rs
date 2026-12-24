@@ -60,8 +60,8 @@ pub struct SlideMisspellings {
 }
 
 /// A misspelt word with where it is drawn on the slide shown. The boxes are in points of
-/// the page, **as if the element were not turned** (like the caret): the window draws them
-/// turned with the element's frame. Words in the notes have no boxes: the notes are a
+/// the page, **as if the element were not rotated** (like the caret): the window draws them
+/// rotated with the element's frame. Words in the notes have no boxes: the notes are a
 /// field of the window, which finds the words by their ranges.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct SlideSquiggle {
@@ -209,9 +209,9 @@ impl OpenPresentation {
 
     /// Takes another settings folder for `words.txt` and the person's dictionaries, and
     /// stops reading the computer's own dictionaries. For tests.
-    pub fn use_config_folder(&mut self, folder: Option<std::path::PathBuf>) {
+    pub fn use_settings_folder(&mut self, folder: Option<std::path::PathBuf>) {
         self.library = crate::library::Library::new(crate::settings::Settings::at(folder.clone()));
-        self.spelling.use_config_folder(folder);
+        self.spelling.use_settings_folder(folder);
     }
 
     /// Turns spell checking on or off for this session. The default is on.

@@ -1,4 +1,4 @@
-//! The text of an HTML page: spaces, looks, links, formulas.
+//! The text of an HTML page: spaces, styles, links, formulas.
 
 use decker_text::{CharStyle, Inline, InlineKind, Script, Text};
 use dom_query::NodeRef;
@@ -38,7 +38,7 @@ pub(super) fn hidden(node: &NodeRef) -> bool {
     })
 }
 
-/// The look of the text of an element: what its tag says, then what its `style` changes
+/// The style of the text of an element: what its tag says, then what its `style` changes
 /// (`<b style="font-weight:normal">`, as Google Docs writes, is not bold).
 pub(super) fn style_of(node: &NodeRef, name: &str, parent: &CharStyle) -> CharStyle {
     let mut style = parent.clone();

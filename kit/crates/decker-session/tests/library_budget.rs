@@ -1,10 +1,10 @@
-//! How fast a big master library is listed and searched. The numbers only count in release
+//! How fast a big library is listed and searched. The numbers only count in release
 //! mode, as for the spelling budget (entries, then notations):
 //! `cargo test --release -p decker-session --test library_budget -- --nocapture`.
 
 use std::time::Instant;
 
-use decker_session::{BibChange, LibraryChange, MasterKind, NotationChange, OpenDocument, DOCUMENT_FILE};
+use decker_session::{BibChange, LibraryChange, LibraryKind, NotationChange, OpenDocument, DOCUMENT_FILE};
 
 /// A library of `count` entries, each with authors, a title and three keywords.
 fn big_library(count: usize) -> String {
@@ -25,12 +25,12 @@ fn five_thousand_entries_are_listed_summarised_and_changed_within_the_budget() {
     let place = tempfile::tempdir().expect("a folder");
     let config = tempfile::tempdir().expect("a folder");
     std::fs::write(place.path().join(DOCUMENT_FILE), "Hello.\n").expect("written");
-    let master = place.path().join("master.bib");
-    std::fs::write(&master, big_library(5000)).expect("written");
+    let library = place.path().join("library.bib");
+    std::fs::write(&library, big_library(5000)).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
-    let path = master.to_string_lossy().into_owned();
-    open.choose_library(MasterKind::Bibliography, Some(&path)).expect("chosen");
+    open.use_settings_folder(Some(config.path().to_path_buf()));
+    let path = library.to_string_lossy().into_owned();
+    open.choose_library(LibraryKind::Bibliography, Some(&path)).expect("chosen");
 
     let started = Instant::now();
     let view = open.library_view(true);
@@ -65,7 +65,7 @@ fn five_thousand_entries_are_listed_summarised_and_changed_within_the_budget() {
     }
 }
 
-/// A master notations file of `count` notations, each in a group, with a description in two
+/// A notation library of `count` notations, each in a group, with a description in two
 /// languages, every tenth using the one before it.
 fn big_notations(count: usize) -> String {
     let mut text = String::from("languages = ['en', 'fr']\n\n");
@@ -105,12 +105,12 @@ fn two_thousand_notations_are_listed_summarised_and_copied_within_the_budget() {
     let config = tempfile::tempdir().expect("a folder");
     std::fs::write(place.path().join(DOCUMENT_FILE), "Hello $notaa$.\n").expect("written");
     std::fs::write(place.path().join("notations.toml"), "languages = ['en', 'fr']\n").expect("written");
-    let master = place.path().join("master.toml");
-    std::fs::write(&master, big_notations(2000)).expect("written");
+    let library = place.path().join("library.toml");
+    std::fs::write(&library, big_notations(2000)).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
-    let path = master.to_string_lossy().into_owned();
-    open.choose_library(MasterKind::Notations, Some(&path)).expect("chosen");
+    open.use_settings_folder(Some(config.path().to_path_buf()));
+    let path = library.to_string_lossy().into_owned();
+    open.choose_library(LibraryKind::Notations, Some(&path)).expect("chosen");
 
     let started = Instant::now();
     let view = open.notation_library_view(true);

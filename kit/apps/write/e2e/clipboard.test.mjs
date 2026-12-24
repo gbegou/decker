@@ -172,7 +172,7 @@ test("a bibliography and a picture dropped on a page go into the document", asyn
   await atEndOfSecondParagraph(page);
   await page.locator(".sheet").first().evaluate((sheet) => {
     const transfer = new DataTransfer();
-    transfer.items.add(new File(["@book{lamb1932,\n  title = {Hydrodynamics},\n  author = {Lamb, H.},\n  year = {1932}\n}\n"], "master.bib"));
+    transfer.items.add(new File(["@book{lamb1932,\n  title = {Hydrodynamics},\n  author = {Lamb, H.},\n  year = {1932}\n}\n"], "library.bib"));
     transfer.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"/>'], "tank.svg", { type: "image/svg+xml" }));
     const box = sheet.getBoundingClientRect();
     const init = { dataTransfer: transfer, bubbles: true, cancelable: true, clientX: box.left + 200, clientY: box.top + 160 };

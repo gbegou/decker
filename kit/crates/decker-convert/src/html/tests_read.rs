@@ -19,9 +19,9 @@ fn runs(text: &Text) -> Vec<(String, bool, bool)> {
         .collect()
 }
 
-/// Headings, paragraphs and looks come across; white space is collapsed.
+/// Headings, paragraphs and styles come across; white space is collapsed.
 #[test]
-fn headings_paragraphs_and_looks() {
+fn headings_paragraphs_and_styles() {
     let blocks = read_blocks("<h2>The <i>title</i></h2>\n<p>Some   <b>bold</b>\n and <u>under</u> <code>c</code>.</p>");
     assert!(matches!(&blocks[0], BlockKind::Heading(heading) if heading.level == 2));
     assert_eq!(plain(&blocks[0]), "The title");

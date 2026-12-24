@@ -1,4 +1,4 @@
-//! Tests of the Insert menu's commands: ready-made shapes, slides made for a purpose (plan,
+//! Tests of the Insert menu's commands: ready-made shapes, slides made for a purpose (outline,
 //! section, references) and the fields of a footer. Each is one step that undoes exactly.
 #![allow(missing_docs, clippy::missing_docs_in_private_items)]
 
@@ -41,10 +41,10 @@ fn a_ready_made_shape_is_a_closed_path_in_one_step() {
 }
 
 #[test]
-fn a_plan_slide_has_its_title_and_the_plan_where_the_body_was() {
+fn an_outline_slide_has_its_title_and_the_outline_where_the_body_was() {
     let (presentation, slide) = sample();
     let on = Selection::Slides(vec![slide]);
-    let command = Command::AddPresetSlide { layout: Some("Content".into()), what: NewSlide::Plan };
+    let command = Command::AddPresetSlide { layout: Some("Content".into()), what: NewSlide::Outline };
     let (after, change) = run(&presentation, command, &on);
     let Selection::Slides(new) = &change.selection else { panic!("the new slide is selected") };
     let made = after.slide(new[0]).expect("the slide");
@@ -79,7 +79,7 @@ fn the_slides_made_for_a_purpose_are_titled_in_the_language_of_the_presentation(
     let (mut presentation, slide) = sample();
     presentation.meta.language = "fr-CH".to_string();
     let on = Selection::Slides(vec![slide]);
-    for (what, title) in [(NewSlide::References, "Références"), (NewSlide::Plan, "Plan")] {
+    for (what, title) in [(NewSlide::References, "Références"), (NewSlide::Outline, "Plan")] {
         let (after, _) = run(&presentation, Command::AddPresetSlide { layout: None, what }, &on);
         assert_eq!(after.slides()[1].title(), title);
     }
@@ -140,7 +140,7 @@ fn style_lock_hide_and_slide_alignment_act_on_every_element_selected_in_one_step
 }
 
 #[test]
-fn a_locked_element_is_not_dragged_nudged_or_turned() {
+fn a_locked_element_is_not_dragged_nudged_or_rotated() {
     use decker_slides::{ElementAttrs, Point, Rect};
     let (mut presentation, slide) = sample();
     let on = Container::Slide(slide);

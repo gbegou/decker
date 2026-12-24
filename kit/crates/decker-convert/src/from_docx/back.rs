@@ -75,7 +75,7 @@ pub fn back(bytes: &[u8], notations: Option<&NotationSet>, folder: &Path) -> Res
 }
 
 /// A document, given in the file format, as it comes back from a Word file nobody
-/// touched. `None`, with a remark, when the text kept in the file cannot be read: the
+/// touched. `None`, with a problem reported, when the text kept in the file cannot be read: the
 /// merge then goes without a base.
 fn through_word(
     original: &str,

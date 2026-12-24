@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 /// and libraries are found by an environment variable, which only a new program can be given.
 /// `name` is the name of the test function that calls this.
 fn at_home(name: &str, test: fn(&Host, &Path)) {
-    const FOLDER: &str = "DECKER_CONFIG_FOLDER";
+    const FOLDER: &str = "DECKER_SETTINGS_FOLDER";
     const INSIDE: &str = "DECKER_TEST_HOME";
     if let Some(home) = std::env::var_os(INSIDE) {
         let home = Path::new(&home);

@@ -10,6 +10,6 @@ export type Run = {
  */
 text: string, 
 /**
- * Their look.
+ * Their style.
  */
 style: CharStyle, };

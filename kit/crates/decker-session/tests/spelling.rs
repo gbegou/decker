@@ -28,7 +28,7 @@ fn setup(text: &str) -> Setup {
     std::fs::write(folder.path().join(DOCUMENT_FILE), text).expect("the document is written");
     let config = tempfile::tempdir().expect("a settings folder");
     let (mut open, _) = OpenDocument::open(folder.path(), "Ana").expect("the document opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     Setup { folder, config, open, engine: Engine::new() }
 }
 
@@ -231,7 +231,7 @@ fn typing_in_a_long_document_stays_within_the_budget() {
     let mut s = setup(&text);
     s.delta();
     let mut spelling = Spelling::new(s.folder.path());
-    spelling.use_config_folder(Some(s.config.path().to_path_buf()));
+    spelling.use_settings_folder(Some(s.config.path().to_path_buf()));
     spelling.report(s.open.document(), s.open.companions());
     s.type_in(700, 3, "x");
     let started = std::time::Instant::now();

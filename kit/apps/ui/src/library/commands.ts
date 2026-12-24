@@ -2,11 +2,11 @@
 // in decker Write and decker Stage: one window for a library, whoever asks for it.
 
 import type { Command } from "../commands/registry";
-import type { MasterKind } from "../wire/MasterKind";
+import type { LibraryKind } from "../wire/LibraryKind";
 
 /** What asks for a library: a document, a presentation. */
 interface Asking {
-  showLibrary(kind: MasterKind): Promise<void>;
+  showLibrary(kind: LibraryKind): Promise<void>;
 }
 
 export function libraryCommands(open: Asking): Command[] {

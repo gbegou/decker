@@ -14,9 +14,9 @@
   session, so they work from another window; `onwent` then asks the pages' window to show the
   place and take the keyboard.
 
-  The panel has two sources, this document's entries and the person's master notations file
+  The panel has two sources, this document's entries and the person's notation library
   (`NotationLibraryList.svelte`). Entries the document has that differ from their twin in
-  the master file are marked, and can be updated from it or sent to it. The languages of the
+  the library file are marked, and can be updated from it or sent to it. The languages of the
   file are edited here too (`LanguagesEditor.svelte`).
 
   decker Library shows a notation file by itself with this same component: `document` is then an
@@ -81,7 +81,7 @@
   /** The entry being renamed, and the name being typed. */
   let renaming: { old: string; name: string } | null = $state(null);
   let grouping: { key: string; title: Words[] } | null = $state(null);
-  /** Whose entries are listed: this document's or the master file's. */
+  /** Whose entries are listed: this document's or the library file's. */
   let source: "document" | "library" = $state("document");
   let library = $state<NotationLibraryView | null>(null);
   let showLanguages = $state(false);
@@ -199,7 +199,7 @@
     return change(() => document.changeNotations({ type: "SetLanguages", value: { languages: next } }));
   }
 
-  /** Copies from the master file the entries the text uses and the file lacks. */
+  /** Copies from the library file the entries the text uses and the file lacks. */
   async function addMissing(): Promise<void> {
     await change(async () => {
       const done = await document.changeNotations({ type: "AddMissing" });
@@ -217,7 +217,7 @@
     });
   }
 
-  /** Takes the master file's version of an entry. */
+  /** Takes the library file's version of an entry. */
   async function update(row: NotationRow): Promise<void> {
     await change(async () => {
       const done = await document.changeNotations({ type: "UpdateFromLibrary", value: { names: [row.entry.name] } });
@@ -226,7 +226,7 @@
     });
   }
 
-  /** Writes an entry into the master file, with what it needs there. */
+  /** Writes an entry into the library file, with what it needs there. */
   async function send(row: NotationRow): Promise<void> {
     await change(async () => {
       const done = await inDocument?.changeNotationLibrary({ type: "Send", value: { names: [row.entry.name] } });

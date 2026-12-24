@@ -22,7 +22,7 @@
   import FormatBar from "$ui/parts/FormatBar.svelte";
   import Help from "$ui/parts/Help.svelte";
   import Palette from "$ui/parts/Palette.svelte";
-  import Remarks from "$ui/parts/Remarks.svelte";
+  import Problems from "$ui/parts/Problems.svelte";
   import Source from "$ui/parts/Source.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
   import { slideInSource } from "$ui/slides/inSource";
@@ -113,7 +113,7 @@
     review: false,
     find: false,
     versions: false,
-    remarks: false,
+    problems: false,
     source: false,
     palette: false,
     help: false,
@@ -262,7 +262,7 @@
   /** Asks where and writes the layouts and themes as a file of their own. */
   async function saveLayouts(): Promise<void> {
     const path = await reuse.saveLayouts();
-    if (path) work.exported = { path, remarks: [] };
+    if (path) work.exported = { path, problems: [] };
   }
 
   /** Asks for a picture, makes it part of the presentation, and puts it on the slide. */
@@ -335,9 +335,9 @@
     waiting = now;
   });
 
-  // The remarks panel opens by itself when the presentation has an error.
+  // The problems panel opens by itself when the presentation has an error.
   $effect(() => {
-    if (presentation.diagnostics.some((remark) => remark.severity === "Error")) view.remarks = true;
+    if (presentation.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
   });
 
   // The name of the presentation, with a dot when it is not saved, as the window's title.
@@ -430,7 +430,7 @@
           /></div>
       {/if}
     </main>
-    {#if view.inspector || view.review || view.versions || view.remarks || macros.panel}
+    {#if view.inspector || view.review || view.versions || view.problems || macros.panel}
       <aside class="right">
         {#if view.inspector}
           <div class="half" data-pane="inspector"><SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} /></div>
@@ -444,8 +444,8 @@
         {#if macros.panel}
           <div class="half" data-pane="macros"><MacroPanel {macros} /></div>
         {/if}
-        {#if view.remarks}
-          <div class="half" data-pane="remarks"><Remarks document={presentation} onwent={() => canvas?.focus()} /></div>
+        {#if view.problems}
+          <div class="half" data-pane="problems"><Problems document={presentation} onwent={() => canvas?.focus()} /></div>
         {/if}
       </aside>
     {/if}

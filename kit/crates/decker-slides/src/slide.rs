@@ -44,7 +44,7 @@ pub struct SlideAttrs {
     /// The layout it uses (or a theme, used as a layout), by name; `None` for none.
     pub layout: Option<String>,
     /// The slide starts a section of this name: PDF bookmarks, PowerPoint's sections, the
-    /// plan, the presenter's view.
+    /// outline, the presenter's view.
     pub section: Option<String>,
     /// The slide starts a subsection of this name.
     pub subsection: Option<String>,

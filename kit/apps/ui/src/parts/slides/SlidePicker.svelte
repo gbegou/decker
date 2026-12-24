@@ -3,14 +3,14 @@
 
   A click (or Space) chooses a slide or takes it out, Shift chooses every slide in between,
   Control+A them all; the arrows go from one to the next; Enter brings the slides chosen in,
-  Escape closes. Under them, whether the slides take the look of this presentation or keep
+  Escape closes. Under them, whether the slides take the formatting of this presentation or keep
   theirs.
 -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { SlideImages } from "../../slides/pages";
   import { chosenAfter } from "../../slides/reuse.svelte";
-  import type { BroughtLook } from "../../wire/BroughtLook";
+  import type { BroughtFormatting } from "../../wire/BroughtFormatting";
   import type { SlidesOverview } from "../../wire/SlidesOverview";
   import { say } from "../../words/words";
   import Icon from "../../icons/Icon.svelte";
@@ -21,7 +21,7 @@
     /** The name of the other presentation. */
     name: string;
     /** Brings the slides of these ranks in. */
-    onbring: (slides: number[], look: BroughtLook) => void;
+    onbring: (slides: number[], formatting: BroughtFormatting) => void;
     /** Closes the box without bringing anything. */
     onclose: () => void;
   }
@@ -31,7 +31,7 @@
   onDestroy(() => images.clear());
 
   let chosen = $state.raw<ReadonlySet<number>>(new Set());
-  let look = $state<BroughtLook>("Ours");
+  let formatting = $state<BroughtFormatting>("Ours");
   /** The slide the keyboard is on, and the one pressed last, which Shift chooses from. */
   let at = $state(0);
   let last: number | null = null;
@@ -55,7 +55,7 @@
   }
 
   function bring(): void {
-    if (chosen.size > 0) onbring([...chosen], look);
+    if (chosen.size > 0) onbring([...chosen], formatting);
   }
 
   /** How many slides a row holds, as the box is laid out now. */
@@ -123,15 +123,15 @@
     </div>
     <footer>
       <fieldset>
-        <legend>{say("picker.look")}</legend>
+        <legend>{say("picker.formatting")}</legend>
         {#each LOOKS as one}
           <label data-tip={say(one.hint)}>
-            <input type="radio" name="look" value={one.value} bind:group={look} />
+            <input type="radio" name="formatting" value={one.value} bind:group={formatting} />
             {say(one.words)}
           </label>
         {/each}
       </fieldset>
-      <p class="hint">{say(look === "Ours" ? "picker.oursHint" : "picker.theirsHint")}</p>
+      <p class="hint">{say(formatting === "Ours" ? "picker.oursHint" : "picker.theirsHint")}</p>
       <button type="button" onclick={onclose}>{say("picker.cancel")}</button>
       <button type="button" class="main" data-pick-bring disabled={chosen.size === 0} onclick={bring}>
         {say("picker.bring", { count: chosen.size })}

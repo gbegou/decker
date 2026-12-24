@@ -46,7 +46,7 @@ const press = (app, name) => until(() => app.run(PRESS, name), `the button ${nam
 /** Runs decker (`command`: the program of the apps, or the one of a terminal) with the settings of
  *  an app, and waits for its end. */
 async function runBeside(app, command, args) {
-  const child = spawn(command, args, { stdio: "inherit", env: { ...process.env, DECKER_CONFIG_FOLDER: app.configFolder } });
+  const child = spawn(command, args, { stdio: "inherit", env: { ...process.env, DECKER_SETTINGS_FOLDER: app.settingsFolder } });
   let code = null;
   child.once("exit", (given) => {
     code = given ?? -1;

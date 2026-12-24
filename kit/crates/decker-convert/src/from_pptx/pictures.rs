@@ -2,7 +2,7 @@
 //!
 //! A picture (`p:pic`) names its file by a relationship of the part (`a:blip r:embed`),
 //! says what is cut off it (`a:srcRect`, in 100 000ths of the picture off each edge), and
-//! has a frame, mirrored or not, and the shape it is cut to (`a:prstGeom`). decker
+//! has a frame, flipped or not, and the shape it is cut to (`a:prstGeom`). decker
 //! measures a crop in points of the picture's natural size, read from the header of its
 //! file ([`crate::docx::pictures::size`]).
 //!
@@ -25,9 +25,9 @@ impl Reader<'_> {
         let (id, mut attrs, description) = identity(node);
         let properties = child(node, P, "spPr");
         let xfrm = properties.and_then(|properties| child(properties, A, "xfrm"));
-        let (rect, turn) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
+        let (rect, orientation) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
         attrs.rect = rect;
-        attrs.rotation = turn.rotation;
+        attrs.rotation = orientation.rotation;
         // A picture's own fill, or the picture a shape is filled with (LibreOffice's way).
         let fill =
             child(node, P, "blipFill").or_else(|| properties.and_then(|properties| child(properties, A, "blipFill")));
@@ -48,8 +48,8 @@ impl Reader<'_> {
         let picture = PictureBox {
             picture: Picture { source, alt: description, crop, ..Picture::default() },
             mask: properties.map(mask).unwrap_or_default(),
-            flip_horizontal: turn.flip_horizontal,
-            flip_vertical: turn.flip_vertical,
+            flip_horizontal: orientation.flip_horizontal,
+            flip_vertical: orientation.flip_vertical,
         };
         Some(Read { id, attrs, kind: ElementKind::Picture(picture) })
     }

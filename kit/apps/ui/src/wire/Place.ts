@@ -35,6 +35,6 @@ line: number | null, } } | { "type": "Slide", "value": {
  */
 slide: number, 
 /**
- * The element of the slide, when the remark is about one.
+ * The element of the slide, when the problem is about one.
  */
 element: number | null, } };

@@ -37,9 +37,9 @@ async function written(page, file, suits, what) {
   }
 }
 
-/** That nothing in the document is in error: a mark shows in the remarks. */
+/** That nothing in the document is in error: a mark shows in the problems. */
 async function typesets(page, what) {
-  assert.equal(await page.locator(".remarks .error").count(), 0, `${what} is typeset`);
+  assert.equal(await page.locator(".problems .error").count(), 0, `${what} is typeset`);
 }
 
 /**
@@ -191,7 +191,7 @@ test("the zoom changes the pages and comes back, and the panels of the View menu
   await until(async () => Math.abs((await width()) - start) < 1, "the pages as they were");
   await run(page, "View", "zoomOut");
   await until(async () => (await width()) < start - 5, "smaller pages");
-  for (const [command, panel] of [["toggleOutline", "nav"], ["toggleRemarks", ".remarks"]]) {
+  for (const [command, panel] of [["toggleOutline", "nav"], ["toggleProblems", ".problems"]]) {
     const shown = async () => (await page.locator(panel).count()) > 0;
     const was = await shown();
     await run(page, "View", command);

@@ -88,8 +88,8 @@ test("an entry the file did not have is added without touching what the file hel
   await page.close();
 });
 
-/** A master library of two entries, one with keywords written two ways. */
-const LIBRARY = "% master\n@book{knuth1984,\n\tauthor = {Knuth, Donald E.},\n\ttitle = {The TeXbook},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
+/** A library of two entries, one with keywords written two ways. */
+const LIBRARY = "% library\n@book{knuth1984,\n\tauthor = {Knuth, Donald E.},\n\ttitle = {The TeXbook},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
 
 /** Chooses the library file: the page asks for its path in a prompt. */
 async function chooseLibrary(page, panel, path) {
@@ -124,13 +124,13 @@ test("keywords are renamed in every work in one undo step, and merged", async ()
 
 test("an entry is cited from the library: the entry is copied as written, in one undo step", async () => {
   const { page, file, folder } = await rig.open(`+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nText here.\n`, { "works.bib": "% mine\n" });
-  const library = join(folder, "master.bib");
+  const library = join(folder, "library.bib");
   await (await import("node:fs/promises")).writeFile(library, LIBRARY);
   const panel = page.getByRole("region", { name: "Bibliography" });
   await menu(page, "View", "toggleBibliography");
   await panel.getByRole("button", { name: "Library", exact: true }).click();
   await chooseLibrary(page, panel, library);
-  assert.match(await read(rig.configFolder, "settings.toml"), /master\.bib/);
+  assert.match(await read(rig.settingsFolder, "settings.toml"), /library\.bib/);
   const entry = panel.getByRole("article", { name: "knuth1984" });
   await entry.waitFor();
   await panel.getByLabel("Search…").fill("typesetting");
@@ -147,13 +147,13 @@ test("an entry is cited from the library: the entry is copied as written, in one
   await until(async () => (await read(folder, "works.bib")) === "% mine\n", "the copy undone");
   await save(page);
   assert.doesNotMatch(await readFile(file, "utf8"), /@knuth1984/);
-  assert.equal(await read(folder, "master.bib"), LIBRARY, "the library was not touched by citing");
+  assert.equal(await read(folder, "library.bib"), LIBRARY, "the library was not touched by citing");
   await page.close();
 });
 
 test("a keyword is renamed in the library file, outside the undo history", async () => {
   const { page, folder } = await rig.open(`# Method\n\nText.\n`);
-  const library = join(folder, "master.bib");
+  const library = join(folder, "library.bib");
   await (await import("node:fs/promises")).writeFile(library, LIBRARY);
   const panel = page.getByRole("region", { name: "Bibliography" });
   await menu(page, "View", "toggleBibliography");
@@ -163,9 +163,9 @@ test("a keyword is renamed in the library file, outside the undo history", async
   await panel.getByRole("group", { name: "Flow", exact: true }).getByRole("button", { name: "Merge into…" }).click();
   await panel.getByLabel("Merge Flow into").selectOption("flow");
   await panel.getByRole("button", { name: "Merge", exact: true }).click();
-  await until(async () => (await read(folder, "master.bib")).includes("keywords = {typesetting; flow}"), "the library file changed");
-  const text = await read(folder, "master.bib");
-  assert.ok(text.startsWith("% master\n@book{knuth1984,\n\tauthor"), "the rest of the file is as it was");
+  await until(async () => (await read(folder, "library.bib")).includes("keywords = {typesetting; flow}"), "the library file changed");
+  const text = await read(folder, "library.bib");
+  assert.ok(text.startsWith("% library\n@book{knuth1984,\n\tauthor"), "the rest of the file is as it was");
   assert.ok(text.endsWith("keywords = {flow}}\n"), "the other entry is not rewritten");
   await page.close();
 });

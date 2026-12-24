@@ -159,7 +159,7 @@ pub enum Event {
     Ink(InkChange),
     /// A library changed, whoever changed it: the one this session is, or the person's own
     /// that a document looks at (sent by the host, see `decker-host/src/manager/`).
-    Library(crate::MasterKind),
+    Library(crate::LibraryKind),
     /// What a macro run from this window is doing (see [`MacroEvent`]). Sent by the host, not
     /// by the session.
     Macro(MacroEvent),

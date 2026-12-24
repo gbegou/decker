@@ -1,4 +1,4 @@
-//! The content of a paragraph: runs of text with their look, and what stands among them
+//! The content of a paragraph: runs of text with their style, and what stands among them
 //! (notes, formulas, pictures, bookmarks, tracked changes, the passages of comments).
 //!
 //! A paragraph (`<w:p>`) holds runs (`<w:r>`), each with its properties (`<w:rPr>`) and
@@ -161,7 +161,7 @@ impl Importer<'_> {
         }
     }
 
-    /// A run: its look, then its content.
+    /// A run: its style, then its content.
     fn run(&mut self, node: Node<'_, '_>, line: &mut Line) {
         let style = self.style(child(node, "rPr"));
         let symbol_font = value(child(node, "rPr"), "rFonts").is_none()
@@ -254,7 +254,7 @@ impl Importer<'_> {
         self.emit(line, InlineKind::Run(Run { text, style: style.clone() }));
     }
 
-    /// The look of the characters of a run, from its properties.
+    /// The style of the characters of a run, from its properties.
     pub(super) fn style(&self, properties: Option<Node<'_, '_>>) -> CharStyle {
         let named = value(properties, "rStyle").and_then(|id| Some((id, self.styles.get(id)?)));
         let code_style = named.is_some_and(|(id, style)| {

@@ -148,7 +148,7 @@ fn the_files_of_every_month_still_open_and_say_the_same() {
             same(&expected, &said(&host, &copy), &month.path().join(name));
             seen += 1;
         }
-        // The look of the talk starts another one.
+        // The layouts of the talk start another one.
         let (look, new) = (home.path().join("look.dkl"), home.path().join(format!("new-{seen}.dks")));
         std::fs::copy(month.path().join("look.dkl"), &look).expect("copied");
         asked(&host, "CreateWithLayouts", json!({"path": new, "title": "New", "layouts": look}));

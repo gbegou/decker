@@ -64,7 +64,7 @@ impl Importer<'_> {
             Some((attrs, _)) if attrs.label.is_none() => attrs.label = Some(label.get().to_string()),
             _ => {
                 let message = format!("The label <{}> is on unsupported content: it was left out.", label.get());
-                self.remark("typst.label", self.line(label.span()), message);
+                self.report("typst.label", self.line(label.span()), message);
             }
         }
     }

@@ -1,4 +1,4 @@
-//! The look shared by many elements: lines around shapes, and the fonts and colors a
+//! The style shared by many elements: lines around shapes, and the fonts and colors a
 //! theme gives the text.
 
 use decker_text::Color;
@@ -27,7 +27,7 @@ pub struct Style {
     pub size: Option<f64>,
     /// The color of the text; `None` for black.
     pub color: Option<Color>,
-    /// The accent: the color of what stands out (the current section of a plan, the
+    /// The accent: the color of what stands out (the current section of an outline, the
     /// header of a table).
     pub accent: Option<Color>,
     /// The colors offered by the color pickers, the accent first.

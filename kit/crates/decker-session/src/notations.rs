@@ -96,10 +96,10 @@ pub struct NotationRow {
     pub entry: EntryEdit,
     /// Where it is used, in reading order.
     pub uses: Vec<NotationUse>,
-    /// Whether the master notations file has an entry of this name; `None` when no master
+    /// Whether the notation library has an entry of this name; `None` when no library
     /// file has been read.
     pub in_library: Option<bool>,
-    /// Whether the master file's entry of this name is not the same as this one.
+    /// Whether the library file's entry of this name is not the same as this one.
     pub differs: bool,
 }
 
@@ -125,11 +125,11 @@ pub struct Notations {
     pub languages: Vec<String>,
     /// The names of the entries that are never used.
     pub unused: Vec<String>,
-    /// The entries the text uses that the file lacks and the master file has.
+    /// The entries the text uses that the file lacks and the library file has.
     pub missing: Vec<String>,
-    /// The groups of the master notations file (to file an entry in), parents first.
+    /// The groups of the notation library (to file an entry in), parents first.
     pub library_groups: Vec<GroupRow>,
-    /// The tags of the master notations file.
+    /// The tags of the notation library.
     pub library_tags: Vec<String>,
     /// The acronyms the text uses that the file does not define.
     pub undefined: Vec<String>,
@@ -211,7 +211,7 @@ pub enum NotationChange {
         /// Whether to put the first at the caret, in the same step of undo.
         insert: bool,
     },
-    /// Copies entries of the person's master notations file into the document's file, as
+    /// Copies entries of the person's notation library into the document's file, as
     /// written, with the entries and styles they refer to and their groups. What the
     /// document has the same is left; what it has with other content is replaced when
     /// `replace` is set, else reported as a clash and left. One step of undo.
@@ -224,12 +224,12 @@ pub enum NotationChange {
         /// Whether to put the first of them in the text at the caret, in the same step.
         insert: bool,
     },
-    /// Takes the master file's version of entries the document has, replacing its own.
+    /// Takes the library file's version of entries the document has, replacing its own.
     UpdateFromLibrary {
         /// The names of the entries.
         names: Vec<String>,
     },
-    /// Copies from the master file the entries the document uses and its file lacks.
+    /// Copies from the library file the entries the document uses and its file lacks.
     AddMissing,
     /// Removes the notations and acronyms the document never uses and no used one needs.
     KeepUsed,
@@ -437,7 +437,7 @@ impl EntryEdit {
 }
 
 /// The notations of a document and where they are used. `set` is `None` when the folder
-/// has no readable notation file. `library` is the master notations file as last read: with
+/// has no readable notation file. `library` is the notation library as last read: with
 /// it, rows say whether it has their twin, and what the document uses and lacks is listed.
 pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option<&NotationLibrary>) -> Notations {
     let empty = NotationSet::default();

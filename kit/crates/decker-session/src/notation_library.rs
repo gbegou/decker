@@ -1,8 +1,8 @@
-//! The master notations file: the person's own `notations.toml`, from which notations,
+//! The notation library: the person's own `notations.toml`, from which notations,
 //! acronyms, styles and groups are put into documents, and to which a document's entries
 //! can be sent.
 //!
-//! Naming, reading and writing the file is shared with the master `.bib` (`master.rs`); this
+//! Naming, reading and writing the file is shared with the library `.bib` (`library_file.rs`); this
 //! file is what is about notations: the summaries a window lists (so that a library of two
 //! thousand entries is a list of short rows, not of whole entries) and the entries sent back.
 
@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::library::LibraryChanged;
-use crate::master::{LibraryNotations, Master, Presence};
+use crate::library_file::{LibraryFile, LibraryNotations, Presence};
 use crate::notations::{words, EntryKind, GroupRow};
-use crate::settings::{MasterKind, Settings};
+use crate::settings::{LibraryKind, Settings};
 
-/// One entry of the master file, as a window lists it: a summary, not the entry.
+/// One entry of the library file, as a window lists it: a summary, not the entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct LibraryNotation {
     /// The name it is used by.
@@ -25,7 +25,7 @@ pub struct LibraryNotation {
     /// What it is.
     pub kind: EntryKind,
     /// The symbol in Typst, or the short and long forms of an acronym, in the default
-    /// language of the master file.
+    /// language of the library file.
     pub summary: String,
     /// What it stands for, in the default language.
     pub description: String,
@@ -39,7 +39,7 @@ pub struct LibraryNotation {
     pub presence: Presence,
 }
 
-/// The master notations file as the panel shows it.
+/// The notation library as the panel shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct NotationLibraryView {
     /// The path of the file, when one is set.
@@ -54,7 +54,7 @@ pub struct NotationLibraryView {
     pub tags: Vec<String>,
 }
 
-/// What a window asks to be done to the master notations file.
+/// What a window asks to be done to the notation library.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum NotationLibraryChange {
@@ -66,11 +66,11 @@ pub enum NotationLibraryChange {
     },
 }
 
-/// The master notations file of an open document's person.
+/// The notation library of an open document's person.
 #[derive(Debug, Clone)]
 pub struct NotationLibrary {
-    /// The file, shared with the master `.bib` (see `master.rs`).
-    master: Master<LibraryNotations>,
+    /// The file, shared with the library `.bib` (see `library_file.rs`).
+    file: LibraryFile<LibraryNotations>,
 }
 
 /// The summary of an entry: its symbol, or its short and long forms.
@@ -87,9 +87,9 @@ fn summary(entry: &Entry, set: &NotationSet) -> String {
 }
 
 impl NotationLibrary {
-    /// The master notations file of the settings given.
+    /// The notation library of the settings given.
     pub fn new(settings: Settings) -> NotationLibrary {
-        NotationLibrary { master: Master::new(settings, MasterKind::Notations) }
+        NotationLibrary { file: LibraryFile::new(settings, LibraryKind::Notations) }
     }
 
     /// Sets the file (`None` clears the setting) and reads it.
@@ -98,32 +98,32 @@ impl NotationLibrary {
     ///
     /// A sentence saying why the setting could not be saved.
     pub fn choose(&mut self, path: Option<&str>) -> Result<(), String> {
-        self.master.choose(path)
+        self.file.choose(path)
     }
 
     /// Reads the file again when `reload` is asked or the setting changed.
     pub fn load(&mut self, reload: bool) {
-        self.master.load(reload);
+        self.file.load(reload);
     }
 
     /// The file as last read, as text; `None` when none was read.
     pub fn source(&self) -> Option<&NotationSource> {
-        self.master.parsed().map(|parsed| &parsed.source)
+        self.file.parsed().map(|parsed| &parsed.source)
     }
 
     /// The set the file means, as last read; `None` when none was read or it is not a
     /// valid notation file.
     pub fn set(&self) -> Option<&NotationSet> {
-        self.master.parsed().and_then(|parsed| parsed.set.as_ref().ok())
+        self.file.parsed().and_then(|parsed| parsed.set.as_ref().ok())
     }
 
     /// The file for the panel, read again when `reload` is asked. `document` is the
     /// document's own set, to tell which entries it has.
     pub fn view(&mut self, reload: bool, document: Option<&NotationSet>) -> NotationLibraryView {
         self.load(reload);
-        let path = self.master.path_text();
-        let Some(parsed) = self.master.parsed() else {
-            return NotationLibraryView { path, error: self.master.error().map(str::to_string), ..Default::default() };
+        let path = self.file.path_text();
+        let Some(parsed) = self.file.parsed() else {
+            return NotationLibraryView { path, error: self.file.error().map(str::to_string), ..Default::default() };
         };
         let set = match &parsed.set {
             Ok(set) => set,
@@ -179,8 +179,8 @@ impl NotationLibrary {
         document: &NotationSource,
     ) -> Result<LibraryChanged, String> {
         let NotationLibraryChange::Send { names } = change;
-        let count = self.master.rewrite(|parsed| {
-            // What the master file has the same is not written again; what it has other is
+        let count = self.file.rewrite(|parsed| {
+            // What the library file has the same is not written again; what it has other is
             // replaced (that is what sending says); what the entries need is added only.
             let done =
                 parsed.source.adopt(document, &names, Clash::Take, Clash::Keep).map_err(|error| error.to_string())?;

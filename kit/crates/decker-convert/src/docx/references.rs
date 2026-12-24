@@ -41,7 +41,7 @@ impl Writer<'_> {
                 Counted::Figure | Counted::Table | Counted::Code | Counted::Theorem => {
                     // The bookmark holds the word and the number, as Word's own captions do.
                     let result = self.words(&format!("{} {}", number.word, number.text));
-                    // `CHARFORMAT` gives the result the look of the reference, not that of the caption,
+                    // `CHARFORMAT` gives the result the style of the reference, not that of the caption,
                     // which may be in capitals.
                     self.field(&format!("REF {bookmark} \\h \\* CHARFORMAT"), &result)
                 }

@@ -275,7 +275,7 @@ impl Pass<'_, '_> {
                 return (format!("{{={format}}}"), None);
             }
             let message = format!("Raw {format} is kept as a block of code.");
-            self.importer.remark_once(&format!("raw {format}"), "pandoc.raw", self.number(at), message);
+            self.importer.report_once(&format!("raw {format}"), "pandoc.raw", self.number(at), message);
             return (format.to_string(), None);
         }
         let (word, braces) = match info.find('{') {
@@ -358,7 +358,7 @@ impl Pass<'_, '_> {
         }
         if paragraphs.len() > 1 {
             let message = format!("The footnote [^{id}] has several paragraphs: they were joined into one.");
-            self.importer.remark("pandoc.note-paragraphs", self.number(at), message);
+            self.importer.report("pandoc.note-paragraphs", self.number(at), message);
         }
         let text = paragraphs.iter().map(|lines| lines.join(" ")).collect::<Vec<_>>().join(" ");
         self.importer.notes.insert(id, Note { text, number: self.number(at) });
@@ -412,7 +412,7 @@ impl Pass<'_, '_> {
         let body: Vec<String> = self.lines[at..at + count].iter().map(|line| line.to_string()).collect();
         self.write_code(at, 0, "{=latex}", &body);
         let message = format!("The LaTeX environment {name} is kept as raw LaTeX: only the LaTeX export shows it.");
-        self.importer.remark_once(&format!("environment {name}"), "pandoc.raw-latex", self.number(at), message);
+        self.importer.report_once(&format!("environment {name}"), "pandoc.raw-latex", self.number(at), message);
         Some(at + count)
     }
 
@@ -436,7 +436,7 @@ impl Pass<'_, '_> {
         let dropped = self.known_classes(&mut attrs);
         if !dropped.is_empty() {
             let message = format!("The div class {} is not supported: its content was kept.", dropped.join(", ."));
-            self.importer.remark_once(&format!("div {}", dropped.join(" ")), "pandoc.div", self.number(at), message);
+            self.importer.report_once(&format!("div {}", dropped.join(" ")), "pandoc.div", self.number(at), message);
         }
         let kept = !attrs.is_empty();
         self.divs.push(kept);

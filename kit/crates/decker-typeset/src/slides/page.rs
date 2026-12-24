@@ -20,14 +20,14 @@ use crate::write::NumberedNotes;
 pub(super) struct Scene<'s> {
     /// The slide.
     pub(super) slide: SlideId,
-    /// The rank of the slide, from 0: where a plan is.
+    /// The rank of the slide, from 0: where an outline is.
     pub(super) index: usize,
     /// The click the page shows; `None` for the slide with no build played.
     pub(super) click: Option<u32>,
     /// The slide's layout, put together with its theme; an empty one for a slide that
     /// names none.
     pub(super) layout: &'s Layout,
-    /// The layout's theme, when it has one: the look of a placeholder the layout does
+    /// The layout's theme, when it has one: the style of a placeholder the layout does
     /// not have.
     pub(super) theme: Option<&'s Theme>,
     /// The values of `{{slide}}`, `{{section}}`… while the elements of the layout are

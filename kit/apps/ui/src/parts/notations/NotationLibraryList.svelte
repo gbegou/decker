@@ -1,5 +1,5 @@
 <!--
-  The master notations file in the panel: the file it is read from, and its entries as a
+  The notation library in the panel: the file it is read from, and its entries as a
   list to take from, by group, searched by the panel.
 
   "Insert" and "Add to document" copy the entry into the document's `notations.toml` as it

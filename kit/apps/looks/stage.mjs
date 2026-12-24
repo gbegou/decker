@@ -96,7 +96,7 @@ export const stageScenes = {
     await step("source", () => choose(page, "View", "toggleSlideSource"));
     await choose(page, "View", "toggleSlideSource");
     await step("macros", () => choose(page, "Macros", "toggleMacros"));
-    await step("remarks", () => choose(page, "View", "toggleRemarks"));
+    await step("problems", () => choose(page, "View", "toggleProblems"));
   },
   async picker(tools) {
     const { step, rig } = tools;

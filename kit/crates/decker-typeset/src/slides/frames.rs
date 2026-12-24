@@ -3,17 +3,17 @@
 //!
 //! The simplest thing that works: the frames are worked out from the model, not read
 //! back from the pages. A slide's page has no margin and the size of the slide, and
-//! [`write()`](super::write()) places each element exactly at its rectangle, turned about
+//! [`write()`](super::write()) places each element exactly at its rectangle, rotated about
 //! its centre; so the rectangle *is* where the element's frame is on the page, in the
 //! same points. What an element draws may go beyond its frame (text too long for its
 //! box), as in PowerPoint; a click selects by the frame.
 //!
 //! Inside a group, an element's rectangle is a fraction of the group's: its frame is
-//! carried out of the group, and turned with it.
+//! carried out of the group, and rotated with it.
 
 use decker_slides::{Container, Element, ElementId, Point, Presentation, Rect, SlideId};
 
-use super::elements::look_of;
+use super::elements::appearance_of;
 
 /// Where an element is on the page of a slide.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,34 +23,34 @@ pub struct Frame {
     /// The group it is in; `None` for an element of the slide itself.
     pub group: Option<ElementId>,
     /// Its rectangle on the page, in points from the top left corner, before it is
-    /// turned.
+    /// rotated.
     pub rect: Rect,
-    /// How far it is turned clockwise about the centre of `rect`, in degrees.
+    /// How far it is rotated clockwise about the centre of `rect`, in degrees.
     pub rotation: f64,
 }
 
 impl Frame {
-    /// Whether a point of the page is inside the frame, turned as it is.
+    /// Whether a point of the page is inside the frame, rotated as it is.
     pub fn contains(&self, point: Point) -> bool {
-        // The point is turned back about the centre, then tested against the rectangle
-        // as if it were not turned.
-        let Point { x, y } = self.unturn(point);
+        // The point is rotated back about the centre, then tested against the rectangle
+        // as if it were not rotated.
+        let Point { x, y } = self.unrotate(point);
         x >= self.rect.x && x <= self.rect.right() && y >= self.rect.y && y <= self.rect.bottom()
     }
 
-    /// A point of the page turned back about the centre of the frame: where it is in
-    /// the element's own directions, as if the element were not turned. The places of
+    /// A point of the page rotated back about the centre of the frame: where it is in
+    /// the element's own directions, as if the element were not rotated. The places of
     /// the letters of an element ([`super::ElementGeometry`]) are given so.
-    pub fn unturn(&self, point: Point) -> Point {
+    pub fn unrotate(&self, point: Point) -> Point {
         let (centre_x, centre_y) = (self.rect.x + self.rect.width / 2.0, self.rect.y + self.rect.height / 2.0);
-        let back = turned(Point { x: point.x - centre_x, y: point.y - centre_y }, -self.rotation);
+        let back = rotated(Point { x: point.x - centre_x, y: point.y - centre_y }, -self.rotation);
         Point { x: back.x + centre_x, y: back.y + centre_y }
     }
 }
 
-/// An offset turned clockwise by an angle in degrees (clockwise on a page, where `y`
+/// An offset rotated clockwise by an angle in degrees (clockwise on a page, where `y`
 /// grows downwards).
-fn turned(offset: Point, degrees: f64) -> Point {
+fn rotated(offset: Point, degrees: f64) -> Point {
     let (sin, cos) = degrees.to_radians().sin_cos();
     Point { x: offset.x * cos - offset.y * sin, y: offset.x * sin + offset.y * cos }
 }
@@ -103,23 +103,23 @@ fn frames_of(elements: &[Element], click: Option<u32>) -> Vec<Frame> {
 /// Adds the frame of an element, and those of the elements inside it. `parent` is the
 /// frame of the group it is in (`group` its id), or one of no size for the page.
 fn add(element: &Element, group: Option<ElementId>, parent: &Frame, click: Option<u32>, found: &mut Vec<Frame>) {
-    let look = look_of(element, click);
-    if look.opacity <= 0.0 || element.attrs.hidden {
+    let appearance = appearance_of(element, click);
+    if appearance.opacity <= 0.0 || element.attrs.hidden {
         return;
     }
     let frame = match group {
-        None => Frame { element: element.id, group: None, rect: look.rect, rotation: look.rotation },
+        None => Frame { element: element.id, group: None, rect: appearance.rect, rotation: appearance.rotation },
         Some(_) => {
-            // Placed in the group as if it were not turned, then turned with it about
+            // Placed in the group as if it were not rotated, then rotated with it about
             // the group's centre.
-            let rect = look.rect.outside(&parent.rect);
+            let rect = appearance.rect.outside(&parent.rect);
             let centre = |rect: &Rect| Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
             let (own, of_group) = (centre(&rect), centre(&parent.rect));
-            let moved = turned(Point { x: own.x - of_group.x, y: own.y - of_group.y }, parent.rotation);
+            let moved = rotated(Point { x: own.x - of_group.x, y: own.y - of_group.y }, parent.rotation);
             let x = of_group.x + moved.x - rect.width / 2.0;
             let y = of_group.y + moved.y - rect.height / 2.0;
             let rect = Rect::new(x, y, rect.width, rect.height);
-            Frame { element: element.id, group, rect, rotation: parent.rotation + look.rotation }
+            Frame { element: element.id, group, rect, rotation: parent.rotation + appearance.rotation }
         }
     };
     found.push(frame);

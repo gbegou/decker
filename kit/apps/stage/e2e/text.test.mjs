@@ -159,7 +159,7 @@ test("a new slide takes the layout of an ordinary slide, says what to do, and is
   await page.getByText("Click to add text").waitFor();
   assert.equal(await page.getByText("Click to add a title").count(), 0);
   // One click in the empty text types there.
-  const box = await page.locator("[data-empty-place]").boundingBox();
+  const box = await page.locator("[data-empty-placeholder]").boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + 20);
   await page.keyboard.type("They carry energy");
   const text = await saved(page, file);

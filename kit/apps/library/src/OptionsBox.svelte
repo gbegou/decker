@@ -8,14 +8,14 @@
   import { libraryOptions } from "$ui/library/open.svelte";
   import { dialog } from "$ui/parts/dialog";
   import type { ManagerOptions } from "$ui/wire/ManagerOptions";
-  import type { MasterKind } from "$ui/wire/MasterKind";
+  import type { LibraryKind } from "$ui/wire/LibraryKind";
   import { say } from "$ui/words/words";
   import type { LibraryBackend } from "./backend";
 
   interface Props {
     backend: LibraryBackend;
     options: ManagerOptions;
-    kind: MasterKind;
+    kind: LibraryKind;
     /** Called when the box closes, with what was saved, if anything. */
     ondone: (options: ManagerOptions | null) => void;
   }

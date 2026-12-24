@@ -152,8 +152,8 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
         Format::Pandoc => Call::Export { session, format: ExportFormat::Pandoc, path },
     })?;
     let mut lines = vec![format!("Written: {shown_to}")];
-    if let Reply::Exported(remarks) = reply {
-        lines.extend(remarks.iter().take(20).map(|remark| format!("- {}", remark.message)));
+    if let Reply::Exported(problems) = reply {
+        lines.extend(problems.iter().take(20).map(|problem| format!("- {}", problem.message)));
     }
     Ok(Outcome::text(lines.join("\n")))
 }

@@ -97,9 +97,9 @@
     if (!path) return;
     failure = null;
     try {
-      const remarks = await importInto(backend, source, path);
+      const problems = await importInto(backend, source, path);
       await open(path);
-      imported = remarks;
+      imported = problems;
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
     }
@@ -183,9 +183,9 @@
     <div class="toast" role="status">
       {say("import.done")}
       {#if imported.length > 0}
-        <ul class="remarks" aria-label={say("import.remarks")}>
-          {#each imported as remark}
-            <li>{remark.message}</li>
+        <ul class="problems" aria-label={say("import.problems")}>
+          {#each imported as problem}
+            <li>{problem.message}</li>
           {/each}
         </ul>
       {/if}
@@ -254,7 +254,7 @@
   form.join button {
     align-self: flex-end;
   }
-  .remarks {
+  .problems {
     margin: 6px 0;
     padding-left: 1.2rem;
   }

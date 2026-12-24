@@ -2,7 +2,7 @@
 //!
 //! A check of the document, an import, an export and the typesetter all report the same
 //! way: a list of [`Diagnostic`]s. A diagnostic is not a Rust error (nothing failed); it
-//! is a remark for the person, with the place it is about, which a window can list and
+//! is a problem for the person, with the place it is about, which a window can list and
 //! jump to. The libraries never mention menus or windows in them.
 
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,7 @@ pub enum Place {
     Slide {
         /// The slide.
         slide: u64,
-        /// The element of the slide, when the remark is about one.
+        /// The element of the slide, when the problem is about one.
         element: Option<u64>,
     },
 }
@@ -74,15 +74,15 @@ impl Place {
     }
 }
 
-/// One remark about a document.
+/// One problem about a document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Diagnostic {
     /// How much it matters.
     pub severity: Severity,
-    /// A short name that does not change, for the kind of remark: `citation.unknown`.
+    /// A short name that does not change, for the kind of problem: `citation.unknown`.
     /// A window can use it to offer a fix or to let the person silence the kind.
     pub code: &'static str,
-    /// The remark, as a sentence.
+    /// The problem, as a sentence.
     pub message: String,
     /// What it is about.
     pub place: Place,

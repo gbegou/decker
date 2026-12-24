@@ -12,7 +12,7 @@ use super::{transaction, Change, EditError, Editor, Selection};
 use crate::element::{Element, ElementId, ElementKind};
 use crate::operation::Operation;
 use crate::presentation::Presentation;
-use crate::reuse::{Brought, BroughtLook};
+use crate::reuse::{Brought, BroughtFormatting};
 use crate::slide::{SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
 
@@ -167,7 +167,7 @@ impl Editor<'_> {
     }
 
     /// Inserts slides brought from another presentation after those selected (or at the
-    /// end), with their look or this presentation's. They are selected after.
+    /// end), with their formatting or this presentation's. They are selected after.
     ///
     /// # Errors
     ///
@@ -176,15 +176,15 @@ impl Editor<'_> {
         &mut self,
         selection: &Selection,
         mut brought: Brought,
-        look: BroughtLook,
+        formatting: BroughtFormatting,
     ) -> Result<Change, EditError> {
         if brought.slides.is_empty() {
             return Err(EditError::EmptyClipboard);
         }
         brought.fit(self.presentation.settings.size);
-        let arrived = match look {
-            BroughtLook::Theirs => keeping_theirs(self.presentation, &brought),
-            BroughtLook::Ours => taking_ours(self.presentation, &brought),
+        let arrived = match formatting {
+            BroughtFormatting::Theirs => keeping_theirs(self.presentation, &brought),
+            BroughtFormatting::Ours => taking_ours(self.presentation, &brought),
         };
         let chosen = selection.slides(self.presentation);
         let ranks = chosen.iter().filter_map(|id| self.presentation.slide_index(*id));
@@ -209,7 +209,7 @@ impl Editor<'_> {
     /// Gives the presentation the layouts and themes of another, or of a file of layouts.
     /// Those of the same name are replaced, those it lacks are added; its other layouts stay,
     /// in the first theme brought; the themes nothing uses any more go. So every slide
-    /// takes the new look, and keeps its content.
+    /// takes the new formatting, and keeps its content.
     ///
     /// # Errors
     ///

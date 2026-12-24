@@ -48,7 +48,7 @@ impl Editor<'_> {
             return Err(EditError::Unfit("The crop must keep part of the picture."));
         }
         let (mut picture, mut attrs) = (picture.clone(), element.attrs.clone());
-        attrs.rect = kept_rect(attrs.rect, attrs.rotation, seen(&picture), mirrored(crop, &picture), natural);
+        attrs.rect = kept_rect(attrs.rect, attrs.rotation, seen(&picture), flipped(crop, &picture), natural);
         picture.picture.crop = (crop != Crop::default()).then_some(crop);
         let operations = vec![
             Operation::SetElementAttrs { element: id, attrs },
@@ -60,12 +60,12 @@ impl Editor<'_> {
 
 /// What a picture has cut off now, as it is seen on the slide.
 fn seen(picture: &crate::kinds::PictureBox) -> Crop {
-    mirrored(picture.picture.crop.unwrap_or_default(), picture)
+    flipped(picture.picture.crop.unwrap_or_default(), picture)
 }
 
-/// What is cut off the edges of a picture, as seen on the slide: a mirrored picture shows
+/// What is cut off the edges of a picture, as seen on the slide: a flipped picture shows
 /// its left edge on the right.
-fn mirrored(crop: Crop, picture: &crate::kinds::PictureBox) -> Crop {
+fn flipped(crop: Crop, picture: &crate::kinds::PictureBox) -> Crop {
     let (left, right) = if picture.flip_horizontal { (crop.right, crop.left) } else { (crop.left, crop.right) };
     let (top, bottom) = if picture.flip_vertical { (crop.bottom, crop.top) } else { (crop.top, crop.bottom) };
     Crop { left, bottom, right, top }

@@ -13,11 +13,11 @@ use decker_doc::edit::{Command, Query};
 use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
-    BibChange, InkChange, Input, LibraryChange, MasterKind, NotationChange, NotationLibraryChange, PersonSaid,
+    BibChange, InkChange, Input, LibraryChange, LibraryKind, NotationChange, NotationLibraryChange, PersonSaid,
     Presenting, SlideInput, SlidesPdf, Spelled, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
-use decker_slides::{BroughtLook, SlideId};
+use decker_slides::{BroughtFormatting, SlideId};
 use decker_typeset::pdf_pages::PagePart;
 use serde::Deserialize;
 use ts_rs::TS;
@@ -524,8 +524,8 @@ pub enum Call {
         path: String,
         /// The slides to bring, by rank from 0 in the other presentation.
         slides: Vec<usize>,
-        /// Whether they take the look of this presentation or keep theirs.
-        look: BroughtLook,
+        /// Whether they take the formatting of this presentation or keep theirs.
+        formatting: BroughtFormatting,
     },
     /// The natural size of a picture of a presentation, by its path in the folder: what a crop
     /// is measured in. Answered by [`Reply::PictureSize`].
@@ -605,7 +605,7 @@ pub enum Call {
         /// What to do. Boxed because it is large.
         change: Box<BibChange>,
     },
-    /// The person's master library, for the panel: summaries of its entries. `reload` reads
+    /// The person's library, for the panel: summaries of its entries. `reload` reads
     /// the file again. Answered by [`Reply::Library`].
     Library {
         /// The session.
@@ -613,18 +613,18 @@ pub enum Call {
         /// Whether to read the file again rather than use what was read.
         reload: bool,
     },
-    /// Chooses a master file (the `.bib` library or the notations file) or clears the
+    /// Chooses a library file (the `.bib` library or the notations file) or clears the
     /// setting that names it, and reads it. Answered by [`Reply::LibraryChanged`], or
     /// [`Reply::Failed`].
     ChooseLibrary {
         /// The session.
         session: SessionId,
-        /// Which master file.
-        kind: MasterKind,
+        /// Which library file.
+        kind: LibraryKind,
         /// The path of the file; `None` clears the setting.
         path: Option<String>,
     },
-    /// The person's master notations file, for the panel: summaries of its entries.
+    /// The person's notation library, for the panel: summaries of its entries.
     /// `reload` reads the file again. Answered by [`Reply::NotationLibrary`].
     NotationLibrary {
         /// The session.
@@ -632,7 +632,7 @@ pub enum Call {
         /// Whether to read the file again rather than use what was read.
         reload: bool,
     },
-    /// Changes the master notations file (sends entries of the document to it). Not a step
+    /// Changes the notation library (sends entries of the document to it). Not a step
     /// of undo. Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
     ChangeNotationLibrary {
         /// The session.

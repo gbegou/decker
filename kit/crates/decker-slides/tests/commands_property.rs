@@ -129,7 +129,7 @@ fn on_elements(presentation: &Presentation, pick: &Pick) -> (Command, Selection)
         2 => Command::Nudge(Point { x: small, y: -small }),
         3 => Command::Align([Alignment::Left, Alignment::Middle, Alignment::Bottom][pick.c % 3]),
         4 => Command::Distribute(if pick.c.is_multiple_of(2) { Axis::Horizontal } else { Axis::Vertical }),
-        5 => Command::Mirror(if pick.c.is_multiple_of(2) { Axis::Horizontal } else { Axis::Vertical }),
+        5 => Command::Flip(if pick.c.is_multiple_of(2) { Axis::Horizontal } else { Axis::Vertical }),
         6 => Command::Reorder([Order::Front, Order::Back, Order::Forward, Order::Backward][pick.c % 4]),
         7 => Command::Group,
         8 => Command::Ungroup,

@@ -3,7 +3,7 @@ import type { Place } from "./Place";
 import type { Severity } from "./Severity";
 
 /**
- * One remark about a document.
+ * One problem about a document.
  */
 export type Diagnostic = { 
 /**
@@ -11,12 +11,12 @@ export type Diagnostic = {
  */
 severity: Severity, 
 /**
- * A short name that does not change, for the kind of remark: `citation.unknown`.
+ * A short name that does not change, for the kind of problem: `citation.unknown`.
  * A window can use it to offer a fix or to let the person silence the kind.
  */
 code: string, 
 /**
- * The remark, as a sentence.
+ * The problem, as a sentence.
  */
 message: string, 
 /**

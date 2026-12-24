@@ -161,7 +161,7 @@ fn read_within(source: &str, file: &str) -> Imported {
     };
     for error in source.root().errors() {
         let message = format!("Could not read the Typst source: {}.", error.message);
-        importer.remark("typst.syntax", importer.line(error.span), message);
+        importer.report("typst.syntax", importer.line(error.span), message);
     }
     if let Some(markup) = source.root().cast::<ast::Markup>() {
         importer.numbered_equations = numbers_equations(markup);
@@ -203,7 +203,7 @@ impl Importer<'_> {
     }
 
     /// Notes something that was not understood, at the line of a part of the source.
-    fn remark(&mut self, code: &'static str, line: usize, message: String) {
+    fn report(&mut self, code: &'static str, line: usize, message: String) {
         let place = Place::File { name: self.file.to_string(), line: Some(line) };
         self.diagnostics.push(Diagnostic::warning(code, place, message));
     }

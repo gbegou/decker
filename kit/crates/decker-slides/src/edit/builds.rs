@@ -15,7 +15,7 @@ use crate::slide::Slide;
 /// How long a move made by dragging at a click takes, in seconds.
 const DRAGGED_SECONDS: f64 = 0.6;
 
-/// Gives an element a new place or turn as of a click: in its build at that click, in a
+/// Gives an element a new place or rotation as of a click: in its build at that click, in a
 /// new one, or in its own attributes at click 0 when nothing says otherwise.
 fn change_at(attrs: &mut ElementAttrs, click: u32, changes: Changes) {
     // The last build of the click that changes the same thing, else the last of the
@@ -175,7 +175,7 @@ impl Editor<'_> {
         self.commit(transaction(if click == 0 { "Move" } else { "Move on click" }, operations), selection.clone())
     }
 
-    /// Turns the elements selected to an angle as of a click, as [`Editor::place_at`]
+    /// Rotates the elements selected to an angle as of a click, as [`Editor::place_at`]
     /// moves them.
     ///
     /// # Errors

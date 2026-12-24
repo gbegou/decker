@@ -42,7 +42,7 @@
     const { seconds, frames } = playingOf(slide, now);
     for (const [element, instants] of frames) {
       const node = untrack(() => nodes[element]);
-      const through = instants.map((frame) => ({ ...placedAt(frame.look, size) }));
+      const through = instants.map((frame) => ({ ...placedAt(frame.appearance, size) }));
       if (node) playing.push(node.animate(through, { duration: seconds * 1000, fill: "backwards" }));
     }
   });

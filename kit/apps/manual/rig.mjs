@@ -53,13 +53,13 @@ async function serveApp(name, work) {
 export async function start(config = {}) {
   // Everything is under one folder, whose name shows in no picture.
   const work = await mkdtemp(join(tmpdir(), "decker-manual-"));
-  const configFolder = join(work, "config");
-  await mkdir(configFolder);
-  for (const [name, content] of Object.entries(config)) await writeFile(join(configFolder, name), content);
+  const settingsFolder = join(work, "config");
+  await mkdir(settingsFolder);
+  for (const [name, content] of Object.entries(config)) await writeFile(join(settingsFolder, name), content);
   const servePort = await freePort();
   const serve = spawn(decker, ["serve", "--port", String(servePort), "--assistants"], {
     stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+    env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder },
   });
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
@@ -74,7 +74,7 @@ export async function start(config = {}) {
     work,
     /** The `decker` program. */
     decker,
-    configFolder,
+    settingsFolder,
     /** A fresh copy of a sample (`pendulum`, `pendulum-talk`), in a folder of that name. */
     async copy(name) {
       const folder = join(work, `copy-${++copies}`, name);

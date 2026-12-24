@@ -3,6 +3,6 @@
 /**
  * The ready-made outlines the Insert menu offers besides rectangles and ellipses. Each
  * becomes a closed [`ShapeKind::Path`] (see [`Polygon::path`]): once on the slide it is
- * an ordinary path, filled, outlined, holding text, mirrored and animated as any shape.
+ * an ordinary path, filled, outlined, holding text, flipped and animated as any shape.
  */
 export type Polygon = "Triangle" | "Diamond" | "Pentagon" | "Hexagon" | "Star" | "Callout" | "BlockArrow";

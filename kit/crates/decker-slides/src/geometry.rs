@@ -31,10 +31,10 @@ pub struct Point {
     pub y: f64,
 }
 
-/// A direction along which things are aligned, spread out or mirrored.
+/// A direction along which things are aligned, spread out or flipped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Axis {
-    /// Left to right: mirrored this way, left and right change places.
+    /// Left to right: flipped this way, left and right change places.
     Horizontal,
     /// Top to bottom.
     Vertical,
@@ -73,13 +73,13 @@ impl Rect {
     /// are placed in.
     pub const UNIT: Rect = Rect::new(0.0, 0.0, 1.0, 1.0);
 
-    /// The rectangle to give a turned element whose content now takes `to` rather than this
-    /// one, for what it shows to stay where it is: an element turns about its centre, which
+    /// The rectangle to give a rotated element whose content now takes `to` rather than this
+    /// one, for what it shows to stay where it is: an element rotates about its centre, which
     /// moves with its rectangle. `rotation` is in degrees, clockwise.
     pub fn replaced(&self, to: Rect, rotation: f64) -> Rect {
         let along = to.x + to.width / 2.0 - self.x - self.width / 2.0;
         let aside = to.y + to.height / 2.0 - self.y - self.height / 2.0;
-        // Without a turn, exactly what was asked: no rounding on the way.
+        // Without a rotation, exactly what was asked: no rounding on the way.
         if rotation == 0.0 {
             return to;
         }

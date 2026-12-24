@@ -10,7 +10,7 @@
 //! The same reading serves a presentation (`crate::slides::geometry`): what it needs of
 //! what was written is gathered in [`Traces`], which both writers can give. One label is
 //! a presentation's own: the box of an element ([`ELEMENT_LABEL`]), read as if it were
-//! not turned, so that the places of a turned text box are in its own directions.
+//! not rotated, so that the places of a rotated text box are in its own directions.
 //!
 //! *Written for Typst 0.14. What to check at an upgrade: `Frame::items`, `FrameItem`,
 //! `TextItem` and `Glyph` (their spans and ranges), `GroupItem::label`,
@@ -33,7 +33,7 @@ use crate::write::{Written, ATOM_LABEL, BLOCK_LABEL, TEXT_LABEL};
 pub(crate) const COPY_LABEL: &str = "decker-copy";
 
 /// The start of the label of the box that holds what an element of a slide is:
-/// `decker-e-7` is element 7. What is inside is read as if the element were not turned.
+/// `decker-e-7` is element 7. What is inside is read as if the element were not rotated.
 pub(crate) const ELEMENT_LABEL: &str = "decker-e-";
 
 /// What the reading needs to know of what the pages were written from: the same for a
@@ -148,10 +148,10 @@ pub(crate) fn read_pages(
     Found { spots: reader.spots, anchors: reader.anchors, boxes: reader.boxes }
 }
 
-/// Where the inside of a frame is on its page once its turn is taken away: moved so
+/// Where the inside of a frame is on its page once its rotation is taken away: moved so
 /// that its centre stays where it is. `inside` is how the frame is placed, turn
 /// included; `size` is its size.
-fn unturned(inside: Transform, size: Point) -> Transform {
+fn unrotated(inside: Transform, size: Point) -> Transform {
     let centre = Point::new(size.x * 0.5, size.y * 0.5).transform(inside);
     Transform::translate(centre.x - size.x * 0.5, centre.y - size.y * 0.5)
 }
@@ -170,7 +170,7 @@ fn spot(page: usize, transform: Transform, from: Point, to: Point) -> Spot {
 
 impl Reader<'_> {
     /// Reads a frame: a page, or a group of things inside one. `transform` is how the
-    /// frame is moved (and possibly turned or scaled) on its page.
+    /// frame is moved (and possibly rotated or scaled) on its page.
     fn frame(&mut self, frame: &Frame, transform: Transform, page: usize) {
         for (position, item) in frame.items() {
             let here = transform.pre_concat(Transform::translate(position.x, position.y));
@@ -181,7 +181,7 @@ impl Reader<'_> {
                     let label = group.label.map(|label| label.resolve());
                     match label.as_ref().map(|label| label.as_str()) {
                         Some(COPY_LABEL) => continue,
-                        Some(label) if label.starts_with(ELEMENT_LABEL) => inside = unturned(inside, size),
+                        Some(label) if label.starts_with(ELEMENT_LABEL) => inside = unrotated(inside, size),
                         Some(label) => self.labelled(label, spot(page, inside, Point::zero(), size)),
                         None => {}
                     }

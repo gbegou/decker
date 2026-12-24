@@ -21,7 +21,7 @@
 //!
 //! A slide is a tree of shapes (`p:spTree`): `p:sp` (a text box or a drawn shape, which
 //! may hold text), `p:pic` (a picture), `p:graphicFrame` (a table), `p:grpSp` (a group).
-//! Each has a frame (`a:xfrm`): its place and size in English Metric Units, its turn. Its
+//! Each has a frame (`a:xfrm`): its place and size in English Metric Units, its orientation. Its
 //! text is a `p:txBody` of paragraphs (`a:p`) made of runs (`a:r`), as in Word:
 //!
 //! ```xml
@@ -41,17 +41,17 @@
 //!
 //! - The size of the slides; the first theme as the slide master, with its colors and
 //!   fonts (`theme1.xml`), its background, its elements and its placeholders; every
-//!   layout, with its background, elements and placeholders and the look of their text;
+//!   layout, with its background, elements and placeholders and the style of their text;
 //!   the themes slides use as layouts.
 //! - Slides with their layout, name, background, section (PowerPoint's sections) and
 //!   visibility (a slide not in the talk is a hidden slide, `show="0"`), and
 //!   their elements: text boxes with paragraphs, runs and their character styles, bullets
-//!   and their levels, alignment; pictures with their crop, mask and mirroring; shapes,
-//!   lines, arrows and paths; tables with merged cells, fills and rules; groups; turns.
+//!   and their levels, alignment; pictures with their crop, mask and flipping; shapes,
+//!   lines, arrows and paths; tables with merged cells, fills and rules; groups; rotations.
 //! - Formulas as Office math (the Word export's [`crate::math::omml`]), in the text and
 //!   as elements of their own; speaker notes; the slide number as PowerPoint's field
 //!   (`{{number}}` in a text); transitions; builds as PowerPoint's animations (fades in
-//!   and out, motion, growing, turning, colors).
+//!   and out, motion, growing, rotating, colors).
 //!
 //! What PowerPoint cannot be given is not dropped silently: each such place is a
 //! [`Diagnostic`] naming its slide in what [`write()`] gives. Typst elements are not
@@ -135,7 +135,7 @@ struct Writer<'a> {
     /// The text written last held a formula as Office math, so that its shape needs a
     /// stand-in (see `elements.rs`).
     wrote_math: bool,
-    /// The kinds of remarks made once for the whole file.
+    /// The kinds of problems reported once for the whole file.
     said: BTreeSet<&'static str>,
     /// What could not be written as it is.
     diagnostics: Vec<Diagnostic>,
@@ -149,7 +149,7 @@ struct Part {
     shape_id: u32,
     /// Where it is, in words, for the diagnostics: "Slide 3", "The layout “Title”".
     place: String,
-    /// The rank of the slide, from 0, for a slide: what its plan and its fields show.
+    /// The rank of the slide, from 0, for a slide: what its outline and its fields show.
     slide: Option<usize>,
 }
 

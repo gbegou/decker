@@ -2,7 +2,7 @@
 //!
 //! A picture is a `p:pic`: its file named by a relationship of the part (`a:blip`), what
 //! is cut off it (`a:srcRect`, in 100 000ths of the picture off each edge), its frame
-//! (mirrored with `flipH` and `flipV`) and the shape it is cut to (a rectangle, an
+//! (flipped with `flipH` and `flipV`) and the shape it is cut to (a rectangle, an
 //! ellipse, a rectangle with rounded corners).
 //!
 //! decker measures a crop in points of the picture's natural size, which is read from the
@@ -16,7 +16,7 @@ use std::path::{Component, Path};
 use decker_slides::{Mask, PictureBox, Video};
 
 use super::elements::Placed;
-use super::markup::{share, Turn};
+use super::markup::{share, Orientation};
 use super::{Part, Writer};
 use crate::docx::pictures::{size, Media};
 
@@ -48,14 +48,17 @@ impl Writer<'_> {
         } else {
             String::new()
         };
-        let turn =
-            Turn { flip_horizontal: picture.flip_horizontal, flip_vertical: picture.flip_vertical, ..Turn::default() };
+        let orientation = Orientation {
+            flip_horizontal: picture.flip_horizontal,
+            flip_vertical: picture.flip_vertical,
+            ..Orientation::default()
+        };
         format!(
             "<p:pic><p:nvPicPr>{}<p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>\
              <p:blipFill><a:blip r:embed=\"{id}\"/>{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
              <p:spPr>{}{}</p:spPr></p:pic>",
             placed.identity(&picture.picture.alt),
-            placed.frame("a:xfrm", turn),
+            placed.frame("a:xfrm", orientation),
             mask(picture.mask)
         )
     }

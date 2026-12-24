@@ -1,5 +1,5 @@
 <!--
-  One entry of the master library in the list: a summary with its keywords (which can be
+  One entry of the library in the list: a summary with its keywords (which can be
   edited in place, written to the library file at once), whether the document has it, and
   what can be done with it: cite it, add it to the document, select it with others.
 -->

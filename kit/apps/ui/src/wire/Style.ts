@@ -22,7 +22,7 @@ size: number | null,
  */
 color: Color | null, 
 /**
- * The accent: the color of what stands out (the current section of a plan, the
+ * The accent: the color of what stands out (the current section of an outline, the
  * header of a table).
  */
 accent: Color | null, 

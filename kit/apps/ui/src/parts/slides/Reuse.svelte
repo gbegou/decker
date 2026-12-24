@@ -23,8 +23,8 @@
   <SlidePicker
     overview={reuse.picker.overview}
     name={nameOf(reuse.picker.path)}
-    onbring={(slides, look) => {
-      void reuse.bring(slides, look);
+    onbring={(slides, formatting) => {
+      void reuse.bring(slides, formatting);
       onclose();
     }}
     onclose={() => {

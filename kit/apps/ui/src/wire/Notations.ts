@@ -27,15 +27,15 @@ languages: Array<string>,
  */
 unused: Array<string>, 
 /**
- * The entries the text uses that the file lacks and the master file has.
+ * The entries the text uses that the file lacks and the library file has.
  */
 missing: Array<string>, 
 /**
- * The groups of the master notations file (to file an entry in), parents first.
+ * The groups of the notation library (to file an entry in), parents first.
  */
 library_groups: Array<GroupRow>, 
 /**
- * The tags of the master notations file.
+ * The tags of the notation library.
  */
 library_tags: Array<string>, 
 /**

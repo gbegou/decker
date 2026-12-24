@@ -225,7 +225,7 @@ export const writeScenes = {
     });
     await step("versions-low", () => page.getByRole("region", { name: "Sharing" }).scrollIntoViewIfNeeded());
     await step("four-panels", async () => {
-      for (const one of ["toggleReview", "toggleDocument", "toggleRemarks"]) await choose(page, "View", one);
+      for (const one of ["toggleReview", "toggleDocument", "toggleProblems"]) await choose(page, "View", one);
     });
   },
   async spelling({ open, step }) {
@@ -255,9 +255,9 @@ export const writeScenes = {
   },
   async problems({ open, step }) {
     const page = await paper(open, (text) => text.replace("@munk1998", "@nobody2020").replace("$ {#eq:waves}", "+ nosuchthing $ {#eq:waves}"));
-    await step("remarks", async () => {
+    await step("problems", async () => {
       await page.waitForTimeout(600);
-      if (!(await page.getByRole("region", { name: "Problems" }).count())) await choose(page, "View", "toggleRemarks");
+      if (!(await page.getByRole("region", { name: "Problems" }).count())) await choose(page, "View", "toggleProblems");
     });
     await step("page", () => scroll(page, 900));
   },

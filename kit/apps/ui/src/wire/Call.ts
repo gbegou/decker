@@ -3,16 +3,16 @@ import type { Access } from "./Access";
 import type { BibChange } from "./BibChange";
 import type { Block } from "./Block";
 import type { BlockId } from "./BlockId";
-import type { BroughtLook } from "./BroughtLook";
+import type { BroughtFormatting } from "./BroughtFormatting";
 import type { Command } from "./Command";
 import type { DiagnosisCall } from "./DiagnosisCall";
 import type { ExportFormat } from "./ExportFormat";
 import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
 import type { LibraryChange } from "./LibraryChange";
+import type { LibraryKind } from "./LibraryKind";
 import type { MacroScope } from "./MacroScope";
 import type { ManagerCall } from "./ManagerCall";
-import type { MasterKind } from "./MasterKind";
 import type { NotationChange } from "./NotationChange";
 import type { NotationLibraryChange } from "./NotationLibraryChange";
 import type { PagePart } from "./PagePart";
@@ -489,9 +489,9 @@ path: string,
  */
 slides: Array<number>, 
 /**
- * Whether they take the look of this presentation or keep theirs.
+ * Whether they take the formatting of this presentation or keep theirs.
  */
-look: BroughtLook, } } | { "type": "SlidesPictureSize", "value": { 
+formatting: BroughtFormatting, } } | { "type": "SlidesPictureSize", "value": { 
 /**
  * The session.
  */
@@ -582,9 +582,9 @@ reload: boolean, } } | { "type": "ChooseLibrary", "value": {
  */
 session: SessionId, 
 /**
- * Which master file.
+ * Which library file.
  */
-kind: MasterKind, 
+kind: LibraryKind, 
 /**
  * The path of the file; `None` clears the setting.
  */

@@ -18,11 +18,11 @@ name: string | null,
  */
 imported: Array<string>, 
 /**
- * The names copied from the master file or sent to it, with what they needed.
+ * The names copied from the library file or sent to it, with what they needed.
  */
 copied: Array<string>, 
 /**
- * The names the master file has differently and that were left as they were.
+ * The names the library file has differently and that were left as they were.
  */
 clashes: Array<string>, 
 /**

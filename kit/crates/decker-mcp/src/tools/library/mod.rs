@@ -19,7 +19,7 @@ mod read;
 use std::path::PathBuf;
 
 use decker_science::bib::{count_keywords, near_duplicates};
-use decker_session::{MasterKind, OpenLibrary, Profile, Settings};
+use decker_session::{LibraryKind, OpenLibrary, Profile, Settings};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -44,7 +44,7 @@ pub(super) fn tools() -> Vec<Tool> {
         |desk: &Desk, caller: &Caller, asked: Which| {
             let profile = desk.host().library_settings().profile();
             // Without a library there are no keywords, and the profile is still there.
-            let library = opened(desk, caller, asked.library.as_deref(), MasterKind::Bibliography);
+            let library = opened(desk, caller, asked.library.as_deref(), LibraryKind::Bibliography);
             Ok(Outcome::text(described(&profile, library.as_ref().ok())))
         },
     ));
@@ -63,7 +63,7 @@ struct Which {
 
 /// The library a tool is about: a file, or the person's own, which needs no question since they
 /// named it in decker themselves.
-fn opened(desk: &Desk, caller: &Caller, library: Option<&str>, kind: MasterKind) -> Result<OpenLibrary, Stop> {
+fn opened(desk: &Desk, caller: &Caller, library: Option<&str>, kind: LibraryKind) -> Result<OpenLibrary, Stop> {
     let own = desk.host().library_settings().library(kind);
     let path: PathBuf = match library.map(str::trim).filter(|written| !written.is_empty()) {
         Some(written) => {

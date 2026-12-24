@@ -110,7 +110,7 @@ fn a_presentation_without_themes_comes_back_without_them() {
     let attrs = ElementAttrs { rect: Rect::new(10.0, 20.0, 30.0, 40.0), ..ElementAttrs::default() };
     presentation.push_element(&Container::Slide(slide), attrs, ElementKind::Shape(Shape::default()));
     let imported = round_trip(&presentation, std::path::Path::new("."));
-    // The file's master is a theme of Office's look: it comes back as a theme.
+    // The file's master is Office's theme: it comes back as a theme.
     assert_eq!(imported.presentation.themes().len(), 1);
     assert_eq!(imported.presentation.themes()[0].style, decker_slides::Style::default());
     assert!(imported.presentation.layouts().is_empty());

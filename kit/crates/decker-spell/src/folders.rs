@@ -40,11 +40,11 @@ impl Source {
 /// `~/Library/Application Support/decker` on macOS, `%APPDATA%\decker` on Windows.
 /// `None` when the system does not say where the person's home is.
 ///
-/// The environment variable `DECKER_CONFIG_FOLDER`, when it is set and not empty, names the
+/// The environment variable `DECKER_SETTINGS_FOLDER`, when it is set and not empty, names the
 /// folder instead. Tests and demonstrations use it to keep the real settings of the person
 /// who runs them untouched.
-pub fn config_folder() -> Option<PathBuf> {
-    if let Some(folder) = std::env::var_os("DECKER_CONFIG_FOLDER").filter(|folder| !folder.is_empty()) {
+pub fn settings_folder() -> Option<PathBuf> {
+    if let Some(folder) = std::env::var_os("DECKER_SETTINGS_FOLDER").filter(|folder| !folder.is_empty()) {
         return Some(PathBuf::from(folder));
     }
     let home = std::env::var_os("HOME").map(PathBuf::from);
@@ -61,7 +61,7 @@ pub fn config_folder() -> Option<PathBuf> {
 impl Folders {
     /// The usual folders of this computer: the person's and the system's.
     pub fn standard() -> Folders {
-        Folders { person: config_folder().map(|folder| folder.join("dictionaries")), system: system_folders() }
+        Folders { person: settings_folder().map(|folder| folder.join("dictionaries")), system: system_folders() }
     }
 
     /// The `.dic` files found in the folders, the person's first. A folder one level

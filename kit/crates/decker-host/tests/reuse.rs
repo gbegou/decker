@@ -54,7 +54,7 @@ fn slides_come_from_a_file_open_elsewhere_and_are_saved_with_it() {
     assert_eq!(seen["value"]["slides"][0]["title"], "Théorie.dks", "{}", seen["type"]);
 
     let (ours, session) = talk(&host, home.path(), "Exposé.dks", "Ocean");
-    let bring = json!({"session": session, "path": theirs, "slides": [0], "look": "Theirs"});
+    let bring = json!({"session": session, "path": theirs, "slides": [0], "formatting": "Theirs"});
     let brought = call(&host, "SlidesBring", bring);
     assert_eq!(brought["type"], "SlidesBrought", "{brought}");
     assert_eq!(brought["value"]["missing"], json!([]));

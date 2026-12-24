@@ -9,7 +9,7 @@ use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::animation::{Look, Step};
+use crate::animation::{Appearance, Step};
 use crate::geometry::Rect;
 use crate::kinds::{Formula, Group, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::reveal::Reveal;
@@ -48,7 +48,7 @@ pub struct ElementAttrs {
     /// Where it stands and how big it is: in points on a slide, in fractions of the group
     /// inside a group (see [`Rect`]).
     pub rect: Rect,
-    /// How far it is turned clockwise about its centre, in degrees.
+    /// How far it is rotated clockwise about its centre, in degrees.
     pub rotation: f64,
     /// How it changes as the presenter clicks, in the order of their clicks.
     pub steps: Vec<Step>,
@@ -61,7 +61,7 @@ pub struct ElementAttrs {
     /// It sits here and not on the text body because tables and pictures have texts
     /// too: one field answers "language of this box" for every kind.
     pub language: Option<String>,
-    /// Kept where it is: the canvas does not move, resize or turn it; it is still
+    /// Kept where it is: the canvas does not move, resize or rotate it; it is still
     /// selected and changed in its panel. (`serde(default)`: a window or a script that
     /// does not know the field sends none, which is "not locked".)
     #[serde(default)]
@@ -93,7 +93,7 @@ pub enum ElementKind {
     Formula(Formula),
     /// Typst markup: a drawing or a plot made with Typst's packages.
     Typst(TypstBox),
-    /// The sections of the presentation, the current one stressed: a "plan".
+    /// The sections of the presentation, the current one stressed.
     Outline(Outline),
     /// The list of the entries cited.
     References(References),
@@ -213,9 +213,9 @@ impl Element {
         own.chain(inside).max().unwrap_or(0).max(self.last_reveal())
     }
 
-    /// How the element looks at a click (see [`Look::at`]).
-    pub fn look_at(&self, click: u32) -> Look {
-        Look::at(self.attrs.rect, self.attrs.rotation, &self.attrs.steps, click)
+    /// How the element looks at a click (see [`Appearance::at`]).
+    pub fn appearance_at(&self, click: u32) -> Appearance {
+        Appearance::at(self.attrs.rect, self.attrs.rotation, &self.attrs.steps, click)
     }
 
     /// A label for a list such as the builds of a slide: the element's name, else its

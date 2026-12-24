@@ -70,7 +70,7 @@ function belonging(started, before) {
 /** Starts a program; gives what stops it, and the times of its log in milliseconds. */
 function start(program) {
   const config = mkdtempSync(join(tmpdir(), "decker-measure-"));
-  const env = { ...process.env, DECKER_CONFIG_FOLDER: config };
+  const env = { ...process.env, DECKER_SETTINGS_FOLDER: config };
   const began = Date.now();
   const child = spawn(program, ["--debug"], { env, stdio: "ignore" });
   child.once("error", (error) => console.error(`${program}: ${error.message}`));

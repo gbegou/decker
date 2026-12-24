@@ -23,7 +23,7 @@
 //!
 //! | File | Commands |
 //! |---|---|
-//! | `elements.rs` | moving, resizing, turning, nudging, aligning, grouping, deleting and duplicating elements; what an inspector changes |
+//! | `elements.rs` | moving, resizing, rotating, nudging, aligning, grouping, deleting and duplicating elements; what an inspector changes |
 //! | `insert.rs` | a new element of each kind, with a rectangle that suits it |
 //! | `clipboard.rs` | copy, cut and paste of slides, elements and text |
 //! | `typing.rs` | typing and deleting in a text, paragraphs split and joined, character styles |
@@ -101,7 +101,7 @@ use crate::presentation::{Container, Presentation};
 use crate::review::Stale;
 use crate::slide::SlideId;
 
-pub use arrange::{align, align_to_slide, distribute, distribute_on_slide, mirror, place, reorder, Alignment, Order};
+pub use arrange::{align, align_to_slide, distribute, distribute_on_slide, flip, place, reorder, Alignment, Order};
 pub use clipboard::Clipboard;
 pub use command::Command;
 /// Who is editing and when: the same as a document's (see [`decker_doc::edit::Stamp`]).

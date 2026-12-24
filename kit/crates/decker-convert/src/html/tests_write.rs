@@ -26,7 +26,7 @@ fn headings_and_escaping() {
     assert_eq!(write_blocks(&[deep]), "<h6>d</h6>");
 }
 
-/// Every look is an element around its characters; a link is an `<a>`.
+/// Every style is an element around its characters; a link is an `<a>`.
 #[test]
 fn styles_and_links() {
     let style = |change: fn(&mut CharStyle)| {

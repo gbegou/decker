@@ -47,8 +47,8 @@ impl Host {
                 let engine = Arc::clone(&self.engine);
                 self.with_other(&path, |mut other| Reply::SlidesOverview(Box::new(other.open.overview(&engine))))
             }
-            Call::SlidesBring { session, path, slides, look } => self.with_other(&path, |other| {
-                self.change_slides(session, move |open| brought(open.bring_slides(&other.open, &slides, look)))
+            Call::SlidesBring { session, path, slides, formatting } => self.with_other(&path, |other| {
+                self.change_slides(session, move |open| brought(open.bring_slides(&other.open, &slides, formatting)))
             }),
             Call::CompareSlides { session, version, later } => self.compare_slides(session, &version, later.as_ref()),
             Call::SlidesPictureSize { session, source } => {

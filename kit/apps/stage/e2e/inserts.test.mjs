@@ -1,5 +1,5 @@
 // decker Stage from end to end: the Insert menu (ready-made shapes, Typst elements,
-// slides made for a purpose, the fields of the footer) and the Arrange menu (mirror,
+// slides made for a purpose, the fields of the footer) and the Arrange menu (flip,
 // lock, hide, the list of the slide's elements, the grid), and the page of keys.
 //
 // Every test opens a fresh copy of the sample presentation (crates/decker-typeset/
@@ -68,30 +68,30 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   assert.match(toml, /shape = "Path"/);
   assert.match(toml, /cetz-plot:0\.1\.4/);
   assert.match(toml, /type = "references"/);
-  // Nothing was refused by Typst: no remark of an error (the panel of remarks opens by itself on one).
+  // Nothing was refused by Typst: no problem of an error (the panel of problems opens by itself on one).
   // What Typst refuses comes with the picture of the slide.
   await until(async () => (await shownSlide(page)) !== pictured, "the slide with the references");
   assert.equal(await page.locator("aside.right button.error").count(), 0);
 });
 
-test("a plan slide, a section and the slide number on the layout", async () => {
+test("an outline slide, a section and the slide number on the layout", async () => {
   const { page, file } = await rig.open();
   await showSecond(page);
   const count = (await slides(page)).length;
-  await menu(page, "Slide", "newPlanSlide");
-  await until(async () => (await slides(page)).length === count + 1, "the plan slide");
+  await menu(page, "Slide", "newOutlineSlide");
+  await until(async () => (await slides(page)).length === count + 1, "the outline slide");
   await menu(page, "Slide", "newSectionSlide");
   await until(async () => (await slides(page)).length === count + 2, "the section slide");
   // Its title is selected: what is typed names the section too.
   await page.keyboard.type("Results");
   await menu(page, "Insert", "insertSlideNumber");
   const toml = await saved(page, file);
-  assert.match(toml, /type = "plan"/);
+  assert.match(toml, /type = "outline"/);
   assert.match(toml, /section = "Results"/);
   assert.match(toml, /\{\{slide\}\} \/ \{\{slides\}\}/);
 });
 
-test("arranging: mirror, lock against a drag, hide, the grid and the page of keys", async () => {
+test("arranging: flip, lock against a drag, hide, the grid and the page of keys", async () => {
   const { page, file } = await rig.open();
   await showSecond(page);
   await menu(page, "Insert", "insertBlockArrow");

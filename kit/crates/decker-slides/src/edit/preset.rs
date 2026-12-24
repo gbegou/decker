@@ -1,4 +1,4 @@
-//! Slides made for a purpose: a plan of the sections, the start of a section, the list
+//! Slides made for a purpose: an outline of the sections, the start of a section, the list
 //! of references. Each is an ordinary slide of a layout, its title filled in and its body
 //! replaced by the element of its purpose, so that it is edited like any other slide.
 
@@ -20,9 +20,9 @@ use crate::text::{Paragraph, TextBody};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum NewSlide {
-    /// A plan of the sections, the slide's own section stressed: put one before each
+    /// An outline of the sections, the slide's own section stressed: put one before each
     /// section and it follows the talk.
-    Plan,
+    Outline,
     /// The first slide of a section of this name: the slide starts the section, and its
     /// title says it.
     Section(String),
@@ -53,7 +53,7 @@ fn placeholder_kind(kind: &ElementKind) -> Option<String> {
 /// What a slide made for a purpose is titled, in the language of the presentation, and the element of its purpose.
 fn purpose(slide: &mut Slide, what: &NewSlide, language: &str) -> (String, Option<ElementKind>) {
     match what {
-        NewSlide::Plan => (outline_word(language).to_string(), Some(ElementKind::Outline(Outline::default()))),
+        NewSlide::Outline => (outline_word(language).to_string(), Some(ElementKind::Outline(Outline::default()))),
         NewSlide::Section(name) => {
             slide.attrs.section = Some(name.clone());
             (name.clone(), None)
@@ -66,7 +66,7 @@ fn purpose(slide: &mut Slide, what: &NewSlide, language: &str) -> (String, Optio
 
 /// Fills a new slide for its purpose: its title box says it (one is made where the
 /// layout or theme puts a title when the layout gave none), and the first body becomes
-/// the plan or the references.
+/// the outline or the references.
 fn fill(presentation: &mut Presentation, slide: &mut Slide, what: &NewSlide) {
     let (title, content) = purpose(slide, what, &presentation.meta.language);
     let titled = vec![Paragraph { text: Text::plain(&title), ..Paragraph::default() }];
@@ -119,7 +119,7 @@ pub fn add_preset_slide(
         }
     }
     adding.name = match what {
-        NewSlide::Plan => "New outline slide",
+        NewSlide::Outline => "New outline slide",
         NewSlide::Section(_) => "New section",
         NewSlide::References => "New bibliography slide",
     }

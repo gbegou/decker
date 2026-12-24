@@ -77,6 +77,6 @@ Clear.
 Centred text.
 
 # More {.appendix}
-=== remarks
+=== problems
 latex.drawing: A LaTeX drawing is kept for the LaTeX export: the page shows a note in its place.
 latex.unknown-command: The command \unknowncommand is not supported: it was left out.

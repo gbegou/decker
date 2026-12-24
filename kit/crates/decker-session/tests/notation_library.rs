@@ -1,14 +1,14 @@
-//! The master notations file: entries taken into a document with what they need, clashes,
+//! The notation library: entries taken into a document with what they need, clashes,
 //! differences, entries sent back, and what is added or removed by what the text uses.
 
 use std::path::Path;
 
 use decker_session::{
-    notations, EntryEdit, EntryKind, MasterKind, NotationChange, NotationLibraryChange, OpenDocument, Spelled, Words,
+    notations, EntryEdit, EntryKind, LibraryKind, NotationChange, NotationLibraryChange, OpenDocument, Spelled, Words,
     DOCUMENT_FILE,
 };
 
-/// The master file: a style, a group, three notations (one uses another) and an acronym.
+/// The library file: a style, a group, three notations (one uses another) and an acronym.
 const LIBRARY: &str = "languages = ['en', 'fr']\n\n[styles.vect]\ntemplate = 'bold(#1)'\n\n\
 [groups.flow]\ntitle = { en = 'Flow', fr = 'Écoulement' }\n\n\
 # the thickness, as the library has it\n[notations.thickness]\ngroup = 'flow'\nstyle = 'vect'\nsymbol = 'delta'\n\n\
@@ -38,9 +38,9 @@ fn rig(own: &str) -> Rig {
     std::fs::write(place.path().join("notations.toml"), own).expect("written");
     std::fs::write(shelf.path().join("notations.toml"), LIBRARY).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     let path = shelf.path().join("notations.toml").to_string_lossy().into_owned();
-    open.choose_library(MasterKind::Notations, Some(&path)).expect("chosen");
+    open.choose_library(LibraryKind::Notations, Some(&path)).expect("chosen");
     open.notation_library_view(false);
     Rig { place, shelf, _config: config, open }
 }

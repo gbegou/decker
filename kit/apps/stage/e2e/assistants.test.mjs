@@ -30,7 +30,7 @@ after(async () => {
 function assistant(folder) {
   program = spawn(decker, ["mcp", "--root", folder], {
     stdio: ["pipe", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: rig.configFolder },
+    env: { ...process.env, DECKER_SETTINGS_FOLDER: rig.settingsFolder },
   });
   const waiting = new Map();
   createInterface({ input: program.stdout }).on("line", (line) => {

@@ -1,16 +1,16 @@
-//! The master library: entries cited or copied from it into a document, clashes, differences,
+//! The library: entries cited or copied from it into a document, clashes, differences,
 //! keywords kept in the library, and the setting that names the file.
 
 use std::path::Path;
 
 use decker_doc::Position;
 use decker_session::{
-    bib_entries_with, BibChange, Input, LibraryChange, MasterKind, Offered, OpenDocument, Selection, DOCUMENT_FILE,
+    bib_entries_with, BibChange, Input, LibraryChange, LibraryKind, Offered, OpenDocument, Selection, DOCUMENT_FILE,
     SETTINGS_FILE,
 };
 
 /// The library: two entries, one with keywords, written by hand.
-const LIBRARY: &str = "% master\n@book{knuth1984,\n\ttitle = {The TeXbook},\n\tauthor = {Knuth, Donald},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
+const LIBRARY: &str = "% library\n@book{knuth1984,\n\ttitle = {The TeXbook},\n\tauthor = {Knuth, Donald},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
 
 /// A document with a bibliography `r.bib`, a library, and a settings folder naming it.
 struct Rig {
@@ -31,11 +31,11 @@ fn rig(text: &str, bib: &str) -> Rig {
     let shelf = tempfile::tempdir().expect("a folder");
     std::fs::write(place.path().join(DOCUMENT_FILE), text).expect("written");
     std::fs::write(place.path().join("r.bib"), bib).expect("written");
-    std::fs::write(shelf.path().join("master.bib"), LIBRARY).expect("written");
+    std::fs::write(shelf.path().join("library.bib"), LIBRARY).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
-    let path = shelf.path().join("master.bib").to_string_lossy().into_owned();
-    open.choose_library(MasterKind::Bibliography, Some(&path)).expect("chosen");
+    open.use_settings_folder(Some(config.path().to_path_buf()));
+    let path = shelf.path().join("library.bib").to_string_lossy().into_owned();
+    open.choose_library(LibraryKind::Bibliography, Some(&path)).expect("chosen");
     open.library_view(false);
     Rig { place, config, shelf, open }
 }
@@ -61,7 +61,7 @@ const DOC: &str = "+++\nbibliography = [\"r.bib\"]\n+++\n\nHello.\n";
 #[test]
 fn the_setting_is_kept_in_the_settings_folder_and_the_library_is_listed() {
     let mut rig = rig(DOC, "@book{lamport1986, title = {Other}, year = 1986}\n");
-    assert!(text(&rig.config.path().join(SETTINGS_FILE)).contains("master.bib"));
+    assert!(text(&rig.config.path().join(SETTINGS_FILE)).contains("library.bib"));
     let view = rig.open.library_view(false);
     assert_eq!(view.entries.len(), 2);
     let knuth = &view.entries[0];
@@ -143,8 +143,8 @@ fn keywords_renamed_in_the_library_and_in_the_document_each_in_their_own_file() 
         .change_library(LibraryChange::RenameKeyword { from: "Flow".into(), to: "flow".into() })
         .expect("renamed");
     assert_eq!(done.count, 1);
-    let master = text(&rig.shelf.path().join("master.bib"));
-    assert!(master.contains("keywords = {typesetting; flow}") && master.starts_with("% master\n"), "{master}");
+    let library = text(&rig.shelf.path().join("library.bib"));
+    assert!(library.contains("keywords = {typesetting; flow}") && library.starts_with("% library\n"), "{library}");
     let done = rig
         .open
         .change_bibliography(None, BibChange::RenameKeyword { from: "Flow".into(), to: "flow".into() })
@@ -154,7 +154,7 @@ fn keywords_renamed_in_the_library_and_in_the_document_each_in_their_own_file() 
     rig.open.undo(None).expect("undone");
     assert!(text(&rig.place.path().join("r.bib")).contains("{Flow, x}"));
     assert!(
-        text(&rig.shelf.path().join("master.bib")).contains("typesetting; flow"),
+        text(&rig.shelf.path().join("library.bib")).contains("typesetting; flow"),
         "the library is outside the undo history"
     );
 }
@@ -166,21 +166,21 @@ fn an_entry_of_the_document_is_sent_to_the_library_and_the_rest_of_the_library_i
     let done =
         rig.open.change_library(LibraryChange::Send { keys: vec!["knuth1984".into(), "new1".into()] }).expect("sent");
     assert_eq!(done.count, 2);
-    let master = text(&rig.shelf.path().join("master.bib"));
-    assert!(master.starts_with("% master\n@book{knuth1984,\n  title = {Changed},"), "{master}");
-    assert!(master.contains(
+    let library = text(&rig.shelf.path().join("library.bib"));
+    assert!(library.starts_with("% library\n@book{knuth1984,\n  title = {Changed},"), "{library}");
+    assert!(library.contains(
         "@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}"
     ));
-    assert!(master.contains("@misc{new1, title = {N}}"));
+    assert!(library.contains("@misc{new1, title = {N}}"));
     assert_eq!(rig.open.change_library(LibraryChange::Send { keys: vec!["new1".into()] }).expect("sent").count, 0);
 }
 
 #[test]
 fn a_library_that_is_not_there_is_said_not_listed() {
     let mut rig = rig(DOC, "");
-    std::fs::remove_file(rig.shelf.path().join("master.bib")).expect("removed");
+    std::fs::remove_file(rig.shelf.path().join("library.bib")).expect("removed");
     let view = rig.open.library_view(true);
     assert!(view.error.is_some() && view.entries.is_empty());
-    rig.open.choose_library(MasterKind::Bibliography, None).expect("cleared");
+    rig.open.choose_library(LibraryKind::Bibliography, None).expect("cleared");
     assert_eq!(rig.open.library_view(false).path, None);
 }

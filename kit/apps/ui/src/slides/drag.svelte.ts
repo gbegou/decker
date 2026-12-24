@@ -1,4 +1,4 @@
-// A drag of the mouse on the canvas of a slide: what is selected moved, resized or turned, or a
+// A drag of the mouse on the canvas of a slide: what is selected moved, resized or rotated, or a
 // rubber band drawn from beside every element.
 //
 // Nothing is changed while the mouse is held: the outlines of where things would go (`ghosts`),
@@ -20,11 +20,11 @@ import {
   onKnob,
   rectBetween,
   resized,
-  resizedTurned,
+  resizedRotated,
   scaledInto,
   touchedBy,
   type Handle,
-  type Turned,
+  type Rotated,
 } from "./geometry";
 import { afterBand } from "./selection";
 import { snapMove, snapResize, targetsOf, type Guides, type Snapping } from "./snap";
@@ -32,7 +32,7 @@ import type { SlideSource } from "./source";
 
 /** The size of a handle, in pixels. */
 export const HANDLE = 8;
-/** How far the knob that turns is above the frame, in pixels. */
+/** How far the knob that rotates is above the frame, in pixels. */
 export const STEM = 24;
 /** How near the mouse must be to take a handle, in pixels. */
 const REACH = 7;
@@ -70,7 +70,7 @@ interface Drag {
   box: Rect;
   /** Whether the mouse has gone far enough to be a drag. */
   begun: boolean;
-  /** The angle reached, for a turn. */
+  /** The angle reached, for a rotation. */
   angle: number;
 }
 
@@ -96,7 +96,7 @@ const CURSORS: Record<Handle, string> = {
 /** The drags of one canvas. */
 export class CanvasDrag {
   /** Where what is dragged would go, drawn until the session has answered. */
-  ghosts = $state<Turned[]>([]);
+  ghosts = $state<Rotated[]>([]);
   /** The lines what is dragged snaps to. */
   guides = $state<Guides>({ xs: [], ys: [] });
   /** The rubber band being drawn, in points; `null` when none is. */
@@ -182,14 +182,14 @@ export class CanvasDrag {
     }
   }
 
-  /** Where the frames of a resize go: one turned element in its own directions, else snapped. */
-  private resizing(drag: Drag, dx: number, dy: number, keepRatio: boolean, targets: ReturnType<typeof targetsOf>, reach: number): Turned[] {
+  /** Where the frames of a resize go: one rotated element in its own directions, else snapped. */
+  private resizing(drag: Drag, dx: number, dy: number, keepRatio: boolean, targets: ReturnType<typeof targetsOf>, reach: number): Rotated[] {
     const handle = drag.handle!;
     const how = { keepRatio, minimum: 4 };
     const one = drag.frames.length === 1 ? drag.frames[0]! : null;
     if (one && one.rotation !== 0) {
       this.guides = { xs: [], ys: [] };
-      return [{ rect: resizedTurned(one, handle, dx, dy, how), rotation: one.rotation }];
+      return [{ rect: resizedRotated(one, handle, dx, dy, how), rotation: one.rotation }];
     }
     const snapped = snapResize(resized(drag.box, handle, dx, dy, how), handle, targets, reach);
     this.guides = snapped.guides;

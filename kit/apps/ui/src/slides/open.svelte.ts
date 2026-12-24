@@ -9,7 +9,7 @@
 //   a text (`SlideShown`);
 // - the presentation itself, whole (`SlidesModel`), asked again each time the revision
 //   moves, for the panels and the sorter;
-// - remarks, whether it is saved, what undo and redo would do.
+// - problems, whether it is saved, what undo and redo would do.
 //
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn
 // again when it changes. That is why this file is called `.svelte.ts`.
@@ -408,11 +408,11 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   }
 
   /**
-   * What to do to show the place of a remark (the slide it is about, and its element),
+   * What to do to show the place of a problem (the slide it is about, and its element),
    * `null` when it has no place on a slide.
    */
-  reach(remark: Diagnostic): (() => void) | null {
-    const place = remark.place;
+  reach(problem: Diagnostic): (() => void) | null {
+    const place = problem.place;
     if (place.type !== "Slide") return null;
     const { slide, element } = place.value;
     const container = { type: "Slide" as const, value: slide };

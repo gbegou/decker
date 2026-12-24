@@ -94,7 +94,7 @@ async function around(page, locators, margin = 12) {
 async function assistant(rig, folder) {
   const program = spawn(rig.decker, ["mcp", "--root", folder], {
     stdio: ["pipe", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: rig.configFolder },
+    env: { ...process.env, DECKER_SETTINGS_FOLDER: rig.settingsFolder },
   });
   const waiting = new Map();
   createInterface({ input: program.stdout }).on("line", (line) => {
@@ -290,6 +290,9 @@ const pictures = {
     await page.getByLabel("Template").selectOption({ label: "IEEE journal" });
     await settle(page, 1500);
     await page.getByLabel("Template").scrollIntoViewIfNeeded();
+    // Off the page: the mouse resting there shows a tooltip over the title.
+    await page.mouse.move(4, 60);
+    await settle(page, 600);
     return page;
   },
   "write-export": async (rig) => {

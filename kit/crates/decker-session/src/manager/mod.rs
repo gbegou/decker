@@ -42,11 +42,11 @@ pub use proposals::{FieldProposal, LibraryProposal, ProposalAnswer, ProposalKind
 
 use crate::bib_entries::{bib_entries_of, BibEntries};
 use crate::kept_text::{self, Encoding};
-use crate::master::{LibraryNotations, MasterText};
+use crate::library_file::{LibraryNotations, LibraryText};
 use crate::notations::{notations, NotationChange, Notations};
 use crate::open::{apply, apply_notations, Applied, AppliedNotations};
 use crate::open::{BibContext, NotationContext};
-use crate::settings::MasterKind;
+use crate::settings::LibraryKind;
 use crate::{BibChange, BibEntriesChanged, Done, NotationsChanged};
 
 /// How many steps can be undone.
@@ -63,10 +63,10 @@ enum Content {
 
 impl Content {
     /// Reads a text.
-    fn parse(kind: MasterKind, text: &str) -> Content {
+    fn parse(kind: LibraryKind, text: &str) -> Content {
         match kind {
-            MasterKind::Bibliography => Content::Bibliography(BibSource::parse(text)),
-            MasterKind::Notations => Content::Notations(LibraryNotations::parse(text)),
+            LibraryKind::Bibliography => Content::Bibliography(BibSource::parse(text)),
+            LibraryKind::Notations => Content::Notations(LibraryNotations::parse(text)),
         }
     }
 }
@@ -104,7 +104,7 @@ impl Step {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct LibraryState {
     /// What it holds.
-    pub kind: MasterKind,
+    pub kind: LibraryKind,
     /// The full path of the file.
     pub path: String,
     /// The revision: it goes up with every change, whoever made it.
@@ -125,7 +125,7 @@ pub struct OpenLibrary {
     /// Its full path.
     path: PathBuf,
     /// What it is.
-    kind: MasterKind,
+    kind: LibraryKind,
     /// Its text, as last read or written.
     text: String,
     /// What the text says.
@@ -156,7 +156,7 @@ impl OpenLibrary {
     /// # Errors
     ///
     /// A sentence when it cannot be read, or is not a notation file.
-    pub fn open(path: &Path, kind: MasterKind) -> Result<OpenLibrary, String> {
+    pub fn open(path: &Path, kind: LibraryKind) -> Result<OpenLibrary, String> {
         let stamp = stamp(path);
         let (text, encoding) = kept_text::read(path)?;
         let content = Content::parse(kind, &text);
@@ -173,13 +173,13 @@ impl OpenLibrary {
     /// # Errors
     ///
     /// A sentence when there is a file already, or it cannot be written.
-    pub fn create(path: &Path, kind: MasterKind) -> Result<(), String> {
+    pub fn create(path: &Path, kind: LibraryKind) -> Result<(), String> {
         if path.exists() {
             return Err(format!("{} already exists. Open it, or choose another name.", path.display()));
         }
         let text = match kind {
-            MasterKind::Bibliography => "",
-            MasterKind::Notations => "languages = [\"en\"]\n",
+            LibraryKind::Bibliography => "",
+            LibraryKind::Notations => "languages = [\"en\"]\n",
         };
         kept_text::write(path, text, Encoding::Utf8)
     }
@@ -192,7 +192,7 @@ impl OpenLibrary {
 
     /// What it is.
     #[must_use]
-    pub fn kind(&self) -> MasterKind {
+    pub fn kind(&self) -> LibraryKind {
         self.kind
     }
 

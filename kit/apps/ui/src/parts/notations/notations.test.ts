@@ -184,7 +184,7 @@ describe("texts per language", () => {
   });
 });
 
-describe("the master file in the list", () => {
+describe("the library file in the list", () => {
   const ENTRIES = [
     { name: "velocity", kind: "Notation" as const, summary: "u", description: "Flow speed", group: "flow", tags: ["fluid"], in_document: true, differs: false },
     { name: "mach", kind: "Notation" as const, summary: "Ma", description: "", group: "", tags: [], in_document: false, differs: false },

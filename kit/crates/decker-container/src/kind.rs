@@ -18,7 +18,7 @@ pub const DOCUMENT_EXTENSION: &str = "dkw";
 /// The extension of a decker Stage presentation.
 pub const PRESENTATION_EXTENSION: &str = "dks";
 
-/// The extension of a file of layouts: the look of a presentation, without its slides.
+/// The extension of a file of layouts: the layouts and the themes of a presentation, without its slides.
 pub const LAYOUTS_EXTENSION: &str = "dkl";
 
 /// The format number this version of decker writes, and the highest it reads.

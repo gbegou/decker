@@ -98,7 +98,7 @@ class Block:
         self._document._run({"type": "MoveBlock", "value": {"block": self.id, "direction": direction.capitalize()}})
 
     def style(self, **switches: Any) -> None:
-        """Changes the look of all the characters of the block's text.
+        """Changes the style of all the characters of the block's text.
 
         Keywords: ``bold``, ``italic``, ``underline``, ``strike``, ``small_caps``, ``code``
         (each ``True`` or ``False``), ``link`` (an address, or ``None`` to remove) and

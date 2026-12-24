@@ -19,7 +19,7 @@ always gives the same bytes. Pictures, fonts, PDFs and git objects are stored; t
 deflated. Left out of the zip: recovery copies, temporary files, `.DS_Store`, git lock files,
 symlinks.
 
-**Opening** unpacks to a per-person working folder: `$DECKER_CONFIG_FOLDER/open`, else the
+**Opening** unpacks to a per-person working folder: `$DECKER_SETTINGS_FOLDER/open`, else the
 local data folder (`%LOCALAPPDATA%\decker\open`, `~/Library/Application Support/decker/open`,
 `$XDG_DATA_HOME/decker/open`). Each file gets `<hash of its path>/` holding `lock`,
 `work.json` (what the file was when unpacked) and `<name>/`, the folder the session works on,

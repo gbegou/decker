@@ -8,11 +8,11 @@
 //! way of doing it: [`ElementGeometry`] holds a document's [`Geometry`] and translates
 //! the names.
 //!
-//! Lengths are in points of the slide's page, **as if the element were not turned**:
+//! Lengths are in points of the slide's page, **as if the element were not rotated**:
 //! the writer puts what an element holds in a labelled box (`slides.own`), and the
-//! reading takes the turn away there. A window draws the caret of a turned box inside
-//! the element's frame, turned with it about the centre of the frame
-//! ([`super::Frame::unturn`] goes the other way, for a click).
+//! reading takes the rotation away there. A window draws the caret of a rotated box inside
+//! the element's frame, rotated with it about the centre of the frame
+//! ([`super::Frame::unrotate`] goes the other way, for a click).
 //!
 //! Only the page of one slide is read: the slide shown.
 

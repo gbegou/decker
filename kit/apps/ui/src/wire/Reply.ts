@@ -99,7 +99,7 @@ conflicts: number,
 /**
  * What was not understood in the file, and what was done instead.
  */
-remarks: Array<Diagnostic>, } } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlidesCopied", "value": { 
+problems: Array<Diagnostic>, } } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).

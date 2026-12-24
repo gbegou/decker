@@ -68,7 +68,7 @@ async function another(folder) {
   return { other, picture };
 }
 
-test("slides chosen in another presentation come after the one shown, with their pictures and their look", async () => {
+test("slides chosen in another presentation come after the one shown, with their pictures and their formatting", async () => {
   const { page, file, folder } = await rig.open();
   const { other, picture } = await another(folder);
   answer(page, other);
@@ -99,7 +99,7 @@ test("slides chosen in another presentation come after the one shown, with their
   await page.close();
 });
 
-test("slides brought with this presentation's look use its layouts, and Escape brings nothing", async () => {
+test("slides brought with this presentation's formatting use its layouts, and Escape brings nothing", async () => {
   const { page, file, folder } = await rig.open();
   const { other } = await another(folder);
   answer(page, other);
@@ -169,13 +169,13 @@ test("a layout is made, named, given a theme and removed", async () => {
   await page.locator('[data-design-item="Layout:Results"]', { hasText: "Theme: Ocean" }).waitFor();
   await page.waitForSelector('.sheet[data-design="Results"] img');
   // The places of its slides are outlined; one is added, and set from its fields.
-  await page.locator('[data-place-outline="title"]').waitFor();
-  await page.locator('[data-place-add="subtitle"]').click();
-  await page.locator('[data-place="subtitle"] summary').click();
-  const top = page.locator('[data-place="subtitle"] [data-field="rect.y"]');
+  await page.locator('[data-placeholder-outline="title"]').waitFor();
+  await page.locator('[data-placeholder-add="subtitle"]').click();
+  await page.locator('[data-placeholder="subtitle"] summary').click();
+  const top = page.locator('[data-placeholder="subtitle"] [data-field="rect.y"]');
   await top.fill("60");
   await top.press("Enter");
-  await until(async () => (await page.locator('[data-place-outline="subtitle"]').getAttribute("y")) === "60", "the place to move");
+  await until(async () => (await page.locator('[data-placeholder-outline="subtitle"]').getAttribute("y")) === "60", "the place to move");
   await shoot(page, "reuse-design");
   let toml = await saved(page, file);
   assert.match(toml, /name = "Results"\ntheme = "Ocean"/);

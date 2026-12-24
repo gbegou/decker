@@ -43,7 +43,7 @@ Inside `ui/src/`:
 | `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `drag.svelte.ts` (a drag, from the press to the command), `keys.ts`, `selection.ts`, `typing.ts` (typing on the slide: which elements, where the caret starts, the keys, double clicks), `text.ts` (the notes in a plain field), `sorter.ts`, `present.ts` (the clicks, the moments of a talk, the keys of a speaker, transitions, videos), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs. For decker Talk: `talk.svelte.ts` (the presenter's state), `follow.svelte.ts` (the audience's end of a session), `timer.ts`, `notes.ts` (notes to read) |
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
 | `words/` | Every word the person reads, one file for each part of the apps; each text says what it is ([the rules](../wording.md)) |
-| `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), remarks, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode; for Talk the screen of a moment (`Screen`), the presenter's view (`Presenter`), the strip of slides, the notes to read |
+| `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), problems, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode; for Talk the screen of a moment (`Screen`), the presenter's view (`Presenter`), the strip of slides, the notes to read |
 | `panels/` | Which panels have a window of their own (the managers of entries and notations), and where they are now |
 | `spelling/` | What a window knows of spelling that is the same for a document and slides: the switch, the calls about one word |
 | `macros/` | The list of macros, the one that runs, what it printed; the commands of the Macros menu |
@@ -146,15 +146,15 @@ merges (a rename to a keyword that exists) or deletes one over a whole `BibSourc
 the entries that have the keyword go through `BibSource::put`, so the others are not rewritten,
 and an entry keeps its own separator (one with fewer than two keywords takes the file's).
 
-**The master library.** The same mechanism serves the bibliography and the notations
-(`decker-session/src/master.rs`: `Master<T>`, `MasterKind`, `Presence`). The person names each master
-file in `settings.toml` of the config folder (`bibliography_library`, `notations_library`),
+**The library.** The same mechanism serves the bibliography and the notations
+(`decker-session/src/library_file.rs`: `LibraryFile<T>`, `LibraryKind`, `Presence`). The person names each library
+file in `settings.toml` of the settings folder (`bibliography_library`, `notations_library`),
 the file is read once and again on Reload, a write is atomic and rewrites only what changed,
 and an entry of the document is compared with its twin of the file (`Presence`: in the
 document, differs). In the panels `parts/library/` holds the shared parts: the source switch
 "This document / Library", the bar (choose, reload) and the clash notice. The rest of this
-paragraph is about the bibliography; the notations follow below. The person's `.bib` is named in `settings.toml` of the config folder
-(`decker_spell::config_folder`, or `DECKER_CONFIG_FOLDER`); `decker-session/src/settings.rs` reads and
+paragraph is about the bibliography; the notations follow below. The person's `.bib` is named in `settings.toml` of the settings folder
+(`decker_spell::settings_folder`, or `DECKER_SETTINGS_FOLDER`); `decker-session/src/settings.rs` reads and
 writes it keeping unknown keys. `decker-session/src/library.rs` (`Library`) parses the file once into a
 `BibSource`; the panel gets `LibraryView`, summaries and not entries (key, authors, year, title,
 keywords, whether the document has the key, whether that work differs). The file is read when
@@ -243,7 +243,7 @@ adapts single texts to the target's languages; a clash with other content is rep
 resolved (`Clash::Keep` / `Take`). `decker-session/src/notation_library.rs` gives the panel
 summaries only (name, kind, symbol, tags, in the document, differs); `open/notations.rs`
 makes `FromLibrary`, `UpdateFromLibrary`, `AddMissing` and `KeepUsed` as one step of undo;
-`Send` writes the master file outside the undo. The host calls are `NotationLibrary`,
+`Send` writes the library file outside the undo. The host calls are `NotationLibrary`,
 `ChangeNotationLibrary` and the shared `ChooseLibrary` (`decker-host/src/library.rs`).
 A release-only test holds 2,000 notations to a budget (`tests/library_budget.rs`).
 

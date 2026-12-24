@@ -36,7 +36,7 @@ impl Importer<'_> {
             };
             match problem.name {
                 Some(name) if !self.unknown.insert(format!("math {name}")) => {}
-                _ => self.remark(problem.code, span, problem.message),
+                _ => self.report(problem.code, span, problem.message),
             }
         }
         // A formula of several lines may label each; decker numbers the formula as a

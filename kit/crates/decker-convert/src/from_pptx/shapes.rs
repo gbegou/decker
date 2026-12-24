@@ -40,14 +40,14 @@ impl Space {
     pub const SLIDE: Space = Space { offset: (0.0, 0.0), unit: (12_700.0, 12_700.0) };
 }
 
-/// How a shape is turned and mirrored.
+/// How a shape is rotated and flipped.
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Turn {
+pub(super) struct Orientation {
     /// Clockwise, in degrees.
     pub rotation: f64,
-    /// Mirrored left to right.
+    /// Flipped left to right.
     pub flip_horizontal: bool,
-    /// Mirrored top to bottom.
+    /// Flipped top to bottom.
     pub flip_vertical: bool,
 }
 
@@ -63,8 +63,8 @@ pub(super) struct Read {
 }
 
 /// The frame of a shape (`a:xfrm`, or `p:xfrm` for a table): its rectangle in `space`,
-/// and its turn.
-pub(super) fn frame(xfrm: Node<'_, '_>, space: &Space) -> (Rect, Turn) {
+/// and its orientation.
+pub(super) fn frame(xfrm: Node<'_, '_>, space: &Space) -> (Rect, Orientation) {
     let offset = child(xfrm, A, "off");
     let extent = child(xfrm, A, "ext");
     let value = |node: Option<Node<'_, '_>>, name: &str| node.and_then(|node| number(node, name)).unwrap_or(0.0);
@@ -74,12 +74,12 @@ pub(super) fn frame(xfrm: Node<'_, '_>, space: &Space) -> (Rect, Turn) {
         value(extent, "cx") / space.unit.0,
         value(extent, "cy") / space.unit.1,
     );
-    let turn = Turn {
+    let orientation = Orientation {
         rotation: number(xfrm, "rot").unwrap_or(0.0) / 60_000.0,
         flip_horizontal: on(xfrm, "flipH").unwrap_or(false),
         flip_vertical: on(xfrm, "flipV").unwrap_or(false),
     };
-    (rect, turn)
+    (rect, orientation)
 }
 
 /// The name an element keeps: none when it is the name PowerPoint (or decker's export)
@@ -152,9 +152,9 @@ impl Reader<'_> {
         let (id, mut attrs, description) = identity(node);
         let properties = child(node, P, "spPr");
         let xfrm = properties.and_then(|properties| child(properties, A, "xfrm"));
-        let (rect, turn) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
+        let (rect, orientation) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
         attrs.rect = rect;
-        attrs.rotation = turn.rotation;
+        attrs.rotation = orientation.rotation;
         let body = child(node, P, "txBody");
         let spot = placeholder_of(node).map(|ph| {
             let (kind, index) = kind_of(ph);
@@ -188,7 +188,7 @@ impl Reader<'_> {
         if dashed && !description.is_empty() && body.to_plain() == TYPST_WORDS {
             return Some(Read { id, attrs, kind: ElementKind::Typst(TypstBox { source: description }) });
         }
-        let mut shape = self.drawn(sheet, node, turn);
+        let mut shape = self.drawn(sheet, node, orientation);
         shape.body = body;
         Some(Read { id, attrs, kind: ElementKind::Shape(shape) })
     }
@@ -231,7 +231,7 @@ impl Reader<'_> {
     }
 
     /// A drawn shape, from its geometry, fill and outline (its text is read apart).
-    fn drawn(&mut self, sheet: &Sheet, node: Node<'_, '_>, turn: Turn) -> Shape {
+    fn drawn(&mut self, sheet: &Sheet, node: Node<'_, '_>, orientation: Orientation) -> Shape {
         let properties = child(node, P, "spPr");
         let preset = properties.and_then(|properties| child(properties, A, "prstGeom"));
         let preset = preset.and_then(|preset| preset.attribute("prst")).unwrap_or("rect");
@@ -252,7 +252,7 @@ impl Reader<'_> {
             }
         };
         if shape.kind == ShapeKind::Line {
-            line_ends(node, turn, &mut shape);
+            line_ends(node, orientation, &mut shape);
         }
         shape
     }
@@ -261,11 +261,11 @@ impl Reader<'_> {
     fn connector(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
         let (id, mut attrs, _) = identity(node);
         let xfrm = child(node, P, "spPr").and_then(|properties| child(properties, A, "xfrm"));
-        let (rect, turn) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
+        let (rect, orientation) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
         attrs.rect = rect;
-        attrs.rotation = turn.rotation;
+        attrs.rotation = orientation.rotation;
         let mut shape = Shape { kind: ShapeKind::Line, stroke: self.stroke(sheet, node), ..Shape::default() };
-        line_ends(node, turn, &mut shape);
+        line_ends(node, orientation, &mut shape);
         Some(Read { id, attrs, kind: ElementKind::Shape(shape) })
     }
 
@@ -273,9 +273,9 @@ impl Reader<'_> {
     fn group(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
         let (id, mut attrs, _) = identity(node);
         let xfrm = child(node, P, "grpSpPr").and_then(|properties| child(properties, A, "xfrm"));
-        let (rect, turn) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
+        let (rect, orientation) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
         attrs.rect = rect;
-        attrs.rotation = turn.rotation;
+        attrs.rotation = orientation.rotation;
         let value =
             |tag: &str, name: &str| xfrm.and_then(|xfrm| child(xfrm, A, tag)).and_then(|node| number(node, name));
         let extent = (value("ext", "cx").unwrap_or(0.0), value("ext", "cy").unwrap_or(0.0));
@@ -380,9 +380,9 @@ pub(super) fn find_spot<'s>(spots: &'s [Spot], kind: &str, index: u32) -> Option
 
 /// The direction and heads of a line: decker's line runs from the top-left corner to the
 /// bottom-right one, or the other diagonal when flipped; its head is at its end, or at
-/// its start when reversed. PowerPoint mirrors the line instead, and puts heads at its
+/// its start when reversed. PowerPoint flips the line instead, and puts heads at its
 /// tail (the end) or its head (the start).
-fn line_ends(node: Node<'_, '_>, turn: Turn, shape: &mut Shape) {
+fn line_ends(node: Node<'_, '_>, orientation: Orientation, shape: &mut Shape) {
     let line = child(node, P, "spPr").and_then(|properties| child(properties, A, "ln"));
     let has_head = |tag: &str| {
         line.and_then(|line| child(line, A, tag))
@@ -393,9 +393,9 @@ fn line_ends(node: Node<'_, '_>, turn: Turn, shape: &mut Shape) {
     if at_end || at_start {
         shape.kind = ShapeKind::Arrow;
     }
-    shape.flip = turn.flip_horizontal != turn.flip_vertical;
-    // Mirrored left to right, the line's start and end change sides.
-    shape.reverse = (at_start && !at_end) != turn.flip_horizontal;
+    shape.flip = orientation.flip_horizontal != orientation.flip_vertical;
+    // Flipped left to right, the line's start and end change sides.
+    shape.reverse = (at_start && !at_end) != orientation.flip_horizontal;
     shape.fill = None;
 }
 

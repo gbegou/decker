@@ -10,11 +10,11 @@ import type { ElementFrame } from "../wire/ElementFrame";
 import type { Point } from "../wire/Point";
 import type { Rect } from "../wire/Rect";
 
-/** A rectangle and how far it is turned: what a frame has, and what a drag changes. */
-export interface Turned {
-  /** The rectangle, before it is turned. */
+/** A rectangle and how far it is rotated: what a frame has, and what a drag changes. */
+export interface Rotated {
+  /** The rectangle, before it is rotated. */
   rect: Rect;
-  /** How far it is turned clockwise about its centre, in degrees. */
+  /** How far it is rotated clockwise about its centre, in degrees. */
   rotation: number;
 }
 
@@ -23,8 +23,8 @@ export function centerOf(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 }
 
-/** A point turned clockwise about a centre by some degrees. */
-export function turned(point: Point, center: Point, degrees: number): Point {
+/** A point rotated clockwise about a centre by some degrees. */
+export function rotated(point: Point, center: Point, degrees: number): Point {
   const angle = (degrees * Math.PI) / 180;
   const [dx, dy] = [point.x - center.x, point.y - center.y];
   return {
@@ -33,10 +33,10 @@ export function turned(point: Point, center: Point, degrees: number): Point {
   };
 }
 
-/** Whether a point is inside a turned rectangle. */
-export function contains(frame: Turned, point: Point): boolean {
-  // The point is turned back, so that the rectangle can be tested as if it were straight.
-  const local = turned(point, centerOf(frame.rect), -frame.rotation);
+/** Whether a point is inside a rotated rectangle. */
+export function contains(frame: Rotated, point: Point): boolean {
+  // The point is rotated back, so that the rectangle can be tested as if it were straight.
+  const local = rotated(point, centerOf(frame.rect), -frame.rotation);
   const { x, y, width, height } = frame.rect;
   return local.x >= x && local.x <= x + width && local.y >= y && local.y <= y + height;
 }
@@ -64,8 +64,8 @@ export function boundsOf(rects: readonly Rect[]): Rect {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** The straight rectangle around a turned one: the box its four corners make on the page. */
-export function outerBox(frame: Turned): Rect {
+/** The straight rectangle around a rotated one: the box its four corners make on the page. */
+export function outerBox(frame: Rotated): Rect {
   const center = centerOf(frame.rect);
   const { x, y, width, height } = frame.rect;
   const corners = [
@@ -73,7 +73,7 @@ export function outerBox(frame: Turned): Rect {
     { x: x + width, y },
     { x, y: y + height },
     { x: x + width, y: y + height },
-  ].map((corner) => turned(corner, center, frame.rotation));
+  ].map((corner) => rotated(corner, center, frame.rotation));
   return boundsOf(corners.map((corner) => ({ ...corner, width: 0, height: 0 })));
 }
 
@@ -110,7 +110,7 @@ export function sidesOf(handle: Handle): [number, number] {
   return [across, down];
 }
 
-/** Where a handle is on a rectangle, before the rectangle is turned. */
+/** Where a handle is on a rectangle, before the rectangle is rotated. */
 export function handlePoint(rect: Rect, handle: Handle): Point {
   const [across, down] = sidesOf(handle);
   return { x: rect.x + ((across + 1) / 2) * rect.width, y: rect.y + ((down + 1) / 2) * rect.height };
@@ -122,12 +122,12 @@ export function oppositeOf(handle: Handle): Handle {
 }
 
 /**
- * Where the knob that turns an element is: above the middle of its top side, `stem`
- * points away, turned with the element.
+ * Where the knob that rotates an element is: above the middle of its top side, `stem`
+ * points away, rotated with the element.
  */
-export function rotateKnob(frame: Turned, stem: number): Point {
+export function rotateKnob(frame: Rotated, stem: number): Point {
   const top = { x: frame.rect.x + frame.rect.width / 2, y: frame.rect.y - stem };
-  return turned(top, centerOf(frame.rect), frame.rotation);
+  return rotated(top, centerOf(frame.rect), frame.rotation);
 }
 
 /** Whether two points are within `reach` of each other. */
@@ -136,13 +136,13 @@ function near(one: Point, other: Point, reach: number): boolean {
 }
 
 /** The handle of a frame within `reach` of a point, `null` when none is. */
-export function handleAt(frame: Turned, point: Point, reach: number): Handle | null {
+export function handleAt(frame: Rotated, point: Point, reach: number): Handle | null {
   const center = centerOf(frame.rect);
-  return HANDLES.find((handle) => near(turned(handlePoint(frame.rect, handle), center, frame.rotation), point, reach)) ?? null;
+  return HANDLES.find((handle) => near(rotated(handlePoint(frame.rect, handle), center, frame.rotation), point, reach)) ?? null;
 }
 
-/** Whether a point is within `reach` of the knob that turns a frame, `stem` above it. */
-export function onKnob(frame: Turned, point: Point, reach: number, stem: number): boolean {
+/** Whether a point is within `reach` of the knob that rotates a frame, `stem` above it. */
+export function onKnob(frame: Rotated, point: Point, reach: number, stem: number): boolean {
   return near(rotateKnob(frame, stem), point, reach);
 }
 
@@ -193,16 +193,16 @@ export function resized(rect: Rect, handle: Handle, dx: number, dy: number, how:
 }
 
 /**
- * A turned rectangle after a handle is dragged by an offset given on the page. The
+ * A rotated rectangle after a handle is dragged by an offset given on the page. The
  * offset is turned into the rectangle's own directions, the rectangle is resized
  * there, then moved so that the handle opposite stays where it was on the page.
  */
-export function resizedTurned(frame: Turned, handle: Handle, dx: number, dy: number, how: Resizing): Rect {
-  const local = turned({ x: dx, y: dy }, { x: 0, y: 0 }, -frame.rotation);
+export function resizedRotated(frame: Rotated, handle: Handle, dx: number, dy: number, how: Resizing): Rect {
+  const local = rotated({ x: dx, y: dy }, { x: 0, y: 0 }, -frame.rotation);
   const after = resized(frame.rect, handle, local.x, local.y, how);
   const anchor = oppositeOf(handle);
-  const before = turned(handlePoint(frame.rect, anchor), centerOf(frame.rect), frame.rotation);
-  const now = turned(handlePoint(after, anchor), centerOf(after), frame.rotation);
+  const before = rotated(handlePoint(frame.rect, anchor), centerOf(frame.rect), frame.rotation);
+  const now = rotated(handlePoint(after, anchor), centerOf(after), frame.rotation);
   return moved(after, before.x - now.x, before.y - now.y);
 }
 
@@ -222,7 +222,7 @@ export function scaledInto(rects: readonly Rect[], from: Rect, to: Rect): Rect[]
 }
 
 /**
- * The angle a turned element takes when its knob is dragged to a point: 0 straight
+ * The angle a rotated element takes when its knob is dragged to a point: 0 straight
  * up, clockwise, from 0 to 360. `steps` (Shift held) keeps to steps of 15°; otherwise
  * an angle within 3° of a quarter turn takes the quarter turn.
  */

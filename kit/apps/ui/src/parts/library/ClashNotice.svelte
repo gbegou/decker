@@ -1,7 +1,7 @@
 <!--
-  What is asked when something to copy from a master file is in the document with other
+  What is asked when something to copy from a library file is in the document with other
   content: which keys or names clash, and the two ways out, keep the document's or take the
-  master file's. Shared by the bibliography and the notation panels.
+  library file's. Shared by the bibliography and the notation panels.
 -->
 <script lang="ts">
   import { say } from "../../words/words";

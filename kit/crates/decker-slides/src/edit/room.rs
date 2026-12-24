@@ -26,7 +26,7 @@ pub(super) fn room(
     kind: &ElementKind,
     suited: Rect,
 ) -> (Rect, Option<ElementId>) {
-    if let Some((id, place)) = empty_place(presentation, container).filter(|_| fills(kind)) {
+    if let Some((id, place)) = empty_placeholder(presentation, container).filter(|_| fills(kind)) {
         return (within(kind, suited, place), Some(id));
     }
     let slide = presentation.settings.size;
@@ -51,8 +51,8 @@ fn fills(kind: &ElementKind) -> bool {
     matches!(kind, Picture(_) | Video(_) | Table(_) | Typst(_) | Outline(_) | References(_))
 }
 
-/// The first text place of the layout, other than a title, that is still empty.
-fn empty_place(presentation: &Presentation, container: &Container) -> Option<(ElementId, Rect)> {
+/// The first text placeholder of the layout, other than a title, that is still empty.
+fn empty_placeholder(presentation: &Presentation, container: &Container) -> Option<(ElementId, Rect)> {
     presentation.elements(container)?.iter().find_map(|element| {
         let ElementKind::Text(text_box) = &element.kind else { return None };
         let of_body = text_box.placeholder.as_deref().is_some_and(|name| name.starts_with("body"));

@@ -62,7 +62,7 @@ while the slide before leaves to the left. The next click of a slide plays its b
 when the system is asked for less motion.
 
 Videos play over their place, those inside a group too (`videosAt` places them by the
-group's box and turn). In the app they play from their file through Tauri's asset
+group's box and rotation). In the app they play from their file through Tauri's asset
 protocol. In a browser `decker serve` gives them on the port of its web socket:
 `GET /media/<session>/<path>` (`decker-cli/src/media.rs`) answers only with a file
 inside the folder of a presentation open under that number

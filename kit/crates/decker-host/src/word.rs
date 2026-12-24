@@ -28,7 +28,7 @@ struct Found {
     /// How many places both changed.
     conflicts: usize,
     /// What was not understood in the file.
-    remarks: Vec<Diagnostic>,
+    problems: Vec<Diagnostic>,
 }
 
 impl Host {
@@ -41,7 +41,7 @@ impl Host {
             None => return unknown(session),
         };
         self.send(session, Request::Receive { base: found.base, theirs: found.theirs, author: found.from.clone() });
-        Reply::Merged { from: found.from, conflicts: found.conflicts, remarks: found.remarks }
+        Reply::Merged { from: found.from, conflicts: found.conflicts, problems: found.problems }
     }
 }
 
@@ -71,5 +71,5 @@ fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
             .and_then(|()| std::fs::write(&target, &file.content));
         written.map_err(|error| decker_disk::not_saved(&target, &error))?;
     }
-    Ok(Found { base, theirs: back.theirs, from: back.from, conflicts: merged.conflicts, remarks: back.diagnostics })
+    Ok(Found { base, theirs: back.theirs, from: back.from, conflicts: merged.conflicts, problems: back.diagnostics })
 }

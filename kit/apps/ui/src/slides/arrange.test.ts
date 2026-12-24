@@ -3,14 +3,14 @@
 import { describe, expect, it } from "vitest";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
-import { keptRatio, labelOf, sameKind, turnedBy } from "./arrange";
+import { keptRatio, labelOf, sameKind, rotatedBy } from "./arrange";
 
 describe("arranging", () => {
-  it("turns by quarters and stays between -180 and 180", () => {
-    expect(turnedBy(0, 90)).toBe(90);
-    expect(turnedBy(90, 90)).toBe(180);
-    expect(turnedBy(180, 90)).toBe(-90);
-    expect(turnedBy(0, -90)).toBe(-90);
+  it("rotates by quarters and stays between -180 and 180", () => {
+    expect(rotatedBy(0, 90)).toBe(90);
+    expect(rotatedBy(90, 90)).toBe(180);
+    expect(rotatedBy(180, 90)).toBe(-90);
+    expect(rotatedBy(0, -90)).toBe(-90);
   });
 
   it("finds the elements of a kind outside groups", () => {

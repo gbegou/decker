@@ -1,4 +1,4 @@
-//! The bibliography manager's calls: the list of entries and changes to them. The master
+//! The bibliography manager's calls: the list of entries and changes to them. The
 //! library has its own file (`library.rs`). Also what completes a name being typed.
 //!
 //! What they do is in `decker-session` (`bib_entries.rs`, `open/bibliography.rs`); this file
