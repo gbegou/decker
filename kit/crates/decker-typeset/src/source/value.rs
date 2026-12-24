@@ -126,7 +126,7 @@ impl Value {
                 out.push_str(label);
                 out.push('>');
             }
-            // A label of other characters (the key of a work written `doi:10.1/x`, a
+            // A label of other characters (the key of an entry written `doi:10.1/x`, a
             // space) cannot be written `<…>`; `label("…")` makes the same label.
             Value::Label(label) if !label.is_empty() => {
                 out.push_str("label(");

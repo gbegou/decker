@@ -17,7 +17,7 @@ size: number | null,
  */
 bold: boolean | null, 
 /**
- * The colour of the text.
+ * The color of the text.
  */
 color: Color | null, 
 /**

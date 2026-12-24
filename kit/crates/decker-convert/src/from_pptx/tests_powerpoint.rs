@@ -2,7 +2,7 @@
 //!
 //! [`powerpoint`] builds by hand a small file in the shape PowerPoint gives its own: an
 //! Office theme, placeholders that inherit their place and look from the layout and the
-//! master, shapes whose colours come from the theme's styles, a chart, a fly-in and a
+//! master, shapes whose colors come from the theme's styles, a chart, a fly-in and a
 //! spin, notes with PowerPoint's placeholders, and sections.
 
 use std::process::Command;
@@ -147,7 +147,7 @@ fn first_slide() -> String {
 }
 
 /// The shapes of the second slide but its placeholders: a picture, a chart, a rectangle
-/// coloured by its style, an arrow, a group of two ellipses in a space of its own.
+/// colored by its style, an arrow, a group of two ellipses in a space of its own.
 fn second_slide_shapes() -> String {
     let picture = format!(
         "<p:pic><p:nvPicPr><p:cNvPr id=\"4\" name=\"Picture 3\" descr=\"A dot\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
@@ -313,7 +313,7 @@ fn powerpoint_s_master_and_layouts_are_a_theme_and_its_layouts() {
     let presentation = &imported.presentation;
     let theme = &presentation.themes()[0];
     assert_eq!(theme.name, "Office Theme");
-    // Office's colours and fonts are no choice; the size and colour of text are.
+    // Office's colors and fonts are no choice; the size and color of text are.
     assert_eq!((theme.style.font.as_deref(), theme.style.size), (None, Some(18.0)));
     assert_eq!(theme.style.color, Some(color(0, 0, 0)));
     assert!(theme.style.palette.is_empty());

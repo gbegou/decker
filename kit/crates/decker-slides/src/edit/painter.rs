@@ -1,7 +1,7 @@
 //! The format painter: the look of one element given to others ("Copy style", then
 //! "Paste style"). The look is what can be shared between kinds: the fill, the outline,
 //! where the text sits, and the alignment, size and font of the paragraphs; for a
-//! formula its size and colour, for a table the size of its text and its rules. What an
+//! formula its size and color, for a table the size of its text and its rules. What an
 //! element is (its text, its file, its source) never changes.
 //!
 //! Also here, as they are also given to several elements at once: locking and hiding.
@@ -22,7 +22,7 @@ struct LookOf {
     body: Option<TextBody>,
     /// The size of its text, for formulas, tables and plans.
     size: Option<Option<f64>>,
-    /// The colour of a formula or a plan.
+    /// The color of a formula or a plan.
     color: Option<Option<decker_text::Color>>,
 }
 

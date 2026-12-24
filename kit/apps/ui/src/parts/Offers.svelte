@@ -1,6 +1,6 @@
 <!--
   The list offered after `@`, beside the caret: figures and sections of the document,
-  acronyms, works to cite. Shared by the pages of a document and the slides.
+  acronyms, entries to cite. Shared by the pages of a document and the slides.
 
   It is placed in the window rather than on the page, so that it is whole near the bottom
   and the right of the window too (place.ts). The keys come to it through `Naming`: the

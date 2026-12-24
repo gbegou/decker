@@ -67,7 +67,7 @@ async function toWindow(app, title) {
 }
 
 /** Step 1: the window of a file does its work. */
-async function works(app, file) {
+async function entries(app, file) {
   await app.watch();
   await app.until("return document.querySelectorAll('.entries [role=option]').length === 4", "the entries");
   await app.until("return document.activeElement?.type === 'search'", "the search with the keyboard");
@@ -146,7 +146,7 @@ async function main() {
   await writeFile(notations, NOTATIONS);
   const app = await startApp("library", [file]);
   try {
-    await works(app, file);
+    await entries(app, file);
     await until(async () => desktop.windowTitled("library.bib"), "the title of the window");
     await onceOnly(app, file, notations);
     await withWrite(app, folder, file);

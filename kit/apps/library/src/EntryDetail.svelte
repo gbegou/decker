@@ -4,10 +4,10 @@
 -->
 <script lang="ts">
   import type { OpenLibrary } from "$ui/library/open.svelte";
-  import { fieldLabel, kindLabel } from "$ui/parts/bibliography/works";
+  import { fieldLabel, kindLabel } from "$ui/parts/bibliography/bibEntries";
   import SummaryText from "$ui/parts/library/SummaryText.svelte";
   import type { LibraryProposal } from "$ui/wire/LibraryProposal";
-  import type { Work } from "$ui/wire/Work";
+  import type { BibEntryRow } from "$ui/wire/BibEntryRow";
   import { say } from "$ui/words/words";
   import SummaryEditor from "./SummaryEditor.svelte";
   import type { Tools } from "./tools";
@@ -15,7 +15,7 @@
   interface Props {
     library: OpenLibrary;
     tools: Tools;
-    work: Work;
+    entry: BibEntryRow;
     /** What is proposed for it. */
     proposals: LibraryProposal[];
     /** Whether the summary is being written. */
@@ -33,7 +33,7 @@
     /** Goes to another entry, cited in the summary. */
     ongo: (key: string) => void;
   }
-  let { library, tools, work, proposals, writing, onwriting, oncite, onadd, onedit, onduplicate, ondelete, onattach, oncomplete, onreview, onkeyword, ongo }: Props = $props();
+  let { library, tools, entry, proposals, writing, onwriting, oncite, onadd, onedit, onduplicate, ondelete, onattach, oncomplete, onreview, onkeyword, ongo }: Props = $props();
 
   /** What the fields list leaves out: it is shown in its own place, or is not for reading. */
   const ELSEWHERE = ["abstract", "keywords", "comment", "annotation", "annote", "review", "file"];
@@ -45,7 +45,7 @@
   let formatted: string | null = $state(null);
   $effect(() => {
     void library.revision;
-    const [key, wanted] = [work.key, style];
+    const [key, wanted] = [entry.key, style];
     let late = false;
     library.formatted(key, wanted).then(
       (html) => !late && (formatted = html),
@@ -54,9 +54,9 @@
     return () => (late = true);
   });
 
-  const abstract = $derived(work.fields.find((field) => field.name === "abstract")?.value ?? "");
-  const fields = $derived(work.fields.filter((field) => !ELSEWHERE.includes(field.name) && field.value.trim() !== ""));
-  const identified = $derived(work.fields.some((field) => ["doi", "eprint", "url"].includes(field.name)));
+  const abstract = $derived(entry.fields.find((field) => field.name === "abstract")?.value ?? "");
+  const fields = $derived(entry.fields.filter((field) => !ELSEWHERE.includes(field.name) && field.value.trim() !== ""));
+  const identified = $derived(entry.fields.some((field) => ["doi", "eprint", "url"].includes(field.name)));
 
   function chooseStyle(next: string): void {
     style = next;
@@ -65,16 +65,16 @@
 
   async function saveSummary(text: string): Promise<void> {
     const done = await tools.run(async () => {
-      await library.changeWorks({ type: "SetSummary", value: { key: work.key, text } });
+      await library.changeBibEntries({ type: "SetSummary", value: { key: entry.key, text } });
     });
     if (done) onwriting(false);
   }
 </script>
 
-<article aria-label={work.key}>
+<article aria-label={entry.key}>
   <header>
-    <h2>{work.title || work.key}</h2>
-    <p class="under"><code>{work.key}</code> · {kindLabel(work.kind)}</p>
+    <h2>{entry.title || entry.key}</h2>
+    <p class="under"><code>{entry.key}</code> · {kindLabel(entry.kind)}</p>
   </header>
   {#each proposals as proposal (proposal.id)}
     <div class="proposed" role="status">
@@ -86,8 +86,8 @@
     <button type="button" class="main" disabled={!tools.target} onclick={oncite}>{say("manager.cite")}</button>
     <button type="button" disabled={!tools.target} onclick={onadd}>{say("manager.add")}</button>
     <button type="button" onclick={onedit}>{say("manager.edit")}</button>
-    {#if work.attached.length > 0}
-      <button type="button" onclick={() => void tools.run(() => library.openPaper(work.key))}>{say("manager.openPdf")}</button>
+    {#if entry.attached.length > 0}
+      <button type="button" onclick={() => void tools.run(() => library.openPaper(entry.key))}>{say("manager.openPdf")}</button>
     {:else}
       <button type="button" onclick={onattach}>{say("manager.attachPdf")}</button>
     {/if}
@@ -95,21 +95,21 @@
     <button type="button" onclick={onduplicate}>{say("manager.duplicate")}</button>
     <button type="button" onclick={ondelete}>{say("manager.delete")}</button>
   </div>
-  {#if work.missing.length > 0}
-    <p class="missing">{say("manager.missing", { fields: work.missing.map(fieldLabel).join(", ") })}</p>
+  {#if entry.missing.length > 0}
+    <p class="missing">{say("manager.missing", { fields: entry.missing.map(fieldLabel).join(", ") })}</p>
   {/if}
 
   <section aria-label={say("manager.summary")}>
     <h3>
       {say("manager.summary")}
-      {#if !writing}<button type="button" class="link" onclick={() => onwriting(true)}>{say(work.summary ? "manager.editSummary" : "manager.writeSummary")}</button>{/if}
+      {#if !writing}<button type="button" class="link" onclick={() => onwriting(true)}>{say(entry.summary ? "manager.editSummary" : "manager.writeSummary")}</button>{/if}
     </h3>
     {#if writing}
-      {#key work.key}
-        <SummaryEditor text={work.summary} draw={(symbols) => library.drawSymbols(symbols)} onsave={(text) => void saveSummary(text)} oncancel={() => onwriting(false)} />
+      {#key entry.key}
+        <SummaryEditor text={entry.summary} draw={(symbols) => library.drawSymbols(symbols)} onsave={(text) => void saveSummary(text)} oncancel={() => onwriting(false)} />
       {/key}
-    {:else if work.summary}
-      <SummaryText text={work.summary} draw={(symbols) => library.drawSymbols(symbols)} oncite={ongo} />
+    {:else if entry.summary}
+      <SummaryText text={entry.summary} draw={(symbols) => library.drawSymbols(symbols)} oncite={ongo} />
     {:else}
       <p class="hint">{say("manager.noSummary")}</p>
     {/if}
@@ -126,11 +126,11 @@
     {#if formatted}<p>{@html formatted}</p>{:else if formatted === ""}<p class="hint">{say("manager.unformatted")}</p>{/if}
   </section>
 
-  {#if work.keywords.length > 0}
+  {#if entry.keywords.length > 0}
     <section>
       <h3>{say("manager.keywords")}</h3>
       <div class="tools">
-        {#each work.keywords as word (word)}<button type="button" class="chip" onclick={() => onkeyword(word)}>{word}</button>{/each}
+        {#each entry.keywords as word (word)}<button type="button" class="chip" onclick={() => onkeyword(word)}>{word}</button>{/each}
       </div>
     </section>
   {/if}
@@ -145,7 +145,7 @@
     <dl>
       {#each fields as field (field.name)}
         <dt>{fieldLabel(field.name)}</dt>
-        <dd>{field.raw && ABBREVIATED.includes(field.name) ? work.container : field.value}</dd>
+        <dd>{field.raw && ABBREVIATED.includes(field.name) ? entry.container : field.value}</dd>
       {/each}
     </dl>
   </section>

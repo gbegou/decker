@@ -20,7 +20,7 @@ use super::{export, write, Written};
 /// A picture of one white point, as a PNG file.
 pub(crate) const PICTURE: [u8; 67] = crate::docx::tests::PICTURE;
 
-/// A colour from its three parts.
+/// A color from its three parts.
 pub(crate) fn color(red: u8, green: u8, blue: u8) -> Color {
     Color { red, green, blue }
 }
@@ -32,7 +32,7 @@ fn placeholder_box(name: &str, rect: Rect, paragraphs: Vec<Paragraph>) -> (Eleme
     (ElementAttrs { rect, ..ElementAttrs::default() }, kind)
 }
 
-/// The theme of [`sample`]: fonts, colours, a background, a footer with the slide
+/// The theme of [`sample`]: fonts, colors, a background, a footer with the slide
 /// number, and the usual placeholders.
 fn theme() -> Theme {
     let mut theme = Theme::standard("Ocean", decker_slides::Size::default());

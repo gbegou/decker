@@ -16,7 +16,7 @@ use crate::block::{BlockId, Part};
 // first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Severity {
-    /// Something is not printed as written: a block Typst refuses, a citation of a work
+    /// Something is not printed as written: a block Typst refuses, a citation of an entry
     /// that is not in the bibliography.
     Error,
     /// Something a reader would call a mistake, though it is printed: a label nothing

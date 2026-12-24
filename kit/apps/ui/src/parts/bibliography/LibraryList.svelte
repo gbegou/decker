@@ -1,23 +1,23 @@
 <!--
-  The master library in the panel: the file it is read from, and its works as a list to
+  The master library in the panel: the file it is read from, and its entries as a list to
   cite from.
 
-  "Cite" and "Add to document" copy the work into the document's `.bib` file as the text
-  it was written in, if the document does not have it; a work the document has with other
+  "Cite" and "Add to document" copy the entry into the document's `.bib` file as the text
+  it was written in, if the document does not have it; an entry the document has with other
   content is a clash, and the person says which one is kept. The list is long, so only the
-  first works are drawn and "Show more" draws more: the Rust side sent summaries of all of
+  first entries are drawn and "Show more" draws more: the Rust side sent summaries of all of
   them at once, the page does not draw thousands of rows.
 -->
 <script lang="ts">
   import type { OpenDocument } from "../../document/open.svelte";
   import type { KeywordCount } from "../../wire/KeywordCount";
   import type { LibraryView } from "../../wire/LibraryView";
-  import type { LibraryWork } from "../../wire/LibraryWork";
+  import type { LibraryEntry } from "../../wire/LibraryEntry";
   import { say } from "../../words/words";
   import ClashNotice from "../library/ClashNotice.svelte";
   import LibraryBar from "../library/LibraryBar.svelte";
   import LibraryRow from "./LibraryRow.svelte";
-  import { citationOf } from "./works";
+  import { citationOf } from "./bibEntries";
 
   /** How many rows are drawn at first, and added by each "Show more". */
   const PAGE = 100;
@@ -25,8 +25,8 @@
   interface Props {
     document: OpenDocument;
     library: LibraryView | null;
-    /** The works to list: searched, filtered and sorted by the panel. */
-    shown: LibraryWork[];
+    /** The entries to list: searched, filtered and sorted by the panel. */
+    shown: LibraryEntry[];
     known: KeywordCount[];
     /** Runs a change, saying what it did or why it failed; gives whether it worked. */
     run: (job: () => Promise<string | null | undefined>) => Promise<boolean>;
@@ -38,13 +38,13 @@
 
   let limit = $state(PAGE);
   let selected = $state<string[]>([]);
-  /** Works that could not be copied because the document has the key with other content. */
+  /** Entries that could not be copied because the document has the key with other content. */
   let clash: { keys: string[]; cite: boolean; all: string[] } | null = $state(null);
 
-  /** Copies works into the document, and cites them when asked: one step of undo. */
+  /** Copies entries into the document, and cites them when asked: one step of undo. */
   async function copy(keys: string[], cite: boolean, replace = false): Promise<void> {
     await run(async () => {
-      const done = await document.changeWorks({ type: "FromLibrary", value: { keys, replace, cite } });
+      const done = await document.changeBibEntries({ type: "FromLibrary", value: { keys, replace, cite } });
       await refresh(false);
       if (done.clashes.length > 0) {
         clash = { keys: done.clashes, cite, all: keys };
@@ -57,7 +57,7 @@
     });
   }
 
-  /** Keeps the document's work of a clashing key: only the citation is put. */
+  /** Keeps the document's entry of a clashing key: only the citation is put. */
   function keepMine(): void {
     if (clash?.cite) {
       document.input({ type: "Put", value: [citationOf(clash.all)] });
@@ -89,23 +89,23 @@
     />
   {/if}
   {#if library?.path && !library.error}
-    <p class="count">{say("library.count", { count: library.works.length })}</p>
+    <p class="count">{say("library.count", { count: library.entries.length })}</p>
   {/if}
   {#if selected.length > 0}
     <button type="button" class="many" onclick={() => void copy(selected, false)}>{say("library.addSelected", { count: selected.length })}</button>
   {/if}
-  {#each shown.slice(0, limit) as work (work.key)}
+  {#each shown.slice(0, limit) as entry (entry.key)}
     <LibraryRow
-      {work}
+      {entry}
       {known}
-      selected={selected.includes(work.key)}
-      onselect={(on) => select(work.key, on)}
-      oncite={() => void copy([work.key], true)}
-      onadd={() => void copy([work.key], false)}
-      onkeywords={(keywords) => void setKeywords(work.key, keywords)}
+      selected={selected.includes(entry.key)}
+      onselect={(on) => select(entry.key, on)}
+      oncite={() => void copy([entry.key], true)}
+      onadd={() => void copy([entry.key], false)}
+      onkeywords={(keywords) => void setKeywords(entry.key, keywords)}
     />
   {:else}
-    <p class="empty">{say(library?.works.length ? "bibliography.noMatch" : "bibliography.none")}</p>
+    <p class="empty">{say(library?.entries.length ? "bibliography.noMatch" : "bibliography.none")}</p>
   {/each}
   {#if shown.length > limit}
     <button type="button" onclick={() => (limit += PAGE * 2)}>{say("library.showMore", { count: shown.length - limit })}</button>

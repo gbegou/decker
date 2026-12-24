@@ -54,7 +54,7 @@ impl OpenLibrary {
     /// A sentence when the form does not suit the library, or an entry cannot be written.
     pub fn exported(&self, names: &[String], form: ExportForm) -> Result<String, String> {
         match form {
-            ExportForm::Bibtex | ExportForm::BibtexWhole => self.exported_works(names, form),
+            ExportForm::Bibtex | ExportForm::BibtexWhole => self.exported_entries(names, form),
             _ => self.exported_notations(names, form),
         }
     }
@@ -74,8 +74,8 @@ impl OpenLibrary {
 
     /// Entries as BibTeX. An entry that another one refers to (`crossref`) comes with it, after
     /// it, as BibTeX wants.
-    fn exported_works(&self, keys: &[String], form: ExportForm) -> Result<String, String> {
-        let source = self.works().ok_or("This library holds notations, not entries.")?;
+    fn exported_entries(&self, keys: &[String], form: ExportForm) -> Result<String, String> {
+        let source = self.bibliography().ok_or("This library holds notations, not entries.")?;
         let mut wanted: Vec<String> = Vec::new();
         let mut parents: Vec<String> = Vec::new();
         for entry in source.entries().filter(|entry| keys.contains(&entry.key)) {

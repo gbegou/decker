@@ -17,7 +17,7 @@ use ts_rs::TS;
 #[serde(tag = "type", content = "value")]
 pub enum WindowRequest {
     /// Show the selection: the window of the pages scrolls to it, comes to the front and
-    /// takes the keyboard. What a manager asks after it cites a work, inserts a
+    /// takes the keyboard. What a manager asks after it cites an entry, inserts a
     /// notation or goes to one of its uses.
     Reveal,
     /// Put a panel back where it was before it had a window of its own: the window of

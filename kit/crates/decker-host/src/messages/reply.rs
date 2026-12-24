@@ -14,9 +14,9 @@ use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review};
 use decker_layout::Layout;
 use decker_session::{
-    Carried, EntrySummary, FoundMisspelt, LanguageUse, LibraryChanged, LibraryView, MacroReview, NotationLibraryView,
-    Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle,
-    SlidesCompared, SlidesOverview, Squiggle, Suggestion, WorkChanged, Works,
+    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundMisspelt, LanguageUse, LibraryChanged, LibraryView,
+    MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers,
+    SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, Squiggle, Suggestion,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
@@ -137,10 +137,10 @@ pub enum Reply {
     SlidesBrought(Carried),
     /// A window is attached to a session: what it holds.
     Followed(Followed),
-    /// The works of the bibliography. Boxed because it is large.
-    Works(Box<Works>),
-    /// What a change of the works did.
-    WorksChanged(Box<WorkChanged>),
+    /// The entries of the bibliography. Boxed because it is large.
+    BibEntries(Box<BibEntries>),
+    /// What a change of the entries did.
+    BibEntriesChanged(Box<BibEntriesChanged>),
     /// The master library, as summaries. Boxed because it is large.
     Library(Box<LibraryView>),
     /// What a change of a master file did.

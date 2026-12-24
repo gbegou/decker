@@ -185,7 +185,7 @@ impl Writer<'_> {
         }
     }
 
-    /// The call that prints the works cited, from the files the document names.
+    /// The call that prints the entries cited, from the files the document names.
     pub(super) fn bibliography(&mut self) -> Call {
         self.listed = true;
         let files = self.document.meta.bibliography.iter().map(|file| Value::string(file)).collect();

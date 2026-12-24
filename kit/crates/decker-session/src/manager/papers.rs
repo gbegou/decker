@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::OpenLibrary;
-use crate::works::WorkEdit;
-use crate::{BibChange, WorkField};
+use crate::bib_entries::BibEntryEdit;
+use crate::{BibChange, BibEntryField};
 
 /// The pages an identifier is looked for in: the first, and a cover page before it.
 const FIRST_PAGES: usize = 2;
@@ -63,8 +63,8 @@ pub fn read_paper(path: &Path, first: usize, count: usize) -> Result<PaperText, 
 }
 
 /// A field of a new entry.
-fn field(name: &str, value: String) -> WorkField {
-    WorkField { name: name.to_string(), value, raw: false }
+fn field(name: &str, value: String) -> BibEntryField {
+    BibEntryField { name: name.to_string(), value, raw: false }
 }
 
 /// The authors a PDF says it has, as BibTeX wants them. Programs write them with commas,
@@ -98,7 +98,7 @@ fn title(said: &str) -> String {
 }
 
 /// The fields for an identifier.
-fn identified(paper: &Identifier) -> Vec<WorkField> {
+fn identified(paper: &Identifier) -> Vec<BibEntryField> {
     match paper {
         Identifier::Doi(doi) => vec![field("doi", doi.clone())],
         Identifier::Arxiv(id) => vec![field("eprint", id.clone()), field("archiveprefix", "arXiv".to_string())],
@@ -135,7 +135,7 @@ impl OpenLibrary {
     /// What the field `file` of an entry would be with one more file; of a new entry for `None`.
     #[must_use]
     pub fn with_file(&self, key: Option<&str>, file: &Path) -> String {
-        let there = key.and_then(|key| self.works()?.entry(key).cloned());
+        let there = key.and_then(|key| self.bibliography()?.entry(key).cloned());
         let mut entry = there.unwrap_or_default();
         let path = self.written(file);
         if !entry.files().contains(&path) {
@@ -160,7 +160,7 @@ impl OpenLibrary {
     ///
     /// A sentence: no such entry, no PDF attached, or the file is gone.
     pub fn pdf_of(&self, key: &str) -> Result<PathBuf, String> {
-        let source = self.works().ok_or("This library holds notations, not entries.")?;
+        let source = self.bibliography().ok_or("This library holds notations, not entries.")?;
         let entry = source.entry(key).ok_or_else(|| format!("There is no entry with the key {key}."))?;
         let places: Vec<PathBuf> = entry.files().iter().map(|written| self.place_of(written)).collect();
         match (places.iter().find(|place| place.is_file()), places.first()) {
@@ -180,7 +180,7 @@ impl OpenLibrary {
             return Err(format!("There is no file {}.", file.display()));
         }
         let path = self.written(file);
-        self.change_works(BibChange::Attach { key: key.to_string(), path }).map(|_| ())
+        self.change_bib_entries(BibChange::Attach { key: key.to_string(), path }).map(|_| ())
     }
 
     /// Makes an entry from a PDF file, or attaches the file to the entry the library has of the
@@ -197,16 +197,16 @@ impl OpenLibrary {
         let mut fields = vec![field("title", title(&about.title)), field("author", authors(&about.author))];
         fields.extend(identifier::find(&first).iter().flat_map(identified));
         fields.retain(|field| !field.value.is_empty());
-        let mut work = WorkEdit { kind: "article".to_string(), key: String::new(), fields };
-        let source = self.works().ok_or("This library holds notations. Drop the PDF on a bibliography.")?;
-        if let Some((key, _)) = Known::of(source).same_as(&work.entry(), None) {
+        let mut entry = BibEntryEdit { kind: "article".to_string(), key: String::new(), fields };
+        let source = self.bibliography().ok_or("This library holds notations. Drop the PDF on a bibliography.")?;
+        if let Some((key, _)) = Known::of(source).same_as(&entry.entry(), None) {
             self.attach(&key, file)?;
             return Ok((key, false));
         }
-        work.key = source.free_key(&draft_key(&work.entry(), file));
-        work.fields.push(field("file", self.with_file(None, file)));
-        let key = work.key.clone();
-        self.change_works(BibChange::Put { old: None, work })?;
+        entry.key = source.free_key(&draft_key(&entry.entry(), file));
+        entry.fields.push(field("file", self.with_file(None, file)));
+        let key = entry.key.clone();
+        self.change_bib_entries(BibChange::Put { old: None, entry })?;
         Ok((key, true))
     }
 }

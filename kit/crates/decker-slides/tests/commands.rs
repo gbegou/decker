@@ -311,7 +311,7 @@ fn elements_slides_and_text_are_copied_and_pasted() {
 }
 
 #[test]
-fn tables_gain_and_lose_rows_and_their_colours_follow() {
+fn tables_gain_and_lose_rows_and_their_colors_follow() {
     let (presentation, ids) = sample();
     let red = Color { red: 255, green: 0, blue: 0 };
     let in_cell = Selection::caret(Position { element: ids.table, part: Part::Cell { row: 1, column: 1 }, offset: 0 });

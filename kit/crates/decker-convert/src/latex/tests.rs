@@ -86,7 +86,7 @@ The end, where $E = m c^2$.
 $$ integral_0^oo e^(-x) dif x = 1 $$ {#eq:one}
 "#;
 
-/// The works `PAPER` cites.
+/// The entries `PAPER` cites.
 pub(super) const REFERENCES: &str =
     "@article{stokes1847, author={Stokes, G. G.}, title={On the theory of oscillatory waves}, \
      journal={Trans. Camb. Phil. Soc.}, year={1847}}\n\
@@ -132,7 +132,7 @@ fn citations_and_references_are_left_to_latex() {
     assert!(tex.contains(r"as \citet{airy1845} said.\footnote{A note with a\_b.}"), "{tex}");
     assert!(tex.contains(r"See \autoref{fig:tank} and \autoref{tab:runs}."), "{tex}");
     assert!(tex.contains("\\usepackage[numbers,sort&compress]{natbib}\n\\bibliographystyle{unsrtnat}\n"), "{tex}");
-    // The document cites and does not say where the works are listed: at the end.
+    // The document cites and does not say where the entries are listed: at the end.
     assert!(tex.contains("\\bibliography{references}\n\n\\end{document}"), "{tex}");
 }
 
@@ -280,7 +280,7 @@ fn what_the_export_writes_the_importer_reads_back() {
     let defined = "\\newcommand{\\period}{T}\\newcommand{\\length}{\\ell}\\newcommand{\\amplitude}{\\theta_0}\
                    \\DeclareAcronym{agm}{short = {AGM}, long = {arithmetic-geometric mean}}";
     let after = crate::from_latex::read(&written.tex.replace("\\input{notations}", defined), "main.tex");
-    assert!(after.diagnostics.iter().all(|one| one.code == "latex.unknown-work"), "{:?}", after.diagnostics);
+    assert!(after.diagnostics.iter().all(|one| one.code == "latex.unknown-entry"), "{:?}", after.diagnostics);
     let meta = &after.document.meta;
     assert_eq!(meta.affiliations, before.meta.affiliations);
     assert_eq!(meta.keywords, before.meta.keywords);

@@ -5,8 +5,8 @@
 import { compared, mergedFields, takenOf, type Comparison } from "$ui/library/browse";
 import type { OpenLibrary } from "$ui/library/open.svelte";
 import type { LibraryProposal } from "$ui/wire/LibraryProposal";
-import type { Work } from "$ui/wire/Work";
-import type { WorkEdit } from "$ui/wire/WorkEdit";
+import type { BibEntryRow } from "$ui/wire/BibEntryRow";
+import type { BibEntryEdit } from "$ui/wire/BibEntryEdit";
 import { say } from "$ui/words/words";
 
 /** Values offered for an entry, to be taken one by one. */
@@ -27,8 +27,8 @@ export interface Offer {
 }
 
 /** A record found for an identifier, beside the entry of key `old`, or as a new entry. */
-export function recordOffer(library: OpenLibrary, all: Work[], record: WorkEdit, old: string | null): Offer {
-  const now = all.find((work) => work.key === old) ?? null;
+export function recordOffer(library: OpenLibrary, all: BibEntryRow[], record: BibEntryEdit, old: string | null): Offer {
+  const now = all.find((entry) => entry.key === old) ?? null;
   return {
     title: say("manager.compare.lookUp"),
     why: "",
@@ -41,10 +41,10 @@ export function recordOffer(library: OpenLibrary, all: Work[], record: WorkEdit,
 }
 
 /** What an assistant proposes for an entry, or as a new one; `null` when it proposes something else. */
-export function proposalOffer(library: OpenLibrary, all: Work[], proposal: LibraryProposal): Offer | null {
+export function proposalOffer(library: OpenLibrary, all: BibEntryRow[], proposal: LibraryProposal): Offer | null {
   if (proposal.what.type !== "Entry") return null;
   const { key, new_key, kind, fields } = proposal.what.value;
-  const now = all.find((work) => work.key === key) ?? null;
+  const now = all.find((entry) => entry.key === key) ?? null;
   const answered = (rows: Comparison[], taken: string | null) =>
     library.answer(proposal.id, { type: "Fields", value: { key: key === null ? new_key : null, kind: taken, fields: takenOf(rows) } });
   return {
@@ -61,8 +61,8 @@ export function proposalOffer(library: OpenLibrary, all: Work[], proposal: Libra
 }
 
 /** One entry made of several: the first stays, with what is taken of the others; `null` when there is nothing to merge. */
-export function mergeOffer(library: OpenLibrary, works: Work[]): Offer | null {
-  const [into, ...others] = works;
+export function mergeOffer(library: OpenLibrary, entries: BibEntryRow[]): Offer | null {
+  const [into, ...others] = entries;
   if (!into || others.length === 0) return null;
   return {
     title: say("manager.compare.merge", { key: into.key }),
@@ -75,8 +75,8 @@ export function mergeOffer(library: OpenLibrary, works: Work[]): Offer | null {
       const taken = takenOf(rows);
       const names = new Set(taken.map((field) => field.name));
       const fields = [...into.fields.filter((field) => !names.has(field.name)), ...taken];
-      const work = { kind: into.kind, key: into.key, fields };
-      await library.changeWorks({ type: "Merge", value: { into: into.key, from: others.map((other) => other.key), work } });
+      const entry = { kind: into.kind, key: into.key, fields };
+      await library.changeBibEntries({ type: "Merge", value: { into: into.key, from: others.map((other) => other.key), entry } });
       return into.key;
     },
   };

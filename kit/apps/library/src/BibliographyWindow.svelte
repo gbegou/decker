@@ -12,14 +12,14 @@
   import type { OpenLibrary } from "$ui/library/open.svelte";
   import KeywordsView from "$ui/parts/bibliography/KeywordsView.svelte";
   import PasteImport from "$ui/parts/bibliography/PasteImport.svelte";
-  import WorkForm from "$ui/parts/bibliography/WorkForm.svelte";
-  import { editOf, emptyWork, filterWorks, sortWorks, type SortBy } from "$ui/parts/bibliography/works";
+  import BibEntryForm from "$ui/parts/bibliography/BibEntryForm.svelte";
+  import { editOf, emptyBibEntry, filterBibEntries, sortBibEntries, type SortBy } from "$ui/parts/bibliography/bibEntries";
   import FieldReview from "$ui/parts/library/FieldReview.svelte";
   import UnsavedForm from "$ui/parts/library/UnsavedForm.svelte";
   import type { LibraryProposal } from "$ui/wire/LibraryProposal";
-  import type { Work } from "$ui/wire/Work";
-  import type { WorkEdit } from "$ui/wire/WorkEdit";
-  import type { Works } from "$ui/wire/Works";
+  import type { BibEntryRow } from "$ui/wire/BibEntryRow";
+  import type { BibEntryEdit } from "$ui/wire/BibEntryEdit";
+  import type { BibEntries } from "$ui/wire/BibEntries";
   import { say } from "$ui/words/words";
   import type { Dropped, LibraryBackend } from "./backend";
   import EntryDetail from "./EntryDetail.svelte";
@@ -46,12 +46,12 @@
   type Side =
     | { type: "entry" }
     | { type: "summary" }
-    | { type: "form"; work: WorkEdit; old: string | null; keywords: string[] }
+    | { type: "form"; entry: BibEntryEdit; old: string | null; keywords: string[] }
     | { type: "paste" | "keywords" }
     | { type: "lookUp"; text: string; for: string | null }
     | { type: "offer"; offer: Offer };
 
-  let works = $state.raw<Works | null>(null);
+  let entries = $state.raw<BibEntries | null>(null);
   let query = $state("");
   let sort: SortBy = $state("author");
   let filter: Filter = $state.raw({ type: "all" });
@@ -62,23 +62,23 @@
   let exporting = $state(false);
   /** Whether files are held over the window. */
   let held = $state(false);
-  let form: WorkForm | undefined = $state();
+  let form: BibEntryForm | undefined = $state();
   let list: EntryList | undefined = $state();
   let search: HTMLInputElement | undefined = $state();
 
   $effect(() => {
     void library.revision;
-    void library.works().then((found) => (works = found));
+    void library.entries().then((found) => (entries = found));
   });
 
-  const all = $derived(works?.works ?? []);
+  const all = $derived(entries?.entries ?? []);
   const listed = $derived.by(() => {
-    if (!works) return [];
-    const found = filterWorks(reduced(works, filter), query);
-    // Copies of one work stay side by side: that is what the filter is for.
-    return filter.type === "duplicates" ? found : sortWorks(found, sort);
+    if (!entries) return [];
+    const found = filterBibEntries(reduced(entries, filter), query);
+    // Copies of one entry stay side by side: that is what the filter is for.
+    return filter.type === "duplicates" ? found : sortBibEntries(found, sort);
   });
-  const picked = $derived(all.filter((work) => chosen.keys.includes(work.key)));
+  const picked = $derived(all.filter((entry) => chosen.keys.includes(entry.key)));
   const one = $derived(picked.length === 1 ? (picked[0] ?? null) : null);
   /** The entries proposed that the library does not have. */
   const proposedNew = $derived(library.proposals.filter((proposal) => proposal.what.type === "Entry" && proposal.what.value.key === null));
@@ -101,7 +101,7 @@
    * person has opened something else there meanwhile.
    */
   async function written(from: typeof side, key: string | null): Promise<void> {
-    if (key) works = await library.works();
+    if (key) entries = await library.entries();
     if (side !== from) return;
     side = { type: "entry" };
     if (key) go(key);
@@ -110,7 +110,7 @@
   /** Shows an entry that was just made or is cited: the list must hold it. */
   function go(key: string): void {
     leave(() => {
-      if (!listed.some((work) => work.key === key)) {
+      if (!listed.some((entry) => entry.key === key)) {
         filter = { type: "all" };
         query = "";
       }
@@ -119,22 +119,22 @@
     });
   }
 
-  function openForm(work: WorkEdit, old: string | null, keywords: string[]): void {
-    leave(() => (side = { type: "form", work, old, keywords }));
+  function openForm(entry: BibEntryEdit, old: string | null, keywords: string[]): void {
+    leave(() => (side = { type: "form", entry, old, keywords }));
   }
 
   function edit(): void {
     if (one) openForm(editOf(one), one.key, one.keywords);
   }
 
-  async function save(work: WorkEdit, old: string | null): Promise<void> {
+  async function save(entry: BibEntryEdit, old: string | null): Promise<void> {
     const from = side;
     await tools.run(async () => {
       // A new entry without a key is given one by the pattern of the person's options.
       const key =
-        old === null && work.key === ""
-          ? await library.takeFields(null, work.kind, null, work.fields)
-          : (await library.changeWorks({ type: "Put", value: { old, work } })).key;
+        old === null && entry.key === ""
+          ? await library.takeFields(null, entry.kind, null, entry.fields)
+          : (await library.changeBibEntries({ type: "Put", value: { old, entry } })).key;
       leaving = null;
       await written(from, key);
     });
@@ -149,7 +149,7 @@
     }
     const from = side;
     await tools.run(async () => {
-      const report = (await library.changeWorks({ type: "Import", value: { text } })).import;
+      const report = (await library.changeBibEntries({ type: "Import", value: { text } })).import;
       await written(from, null);
       if (!report) return null;
       if (report.added.length > 0) chosen = { keys: report.added, at: report.added[0] ?? null, from: report.added[0] ?? null };
@@ -165,7 +165,7 @@
       if (ending === "pdf") {
         await tools.run(async () => {
           const taken = await library.takePaper(file);
-          works = await library.works();
+          entries = await library.entries();
           go(taken.key);
           return say(taken.new ? "manager.paperNew" : "manager.paperJoined", { key: taken.key });
         });
@@ -177,16 +177,16 @@
     }
   }
 
-  async function attach(work: Work): Promise<void> {
+  async function attach(entry: BibEntryRow): Promise<void> {
     const path = await backend.choosePdf();
-    if (path) await tools.run(() => library.attach(work.key, path));
+    if (path) await tools.run(() => library.attach(entry.key, path));
   }
 
   function remove(): void {
     void tools.run(async () => {
-      const keys = picked.map((work) => work.key);
+      const keys = picked.map((entry) => entry.key);
       if (keys.length === 0) return;
-      const done = await library.changeWorks({ type: "RemoveMany", value: { keys } });
+      const done = await library.changeBibEntries({ type: "RemoveMany", value: { keys } });
       chosen = NOTHING;
       return say("manager.deleted", { count: done.count });
     });
@@ -195,9 +195,9 @@
   /** Makes the keys of the entries chosen again, by the pattern; they stay chosen. */
   function makeKeys(): void {
     void tools.run(async () => {
-      const [keys, places] = [picked.map((work) => work.key), picked.map((work) => all.indexOf(work))];
-      const done = await library.changeWorks({ type: "MakeKeys", value: { keys, pattern: tools.options?.key_pattern ?? "" } });
-      works = await library.works();
+      const [keys, places] = [picked.map((entry) => entry.key), picked.map((entry) => all.indexOf(entry))];
+      const done = await library.changeBibEntries({ type: "MakeKeys", value: { keys, pattern: tools.options?.key_pattern ?? "" } });
+      entries = await library.entries();
       // An entry keeps its place in the file: that is how it is known under another key.
       const now = places.flatMap((place) => all[place]?.key ?? []);
       chosen = { keys: now, at: now[0] ?? null, from: now[0] ?? null };
@@ -205,16 +205,16 @@
     });
   }
 
-  function duplicate(work: Work): void {
+  function duplicate(entry: BibEntryRow): void {
     void tools.run(async () => {
-      const key = (await library.changeWorks({ type: "Duplicate", value: { key: work.key } })).key;
-      works = await library.works();
+      const key = (await library.changeBibEntries({ type: "Duplicate", value: { key: entry.key } })).key;
+      entries = await library.entries();
       if (key) go(key);
     });
   }
 
   /** Shows a record found for an identifier beside the entry it is for, or as a new entry. */
-  function offerRecord(record: WorkEdit, old: string | null): void {
+  function offerRecord(record: BibEntryEdit, old: string | null): void {
     offer(recordOffer(library, all, record, old));
   }
 
@@ -224,7 +224,7 @@
 
   /** Offers to make one entry of several: the first one chosen stays. */
   function merge(): void {
-    offer(mergeOffer(library, chosen.keys.flatMap((key) => all.find((work) => work.key === key) ?? [])));
+    offer(mergeOffer(library, chosen.keys.flatMap((key) => all.find((entry) => entry.key === key) ?? [])));
   }
 
   function offer(next: Offer | null): void {
@@ -260,7 +260,7 @@
   }
 
   function changeKeyword(change: { type: "RenameKeyword"; value: { from: string; to: string } } | { type: "DeleteKeyword"; value: { keyword: string } }): void {
-    void tools.run(async () => say("keywords.changed", { count: (await library.changeWorks(change)).count }));
+    void tools.run(async () => say("keywords.changed", { count: (await library.changeBibEntries(change)).count }));
   }
 
   const mac = onMac();
@@ -271,7 +271,7 @@
     const key = event.key.toLowerCase();
     if (mod && key === "f") search?.select();
     else if (key === "/" && !typing && !mod) search?.select();
-    else if (mod && key === "n") openForm(emptyWork(), null, []);
+    else if (mod && key === "n") openForm(emptyBibEntry(), null, []);
     else if (mod && key === "enter") void tools.use(chosen.keys, true);
     else if (key === "escape" && side.type !== "entry") leave(() => ((side = { type: "entry" }), list?.focus()));
     else return;
@@ -284,7 +284,7 @@
     event.preventDefault();
     event.stopPropagation();
     const first = listed[0];
-    if (first && !listed.some((work) => work.key === chosen.at)) choose(only(first.key));
+    if (first && !listed.some((entry) => entry.key === chosen.at)) choose(only(first.key));
     list?.focus();
   }
 
@@ -314,7 +314,7 @@
 
 <svelte:window onkeydown={keyDown} onpaste={pasted} />
 
-{#if works}
+{#if entries}
   <div class="columns">
     <div class="filters">
       {#if proposedNew.length > 0}
@@ -326,7 +326,7 @@
         </div>
       {/if}
       <Filters
-        {works}
+        {entries}
         {filter}
         places={tools.places}
         onfilter={(next) => (filter = isSame(filter, next) ? { type: "all" } : next)}
@@ -337,7 +337,7 @@
     </div>
     <div class="middle">
       <div class="bar">
-        <button type="button" class="main" data-tip="{say('manager.new')} ({shownShortcut('Mod+N', mac)})" onclick={() => openForm(emptyWork(), null, [])}>{say("manager.new")}</button>
+        <button type="button" class="main" data-tip="{say('manager.new')} ({shownShortcut('Mod+N', mac)})" onclick={() => openForm(emptyBibEntry(), null, [])}>{say("manager.new")}</button>
         <button type="button" onclick={() => leave(() => (side = { type: "paste" }))}>{say("manager.import")}</button>
         <button type="button" onclick={() => leave(() => (side = { type: "lookUp", text: "", for: null }))}>{say("manager.lookUp")}</button>
         <button type="button" disabled={all.length === 0} onclick={() => (exporting = true)}>{say("manager.export")}</button>
@@ -349,11 +349,11 @@
         </select>
       </div>
       <div class="list">
-        <EntryList bind:this={list} works={listed} {chosen} empty={say(all.length === 0 ? "manager.empty" : "manager.nothing")} onchoose={choose} onedit={edit} ondelete={remove} />
+        <EntryList bind:this={list} entries={listed} {chosen} empty={say(all.length === 0 ? "manager.empty" : "manager.nothing")} onchoose={choose} onedit={edit} ondelete={remove} />
       </div>
       <p class="status hint">
         {say("manager.shown", { shown: listed.length, count: all.length })}{chosen.keys.length > 1 ? ` · ${say("manager.chosen", { count: chosen.keys.length })}` : ""}
-        {#if works.unread.length > 0}<br />{say("manager.unread", { count: works.unread.length, names: works.unread.join(", ") })}{/if}
+        {#if entries.unread.length > 0}<br />{say("manager.unread", { count: entries.unread.length, names: entries.unread.join(", ") })}{/if}
       </p>
     </div>
     <div class="side">
@@ -369,15 +369,15 @@
         />
       {/if}
       {#if side.type === "form"}
-        {@const { work, old, keywords } = side}
+        {@const { entry, old, keywords } = side}
         {#key side}
-          <WorkForm
+          <BibEntryForm
             bind:this={form}
-            {work}
+            {entry}
             {old}
             {keywords}
-            known={works.keywords}
-            separator={works.separator}
+            known={entries.keywords}
+            separator={entries.separator}
             taken={all.map((one) => one.key).filter((key) => key !== old)}
             makesKey={old === null}
             hidden={ELSEWHERE}
@@ -394,8 +394,8 @@
         <PasteImport onimport={(text) => void importText(text)} oncancel={() => (side = { type: "entry" })} />
       {:else if side.type === "keywords"}
         <KeywordsView
-          rows={works.keywords}
-          similar={works.similar}
+          rows={entries.keywords}
+          similar={entries.similar}
           onrename={(from, to) => changeKeyword({ type: "RenameKeyword", value: { from, to } })}
           ondelete={(keyword) => changeKeyword({ type: "DeleteKeyword", value: { keyword } })}
           onshow={(value) => (filter = { type: "keyword", value })}
@@ -422,21 +422,21 @@
           />
         {/key}
       {:else if one}
-        {@const work = one}
+        {@const entry = one}
         <EntryDetail
           {library}
           {tools}
-          {work}
-          proposals={library.proposals.filter((proposal) => proposal.what.type === "Entry" && proposal.what.value.key === work.key)}
+          {entry}
+          proposals={library.proposals.filter((proposal) => proposal.what.type === "Entry" && proposal.what.value.key === entry.key)}
           writing={side.type === "summary"}
           onwriting={(writing) => (side = { type: writing ? "summary" : "entry" })}
-          oncite={() => void tools.use([work.key], true)}
-          onadd={() => void tools.use([work.key], false)}
+          oncite={() => void tools.use([entry.key], true)}
+          onadd={() => void tools.use([entry.key], false)}
           onedit={edit}
-          onduplicate={() => duplicate(work)}
+          onduplicate={() => duplicate(entry)}
           ondelete={remove}
-          onattach={() => void attach(work)}
-          oncomplete={() => (side = { type: "lookUp", text: identifierOf(work), for: work.key })}
+          onattach={() => void attach(entry)}
+          oncomplete={() => (side = { type: "lookUp", text: identifierOf(entry), for: entry.key })}
           onreview={review}
           onkeyword={(value) => (filter = { type: "keyword", value })}
           ongo={go}
@@ -445,8 +445,8 @@
         <SeveralEntries
           {library}
           {tools}
-          works={picked}
-          known={works.keywords}
+          entries={picked}
+          known={entries.keywords}
           onmerge={merge}
           onkeys={makeKeys}
           onexport={() => (exporting = true)}
@@ -460,13 +460,13 @@
 {/if}
 {#if held}<div class="drop" role="status">{say("manager.drop")}</div>{/if}
 {#if exporting}
-  <ExportBox {backend} {library} {tools} chosen={chosen.keys} shown={listed.map((work) => work.key)} all={all.map((work) => work.key)} onclose={() => (exporting = false)} />
+  <ExportBox {backend} {library} {tools} chosen={chosen.keys} shown={listed.map((entry) => entry.key)} all={all.map((entry) => entry.key)} onclose={() => (exporting = false)} />
 {/if}
 
 <script lang="ts" module>
   /** What an entry is identified by: its DOI, its arXiv id, or an address that may hold one. */
-  function identifierOf(work: Work): string {
-    const value = (name: string): string => work.fields.find((field) => field.name === name)?.value ?? "";
+  function identifierOf(entry: BibEntryRow): string {
+    const value = (name: string): string => entry.fields.find((field) => field.name === name)?.value ?? "";
     return value("doi") || (value("eprint") && `arXiv:${value("eprint")}`) || value("url");
   }
 </script>

@@ -38,7 +38,7 @@ pub enum InlineKind {
     /// A note: its mark stands here, its content is printed at the foot of the page or at
     /// the end, as the layout says.
     Note(Note),
-    /// A citation of works of the bibliography.
+    /// A citation of entries of the bibliography.
     Citation(Citation),
     /// A cross-reference to something that has a label: "Figure 3", "(12)".
     Reference(Reference),
@@ -73,16 +73,16 @@ pub struct Note {
     pub content: Text,
 }
 
-/// A citation: one or several works, cited together.
+/// A citation: one or several entries, cited together.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Citation {
-    /// The works, in the order written.
+    /// The entries, in the order written.
     pub items: Vec<CitationItem>,
     /// How the citation reads in the sentence.
     pub form: CitationForm,
 }
 
-/// One work of a citation.
+/// One entry of a citation.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct CitationItem {
     /// The key of the work in the bibliography: `knuth1984`.

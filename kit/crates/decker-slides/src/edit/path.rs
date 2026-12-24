@@ -92,7 +92,7 @@ fn fitted(nodes: &[PathNode], closed: bool) -> Result<(Rect, Vec<PathNode>), Edi
 impl Editor<'_> {
     /// Adds a path drawn on the slide shown (or the layout, or the theme): `nodes` in points
     /// of the slide. A closed one is filled with the accent of the theme, an open one is a
-    /// line of that colour. It is selected after.
+    /// line of that color. It is selected after.
     ///
     /// # Errors
     ///

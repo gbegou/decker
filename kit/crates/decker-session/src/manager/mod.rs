@@ -40,14 +40,14 @@ pub use papers::{read_paper, PaperText};
 pub use profile::{Focus, Profile};
 pub use proposals::{FieldProposal, LibraryProposal, ProposalAnswer, ProposalKind, Proposals};
 
+use crate::bib_entries::{bib_entries_of, BibEntries};
 use crate::kept_text::{self, Encoding};
 use crate::master::{LibraryNotations, MasterText};
 use crate::notations::{notations, NotationChange, Notations};
 use crate::open::{apply, apply_notations, Applied, AppliedNotations};
 use crate::open::{BibContext, NotationContext};
 use crate::settings::MasterKind;
-use crate::works::{works_of, Works};
-use crate::{BibChange, Done, NotationsChanged, WorkChanged};
+use crate::{BibChange, BibEntriesChanged, Done, NotationsChanged};
 
 /// How many steps can be undone.
 const STEPS: usize = 200;
@@ -56,7 +56,7 @@ const STEPS: usize = 200;
 #[derive(Debug, Clone)]
 enum Content {
     /// The entries of a `.bib` file.
-    Works(BibSource),
+    Bibliography(BibSource),
     /// The entries of a notation file.
     Notations(LibraryNotations),
 }
@@ -65,7 +65,7 @@ impl Content {
     /// Reads a text.
     fn parse(kind: MasterKind, text: &str) -> Content {
         match kind {
-            MasterKind::Bibliography => Content::Works(BibSource::parse(text)),
+            MasterKind::Bibliography => Content::Bibliography(BibSource::parse(text)),
             MasterKind::Notations => Content::Notations(LibraryNotations::parse(text)),
         }
     }
@@ -204,9 +204,9 @@ impl OpenLibrary {
 
     /// The entries, when it is a bibliography.
     #[must_use]
-    pub fn works(&self) -> Option<&BibSource> {
+    pub fn bibliography(&self) -> Option<&BibSource> {
         match &self.content {
-            Content::Works(source) => Some(source),
+            Content::Bibliography(source) => Some(source),
             Content::Notations(_) => None,
         }
     }
@@ -216,7 +216,7 @@ impl OpenLibrary {
     pub fn notation_source(&self) -> Option<&NotationSource> {
         match &self.content {
             Content::Notations(library) => Some(&library.source),
-            Content::Works(_) => None,
+            Content::Bibliography(_) => None,
         }
     }
 
@@ -236,8 +236,8 @@ impl OpenLibrary {
 
     /// The entries of a bibliography, for its window.
     #[must_use]
-    pub fn works_view(&self) -> Works {
-        self.works().map(|source| works_of(&self.name(), source)).unwrap_or_default()
+    pub fn bib_entries_view(&self) -> BibEntries {
+        self.bibliography().map(|source| bib_entries_of(&self.name(), source)).unwrap_or_default()
     }
 
     /// The entries of a notation file, for its window.
@@ -321,10 +321,10 @@ impl OpenLibrary {
     ///
     /// A sentence: the change is not acceptable, or the file cannot be read or written. The
     /// file is then as it was.
-    pub fn change_works(&mut self, change: BibChange) -> Result<WorkChanged, String> {
+    pub fn change_bib_entries(&mut self, change: BibChange) -> Result<BibEntriesChanged, String> {
         self.fresh()?;
         let name = self.name();
-        let Content::Works(source) = &self.content else {
+        let Content::Bibliography(source) = &self.content else {
             return Err("This library holds notations, not entries.".to_string());
         };
         let mut source = source.clone();
@@ -340,7 +340,7 @@ impl OpenLibrary {
     ///
     /// # Errors
     ///
-    /// As [`OpenLibrary::change_works`].
+    /// As [`OpenLibrary::change_bib_entries`].
     pub fn change_notations(&mut self, change: NotationChange) -> Result<NotationsChanged, String> {
         self.fresh()?;
         let Content::Notations(library) = &self.content else {

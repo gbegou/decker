@@ -158,7 +158,7 @@ session: SessionId,
 typed: string, 
 /**
  * Whether the name is typed in a formula (notations are offered) or after
- * `@` (labels, acronyms, works).
+ * `@` (labels, acronyms, entries).
  */
 formula: boolean, } } | { "type": "Summaries", "value": { 
 /**
@@ -551,11 +551,11 @@ session: SessionId,
 /**
  * What is asked.
  */
-request: WindowRequest, } } | { "type": "Works", "value": { 
+request: WindowRequest, } } | { "type": "BibEntries", "value": { 
 /**
  * The session.
  */
-session: SessionId, } } | { "type": "ChangeWorks", "value": { 
+session: SessionId, } } | { "type": "ChangeBibEntries", "value": { 
 /**
  * The session.
  */

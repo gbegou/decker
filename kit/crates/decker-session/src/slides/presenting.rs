@@ -120,7 +120,7 @@ pub struct InkPoint(pub u16, pub u16, pub u8);
 pub struct InkStroke {
     /// What drew it.
     pub tool: InkTool,
-    /// Its colour, as CSS writes it (`#d81b60`).
+    /// Its color, as CSS writes it (`#d81b60`).
     pub color: String,
     /// Its width at the usual pressure, in ten-thousandths of the slide's width.
     pub width: u16,

@@ -17,11 +17,11 @@ name: string,
  */
 theme: string | null, 
 /**
- * The fonts and colours it changes in its theme.
+ * The fonts and colors it changes in its theme.
  */
 style: Style, 
 /**
- * Its background colour; `None` for the theme's.
+ * Its background color; `None` for the theme's.
  */
 background: Color | null, 
 /**

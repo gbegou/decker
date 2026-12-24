@@ -54,7 +54,7 @@ $$ {#eq:two}
 :::
 "#;
 
-/// The works `PAPER` cites.
+/// The entries `PAPER` cites.
 const REFERENCES: &str = "@article{stokes1847, author={Stokes, G. G.}, title={On the theory of oscillatory waves}, \
      journal={Trans. Camb. Phil. Soc.}, year={1847}}\n\
      @book{airy1845, author={Airy, G. B.}, title={Tides and waves}, publisher={Fellowes}, year={1845}}\n";
@@ -202,6 +202,6 @@ fn pandoc_reads_the_exported_file() {
         assert!(to.join(output).exists());
     }
     let html = std::fs::read_to_string(to.join("paper.html")).expect("read");
-    // `--citeproc` found the works cited.
+    // `--citeproc` found the entries cited.
     assert!(html.contains("Fellowes"), "{html}");
 }

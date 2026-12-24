@@ -295,7 +295,7 @@ mod tests {
         BlockKind::Paragraph(Paragraph { text: Text::plain(text) })
     }
 
-    /// A PNG of one pixel, whose data is cut short: its size can be read, not its colours.
+    /// A PNG of one pixel, whose data is cut short: its size can be read, not its colors.
     const CUT_SHORT: &[u8] =
         b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\x0dIDATx";
 

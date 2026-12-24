@@ -170,7 +170,7 @@ impl Default for Equation {
 pub struct Code {
     /// The code.
     pub source: String,
-    /// Its language (`python`, `rust`…), for the colours of its syntax; empty for plain
+    /// Its language (`python`, `rust`…), for the colors of its syntax; empty for plain
     /// text.
     pub language: String,
     /// Its caption ("Listing 1: …"); empty for none.
@@ -230,7 +230,7 @@ pub enum Listing {
     Symbols,
     /// The list of acronyms.
     Acronyms,
-    /// The works cited.
+    /// The entries cited.
     Bibliography,
 }
 

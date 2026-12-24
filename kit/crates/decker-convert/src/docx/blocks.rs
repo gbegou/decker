@@ -1,5 +1,5 @@
 //! The body of the document: the title block, then each block as Word paragraphs and
-//! tables, then the list of works when the document does not say where it goes, and the
+//! tables, then the list of entries when the document does not say where it goes, and the
 //! properties of the last section of pages.
 //!
 //! The document is a flat list of blocks; a block that continues another (the second
@@ -11,7 +11,7 @@
 //! (`<w:sectPr>`), as Word does when one inserts a section break. So is a chapter of a
 //! document printed on both sides, which starts on a page on the right: Word leaves a blank
 //! page before a section of that kind when it must. And the notes kept for the end are
-//! printed at the end of the section before the list of works, as on decker's own pages.
+//! printed at the end of the section before the list of entries, as on decker's own pages.
 
 use decker_doc::{Block, BlockKind, Heading, ListItem, Listing, Theorem};
 use decker_text::Revision;
@@ -86,9 +86,9 @@ impl Writer<'_> {
         for block in document.blocks() {
             self.block = block.id;
             let wanted = if block.attrs.continues { flow.shape } else { self.shape_of(block) };
-            let works = matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) && self.works.any();
-            if works && !self.works.listed {
-                out.push_str(&self.before_works(&mut flow, wanted));
+            let entries = matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) && self.bibliography.any();
+            if entries && !self.bibliography.listed {
+                out.push_str(&self.before_entries(&mut flow, wanted));
             } else if self.starts_page(block) && self.chapters_on_the_right() && !out.is_empty() {
                 out.push_str(&self.end_section(&mut flow, wanted, Start::Right));
             } else {
@@ -104,8 +104,8 @@ impl Writer<'_> {
             out.push_str(&written);
         }
         self.block = decker_doc::BlockId(0);
-        if self.works.any() && !self.works.listed {
-            out.push_str(&self.before_works(&mut flow, normal));
+        if self.bibliography.any() && !self.bibliography.listed {
+            out.push_str(&self.before_entries(&mut flow, normal));
             out.push_str(&self.bibliography());
             flow.after_table = false;
         }
@@ -114,7 +114,7 @@ impl Writer<'_> {
             // Word wants a paragraph after a table, and comments end in one.
             out.push_str(&paragraph("", &open));
         }
-        // Notes of what follows the list of works have nowhere else to go.
+        // Notes of what follows the list of entries have nowhere else to go.
         self.notes_due = true;
         out.push_str(&self.section(flow.shape, flow.start, flow.first));
         out
@@ -131,9 +131,9 @@ impl Writer<'_> {
         starts && !block.attrs.continues && self.layout.headings.chapters
     }
 
-    /// Ends the section before the list of works, for the notes kept for the end to be printed
+    /// Ends the section before the list of entries, for the notes kept for the end to be printed
     /// there.
-    fn before_works(&mut self, flow: &mut Flow, wanted: Shape) -> String {
+    fn before_entries(&mut self, flow: &mut Flow, wanted: Shape) -> String {
         let start = match self.layout.headings.chapters {
             true if self.layout.page.two_sided => Start::Right,
             true => Start::Page,

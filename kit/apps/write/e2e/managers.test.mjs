@@ -1,6 +1,6 @@
 // decker Write from end to end: the managers in windows of their own. The notation manager
 // opens as a second page on the session of the document, a notation added there is used in
-// the document and shows at once in both; a work cited from the bibliography's own page
+// the document and shows at once in both; an entry cited from the bibliography's own page
 // lands in the document; the managers dock beside the pages and detach again; closing the
 // document closes their windows; two documents have managers of their own.
 //
@@ -82,26 +82,26 @@ test("the notation manager opens in a window of its own and what it does shows i
   await page.close();
 });
 
-test("a work is cited from the bibliography's own window", async () => {
+test("an entry is cited from the bibliography's own window", async () => {
   const { page, file } = await rig.open(TEXT, {}, { docked: false });
   const popup = await opens(page, "View", "toggleBibliography");
   const panel = popup.getByRole("region", { name: "Bibliography" });
   await panel.getByRole("button", { name: "Paste BibTeX" }).click();
   await panel.getByLabel("BibTeX or CSL-JSON").fill(BOOK);
   await panel.getByRole("button", { name: "Add entries" }).click();
-  const work = panel.getByRole("article", { name: "knuth1984" });
-  await work.waitFor();
+  const entry = panel.getByRole("article", { name: "knuth1984" });
+  await entry.waitFor();
 
   await atEndOfSecondParagraph(page);
-  await work.getByRole("button", { name: "Cite", exact: true }).click();
-  await until(async () => (await work.innerText()).includes("1 citation"), "the citation to be counted in the window");
+  await entry.getByRole("button", { name: "Cite", exact: true }).click();
+  await until(async () => (await entry.innerText()).includes("1 citation"), "the citation to be counted in the window");
   await save(page);
   assert.match(await readFile(file, "utf8"), /@knuth1984/);
 
   // "Go to" a use: the main page takes the keyboard back, though the click was in the window.
   await page.locator("textarea").evaluate((field) => field.blur());
-  await work.getByRole("button", { name: /1 citation/ }).click();
-  await work.locator(".uses button").first().click();
+  await entry.getByRole("button", { name: /1 citation/ }).click();
+  await entry.locator(".uses button").first().click();
   await until(() => page.evaluate(() => document.activeElement?.tagName === "TEXTAREA"), "the pages to have the keyboard");
   await page.close();
 });

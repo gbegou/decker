@@ -1,4 +1,4 @@
-// The colours of `theme.css`, checked: what people read keeps the contrast of WCAG 2.1 AA
+// The colors of `theme.css`, checked: what people read keeps the contrast of WCAG 2.1 AA
 // in both themes, the two copies of the dark theme are the same, and components keep to the
 // names of the theme.
 
@@ -37,17 +37,17 @@ function color(text: string): Color {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(text);
   if (hex) return [parseInt(hex[1]!, 16), parseInt(hex[2]!, 16), parseInt(hex[3]!, 16), 1];
   const parts = /^rgba\(([^)]+)\)$/.exec(text)?.[1]?.split(",").map(Number);
-  if (parts?.length !== 4) throw new Error(`not a colour this test reads: ${text}`);
+  if (parts?.length !== 4) throw new Error(`not a color this test reads: ${text}`);
   return parts as unknown as Color;
 }
 
-/** A colour laid over an opaque one. */
+/** A color laid over an opaque one. */
 function over(top: Color, under: Color): Color {
   const mixed = [0, 1, 2].map((at) => top[at]! * top[3] + under[at]! * (1 - top[3]));
   return [mixed[0]!, mixed[1]!, mixed[2]!, 1];
 }
 
-/** The luminance of an opaque colour, as WCAG defines it. */
+/** The luminance of an opaque color, as WCAG defines it. */
 function luminance(of: Color): number {
   const [red, green, blue] = of.slice(0, 3).map((part) => {
     const share = part / 255;
@@ -56,7 +56,7 @@ function luminance(of: Color): number {
   return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
 }
 
-/** The contrast of two opaque colours, from 1 to 21. */
+/** The contrast of two opaque colors, from 1 to 21. */
 function contrast(one: Color, other: Color): number {
   const [low, high] = [luminance(one), luminance(other)].sort((a, b) => a - b);
   return (high! + 0.05) / (low! + 0.05);
@@ -119,7 +119,7 @@ test("components only use names the theme has", () => {
   expect(unknown).toEqual([]);
 });
 
-test("components have no colour of their own", () => {
+test("components have no color of their own", () => {
   // The panel of the debug mode is a black glass over anything, by design.
   const own = Object.entries(COMPONENTS)
     .filter(([path]) => !path.endsWith("DebugPanel.svelte"))

@@ -248,7 +248,7 @@ class Code(Block):
 
     @property
     def language(self) -> str:
-        """The language the code is written in, for colouring."""
+        """The language the code is written in, for coloring."""
         return str(self.data["language"])
 
     def _words(self) -> str:

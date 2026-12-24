@@ -1,4 +1,4 @@
-//! Changing the key a work is cited by.
+//! Changing the key an entry is cited by.
 
 use decker_text::{InlineKind, Text};
 
@@ -6,8 +6,8 @@ use super::{Change, EditError, Editor};
 use crate::operation::Operation;
 
 impl Editor<'_> {
-    /// Cites the work `to` wherever the work `from` is cited, in the text and in the
-    /// notes: the key of a work was renamed. All of it is one step of undo. Locators and
+    /// Cites the entry `to` wherever the entry `from` is cited, in the text and in the
+    /// notes: the key of an entry was renamed. All of it is one step of undo. Locators and
     /// prefixes are kept. Changes are not tracked: the key is not what a reader sees.
     ///
     /// # Errors

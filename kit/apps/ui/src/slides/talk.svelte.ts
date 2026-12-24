@@ -44,10 +44,10 @@ export class Talk {
   before = $state<number | null>(null);
   /** The tool of the mouse on the slide. */
   tool = $state<TalkTool>("none");
-  /** The colour of the pen, and its width in ten-thousandths of the slide's width. */
+  /** The color of the pen, and its width in ten-thousandths of the slide's width. */
   penColor = $state<string>(PEN_COLORS[0]);
   penWidth = $state<number>(PEN_WIDTHS[1]);
-  /** The colour of the highlighter. */
+  /** The color of the highlighter. */
   highlighterColor = $state<string>(HIGHLIGHTER_COLORS[0]);
   /** Whether the pointer's key (L) is held: the pointer shows while it is. */
   holding = $state(false);

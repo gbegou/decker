@@ -40,7 +40,7 @@
 
   interface Props {
     document: Sourced;
-    /** Whether the source is Markdown, coloured as such (a document's); else plain text. */
+    /** Whether the source is Markdown, colored as such (a document's); else plain text. */
     markdown?: boolean;
     /** What the editor is called, for a screen reader. */
     title?: keyof Words;
@@ -52,8 +52,8 @@
   /** How long after the last key the text is sent, in milliseconds. */
   const PAUSE = 300;
 
-  /** The colours of the source: names of `theme.css`, so that they follow the dark theme. */
-  const COLOURS = HighlightStyle.define([
+  /** The colors of the source: names of `theme.css`, so that they follow the dark theme. */
+  const COLORS = HighlightStyle.define([
     { tag: tags.heading, color: "var(--ink)", fontWeight: "600" },
     { tag: tags.strong, fontWeight: "600" },
     { tag: tags.emphasis, fontStyle: "italic" },
@@ -92,7 +92,7 @@
       parent: place,
       extensions: [
         basicSetup,
-        syntaxHighlighting(COLOURS),
+        syntaxHighlighting(COLORS),
         isMarkdown ? markdown() : [],
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ "aria-label": say(title) }),

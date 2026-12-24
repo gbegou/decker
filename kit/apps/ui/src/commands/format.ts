@@ -1,5 +1,5 @@
 // The commands of the Format menu beyond bold and italic: raised and lowered text, small
-// capitals, highlight, colour, links, character styles of one's own. The same in decker Write
+// capitals, highlight, color, links, character styles of one's own. The same in decker Write
 // and decker Stage, with the same keys: each app says what its text is (`StyledText`).
 
 import { highlightChange, openable, scriptChange, type FormatMode } from "../document/format";

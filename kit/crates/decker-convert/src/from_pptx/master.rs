@@ -1,8 +1,8 @@
 //! Slide masters as themes, layouts as layouts, and their placeholders.
 //!
 //! A master (`ppt/slideMasters/slideMasterN.xml`) is read as a theme named after its
-//! theme part (`a:theme name`): the colours of the theme part (`a:clrScheme`, the accents
-//! as the palette), the size, colour and font of the master's text styles (`p:txStyles`,
+//! theme part (`a:theme name`): the colors of the theme part (`a:clrScheme`, the accents
+//! as the palette), the size, color and font of the master's text styles (`p:txStyles`,
 //! its "other" text), the background, the shapes and the placeholders.
 //!
 //! A placeholder is a shape with `p:ph`, of a kind (`title`, `body`, `dt`…) and an index
@@ -11,7 +11,7 @@
 //! named after its kind. The look of its text is the first level of its list style,
 //! over the master's text style of its kind.
 //!
-//! A theme that chose no colours or fonts is written by decker's export with Office's,
+//! A theme that chose no colors or fonts is written by decker's export with Office's,
 //! under Office's name: what is named so is not taken as a choice. Two layouts the export
 //! adds are not layouts of the presentation: a theme a slide used as its layout (named
 //! as the theme) and the blank layout without a name.
@@ -43,12 +43,12 @@ pub(super) struct Spot {
     pub style: PlaceholderStyle,
 }
 
-/// A master read: the theme it is, its colours, and its placeholders.
+/// A master read: the theme it is, its colors, and its placeholders.
 #[derive(Debug, Clone)]
 pub(super) struct Master {
     /// The name of the theme.
     pub theme: String,
-    /// The colours of its theme part.
+    /// The colors of its theme part.
     pub scheme: Scheme,
     /// Its placeholders.
     pub spots: Vec<Spot>,
@@ -76,14 +76,14 @@ struct Fonts {
     minor: Option<String>,
 }
 
-/// What a theme part gives: its name, its colours and its fonts, and the palette chosen.
+/// What a theme part gives: its name, its colors and its fonts, and the palette chosen.
 #[derive(Debug, Clone, Default)]
 struct ThemePart {
     /// The name of the theme.
     name: String,
-    /// Its twelve colours.
+    /// Its twelve colors.
     scheme: Scheme,
-    /// The accents chosen; empty when the theme has Office's colours.
+    /// The accents chosen; empty when the theme has Office's colors.
     palette: Vec<Color>,
     /// The fonts chosen.
     fonts: Fonts,
@@ -96,7 +96,7 @@ struct TextStyles {
     title: PlaceholderStyle,
     /// For bodies and subtitles.
     body: PlaceholderStyle,
-    /// For the rest: the theme's own size, colour and font.
+    /// For the rest: the theme's own size, color and font.
     other: PlaceholderStyle,
 }
 
@@ -253,7 +253,7 @@ impl Reader<'_> {
         read.into_iter().map(|one| self.presentation.new_element(one.attrs, one.kind)).collect()
     }
 
-    /// A theme part: its name, its colours, the accents chosen and the fonts chosen.
+    /// A theme part: its name, its colors, the accents chosen and the fonts chosen.
     fn theme_part(&mut self, part: &str) -> ThemePart {
         let Some(text) = self.text_of(part, &format!("The theme {part}")) else { return ThemePart::default() };
         let Ok(tree) = roxmltree::Document::parse(&text) else { return ThemePart::default() };
@@ -300,7 +300,7 @@ fn unique(name: &str, taken: impl Fn(&str) -> bool) -> String {
     candidate
 }
 
-/// The accents of a theme's colours that are a choice: those after the last that
+/// The accents of a theme's colors that are a choice: those after the last that
 /// differs from Office's are left out, as decker's export pads the palette with them.
 fn palette(scheme: &Scheme) -> Vec<Color> {
     let mut accents: Vec<Color> = (1..=6).filter_map(|rank| scheme.named(&format!("accent{rank}"))).collect();
@@ -384,7 +384,7 @@ pub(super) fn align(value: &str) -> Align {
 }
 
 /// The look a level of a list style gives (`a:lvl1pPr`): alignment, bullets, and the
-/// size, boldness, colour and font of its characters (`a:defRPr`). A font that names the
+/// size, boldness, color and font of its characters (`a:defRPr`). A font that names the
 /// theme's (`+mn-lt`) is kept as written, for the caller to resolve.
 fn level_style(level: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
     let mut style = PlaceholderStyle { align: level.attribute("algn").map(align), ..PlaceholderStyle::default() };
@@ -414,7 +414,7 @@ fn text_styles(root: Node<'_, '_>, scheme: &Scheme) -> TextStyles {
     TextStyles { title: first("titleStyle"), body: first("bodyStyle"), other: first("otherStyle") }
 }
 
-/// The theme's style: the size, colour and font of the master's other text, with a font
+/// The theme's style: the size, color and font of the master's other text, with a font
 /// that names the theme part's taken from it, and the accents chosen.
 fn theme_style(other: &PlaceholderStyle, theme: &ThemePart) -> Style {
     let font = match other.font.as_deref() {
@@ -443,7 +443,7 @@ fn minus(style: &PlaceholderStyle, theme: &Style) -> PlaceholderStyle {
     }
 }
 
-/// The background colour of a slide, a layout or a master (`p:bg` in `p:cSld`): one of
+/// The background color of a slide, a layout or a master (`p:bg` in `p:cSld`): one of
 /// its own (`p:bgPr`) only; a reference to the theme's backgrounds is none.
 pub(super) fn background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
     let properties = child(child(tree_node, P, "bg")?, P, "bgPr")?;

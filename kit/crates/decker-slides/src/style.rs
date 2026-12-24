@@ -1,4 +1,4 @@
-//! The look shared by many elements: lines around shapes, and the fonts and colours a
+//! The look shared by many elements: lines around shapes, and the fonts and colors a
 //! theme gives the text.
 
 use decker_text::Color;
@@ -8,13 +8,13 @@ use ts_rs::TS;
 /// A line drawn around a shape, a text box or the cells of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Stroke {
-    /// Its colour.
+    /// Its color.
     pub color: Color,
     /// Its width, in points.
     pub width: f64,
 }
 
-/// The fonts and colours of text that sets none of its own, and the colours offered to
+/// The fonts and colors of text that sets none of its own, and the colors offered to
 /// choose from.
 ///
 /// Every field may be left unset, so that a layout says only what it changes in its theme
@@ -25,12 +25,12 @@ pub struct Style {
     pub font: Option<String>,
     /// The size of the text, in points; `None` for decker's.
     pub size: Option<f64>,
-    /// The colour of the text; `None` for black.
+    /// The color of the text; `None` for black.
     pub color: Option<Color>,
-    /// The accent: the colour of what stands out (the current section of a plan, the
+    /// The accent: the color of what stands out (the current section of a plan, the
     /// header of a table).
     pub accent: Option<Color>,
-    /// The colours offered by the colour pickers, the accent first.
+    /// The colors offered by the color pickers, the accent first.
     pub palette: Vec<Color>,
 }
 

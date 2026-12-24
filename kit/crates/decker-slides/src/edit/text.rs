@@ -10,7 +10,7 @@ use crate::element::{ElementId, Part};
 use crate::operation::{Operation, OperationError, Transaction};
 use crate::presentation::Presentation;
 
-/// Changes the style of a stretch of a text: bold, a colour, a link…
+/// Changes the style of a stretch of a text: bold, a color, a link…
 ///
 /// # Errors
 ///

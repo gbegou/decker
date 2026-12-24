@@ -1,10 +1,10 @@
 //! Tests of the keyword logic: reading, folding, near-duplicates, and changing a keyword in
-//! a file without touching the works that do not have it.
+//! a file without touching the entries that do not have it.
 
 use super::keywords::{count_keywords, fold, near_duplicates, normal_form, Keywords};
 use super::BibSource;
 
-/// A file with two separators, an untidy entry and a work without keywords.
+/// A file with two separators, an untidy entry and an entry without keywords.
 const FILE: &str = "% mine\n@article{a,\n\ttitle = \"One\",\n\tkeywords = {Flow; Boundary layer},\n\tyear = 2001\n}\n\n@misc{b, title = {Two}, keywords = {flow, turbulence}}\n\n@misc{c,\n  title = {Three}\n}\n";
 
 #[test]
@@ -31,7 +31,7 @@ fn matching_ignores_case_and_accents_and_near_duplicates_ignore_more() {
 }
 
 #[test]
-fn keywords_are_counted_once_per_work_as_spelled() {
+fn keywords_are_counted_once_per_entry_as_spelled() {
     let source = BibSource::parse(FILE);
     let counts = count_keywords(source.entries());
     let expected: Vec<(String, usize)> =
@@ -40,14 +40,14 @@ fn keywords_are_counted_once_per_work_as_spelled() {
 }
 
 #[test]
-fn renaming_a_keyword_writes_only_the_works_that_have_it() {
+fn renaming_a_keyword_writes_only_the_entries_that_have_it() {
     let mut source = BibSource::parse(FILE);
     assert_eq!(source.change_keyword("Flow", Some("flow")), 1);
     let text = source.text();
-    assert!(text.contains("keywords = {flow; Boundary layer}"), "the separator of the work stays: {text}");
-    assert!(text.contains("\ttitle = \"One\""), "the other fields of the work are as written");
+    assert!(text.contains("keywords = {flow; Boundary layer}"), "the separator of the entry stays: {text}");
+    assert!(text.contains("\ttitle = \"One\""), "the other fields of the entry are as written");
     let rest = &FILE[FILE.find("@misc{b").unwrap_or(0)..];
-    assert!(text.ends_with(rest), "the other works are byte for byte");
+    assert!(text.ends_with(rest), "the other entries are byte for byte");
     assert_eq!(source.change_keyword("nothing", Some("x")), 0);
     assert_eq!(source.text(), text);
 }
@@ -63,7 +63,7 @@ fn merging_does_not_repeat_a_keyword_and_deleting_the_last_one_drops_the_field()
 }
 
 #[test]
-fn setting_the_keywords_of_one_work_uses_the_separator_of_the_file() {
+fn setting_the_keywords_of_one_entry_uses_the_separator_of_the_file() {
     let mut source = BibSource::parse(FILE);
     assert!(source.set_keywords("c", &["x".into(), "y".into()]).is_ok());
     assert!(source.text().contains("keywords = {x; y}"), "the file's own separator: {}", source.text());

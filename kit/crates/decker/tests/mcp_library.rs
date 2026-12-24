@@ -8,8 +8,8 @@ use std::path::PathBuf;
 
 use assistant::Server;
 use decker_session::{
-    BibChange, FieldProposal, Focus, LibraryProposal, MasterKind, OpenLibrary, Profile, ProposalAnswer, ProposalKind,
-    Proposals, Settings, WorkField,
+    BibChange, BibEntryField, FieldProposal, Focus, LibraryProposal, MasterKind, OpenLibrary, Profile, ProposalAnswer,
+    ProposalKind, Proposals, Settings,
 };
 use serde_json::{json, Value};
 
@@ -89,7 +89,7 @@ impl Person {
     fn takes(&self, library: &mut OpenLibrary, proposal: &LibraryProposal) -> Option<String> {
         let ProposalKind::Entry { kind, fields, .. } = &proposal.what else { panic!("an entry") };
         let taken =
-            |field: &FieldProposal| WorkField { name: field.name.clone(), value: field.value.clone(), raw: false };
+            |field: &FieldProposal| BibEntryField { name: field.name.clone(), value: field.value.clone(), raw: false };
         let fields = fields.iter().map(taken).collect();
         let answer = ProposalAnswer::Fields { kind: kind.clone(), key: None, fields };
         library.answer(&self.settings, proposal.id, answer).expect("taken")
@@ -140,7 +140,7 @@ fn a_paper_is_dropped_completed_and_summarized_and_the_person_decides() {
 /// Everything the person took is in the file, which is opened again.
 fn assert_kept(person: &Person, key: &str) {
     let library = person.opens();
-    let entry = library.works().and_then(|source| source.entry(key)).expect("the entry").clone();
+    let entry = library.bibliography().and_then(|source| source.entry(key)).expect("the entry").clone();
     assert_eq!(entry.summary(), SUMMARY);
     assert_eq!((entry.get("journal"), entry.get("year")), (Some("Journal of Nowhere"), Some("2024")));
     assert_eq!(entry.get("keywords"), Some("tides, bores"));
@@ -152,7 +152,7 @@ fn assert_kept(person: &Person, key: &str) {
 /// otherwise, in quotes, wrapped. The summary is there after it.
 fn another_program_writes(person: &Person, key: &str) {
     let library = person.opens();
-    let source = library.works().expect("entries");
+    let source = library.bibliography().expect("entries");
     let mut text = String::from("% Encoding: UTF-8\r\n\r\n");
     for entry in source.entries() {
         text.push_str(&format!("@{}{{{},\r\n", entry.kind.to_uppercase(), entry.key));
@@ -165,9 +165,9 @@ fn another_program_writes(person: &Person, key: &str) {
     }
     std::fs::write(&person.library, text).expect("written");
     let mut again = person.opens();
-    assert_eq!(again.works().and_then(|source| source.entry(key)).expect("there").summary(), SUMMARY);
+    assert_eq!(again.bibliography().and_then(|source| source.entry(key)).expect("there").summary(), SUMMARY);
     // And decker's next change leaves the other program's writing as it is.
-    again.change_works(BibChange::Rename { key: "poe2002".into(), new_key: "poe".into() }).expect("renamed");
+    again.change_bib_entries(BibChange::Rename { key: "poe2002".into(), new_key: "poe".into() }).expect("renamed");
     let kept = std::fs::read_to_string(&person.library).expect("read");
     assert!(kept.contains("@ARTICLE{poe,\r\n\tAUTHOR") && kept.contains("% Encoding: UTF-8\r\n"), "{kept}");
 }
@@ -218,7 +218,7 @@ fn a_new_entry_and_a_notation_are_proposed_and_taken() {
     let mut library = person.opens();
     let waiting = person.proposals();
     let key = person.takes(&mut library, &waiting[0]).expect("a key");
-    assert!(library.pdf_of(&key).is_ok(), "{}", library.works().expect("entries").text());
+    assert!(library.pdf_of(&key).is_ok(), "{}", library.bibliography().expect("entries").text());
     let mut notations = OpenLibrary::open(&symbols, MasterKind::Notations).expect("opens");
     let one = Proposals::of(&person.settings, &symbols).list().remove(0);
     let ProposalKind::Notation { entry, .. } = one.what else { panic!("a notation") };

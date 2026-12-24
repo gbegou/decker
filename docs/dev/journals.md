@@ -9,7 +9,7 @@ directions of LaTeX read it:
 - the **export** (`decker-convert/src/latex/title.rs` and `preamble.rs`), when the layout
   names the class (`[layout.output.latex_class]`): the title block is written with the
   journal's commands, the packages the class loads itself are not loaded again, and the
-  works are listed in the journal's BibTeX style.
+  entries are listed in the journal's BibTeX style.
 
 The record is described in `kit/crates/decker-layout/src/journal.rs`; this page is the
 recipe. The records that exist are a good model: `revtex-aps.toml` (each author followed

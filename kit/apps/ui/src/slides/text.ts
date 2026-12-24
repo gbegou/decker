@@ -93,10 +93,10 @@ function read(inline: Inline): Text {
   const out: Text = [];
   let from = 0;
   for (const match of text.matchAll(WRITTEN)) {
-    const [whole, source, works] = match;
+    const [whole, source, entries] = match;
     if (source !== undefined && (source.trim() !== source || /^[\d.,]+$/.test(source))) continue;
     if (match.index > from) out.push({ ...inline, kind: { type: "Run", value: { text: text.slice(from, match.index), style } } });
-    const items = (works ?? "").split(";").map((work) => ({ key: work.trim().slice(1), prefix: "", locator: "" }));
+    const items = (entries ?? "").split(";").map((entry) => ({ key: entry.trim().slice(1), prefix: "", locator: "" }));
     out.push({
       ...inline,
       kind: source !== undefined ? { type: "Math", value: { source } } : { type: "Citation", value: { items, form: "Parenthetical" } },

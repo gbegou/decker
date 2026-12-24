@@ -9,7 +9,7 @@ use super::attrs::Attrs;
 use super::keys;
 use super::read::{Reader, Scope};
 
-/// The highlight of `{.mark}`, which names no colour: a highlighter's yellow.
+/// The highlight of `{.mark}`, which names no color: a highlighter's yellow.
 const MARK: Color = Color { red: 0xff, green: 0xff, blue: 0x00 };
 
 impl Reader<'_> {
@@ -100,7 +100,7 @@ impl Reader<'_> {
     /// `see @key, p. 3; @other`. `None` when a part between semicolons cites nothing, in
     /// which case the bracket is ordinary text.
     ///
-    /// A single name that is a label or an acronym of the document is that, not a work.
+    /// A single name that is a label or an acronym of the document is that, not an entry.
     fn citation(&self, start: usize, close: usize) -> Option<InlineKind> {
         let mut items = Vec::new();
         let mut without_author = false;
@@ -278,7 +278,7 @@ fn styled(mut style: CharStyle, attrs: &Attrs) -> CharStyle {
     if attrs.has("mark") {
         style.highlight = Some(MARK);
     }
-    // `and_then` goes on with the value if there is one: here, reads it as a colour.
+    // `and_then` goes on with the value if there is one: here, reads it as a color.
     if let Some(color) = attrs.get("color").and_then(Color::from_hex) {
         style.color = Some(color);
     }

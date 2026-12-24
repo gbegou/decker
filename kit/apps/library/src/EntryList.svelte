@@ -8,12 +8,12 @@
   import { onMac } from "$ui/commands/shortcut";
   import Icon from "$ui/icons/Icon.svelte";
   import { clicked, drawn, moved, type Chosen } from "$ui/library/browse";
-  import { authorsLine, kindLabel } from "$ui/parts/bibliography/works";
-  import type { Work } from "$ui/wire/Work";
+  import { authorsLine, kindLabel } from "$ui/parts/bibliography/bibEntries";
+  import type { BibEntryRow } from "$ui/wire/BibEntryRow";
   import { say } from "$ui/words/words";
 
   interface Props {
-    works: Work[];
+    entries: BibEntryRow[];
     chosen: Chosen;
     /** What the list says when it holds nothing. */
     empty: string;
@@ -22,7 +22,7 @@
     onedit: () => void;
     ondelete: () => void;
   }
-  let { works, chosen, empty, onchoose, onedit, ondelete }: Props = $props();
+  let { entries, chosen, empty, onchoose, onedit, ondelete }: Props = $props();
 
   /** The height of a row; the style below makes them all this high. */
   const ROW = 56;
@@ -30,10 +30,10 @@
   let scrolled = $state(0);
   let seen = $state(600);
 
-  const keys = $derived(works.map((work) => work.key));
+  const keys = $derived(entries.map((entry) => entry.key));
   const held = $derived(new Set(chosen.keys));
-  const range = $derived(drawn(works.length, ROW, scrolled, seen));
-  const rows = $derived(works.slice(range.start, range.end));
+  const range = $derived(drawn(entries.length, ROW, scrolled, seen));
+  const rows = $derived(entries.slice(range.start, range.end));
 
   export function focus(): void {
     box?.focus();
@@ -73,33 +73,33 @@
   onscroll={(event) => (scrolled = event.currentTarget.scrollTop)}
   onkeydown={keyDown}
 >
-  <div class="all" style:height="{works.length * ROW}px">
-    {#each rows as work, rank (work.key)}
+  <div class="all" style:height="{entries.length * ROW}px">
+    {#each rows as entry, rank (entry.key)}
       {@const place = range.start + rank}
       <!-- The keys are those of the list, which has the keyboard. -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div
         id="entry-{place}"
         class="row"
-        class:at={chosen.at === work.key}
+        class:at={chosen.at === entry.key}
         role="option"
         tabindex="-1"
-        aria-selected={held.has(work.key)}
+        aria-selected={held.has(entry.key)}
         aria-posinset={place + 1}
-        aria-setsize={works.length}
+        aria-setsize={entries.length}
         style:top="{place * ROW}px"
-        onclick={(event) => onchoose(clicked(chosen, keys, work.key, { extend: event.shiftKey, add: mac ? event.metaKey : event.ctrlKey }))}
+        onclick={(event) => onchoose(clicked(chosen, keys, entry.key, { extend: event.shiftKey, add: mac ? event.metaKey : event.ctrlKey }))}
         ondblclick={onedit}
       >
         <span class="line">
-          <span class="who">{authorsLine(work, say("bibliography.and"), say("bibliography.etAl")) || work.key}</span>
-          <span class="year">{work.year}</span>
-          {#if work.missing.length > 0}<span class="badge warn">{say("manager.incomplete")}</span>{/if}
-          {#if work.summary}<span class="mark" data-tip={say("manager.summary")}><Icon name="note" size={13} /></span>{/if}
-          {#if work.attached.length > 0}<span class="mark" data-tip={say("manager.field.file")}><Icon name="file" size={13} /></span>{/if}
+          <span class="who">{authorsLine(entry, say("bibliography.and"), say("bibliography.etAl")) || entry.key}</span>
+          <span class="year">{entry.year}</span>
+          {#if entry.missing.length > 0}<span class="badge warn">{say("manager.incomplete")}</span>{/if}
+          {#if entry.summary}<span class="mark" data-tip={say("manager.summary")}><Icon name="note" size={13} /></span>{/if}
+          {#if entry.attached.length > 0}<span class="mark" data-tip={say("manager.field.file")}><Icon name="file" size={13} /></span>{/if}
         </span>
-        <span class="title" data-tip={work.title}>{work.title || kindLabel(work.kind)}</span>
-        <span class="where">{work.container}</span>
+        <span class="title" data-tip={entry.title}>{entry.title || kindLabel(entry.kind)}</span>
+        <span class="where">{entry.container}</span>
       </div>
     {:else}
       <p class="empty">{empty}</p>

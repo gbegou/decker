@@ -3,11 +3,11 @@ import type { CitationForm } from "./CitationForm";
 import type { CitationItem } from "./CitationItem";
 
 /**
- * A citation: one or several works, cited together.
+ * A citation: one or several entries, cited together.
  */
 export type Citation = { 
 /**
- * The works, in the order written.
+ * The entries, in the order written.
  */
 items: Array<CitationItem>, 
 /**

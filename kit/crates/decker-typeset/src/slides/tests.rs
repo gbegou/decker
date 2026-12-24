@@ -91,8 +91,8 @@ fn a_text_box_takes_the_look_of_its_placeholder() {
         ElementKind::Text(title),
     );
     let source = sound(&presentation, &Options::default()).written.source;
-    // The title of the standard theme: 40 points, bold, the theme's font, its colour.
-    assert!(source.contains("size: 40pt, font: \"Libertinus Serif\", colour: rgb(\"#003366\")"), "{source}");
+    // The title of the standard theme: 40 points, bold, the theme's font, its color.
+    assert!(source.contains("size: 40pt, font: \"Libertinus Serif\", color: rgb(\"#003366\")"), "{source}");
     assert!(source.contains("bold: true"), "{source}");
     assert!(source.contains("bullet: 1, size: 18pt"), "{source}");
     // The text is escaped by the source tree.
@@ -178,7 +178,7 @@ fn a_video_shows_its_poster_or_a_box() {
 }
 
 #[test]
-fn a_table_has_its_cells_merges_and_colours() {
+fn a_table_has_its_cells_merges_and_colors() {
     let mut table = Table::new(3, 2);
     table.rows[0][0] = Text::plain("Depth");
     table.rows[1][0] = Text::plain("merged");
@@ -209,7 +209,7 @@ fn typst_markup_is_put_in_as_it_is() {
 }
 
 #[test]
-fn typst_markup_is_in_the_colour_of_the_slides_text() {
+fn typst_markup_is_in_the_color_of_the_slides_text() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Sea", presentation.settings.size);
     theme.style.color = Some(Color { red: 27, green: 42, blue: 58 });
@@ -218,7 +218,7 @@ fn typst_markup_is_in_the_colour_of_the_slides_text() {
     let kind = ElementKind::Typst(TypstBox { source: "Words".into() });
     presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..ElementAttrs::default() }, kind);
     let source = sound(&presentation, &Options::default()).written.source;
-    assert!(source.contains("slides.typst-box(colour: rgb(\"#1b2a3a\")"), "{source}");
+    assert!(source.contains("slides.typst-box(color: rgb(\"#1b2a3a\")"), "{source}");
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn a_text_that_would_not_be_seen_on_a_dark_layout_is_white() {
         let kind = ElementKind::Formula(decker_slides::Formula { source: "x".into(), ..Default::default() });
         presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..Default::default() }, kind);
         let source = sound(&presentation, &Options::default()).written.source;
-        assert!(source.contains(&format!("colour: rgb(\"{expected}\")")), "{source}");
+        assert!(source.contains(&format!("color: rgb(\"{expected}\")")), "{source}");
     }
 }
 
@@ -253,7 +253,7 @@ fn a_text_that_would_not_be_seen_on_a_dark_layout_is_white() {
 fn references_print_the_bibliography_once_without_a_title() {
     let (mut presentation, _, _) = one(ElementKind::References(References::default()));
     let without = write(&presentation, &Options::default()).source;
-    assert!(without.contains("slides.references(size: 18pt, colour: none, none)"), "{without}");
+    assert!(without.contains("slides.references(size: 18pt, color: none, none)"), "{without}");
     sound(&presentation, &Options::default());
     presentation.meta.bibliography = vec!["works.bib".into()];
     let with = write(&presentation, &Options::default()).source;

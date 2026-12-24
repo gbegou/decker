@@ -21,7 +21,7 @@ use crate::shape::{PathNode, Polygon, Shape, ShapeKind};
 use crate::style::Stroke;
 use crate::text::{Paragraph, TextBody};
 
-/// The colour of a new shape when the theme has no accent: a calm blue.
+/// The color of a new shape when the theme has no accent: a calm blue.
 const BLUE: Color = Color { red: 0x3F, green: 0x74, blue: 0xE0 };
 
 /// The most rows and columns a new table is given: more is a table for a document.
@@ -33,10 +33,10 @@ const LARGEST_TABLE: (usize, usize) = (30, 12);
 pub enum NewElement {
     /// A text box with one empty paragraph; the caret is put in it.
     Text,
-    /// A shape of a kind, in the accent colour of the slide's theme.
+    /// A shape of a kind, in the accent color of the slide's theme.
     Shape(ShapeKind),
     /// A ready-made outline (a triangle, a star, a callout), as a closed path in the
-    /// accent colour.
+    /// accent color.
     Polygon(Polygon),
     /// A table, its first row a header row naming the columns.
     Table {
@@ -72,7 +72,7 @@ pub enum NewElement {
     },
     /// A plan of the sections.
     Outline,
-    /// The list of the works cited.
+    /// The list of the entries cited.
     References,
     /// Any content, as given: a path just drawn, an element from a picker. Boxed (kept
     /// behind a pointer) because a content is large and would make every value as large.
@@ -84,7 +84,7 @@ fn part_of(size: Size, x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect::new(x * size.width, y * size.height, width * size.width, height * size.height)
 }
 
-/// The colour that stands out on a slide: its theme's accent, else blue.
+/// The color that stands out on a slide: its theme's accent, else blue.
 pub(super) fn accent(presentation: &Presentation, container: &Container) -> Color {
     let layout = match container {
         Container::Slide(slide) => presentation.slide(*slide).and_then(|slide| presentation.layout_of(slide)),

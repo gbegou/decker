@@ -7,8 +7,8 @@ export const bibliography = {
   // The bibliography manager.
   "toggleBibliography": command("Bibliography"),
   "toggleBibliography.help": explain("Open the bibliography manager, to add, edit, import and cite entries. It opens in its own window, or beside the pages when docked."),
-  "newWork": command("New entry…"),
-  "newWork.help": help("Add an entry to the bibliography."),
+  "newBibEntry": command("New entry…"),
+  "newBibEntry.help": help("Add an entry to the bibliography."),
   "form.unsaved": question("Discard the changes to {name}?"),
   "form.unsavedNew": question("Discard the new entry?"),
   "form.stay": command("Continue editing"),
@@ -95,7 +95,7 @@ export const bibliography = {
   // Keywords and the master library of the bibliography manager.
   "bibliography.source.document": option("Document"),
   "bibliography.source.library": option("Library"),
-  "bibliography.mode.works": option("Entries"),
+  "bibliography.mode.entries": option("Entries"),
   "bibliography.mode.keywords": option("Keywords"),
   "library.path": status("Library: {path}"),
   "library.none": empty("No library yet. Choose the .bib file that holds all your entries, to cite from it in any document."),
@@ -133,7 +133,7 @@ export const bibliography = {
   "keywords.filter": label("Filter by keyword"),
   "keywords.clearFilter": command("Clear filter"),
   "keywords.none": empty("No keywords yet. Add keywords to your entries to filter by them."),
-  "keywords.works": status("{count} {count|entry|entries}"),
+  "keywords.entries": status("{count} {count|entry|entries}"),
   "keywords.show": command("Show entries"),
   "keywords.rename": command("Rename"),
   "keywords.newName": label("New name ({keyword})"),

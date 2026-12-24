@@ -1,19 +1,19 @@
 <!--
-  The bibliography manager: the works of the document's `.bib` files, as a list beside the
+  The bibliography manager: the entries of the document's `.bib` files, as a list beside the
   pages, with a form to add and edit them.
 
   The list is asked again from the session whenever the document changes (its `revision`
-  grows). Every change of a work goes through `document.changeWorks`: the session writes
+  grows). Every change of an entry goes through `document.changeBibEntries`: the session writes
   the `.bib` file without touching what it did not change, and the change is one step of
-  undo. "Cite" puts a citation of the work at the caret.
+  undo. "Cite" puts a citation of the entry at the caret.
 
   The panel is drawn by `ManagerFrame.svelte`, in a window of its own or beside the pages: the
   same component either way (see `panels/panels.ts`). "Cite" and "Insert" go through the
-  session, so they work from another window; `onwent` then asks the pages' window to show the
+  session, so they entry from another window; `onwent` then asks the pages' window to show the
   place and take the keyboard.
 
-  The panel has two sources, this document's works and the person's master library
-  (`LibraryList.svelte`), and two views of each: the works, and their keywords
+  The panel has two sources, this document's entries and the person's master library
+  (`LibraryList.svelte`), and two views of each: the entries, and their keywords
   (`KeywordsView.svelte`). A keyword chosen in either filters the list; the search box
   matches keywords too.
 -->
@@ -22,9 +22,9 @@
   import type { CitationUse } from "../../wire/CitationUse";
   import type { ImportReport } from "../../wire/ImportReport";
   import type { LibraryView } from "../../wire/LibraryView";
-  import type { Work } from "../../wire/Work";
-  import type { WorkEdit } from "../../wire/WorkEdit";
-  import type { Works } from "../../wire/Works";
+  import type { BibEntryRow } from "../../wire/BibEntryRow";
+  import type { BibEntryEdit } from "../../wire/BibEntryEdit";
+  import type { BibEntries } from "../../wire/BibEntries";
   import { say } from "../../words/words";
   import ManagerFrame from "../library/ManagerFrame.svelte";
   import UnsavedForm from "../library/UnsavedForm.svelte";
@@ -32,15 +32,15 @@
   import KeywordsView from "./KeywordsView.svelte";
   import LibraryList from "./LibraryList.svelte";
   import PasteImport from "./PasteImport.svelte";
-  import WorkForm from "./WorkForm.svelte";
-  import WorkRow from "./WorkRow.svelte";
+  import BibEntryForm from "./BibEntryForm.svelte";
+  import BibEntryItem from "./BibEntryItem.svelte";
   import { byKeywords, mergeKnown, toggled } from "./keywords";
-  import { citationOf, editOf, emptyWork, filterWorks, sortWorks, type SortBy } from "./works";
+  import { citationOf, editOf, emptyBibEntry, filterBibEntries, sortBibEntries, type SortBy } from "./bibEntries";
   import Icon from "../../icons/Icon.svelte";
 
   interface Props {
     document: OpenDocument;
-    /** Grows when the person asks for a new work (a command): the form opens. */
+    /** Grows when the person asks for a new entry (a command): the form opens. */
     newRequest?: number;
     /** Called after a click that goes to the pages, so that the app gives them the keyboard. */
     onwent?: () => void;
@@ -53,25 +53,25 @@
 
   const SORTS: SortBy[] = ["author", "year", "title", "key", "uses"];
 
-  let works = $state<Works | null>(null);
+  let entries = $state<BibEntries | null>(null);
   let query = $state("");
   let sort: SortBy = $state("author");
   /** The work in the form, and the key it has in the file (`null` for a new one). */
-  let editing: { work: WorkEdit; old: string | null; keywords: string[] } | null = $state(null);
+  let editing: { entry: BibEntryEdit; old: string | null; keywords: string[] } | null = $state(null);
   /** The form, asked whether it holds something not saved before it goes away. */
-  let form: WorkForm | undefined = $state();
+  let form: BibEntryForm | undefined = $state();
   /** What to do once the person agreed to drop what the form holds; `null`: nothing waits. */
   let leaving: (() => void) | null = $state.raw(null);
-  /** Whose works are listed: this document's or the master library's. */
+  /** Whose entries are listed: this document's or the master library's. */
   let source: "document" | "library" = $state("document");
-  /** Whether the list shows the works or their keywords. */
-  let mode: "works" | "keywords" = $state("works");
+  /** Whether the list shows the entries or their keywords. */
+  let mode: "entries" | "keywords" = $state("entries");
   let library = $state<LibraryView | null>(null);
   /** The keywords the list is filtered by. */
   let picked = $state<string[]>([]);
-  /** How many rows of the document's works are drawn (a long list is drawn in pages). */
+  /** How many rows of the document's entries are drawn (a long list is drawn in pages). */
   let limit = $state(100);
-  /** Whether "Keep only cited works" waits for a yes. */
+  /** Whether "Keep only cited entries" waits for a yes. */
   let sure = $state(false);
   let pasting = $state(false);
   /** What the last change said, or why it failed. */
@@ -87,13 +87,13 @@
 
   $effect(() => {
     void document.revision;
-    void document.works().then((found) => (works = found));
+    void document.entries().then((found) => (entries = found));
   });
 
   /** Asks for the library again (`reload` reads its file again). It is not watched. */
   async function refresh(reload = false): Promise<void> {
     library = await document.library(reload);
-    works = await document.works();
+    entries = await document.entries();
   }
   // The library is read when the panel opens.
   $effect(() => {
@@ -105,26 +105,26 @@
     if (document.libraryRevision > 0) void refresh(true);
   });
 
-  // A request for a new work (the command) opens the form.
+  // A request for a new entry (the command) opens the form.
   let seen = 0;
   $effect(() => {
     if (newRequest !== seen) {
       seen = newRequest;
-      newWork();
+      newBibEntry();
     }
   });
 
-  const shown = $derived(sortWorks(byKeywords(filterWorks(works?.works ?? [], query), picked), sort));
-  const shownLibrary = $derived(sortWorks(byKeywords(filterWorks(library?.works ?? [], query), picked), sort));
-  const known = $derived(mergeKnown(works?.keywords ?? [], library?.keywords ?? []));
-  const inLibrary = $derived(new Set((library?.works ?? []).map((work) => work.key)));
-  /** The cited works the document lacks and the library has. */
-  const missing = $derived((works?.unknown ?? []).filter((key) => inLibrary.has(key)));
-  /** The works of the first file that are never cited: what "Keep only cited works" removes. */
+  const shown = $derived(sortBibEntries(byKeywords(filterBibEntries(entries?.entries ?? [], query), picked), sort));
+  const shownLibrary = $derived(sortBibEntries(byKeywords(filterBibEntries(library?.entries ?? [], query), picked), sort));
+  const known = $derived(mergeKnown(entries?.keywords ?? [], library?.keywords ?? []));
+  const inLibrary = $derived(new Set((library?.entries ?? []).map((entry) => entry.key)));
+  /** The cited entries the document lacks and the library has. */
+  const missing = $derived((entries?.unknown ?? []).filter((key) => inLibrary.has(key)));
+  /** The entries of the first file that are never cited: what "Keep only cited entries" removes. */
   const uncited = $derived(
-    (works?.works ?? []).filter((work) => work.file === works?.files[0] && works.uncited.includes(work.key)),
+    (entries?.entries ?? []).filter((entry) => entry.file === entries?.files[0] && entries.uncited.includes(entry.key)),
   );
-  const keys = $derived((works?.works ?? []).map((work) => work.key));
+  const keys = $derived((entries?.entries ?? []).map((entry) => entry.key));
 
   /** Does `next`, which takes the place of the form: asks first when the form holds something typed. */
   function leaveForm(next: () => void): void {
@@ -132,20 +132,20 @@
     else next();
   }
 
-  /** Opens the form on a work, or on an empty one (`old` is `null`). */
-  function openForm(work: WorkEdit, old: string | null, keywords: string[]): void {
+  /** Opens the form on an entry, or on an empty one (`old` is `null`). */
+  function openForm(entry: BibEntryEdit, old: string | null, keywords: string[]): void {
     leaveForm(() => {
       pasting = false;
-      editing = { work, old, keywords };
+      editing = { entry, old, keywords };
     });
   }
 
-  function newWork(): void {
+  function newBibEntry(): void {
     source = "document";
-    openForm(emptyWork(), null, []);
+    openForm(emptyBibEntry(), null, []);
   }
 
-  /** Runs a change of the works; says what it did, or why it could not. */
+  /** Runs a change of the entries; says what it did, or why it could not. */
   async function change(job: () => Promise<string | null | undefined>): Promise<boolean> {
     try {
       said = (await job()) ?? "";
@@ -171,11 +171,11 @@
     return [sentence, ...why].join(" ");
   }
 
-  async function save(work: WorkEdit): Promise<void> {
+  async function save(entry: BibEntryEdit): Promise<void> {
     const old = editing?.old ?? null;
-    const file = old === null ? null : (works?.works.find((one: Work) => one.key === old)?.file ?? null);
+    const file = old === null ? null : (entries?.entries.find((one: BibEntryRow) => one.key === old)?.file ?? null);
     const done = await change(async () => {
-      await document.changeWorks({ type: "Put", value: { old, work } }, file);
+      await document.changeBibEntries({ type: "Put", value: { old, entry } }, file);
       return null;
     });
     if (done) {
@@ -186,7 +186,7 @@
 
   async function importText(text: string): Promise<void> {
     const done = await change(async () => {
-      const report = (await document.changeWorks({ type: "Import", value: { text } })).import;
+      const report = (await document.changeBibEntries({ type: "Import", value: { text } })).import;
       return report ? reportLine(report) : null;
     });
     if (done) pasting = false;
@@ -200,23 +200,23 @@
     if (file) await importText(await file.text());
   }
 
-  function edit(work: Work): void {
-    openForm(editOf(work), work.key, work.keywords);
+  function edit(entry: BibEntryRow): void {
+    openForm(editOf(entry), entry.key, entry.keywords);
   }
 
-  function act(work: Work, job: () => Promise<unknown>): void {
+  function act(entry: BibEntryRow, job: () => Promise<unknown>): void {
     void change(async () => {
       await job();
       return null;
     });
   }
 
-  function cite(work: Work): void {
-    document.input({ type: "Put", value: [citationOf(work.key)] });
+  function cite(entry: BibEntryRow): void {
+    document.input({ type: "Put", value: [citationOf(entry.key)] });
     onwent?.();
   }
 
-  /** Renames a keyword in the works of the source shown (a merge is a rename to another keyword). */
+  /** Renames a keyword in the entries of the source shown (a merge is a rename to another keyword). */
   async function renameKeyword(from: string, to: string): Promise<void> {
     await change(async () => {
       if (source === "library") {
@@ -224,11 +224,11 @@
         await refresh(false);
         return say("keywords.changed", { count: done.count });
       }
-      return forEachFile((file) => document.changeWorks({ type: "RenameKeyword", value: { from, to } }, file));
+      return forEachFile((file) => document.changeBibEntries({ type: "RenameKeyword", value: { from, to } }, file));
     });
   }
 
-  /** Takes a keyword out of every work of the source shown. */
+  /** Takes a keyword out of every entry of the source shown. */
   async function deleteKeyword(keyword: string): Promise<void> {
     await change(async () => {
       if (source === "library") {
@@ -236,43 +236,43 @@
         await refresh(false);
         return say("keywords.changed", { count: done.count });
       }
-      return forEachFile((file) => document.changeWorks({ type: "DeleteKeyword", value: { keyword } }, file));
+      return forEachFile((file) => document.changeBibEntries({ type: "DeleteKeyword", value: { keyword } }, file));
     });
   }
 
-  /** Makes a change in each bibliography file of the document, and says how many works changed. */
+  /** Makes a change in each bibliography file of the document, and says how many entries changed. */
   async function forEachFile(job: (file: string) => Promise<{ count: number }>): Promise<string> {
     let count = 0;
-    for (const file of works?.files ?? []) count += (await job(file)).count;
+    for (const file of entries?.files ?? []) count += (await job(file)).count;
     return say("keywords.changed", { count });
   }
 
-  /** The Keywords view's "Show the works": filters by the keyword and goes to the list. */
+  /** The Keywords view's "Show the entries": filters by the keyword and goes to the list. */
   function showKeyword(keyword: string): void {
     picked = [keyword];
-    mode = "works";
+    mode = "entries";
   }
 
-  /** Removes the works that are never cited from the first file: one step of undo. */
+  /** Removes the entries that are never cited from the first file: one step of undo. */
   async function keepCited(): Promise<void> {
     sure = false;
-    const file = works?.files[0] ?? null;
+    const file = entries?.files[0] ?? null;
     await change(async () => {
-      const done = await document.changeWorks({ type: "RemoveUncited" }, file);
+      const done = await document.changeBibEntries({ type: "RemoveUncited" }, file);
       return say("library.removed", { count: done.count });
     });
   }
 
-  /** Copies into the document the cited works it lacks and the library has. */
+  /** Copies into the document the cited entries it lacks and the library has. */
   async function addMissing(): Promise<void> {
     await change(async () => {
-      const done = await document.changeWorks({ type: "FromLibrary", value: { keys: missing, replace: false, cite: false } });
+      const done = await document.changeBibEntries({ type: "FromLibrary", value: { keys: missing, replace: false, cite: false } });
       await refresh(false);
       return say("library.added", { keys: done.copied.join(", ") });
     });
   }
 
-  /** Writes a work of the document into the library file. */
+  /** Writes an entry of the document into the library file. */
   async function send(key: string): Promise<void> {
     await change(async () => {
       const done = await document.changeLibrary({ type: "Send", value: { keys: [key] } });
@@ -281,10 +281,10 @@
     });
   }
 
-  /** Takes the library's version of a work of the document. */
-  async function update(work: Work): Promise<void> {
+  /** Takes the library's version of an entry of the document. */
+  async function update(entry: BibEntryRow): Promise<void> {
     await change(async () => {
-      await document.changeWorks({ type: "FromLibrary", value: { keys: [work.key], replace: true, cite: false } }, work.file);
+      await document.changeBibEntries({ type: "FromLibrary", value: { keys: [entry.key], replace: true, cite: false } }, entry.file);
       await refresh(false);
       return null;
     });
@@ -309,7 +309,7 @@
       <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
       <span class="gap"></span>
       <div class="segments">
-      <button type="button" aria-pressed={mode === "works"} onclick={() => (mode = "works")}>{say("bibliography.mode.works")}</button>
+      <button type="button" aria-pressed={mode === "entries"} onclick={() => (mode = "entries")}>{say("bibliography.mode.entries")}</button>
       <button type="button" aria-pressed={mode === "keywords"} onclick={() => (mode = "keywords")}>{say("bibliography.mode.keywords")}</button>
       </div>
     </div>
@@ -326,16 +326,16 @@
           next?.();
         }} />
       {/if}
-      <!-- A form is made for one work: another work is another form, never the same one refilled. -->
+      <!-- A form is made for one entry: another entry is another form, never the same one refilled. -->
       {#key editing}
-      <WorkForm bind:this={form} work={editing.work} old={editing.old} keywords={editing.keywords} {known} separator={works?.separator} taken={keys.filter((key) => key !== editing?.old)} onsave={(work) => void save(work)} oncancel={() => ((leaving = null), (editing = null))} />
+      <BibEntryForm bind:this={form} entry={editing.entry} old={editing.old} keywords={editing.keywords} {known} separator={entries?.separator} taken={keys.filter((key) => key !== editing?.old)} onsave={(entry) => void save(entry)} oncancel={() => ((leaving = null), (editing = null))} />
       {/key}
     {/if}
   {/snippet}
   {#snippet list()}
   {#if source === "document"}
     <div class="tools">
-      <button type="button" class="main" onclick={newWork}>{say("bibliography.new")}</button>
+      <button type="button" class="main" onclick={newBibEntry}>{say("bibliography.new")}</button>
       <button type="button" onclick={() => leaveForm(() => ((pasting = !pasting), (editing = null)))}>{say("bibliography.paste")}</button>
       <button type="button" onclick={() => fileField?.click()}>{say("bibliography.import")}</button>
       <input bind:this={fileField} type="file" accept=".bib,.json,.txt" hidden onchange={chosen} />
@@ -350,7 +350,7 @@
     </div>
     {#if sure}
       <div class="sure" role="alert">
-        <p>{say("library.keepCitedSure", { count: uncited.length, file: works?.files[0] ?? "" })}</p>
+        <p>{say("library.keepCitedSure", { count: uncited.length, file: entries?.files[0] ?? "" })}</p>
         <button type="button" onclick={() => void keepCited()}>{say("library.keepCitedYes")}</button>
         <button type="button" onclick={() => (sure = false)}>{say("bibliography.cancel")}</button>
       </div>
@@ -359,10 +359,10 @@
   {#if said}
     <p class="said" class:failed role={failed ? "alert" : "status"}>{said}</p>
   {/if}
-  {#if source === "document" && works && works.unknown.length > 0}
-    <p class="said failed">{say("bibliography.unknown", { keys: works.unknown.join(", ") })}</p>
+  {#if source === "document" && entries && entries.unknown.length > 0}
+    <p class="said failed">{say("bibliography.unknown", { keys: entries.unknown.join(", ") })}</p>
   {/if}
-  {#if mode === "works"}
+  {#if mode === "entries"}
     <div class="tools">
       <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("bibliography.search")} placeholder={say("bibliography.search")} />
       <select bind:value={sort} aria-label={say("bibliography.sort")}>
@@ -382,16 +382,16 @@
     {#if source === "library"}
       <LibraryList {document} {library} shown={shownLibrary} {known} run={change} {refresh} {onwent} />
     {:else}
-      {#each shown.slice(0, limit) as work (work.file + work.key)}
-        <WorkRow
-          {work}
-          oncite={() => cite(work)}
-          onedit={() => edit(work)}
-          onduplicate={() => act(work, () => document.changeWorks({ type: "Duplicate", value: { key: work.key } }, work.file))}
-          ondelete={() => act(work, () => document.changeWorks({ type: "Remove", value: { key: work.key } }, work.file))}
+      {#each shown.slice(0, limit) as entry (entry.file + entry.key)}
+        <BibEntryItem
+          {entry}
+          oncite={() => cite(entry)}
+          onedit={() => edit(entry)}
+          onduplicate={() => act(entry, () => document.changeBibEntries({ type: "Duplicate", value: { key: entry.key } }, entry.file))}
+          ondelete={() => act(entry, () => document.changeBibEntries({ type: "Remove", value: { key: entry.key } }, entry.file))}
           ongo={go}
-          onupdate={() => void update(work)}
-          onsend={() => void send(work.key)}
+          onupdate={() => void update(entry)}
+          onsend={() => void send(entry.key)}
           onkeyword={(word) => (picked = toggled(picked, word))}
         />
       {:else}
@@ -405,7 +405,7 @@
     <p class="note">{say("library.outside")}</p>
     <KeywordsView rows={library?.keywords ?? []} similar={library?.similar ?? []} onrename={(from, to) => void renameKeyword(from, to)} ondelete={(word) => void deleteKeyword(word)} onshow={showKeyword} />
   {:else}
-    <KeywordsView rows={works?.keywords ?? []} similar={works?.similar ?? []} onrename={(from, to) => void renameKeyword(from, to)} ondelete={(word) => void deleteKeyword(word)} onshow={showKeyword} />
+    <KeywordsView rows={entries?.keywords ?? []} similar={entries?.similar ?? []} onrename={(from, to) => void renameKeyword(from, to)} ondelete={(word) => void deleteKeyword(word)} onshow={showKeyword} />
   {/if}
   {/snippet}
 </ManagerFrame>

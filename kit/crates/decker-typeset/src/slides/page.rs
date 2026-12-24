@@ -8,7 +8,7 @@ use decker_slides::{Element, Layout, Slide, SlideId, Theme};
 use decker_text::{Color, Inline, InlineKind, Text};
 
 use super::variables::Variables;
-use super::{colour, PageOf, Pages, Writer};
+use super::{color, PageOf, Pages, Writer};
 use crate::source::{Call, Content, Value};
 use crate::write::NumberedNotes;
 
@@ -55,7 +55,7 @@ const WHITE: Color = Color { red: 255, green: 255, blue: 255 };
 /// See [`WHITE`].
 const BLACK: Color = Color { red: 0, green: 0, blue: 0 };
 
-/// The colour of a text on a background: the one chosen, unless it cannot be told from the
+/// The color of a text on a background: the one chosen, unless it cannot be told from the
 /// background; then white or black. `None` stays `None` (black) where black is read.
 fn readable(chosen: Option<Color>, behind: Color) -> Option<Color> {
     // The luminance and the contrast of the accessibility guidelines (WCAG 2). Below 2 to 1
@@ -87,7 +87,7 @@ impl Writer<'_> {
         // `unwrap_or_default` gives an empty layout to a slide that names none.
         let mut layout = self.presentation.layout_of(slide).unwrap_or_default();
         // The text of a theme made for light slides is not seen on a dark layout, and black is
-        // not either: what has no colour of its own takes one that is read there.
+        // not either: what has no color of its own takes one that is read there.
         let behind = slide.attrs.background.or(layout.background).unwrap_or(WHITE);
         layout.style.color = readable(layout.style.color, behind);
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
@@ -178,7 +178,7 @@ pub(super) fn has_notes(element: &Element) -> bool {
 
 /// The background of a slide: its own, else its layout's.
 pub(super) fn background(scene: &Scene, slide: &Slide) -> Value {
-    slide.attrs.background.or(scene.layout.background).map_or(Value::None, colour)
+    slide.attrs.background.or(scene.layout.background).map_or(Value::None, color)
 }
 
 /// The headings a slide gives the PDF's bookmarks: the section and the subsection it

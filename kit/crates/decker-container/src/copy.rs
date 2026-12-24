@@ -79,7 +79,7 @@ mod tests {
         let (from, to) = (place.path().join("a"), place.path().join("b"));
         std::fs::create_dir_all(&from).expect("folder");
         std::fs::write(from.join("chapter.md"), "Saved.\n").expect("the text");
-        std::fs::write(from.join("refs.bib"), "@book{a}\n").expect("the works");
+        std::fs::write(from.join("refs.bib"), "@book{a}\n").expect("the entries");
         let main = MainText {
             read_from: "chapter.md".to_string(),
             name: "document.md".to_string(),

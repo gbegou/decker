@@ -27,5 +27,5 @@ block: Heading 1 Run Normal Details sec:details
 block: Paragraph Run Normal In the appendix, an unsound formula  Math sqrt(a Run Normal  and a sound one  Math x Run Normal .
 header: University of Brest Institute of Tides 0 ana@example.org Ana Le Gall 0 1 Ben Okoro 7 December 2026 waves tanks en Run Normal We measure waves in a tank. They are small. Run Normal Waves in a  Run Normal shallow Run Normal  tank A4 article 1 18pt 9pt 1.1 14pt 12pt 11pt 1. 1 1 18pt 297mm 25mm 25mm 25mm 25mm 210mm 0pt 0.65 auto 11pt
 review: Ana Inserted 2026-12-07T10:00:00Z Span 3 161 Body 156 added Ana Deleted 2026-12-07T10:00:00Z Span 3 173 Body 166 removed Ben Is this the right depth? commented passage 3 133 Body 116
-Works:
+BibEntries:
 Notations:

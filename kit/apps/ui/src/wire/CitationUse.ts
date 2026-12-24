@@ -2,11 +2,11 @@
 import type { Position } from "./Position";
 
 /**
- * One citation of a work.
+ * One citation of an entry.
  */
 export type CitationUse = { 
 /**
- * The key of the work cited.
+ * The key of the entry cited.
  */
 key: string, 
 /**

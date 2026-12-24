@@ -1,5 +1,5 @@
 // The commands of decker Stage's Table menu, for the cell of a table the caret is in: rows
-// and columns, cells merged and split. The panel of the table has the cell's colour and its
+// and columns, cells merged and split. The panel of the table has the cell's color and its
 // column's width (CellPanel.svelte).
 
 import type { Command } from "$ui/commands/registry";

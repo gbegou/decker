@@ -12,7 +12,7 @@
 //! - lists from `word/numbering.xml`, ordered or not, with their levels and starts;
 //!   quotations, code (`Source Code`), theorems (decker's styles, or a head in bold such
 //!   as "Lemma 3 (Fourier)."), the paragraph styles of the document's own;
-//! - characters: bold, italic, underline, strike, small capitals, scripts, colour,
+//! - characters: bold, italic, underline, strike, small capitals, scripts, color,
 //!   highlight, code, character styles of the document's own, links;
 //! - notes, from `word/footnotes.xml` and `word/endnotes.xml`;
 //! - formulas, from Word's math ([`crate::math::from_omml`]): in the text, displayed,
@@ -22,7 +22,7 @@
 //!   captions put with the figure, table or listing they belong to;
 //! - cross-references (`REF` and `PAGEREF` fields, links to `_Ref` bookmarks) as
 //!   references, the bookmarks giving labels to the blocks they are in;
-//! - citations of Zotero, Mendeley, EndNote and Word's own manager, with their works
+//! - citations of Zotero, Mendeley, EndNote and Word's own manager, with their entries
 //!   written as a BibTeX file; those of decker's export by their keys;
 //! - tracked changes (`w:ins`, `w:del`) with their authors and dates, on words or whole
 //!   paragraphs; comments with their replies and whether they are resolved;
@@ -50,7 +50,7 @@
 //!   `doe_book`), and the document names no bibliography file;
 //! - a label nothing refers to and that has no bookmark is lost (a paragraph's);
 //! - a citation's form is parenthetical or narrative only (year-only comes back
-//!   parenthetical); the list of works is not read (it is made again from the works):
+//!   parenthetical); the list of entries is not read (it is made again from the entries):
 //!   one at the end of the document is left out, one elsewhere is a
 //!   [`Listing::Bibliography`];
 //! - comments are numbered again from 1 in their order;
@@ -76,7 +76,7 @@
 //!
 //! Charts and SmartArt (said, and left out), text boxes and shapes, the layout of a
 //! co-author's file (page, margins, fonts, columns, numbering patterns), and a list of
-//! works typed as text, which stays text.
+//! entries typed as text, which stays text.
 //!
 //! # The files of this module
 //!
@@ -92,7 +92,7 @@
 //! | `inline.rs` | the runs of a paragraph: text, styles, notes, tracked changes |
 //! | `fields.rs` | fields and links: references, citations, tables of contents |
 //! | `citations.rs` | the citations of decker's export, gathered with their brackets |
-//! | `works.rs` | the works of reference managers, as BibTeX |
+//! | `bibliography.rs` | the entries of reference managers, as BibTeX |
 //! | `floats.rs` | figures, pictures, captions and displayed formulas |
 //! | `tables.rs` | tables, and the tables that hold a formula or panels |
 //! | `comments.rs` | `word/comments.xml` and the threads of replies |
@@ -100,6 +100,7 @@
 //! | `text.rs` | small changes to texts: trimming, cutting a head off |
 
 mod back;
+mod bibliography;
 mod blocks;
 mod citations;
 mod comments;
@@ -115,7 +116,6 @@ pub(crate) mod package;
 mod styles;
 mod tables;
 mod text;
-mod works;
 
 pub use back::{back, Back};
 
@@ -241,12 +241,12 @@ struct Importer<'p> {
     in_abstract: bool,
     /// The appendices have started.
     appendix: bool,
-    /// Where the list of works of decker's export was, when one was read.
+    /// Where the list of entries of decker's export was, when one was read.
     bibliography_at: Option<usize>,
     /// The first block of the section of pages being read.
     section_start: usize,
-    /// The works cited through reference managers.
-    works: works::Works,
+    /// The entries cited through reference managers.
+    bibliography: bibliography::Bibliography,
     /// What decker's export kept in the file: bibliography files, exact labels.
     kept: kept::Kept,
     /// What was not understood.
@@ -340,14 +340,14 @@ impl<'p> Importer<'p> {
             appendix: false,
             bibliography_at: None,
             section_start: 0,
-            works: works::Works::default(),
+            bibliography: bibliography::Bibliography::default(),
             kept: kept::Kept::read(package),
             diagnostics: Vec::new(),
             said: BTreeSet::new(),
         };
         importer.document.meta.language = importer.styles.language.clone();
         importer.comments();
-        importer.works.sources(package);
+        importer.bibliography.sources(package);
         importer.notes();
         importer.relationships = package.relationships("word/document.xml");
         importer
@@ -415,7 +415,7 @@ impl<'p> Importer<'p> {
         // The bibliography decker's export kept in the file, under its own name.
         self.document.meta.bibliography.append(&mut self.kept.bibliography);
         self.files.append(&mut self.kept.files);
-        if let Some(file) = self.works.file() {
+        if let Some(file) = self.bibliography.file() {
             self.document.meta.bibliography.push(file.name.clone());
             self.files.push(file);
         }

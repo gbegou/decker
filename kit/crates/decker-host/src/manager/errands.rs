@@ -206,7 +206,7 @@ impl Host {
         let reply = match kind {
             MasterKind::Bibliography => {
                 let change = Box::new(BibChange::Take { text, replace, cite: insert });
-                self.call(Call::ChangeWorks { session, file: None, change })
+                self.call(Call::ChangeBibEntries { session, file: None, change })
             }
             MasterKind::Notations => {
                 let change = Box::new(NotationChange::Take { text, names, replace, insert });
@@ -214,7 +214,7 @@ impl Host {
             }
         };
         match reply {
-            Reply::WorksChanged(done) => Done::Given(done.clashes),
+            Reply::BibEntriesChanged(done) => Done::Given(done.clashes),
             Reply::NotationsChanged(done) => Done::Given(done.clashes),
             Reply::Failed(why) => Done::Failed(why),
             _ => Done::NotHere,
@@ -231,8 +231,8 @@ impl Host {
             );
         }
         let change = Box::new(BibChange::Import { text: gift.text });
-        let added = match self.call(Call::ChangeWorks { session, file: None, change }) {
-            Reply::WorksChanged(done) => done,
+        let added = match self.call(Call::ChangeBibEntries { session, file: None, change }) {
+            Reply::BibEntriesChanged(done) => done,
             Reply::Failed(why) => return Done::Failed(why),
             _ => return Done::NotHere,
         };

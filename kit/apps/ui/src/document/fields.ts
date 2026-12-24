@@ -42,9 +42,9 @@ export type Field =
   | (Common & { kind: "code"; rows: number })
   /** One of a few values; `null` may be one of them ("none"). */
   | (Common & { kind: "choice"; choices: { value: string | number | null; words: keyof Words }[] })
-  /** A colour (`Color`), or none (`null`): a box to tick, and the colour. */
+  /** A color (`Color`), or none (`null`): a box to tick, and the color. */
   | (Common & { kind: "color" })
-  /** A line (`Stroke`: a colour and a width), or none (`null`). */
+  /** A line (`Stroke`: a color and a width), or none (`null`). */
   | (Common & { kind: "stroke" });
 
 /** Fields under a title. */
@@ -74,27 +74,27 @@ export function withValue<T>(object: T, path: string, value: unknown): T {
   return copy;
 }
 
-/** A colour as its red, green and blue parts, from 0 to 255. */
+/** A color as its red, green and blue parts, from 0 to 255. */
 export interface Rgb {
   red: number;
   green: number;
   blue: number;
 }
 
-/** A colour written as a colour field of a web page writes it: `#0b6e99`. */
+/** A color written as a color field of a web page writes it: `#0b6e99`. */
 export function hexOf(color: Rgb): string {
   const part = (value: number) => Math.round(Math.min(Math.max(value, 0), 255)).toString(16).padStart(2, "0");
   return `#${part(color.red)}${part(color.green)}${part(color.blue)}`;
 }
 
-/** A colour from its form `#0b6e99`; `null` when the text is not one. */
+/** A color from its form `#0b6e99`; `null` when the text is not one. */
 export function colorOf(hex: string): Rgb | null {
   const found = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
   if (!found) return null;
   return { red: parseInt(found[1]!, 16), green: parseInt(found[2]!, 16), blue: parseInt(found[3]!, 16) };
 }
 
-/** The colour a colour field starts with when the person ticks it: a mid grey. */
+/** The color a color field starts with when the person ticks it: a mid grey. */
 export const GREY: Rgb = { red: 128, green: 128, blue: 128 };
 
 /**

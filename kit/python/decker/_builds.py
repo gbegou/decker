@@ -5,7 +5,7 @@ tables, the plan and the references) are asked of the program as Stage asks them
 (``InsertElement``), so that a script's element is placed and drawn as one made by hand.
 
 A build is a step of an element at a click (``AddStep``): it sets some of how the element
-looks (opacity, place, turn, fill, colour of its text) and how it gets there. Each
+looks (opacity, place, turn, fill, color of its text) and how it gets there. Each
 function here checks what it is given before sending anything, and sends its commands in
 one step of undo: if the program refuses one, everything it sent is undone.
 """
@@ -64,7 +64,7 @@ def filled(kind: dict[str, Any], rows: list[list[str]], header: bool) -> dict[st
 
 
 def color(value: str | tuple[int, int, int]) -> dict[str, int]:
-    """A colour as the program takes one, from ``"#d03030"`` or ``(208, 48, 48)``."""
+    """A color as the program takes one, from ``"#d03030"`` or ``(208, 48, 48)``."""
     if isinstance(value, str):
         found = re.fullmatch(r"#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", value.strip())
         if not found:

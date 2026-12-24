@@ -1,8 +1,8 @@
-//! Bringing works from another file or text into a bibliography: BibTeX, CSL-JSON (what
+//! Bringing entries from another file or text into a bibliography: BibTeX, CSL-JSON (what
 //! Zotero exports and what a DOI registry answers) or RIS (what publishers offer).
 //!
-//! A work that is already there is not added twice. It is the same work when its DOI is
-//! the same, or when its title is the same (capitals, spaces and punctuation aside). A work
+//! An entry that is already there is not added twice. It is the same work when its DOI is
+//! the same, or when its title is the same (capitals, spaces and punctuation aside). An entry
 //! that only has a key already used is another work: it is added under a free key, and
 //! the report says so.
 
@@ -17,7 +17,7 @@ use super::render::{render, Style};
 use super::source::BibSource;
 use super::{BibEntry, BibError, BibField};
 
-/// Why a work was not added.
+/// Why an entry was not added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum DuplicateReason {
     /// The same key and the same work.
@@ -28,12 +28,12 @@ pub enum DuplicateReason {
     Title,
 }
 
-/// A work that was not added because it is already there.
+/// An entry that was not added because it is already there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Duplicate {
     /// The key it had in what was imported.
     pub key: String,
-    /// The key of the work it duplicates.
+    /// The key of the entry it duplicates.
     pub of: String,
     /// How the two were found to be one.
     pub reason: DuplicateReason,
@@ -44,20 +44,20 @@ pub struct Duplicate {
 pub struct ImportReport {
     /// The keys added.
     pub added: Vec<String>,
-    /// The works added under another key than they had, because that key was taken: the
+    /// The entries added under another key than they had, because that key was taken: the
     /// key they had, and the key they have.
     pub renamed: Vec<(String, String)>,
-    /// The works not added.
+    /// The entries not added.
     pub duplicates: Vec<Duplicate>,
 }
 
 impl BibSource {
-    /// Adds the works of `text`, which is BibTeX, CSL-JSON or RIS, skipping those that are
-    /// already there. A work added with the key it had keeps its text as it was written.
+    /// Adds the entries of `text`, which is BibTeX, CSL-JSON or RIS, skipping those that are
+    /// already there. An entry added with the key it had keeps its text as it was written.
     ///
     /// # Errors
     ///
-    /// [`BibError::NotCsl`] when the text looks like JSON and is not a list of works.
+    /// [`BibError::NotCsl`] when the text looks like JSON and is not a list of entries.
     pub fn import(&mut self, text: &str) -> Result<ImportReport, BibError> {
         let mut report = ImportReport::default();
         let style = Style { eol: self.eol.clone(), ..Style::of_file("") };
@@ -82,7 +82,7 @@ impl BibSource {
         Ok(report)
     }
 
-    /// Adds one work and gives it as it was added, or notes why not.
+    /// Adds one entry and gives it as it was added, or notes why not.
     fn import_one(
         &mut self,
         source: Option<String>,
@@ -170,7 +170,7 @@ fn csl_kind(kind: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// The works of a CSL-JSON text, as entries.
+/// The entries of a CSL-JSON text, as entries.
 fn csl_json(text: &str) -> Result<Vec<BibEntry>, BibError> {
     let value: Value = serde_json::from_str(text).map_err(|error| BibError::NotCsl(error.to_string()))?;
     let items = match value {

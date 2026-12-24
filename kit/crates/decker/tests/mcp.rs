@@ -88,7 +88,7 @@ fn a_document_is_written_from_nothing() {
 
     server.text(
         "edit_references",
-        json!({"document": "report.dkw", "change": {"op": "add_works",
+        json!({"document": "report.dkw", "change": {"op": "add_entries",
             "bibtex": "@book{lamb, title = {Hydrodynamics}, author = {Lamb, Horace}, year = {1932}}"}}),
     );
     server.data(

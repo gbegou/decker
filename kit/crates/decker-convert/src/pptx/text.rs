@@ -178,7 +178,7 @@ impl Writer<'_> {
         out
     }
 
-    /// The properties of a run (`a:rPr`): its look, then its colour, highlight, font and
+    /// The properties of a run (`a:rPr`): its look, then its color, highlight, font and
     /// link in the order of the schema.
     pub(super) fn properties(&mut self, part: &mut Part, style: &CharStyle, look: &Look) -> String {
         let mut attributes = self.size_attributes(style, look);
@@ -311,7 +311,7 @@ pub(super) fn paragraph_properties(align: Align, bullet: Option<u8>) -> String {
 
 /// OMML with DrawingML's run properties put in each of its runs (`m:r`), after the math
 /// properties of the run when it has some: that is where PowerPoint reads the size, the
-/// colour and the font of a formula.
+/// color and the font of a formula.
 pub(super) fn with_run_properties(omml: &str, properties: &str) -> String {
     let mut out = String::with_capacity(omml.len() * 2);
     let mut rest = omml;

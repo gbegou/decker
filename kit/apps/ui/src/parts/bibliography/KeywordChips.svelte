@@ -1,5 +1,5 @@
 <!--
-  The keywords of one work, as chips with a box to add more.
+  The keywords of one entry, as chips with a box to add more.
 
   The box suggests the keywords already used (those of the document and of the library, as
   `known`), matching without regard to case or accents, so that one picks an existing

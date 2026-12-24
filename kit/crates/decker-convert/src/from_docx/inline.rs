@@ -368,7 +368,7 @@ fn monospaced(properties: Option<Node<'_, '_>>) -> bool {
         .any(|monospace| font.contains(monospace))
 }
 
-/// The colour behind the characters: Word's highlighter (sixteen named colours) or a
+/// The color behind the characters: Word's highlighter (sixteen named colors) or a
 /// shading, which decker's export writes.
 fn highlight(properties: Option<Node<'_, '_>>) -> Option<Color> {
     if let Some(name) = value(properties, "highlight") {

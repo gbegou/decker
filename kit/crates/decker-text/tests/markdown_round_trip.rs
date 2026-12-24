@@ -77,7 +77,7 @@ fn citation() -> impl Strategy<Value = InlineKind> {
     let form =
         prop_oneof![Just(CitationForm::Parenthetical), Just(CitationForm::Narrative), Just(CitationForm::YearOnly)];
     (proptest::collection::vec(item, 1..3), form).prop_map(|(items, form)| {
-        // Markdown writes "in the sentence" for one work without words before it only
+        // Markdown writes "in the sentence" for one entry without words before it only
         // (see the documentation of the module): the others are generated aside.
         let narrative = items.len() == 1 && items[0].prefix.is_empty();
         let form = if form == CitationForm::Narrative && !narrative { CitationForm::Parenthetical } else { form };

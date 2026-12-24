@@ -2,7 +2,7 @@
 //!
 //! Typst refuses a whole `.bib` file for one entry it does not like: a date written
 //! "March 2020", an entry without a key, a brace that is not closed. A person's file
-//! collected over years often has one. Rather than print no list of works at all, decker
+//! collected over years often has one. Rather than print no list of entries at all, decker
 //! hands Typst a mended copy and says what it changed; the file on disk is never
 //! touched.
 //!

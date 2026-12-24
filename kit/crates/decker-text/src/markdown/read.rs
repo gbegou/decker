@@ -385,7 +385,7 @@ impl<'a> Reader<'a> {
         after
     }
 
-    /// What a name is when it is not a work of the bibliography: a cross-reference if it
+    /// What a name is when it is not an entry of the bibliography: a cross-reference if it
     /// is a label of the document, an acronym if it is one of the notations.
     pub(super) fn named(&self, name: &str, minus: bool) -> Option<InlineKind> {
         if self.names.labels.contains(name) {

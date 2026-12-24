@@ -48,7 +48,7 @@ pub struct SlideAttrs {
     pub section: Option<String>,
     /// The slide starts a subsection of this name.
     pub subsection: Option<String>,
-    /// Its background colour; `None` for its layout's.
+    /// Its background color; `None` for its layout's.
     pub background: Option<Color>,
     /// How it comes in.
     pub transition: Transition,

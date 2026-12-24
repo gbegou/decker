@@ -178,7 +178,7 @@ class Presentation:
     ) -> list[Slide]:
         """Inserts slides of another presentation (a ``.dks`` file, a folder, a ``.pptx`` file)
         after the slide ``after``, or at the end, and gives them. ``slides`` are ranks from 0;
-        all of them when left out. Their pictures, notations, works and definitions come along.
+        all of them when left out. Their pictures, notations, entries and definitions come along.
 
         ``look="ours"`` gives them the layouts of this presentation that have the same names,
         ``"theirs"`` brings their layouts and themes. What did not come along is in

@@ -228,7 +228,7 @@ pub(super) fn number(value: f64) -> String {
 }
 
 /// The name `listings` knows a language by; `None` for one it does not know, which is
-/// then printed without colours.
+/// then printed without colors.
 fn listings_language(language: &str) -> Option<&'static str> {
     let known = match language.to_lowercase().as_str() {
         "python" | "py" => "Python",

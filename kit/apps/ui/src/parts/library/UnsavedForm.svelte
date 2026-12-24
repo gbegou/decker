@@ -6,7 +6,7 @@
   import { say } from "../../words/words";
 
   interface Props {
-    /** What the form is about: the key of a work, the name of a notation; empty for a new one. */
+    /** What the form is about: the key of an entry, the name of a notation; empty for a new one. */
     name: string;
     /** Goes back to the form. */
     onstay: () => void;

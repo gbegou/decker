@@ -8,8 +8,8 @@ use decker_corpus::long::{Filling, Long};
 use decker_doc::Document;
 use decker_typeset::{typeset, typeset_after, ByParts, Engine, Files, Geometry, Options, Typeset};
 
-/// Works.
-const WORKS: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n\
+/// Entries.
+const ENTRIES: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n\
                      @book{airy1845, author = {Airy, George}, title = {Tides}, publisher = {F}, year = 1845}\n";
 
 /// What a document is typeset with.
@@ -100,7 +100,7 @@ const CHAPTERS: &str = "[layout.headings]\nchapters = true\n";
 
 #[test]
 fn a_thesis_by_parts_is_the_same_whatever_its_layout() {
-    let bench = Bench::new(vec![("refs.bib", WORKS.to_string())]);
+    let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
     let page = "[layout.page]\ntitle_page = true\n";
     let sides = "[layout.page]\ntwo_sided = true\n[layout.running.header]\nleft = \"{section}\"\nright = \"{page} / {pages}\"\n";
     let numbers =
@@ -121,7 +121,7 @@ fn a_thesis_by_parts_is_the_same_whatever_its_layout() {
 
 #[test]
 fn after_each_edit_the_parts_are_those_of_the_whole() {
-    let bench = Bench::new(vec![("refs.bib", WORKS.to_string())]);
+    let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
     let mut last: Option<Typeset> = None;
     let edits = [
         ("at first", "Words."),
@@ -142,7 +142,7 @@ fn after_each_edit_the_parts_are_those_of_the_whole() {
 
 #[test]
 fn what_reaches_from_a_chapter_to_the_next_is_typeset_whole() {
-    let bench = Bench::new(vec![("refs.bib", WORKS.to_string())]);
+    let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
     let raw = |typst: &str| format!("```{{=typst}}\n{typst}\n```");
     let whole = |document: &Document| !bench.parts(document, None).compiled.is_by_parts();
     assert!(whole(&thesis(CHAPTERS, &raw("#set text(fill: red)"))));
@@ -155,9 +155,9 @@ fn what_reaches_from_a_chapter_to_the_next_is_typeset_whole() {
 #[test]
 fn a_file_that_changes_is_seen_by_the_chapters_that_use_it() {
     let document = thesis(CHAPTERS, "Words.");
-    let mut bench = Bench::new(vec![("refs.bib", WORKS.to_string())]);
+    let mut bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
     let before = bench.same(&document, None, "before");
-    bench.files = Files::none().with("refs.bib", WORKS.replace("Tides", "Waves").into_bytes());
+    bench.files = Files::none().with("refs.bib", ENTRIES.replace("Tides", "Waves").into_bytes());
     let after = bench.same(&document, Some(&before), "after");
     let printed = |done: &Typeset| {
         (0..done.compiled.page_count())

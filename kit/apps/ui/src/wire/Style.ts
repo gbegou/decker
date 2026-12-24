@@ -2,7 +2,7 @@
 import type { Color } from "./Color";
 
 /**
- * The fonts and colours of text that sets none of its own, and the colours offered to
+ * The fonts and colors of text that sets none of its own, and the colors offered to
  * choose from.
  *
  * Every field may be left unset, so that a layout says only what it changes in its theme
@@ -18,15 +18,15 @@ font: string | null,
  */
 size: number | null, 
 /**
- * The colour of the text; `None` for black.
+ * The color of the text; `None` for black.
  */
 color: Color | null, 
 /**
- * The accent: the colour of what stands out (the current section of a plan, the
+ * The accent: the color of what stands out (the current section of a plan, the
  * header of a table).
  */
 accent: Color | null, 
 /**
- * The colours offered by the colour pickers, the accent first.
+ * The colors offered by the color pickers, the accent first.
  */
 palette: Array<Color>, };

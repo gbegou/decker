@@ -235,7 +235,7 @@ pub enum Command {
         /// The new words.
         with: String,
     },
-    /// [`Editor::rename_citations`]: the key of a work changed.
+    /// [`Editor::rename_citations`]: the key of an entry changed.
     RenameCitations {
         /// The key the citations have.
         from: String,

@@ -53,7 +53,7 @@ pub fn got(params: &Value, settings: &Settings) -> Result<Value, Failure> {
     let path = settings.library(MasterKind::Bibliography);
     let path = path.ok_or_else(|| wrong("Choose a library in decker Library first.".to_string()))?;
     let library = OpenLibrary::open(&path, MasterKind::Bibliography).map_err(wrong)?;
-    let entry = library.works().and_then(|source| source.entry(key));
+    let entry = library.bibliography().and_then(|source| source.entry(key));
     let entry = entry.ok_or_else(|| wrong(format!("The library has no entry with the key “{key}”.")))?;
     library.pdf_of(key).map_err(wrong)?;
     let profile = described_profile(&settings.profile(), Some(&library));

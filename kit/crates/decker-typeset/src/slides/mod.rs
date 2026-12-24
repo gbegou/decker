@@ -91,7 +91,7 @@ pub enum Pages {
 /// What [`write()`] is told besides the presentation.
 #[derive(Debug, Clone, Default)]
 pub struct Options {
-    /// What the texts need, as for a document: the works that can be cited, the acronyms,
+    /// What the texts need, as for a document: the entries that can be cited, the acronyms,
     /// the notations, how tracked changes are shown. Its `failed` is not used: elements
     /// are set aside by [`Options::failed`].
     pub texts: crate::Options,
@@ -216,20 +216,20 @@ impl Writer<'_> {
     }
 }
 
-/// A colour as a Typst value: `rgb("#003366")`.
-fn colour(colour: Color) -> Value {
-    Value::Call(Call::new("rgb").arg(colour.to_hex()))
+/// A color as a Typst value: `rgb("#003366")`.
+fn color(color: Color) -> Value {
+    Value::Call(Call::new("rgb").arg(color.to_hex()))
 }
 
-/// A colour that may be absent, as a Typst value: `none` when it is.
-fn maybe_colour(maybe: Option<Color>) -> Value {
-    maybe.map_or(Value::None, colour)
+/// A color that may be absent, as a Typst value: `none` when it is.
+fn maybe_color(maybe: Option<Color>) -> Value {
+    maybe.map_or(Value::None, color)
 }
 
 /// A line as a Typst stroke, `(paint: rgb(..), thickness: 2pt)`; `none` for none.
 fn stroke(stroke: Option<Stroke>) -> Value {
     stroke.map_or(Value::None, |stroke| {
-        Value::dict([("paint", colour(stroke.color)), ("thickness", Value::Pt(stroke.width))])
+        Value::dict([("paint", color(stroke.color)), ("thickness", Value::Pt(stroke.width))])
     })
 }
 
@@ -319,8 +319,8 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
     }
 }
 
-/// Adds something to the last page: the list of works, which Typst wants somewhere when
-/// a work is cited. Anything after the last page would make a page of its own.
+/// Adds something to the last page: the list of entries, which Typst wants somewhere when
+/// an entry is cited. Anything after the last page would make a page of its own.
 fn on_last_page(content: &mut Content, call: Call) {
     // The last piece is the call of the last page, whose last argument is what the page
     // holds. `if let` with a pattern reaches inside both at once.

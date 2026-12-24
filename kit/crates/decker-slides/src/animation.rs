@@ -46,9 +46,9 @@ pub struct Changes {
     pub rotation: Option<f64>,
     /// How visible it is: 0 is not at all, 1 fully.
     pub opacity: Option<f64>,
-    /// The colour inside it (a shape, a text box).
+    /// The color inside it (a shape, a text box).
     pub fill: Option<Color>,
-    /// The colour of all its text (PowerPoint's "font colour" emphasis).
+    /// The color of all its text (PowerPoint's "font color" emphasis).
     pub color: Option<Color>,
 }
 
@@ -95,9 +95,9 @@ pub struct Look {
     pub rotation: f64,
     /// How visible it is, from 0 to 1.
     pub opacity: f64,
-    /// The colour inside it, when a step set one.
+    /// The color inside it, when a step set one.
     pub fill: Option<Color>,
-    /// The colour of its text, when a step set one.
+    /// The color of its text, when a step set one.
     pub color: Option<Color>,
 }
 

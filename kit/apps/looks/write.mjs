@@ -97,7 +97,7 @@ export const writeScenes = {
       await choose(page, "Format", "link");
     });
     await page.keyboard.press("Escape");
-    await step("colour", () => choose(page, "Format", "textColor"));
+    await step("color", () => choose(page, "Format", "textColor"));
     await page.keyboard.press("Escape");
     await step("help", () => page.keyboard.press("F1"));
     await page.keyboard.press("Escape");
@@ -170,9 +170,9 @@ export const writeScenes = {
     await page.keyboard.press("Escape");
     await choose(page, "View", "toggleNotations");
     await step("bibliography", () => choose(page, "View", "toggleBibliography"));
-    const works = page.getByRole("region", { name: "Bibliography" });
-    await step("bibliography-work", () => works.getByRole("button", { name: "Edit" }).first().click());
-    await step("bibliography-low", () => works.evaluate((box) => { for (const one of [box, ...box.querySelectorAll("*")]) one.scrollTop = 99999; }));
+    const entries = page.getByRole("region", { name: "Bibliography" });
+    await step("bibliography-entry", () => entries.getByRole("button", { name: "Edit" }).first().click());
+    await step("bibliography-low", () => entries.evaluate((box) => { for (const one of [box, ...box.querySelectorAll("*")]) one.scrollTop = 99999; }));
   },
   async windows({ open, step, shot }) {
     const page = await paper(open, undefined, { "decker.author": "Ana Lopes" });

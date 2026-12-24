@@ -5,7 +5,7 @@
 //! angles in 60 000ths of a degree, and shares (a crop, a scale) in 100 000ths. The
 //! functions here turn decker's values into each; the importer turns them back.
 //!
-//! Shapes, text and colours are DrawingML (`a:`), shared with Word's pictures; slides,
+//! Shapes, text and colors are DrawingML (`a:`), shared with Word's pictures; slides,
 //! layouts and placeholders are PresentationML (`p:`).
 
 use decker_slides::{Rect, Stroke};
@@ -29,11 +29,11 @@ pub(super) const NAMESPACES: &str = "xmlns:a=\"http://schemas.openxmlformats.org
 /// The namespace of DrawingML alone, for the theme part.
 pub(super) const DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
-/// The colours of Office's own theme, `accent1` to `accent6`: a theme without colours
+/// The colors of Office's own theme, `accent1` to `accent6`: a theme without colors
 /// of its own is written with them, and the importer takes them as no choice.
 pub(crate) const OFFICE_ACCENTS: [&str; 6] = ["4472C4", "ED7D31", "A5A5A5", "FFC000", "5B9BD5", "70AD47"];
 
-/// The name Office gives its own colours and fonts in a theme: what is so named is not
+/// The name Office gives its own colors and fonts in a theme: what is so named is not
 /// a choice of the presentation's (see `from_pptx`).
 pub(crate) const OFFICE: &str = "Office";
 
@@ -59,24 +59,24 @@ pub(super) fn share(fraction: f64) -> i64 {
     (fraction * 100_000.0).round() as i64
 }
 
-/// A colour as DrawingML writes it: `<a:srgbClr val="1F4E79"/>`.
+/// A color as DrawingML writes it: `<a:srgbClr val="1F4E79"/>`.
 pub(super) fn rgb(color: Color) -> String {
     format!("<a:srgbClr val=\"{}\"/>", crate::docx::markup::color(color))
 }
 
-/// A fill of one colour.
+/// A fill of one color.
 pub(super) fn solid(color: Color) -> String {
     format!("<a:solidFill>{}</a:solidFill>", rgb(color))
 }
 
-/// The inside of a shape: a colour, or nothing. "Nothing" is written, so that the shape
+/// The inside of a shape: a color, or nothing. "Nothing" is written, so that the shape
 /// does not take the look of the theme's shapes.
 pub(super) fn fill(color: Option<Color>) -> String {
     color.map_or_else(|| String::from("<a:noFill/>"), solid)
 }
 
 /// The outline of a shape (`a:ln`), with the arrowheads `ends` (empty for none) after its
-/// colour, as the schema orders them.
+/// color, as the schema orders them.
 pub(super) fn outline(stroke: Option<Stroke>, ends: &str) -> String {
     match stroke {
         Some(stroke) => format!("<a:ln w=\"{}\">{}{ends}</a:ln>", emu(stroke.width), solid(stroke.color)),

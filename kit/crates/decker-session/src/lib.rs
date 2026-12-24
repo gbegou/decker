@@ -23,6 +23,7 @@
 //! drawing of a document is such a presentation, of one slide (`slides/drawing.rs`).
 
 mod assistants;
+mod bib_entries;
 mod check;
 mod clock;
 mod companions;
@@ -56,7 +57,6 @@ mod view;
 mod whole;
 mod window;
 mod worker;
-mod works;
 
 pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
 pub use check::{check, Checked};
@@ -67,7 +67,7 @@ pub use decker_container::{existing_path, full_path};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{FileEdit, History, Stepped};
 pub use labels::describe_block;
-pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryView, LibraryWork};
+pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryEntry, LibraryView};
 pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
 pub use manager::{
     read_paper, read_references, ExportForm, FieldProposal, Focus, LibraryProposal, LibraryState, OpenLibrary,
@@ -80,8 +80,8 @@ pub use notations::{
     MacroReview, NotationChange, NotationRow, Notations, ReviewStatus, Spelled, Words,
 };
 pub use open::{
-    BibChange, BibliographyError, Copied, Delta, Done, EchoDelta, Input, Key, NotationsChanged, NotationsError,
-    OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, WorkChanged,
+    BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, Input, Key, NotationsChanged,
+    NotationsError, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{MasterKind, Settings, SettingsError, SETTINGS_FILE};
@@ -95,6 +95,9 @@ pub use slides::{
 pub use slides::{compare as compare_states, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};
 pub use slides::{create_with_layouts, Carried, OverviewSlide, ReuseError, SlidesOverview};
 // What decker Talk presents: the moment, the covers, the ink (see `slides/presenting.rs`).
+pub use bib_entries::{
+    bib_entries, bib_entries_of, bib_entries_with, BibEntries, BibEntryEdit, BibEntryField, BibEntryRow,
+};
 pub use requests::{Event, Request, Settled, Typeset};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
 pub use slides::{MadePdf, PictureFormat};
@@ -103,4 +106,3 @@ pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock
 pub use view::{BlankPage, PageView, View};
 pub use window::WindowRequest;
 pub use worker::Session;
-pub use works::{works, works_of, works_with, Work, WorkEdit, WorkField, Works};

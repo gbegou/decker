@@ -44,8 +44,8 @@ const PIECES: &[Piece] = &[
 /// The title block every piece has.
 const HEADER: &str = "+++\ntitle = \"Waves\"\nlanguage = \"en-GB\"\nbibliography = [\"refs.bib\"]\n+++\n\n";
 
-/// The two works the pieces cite.
-const WORKS: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, year = 1984}\n\
+/// The two entries the pieces cite.
+const ENTRIES: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, year = 1984}\n\
                      @book{lamport1994, author = {Lamport, Leslie}, title = {Another}, year = 1994}\n";
 
 /// The smallest picture there is.
@@ -72,7 +72,7 @@ fn there_and_back(piece: &Piece, export: &dyn Fn(&decker_doc::Document, &Path, &
     let (from, to, back) = (place.path().join("from"), place.path().join("to"), place.path().join("back"));
     std::fs::create_dir_all(&from).expect("made");
     std::fs::create_dir_all(&to).expect("made");
-    std::fs::write(from.join("refs.bib"), WORKS).expect("written");
+    std::fs::write(from.join("refs.bib"), ENTRIES).expect("written");
     std::fs::write(from.join("tank.png"), PICTURE).expect("written");
     let file = export(&document(&format!("{HEADER}{}", piece.text)), &from, &to);
     let (document, _) = decker_convert::import(&file, &back).expect("imported");

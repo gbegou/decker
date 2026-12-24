@@ -44,7 +44,7 @@ export function textOf(characters: string): Text {
   return [{ kind: { type: "Run", value: { text: characters, style: PLAIN } }, revision: null, comments: [] }];
 }
 
-/** Whether a text pasted is works in BibTeX (`@article{airy1841, …}`): an entry at its start, and its end. */
-export function looksLikeWorks(text: string): boolean {
+/** Whether a text pasted is entries in BibTeX (`@article{airy1841, …}`): an entry at its start, and its end. */
+export function looksLikeBibliography(text: string): boolean {
   return /^\s*@[a-z]+\s*\{[^\s,{}]+,/i.test(text) && text.trimEnd().endsWith("}");
 }

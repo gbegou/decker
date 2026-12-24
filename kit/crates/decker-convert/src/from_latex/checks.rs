@@ -1,10 +1,10 @@
 //! What the text names elsewhere, checked once the whole source is read: the labels
-//! its cross-references point at, and the works its citations cite.
+//! its cross-references point at, and the entries its citations cite.
 //!
 //! LaTeX prints `??` for a reference to a label nothing has, and a typesetter that
 //! meets one stops; so a reference the import cannot place is said here, at the line
-//! of the source, and written as LaTeX would print it. A citation of a work that no
-//! bibliography holds is said here too, and kept: the work may be added later.
+//! of the source, and written as LaTeX would print it. A citation of an entry that no
+//! bibliography holds is said here too, and kept: the entry may be added later.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -65,23 +65,23 @@ impl Importer<'_> {
         }
     }
 
-    /// Says each work cited that none of the bibliographies holds, once, at its first
+    /// Says each entry cited that none of the bibliographies holds, once, at its first
     /// citation. `made` are the files the import writes itself. Nothing is said when a
     /// bibliography file cannot be read: that file is said missing instead.
     pub(super) fn unknown_citations(&mut self, made: &[(String, String)]) {
         if self.citations.is_empty() {
             return;
         }
-        let mut works = BTreeSet::new();
+        let mut entries = BTreeSet::new();
         for name in &self.document.meta.bibliography {
             let made = made.iter().find(|(file, _)| file == name).map(|(_, text)| text.clone());
             let Some(text) = made.or_else(|| (self.beside.file)(name)) else { return };
-            works.extend(bib_keys(&text));
+            entries.extend(bib_keys(&text));
         }
         let missing: BTreeMap<String, decker_tex::Span> = self
             .citations
             .iter()
-            .filter(|(key, _)| !works.contains(*key))
+            .filter(|(key, _)| !entries.contains(*key))
             .map(|(key, span)| (key.clone(), *span))
             .collect();
         if self.document.meta.bibliography.is_empty() {
@@ -93,7 +93,7 @@ impl Importer<'_> {
         }
         for (key, span) in missing {
             let message = format!("The cited entry \"{key}\" is not in the bibliography.");
-            self.remark("latex.unknown-work", span, message);
+            self.remark("latex.unknown-entry", span, message);
         }
     }
 }
@@ -128,7 +128,7 @@ fn replaced(text: &Text, replace: &mut dyn FnMut(&Reference) -> Option<Inline>) 
 }
 
 /// The keys of the entries of a `.bib` file: `@article{key, …}`. The entries that are
-/// not works (`@string`, `@comment`, `@preamble`) are passed over.
+/// not entries (`@string`, `@comment`, `@preamble`) are passed over.
 pub(super) fn bib_keys(text: &str) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
     // `split('@')` cuts the text before each `@`; the first piece is before any entry.
@@ -154,7 +154,7 @@ mod tests {
     use super::bib_keys;
 
     #[test]
-    fn the_keys_of_a_bib_file_are_those_of_its_works() {
+    fn the_keys_of_a_bib_file_are_those_of_its_entries() {
         let text = "@string{jfm = {J. Fluid Mech.}}\n@Article{lamb:1932,\n title={x@y}}\n% a@note\n@book{ stokes , }";
         let keys: Vec<String> = bib_keys(text).into_iter().collect();
         assert_eq!(keys, ["lamb:1932", "stokes"]);

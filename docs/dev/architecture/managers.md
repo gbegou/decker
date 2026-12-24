@@ -14,7 +14,7 @@ same pieces as a document's manager:
 |---|---|---|
 | The file, kept as written | `BibSource`, `NotationSource` | the same |
 | A change | `BibChange`, `NotationChange`, made by `open/apply.rs` | the same |
-| What the window asks | `Call::Works`, `ChangeWorks`, `Notations`, `ChangeNotations` | the same calls, with the number of the library |
+| What the window asks | `Call::BibEntries`, `ChangeBibEntries`, `Notations`, `ChangeNotations` | the same calls, with the number of the library |
 | Undo | the document's history | texts of the file, in `OpenLibrary` |
 
 A library has a number like a document (`SessionId`): the host looks for it among its libraries first

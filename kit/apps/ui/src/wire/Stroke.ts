@@ -6,7 +6,7 @@ import type { Color } from "./Color";
  */
 export type Stroke = { 
 /**
- * Its colour.
+ * Its color.
  */
 color: Color, 
 /**

@@ -27,9 +27,9 @@ export interface InsertWindow {
   insertVideo: () => void;
   /** Puts a formula at the caret of the text being typed, else on the slide in a box of its own. */
   insertFormula: () => void;
-  /** Asks for a `.bib` file and adds its works to the presentation. */
-  addWorks: () => void;
-  /** Starts naming a work or an acronym in the text being typed. */
+  /** Asks for a `.bib` file and adds its entries to the presentation. */
+  addBibEntries: () => void;
+  /** Starts naming an entry or an acronym in the text being typed. */
   insertCitation: () => void;
 }
 
@@ -90,7 +90,7 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
       enabled: onCanvas,
       run: window.insertFormula,
     },
-    { id: "addWorks", run: window.addWorks },
+    { id: "addBibEntries", run: window.addBibEntries },
     ...libraryCommands(presentation),
     { id: "insertCitation", shortcut: "Mod+Shift+R", enabled: typing, run: window.insertCitation },
     ...TYPST.map(([id, what]): Command => ({ id, enabled: onCanvas, run: insert({ type: "Typst", value: { source: starter(what) } }) })),

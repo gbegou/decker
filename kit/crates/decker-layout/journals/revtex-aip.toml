@@ -1,5 +1,5 @@
 # The journals of AIP Publishing (the American Institute of Physics): REVTeX with the
-# option `aip`, which numbers the works cited in AIP's way.
+# option `aip`, which numbers the entries cited in AIP's way.
 name = "AIP Publishing"
 base = "APS (REVTeX)"
 

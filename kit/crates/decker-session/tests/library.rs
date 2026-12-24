@@ -1,15 +1,15 @@
-//! The master library: works cited or copied from it into a document, clashes, differences,
+//! The master library: entries cited or copied from it into a document, clashes, differences,
 //! keywords kept in the library, and the setting that names the file.
 
 use std::path::Path;
 
 use decker_doc::Position;
 use decker_session::{
-    works_with, BibChange, Input, LibraryChange, MasterKind, Offered, OpenDocument, Selection, DOCUMENT_FILE,
+    bib_entries_with, BibChange, Input, LibraryChange, MasterKind, Offered, OpenDocument, Selection, DOCUMENT_FILE,
     SETTINGS_FILE,
 };
 
-/// The library: two works, one with keywords, written by hand.
+/// The library: two entries, one with keywords, written by hand.
 const LIBRARY: &str = "% master\n@book{knuth1984,\n\ttitle = {The TeXbook},\n\tauthor = {Knuth, Donald},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
 
 /// A document with a bibliography `r.bib`, a library, and a settings folder naming it.
@@ -63,17 +63,17 @@ fn the_setting_is_kept_in_the_settings_folder_and_the_library_is_listed() {
     let mut rig = rig(DOC, "@book{lamport1986, title = {Other}, year = 1986}\n");
     assert!(text(&rig.config.path().join(SETTINGS_FILE)).contains("master.bib"));
     let view = rig.open.library_view(false);
-    assert_eq!(view.works.len(), 2);
-    let knuth = &view.works[0];
+    assert_eq!(view.entries.len(), 2);
+    let knuth = &view.entries[0];
     assert_eq!(
         (knuth.key.as_str(), knuth.authors.clone(), knuth.presence.in_document, knuth.presence.differs),
         ("knuth1984", vec!["Knuth".to_string()], false, false)
     );
     assert_eq!(knuth.keywords, ["typesetting", "Flow"]);
-    assert!(view.works[1].presence.in_document && view.works[1].presence.differs, "same key, other content");
+    assert!(view.entries[1].presence.in_document && view.entries[1].presence.differs, "same key, other content");
     assert_eq!(view.similar, [["Flow", "flow"]]);
-    let listed = works_with(rig.open.document(), rig.open.companions(), Some(rig.open.library()));
-    assert_eq!((listed.works[0].in_library, listed.works[0].differs), (Some(true), true));
+    let listed = bib_entries_with(rig.open.document(), rig.open.companions(), Some(rig.open.library()));
+    assert_eq!((listed.entries[0].in_library, listed.entries[0].differs), (Some(true), true));
 }
 
 #[test]
@@ -94,12 +94,12 @@ fn citing_from_the_library_copies_the_entry_as_written_and_cites_it_in_one_undo_
 }
 
 #[test]
-fn a_work_of_the_library_is_offered_after_an_at_and_cited_in_one_undo_step() {
+fn an_entry_of_the_library_is_offered_after_an_at_and_cited_in_one_undo_step() {
     let mut rig = rig(DOC, "% mine\n");
     caret(&mut rig.open);
     rig.open.input(Input::Type("@knu".into())).expect("typed");
     let offer = rig.open.names().after_at("knu", 5).remove(0);
-    assert_eq!((offer.kind, offer.candidate.insert.as_str()), (Offered::LibraryWork, "knuth1984"));
+    assert_eq!((offer.kind, offer.candidate.insert.as_str()), (Offered::LibraryEntry, "knuth1984"));
     rig.open.input(Input::Complete { back: 4, offer }).expect("cited");
     assert_eq!(cited(&rig.open), ["knuth1984"]);
     assert!(text(&rig.place.path().join("r.bib")).contains("The TeXbook"));
@@ -109,7 +109,7 @@ fn a_work_of_the_library_is_offered_after_an_at_and_cited_in_one_undo_step() {
 }
 
 #[test]
-fn a_clash_is_reported_and_left_unless_the_librarys_work_is_taken() {
+fn a_clash_is_reported_and_left_unless_the_librarys_entry_is_taken() {
     let mine = "@book{knuth1984, title = {Mine}}\n";
     let mut rig = rig(DOC, mine);
     let ask = |replace| BibChange::FromLibrary { keys: vec!["knuth1984".into()], replace, cite: false };
@@ -125,7 +125,7 @@ fn a_clash_is_reported_and_left_unless_the_librarys_work_is_taken() {
 }
 
 #[test]
-fn works_the_document_never_cites_are_removed_in_one_step() {
+fn entries_the_document_never_cites_are_removed_in_one_step() {
     let bib = "@book{a, title = {A}}\n@book{b, title = {B}}\n@book{c, title = {C}}\n";
     let mut rig = rig("+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@b].\n", bib);
     let done = rig.open.change_bibliography(None, BibChange::RemoveUncited).expect("removed");
@@ -160,7 +160,7 @@ fn keywords_renamed_in_the_library_and_in_the_document_each_in_their_own_file() 
 }
 
 #[test]
-fn a_work_of_the_document_is_sent_to_the_library_and_the_rest_of_the_library_is_not_rewritten() {
+fn an_entry_of_the_document_is_sent_to_the_library_and_the_rest_of_the_library_is_not_rewritten() {
     let mine = "@book{knuth1984,\n  title = {Changed},\n  year = 1984\n}\n@misc{new1, title = {N}}\n";
     let mut rig = rig(DOC, mine);
     let done =
@@ -180,7 +180,7 @@ fn a_library_that_is_not_there_is_said_not_listed() {
     let mut rig = rig(DOC, "");
     std::fs::remove_file(rig.shelf.path().join("master.bib")).expect("removed");
     let view = rig.open.library_view(true);
-    assert!(view.error.is_some() && view.works.is_empty());
+    assert!(view.error.is_some() && view.entries.is_empty());
     rig.open.choose_library(MasterKind::Bibliography, None).expect("cleared");
     assert_eq!(rig.open.library_view(false).path, None);
 }

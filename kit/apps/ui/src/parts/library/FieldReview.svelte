@@ -8,7 +8,7 @@
   import type { Comparison } from "../../library/browse";
   import type { Spelled } from "../../wire/Spelled";
   import { known, say } from "../../words/words";
-  import { fieldLabel, kindLabel } from "../bibliography/works";
+  import { fieldLabel, kindLabel } from "../bibliography/bibEntries";
   import SummaryText from "./SummaryText.svelte";
 
   interface Props {

@@ -60,7 +60,7 @@ fn a_thesis_is_opened_and_exported_as_pdf_with_nothing_set_aside() {
             said = push["event"]["value"]["diagnostics"].as_array().expect("a list").clone();
         }
     }
-    // The title and the contents, three chapters, the works and the notes.
+    // The title and the contents, three chapters, the entries and the notes.
     assert!(pages > 12, "{pages} pages");
     assert!(said.is_empty(), "{said:#?}");
 }

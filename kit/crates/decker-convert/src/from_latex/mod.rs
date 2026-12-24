@@ -21,9 +21,9 @@
 //! | `inline.rs` | a text: words and their styles, citations, references, notes |
 //! | `characters.rs` | the characters LaTeX writes as commands (`\'e`, `\ss`, `---`) |
 //! | `formula.rs` | formulas, given to `crate::math` |
-//! | `works.rs` | the works cited, when the source lists them itself (`thebibliography`) |
-//! | `biblatex.rs` | the works of a `.bbl` file biblatex made, as a `.bib` file |
-//! | `checks.rs` | the labels and the works the text names, checked at the end |
+//! | `listed.rs` | the entries cited, when the source lists them itself (`thebibliography`) |
+//! | `biblatex.rs` | the entries of a `.bbl` file biblatex made, as a `.bib` file |
+//! | `checks.rs` | the labels and the entries the text names, checked at the end |
 //!
 //! Reading never fails: LaTeX is a programming language and nobody reads all of it.
 //! What is not understood is left out or kept as text, and said: each such place is
@@ -40,12 +40,12 @@ mod front;
 mod geometry;
 mod inline;
 mod languages;
+mod listed;
 mod macros;
 mod marked;
 mod page;
 mod plain_front;
 mod preamble;
-mod works;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -88,8 +88,8 @@ struct Importer<'a> {
     /// source.
     drawings: Vec<(String, String)>,
     /// The works the source lists itself: the key of each, and its text.
-    works: Vec<(String, String)>,
-    /// The works of a `.bbl` file made by biblatex: the key of each, and its entry
+    listed: Vec<(String, String)>,
+    /// The entries of a `.bbl` file made by biblatex: the key of each, and its entry
     /// written for a `.bib` file.
     entries: Vec<(String, String)>,
     /// The labels that name no block of their own (one written in a paragraph names
@@ -98,7 +98,7 @@ struct Importer<'a> {
     /// The labels referred to, each with the place of its first reference: those that
     /// name nothing are said once the whole document is read.
     references: BTreeMap<String, Span>,
-    /// The keys of the works cited, each with the place of its first citation.
+    /// The keys of the entries cited, each with the place of its first citation.
     citations: BTreeMap<String, Span>,
     /// The acronyms the source defines, by name.
     acronyms: BTreeSet<String>,
@@ -148,7 +148,7 @@ struct Beside<'a> {
     picture: &'a dyn Fn(&str) -> Option<String>,
     /// The text of a file of the folder, by its name; `None` when it is not there.
     file: &'a dyn Fn(&str) -> Option<String>,
-    /// The text of the file BibTeX made beside the source, if there is one: the works
+    /// The text of the file BibTeX made beside the source, if there is one: the entries
     /// are read from it when the `.bib` file is not there.
     bbl: Option<&'a str>,
 }
@@ -166,7 +166,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         pictures: Vec::new(),
         picture_folders: floats::picture_folders(&tree.preamble),
         drawings: Vec::new(),
-        works: Vec::new(),
+        listed: Vec::new(),
         entries: Vec::new(),
         aliases: BTreeMap::new(),
         references: BTreeMap::new(),
@@ -189,7 +189,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     importer.keyword_line();
     match beside.bbl {
         Some(bbl) if biblatex::is_biblatex(bbl) => importer.entries = biblatex::bib_entries(bbl),
-        Some(bbl) => importer.listed_works(&reader().read(bbl).nodes),
+        Some(bbl) => importer.listed_entries(&reader().read(bbl).nodes),
         None => {}
     }
     let mut made = importer.bibliography_files();
@@ -232,7 +232,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     };
     let inlined = inline_inputs(&main, &input, INPUT_DEPTH);
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    // BibTeX writes the works it found in a `.bbl` file named after the source; arXiv
+    // BibTeX writes the entries it found in a `.bbl` file named after the source; arXiv
     // papers ship it, and seldom the `.bib` file. It is used when a `.bib` is missing.
     let bbl = std::fs::read(from.with_extension("bbl")).ok().map(decode);
     let has_bib = |text: &str| !text.contains("\\bibliography{") || bib_files_exist(folder, text);
@@ -293,7 +293,7 @@ impl Importer<'_> {
     }
 }
 
-/// A name written in the source (a file, a label, the key of a work, an address),
+/// A name written in the source (a file, a label, the key of an entry, an address),
 /// without the spaces around it. The characters LaTeX reads as commands elsewhere
 /// (`_`, `^`, `&`) are part of such a name: `fig_one.pdf`.
 fn trimmed(nodes: &[Node]) -> String {
@@ -382,7 +382,7 @@ const SIGNATURES: [(&str, &str); 50] = [
     ("babeltags", "m"),
 ];
 
-/// Macros of LaTeX's kernel that the definitions of papers and of the lists of works
+/// Macros of LaTeX's kernel that the definitions of papers and of the lists of entries
 /// BibTeX makes rely on (`\providecommand\bibinfo[0]{\@secondoftwo}`): their name,
 /// their number of arguments, and what they give.
 const KERNEL: [(&str, usize, &str); 6] = [

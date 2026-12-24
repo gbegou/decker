@@ -25,10 +25,10 @@ import type { OpenPlace } from "../wire/OpenPlace";
 import type { ProposalAnswer } from "../wire/ProposalAnswer";
 import type { SessionId } from "../wire/SessionId";
 import type { Spelled } from "../wire/Spelled";
-import type { WorkChanged } from "../wire/WorkChanged";
-import type { WorkEdit } from "../wire/WorkEdit";
-import type { WorkField } from "../wire/WorkField";
-import type { Works } from "../wire/Works";
+import type { BibEntriesChanged } from "../wire/BibEntriesChanged";
+import type { BibEntryEdit } from "../wire/BibEntryEdit";
+import type { BibEntryField } from "../wire/BibEntryField";
+import type { BibEntries } from "../wire/BibEntries";
 
 /** Asks something of the libraries; throws `CallFailed` with the reason when it cannot be done. */
 export async function askLibraries(backend: Backend, call: ManagerCall): Promise<ManagerReply | null> {
@@ -106,15 +106,15 @@ export class OpenLibrary {
   }
 
   /** The entries, for a `.bib` file. */
-  async works(): Promise<Works | null> {
-    const reply = await this.backend.call({ type: "Works", value: { session: this.session } });
-    return reply.type === "Works" ? reply.value : null;
+  async entries(): Promise<BibEntries | null> {
+    const reply = await this.backend.call({ type: "BibEntries", value: { session: this.session } });
+    return reply.type === "BibEntries" ? reply.value : null;
   }
 
   /** Changes the entries. The file is saved, and the change is one step of undo. */
-  async changeWorks(change: BibChange): Promise<WorkChanged> {
-    const reply = await this.backend.call({ type: "ChangeWorks", value: { session: this.session, file: null, change } });
-    if (reply.type === "WorksChanged") return reply.value;
+  async changeBibEntries(change: BibChange): Promise<BibEntriesChanged> {
+    const reply = await this.backend.call({ type: "ChangeBibEntries", value: { session: this.session, file: null, change } });
+    if (reply.type === "BibEntriesChanged") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
@@ -195,13 +195,13 @@ export class OpenLibrary {
   }
 
   /** The record of a DOI or arXiv id; `null` when the person has not allowed looking it up. */
-  async lookUp(text: string): Promise<WorkEdit | null> {
+  async lookUp(text: string): Promise<BibEntryEdit | null> {
     const reply = await this.ask({ type: "LookUp", value: { text } });
     return reply?.type === "Found" ? reply.value : null;
   }
 
   /** Writes the fields the person took, in an entry or a new one. Gives the key. */
-  async takeFields(old: string | null, kind: string | null, key: string | null, fields: WorkField[]): Promise<string | null> {
+  async takeFields(old: string | null, kind: string | null, key: string | null, fields: BibEntryField[]): Promise<string | null> {
     const reply = await this.ask({ type: "TakeFields", value: { session: this.session, old, kind, key, fields } });
     return reply?.type === "Taken" ? reply.value : null;
   }

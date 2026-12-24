@@ -3,7 +3,7 @@
 //! **This is the file to read again when Typst is upgraded**, with `compile.rs`. It is written
 //! for Typst 0.14 and rests on these facts, none of which Typst promises:
 //!
-//! 1. All that a page takes from elsewhere (a number, a page, the works cited) is asked of one
+//! 1. All that a page takes from elsewhere (a number, a page, the entries cited) is asked of one
 //!    table, the *introspector*, which is made by looking through the pages
 //!    (`introspect_pages` in `typst-layout/src/pages/mod.rs`; [`of`] follows it line by line).
 //! 2. The table is given to the layout from outside, *tracked*: what was asked of it is noted
@@ -72,7 +72,7 @@ impl Laid {
 pub(super) struct Reads {
     /// Of the table.
     table: comemo::Constraint<<Introspector as Track>::Call>,
-    /// Of the files: the pictures, the works, the modules, the fonts.
+    /// Of the files: the pictures, the entries, the modules, the fonts.
     files: comemo::Constraint<<dyn World as Track>::Call>,
 }
 

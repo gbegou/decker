@@ -11,11 +11,11 @@ export type Outline = {
  */
 size: number | null, 
 /**
- * The colour of the other sections; `None` for grey.
+ * The color of the other sections; `None` for grey.
  */
 color: Color | null, 
 /**
- * The colour of the current section; `None` for the theme's accent.
+ * The color of the current section; `None` for the theme's accent.
  */
 highlight: Color | null, 
 /**

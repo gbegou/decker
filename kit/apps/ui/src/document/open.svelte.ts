@@ -42,7 +42,7 @@ import { DocumentSpell } from "./spell.svelte";
  */
 let copied: string | null = null;
 
-/** The most works that a paste cites at once: more is a bibliography, not a citation. */
+/** The most entries that a paste cites at once: more is a bibliography, not a citation. */
 const MOST_CITED = 5;
 
 /** How long the pages may be taking shape before the status bar says so, in milliseconds. */
@@ -229,7 +229,7 @@ export class OpenDocument extends DocumentCalls {
     if (plan.type === "input") this.input(plan.input);
     else if (plan.type === "html") this.ask({ type: "PasteHtml", value: { session: this.session, html: plan.html } });
     else if (plan.type === "picture") await this.pastePicture(plan.picture).catch(() => {});
-    else if (plan.type === "works") await this.importWorks(plan.text, true);
+    else if (plan.type === "entries") await this.importBibEntries(plan.text, true);
     else if (plan.type === "latex") await this.pasteLatex(plan.text);
   }
 
@@ -243,14 +243,14 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
-   * Adds the works of a bibliography file to the document, and says how many. `cite` also cites
+   * Adds the entries of a bibliography file to the document, and says how many. `cite` also cites
    * them at the caret: a record copied from a journal's page and pasted in a sentence.
    */
-  async importWorks(text: string, cite = false): Promise<void> {
+  async importBibEntries(text: string, cite = false): Promise<void> {
     try {
-      const report = (await this.changeWorks({ type: "Import", value: { text } })).import;
+      const report = (await this.changeBibEntries({ type: "Import", value: { text } })).import;
       const [added, there] = [report?.added ?? [], report?.duplicates ?? []];
-      this.told = say("works.imported", { added: added.length, there: there.length });
+      this.told = say("entries.imported", { added: added.length, there: there.length });
       const keys = [...added, ...there.map((one) => one.of)];
       if (!cite || keys.length === 0 || keys.length > MOST_CITED) return;
       const items = keys.map((key) => ({ key, prefix: "", locator: "" }));

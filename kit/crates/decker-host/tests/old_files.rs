@@ -72,10 +72,10 @@ fn said(host: &Host, file: &Path) -> String {
         let whole = asked(host, "Whole", json!({"session": session}));
         line("header", &json!([whole["meta"], whole["layout"]]));
         line("review", &asked(host, "Review", json!({"session": session})));
-        for part in ["Works", "Notations"] {
-            // The works and the notations beside the text, found and read.
+        for part in ["BibEntries", "Notations"] {
+            // The entries and the notations beside the text, found and read.
             let listed = asked(host, part, json!({"session": session}));
-            line(part, if part == "Works" { &listed["works"] } else { &listed["rows"] });
+            line(part, if part == "BibEntries" { &listed["entries"] } else { &listed["rows"] });
         }
     }
     asked(host, "Close", json!({"session": session}));

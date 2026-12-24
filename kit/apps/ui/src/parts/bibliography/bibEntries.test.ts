@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { Work } from "../../wire/Work";
+import type { BibEntryRow } from "../../wire/BibEntryRow";
 import {
   authorsLine,
   citationOf,
   editOf,
-  emptyWork,
-  filterWorks,
+  emptyBibEntry,
+  filterBibEntries,
   formFields,
   isUsableKey,
   lacking,
   marksOf,
-  sortWorks,
+  sortBibEntries,
   suggestKey,
   withField,
-} from "./works";
+} from "./bibEntries";
 
 /** A work with what a test cares about. */
-function work(key: string, authors: string[], year: string, title: string, uses = 0): Work {
+function entry(key: string, authors: string[], year: string, title: string, uses = 0): BibEntryRow {
   const at = { block: 1, part: { type: "Body" as const }, offset: 0 };
   return {
     file: "r.bib",
@@ -37,25 +37,25 @@ function work(key: string, authors: string[], year: string, title: string, uses 
   };
 }
 
-const WORKS: Work[] = [
-  work("lamport1986", ["Lamport"], "1986", "LaTeX", 2),
-  work("knuth1984", ["Knuth"], "1984", "The TeXbook"),
-  work("abel1990", ["Abel", "Baker", "Chen"], "1990", "Deep water"),
+const ENTRIES: BibEntryRow[] = [
+  entry("lamport1986", ["Lamport"], "1986", "LaTeX", 2),
+  entry("knuth1984", ["Knuth"], "1984", "The TeXbook"),
+  entry("abel1990", ["Abel", "Baker", "Chen"], "1990", "Deep water"),
 ];
-const [LAMPORT, KNUTH, ABEL] = WORKS as [Work, Work, Work];
+const [LAMPORT, KNUTH, ABEL] = ENTRIES as [BibEntryRow, BibEntryRow, BibEntryRow];
 
 describe("the list", () => {
   it("is searched word by word, in every field, capitals not counting", () => {
-    expect(filterWorks(WORKS, "tex knuth").map((one) => one.key)).toEqual(["knuth1984"]);
-    expect(filterWorks(WORKS, "PRESS").length).toBe(3);
-    expect(filterWorks(WORKS, "  ")).toBe(WORKS);
-    expect(filterWorks(WORKS, "nothing like it")).toEqual([]);
-    expect(filterWorks(WORKS, "author:KNÙTH year:19").map((one) => one.key)).toEqual(["knuth1984"]);
-    expect(filterWorks(WORKS, "title:knuth")).toEqual([]);
+    expect(filterBibEntries(ENTRIES, "tex knuth").map((one) => one.key)).toEqual(["knuth1984"]);
+    expect(filterBibEntries(ENTRIES, "PRESS").length).toBe(3);
+    expect(filterBibEntries(ENTRIES, "  ")).toBe(ENTRIES);
+    expect(filterBibEntries(ENTRIES, "nothing like it")).toEqual([]);
+    expect(filterBibEntries(ENTRIES, "author:KNÙTH year:19").map((one) => one.key)).toEqual(["knuth1984"]);
+    expect(filterBibEntries(ENTRIES, "title:knuth")).toEqual([]);
   });
 
   it("is sorted by author, year, title, key or number of uses, without changing the list it was given", () => {
-    const keys = (by: Parameters<typeof sortWorks>[1]): string[] => sortWorks(WORKS, by).map((one) => one.key);
+    const keys = (by: Parameters<typeof sortBibEntries>[1]): string[] => sortBibEntries(ENTRIES, by).map((one) => one.key);
     expect(keys("author")).toEqual(["abel1990", "knuth1984", "lamport1986"]);
     expect(keys("year")).toEqual(["knuth1984", "lamport1986", "abel1990"]);
     expect(keys("title")).toEqual(["abel1990", "lamport1986", "knuth1984"]);
@@ -85,7 +85,7 @@ describe("the form", () => {
   });
 
   it("sets a field, adding it when it was not there, and writes a year as a number", () => {
-    let edit = emptyWork("book");
+    let edit = emptyBibEntry("book");
     edit = withField(edit, "author", "Knuth, Donald");
     edit = withField(edit, "year", "1984");
     edit = withField(edit, "author", "Knuth, D.");
@@ -97,22 +97,22 @@ describe("the form", () => {
   });
 
   it("suggests a key from the first author and the year, with a letter when it is taken", () => {
-    let edit = withField(emptyWork("book"), "author", "Donald E. Knuth and Leslie Lamport");
+    let edit = withField(emptyBibEntry("book"), "author", "Donald E. Knuth and Leslie Lamport");
     edit = withField(edit, "year", "1984");
     expect(suggestKey(edit, [])).toBe("knuth1984");
     expect(suggestKey(edit, ["knuth1984"])).toBe("knuth1984a");
-    expect(suggestKey(withField(emptyWork(), "author", "Müller, Karl"), [])).toBe("muller");
-    expect(suggestKey(emptyWork(), [])).toBe("entry");
+    expect(suggestKey(withField(emptyBibEntry(), "author", "Müller, Karl"), [])).toBe("muller");
+    expect(suggestKey(emptyBibEntry(), [])).toBe("entry");
   });
 
   it("says which required fields are still empty, an editor standing for an author", () => {
-    expect(lacking(emptyWork("book"))).toEqual(["author", "title", "publisher", "year"]);
-    const edited = withField(withField(emptyWork("proceedings"), "title", "T"), "year", "2001");
+    expect(lacking(emptyBibEntry("book"))).toEqual(["author", "title", "publisher", "year"]);
+    const edited = withField(withField(emptyBibEntry("proceedings"), "title", "T"), "year", "2001");
     expect(lacking(edited)).toEqual([]);
-    expect(lacking(withField(emptyWork("book"), "editor", "E"))).toEqual(["title", "publisher", "year"]);
+    expect(lacking(withField(emptyBibEntry("book"), "editor", "E"))).toEqual(["title", "publisher", "year"]);
   });
 
-  it("makes a copy to edit that does not touch the work", () => {
+  it("makes a copy to edit that does not touch the entry", () => {
     const edit = editOf(LAMPORT);
     edit.fields[0] = { name: "title", value: "changed", raw: false };
     expect(LAMPORT.fields[0]?.value).toBe("LaTeX");

@@ -1,9 +1,9 @@
 // What the window of a bibliography shows and how it is walked through, without a window: the
 // filters at the side, the entries chosen, the fields compared before they are taken.
 
-import type { Work } from "../wire/Work";
-import type { WorkField } from "../wire/WorkField";
-import type { Works } from "../wire/Works";
+import type { BibEntryRow } from "../wire/BibEntryRow";
+import type { BibEntryField } from "../wire/BibEntryField";
+import type { BibEntries } from "../wire/BibEntries";
 
 /** What the list is reduced to. */
 export type Filter =
@@ -20,33 +20,33 @@ export function isSame(one: Filter, other: Filter): boolean {
 }
 
 /** Whether an entry has a PDF and no summary yet. */
-export const isToRead = (work: Work): boolean => work.attached.length > 0 && work.summary === "";
+export const isToRead = (entry: BibEntryRow): boolean => entry.attached.length > 0 && entry.summary === "";
 
-/** The entries a filter keeps; copies of one work stand beside each other. */
-export function reduced(works: Works, filter: Filter): Work[] {
-  const all = works.works;
+/** The entries a filter keeps; copies of one entry stand beside each other. */
+export function reduced(entries: BibEntries, filter: Filter): BibEntryRow[] {
+  const all = entries.entries;
   switch (filter.type) {
     case "all":
       return all;
     case "incomplete":
-      return all.filter((work) => work.missing.length > 0);
+      return all.filter((entry) => entry.missing.length > 0);
     case "unread":
       return all.filter(isToRead);
     case "duplicates":
-      return works.duplicates.flatMap((group) => all.filter((work) => group.includes(work.key)));
+      return entries.duplicates.flatMap((group) => all.filter((entry) => group.includes(entry.key)));
     case "kind":
-      return all.filter((work) => work.kind === filter.value);
+      return all.filter((entry) => entry.kind === filter.value);
     case "keyword":
-      return all.filter((work) => work.keywords.includes(filter.value));
+      return all.filter((entry) => entry.keywords.includes(filter.value));
     case "cited":
-      return all.filter((work) => filter.keys.includes(work.key));
+      return all.filter((entry) => filter.keys.includes(entry.key));
   }
 }
 
 /** The types of the entries, each with how many have it, the most used first. */
-export function kindsOf(works: Work[]): [string, number][] {
+export function kindsOf(entries: BibEntryRow[]): [string, number][] {
   const counts = new Map<string, number>();
-  for (const work of works) counts.set(work.kind, (counts.get(work.kind) ?? 0) + 1);
+  for (const entry of entries) counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
@@ -124,7 +124,7 @@ const said = (value: string): string => value.replace(/[{}]/g, "").replace(/\s+/
  * What is offered beside what is there. A field that says the same is left out; one that is empty
  * now is taken unless the person says no; one that would be replaced waits for a yes.
  */
-export function compared(now: WorkField[], offered: { name: string; value: string }[]): Comparison[] {
+export function compared(now: BibEntryField[], offered: { name: string; value: string }[]): Comparison[] {
   return offered.flatMap(({ name, value }) => {
     const here = now.find((field) => field.name === name)?.value ?? "";
     if (value.trim() === "" || said(here) === said(value)) return [];
@@ -133,17 +133,17 @@ export function compared(now: WorkField[], offered: { name: string; value: strin
 }
 
 /** The fields the person took, as they left them. A year in digits is written as a number. */
-export function takenOf(rows: Comparison[]): WorkField[] {
+export function takenOf(rows: Comparison[]): BibEntryField[] {
   return rows.filter((row) => row.take).map(({ name, value }) => ({ name, value, raw: name === "year" && /^\d{1,4}$/.test(value.trim()) }));
 }
 
 /** The entry several records of one work become: the first one's fields, then what only others have. */
-export function mergedFields(into: Work, others: Work[]): { name: string; value: string }[] {
+export function mergedFields(into: BibEntryRow, others: BibEntryRow[]): { name: string; value: string }[] {
   const offered = new Map<string, string>();
-  for (const field of others.flatMap((work) => work.fields)) {
+  for (const field of others.flatMap((entry) => entry.fields)) {
     if (!offered.has(field.name) && field.value.trim() !== "") offered.set(field.name, field.value);
   }
-  const files = [...new Set([into, ...others].flatMap((work) => work.fields.filter((field) => field.name === "file").map((field) => field.value)))];
+  const files = [...new Set([into, ...others].flatMap((entry) => entry.fields.filter((field) => field.name === "file").map((field) => field.value)))];
   // Files and keywords add up: neither record is wrong.
   if (files.length > 1) offered.set("file", files.join(";"));
   return [...offered].map(([name, value]) => ({ name, value }));

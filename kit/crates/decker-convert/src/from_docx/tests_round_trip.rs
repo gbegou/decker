@@ -119,7 +119,7 @@ fn comments_come_back_with_their_replies() {
     );
 }
 
-/// Works cited by the tests.
+/// Entries cited by the tests.
 const REFERENCES: &str = "@article{stokes1847, author={Stokes, G. G.}, title={On the theory of oscillatory waves}, \
      journal={Trans. Camb. Phil. Soc.}, year={1847}}\n\
      @book{airy1845, author={Airy, G. B.}, title={Tides and waves}, publisher={Fellowes}, year={1845}}\n";
@@ -165,15 +165,15 @@ fn the_bibliography_and_the_exact_labels_come_back() {
     // the names, and the bibliography file, in a part of its own.
     let text = "+++\nlanguage = \"en\"\nbibliography = [\"references.bib\"]\n+++\n\n\
         ![The tank.](figures/tank.png){#fig:tank-a}\n\nSee @fig:tank-a and [@doe-2020].\n";
-    let works = "@book{doe-2020, author = {Doe, Jane}, title = {Waves}, year = {2020}}\n";
+    let entries = "@book{doe-2020, author = {Doe, Jane}, title = {Waves}, year = {2020}}\n";
     let place = tempfile::tempdir().expect("a folder");
     std::fs::create_dir_all(place.path().join("figures")).expect("made");
     std::fs::write(place.path().join("figures/tank.png"), PICTURE).expect("written");
-    std::fs::write(place.path().join("references.bib"), works).expect("written");
+    std::fs::write(place.path().join("references.bib"), entries).expect("written");
     let original = document(text);
     let written = crate::docx::write(&original, None, place.path()).expect("written");
     let imported = read(&written.bytes).expect("read");
     assert_eq!(imported.document, original, "{:?}", imported.diagnostics);
     let file = imported.files.iter().find(|file| file.name == "references.bib").expect("the bibliography");
-    assert_eq!(String::from_utf8_lossy(&file.content), works);
+    assert_eq!(String::from_utf8_lossy(&file.content), entries);
 }

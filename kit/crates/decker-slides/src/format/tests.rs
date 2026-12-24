@@ -26,7 +26,7 @@ fn text(source: &str) -> Text {
     markdown::read(source, &Names::default())
 }
 
-/// A colour from `#rrggbb`.
+/// A color from `#rrggbb`.
 fn color(hex: &str) -> Color {
     Color::from_hex(hex).unwrap()
 }
@@ -131,7 +131,7 @@ fn themes_and_layouts_come_back() {
     check(&presentation, None);
 }
 
-/// A table with a merged cell, a coloured cell and a caption.
+/// A table with a merged cell, a colored cell and a caption.
 fn table_box() -> TableBox {
     let mut table = Table::new(2, 2);
     table.rows[0][0] = text("*Depth*");
@@ -278,8 +278,8 @@ fn groups_and_notes_come_back() {
 #[test]
 fn what_cannot_be_read_says_why() {
     let cases = [
-        ("width = 1.0\nheight = 1.0\ncolour = \"red\"\n", "unknown field `colour`"),
-        ("width = 1.0\nheight = 1.0\n[[slides]]\nbackground = \"red\"\n", "the colour \"red\" cannot be read"),
+        ("width = 1.0\nheight = 1.0\ncolor = \"red\"\n", "unknown field `color`"),
+        ("width = 1.0\nheight = 1.0\n[[slides]]\nbackground = \"red\"\n", "the color \"red\" cannot be read"),
         ("width = 1.0\nheight = 1.0\n[[slides]]\n[[slides.elements]]\ntype = \"sound\"\nrect = [0, 0, 1, 1]\n", "the type \"sound\""),
         ("width = 1.0\nheight = 1.0\n[[slides]]\n[[slides.elements]]\ntype = \"picture\"\nrect = [0, 0, 1, 1]\nmask = \"star\"\n", "the mask \"star\""),
     ];

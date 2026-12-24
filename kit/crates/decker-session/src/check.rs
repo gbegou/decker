@@ -90,9 +90,9 @@ fn atoms_of<'a>(block: BlockId, part: &Part, text: &'a Text, found: &mut Vec<Ato
     }
 }
 
-/// A citation of a work that is in none of the bibliography files.
+/// A citation of an entry that is in none of the bibliography files.
 fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
-    let works: BTreeSet<&str> = checked
+    let entries: BTreeSet<&str> = checked
         .companions
         .bibliography
         .iter()
@@ -102,7 +102,7 @@ fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let named = !checked.document.meta.bibliography.is_empty();
     for atom in atoms(checked.document) {
         let InlineKind::Citation(citation) = atom.kind else { continue };
-        for item in citation.items.iter().filter(|item| !works.contains(item.key.as_str())) {
+        for item in citation.items.iter().filter(|item| !entries.contains(item.key.as_str())) {
             let message = format!("The entry \"{}\" is not in the bibliography.", item.key);
             let hint = if named {
                 "Add the entry to a bibliography file, or correct the citation key."
@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn a_work_that_is_not_in_the_bibliography_is_reported_where_it_is_cited() {
+    fn an_entry_that_is_not_in_the_bibliography_is_reported_where_it_is_cited() {
         let place = tempfile::tempdir().expect("a folder to write in");
         let folder = Folder::at(place.path());
         let document = decker_doc::format::read("As shown [@lost].\n", &BTreeSet::new()).expect("a document");

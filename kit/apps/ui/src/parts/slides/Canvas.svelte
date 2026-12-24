@@ -174,7 +174,7 @@
     field?.focus();
   }
 
-  /** Starts naming a work or an acronym in the text being typed, as `@` does. */
+  /** Starts naming an entry or an acronym in the text being typed, as `@` does. */
   export function name(): void {
     field?.name();
   }
@@ -291,10 +291,10 @@
 
   /** Pictures dropped on the canvas: each copied into the presentation and put where it was dropped. */
   async function dropped(event: DragEvent): Promise<void> {
-    const works = Array.from(event.dataTransfer?.files ?? []).find((file) => /\.bib$/i.test(file.name));
-    if (works && source.importWorks) {
+    const entries = Array.from(event.dataTransfer?.files ?? []).find((file) => /\.bib$/i.test(file.name));
+    if (entries && source.importBibEntries) {
       event.preventDefault();
-      await source.importWorks(await works.text());
+      await source.importBibEntries(await entries.text());
       return;
     }
     const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => isPicture(file.name, file.type));

@@ -193,7 +193,7 @@ export const PARAGRAPHS: Group[] = [
 ];
 
 /**
- * A theme or a layout: the fonts and colours of its text and its background, fields of
+ * A theme or a layout: the fonts and colors of its text and its background, fields of
  * `Theme` and `Layout` alike. In a layout, what is left empty comes from its theme.
  */
 export const DESIGN: Group[] = [

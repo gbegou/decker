@@ -193,13 +193,13 @@ class Element:
         back_at: int | None = None,
         seconds: float = 0.3,
     ) -> None:
-        """Its text (or, with ``fill``, its fill) takes a colour at click ``at``, the emphasis
-        of a slide; with ``back_at``, it takes its own colour back at that later click."""
+        """Its text (or, with ``fill``, its fill) takes a color at click ``at``, the emphasis
+        of a slide; with ``back_at``, it takes its own color back at that later click."""
         made = _builds.color(color)
         if back_at is not None and back_at <= at:
             raise ValueError("The click where the color ends must come after the click where it starts.")
         key = "fill" if fill else "color"
-        with self._presentation.step("Colour"):
+        with self._presentation.step("Color"):
             self._add_step(_builds.step(at, seconds, False, "ease", **{key: made}))
             if back_at is not None:
                 own = self._own_color(fill)
@@ -223,7 +223,7 @@ class Element:
         self._act({"type": "SetReveal", "value": made})
 
     def _own_color(self, fill: bool) -> dict[str, int]:
-        """The colour an element has of itself (black for a text without one)."""
+        """The color an element has of itself (black for a text without one)."""
         value = self._data()["kind"].get("value") or {}
         found = value.get("fill") if fill else value.get("color")
         if isinstance(found, dict) and {"red", "green", "blue"} <= set(found):
@@ -420,7 +420,7 @@ class Slide:
         return self._insert({"type": "Outline"}, _place(x, y, width, height))
 
     def add_references(self, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts the list of the works cited in the presentation on the slide."""
+        """Puts the list of the entries cited in the presentation on the slide."""
         return self._insert({"type": "References"}, _place(x, y, width, height))
 
     def duplicate(self) -> Slide:

@@ -20,11 +20,11 @@ pub enum Filling {
     Formulas,
     /// Two figures, a table and references to them on a page.
     Figures,
-    /// Some 15 citations on a page, from a bibliography of 500 works.
+    /// Some 15 citations on a page, from a bibliography of 500 entries.
     Citations,
     /// Formulas and acronyms written with the names of a notations file.
     Notations,
-    /// A bit of each, with footnotes, a table of contents and a list of works: a thesis.
+    /// A bit of each, with footnotes, a table of contents and a list of entries: a thesis.
     Thesis,
 }
 
@@ -54,8 +54,8 @@ pub struct Long {
     pub pages: usize,
 }
 
-/// How many works the bibliography has.
-const WORKS: usize = 500;
+/// How many entries the bibliography has.
+const ENTRIES: usize = 500;
 
 /// The words the text is made of.
 const WORDS: &str = "wave tank depth speed shallow long measure surface water length slope bottom period small \
@@ -134,7 +134,7 @@ impl Long {
                 paragraphs(1, 5, dice, text, |_| format!("of @tab:t{page}"));
             }
             Filling::Citations => paragraphs(4, 7, dice, text, |dice| match dice.roll(2) {
-                0 => format!("[@work{}]", dice.roll(WORKS)),
+                0 => format!("[@work{}]", dice.roll(ENTRIES)),
                 _ => String::new(),
             }),
             Filling::Notations => paragraphs(4, 8, dice, text, |dice| match dice.roll(4) {
@@ -143,7 +143,7 @@ impl Long {
             }),
             Filling::Thesis => {
                 paragraphs(2, 7, dice, text, |dice| match dice.roll(5) {
-                    0 => format!("[@work{}]", dice.roll(WORKS)),
+                    0 => format!("[@work{}]", dice.roll(ENTRIES)),
                     1 => section(page, dice),
                     2 => format!("holds^[A note on page {page}, {}.]", dice.roll(1000)),
                     _ => formula(page, dice),
@@ -165,9 +165,9 @@ impl Long {
         match self.filling {
             Filling::Plain | Filling::Formulas => Vec::new(),
             Filling::Figures => vec![("tank.svg", tank())],
-            Filling::Citations => vec![("works.bib", works())],
+            Filling::Citations => vec![("works.bib", entries())],
             Filling::Notations => vec![("notations.toml", NOTATIONS.to_string())],
-            Filling::Thesis => vec![("tank.svg", tank()), ("works.bib", works())],
+            Filling::Thesis => vec![("tank.svg", tank()), ("works.bib", entries())],
         }
     }
 
@@ -244,9 +244,9 @@ pub(crate) fn tank() -> String {
 }
 
 /// The bibliography.
-fn works() -> String {
+fn entries() -> String {
     let mut out = String::new();
-    for rank in 0..WORKS {
+    for rank in 0..ENTRIES {
         let _ = write!(
             out,
             "@article{{work{rank},\n  author = {{Moreau, Ana and Okoro, Ben and Writer{rank}, Carl}},\n  title = {{Waves \

@@ -22,7 +22,7 @@ fn plain(text: &str) -> Inline {
     run(text, &[])
 }
 
-/// A citation of one work.
+/// A citation of one entry.
 fn cite(key: &str, prefix: &str, locator: &str, form: CitationForm) -> Inline {
     let item = CitationItem { key: key.into(), prefix: prefix.into(), locator: locator.into() };
     Inline::new(InlineKind::Citation(Citation { items: vec![item], form }))
@@ -146,7 +146,7 @@ fn references_and_acronyms_are_names_of_the_document() {
     check(vec![acronym(AcronymForm::Auto), plain(" and "), acronym(AcronymForm::Long)], "@dns and [@dns]{.long}");
     // In brackets by hand, a label is still a cross-reference.
     assert_eq!(read("[@fig:tank]", &names()), Text::from_inlines(vec![reference(ReferenceForm::Full)]));
-    // A name the document does not know is a work of the bibliography.
+    // A name the document does not know is an entry of the bibliography.
     assert_eq!(
         read("@fig:other", &names()),
         Text::from_inlines(vec![cite("fig:other", "", "", CitationForm::Narrative)])

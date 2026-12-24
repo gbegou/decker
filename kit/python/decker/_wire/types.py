@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "bab9d3ccdfdc304f"
+SCHEMA_FINGERPRINT = "c2c853ccf3c79c73"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -71,7 +71,7 @@ class _BibChange_Put_Value_Optional(t.TypedDict, total=False):
 
 
 class BibChange_Put_Value(_BibChange_Put_Value_Optional):
-    work: "WorkEdit"
+    entry: "BibEntryEdit"
 
 
 class BibChange_Put(t.TypedDict):
@@ -178,7 +178,7 @@ class BibChange_Take(t.TypedDict):
     value: "BibChange_Take_Value"
 
 
-BibChange_Merge_Value = t.TypedDict("BibChange_Merge_Value", {"from": t.List[str], "into": str, "work": "WorkEdit"})
+BibChange_Merge_Value = t.TypedDict("BibChange_Merge_Value", {"entry": "BibEntryEdit", "from": t.List[str], "into": str})
 
 
 class BibChange_Merge(t.TypedDict):
@@ -217,6 +217,62 @@ class BibChange_Attach(t.TypedDict):
 
 
 BibChange = t.Union["BibChange_Put", "BibChange_Remove", "BibChange_RemoveMany", "BibChange_AddKeyword", "BibChange_Duplicate", "BibChange_Rename", "BibChange_Import", "BibChange_RenameKeyword", "BibChange_DeleteKeyword", "BibChange_FromLibrary", "BibChange_RemoveUncited", "BibChange_Take", "BibChange_Merge", "BibChange_MakeKeys", "BibChange_SetSummary", "BibChange_Attach"]
+
+
+class BibEntries(t.TypedDict):
+    duplicates: t.List[t.List[str]]
+    entries: t.List["BibEntryRow"]
+    files: t.List[str]
+    keywords: t.List["KeywordCount"]
+    separator: str
+    similar: t.List[t.List[str]]
+    uncited: t.List[str]
+    unknown: t.List[str]
+    unread: t.List[str]
+
+
+_BibEntriesChanged_Optional = t.TypedDict("_BibEntriesChanged_Optional", {"import": t.Optional["ImportReport"], "key": t.Optional[str]}, total=False)
+
+
+class BibEntriesChanged(_BibEntriesChanged_Optional):
+    clashes: t.List[str]
+    copied: t.List[str]
+    count: int
+    done: "Done"
+    file: str
+
+
+class BibEntryEdit(t.TypedDict):
+    fields: t.List["BibEntryField"]
+    key: str
+    kind: str
+
+
+class BibEntryField(t.TypedDict):
+    name: str
+    raw: bool
+    value: str
+
+
+class _BibEntryRow_Optional(t.TypedDict, total=False):
+    in_library: t.Optional[bool]
+
+
+class BibEntryRow(_BibEntryRow_Optional):
+    attached: t.List[str]
+    authors: t.List[str]
+    container: str
+    differs: bool
+    fields: t.List["BibEntryField"]
+    file: str
+    key: str
+    keywords: t.List[str]
+    kind: str
+    missing: t.List[str]
+    summary: str
+    title: str
+    uses: t.List["CitationUse"]
+    year: str
 
 
 class _BlankPage_Optional(t.TypedDict, total=False):
@@ -998,27 +1054,27 @@ class Call_Tell(t.TypedDict):
     value: "Call_Tell_Value"
 
 
-class Call_Works_Value(t.TypedDict):
+class Call_BibEntries_Value(t.TypedDict):
     session: "SessionId"
 
 
-class Call_Works(t.TypedDict):
-    type: t.Literal["Works"]
-    value: "Call_Works_Value"
+class Call_BibEntries(t.TypedDict):
+    type: t.Literal["BibEntries"]
+    value: "Call_BibEntries_Value"
 
 
-class _Call_ChangeWorks_Value_Optional(t.TypedDict, total=False):
+class _Call_ChangeBibEntries_Value_Optional(t.TypedDict, total=False):
     file: t.Optional[str]
 
 
-class Call_ChangeWorks_Value(_Call_ChangeWorks_Value_Optional):
+class Call_ChangeBibEntries_Value(_Call_ChangeBibEntries_Value_Optional):
     change: "BibChange"
     session: "SessionId"
 
 
-class Call_ChangeWorks(t.TypedDict):
-    type: t.Literal["ChangeWorks"]
-    value: "Call_ChangeWorks_Value"
+class Call_ChangeBibEntries(t.TypedDict):
+    type: t.Literal["ChangeBibEntries"]
+    value: "Call_ChangeBibEntries_Value"
 
 
 class Call_Library_Value(t.TypedDict):
@@ -1513,7 +1569,7 @@ class Call_PdfSetNote(t.TypedDict):
     value: "Call_PdfSetNote_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_Fonts", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_Fonts", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_BibEntries", "Call_ChangeBibEntries", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
 
 
 class Candidate(t.TypedDict):
@@ -2914,6 +2970,18 @@ class LibraryChanged(t.TypedDict):
     count: int
 
 
+class LibraryEntry(t.TypedDict):
+    authors: t.List[str]
+    differs: bool
+    in_document: bool
+    key: str
+    keywords: t.List[str]
+    kind: str
+    summary: str
+    title: str
+    year: str
+
+
 class LibraryNotation(t.TypedDict):
     description: str
     differs: bool
@@ -2951,21 +3019,9 @@ class _LibraryView_Optional(t.TypedDict, total=False):
 
 
 class LibraryView(_LibraryView_Optional):
+    entries: t.List["LibraryEntry"]
     keywords: t.List["KeywordCount"]
     similar: t.List[t.List[str]]
-    works: t.List["LibraryWork"]
-
-
-class LibraryWork(t.TypedDict):
-    authors: t.List[str]
-    differs: bool
-    in_document: bool
-    key: str
-    keywords: t.List[str]
-    kind: str
-    summary: str
-    title: str
-    year: str
 
 
 LineLevel = t.Literal["Error", "Warn", "Info", "Debug", "Trace"]
@@ -3260,7 +3316,7 @@ class _ManagerCall_TakeFields_Value_Optional(t.TypedDict, total=False):
 
 
 class ManagerCall_TakeFields_Value(_ManagerCall_TakeFields_Value_Optional):
-    fields: t.List["WorkField"]
+    fields: t.List["BibEntryField"]
     session: "SessionId"
 
 
@@ -3399,7 +3455,7 @@ class ManagerReply_PaperTaken(t.TypedDict):
 
 class ManagerReply_Found(t.TypedDict):
     type: t.Literal["Found"]
-    value: "WorkEdit"
+    value: "BibEntryEdit"
 
 
 class ManagerReply_MayNotLookUp(t.TypedDict):
@@ -3876,7 +3932,7 @@ class Offer(_Offer_Optional):
     kind: "Offered"
 
 
-Offered = t.Literal["Label", "Unlabelled", "Work", "Acronym", "Notation", "LibraryWork"]
+Offered = t.Literal["Label", "Unlabelled", "Entry", "Acronym", "Notation", "LibraryEntry"]
 
 
 class OpenPlace(t.TypedDict):
@@ -4249,7 +4305,7 @@ class _ProposalAnswer_Fields_Value_Optional(t.TypedDict, total=False):
 
 
 class ProposalAnswer_Fields_Value(_ProposalAnswer_Fields_Value_Optional):
-    fields: t.List["WorkField"]
+    fields: t.List["BibEntryField"]
 
 
 class ProposalAnswer_Fields(t.TypedDict):
@@ -4584,14 +4640,14 @@ class Reply_Followed(t.TypedDict):
     value: "Followed"
 
 
-class Reply_Works(t.TypedDict):
-    type: t.Literal["Works"]
-    value: "Works"
+class Reply_BibEntries(t.TypedDict):
+    type: t.Literal["BibEntries"]
+    value: "BibEntries"
 
 
-class Reply_WorksChanged(t.TypedDict):
-    type: t.Literal["WorksChanged"]
-    value: "WorkChanged"
+class Reply_BibEntriesChanged(t.TypedDict):
+    type: t.Literal["BibEntriesChanged"]
+    value: "BibEntriesChanged"
 
 
 class Reply_Library(t.TypedDict):
@@ -4746,7 +4802,7 @@ class Reply_PdfPage(t.TypedDict):
     value: t.Optional["PageView"]
 
 
-Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Now", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Summaries", "Reply_Source", "Reply_Found", "Reply_FoundInSlides", "Reply_Copied", "Reply_CopiedRich", "Reply_Formula", "Reply_Review", "Reply_Bases", "Reply_Fonts", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_SlidesLayers", "Reply_SlidesOverview", "Reply_SlidesCompared", "Reply_PictureSize", "Reply_SlidesBrought", "Reply_Followed", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_Drawn", "Reply_PreambleRead", "Reply_Suggestions", "Reply_NextMisspelt", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent", "Reply_Diagnosis", "Reply_Manager", "Reply_PdfTalk", "Reply_PdfPage"]
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Now", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Summaries", "Reply_Source", "Reply_Found", "Reply_FoundInSlides", "Reply_Copied", "Reply_CopiedRich", "Reply_Formula", "Reply_Review", "Reply_Bases", "Reply_Fonts", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_SlidesLayers", "Reply_SlidesOverview", "Reply_SlidesCompared", "Reply_PictureSize", "Reply_SlidesBrought", "Reply_Followed", "Reply_BibEntries", "Reply_BibEntriesChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_Drawn", "Reply_PreambleRead", "Reply_Suggestions", "Reply_NextMisspelt", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent", "Reply_Diagnosis", "Reply_Manager", "Reply_PdfTalk", "Reply_PdfPage"]
 
 
 Reveal = t.TypedDict("Reveal", {"by": "RevealBy", "from": int})
@@ -6182,59 +6238,3 @@ WindowRequest = t.Union["WindowRequest_Reveal", "WindowRequest_Dock", "WindowReq
 class Words(t.TypedDict):
     language: str
     text: str
-
-
-class _Work_Optional(t.TypedDict, total=False):
-    in_library: t.Optional[bool]
-
-
-class Work(_Work_Optional):
-    attached: t.List[str]
-    authors: t.List[str]
-    container: str
-    differs: bool
-    fields: t.List["WorkField"]
-    file: str
-    key: str
-    keywords: t.List[str]
-    kind: str
-    missing: t.List[str]
-    summary: str
-    title: str
-    uses: t.List["CitationUse"]
-    year: str
-
-
-_WorkChanged_Optional = t.TypedDict("_WorkChanged_Optional", {"import": t.Optional["ImportReport"], "key": t.Optional[str]}, total=False)
-
-
-class WorkChanged(_WorkChanged_Optional):
-    clashes: t.List[str]
-    copied: t.List[str]
-    count: int
-    done: "Done"
-    file: str
-
-
-class WorkEdit(t.TypedDict):
-    fields: t.List["WorkField"]
-    key: str
-    kind: str
-
-
-class WorkField(t.TypedDict):
-    name: str
-    raw: bool
-    value: str
-
-
-class Works(t.TypedDict):
-    duplicates: t.List[t.List[str]]
-    files: t.List[str]
-    keywords: t.List["KeywordCount"]
-    separator: str
-    similar: t.List[t.List[str]]
-    uncited: t.List[str]
-    unknown: t.List[str]
-    unread: t.List[str]
-    works: t.List["Work"]

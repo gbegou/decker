@@ -12,7 +12,7 @@ struct Token {
     /// Where it is in its text.
     range: Range<usize>,
     /// What it is compared by: its characters, or for an element that is not characters,
-    /// all that it holds. The look of characters (bold, a colour) is not compared.
+    /// all that it holds. The look of characters (bold, a color) is not compared.
     key: String,
 }
 

@@ -66,7 +66,7 @@ export interface SlideSource {
   /** Sends a key or a click in the text of an element: the session moves the caret, types. */
   input(input: SlideInput): void;
   /**
-   * What can complete a name being typed after `@` in a text (works, acronyms). A source
+   * What can complete a name being typed after `@` in a text (entries, acronyms). A source
    * without it offers nothing.
    */
   complete?(typed: string): Promise<Offer[]>;
@@ -75,8 +75,8 @@ export interface SlideSource {
    * path an element names it by. A source without it takes no dropped pictures.
    */
   addPictureData?(name: string, data: string): Promise<string>;
-  /** Adds the works of a `.bib` file dropped on the canvas. A source without it takes none. */
-  importWorks?(text: string): Promise<void>;
+  /** Adds the entries of a `.bib` file dropped on the canvas. A source without it takes none. */
+  importBibEntries?(text: string): Promise<void>;
   /** The rank of the slide shown among the slides, for asking where its misspelt words are. */
   readonly rank?: number | null;
   /** Spelling: the misspelt words and the calls about them. A source without it shows none. */

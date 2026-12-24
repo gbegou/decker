@@ -63,7 +63,7 @@ const text = (words: string) => clip({ text: words });
 
 it("a record of BibTeX and a formula of LaTeX are read as what they are, unless pasted as plain text", () => {
   const record = "@article{airy1841,\n  title = {Tides}\n}";
-  expect(planPaste(text(record), null, "auto").type).toBe("works");
+  expect(planPaste(text(record), null, "auto").type).toBe("entries");
   expect(planPaste(text(record), null, "plain").type).toBe("input");
   expect(planPaste(text("\\[ a = b \\]"), null, "auto").type).toBe("latex");
 });

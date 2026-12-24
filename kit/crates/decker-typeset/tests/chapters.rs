@@ -8,8 +8,8 @@ use decker_doc::{BlockAttrs, Document, Position};
 use decker_text::{Change, Revision};
 use decker_typeset::{typeset, Engine, Files, Geometry, Options, Typeset};
 
-/// A work.
-const WORKS: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n";
+/// An entry.
+const ENTRIES: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n";
 
 /// Reads a document whose layout has chapters.
 fn read(header: &str, body: &str) -> Document {
@@ -19,8 +19,8 @@ fn read(header: &str, body: &str) -> Document {
 
 /// Typesets a document; nothing of it may be set aside.
 fn made(document: &Document) -> Typeset {
-    let files = Files::none().with("refs.bib", WORKS.as_bytes().to_vec());
-    let options = Options::default().with_bibliography(WORKS);
+    let files = Files::none().with("refs.bib", ENTRIES.as_bytes().to_vec());
+    let options = Options::default().with_bibliography(ENTRIES);
     let done = typeset(&Engine::new(), document, &files, &options).expect("typeset");
     assert!(done.failed.is_empty(), "{:?}", done.failed);
     done
@@ -61,7 +61,7 @@ fn a_chapter_someone_added_or_put_in_a_quotation_does_not_stop_the_document() {
 }
 
 #[test]
-fn the_notes_of_the_end_come_before_the_works_and_each_starts_a_page_like_chapters() {
+fn the_notes_of_the_end_come_before_the_entries_and_each_starts_a_page_like_chapters() {
     let header = format!("{CHAPTERS}[layout.notes]\nendnotes = true\n");
     let pages = pages(&made(&read(&header, "# One\n\nWords [@knuth1984]^[Said at the end.].\n")));
     assert_eq!(pages.len(), 4, "{pages:#?}");
@@ -69,7 +69,7 @@ fn the_notes_of_the_end_come_before_the_works_and_each_starts_a_page_like_chapte
 }
 
 #[test]
-fn the_notes_come_before_a_list_of_works_the_document_places_itself_those_of_what_follows_too() {
+fn the_notes_come_before_a_list_of_entries_the_document_places_itself_those_of_what_follows_too() {
     let header = "[layout.notes]\nendnotes = true\n";
     let body = "Words [@knuth1984].\n\n::: {#refs}\n:::\n\nAfterword^[Of the afterword.].\n";
     let text = pages(&made(&read(header, body))).join("\n");

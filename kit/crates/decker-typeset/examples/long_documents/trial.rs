@@ -225,7 +225,7 @@ impl Trial {
     }
 
     /// The page after the last chapter, which starts on page `last`: that of the first list after
-    /// it (works, index), whose title is of level 1 too.
+    /// it (entries, index), whose title is of level 1 too.
     fn lists_page(&self, last: usize) -> usize {
         let table = &self.whole.document.introspector;
         let mut titles = table.all().filter_map(|element| {

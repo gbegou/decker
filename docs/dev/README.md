@@ -29,7 +29,7 @@ style: `kit/crates/decker-corpus`.
 | know where something is and why | [Architecture](architecture.md) and its pages |
 | add something of a kind that exists | [Recipes](recipes.md) |
 | move to a new version of Typst | [What to check again](recipes.md#move-to-a-new-version-of-typst) |
-| add a panel, a button, an icon; change a colour | [The look of the apps](design-system.md) |
+| add a panel, a button, an icon; change a color | [The look of the apps](design-system.md) |
 | add a journal | [Add a journal](journals.md) |
 | name a command, a label, write a message | [The words of the interface](wording.md) |
 | write or review code | [Rules of the code](style.md) |

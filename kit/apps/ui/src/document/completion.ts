@@ -1,4 +1,4 @@
-// Completion after `@`: following what the person types to name a work, a label or
+// Completion after `@`: following what the person types to name an entry, a label or
 // an acronym.
 //
 // The page is not a text field: the window does not see the text around the caret.

@@ -210,7 +210,7 @@ impl Importer<'_> {
             "lstlisting" | "verbatim" | "Verbatim" | "minted" => self.code(environment, inside),
             "abstract" => self.document.meta.summary = self.text(&environment.body),
             "quote" | "quotation" | "verse" => self.container(environment, BlockKind::Quote(Quote::default()), inside),
-            "thebibliography" => self.listed_works(std::slice::from_ref(node)),
+            "thebibliography" => self.listed_entries(std::slice::from_ref(node)),
             _ => self.other_environment(environment, node, inside),
         }
     }

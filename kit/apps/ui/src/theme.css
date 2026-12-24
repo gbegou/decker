@@ -1,7 +1,7 @@
 /*
- * The colours, sizes and rhythm of the three apps, in one place ("design tokens").
+ * The colors, sizes and rhythm of the three apps, in one place ("design tokens").
  *
- * Components use these names (`var(--panel)`), never a colour of their own, so that the
+ * Components use these names (`var(--panel)`), never a color of their own, so that the
  * dark theme or a change of taste is made here only. `docs/dev/design-system.md` says in
  * plain words which name to use for what; `theme.test.ts` checks that every pair of text
  * and background keeps the contrast people need (WCAG AA) in both themes.
@@ -29,7 +29,7 @@
   --ink: #1c2130; /* text of the interface */
   --ink-soft: #565e70; /* secondary text: labels, hints, counts */
 
-  /* The one colour of the apps. */
+  /* The one color of the apps. */
   --accent: #2456c7; /* text, icons and lines: links, what is on, what is chosen */
   --accent-fill: #2456c7; /* the background of a main button, of a badge */
   --accent-fill-hover: #1c47a8;
@@ -49,7 +49,7 @@
   --note: #565e70; /* the edge of a comment */
 
   /* The page and the slide: white in both themes, since they show what will be printed.
-     So what is drawn on them has colours of its own, that do not follow the theme. */
+     So what is drawn on them has colors of its own, that do not follow the theme. */
   --paper: #ffffff;
   --paper-ink: #1c2130;
   --paper-ink-soft: #565e70;

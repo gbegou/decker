@@ -1,18 +1,18 @@
 // The logic of the bibliography manager, without a window: what the form offers for each
-// kind of work, how the list is searched and sorted, and how a work is made from what
+// kind of entry, how the list is searched and sorted, and how an entry is made from what
 // was typed. The panel (`Bibliography.svelte`) only draws it.
 
 import type { Text } from "../../wire/Text";
-import type { Work } from "../../wire/Work";
-import type { WorkEdit } from "../../wire/WorkEdit";
-import type { WorkField } from "../../wire/WorkField";
+import type { BibEntryRow } from "../../wire/BibEntryRow";
+import type { BibEntryEdit } from "../../wire/BibEntryEdit";
+import type { BibEntryField } from "../../wire/BibEntryField";
 import { known, say } from "../../words/words";
 import { fold } from "./keywords";
 
-/** A kind of work, with the fields its form shows. The same list as `decker-science` (`TYPES`). */
+/** A kind of entry, with the fields its form shows. The same list as `decker-science` (`TYPES`). */
 export interface EntryType {
   name: string;
-  /** The fields a work of this kind must have. */
+  /** The fields an entry of this kind must have. */
   required: string[];
   /** The fields it often has. */
   optional: string[];
@@ -48,14 +48,14 @@ export function isRequired(kind: string, field: string): boolean {
 export type SortBy = "author" | "year" | "title" | "key" | "uses";
 
 /** The authors as a line: "Knuth", "Knuth and Lamport", "Knuth et al.". */
-export function authorsLine(work: Pick<Listed, "authors">, and = "and", etAl = "et al."): string {
-  const names = work.authors;
+export function authorsLine(entry: Pick<Listed, "authors">, and = "and", etAl = "et al."): string {
+  const names = entry.authors;
   if (names.length <= 2) return names.join(` ${and} `);
   return `${names[0]} ${etAl}`;
 }
 
 /**
- * What the list needs of a work, so that the works of the document and the summaries of the
+ * What the list needs of an entry, so that the entries of the document and the summaries of the
  * library are searched, filtered and sorted by the same code.
  */
 export interface Listed {
@@ -66,53 +66,53 @@ export interface Listed {
   title: string;
   keywords: string[];
   container?: string;
-  fields?: WorkField[];
+  fields?: BibEntryField[];
   uses?: unknown[];
   /** The person's own notes about it. */
   summary?: string;
 }
 
 /** The places a word of a search can be looked for in: `author:roe`, `year:2001`. */
-const PLACES: Record<string, (work: Listed) => string> = {
-  author: (work) => [...work.authors, ...fieldsNamed(work, "author", "editor")].join(" "),
-  year: (work) => work.year,
-  type: (work) => work.kind,
-  keyword: (work) => work.keywords.join(" "),
-  key: (work) => work.key,
-  title: (work) => work.title,
+const PLACES: Record<string, (entry: Listed) => string> = {
+  author: (entry) => [...entry.authors, ...fieldsNamed(entry, "author", "editor")].join(" "),
+  year: (entry) => entry.year,
+  type: (entry) => entry.kind,
+  keyword: (entry) => entry.keywords.join(" "),
+  key: (entry) => entry.key,
+  title: (entry) => entry.title,
 };
 
-/** The values of some fields of a work. */
-function fieldsNamed(work: Listed, ...names: string[]): string[] {
-  return (work.fields ?? []).filter((field) => names.includes(field.name)).map((field) => field.value);
+/** The values of some fields of an entry. */
+function fieldsNamed(entry: Listed, ...names: string[]): string[] {
+  return (entry.fields ?? []).filter((field) => names.includes(field.name)).map((field) => field.value);
 }
 
-/** Everything of a work a search looks in: keywords, the summary and every field too. */
-function haystack(work: Listed): string {
-  const values = (work.fields ?? []).map((field) => field.value);
-  const own = [work.key, work.kind, ...work.authors, work.year, work.title, work.container ?? "", ...work.keywords];
-  return fold([...own, ...values, work.summary ?? ""].join(" "));
+/** Everything of an entry a search looks in: keywords, the summary and every field too. */
+function haystack(entry: Listed): string {
+  const values = (entry.fields ?? []).map((field) => field.value);
+  const own = [entry.key, entry.kind, ...entry.authors, entry.year, entry.title, entry.container ?? "", ...entry.keywords];
+  return fold([...own, ...values, entry.summary ?? ""].join(" "));
 }
 
 /**
- * The works every word of `query` is found in (capitals and accents do not count); all when it
+ * The entries every word of `query` is found in (capitals and accents do not count); all when it
  * is empty. A word may say where to look: `author:roe`.
  */
-export function filterWorks<T extends Listed>(works: T[], query: string): T[] {
+export function filterBibEntries<T extends Listed>(entries: T[], query: string): T[] {
   const words = fold(query).split(/\s+/).filter((word) => word !== "");
-  if (words.length === 0) return works;
-  return works.filter((work) => {
-    const text = haystack(work);
+  if (words.length === 0) return entries;
+  return entries.filter((entry) => {
+    const text = haystack(entry);
     return words.every((word) => {
       const at = word.indexOf(":");
       const place = at > 0 ? PLACES[word.slice(0, at)] : undefined;
-      return place ? fold(place(work)).includes(word.slice(at + 1)) : text.includes(word);
+      return place ? fold(place(entry)).includes(word.slice(at + 1)) : text.includes(word);
     });
   });
 }
 
 /** The works in the order asked; a new list, the file order is kept for equal ones. */
-export function sortWorks<T extends Listed>(works: T[], by: SortBy): T[] {
+export function sortBibEntries<T extends Listed>(entries: T[], by: SortBy): T[] {
   const text = (a: string, b: string): number => a.localeCompare(b, undefined, { sensitivity: "base" });
   const compare: Record<SortBy, (a: T, b: T) => number> = {
     author: (a, b) => text(a.authors[0] ?? "", b.authors[0] ?? "") || text(a.year, b.year),
@@ -121,35 +121,35 @@ export function sortWorks<T extends Listed>(works: T[], by: SortBy): T[] {
     key: (a, b) => text(a.key, b.key),
     uses: (a, b) => (b.uses?.length ?? 0) - (a.uses?.length ?? 0),
   };
-  return [...works].sort(compare[by]);
+  return [...entries].sort(compare[by]);
 }
 
-/** A work's form with nothing in it, for a kind. */
-export function emptyWork(kind = "article"): WorkEdit {
+/** An entry's form with nothing in it, for a kind. */
+export function emptyBibEntry(kind = "article"): BibEntryEdit {
   return { kind, key: "", fields: [] };
 }
 
-/** The form of a work that is in the file: what it has, to be changed. */
-export function editOf(work: Work): WorkEdit {
-  return { kind: work.kind, key: work.key, fields: work.fields.map((field) => ({ ...field })) };
+/** The form of an entry that is in the file: what it has, to be changed. */
+export function editOf(entry: BibEntryRow): BibEntryEdit {
+  return { kind: entry.kind, key: entry.key, fields: entry.fields.map((field) => ({ ...field })) };
 }
 
 /** The value of a field of a form; empty when it has none. */
-export function valueOf(edit: WorkEdit, name: string): string {
+export function valueOf(edit: BibEntryEdit, name: string): string {
   return edit.fields.find((field) => field.name === name)?.value ?? "";
 }
 
 /** A form with a field set (added at the end when it was not there). A year typed in digits is written as a number, as BibTeX files do. */
-export function withField(edit: WorkEdit, name: string, value: string): WorkEdit {
+export function withField(edit: BibEntryEdit, name: string, value: string): BibEntryEdit {
   const raw = name === "year" && /^\d{1,4}$/.test(value.trim());
-  const field: WorkField = { name, value: raw ? value.trim() : value, raw };
+  const field: BibEntryField = { name, value: raw ? value.trim() : value, raw };
   const has = edit.fields.some((one) => one.name === name);
   const fields = has ? edit.fields.map((one) => (one.name === name ? { ...one, ...field } : one)) : [...edit.fields, field];
   return { ...edit, fields };
 }
 
 /** A form of another kind: the fields stay, since a field that is not in the new kind may still be wanted. */
-export function withKind(edit: WorkEdit, kind: string): WorkEdit {
+export function withKind(edit: BibEntryEdit, kind: string): BibEntryEdit {
   return { ...edit, kind };
 }
 
@@ -161,7 +161,7 @@ export function familyName(authors: string): string {
 }
 
 /** A key from the first author and the year (`knuth1984`), a letter added until it is free. */
-export function suggestKey(edit: WorkEdit, taken: string[]): string {
+export function suggestKey(edit: BibEntryEdit, taken: string[]): string {
   const year = valueOf(edit, "year").replace(/\D/g, "").slice(0, 4);
   const base = (familyName(valueOf(edit, "author") || valueOf(edit, "editor")).toLowerCase() + year) || "entry";
   if (!taken.includes(base)) return base;
@@ -175,27 +175,27 @@ export function isUsableKey(key: string): boolean {
 }
 
 /** The fields a form still lacks for its kind: those required and empty. */
-export function lacking(edit: WorkEdit): string[] {
+export function lacking(edit: BibEntryEdit): string[] {
   const type = ENTRY_TYPES.find((one) => one.name === edit.kind);
   const has = (name: string): boolean => valueOf(edit, name).trim() !== "";
   return (type?.required ?? []).filter((name) => !has(name) && !(name === "author" && has("editor")));
 }
 
-/** The citation of a work (or of several, in one bracket), as the document puts it in a line. */
+/** The citation of an entry (or of several, in one bracket), as the document puts it in a line. */
 export function citationOf(key: string | string[]): Text[number] {
   const items = (Array.isArray(key) ? key : [key]).map((one) => ({ key: one, prefix: "", locator: "" }));
   return { kind: { type: "Citation", value: { items, form: "Parenthetical" } }, revision: null, comments: [] };
 }
 
-/** What the list marks on a work: never cited, and what it lacks. */
+/** What the list marks on an entry: never cited, and what it lacks. */
 export interface Marks {
   uncited: boolean;
   missing: string[];
 }
 
-/** The marks of a work. */
-export function marksOf(work: Work): Marks {
-  return { uncited: work.uses.length === 0, missing: work.missing };
+/** The marks of an entry. */
+export function marksOf(entry: BibEntryRow): Marks {
+  return { uncited: entry.uses.length === 0, missing: entry.missing };
 }
 
 /** The name of a field as the form shows it; a field without words shows its own name. */

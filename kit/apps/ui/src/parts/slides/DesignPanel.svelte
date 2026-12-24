@@ -1,6 +1,6 @@
 <!--
   The panel of a layout or a theme being edited, when none of its elements is
-  selected: its name, the theme a layout belongs to, the fonts and colours of its text and
+  selected: its name, the theme a layout belongs to, the fonts and colors of its text and
   its background. A change sends the
   whole layout or theme back (`ChangeLayout`, `ChangeTheme`); its elements are changed
   on the canvas, as those of a slide.

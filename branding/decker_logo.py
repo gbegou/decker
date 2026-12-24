@@ -1,7 +1,7 @@
 """Build the DECKER logo files. Single self-contained script: plain Python 3, no packages.
 
 Everything is embedded at the end of this file:
-- DOG_LAYERS: the traced terrier head (one SVG path per colour, in the
+- DOG_LAYERS: the traced terrier head (one SVG path per color, in the
   coordinates of the original 1254 px ChatGPT illustration);
 - GLYPHS: Montserrat ExtraBold outlines (font units, y up) for the letters
   used in the wordmark and tagline. Montserrat is under the SIL Open Font
@@ -69,7 +69,7 @@ def svg(w, h, body, bg=None):
 # ======================================================================
 # (DOG_LAYERS is defined at the end of the file; these are only called at run time)
 def dog_layers():
-    """All traced colour layers, bottom to top."""
+    """All traced color layers, bottom to top."""
     return "<g>" + "".join(f'<path fill="{fill}" fill-rule="evenodd" d="{d}"/>'
                            for _, fill, d in DOG_LAYERS) + "</g>"
 

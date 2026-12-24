@@ -13,7 +13,7 @@ export type TableBox = {
  */
 table: Table, 
 /**
- * The cells that have a colour of their own.
+ * The cells that have a color of their own.
  */
 fills: Array<CellFill>, 
 /**

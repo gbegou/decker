@@ -3,7 +3,7 @@
 //! A [`Layout`] is what slides of one kind share (PowerPoint's slide layouts): a
 //! background, elements drawn under the slide's own (a logo, a footer), and the
 //! [`Placeholder`]s a new slide starts from (a title, a body). A [`Theme`] is what a family
-//! of layouts shares (PowerPoint's slide master): the fonts and colours, a background,
+//! of layouts shares (PowerPoint's slide master): the fonts and colors, a background,
 //! elements, and the look of each kind of placeholder.
 //!
 //! A layout that belongs to a theme says only what it changes: what it leaves unset comes
@@ -31,7 +31,7 @@ pub struct PlaceholderStyle {
     pub size: Option<f64>,
     /// Whether the text is bold.
     pub bold: Option<bool>,
-    /// The colour of the text.
+    /// The color of the text.
     pub color: Option<Color>,
     /// The font of the text.
     pub font: Option<String>,
@@ -104,9 +104,9 @@ impl Placeholder {
 pub struct Theme {
     /// Its name, which layouts and slides refer to it by.
     pub name: String,
-    /// The fonts and colours.
+    /// The fonts and colors.
     pub style: Style,
-    /// The background colour; `None` for white.
+    /// The background color; `None` for white.
     pub background: Option<Color>,
     /// Elements drawn on every slide of its layouts (unless a layout hides them), under
     /// the layout's own.
@@ -168,9 +168,9 @@ pub struct Layout {
     pub name: String,
     /// The theme it belongs to, by name; `None` for a layout of its own.
     pub theme: Option<String>,
-    /// The fonts and colours it changes in its theme.
+    /// The fonts and colors it changes in its theme.
     pub style: Style,
-    /// Its background colour; `None` for the theme's.
+    /// Its background color; `None` for the theme's.
     pub background: Option<Color>,
     /// Its elements, drawn under the slide's own and over the theme's.
     pub elements: Vec<Element>,
@@ -265,7 +265,7 @@ impl Layout {
     }
 
     /// The layout put together with its theme, for whoever draws a slide: the theme's
-    /// background, fonts, colours, elements and placeholder looks wherever the layout sets
+    /// background, fonts, colors, elements and placeholder looks wherever the layout sets
     /// none. `theme` is the layout's theme, when it has one that exists.
     ///
     /// The result names its theme still, and keeps nothing to hide: the theme's elements

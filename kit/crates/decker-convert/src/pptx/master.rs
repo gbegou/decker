@@ -2,7 +2,7 @@
 //!
 //! PowerPoint's file has one slide master here, made from decker's first theme: its
 //! background, its elements, its placeholders (the look of each kind of text), and its
-//! fonts and colours, which go in the theme part (`theme1.xml`: `a:clrScheme`,
+//! fonts and colors, which go in the theme part (`theme1.xml`: `a:clrScheme`,
 //! `a:fontScheme`) and in the master's text styles (`p:txStyles`). Under it come the
 //! layouts:
 //!
@@ -27,7 +27,7 @@ use super::markup::{
 };
 use super::{Part, Writer};
 
-/// How the master's colours map to the names text and backgrounds use: as Office's.
+/// How the master's colors map to the names text and backgrounds use: as Office's.
 const COLOR_MAP: &str = "<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" \
      accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" \
      hlink=\"hlink\" folHlink=\"folHlink\"/>";
@@ -207,7 +207,7 @@ impl Writer<'_> {
         out
     }
 
-    /// The theme part: the master theme's colours and fonts. A theme that chose none is
+    /// The theme part: the master theme's colors and fonts. A theme that chose none is
     /// written with Office's, under Office's name, which the importer takes as no choice.
     pub(super) fn theme_part(&self, theme: Option<&Theme>) -> String {
         let theme = theme.cloned().unwrap_or_default();
@@ -262,12 +262,12 @@ const FORMATS: &str =
      <a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>\
      </a:bgFillStyleLst></a:fmtScheme>";
 
-/// A colour as six hexadecimal digits, as the theme part writes it.
+/// A color as six hexadecimal digits, as the theme part writes it.
 fn hex(color: Color) -> String {
     crate::docx::markup::color(color)
 }
 
-/// The background of a slide, a layout or the master, when it has a colour of its own.
+/// The background of a slide, a layout or the master, when it has a color of its own.
 pub(super) fn background(color: Option<Color>) -> String {
     color.map(|color| format!("<p:bg><p:bgPr>{}<a:effectLst/></p:bgPr></p:bg>", solid(color))).unwrap_or_default()
 }
@@ -318,7 +318,7 @@ fn level_style(style: &PlaceholderStyle) -> String {
     format!("<a:lvl1pPr{attributes}>{bullet}<a:defRPr{run}>{children}</a:defRPr></a:lvl1pPr>")
 }
 
-/// The master's text styles: the theme's size, colour and font for titles, bodies and
+/// The master's text styles: the theme's size, color and font for titles, bodies and
 /// other text. A theme without a font names the theme part's fonts (`+mj-lt`, `+mn-lt`).
 fn text_styles(style: &Style) -> String {
     let level = |theme_font: &str| {

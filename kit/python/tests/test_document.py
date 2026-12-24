@@ -174,7 +174,7 @@ def test_the_page_is_measured_and_typeset_and_exported(doc: decker.Document, tmp
 
 
 def test_what_the_program_finds_wrong_comes_back_as_diagnostics(doc: decker.Document):
-    doc.append_markdown("A work nobody listed: [@nobody2020].\n")
+    doc.append_markdown("An entry nobody listed: [@nobody2020].\n")
     found = doc.diagnostics()
     assert [one.code for one in found] == ["citation.unknown"]
     assert "nobody2020" in found[0].message and str(found[0]).startswith(found[0].severity + ": ")
@@ -242,13 +242,13 @@ def test_current_explains_that_macros_are_not_there_yet():
 
 
 def test_the_works_and_notations_can_be_listed(doc: "decker.Document", folder):
-    assert doc.works() == []
+    assert doc.entries() == []
     (folder / "references.bib").write_text(
         "@article{smith2020,\n  author = {Smith, Ana},\n  title = {Tanks},\n  journal = {J},\n  year = {2020}\n}\n",
         encoding="utf-8",
     )
     doc.set_metadata(bibliography=["references.bib"])
     doc.append_markdown("See [@smith2020].")
-    works = doc.works()
-    assert [(work.key, work.year, work.title, work.cited) for work in works] == [("smith2020", "2020", "Tanks", True)]
+    entries = doc.entries()
+    assert [(entry.key, entry.year, entry.title, entry.cited) for entry in entries] == [("smith2020", "2020", "Tanks", True)]
     assert doc.notations() == []

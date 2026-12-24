@@ -1,5 +1,5 @@
 //! The lists a document prints of itself: its table of contents, its lists of figures,
-//! tables and listings, its index, its notations and acronyms, its works cited.
+//! tables and listings, its index, its notations and acronyms, its entries cited.
 //!
 //! The first ones are Word fields that Word fills when it updates them (`TOC`,
 //! `INDEX`); until then they show the entries decker knows, without their pages, and the

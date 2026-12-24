@@ -156,13 +156,13 @@ fn references_show_the_numbers_worked_out() {
 fn a_reference_to_nothing_is_reported() {
     let (written, parts) = exported("+++\n+++\n\nSee @fig:none.\n");
     let codes: Vec<&str> = written.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
-    // `@fig:none` names no label: it is read as a citation of a work not in a bibliography.
+    // `@fig:none` names no label: it is read as a citation of an entry not in a bibliography.
     assert!(codes.contains(&"docx.citation"), "{codes:?}");
     assert!(part(&parts, "word/document.xml").contains("?fig:none"));
 }
 
 #[test]
-fn citations_are_numbers_linked_to_the_list_of_works() {
+fn citations_are_numbers_linked_to_the_list_of_entries() {
     let document = body(PAPER);
     assert!(document.contains("w:anchor=\"_Cite1_stokes1847\""), "{document}");
     assert!(document.contains(">[</w:t>"), "{document}");
@@ -243,7 +243,7 @@ fn chapters_printed_on_both_sides_start_sections_on_the_right() {
 }
 
 #[test]
-fn the_notes_of_the_end_are_printed_by_the_section_before_the_works() {
+fn the_notes_of_the_end_are_printed_by_the_section_before_the_entries() {
     let header = "+++\nbibliography = [\"references.bib\"]\n[layout.notes]\nendnotes = true\n+++\n\n";
     let (_, parts) = exported(&format!(
         "{header}One^[A note.] [@airy1845].\n\n| a |\n|---|\n| b |\n\n: T. {{.landscape}}\n\nEnd.\n"
@@ -251,7 +251,7 @@ fn the_notes_of_the_end_are_printed_by_the_section_before_the_works() {
     let document = part(&parts, "word/document.xml");
     let sections: Vec<&str> = document.split("<w:sectPr>").skip(1).collect();
     let held: Vec<bool> = sections.iter().map(|section| section.contains("<w:noEndnote/>")).collect();
-    // Before the table turned, the table, the end of the text, the works.
+    // Before the table turned, the table, the end of the text, the entries.
     assert_eq!(held, [true, true, false, false], "{document}");
     assert!(sections[2].contains(">References</w:t>"), "{document}");
     assert!(part(&parts, "word/settings.xml").contains("<w:endnotePr><w:pos w:val=\"sectEnd\"/>"));

@@ -202,7 +202,7 @@ impl Writer<'_> {
             .map(|format| format!("<w:numFmt w:val=\"{format}\"/>"))
             .unwrap_or_default();
         // The notes of the end are printed at the end of a section, the one before the list of
-        // works (`blocks.rs`), not after everything.
+        // entries (`blocks.rs`), not after everything.
         let at = format!("<w:pos w:val=\"sectEnd\"/>{format}");
         let (foot, end) = if self.layout.notes.endnotes { ("", at.as_str()) } else { (format.as_str(), "") };
         format!(

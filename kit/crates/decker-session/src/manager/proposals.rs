@@ -13,10 +13,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{stamp, OpenLibrary};
+use crate::bib_entries::BibEntryEdit;
 use crate::notations::{EntryEdit, NotationChange};
 use crate::settings::{write_atomic, Settings};
-use crate::works::WorkEdit;
-use crate::{BibChange, WorkField};
+use crate::{BibChange, BibEntryField};
 
 /// The folder of the proposals, in that of the settings.
 const FOLDER: &str = "proposals";
@@ -88,7 +88,7 @@ pub enum ProposalAnswer {
         /// The key, when it is taken.
         key: Option<String>,
         /// The fields that are taken, with the values as the person left them.
-        fields: Vec<WorkField>,
+        fields: Vec<BibEntryField>,
     },
     /// A notation, as the person left it.
     Notation(Box<EntryEdit>),
@@ -218,13 +218,13 @@ impl OpenLibrary {
         let mut list = Proposals::of(settings, &self.path).list();
         list.retain_mut(|proposal| match &mut proposal.what {
             ProposalKind::Entry { key: Some(key), fields, .. } => {
-                let Some(entry) = self.works().and_then(|source| source.entry(key)) else { return false };
+                let Some(entry) = self.bibliography().and_then(|source| source.entry(key)) else { return false };
                 for field in fields.iter_mut() {
                     field.now = entry.get(&field.name).unwrap_or("").to_string();
                 }
                 true
             }
-            ProposalKind::Entry { key: None, .. } => self.works().is_some(),
+            ProposalKind::Entry { key: None, .. } => self.bibliography().is_some(),
             ProposalKind::Notation { .. } => self.notation_source().is_some(),
         });
         list
@@ -268,10 +268,10 @@ impl OpenLibrary {
         old: Option<&str>,
         kind: Option<String>,
         key: Option<String>,
-        fields: Vec<WorkField>,
+        fields: Vec<BibEntryField>,
     ) -> Result<String, String> {
         self.look();
-        let source = self.works().ok_or("This library holds notations, not entries.")?;
+        let source = self.bibliography().ok_or("This library holds notations, not entries.")?;
         let mut entry = match old {
             Some(old) => source.entry(old).cloned().ok_or_else(|| format!("There is no entry with the key {old}."))?,
             None => decker_science::bib::BibEntry { kind: "misc".to_string(), ..Default::default() },
@@ -294,8 +294,8 @@ impl OpenLibrary {
             (None, Some(_)) => {}
         }
         let key = entry.key.clone();
-        let work = WorkEdit::of(&entry);
-        self.change_works(BibChange::Put { old: old.map(str::to_string), work })?;
+        let entry = BibEntryEdit::of(&entry);
+        self.change_bib_entries(BibChange::Put { old: old.map(str::to_string), entry })?;
         Ok(key)
     }
 }

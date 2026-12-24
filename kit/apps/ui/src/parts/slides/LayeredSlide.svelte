@@ -7,7 +7,7 @@
   (slides/timeline.ts). Any other change of click (back, a jump) shows the slide as it is
   at that click, at once; so does a click while another still plays, which ends it.
 
-  The pictures of an element whose colours, size or parts change fade one into the other.
+  The pictures of an element whose colors, size or parts change fade one into the other.
   All of them are kept in the page, those not shown see-through, so that the browser has
   them ready.
 -->

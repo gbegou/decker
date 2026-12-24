@@ -1,7 +1,7 @@
-//! Citations and the list of works cited, written as text.
+//! Citations and the list of entries cited, written as text.
 //!
 //! Word has no citation styles to hand a citation to, so the export prints them itself,
-//! in the manner of the document's style: by number (`[1, 3]`, in the order works are
+//! in the manner of the document's style: by number (`[1, 3]`, in the order entries are
 //! first cited) for the numbered styles, by author and year (`(Knuth, 1984)`) for the
 //! others. Each citation links to its work in the list.
 //!
@@ -26,7 +26,7 @@ use super::Writer;
 const AUTHOR_YEAR: [&str; 5] = ["apa", "chicago-author-date", "chicago-notes", "mla", "harvard-cite-them-right"];
 
 /// The bibliography of a document and how its citations are printed.
-pub(super) struct Works {
+pub(super) struct Bibliography {
     /// The entries read, by key.
     entries: HashMap<String, BibEntry>,
     /// The keys cited, in the order of their first citation.
@@ -40,21 +40,21 @@ pub(super) struct Works {
     pub(super) listed: bool,
 }
 
-impl Works {
-    /// The bookmark of each work cited, by the work's key.
+impl Bibliography {
+    /// The bookmark of each entry cited, by the entry's key.
     pub(super) fn bookmarks(&self) -> &HashMap<String, String> {
         &self.bookmarks
     }
 
     /// Reads the bibliographies of a document from its folder. A file that cannot be read
-    /// is reported; its works are then cited by their keys.
+    /// is reported; its entries are then cited by their keys.
     pub(super) fn read(
         document: &Document,
         layout: &ResolvedLayout,
         folder: &Path,
         cited: &[String],
         diagnostics: &mut Vec<Diagnostic>,
-    ) -> Works {
+    ) -> Bibliography {
         let mut entries = HashMap::new();
         for name in &document.meta.bibliography {
             let place = Place::File { name: name.clone(), line: None };
@@ -81,7 +81,7 @@ impl Works {
         let style = decker_science::csl::nearest_style(&layout.citation_style, folder);
         let bookmarks =
             cited.iter().enumerate().map(|(rank, key)| (key.clone(), bookmark_name("_Cite", key, rank + 1))).collect();
-        Works {
+        Bibliography {
             entries,
             cited: cited.to_vec(),
             bookmarks,
@@ -90,12 +90,12 @@ impl Works {
         }
     }
 
-    /// Whether the document cites a work of its bibliography.
+    /// Whether the document cites an entry of its bibliography.
     pub(super) fn any(&self) -> bool {
         self.cited.iter().any(|key| self.entries.contains_key(key))
     }
 
-    /// The number of a work in a numbered style: its rank among the works cited.
+    /// The number of a work in a numbered style: its rank among the entries cited.
     fn number(&self, key: &str) -> usize {
         self.cited.iter().position(|cited| cited == key).map_or(0, |rank| rank + 1)
     }
@@ -114,7 +114,7 @@ impl Works {
         }
     }
 
-    /// The year of a work, or "n.d." when it has none.
+    /// The year of an entry, or "n.d." when it has none.
     fn year(&self, key: &str) -> String {
         let year = self.entries.get(key).map(BibEntry::year).unwrap_or_default();
         if year.is_empty() {
@@ -126,13 +126,13 @@ impl Works {
 }
 
 impl Writer<'_> {
-    /// A citation, as text, each work linked to its entry in the list.
+    /// A citation, as text, each entry linked to its entry in the list.
     pub(super) fn citation(&mut self, citation: &Citation) -> String {
-        let author_year = self.works.author_year;
+        let author_year = self.bibliography.author_year;
         let (open, close) = if author_year { ("(", ")") } else { ("[", "]") };
         let mut pieces = Vec::new();
         for item in &citation.items {
-            if !self.works.entries.contains_key(&item.key) {
+            if !self.bibliography.entries.contains_key(&item.key) {
                 let message = format!(
                     "The entry {} is not in the bibliography: the citation key is written \
                  instead.",
@@ -145,9 +145,12 @@ impl Writer<'_> {
             let piece = match citation.form {
                 // In the sentence: the authors, then the year or the number in brackets.
                 CitationForm::Narrative => {
-                    let label =
-                        if author_year { self.works.year(&item.key) } else { self.works.number(&item.key).to_string() };
-                    let authors = self.works.authors(&item.key);
+                    let label = if author_year {
+                        self.bibliography.year(&item.key)
+                    } else {
+                        self.bibliography.number(&item.key).to_string()
+                    };
+                    let authors = self.bibliography.authors(&item.key);
                     let start = self.words(&format!("{authors} {open}{before}"));
                     let link = self.cited_link(item, &label);
                     format!("{start}{link}{}", self.words(&format!("{after}{close}")))
@@ -169,53 +172,58 @@ impl Writer<'_> {
         format!("{}{joined}{}", self.words(open), self.words(close))
     }
 
-    /// What names a work inside brackets: its number, or its authors and year (its year
+    /// What names an entry inside brackets: its number, or its authors and year (its year
     /// alone when the sentence names the authors).
     fn label(&self, item: &CitationItem, form: CitationForm) -> String {
-        match (self.works.author_year, form) {
-            (false, _) => self.works.number(&item.key).to_string(),
-            (true, CitationForm::YearOnly) => self.works.year(&item.key),
-            (true, _) => format!("{}, {}", self.works.authors(&item.key), self.works.year(&item.key)),
+        match (self.bibliography.author_year, form) {
+            (false, _) => self.bibliography.number(&item.key).to_string(),
+            (true, CitationForm::YearOnly) => self.bibliography.year(&item.key),
+            (true, _) => format!("{}, {}", self.bibliography.authors(&item.key), self.bibliography.year(&item.key)),
         }
     }
 
-    /// `label` linked to the entry of a work in the list; plain for a work not there.
+    /// `label` linked to the entry of a work in the list; plain for an entry not there.
     fn cited_link(&mut self, item: &CitationItem, label: &str) -> String {
-        if !self.works.entries.contains_key(&item.key) {
+        if !self.bibliography.entries.contains_key(&item.key) {
             return self.words(&format!("?{}", item.key));
         }
-        match self.works.bookmarks.get(&item.key).cloned() {
+        match self.bibliography.bookmarks.get(&item.key).cloned() {
             Some(bookmark) => self.link(&bookmark, label),
             None => self.words(label),
         }
     }
 
-    /// The list of the works cited, under its title: numbered in the order of their first
+    /// The list of the entries cited, under its title: numbered in the order of their first
     /// citation, or sorted by author and year.
     pub(super) fn bibliography(&mut self) -> String {
-        self.works.listed = true;
-        let mut keys: Vec<String> =
-            self.works.cited.iter().filter(|key| self.works.entries.contains_key(*key)).cloned().collect();
+        self.bibliography.listed = true;
+        let mut keys: Vec<String> = self
+            .bibliography
+            .cited
+            .iter()
+            .filter(|key| self.bibliography.entries.contains_key(*key))
+            .cloned()
+            .collect();
         if keys.is_empty() {
             return String::new();
         }
-        if self.works.author_year {
-            keys.sort_by_key(|key| (self.works.authors(key).to_lowercase(), self.works.year(key)));
+        if self.bibliography.author_year {
+            keys.sort_by_key(|key| (self.bibliography.authors(key).to_lowercase(), self.bibliography.year(key)));
         }
         // The title is a heading without a number, as in Typst's output.
         let properties = format!("{}<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>", style("Heading1"));
         let mut out = paragraph(&properties, &plain_run("", &self.layout.words.references));
         for key in keys {
-            let Some(entry) = self.works.entries.get(&key) else { continue };
+            let Some(entry) = self.bibliography.entries.get(&key) else { continue };
             let mut content = String::new();
-            if !self.works.author_year {
-                content.push_str(&plain_run("", &format!("[{}]", self.works.number(&key))));
+            if !self.bibliography.author_year {
+                content.push_str(&plain_run("", &format!("[{}]", self.bibliography.number(&key))));
                 content.push_str("<w:r><w:tab/></w:r>");
             }
             for (words, italic) in reference(entry) {
                 content.push_str(&plain_run(if italic { "<w:i/>" } else { "" }, &words));
             }
-            let bookmark = self.works.bookmarks.get(&key).cloned().unwrap_or_default();
+            let bookmark = self.bibliography.bookmarks.get(&key).cloned().unwrap_or_default();
             let id = self.next_id();
             let marked = format!(
                 "<w:bookmarkStart w:id=\"{id}\" w:name=\"{bookmark}\"/>{content}<w:bookmarkEnd w:id=\"{id}\"/>"

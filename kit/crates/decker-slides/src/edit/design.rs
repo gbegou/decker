@@ -167,7 +167,7 @@ impl Editor<'_> {
         self.commit(transaction("Rename theme", operations), after)
     }
 
-    /// Replaces a theme with a changed one: its fonts, colours, background, the look of
+    /// Replaces a theme with a changed one: its fonts, colors, background, the look of
     /// its placeholders. Its elements are changed as elements are; its name with
     /// [`Editor::rename_theme`].
     ///

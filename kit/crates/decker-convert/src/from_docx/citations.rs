@@ -1,8 +1,8 @@
 //! The citations of decker's export, gathered with what is printed around them.
 //!
-//! decker's export writes a citation as text: its brackets, each work's prefix, a link
-//! to the work's entry in the list (`_Cite3_doe_book`, whose text is the number or the
-//! authors and year), its locator, and the separators between works:
+//! decker's export writes a citation as text: its brackets, each entry's prefix, a link
+//! to the entry's entry in the list (`_Cite3_doe_book`, whose text is the number or the
+//! authors and year), its locator, and the separators between entries:
 //!
 //! ```text
 //! [  see   →_Cite1_doe   , p. 3   ,   →_Cite2_roe   ]       parenthetical, numeric
@@ -10,9 +10,9 @@
 //! Doe [see →_Cite1_doe   , p. 3]                            narrative
 //! ```
 //!
-//! Each piece is a run of its own. Fields read each link as a citation of one work;
+//! Each piece is a run of its own. Fields read each link as a citation of one entry;
 //! [`gather`] puts the pieces around back into the citation, so that what comes back is
-//! one citation of its works, with their prefixes and locators, and no text around.
+//! one citation of its entries, with their prefixes and locators, and no text around.
 
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind};
 
@@ -42,7 +42,7 @@ pub(super) fn gather(inlines: Vec<Inline>) -> Vec<Inline> {
     out
 }
 
-/// Whether an element is a citation of one work, not gathered yet.
+/// Whether an element is a citation of one entry, not gathered yet.
 fn is_citation(inline: &Inline) -> bool {
     matches!(&inline.kind, InlineKind::Citation(citation) if citation.items.len() == 1)
 }
@@ -55,7 +55,7 @@ fn text(inline: &Inline) -> Option<&str> {
     }
 }
 
-/// The item of a citation of one work.
+/// The item of a citation of one entry.
 fn item(inline: &Inline) -> Option<CitationItem> {
     match &inline.kind {
         InlineKind::Citation(citation) => citation.items.first().cloned(),
@@ -63,7 +63,7 @@ fn item(inline: &Inline) -> Option<CitationItem> {
     }
 }
 
-/// A citation in brackets, starting with the work at `at`: the opening bracket (and a
+/// A citation in brackets, starting with the entry at `at`: the opening bracket (and a
 /// prefix) is at the end of `out`, which loses them. Gives the citation and where the
 /// text after it starts; `None` when what is around does not match.
 fn parenthetical(out: &mut Vec<Inline>, inlines: &[Inline], at: usize) -> Option<(Inline, usize)> {
@@ -86,7 +86,7 @@ fn parenthetical(out: &mut Vec<Inline>, inlines: &[Inline], at: usize) -> Option
             words if words == close => break,
             "; " | ", " => {
                 next += 1;
-                // A prefix of the next work, if it has one.
+                // A prefix of the next entry, if it has one.
                 if let Some(words) = inlines.get(next).and_then(text) {
                     prefix = words.strip_suffix(' ')?.to_string();
                     next += 1;
@@ -102,7 +102,7 @@ fn parenthetical(out: &mut Vec<Inline>, inlines: &[Inline], at: usize) -> Option
     Some((citation, next + 1))
 }
 
-/// The opening bracket at the end of `out`, and the prefix of the first work after it.
+/// The opening bracket at the end of `out`, and the prefix of the first entry after it.
 fn opening(out: &[Inline]) -> Option<(&'static str, String)> {
     let last = out.last().and_then(text)?;
     let bracket = |words: &str| match words {
@@ -117,8 +117,8 @@ fn opening(out: &[Inline]) -> Option<(&'static str, String)> {
     Some((bracket(before)?, last.strip_suffix(' ')?.to_string()))
 }
 
-/// A narrative citation of the work at `at`: "Doe [see" at the end of the run before,
-/// ", p. 3]" after; works set apart by "; " make one citation. `out` loses the bracket
+/// A narrative citation of the entry at `at`: "Doe [see" at the end of the run before,
+/// ", p. 3]" after; entries set apart by "; " make one citation. `out` loses the bracket
 /// and the prefix, and keeps the authors' names.
 fn narrative(out: &mut Vec<Inline>, inlines: &[Inline], at: usize) -> Option<(Inline, usize)> {
     let mut items = Vec::new();
@@ -135,13 +135,13 @@ fn narrative(out: &mut Vec<Inline>, inlines: &[Inline], at: usize) -> Option<(In
         cited.locator = close.strip_prefix(", ").unwrap_or(close).to_string();
         items.push(cited);
         next += 2;
-        // Another work: "; " then "Roe [" in one run.
+        // Another entry: "; " then "Roe [" in one run.
         match inlines.get(next).and_then(text) {
             Some("; ") if inlines.get(next + 2).is_some_and(is_citation) => next += 2,
             _ => break,
         }
     }
-    // Only the names of the first work stay in the text, before the citation.
+    // Only the names of the first entry stay in the text, before the citation.
     if let (Some(last), Some(names)) = (out.last_mut(), cut_before.first()) {
         if let InlineKind::Run(run) = &mut last.kind {
             run.text = names.clone();
@@ -173,7 +173,7 @@ mod tests {
         Inline::run(text, CharStyle::default())
     }
 
-    /// A citation of one work, as fields read it.
+    /// A citation of one entry, as fields read it.
     fn cited(key: &str) -> Inline {
         let item = CitationItem { key: key.to_string(), prefix: String::new(), locator: String::new() };
         Inline::new(InlineKind::Citation(Citation { items: vec![item], form: CitationForm::Parenthetical }))

@@ -27,20 +27,20 @@ pub fn formatted(bib: &str, style: &str) -> Vec<(String, String)> {
     let Some(Style::Independent(style)) = ArchivedStyle::by_name(style).map(|style| style.get()) else {
         return Vec::new();
     };
-    let Ok(works) = hayagriva::io::from_biblatex_str(&readable_bib(bib).text) else { return Vec::new() };
+    let Ok(entries) = hayagriva::io::from_biblatex_str(&readable_bib(bib).text) else { return Vec::new() };
     let locales = hayagriva::archive::locales();
     let mut shown = Vec::new();
-    for work in &works {
+    for entry in &entries {
         // One at a time: a numbered style then numbers each 1, and the number is dropped.
         let mut driver = BibliographyDriver::new();
-        let item = vec![CitationItem::with_entry(work)];
+        let item = vec![CitationItem::with_entry(entry)];
         driver.citation(CitationRequest::from_items(item, &style, &locales));
         let request = BibliographyRequest { style: &style, locale: Some(LocaleCode::en_us()), locale_files: &locales };
         let Some(printed) = driver.finish(request).bibliography else { continue };
         if let Some(item) = printed.items.first() {
             let mut html = String::new();
             write(&item.content, &mut html);
-            shown.push((work.key().to_string(), html));
+            shown.push((entry.key().to_string(), html));
         }
     }
     shown

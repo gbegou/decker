@@ -41,7 +41,7 @@ command for every kind of element, each sent as `InsertElement` with a `NewEleme
 what the element holds and where it goes is decided once, in
 `decker-slides/src/edit/insert.rs`, so a script inserts the same. The kinds are those of
 `ElementKind`: text box, picture, video (or animated GIF), shape, table, displayed
-formula, Typst element, plan, **references** (the list of the works cited, printed
+formula, Typst element, plan, **references** (the list of the entries cited, printed
 where the element is: the first one of the presentation takes Typst's one
 `bibliography`, title left out; `slides.references` in the template), and group.
 Ready-made outlines (triangle, diamond, pentagon, hexagon, star, callout, block arrow)
@@ -64,7 +64,7 @@ The Arrange menu (`stage/src/arrangeCommands.ts`) orders (front, forward, backwa
 back), groups, aligns and spreads either by the selection or, with "Align to the slide",
 by the slide (`AlignToSlide`, `DistributeOnSlide`), turns by quarters, mirrors, gives the
 look of one element to others (`PasteStyle`, `edit/painter.rs`: fill, outline, text
-alignment, size and font, a formula's size and colour), locks and hides
+alignment, size and font, a formula's size and color), locks and hides
 (`ElementAttrs::locked`, `hidden`; a locked element is skipped by every command that
 moves or turns, so neither a drag nor a nudge nor an align moves it, only its panel; a
 hidden one is left out of the pages and of the frames). "Repeat" (Mod+Y) runs the last
@@ -101,7 +101,7 @@ pages are not touched. The window's `SlideSource.design` names the layout shown;
 click, a rubber band, a drag, a nudge, an insert, a paste or a drop act on the
 layout's elements with the same commands. The strip on the left lists the themes and
 layouts (`DesignSorter.svelte`); with nothing chosen, the inspector shows the font,
-size, colours and background of the layout or theme (`DesignPanel.svelte`, sent back
+size, colors and background of the layout or theme (`DesignPanel.svelte`, sent back
 whole as `ChangeLayout` or `ChangeTheme`). The same command again goes back to the
 slide shown before. The texts of a layout's elements are not typed on the canvas (the
 letters are read from the slides' pages only); they are edited in the source. A click selects at once on screen
@@ -231,7 +231,7 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
 **The model.** A slide is a sequence of clicks, 0 to N; click 0 is the slide as it comes
 in, and N is the highest click of its elements' builds (`Slide::last_step`). Every build
 is a `Step` of an element (`decker-slides/src/animation.rs`): at a click it sets some of
-the element's look (place and size, turn, opacity, fill, colour of its text) and says
+the element's look (place and size, turn, opacity, fill, color of its text) and says
 how it gets there: its duration, delay and easing, whether it starts with the step
 before or after it (`Trigger`), and its rank among the steps of its click (`order`).
 How an element looks at click n is `Look::at(n)`: its own rectangle and turn, with every
@@ -241,12 +241,12 @@ step up to n made in order. So the usual effects are all steps:
 |---|---|
 | Appear at click n | opacity 0 at click 0, opacity 1 at n |
 | Disappear at n | opacity 0 at n |
-| Emphasis (`color_at`) | fill or text colour (or opacity) at n, and back at a later click if wanted |
+| Emphasis (`color_at`) | fill or text color (or opacity) at n, and back at a later click if wanted |
 | Move, grow, turn | rectangle or rotation at n, played from the look at n−1 |
 
 There is no separate "effect" type to keep in step with these: a PowerPoint fly-in is a
 step whose rectangle starts off the slide; the PowerPoint export and import map steps to
-and from entrance, exit, motion path, grow, spin and colour effects
+and from entrance, exit, motion path, grow, spin and color effects
 (`decker-convert/src/pptx`). A group's steps change it whole; its elements keep steps of
 their own.
 
@@ -268,7 +268,7 @@ slides, those of elements not yet shown counted: a note has one number at every 
 `SlidesLayers` (`decker-typeset/src/slides/layers.rs`): the elements that no build
 touches, a run of them at a time, as pictures of the whole slide; each element with builds
 alone, unturned, on a picture of its size with a margin around it, one picture for each
-*state* (its size, its colours, the parts revealed: what cannot be had by moving a
+*state* (its size, its colors, the parts revealed: what cannot be had by moving a
 picture); and the notes at the foot, one picture for each set of them. A slide without
 builds stays one picture (`SlidesPresent`).
 
@@ -341,7 +341,7 @@ alone as among the others, to the pixel (tested in `slides/alone.rs`). So:
 - opening a presentation shows its first slide, then the others;
 - present mode and decker Talk ask for the slide they show, its clicks or its layers.
 
-`stands_alone` says when it cannot be: a slide that cites a work, uses an acronym or has Typst markup
+`stands_alone` says when it cannot be: a slide that cites an entry, uses an acronym or has Typst markup
 that counts, whose page depends on the slides before it. Nothing then shows a change until the
 whole does, but the session goes on answering. A presentation of ten slides at most is typeset whole
 at every change.
@@ -372,17 +372,17 @@ its visibility never matters, and nothing in Write offers it.
 
 ## Slides and layouts from another presentation
 
-Slides do not stand alone: they name pictures, works, notations, layouts and themes, and are
+Slides do not stand alone: they name pictures, entries, notations, layouts and themes, and are
 drawn for one size of slide. Three layers bring them over, each with what it knows:
 
 1. **The model** (`decker-slides/src/reuse.rs`): a `Brought` is slides with the layouts and
    themes they use, or a whole design with no slide. It says what it needs (`Needs`: files,
-   works, acronyms, formula sources), takes other names for them, and fits itself to another
+   entries, acronyms, formula sources), takes other names for them, and fits itself to another
    size of slide. The commands (`edit/reuse.rs`) match layouts and themes by name. With *our*
    look, a layout we lack comes in our theme; with *theirs*, one already here unchanged is used
    again and one whose name is taken is numbered ("Content 2").
 2. **The session** (`decker-session/src/slides/{reuse,carry}.rs`) copies what is needed into the
-   folder. Nothing there is replaced: a file whose name is taken gets a number, a work whose key
+   folder. Nothing there is replaced: a file whose name is taken gets a number, an entry whose key
    is another work's gets a new key, and the slides follow. A notation is one meaning in a whole
    talk, so ours stays and the person is told (`Carried`). A name that leads out of the other
    folder is not followed: a talk received from someone could otherwise take a file of the

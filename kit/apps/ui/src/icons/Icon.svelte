@@ -1,5 +1,5 @@
 <!--
-  One icon, by its name in `icons.ts`, in the colour of the text around it.
+  One icon, by its name in `icons.ts`, in the color of the text around it.
 
   It says nothing to a screen reader: the button that holds it has the words, in its
   `aria-label` or beside the icon.

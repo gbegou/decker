@@ -39,8 +39,8 @@ class Diagnostic:
 
 
 @dataclass(frozen=True)
-class Work:
-    """A work of the document's bibliography (read only)."""
+class Entry:
+    """An entry of the document's bibliography (read only)."""
 
     key: str
     """The key it is cited by: ``smith2020``."""
@@ -102,4 +102,4 @@ class Selection:
     """For text: where it ends; the same as ``start`` for a caret."""
 
 
-__all__ = ["Citation", "Diagnostic", "Measures", "Reference", "Selection", "Work"]
+__all__ = ["Citation", "Diagnostic", "Measures", "Reference", "Selection", "Entry"]

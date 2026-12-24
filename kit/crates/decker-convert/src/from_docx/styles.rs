@@ -79,7 +79,7 @@ pub(super) enum Role {
     ContentsTitle,
     /// An entry of a table of contents, or of a list of figures.
     ContentsEntry,
-    /// An entry of a list of works.
+    /// An entry of a list of entries.
     Bibliography,
     /// A paragraph in a style of the document's own, by its name.
     Own(String),

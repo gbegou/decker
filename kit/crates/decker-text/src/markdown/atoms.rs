@@ -124,7 +124,7 @@ fn citation_words(words: &str) -> String {
 /// Writes a citation: `@key` and `@key [p. 3]` in the sentence, `[see @key, p. 3; @other]`
 /// aside from it, `[-@key]` without the author.
 ///
-/// Markdown can say "in the sentence" for one work without words before it only: any
+/// Markdown can say "in the sentence" for one entry without words before it only: any
 /// other citation is written in brackets.
 pub(super) fn citation(citation: &Citation) -> Written {
     if let (CitationForm::Narrative, [item]) = (citation.form, citation.items.as_slice()) {

@@ -36,7 +36,7 @@ impl Writer<'_> {
     pub(super) fn kept(&self) -> String {
         let mut out = format!("{HEAD}<kept xmlns=\"{NAMESPACE}\">");
         for name in &self.document.meta.bibliography {
-            // A file that cannot be read was reported when the works were read: its
+            // A file that cannot be read was reported when the entries were read: its
             // name is kept all the same, so that the document names it when it is back.
             match std::fs::read_to_string(self.folder.join(name)) {
                 Ok(text) => out.push_str(&format!("<file name=\"{}\">{}</file>", xml(name), xml(&text))),
@@ -44,7 +44,7 @@ impl Writer<'_> {
             }
         }
         // In the order of the names, so that a document gives the same file every time.
-        let mut names: Vec<(&String, &String)> = self.bookmarks.iter().chain(self.works.bookmarks()).collect();
+        let mut names: Vec<(&String, &String)> = self.bookmarks.iter().chain(self.bibliography.bookmarks()).collect();
         names.sort();
         for (name, bookmark) in names {
             out.push_str(&format!("<name bookmark=\"{}\">{}</name>", xml(bookmark), xml(name)));

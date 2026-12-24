@@ -45,7 +45,7 @@ impl Editor<'_> {
         self.put("Delete", span, with, span.position(span.start))
     }
 
-    /// Changes the character style of a stretch: bold on, a colour, a link…
+    /// Changes the character style of a stretch: bold on, a color, a link…
     ///
     /// # Errors
     ///

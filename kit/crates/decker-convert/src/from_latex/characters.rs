@@ -65,7 +65,7 @@ pub(super) fn symbol(name: &str) -> Option<&'static str> {
 
 /// The abbreviation of a journal of astronomy that the classes of the American
 /// Astronomical Society and of the MNRAS write as a command (`\apj`), for the lists of
-/// works; `None` for another command.
+/// entries; `None` for another command.
 fn journal(name: &str) -> Option<&'static str> {
     let abbreviation = match name {
         "aj" => "AJ",

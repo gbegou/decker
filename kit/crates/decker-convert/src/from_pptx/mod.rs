@@ -5,7 +5,7 @@
 //! module reads `ppt/presentation.xml` for the size of the slides, their order and their
 //! sections, then:
 //!
-//! - each slide master as a theme: the name of its theme part, its colours (the accents
+//! - each slide master as a theme: the name of its theme part, its colors (the accents
 //!   as the palette) and fonts, its background, its shapes and its placeholders, the look
 //!   of each from its list style and the master's text styles;
 //! - each layout as a layout of that theme: its name, background, shapes and placeholders,
@@ -37,11 +37,11 @@
 //!   a Typst element comes back whole, from the description of its placeholder;
 //! - every layout belongs to the first theme (the file has one master), and those of
 //!   other themes come back with their theme's look folded in; a layout's own fonts and
-//!   colours, a subsection, a placeholder's prefix (written into each slide's text), a
+//!   colors, a subsection, a placeholder's prefix (written into each slide's text), a
 //!   caption, a character style's name, and tracked changes (the text as it reads) are
 //!   not kept;
 //! - a theme with an accent and no palette comes back with the accent as its palette;
-//!   a style of a placeholder equal to the theme's (the same size, colour or font) comes
+//!   a style of a placeholder equal to the theme's (the same size, color or font) comes
 //!   back unset;
 //! - languages: every run is written with its language, and a run in another language than
 //!   the presentation's comes back with it (a file that does not name its own has the
@@ -69,7 +69,7 @@
 //! | file | reads |
 //! |------|-------|
 //! | `mod.rs` (this file) | the interface, the presentation part, what the others share |
-//! | `xml.rs` | namespaces, helpers, units and colours |
+//! | `xml.rs` | namespaces, helpers, units and colors |
 //! | `master.rs` | slide masters as themes, layouts, placeholders and their looks |
 //! | `slides.rs` | slides, their notes, sections, the properties of the file |
 //! | `shapes.rs` | the shapes of a slide as elements: text boxes, shapes, groups |
@@ -145,7 +145,7 @@ struct Sheet {
     place: String,
     /// Its relationships, by their ids.
     relationships: HashMap<String, Relationship>,
-    /// The colours of its theme.
+    /// The colors of its theme.
     scheme: Scheme,
     /// The placeholders its own placeholders take from: the layout's for a slide (with
     /// the master's under them), the master's for a layout.

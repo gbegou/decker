@@ -46,7 +46,7 @@ pub struct Layout {
     pub running: Running,
     /// Footnotes and endnotes.
     pub notes: Notes,
-    /// Citations and the list of works cited.
+    /// Citations and the list of entries cited.
     pub citations: Citations,
     /// What concerns one output only: the PDF, LaTeX, a Typst template.
     pub output: Output,
@@ -290,7 +290,7 @@ impl Default for Captions {
     }
 }
 
-/// Citations and the list of works cited.
+/// Citations and the list of entries cited.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Citations {

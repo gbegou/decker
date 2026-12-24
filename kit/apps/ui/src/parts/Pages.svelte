@@ -66,7 +66,7 @@
   /** Whether an input method is composing a character (an accent, Chinese…). */
   let composing = false;
 
-  /** What is being named after an `@`: a work, a figure, an acronym. */
+  /** What is being named after an `@`: an entry, a figure, an acronym. */
   const naming = new Naming(
     (typed) => document.complete(typed),
     (back, offer) => document.input({ type: "Complete", value: { back, offer } }),
@@ -203,18 +203,18 @@
 
   /**
    * Files dropped on a page: pictures become figures after what they were dropped on, a
-   * bibliography gives its works to the document.
+   * bibliography gives its entries to the document.
    */
   async function dropped(event: DragEvent, page: number): Promise<void> {
     if (readonly) return;
     const files = Array.from(event.dataTransfer?.files ?? []);
-    const works = files.filter((file) => /\.bib$/i.test(file.name));
+    const entries = files.filter((file) => /\.bib$/i.test(file.name));
     const pictures = files.filter((file) => isPicture(file.name, file.type));
-    if (works.length + pictures.length === 0) return;
+    if (entries.length + pictures.length === 0) return;
     event.preventDefault();
     const { x, y } = place(event, event.currentTarget as HTMLElement);
     if (pictures.length > 0) document.input({ type: "Click", value: { page, x, y, extend: false, count: 1 } });
-    for (const file of works) await document.importWorks(await file.text());
+    for (const file of entries) await document.importBibEntries(await file.text());
     // A refusal is kept in `refused` by `addPictureData`.
     for (const file of pictures) await document.pastePicture(file, file.name).catch(() => {});
     focus();

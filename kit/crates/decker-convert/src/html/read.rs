@@ -3,7 +3,7 @@
 //! The clipboard of Word, of a browser or of a mail program holds HTML written for
 //! their own looks. Only what the document model has is taken from it: headings,
 //! paragraphs, lists, tables, quotations, code, and the bold, italic, underline, strike,
-//! code, sub- and superscript, and links of the text. Everything else (fonts, colours,
+//! code, sub- and superscript, and links of the text. Everything else (fonts, colors,
 //! sizes, `mso-` properties, comments, `<style>`, `<script>`, pictures) is dropped, and no
 //! markup is ever left in the text.
 //!

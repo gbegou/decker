@@ -5,7 +5,7 @@ import type { Script } from "./Script";
 /**
  * The look of the characters of a run of text.
  *
- * The default value is plain text: every switch off, no colour, no style, no link. A style
+ * The default value is plain text: every switch off, no color, no style, no link. A style
  * is built from it by setting what differs; `..CharStyle::default()` means "and the rest
  * as in the default":
  *
@@ -47,11 +47,11 @@ code: boolean,
  */
 script: Script, 
 /**
- * The colour of the characters; `None` is the colour of the text around.
+ * The color of the characters; `None` is the color of the text around.
  */
 color: Color | null, 
 /**
- * The colour behind the characters, as a highlighter's; `None` is no highlight.
+ * The color behind the characters, as a highlighter's; `None` is no highlight.
  */
 highlight: Color | null, 
 /**

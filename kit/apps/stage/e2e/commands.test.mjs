@@ -163,7 +163,7 @@ test("the look of a box is given to another; the boxes of one kind are selected 
   await run(page, "Edit", "copyStyle");
   await pick(page, 1);
   await run(page, "Edit", "pasteStyle");
-  await settled(page, file, (all) => /#aa0000/.test(all[1].text), "the second box in the colour of the first");
+  await settled(page, file, (all) => /#aa0000/.test(all[1].text), "the second box in the color of the first");
 
   await run(page, "Edit", "selectSameKind");
   await run(page, "Arrange", "alignLeft");

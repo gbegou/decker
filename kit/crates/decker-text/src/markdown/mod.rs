@@ -9,7 +9,7 @@
 //! | struck, raised, lowered | `~~struck~~`, `x^2^`, `H~2~O` |
 //! | code | `` `code` `` |
 //! | underlined, small capitals | `[text]{.underline}`, `[text]{.smallcaps}` |
-//! | colour, highlight | `[text]{color="#c00000"}`, `[text]{highlight="#ffff00"}` |
+//! | color, highlight | `[text]{color="#c00000"}`, `[text]{highlight="#ffff00"}` |
 //! | a named character style | `[text]{style="Keyword"}` |
 //! | a language | `[text]{lang=fr}` (`zxx` for no language) |
 //! | a link | `[text](https://typst.app)` |
@@ -32,7 +32,7 @@
 //! A cross-reference, an acronym and a citation in the sentence are all written `@name`,
 //! as pandoc and its filters do. The reader tells them apart with the [`Names`] of the
 //! document: a label is a cross-reference, an acronym key is an acronym, anything else is
-//! a work of the bibliography.
+//! an entry of the bibliography.
 //!
 //! # Lines
 //!
@@ -48,7 +48,7 @@
 //!
 //! - a space at the edge of bold, italic, struck, raised or lowered text is written
 //!   outside the mark and comes back without it (Markdown does not read `**a **b`);
-//! - a citation "in the sentence" of several works, or with words before, comes back
+//! - a citation "in the sentence" of several entries, or with words before, comes back
 //!   aside from the sentence (Markdown has no form for it);
 //! - a formula loses the spaces at its ends, and an empty one becomes `""`.
 //!
@@ -77,7 +77,7 @@ use crate::text::Text;
 
 pub use attrs::Attrs;
 
-/// The names of a document that `@name` can stand for, besides the works of the
+/// The names of a document that `@name` can stand for, besides the entries of the
 /// bibliography.
 ///
 /// A `BTreeSet` is a set kept in order; it is used here, rather than the faster `HashSet`,

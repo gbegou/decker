@@ -183,10 +183,10 @@ export function strokeAt(strokes: readonly InkStroke[], point: InkPoint, reach: 
   return null;
 }
 
-/** The colours offered for the pen, in order: what presenters usually reach for. */
+/** The colors offered for the pen, in order: what presenters usually reach for. */
 export const PEN_COLORS = ["#d81b60", "#1e88e5", "#2e7d32", "#111111", "#f9a825", "#ffffff"] as const;
 
-/** The colours offered for the highlighter. */
+/** The colors offered for the highlighter. */
 export const HIGHLIGHTER_COLORS = ["#ffeb3b", "#76ff03", "#40c4ff", "#ff4081"] as const;
 
 /** The widths offered, in ten-thousandths of the slide's width: thin, medium, thick. */

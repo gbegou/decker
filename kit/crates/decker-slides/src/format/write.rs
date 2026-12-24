@@ -46,7 +46,7 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
     }
 }
 
-/// A colour as `#rrggbb`.
+/// A color as `#rrggbb`.
 fn color(color: Option<Color>) -> Option<String> {
     color.map(Color::to_hex)
 }
@@ -78,7 +78,7 @@ fn author(author: &Author) -> AuthorRecord {
     }
 }
 
-/// Fonts and colours as written.
+/// Fonts and colors as written.
 fn style(style: &Style) -> StyleRecord {
     StyleRecord {
         font: style.font.clone(),

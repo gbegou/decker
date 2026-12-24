@@ -46,8 +46,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   insertFormula: () => void;
   /** Adds an equation and opens its panel. */
   insertEquation: () => void;
-  /** Asks for a `.bib` file and adds its works to the bibliography. */
-  addWorks: () => void;
+  /** Asks for a `.bib` file and adds its entries to the bibliography. */
+  addBibEntries: () => void;
   /** Starts naming what to refer to at the caret, as `@` does. */
   insertCitation: () => void;
   /** Whether the panel of the title block and the layout shows. */
@@ -231,7 +231,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     ...languageCommands(document, window),
     { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
     { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
-    { id: "addWorks", run: window.addWorks },
+    { id: "addBibEntries", run: window.addBibEntries },
     { id: "insertCitation", shortcut: "Mod+Shift+R", run: window.insertCitation },
     { id: "insertNote", shortcut: "Mod+Alt+F", run: () => document.input({ type: "PutNote" }) },
     { id: "insertCode", run: window.insertCode },
@@ -280,7 +280,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     // The bibliography manager.
     { id: "toggleBibliography", run: () => (window.panels.show("bibliography"), window.entered("bibliography")), active: () => window.panels.isDocked("bibliography") },
     ...libraryCommands(document),
-    { id: "newWork", run: () => window.panels.create("bibliography") },
+    { id: "newBibEntry", run: () => window.panels.create("bibliography") },
     // The notation manager.
     { id: "toggleNotations", run: () => (window.panels.show("notations"), window.entered("notations")), active: () => window.panels.isDocked("notations") },
     { id: "newNotation", run: () => window.panels.create("notations") },

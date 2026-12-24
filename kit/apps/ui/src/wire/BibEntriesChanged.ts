@@ -3,9 +3,9 @@ import type { Done } from "./Done";
 import type { ImportReport } from "./ImportReport";
 
 /**
- * What a change of the works did.
+ * What a change of the entries did.
  */
-export type WorkChanged = { 
+export type BibEntriesChanged = { 
 /**
  * The revision of the document after it, as for a command.
  */
@@ -15,7 +15,7 @@ done: Done,
  */
 file: string, 
 /**
- * The key of the work added or changed, when the change was about one.
+ * The key of the entry added or changed, when the change was about one.
  */
 key: string | null, 
 /**
@@ -31,6 +31,6 @@ copied: Array<string>,
  */
 clashes: Array<string>, 
 /**
- * How many works a keyword change or a removal wrote again or took out.
+ * How many entries a keyword change or a removal wrote again or took out.
  */
 count: number, };

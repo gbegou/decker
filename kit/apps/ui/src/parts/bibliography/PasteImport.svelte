@@ -1,5 +1,5 @@
 <!--
-  Adding works from outside: BibTeX pasted into a box, or a `.bib` or CSL-JSON file chosen
+  Adding entries from outside: BibTeX pasted into a box, or a `.bib` or CSL-JSON file chosen
   on the disk. What was added, and what was already there, is said by the panel.
 -->
 <script lang="ts">

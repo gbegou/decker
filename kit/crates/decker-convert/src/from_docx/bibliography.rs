@@ -1,16 +1,16 @@
-//! The works cited through a reference manager, written as a BibTeX file beside the
+//! The entries cited through a reference manager, written as a BibTeX file beside the
 //! document.
 //!
-//! Each manager keeps the data of the works a citation cites in the citation's field:
+//! Each manager keeps the data of the entries a citation cites in the citation's field:
 //!
 //! - Zotero and Mendeley: `ADDIN ZOTERO_ITEM CSL_CITATION {…}`, CSL JSON whose
-//!   `citationItems` hold each work's `itemData`;
+//!   `citationItems` hold each entry's `itemData`;
 //! - EndNote: `ADDIN EN.CITE <EndNote><Cite>…<record>…</record></Cite></EndNote>`, with
 //!   the XML sometimes stored apart, in base64, in a field `ADDIN EN.CITE.DATA` inside;
 //! - Word's own manager: `CITATION Lov43 \l 1033 \m Fou22`, the tags of sources kept in
 //!   a part of the package (`customXml/item1.xml`, a `b:Sources`).
 //!
-//! Each work is read as a CSL item (a JSON object), then written as a BibTeX entry under
+//! Each entry is read as a CSL item (a JSON object), then written as a BibTeX entry under
 //! a key made of its first author's name and its year (`lovelace1843`).
 
 use std::collections::HashMap;
@@ -21,28 +21,28 @@ use serde_json::Value;
 use super::package::Package;
 use super::File;
 
-/// The name of the BibTeX file of the works.
+/// The name of the BibTeX file of the entries.
 const BIBLIOGRAPHY_FILE: &str = "references.bib";
 
-/// The key of a work's data that holds the place cited, read from the citation
+/// The key of an entry's data that holds the place cited, read from the citation
 /// (`p. 12`).
 const LOCATOR: &str = "x-decker-locator";
 
 /// The namespace of the sources of Word's citation manager.
 const SOURCES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/bibliography";
 
-/// The works cited so far.
+/// The entries cited so far.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Works {
+pub(super) struct Bibliography {
     /// The sources of Word's own manager, as CSL items whose `id` is their tag.
     sources: Vec<Value>,
-    /// The key given to each work, by its id in the manager.
+    /// The key given to each entry, by its id in the manager.
     keys: HashMap<String, String>,
-    /// The works, in the order of their first citation: key and BibTeX entry.
+    /// The entries, in the order of their first citation: key and BibTeX entry.
     entries: Vec<(String, String)>,
 }
 
-impl Works {
+impl Bibliography {
     /// Reads the sources of Word's own manager, from the parts of the package that hold
     /// them.
     pub(super) fn sources(&mut self, package: &Package) {
@@ -60,25 +60,25 @@ impl Works {
         }
     }
 
-    /// The items of a citation of the works given, each work given a key the first
+    /// The items of a citation of the entries given, each entry given a key the first
     /// time it is cited.
-    pub(super) fn cite(&mut self, works: Vec<Value>) -> Vec<CitationItem> {
+    pub(super) fn cite(&mut self, entries: Vec<Value>) -> Vec<CitationItem> {
         let mut items = Vec::new();
-        for work in works {
-            let id = work.get("id").map(Value::to_string).unwrap_or_default();
+        for entry in entries {
+            let id = entry.get("id").map(Value::to_string).unwrap_or_default();
             let key = match self.keys.get(&id) {
                 Some(key) => key.clone(),
                 None => {
                     let taken: Vec<String> = self.entries.iter().map(|(key, _)| key.clone()).collect();
-                    let key = key(&work, &taken);
-                    self.entries.push((key.clone(), bibtex(&work, &key)));
+                    let key = key(&entry, &taken);
+                    self.entries.push((key.clone(), bibtex(&entry, &key)));
                     if !id.is_empty() && id != "null" {
                         self.keys.insert(id, key.clone());
                     }
                     key
                 }
             };
-            let locator = work.get(LOCATOR).and_then(Value::as_str).unwrap_or_default().to_string();
+            let locator = entry.get(LOCATOR).and_then(Value::as_str).unwrap_or_default().to_string();
             items.push(CitationItem { key, prefix: String::new(), locator });
         }
         items
@@ -87,14 +87,14 @@ impl Works {
     /// The items of a citation of Word's own manager, from the tags it names: empty when
     /// none of its sources is in the file.
     pub(super) fn cite_tags(&mut self, instruction: &str) -> Vec<CitationItem> {
-        let works: Vec<Value> = word_citation(instruction)
+        let entries: Vec<Value> = word_citation(instruction)
             .iter()
             .filter_map(|tag| self.sources.iter().find(|source| source["id"] == tag.as_str()).cloned())
             .collect();
-        self.cite(works)
+        self.cite(entries)
     }
 
-    /// The BibTeX file of the works cited, if any were.
+    /// The BibTeX file of the entries cited, if any were.
     pub(super) fn file(&self) -> Option<File> {
         if self.entries.is_empty() {
             return None;
@@ -104,7 +104,7 @@ impl Works {
     }
 }
 
-/// The works of a citation field of Zotero or Mendeley (`ADDIN ZOTERO_ITEM CSL_CITATION
+/// The entries of a citation field of Zotero or Mendeley (`ADDIN ZOTERO_ITEM CSL_CITATION
 /// {…}`), in their order; `None` when the instruction holds none.
 pub(super) fn csl_citation(instruction: &str) -> Option<Vec<Value>> {
     let at = instruction.find('{')?;
@@ -133,7 +133,7 @@ pub(super) fn csl_citation(instruction: &str) -> Option<Vec<Value>> {
     (!data.is_empty()).then_some(data)
 }
 
-/// The works of an EndNote citation field (`ADDIN EN.CITE <EndNote>…</EndNote>`), as
+/// The entries of an EndNote citation field (`ADDIN EN.CITE <EndNote>…</EndNote>`), as
 /// CSL items whose `id` is EndNote's record number.
 pub(super) fn endnote(instruction: &str) -> Option<Vec<Value>> {
     let start = instruction.find("<EndNote>")?;
@@ -359,10 +359,10 @@ fn names(item: &Value, role: &str) -> Vec<String> {
         .collect()
 }
 
-/// A key for a work: the first author's family name and the year (`lovelace1843`),
+/// A key for an entry: the first author's family name and the year (`lovelace1843`),
 /// made unique among `taken` with a letter.
 fn key(item: &Value, taken: &[String]) -> String {
-    // The key the work had (Better BibTeX writes it).
+    // The key the entry had (Better BibTeX writes it).
     let own = field(item, "citation-key");
     if !own.is_empty() && !taken.contains(&own) && own.chars().all(|c| c.is_alphanumeric() || "_-:.".contains(c)) {
         return own;

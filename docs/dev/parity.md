@@ -52,12 +52,12 @@ day or two, medium about a week, large more.
 |---|---|---|---|
 | 1 | **Old files do not open, and there is no way to bring them over.** A `paper.md` is refused (header fields `math_preamble`, `[bibliography]`, `[notations]` are unknown), a `.deck` folder (`deck.json`), a `.deckz` and a `.fig.json` drawing are not read. The design accepts this (design.md, line 11), but the owner's own documents and `examples/` are in the old format. A `decker migrate` (paper.md → document.md, deck.json → presentation.toml, .fig.json → .drawing) or at least a documented route through the old program's exports is needed before the old code is deleted. | medium | `decker-convert` (`from_old/`), `decker-cli` |
 | 2 | (closed for documents; see the tables) **No spell checking.** The old Write underlined misspelt words (English and French bundled, Hunspell dictionaries of the computer, add to dictionary, ignore all). Promised by design.md, line 250. | medium | `decker-session` (per block, cached), `apps/ui` |
-| 3 | (bibliography closed: see the tables) **No notation manager** (notations, acronyms, styles, groups, languages), no import of a LaTeX preamble into notations, no export of the notations. The library edits them (`decker-science/src/notations/edit.rs`). The bibliography manager is done (`apps/ui/src/parts/bibliography/`; fetching a work by DOI or arXiv is left out). | large | `apps/ui` (a panel), `decker-host` calls; LaTeX → notations reader in `decker-science` |
-| 4 | (closed: see the tables) **Character formatting in Write is short:** no superscript, subscript, small capitals, highlight, colour, link (Ctrl+K, open a link), character style of one's own. The library has them all (`decker-text` `StyleChange`). | small | `apps/write/src/commands.ts`, `apps/ui` |
+| 3 | (bibliography closed: see the tables) **No notation manager** (notations, acronyms, styles, groups, languages), no import of a LaTeX preamble into notations, no export of the notations. The library edits them (`decker-science/src/notations/edit.rs`). The bibliography manager is done (`apps/ui/src/parts/bibliography/`; fetching an entry by DOI or arXiv is left out). | large | `apps/ui` (a panel), `decker-host` calls; LaTeX → notations reader in `decker-science` |
+| 4 | (closed: see the tables) **Character formatting in Write is short:** no superscript, subscript, small capitals, highlight, color, link (Ctrl+K, open a link), character style of one's own. The library has them all (`decker-text` `StyleChange`). | small | `apps/write/src/commands.ts`, `apps/ui` |
 | 5 | (closed: see the tables) **Insert menu of Write is short:** no page break (Ctrl+Enter), table of contents, list of figures/tables, index entry and index, list of symbols, list of acronyms, block of raw Typst; no heading shortcuts (Ctrl+Alt+1/2/3/0). The blocks exist (`BlockKind::PageBreak`, `Listing`, `Raw`, inline `IndexMark`). | small | `apps/write`, `decker-session` input |
 | 6 | (closed: `definitions.typ`, `typst_template`) **Typst definitions of one's own are gone from documents:** no `math_preamble`, so no `#let` for formulas, no paragraph or character styles defined in Typst (they print plain), and a Typst template of one's own (`typst_template`) is stored in the layout but never used by the typesetter. | medium | `decker-doc` (metadata), `decker-typeset/src/write` |
 | 7 | (closed: bundled packages, `fonts/`) **No bundled Typst packages and no `fonts/` folder.** CeTZ and cetz-plot are not served (`decker-typeset/src/engine.rs`, line 289), so old figures, plots and the Python plot helpers do not typeset; fonts in a document's or presentation's `fonts/` are never loaded (`Engine::with_fonts` is never called with them). | small | `decker-typeset` (engine, files) |
-| 8 | (closed but for dragging in the timeline: see the tables) **Builds can hardly be edited in Stage:** only "appear at the next click" and remove. No disappear, no move/size/turn/colour step by dragging at a click, no timeline, no on click / with / after previous, no delay or easing, no "view the slide at click n" on the canvas. The model has all of it (`decker-slides/src/animation.rs`, commands `MoveStep`, `ChangeStep`). | medium | `apps/ui/src/parts/slides/Builds.svelte`, canvas |
+| 8 | (closed but for dragging in the timeline: see the tables) **Builds can hardly be edited in Stage:** only "appear at the next click" and remove. No disappear, no move/size/turn/color step by dragging at a click, no timeline, no on click / with / after previous, no delay or easing, no "view the slide at click n" on the canvas. The model has all of it (`decker-slides/src/animation.rs`, commands `MoveStep`, `ChangeStep`). | medium | `apps/ui/src/parts/slides/Builds.svelte`, canvas |
 | 9 | (closed: see the tables) **Figure, table and heading panels of Write lack fields:** panels of a figure, crop, landscape page, across the columns, merged cells, column widths, unnumbered heading, appendices, number a list from. All in the model; only typed in the source. | small | `apps/ui/src/parts/Inspector.svelte` |
 | 10 | (partly closed: video, Typst figure, plan slide, distribute, mirror; see the tables) **Stage lacks tools of the old editor:** insert a video, a Typst figure, a plan slide; (closed) freehand and Bézier paths and point editing; distribute; mirror of shapes; the element's right-click menu; table cell merge, fill and column widths; crop and mask of pictures; a video's playback panel; subsections; section headers in the sorter. | medium | `apps/stage`, `apps/ui/src/parts/slides` |
 | 11 | (closed: see the tables) **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
@@ -112,7 +112,7 @@ Kit paths are under `kit/`.
 | Superscript, subscript (Ctrl+Shift+=, Ctrl+=) | `papers.md`, line 29 | **has**: `superscript`, `subscript` (`apps/write/src/formatCommands.ts`) |
 | Small capitals (Ctrl+Shift+K) | `papers.md`, line 30 | **has**: `smallCaps` |
 | Highlight (Ctrl+Shift+H) | `papers.md`, line 31 | **has**: `highlight` |
-| Colour, size, font of words | `papers.md`, line 660 | **partly**: colour has (`textColor`, `apps/ui/src/parts/FormatBar.svelte`); size and font are not in the model (`decker-text/src/style.rs`) |
+| Color, size, font of words | `papers.md`, line 660 | **partly**: color has (`textColor`, `apps/ui/src/parts/FormatBar.svelte`); size and font are not in the model (`decker-text/src/style.rs`) |
 | Code (monospace) | not in the old app | **has** (new): `code`, Mod+E |
 | Clear formatting | not in the old app | **has** (new): `clearStyle` |
 | Links: Ctrl+K, edit, remove, open; Ctrl+click opens | `papers.md`, lines 250–253; `paper_open_link` | **has**: `link` (Mod+K: add, change from inside it), `openLink`, `removeLink`; the Rust call `OpenAddress` (`decker-host/src/address.rs`) opens web and mail addresses only |
@@ -120,7 +120,7 @@ Kit paths are under `kit/`.
 | Character styles of one's own (Typst functions) | `papers.md`, lines 175–186 | **has**: `charStyle`, `clearCharStyle` apply and clear a name; a function of that name in `definitions.typ` prints it (`decker-typeset/template/decker.typ`, `styled-text`) |
 | Inline formula `$…$`, shown as source while the caret is in it | `papers.md`, lines 41–46 | **has**: `insertFormula` (Mod+M), the formula panel |
 | Footnote `^[…]` | `papers.md`, line 690 | **has**: `insertNote` (Mod+Alt+F) |
-| Completion after `@` (labels, works, acronyms) | `papers.md`, line 43 | **has**: `apps/ui/src/document/completion.ts`; also notations in a formula (new) |
+| Completion after `@` (labels, entries, acronyms) | `papers.md`, line 43 | **has**: `apps/ui/src/document/completion.ts`; also notations in a formula (new) |
 | Citation with locator `@key[p. 12]`, reference forms `[]`, `[Fig.]`, `[page]` | `papers.md`, lines 675–683 | **has**: citation and reference panels (`citation.locator`, `reference.form`) |
 | Acronyms, first use long | `notations.md` | **has**: inline `Acronym` (`decker-text/src/inline.rs`) |
 | Index entry (Alt+Shift+X), `[term]{index}` | `papers.md`, lines 226–234 | **has**: `insertIndexEntry` (Mod+Alt+X), `apps/ui/src/parts/inspect/IndexPanel.svelte` |
@@ -174,7 +174,7 @@ Kit paths are under `kit/`.
 |---|---|---|
 | Title, authors, abstract, keywords, date, language | `papers.md`, line 199 | **has**: `apps/ui/src/parts/DocumentPanel.svelte` |
 | Authors' affiliations, email, corresponding | `papers.md`, line 628 | **partly**: name and email in the panel; affiliations, ORCID, corresponding in the source (`history.md`) |
-| Bibliography: new, import a `.bib`, edit, paste BibTeX, cite | `papers.md`, lines 199–205; `docs/src/citations.md`; `apps/deck-app/src/lib/Bibliography.svelte` | **has**: the Bibliography panel (View menu, `toggleBibliography`, Insert > New work): list with search and sort, form by entry type, delete, duplicate, rename a key (citations follow), paste BibTeX, import a `.bib` or CSL-JSON file, Cite at the caret, uses that go to their place, marks for uncited works and missing fields; the file is edited without rewriting what was not touched (`decker-science/src/bib/source.rs`); keywords as chips with suggestions, a Keywords view (rename, merge, delete, near-duplicates), a master library (per-person setting) to cite and copy from, and "keep only cited works". Left out: fetching a work by DOI or arXiv |
+| Bibliography: new, import a `.bib`, edit, paste BibTeX, cite | `papers.md`, lines 199–205; `docs/src/citations.md`; `apps/deck-app/src/lib/Bibliography.svelte` | **has**: the Bibliography panel (View menu, `toggleBibliography`, Insert > New entry): list with search and sort, form by entry type, delete, duplicate, rename a key (citations follow), paste BibTeX, import a `.bib` or CSL-JSON file, Cite at the caret, uses that go to their place, marks for uncited entries and missing fields; the file is edited without rewriting what was not touched (`decker-science/src/bib/source.rs`); keywords as chips with suggestions, a Keywords view (rename, merge, delete, near-duplicates), a master library (per-person setting) to cite and copy from, and "keep only cited entries". Left out: fetching an entry by DOI or arXiv |
 | Citation style, CSL file of the folder | `papers.md`, lines 201–203 | **has**: `layout.citations`; `decker-science/src/csl.rs`. Adding a `.csl` is by hand |
 | Notations: new, import a `.toml`, insert, language, tags | `papers.md`, lines 205–210 | **has**: the Notations panel adds, edits (with tags and group) and inserts entries, edits the languages of the file, writes a symbol per language, and takes entries from a master `notations.toml` |
 | Notation manager (notations, acronyms, styles, groups, languages; rename follows) | `docs/src/notations.md`; `apps/deck-app/src/lib/NotationManager.svelte` | **has**: the Notations panel (View menu, `toggleNotations`, Insert > New notation): list with search and groups, add and edit notations, acronyms and abbreviations, delete, duplicate, move up or down, new group, rename (formulas and acronyms follow, one undo), insert at the caret, click a use to go to it, mark unused entries, acronyms used and not defined; `notations.toml` is edited section by section and keeps its comments and order (`decker-science/src/notations/source.rs`). A master notations library (setting `notations_library`) lists entries with search and groups, adds them with what they need, updates and sends them, adds the missing ones and keeps only the used; symbols, units and descriptions are written per language with the file's default as fallback. Left out: a typeset preview of the symbol, editing styles, decker Stage |
@@ -230,7 +230,7 @@ Kit paths are under `kit/`.
 | Save as; a `.deckz` single file | `keys.md`; `docs/src/reuse.md` | **missing** |
 | Thumbnails: go, reorder by drag and Ctrl+Up/Down, several chosen | `docs/src/slides.md` | **has**: `apps/ui/src/parts/slides/Sorter.svelte` |
 | Slide menu: new after (with a layout), duplicate, hide, delete | `slides.md` | **has**: `SlideMenu.svelte` |
-| New plan slide; plan colours, subsections | `slides.md`, lines 41–54 | **has**: Slide › New plan slide, Insert › Plan (`AddPresetSlide`, `edit/preset.rs`), its panel (`OUTLINE` in `slides/fields.ts`) |
+| New plan slide; plan colors, subsections | `slides.md`, lines 41–54 | **has**: Slide › New plan slide, Insert › Plan (`AddPresetSlide`, `edit/preset.rs`), its panel (`OUTLINE` in `slides/fields.ts`) |
 | Sections | `slides.md`, lines 25–40 | **has**: `section` field in the slide panel, Slide › New section; the names stand in the strip of slides, where they fold, choose and rename their section |
 | Subsections | `slides.md` | **has**: `inspect.subsection` in the slide panel |
 | Speaker notes | `slides.md`, lines 56–62 | **has**: `Notes.svelte` |
@@ -257,7 +257,7 @@ Kit paths are under `kit/`.
 | Position and size as numbers | `arranging.md` | **has**: `fields.ts` (x, y, width, height, rotation) |
 | Typing on the slide (caret, words, mouse) | `docs/src/text.md` | **has**: `decker-session/src/slides/typing.rs` |
 | Bold, italic (and underline, strike) of a selection | `text.md` | **has**: Stage's Format menu |
-| Size, colour, font of selected characters | `text.md`, lines 27–31 | **partly**: font and size by paragraph in the panel; colour of characters not offered |
+| Size, color, font of selected characters | `text.md`, lines 27–31 | **partly**: font and size by paragraph in the panel; color of characters not offered |
 | Paragraph alignment, bullets by level | `text.md` | **has**: `inspect.align`, `inspect.bullet*` |
 | Vertical alignment, shrink on overflow | `text.md`, lines 36–48 | **has**: `inspect.vertical`, `inspect.shrink` |
 | Fill and outline of boxes and shapes | `text.md`, line 50 | **has**: `inspect.fill`, `inspect.stroke` |
@@ -278,7 +278,7 @@ Kit paths are under `kit/`.
 |---|---|---|
 | Appear on click | `docs/src/steps.md` | **has**: `Builds.svelte` "Appear on next click" |
 | Disappear on click | `steps.md` | **has**: `Builds.svelte` "Disappear" |
-| Move, grow, spin, fill colour, text colour steps (drag at a click) | `steps.md`, lines 69–79 | **has**: a drag or a turn on the canvas viewed at a click (`SlideCanvas.svelte`, `PlaceAt`, `RotateAt`); buttons Move, Turn, Colour the text and the fields of a step |
+| Move, grow, spin, fill color, text color steps (drag at a click) | `steps.md`, lines 69–79 | **has**: a drag or a turn on the canvas viewed at a click (`SlideCanvas.svelte`, `PlaceAt`, `RotateAt`); buttons Move, Turn, Color the text and the fields of a step |
 | Timeline: drag between clicks, order within a click | `steps.md`, lines 21–37 | **partly**: `Timeline.svelte` lists the builds click by click; a step's click and rank are fields; no dragging |
 | On click / with previous / after previous, with the slide | `steps.md`, lines 38–48 | **has**: the step's click and "Starts with / after the step before" (`STEP` in `slides/fields.ts`); "with the slide" is click 0 |
 | Duration, delay, easing | `steps.md`, line 70 | **has**: fields of the step |
@@ -297,7 +297,7 @@ Kit paths are under `kit/`.
 | Placeholders: add, rename, style, prefix | `layouts.md`, lines 80–107 | **partly**: outlined on the layout's page, added, removed, placed and styled from the panel (`Places.svelte`); not renamed, not dragged on the page |
 | Overrides of a layout: shown, ↺ back to theme, ⇪ to theme, reset all | `layouts.md`, lines 92–98 | **missing** in the window |
 | Hide the theme's elements | `layouts.md`, line 109 | **has**: `design.hideTheme` in the panel of a layout |
-| Theme fonts and colours (font, size, colour, accent, background) | `layouts.md`, lines 130–150 | **has**: `inspect.designFont`, `inspect.accent`… |
+| Theme fonts and colors (font, size, color, accent, background) | `layouts.md`, lines 130–150 | **has**: `inspect.designFont`, `inspect.accent`… |
 | Palette of swatches | `layouts.md`, line 132 | **partly**: in the model, no field |
 | Variables `{{section}}`, `{{slide}}`, `{{slides}}`, `{{title}}`, `{{date}}` | `docs/src/variables.md` | **has**: `decker-typeset/src/slides/variables.rs` |
 | `{{deck}}` | `variables.md` | **partly**: renamed `{{presentation}}`; `{{date}}` is now the title block's date, not today's |
@@ -339,7 +339,7 @@ Kit paths are under `kit/`.
 | PowerPoint import: table styles baked in; symbol fonts (Wingdings) to Unicode | `import.md`, lines 30–35, 25–28 | **missing**: not found in `from_pptx` |
 | Typst project of a presentation | `export.md`, lines 62–92 | **has**: `exportTypst` in Stage, `decker export talk --to typst` (`decker-convert/src/typst_project.rs`) |
 | SVG of each slide | `docs/src/converter.md` (`render`) | **has**: `exportSvg`, `exportPng`, `decker export talk --to svg` (or `png`) |
-| Insert slides from another presentation | `docs/src/reuse.md` | **has**: `slidesFrom` (thumbnails, several at once, their look or ours), from a `.dks`, a folder or a `.pptx`; pictures, videos, drawings, notations, works and definitions come along (`decker-session/src/slides/{reuse,carry}.rs`); Python `insert_from` |
+| Insert slides from another presentation | `docs/src/reuse.md` | **has**: `slidesFrom` (thumbnails, several at once, their look or ours), from a `.dks`, a folder or a `.pptx`; pictures, videos, drawings, notations, entries and definitions come along (`decker-session/src/slides/{reuse,carry}.rs`); Python `insert_from` |
 
 ### Formulas, notations, bibliography (shared)
 
@@ -388,7 +388,7 @@ Kit paths are under `kit/`.
 
 | Capability | Old | Kit |
 |---|---|---|
-| `decker` package (`decker-slides` on PyPI): `new`, `load`, `save`, slides, elements, layouts | `python/decker/__init__.py`, `docs/src/python.md` | **partly**: `decker-kit` (`kit/python`) opens, edits and exports documents and presentations (slides, elements, layouts, selection), and reads works and notations; not published |
+| `decker` package (`decker-slides` on PyPI): `new`, `load`, `save`, slides, elements, layouts | `python/decker/__init__.py`, `docs/src/python.md` | **partly**: `decker-kit` (`kit/python`) opens, edits and exports documents and presentations (slides, elements, layouts, selection), and reads entries and notations; not published |
 | `add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`; `appear`, `disappear`, `move_to`, `color_at` | `python.md`, lines 104–119 | **has**: `Slide.add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`, `add_references`; `Element.appear`, `disappear`, `move_to`, `color_at`, checked, each one step of undo (`kit/python/decker/_builds.py`) |
 | `add_plot`, `add_bars`, `Series` (CeTZ figures from data) | `python.md`, lines 46–74 | **partly**: dropped for CeTZ; `decker.plot` sizes a matplotlib figure to the text width |
 | `python -m decker run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | `python.md`, lines 33–42 | **partly**: `python -m decker run macro.py folder [--dry-run]` runs a macro against a folder; no `--slide`, no `info`, no `decker-py` |
