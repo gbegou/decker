@@ -86,7 +86,7 @@ impl Writer<'_> {
         out
     }
 
-    /// Writes a picture, cut and mirrored, with its caption under it when it has one.
+    /// Writes a picture, cut and flipped, with its caption under it when it has one.
     ///
     /// An ellipse is drawn as a box whose corners are rounded by half its shorter side:
     /// a circle for a square picture, a rounded oblong otherwise. Typst clips to a

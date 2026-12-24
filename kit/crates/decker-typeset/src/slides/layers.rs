@@ -1,20 +1,20 @@
 //! The layers of a slide with builds: what a window needs to play its clicks.
 //!
-//! A window that presents a slide moves, turns and fades its elements, which a picture of
+//! A window that presents a slide moves, rotates and fades its elements, which a picture of
 //! the whole slide does not allow. So the slide is typeset in pieces, laid one over the
 //! other by the window in the order of [`LayerOf::rank`]:
 //!
 //! - the elements that never change, together: what is behind the first element that
 //!   changes (with the background and the layout) is one picture, what is between two such
 //!   elements is another;
-//! - each element that changes, alone, unturned, on a page of its own size with
+//! - each element that changes, alone, unrotated, on a page of its own size with
 //!   [`LAYER_MARGIN`] around it (what an element draws may go beyond its frame). It has
 //!   one picture for each of its *states*: what it draws besides where it is (its size,
 //!   its colors, the parts that have come);
 //! - the notes at the foot of the slide, last, when it has any: one picture for each
 //!   click that shows others. The elements only mark them.
 //!
-//! The place, the turn and the opacity of an element are not drawn: the window gives them
+//! The place, the rotation and the opacity of an element are not drawn: the window gives them
 //! (`appearanceAt` and `timelineOf` in the front end), from the same steps as
 //! [`decker_slides::Appearance::at`].
 //!
@@ -52,7 +52,7 @@ pub struct LayerOf {
 /// share a picture.
 #[derive(Debug, Clone, PartialEq)]
 struct State {
-    /// How it is shown, moved to the origin, unturned, fully seen.
+    /// How it is shown, moved to the origin, unrotated, fully seen.
     shown: Shown,
     /// The click, when the elements inside it (a group) have builds of their own.
     inside: Option<u32>,

@@ -1,5 +1,5 @@
-// The commands of decker Stage's Arrange menu: order, groups, alignment and spreading
-// (to the selection or to the slide), turning and mirroring, the format painter, locking
+// The commands of decker Stage's Arrange menu: order, groups, alignment and distributing
+// (to the selection or to the slide), rotating and flipping, the format painter, locking
 // and hiding, selecting every element of a kind; and the snapping and the clicks of the
 // View menu.
 //
@@ -15,11 +15,11 @@ import type { Axis } from "$ui/wire/Axis";
 import type { Container } from "$ui/wire/Container";
 import type { ElementId } from "$ui/wire/ElementId";
 import type { Order } from "$ui/wire/Order";
-import { sameKind, turnedBy } from "$ui/slides/arrange";
+import { sameKind, rotatedBy } from "$ui/slides/arrange";
 
 /** What these commands need from the window. */
 export interface ArrangeWindow {
-  /** Whether aligning and spreading go by the slide rather than by the selection. */
+  /** Whether aligning and distributing go by the slide rather than by the selection. */
   alignToSlide: boolean;
   /** What a drag snaps to, and the grid shown. */
   snapping: Snapping;
@@ -45,7 +45,7 @@ export function arrangeCommands(presentation: OpenPresentation, window: ArrangeW
     enabled: elements,
     run: () => presentation.run(window.alignToSlide ? { type: "AlignToSlide", value: alignment } : { type: "Align", value: alignment }),
   });
-  /** A command that spreads the elements selected along an axis. */
+  /** A command that distributes the elements selected along an axis. */
   const distribute = (id: CommandId, axis: Axis): Command => ({
     id,
     // Between the first and the last, three are needed; across the slide, one does.
@@ -59,14 +59,14 @@ export function arrangeCommands(presentation: OpenPresentation, window: ArrangeW
     enabled: elements,
     run: () => presentation.run({ type: "Reorder", value: order }),
   });
-  /** A command that turns the elements selected by a quarter. */
-  const turn = (id: CommandId, by: number): Command => ({
+  /** A command that rotates the elements selected by a quarter. */
+  const rotate = (id: CommandId, by: number): Command => ({
     id,
     enabled: elements,
-    run: () => presentation.run({ type: "Rotate", value: turnedBy(first()?.attrs.rotation ?? 0, by) }),
+    run: () => presentation.run({ type: "Rotate", value: rotatedBy(first()?.attrs.rotation ?? 0, by) }),
   });
-  /** A command that mirrors the elements selected. */
-  const mirror = (id: CommandId, axis: Axis): Command => ({ id, enabled: elements, run: () => presentation.run({ type: "Mirror", value: axis }) });
+  /** A command that flips the elements selected. */
+  const flip = (id: CommandId, axis: Axis): Command => ({ id, enabled: elements, run: () => presentation.run({ type: "Flip", value: axis }) });
 
   return [
     reorder("bringToFront", "Front", "Mod+Shift+]"),
@@ -84,10 +84,10 @@ export function arrangeCommands(presentation: OpenPresentation, window: ArrangeW
     distribute("distributeHorizontally", "Horizontal"),
     distribute("distributeVertically", "Vertical"),
     { id: "alignToSlide", active: () => window.alignToSlide, run: () => (window.alignToSlide = !window.alignToSlide) },
-    turn("rotateRight", 90),
-    turn("rotateLeft", -90),
-    mirror("flipHorizontal", "Horizontal"),
-    mirror("flipVertical", "Vertical"),
+    rotate("rotateRight", 90),
+    rotate("rotateLeft", -90),
+    flip("flipHorizontal", "Horizontal"),
+    flip("flipVertical", "Vertical"),
     { id: "copyStyle", shortcut: "Mod+Alt+C", enabled: () => chosen().length === 1, run: () => (style = chosen()[0] ?? null) },
     {
       id: "pasteStyle",

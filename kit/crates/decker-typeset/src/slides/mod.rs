@@ -4,7 +4,7 @@
 //!
 //! 1. [`write()`]: the presentation becomes Typst source, one page a slide (or a click,
 //!    see [`Pages`]), of every slide or of the slides of one output (the talk or the
-//!    handout, [`Options::output`]). Each element is placed at its rectangle, turned by its rotation;
+//!    handout, [`Options::output`]). Each element is placed at its rectangle, rotated by its rotation;
 //!    what it is (`slides.text-box(..)`, `slides.picture(..)`…) is a call of a function
 //!    of the template. The texts inside are written by the document's own writer of
 //!    texts, so a citation, a formula or an acronym is printed as in a document.

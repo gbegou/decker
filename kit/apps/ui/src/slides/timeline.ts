@@ -10,7 +10,7 @@
 // starts with it, a step "after" it starts when it ends; each then waits its own delay.
 //
 // An element is drawn as pictures, one for each of its *states* (its size, its colors,
-// the parts revealed: see layers.rs in decker-typeset). Its place, turn and opacity are
+// the parts revealed: see layers.rs in decker-typeset). Its place, rotation and opacity are
 // worked out here for the picture to be put at; when the state changes too, the new
 // picture comes in over the old one (`mixed`).
 //
@@ -163,7 +163,7 @@ export function eased(easing: Easing, share: number): number {
 
 /** An element at an instant of a click. */
 export interface Frame {
-  /** Where it is, how turned and how visible. (Its colors are those of its pictures.) */
+  /** Where it is, how rotated and how visible. (Its colors are those of its pictures.) */
   appearance: Appearance;
   /** How much of the picture of the click is there over the picture of the click before, from 0 to 1. */
   mixed: number;
@@ -182,7 +182,7 @@ function rectBetween(from: Rect, to: Rect, share: number): Rect {
   };
 }
 
-/** Whether a change asks for another picture of the element: anything but its place, turn or opacity. */
+/** Whether a change asks for another picture of the element: anything but its place, rotation or opacity. */
 function redraws(changes: Step["changes"] | null, before: Appearance): boolean {
   if (!changes || changes.fill || changes.color) return true;
   const rect = changes.rect;
@@ -244,7 +244,7 @@ export interface Placed {
   opacity: number;
 }
 
-/** Where an appearance puts a box (a video) on a slide of `size` points: its rectangle in percents of the slide, turned about its centre. */
+/** Where an appearance puts a box (a video) on a slide of `size` points: its rectangle in percents of the slide, rotated about its centre. */
 export function placedAt(appearance: Appearance, size: { width: number; height: number }): Placed {
   const percent = (value: number, of: number) => `${of > 0 ? (value / of) * 100 : 0}%`;
   return {
@@ -260,7 +260,7 @@ export function placedAt(appearance: Appearance, size: { width: number; height: 
 /**
  * The CSS transform that puts a picture at an appearance. The picture shows a box of `drawn`
  * points and stands with that box centred on the slide's top left corner; it is moved to
- * the appearance's centre, turned, and stretched to the appearance's size. `scale` is the pixels of a
+ * the appearance's centre, rotated, and stretched to the appearance's size. `scale` is the pixels of a
  * point.
  */
 export function transformTo(appearance: Appearance, drawn: { width: number; height: number }, scale: number): string {

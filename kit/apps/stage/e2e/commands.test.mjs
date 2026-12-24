@@ -95,7 +95,7 @@ async function boxes() {
   return opened;
 }
 
-/** Aligning and spreading: the edge or the middle of each box, and what it must be. */
+/** Aligning and distributing: the edge or the middle of each box, and what it must be. */
 const ALIGNED = {
   alignLeft: ([x]) => x,
   alignCenter: ([x, , w]) => x + w / 2,
@@ -118,7 +118,7 @@ test("the six alignments line the boxes up by the edge they name, and undo puts 
   await page.close();
 });
 
-test("boxes spread evenly, turned, mirrored, sent back, locked and hidden are so in the file", async () => {
+test("boxes distributed, rotated, flipped, sent back, locked and hidden are so in the file", async () => {
   const { page, file } = await boxes();
   await run(page, "Arrange", "distributeHorizontally");
   const gaps = (all, from, size) => {
@@ -129,14 +129,14 @@ test("boxes spread evenly, turned, mirrored, sent back, locked and hidden are so
   await run(page, "Arrange", "distributeVertically");
   await settled(page, file, (all) => new Set(gaps(all, 1, 3)).size === 1, "the same room between the boxes, down");
   await run(page, "Arrange", "rotateRight");
-  await settled(page, file, (all) => all.every((one) => /rotation = 90/.test(one.text)), "the boxes turned");
+  await settled(page, file, (all) => all.every((one) => /rotation = 90/.test(one.text)), "the boxes rotated");
   await run(page, "Arrange", "rotateLeft");
-  await settled(page, file, (all) => all.every((one) => !/rotation = /.test(one.text)), "the boxes turned back");
-  // Mirrored together: what was at the top of the three is at the bottom.
+  await settled(page, file, (all) => all.every((one) => !/rotation = /.test(one.text)), "the boxes rotated back");
+  // Flipped together: what was at the top of the three is at the bottom.
   const up = (await elements(page, file)).map((one) => one.rect);
   const edge = Math.min(...up.map((one) => one[1])) + Math.max(...up.map((one) => one[1] + one[3]));
   await run(page, "Arrange", "flipVertical");
-  await settled(page, file, (all) => all.every((one, at) => Math.abs(one.rect[1] - (edge - up[at][1] - up[at][3])) < 0.1), "the boxes mirrored");
+  await settled(page, file, (all) => all.every((one, at) => Math.abs(one.rect[1] - (edge - up[at][1] - up[at][3])) < 0.1), "the boxes flipped");
   await page.keyboard.press("Control+z");
 
   // The first box alone, from the back to the front and back again.

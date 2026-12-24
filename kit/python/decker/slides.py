@@ -165,15 +165,15 @@ class Element:
         y: float | None = None,
         width: float | None = None,
         height: float | None = None,
-        turn: float | None = None,
+        rotation: float | None = None,
         seconds: float = 0.6,
         after: bool = False,
         easing: str = "ease",
     ) -> None:
         """Goes, at click ``at``, to a place (what is not given stays as it is then) and,
-        with ``turn``, to an angle in degrees."""
-        if (x, y, width, height, turn) == (None, None, None, None, None):
-            raise ValueError("Give at least one of x, y, width, height or turn.")
+        with ``rotation``, to an angle in degrees."""
+        if (x, y, width, height, rotation) == (None, None, None, None, None):
+            raise ValueError("Give at least one of x, y, width, height or rotation.")
         now = self.rect
         for step in self.steps:
             if step["at"] <= at and step["changes"].get("rect"):
@@ -183,7 +183,7 @@ class Element:
         if place.width < 0 or place.height < 0:
             raise ValueError("The width and the height cannot be negative.")
         moved = None if place == now else {"x": place.x, "y": place.y, "width": place.width, "height": place.height}
-        self._add_step(_builds.step(at, seconds, after, easing, rect=moved, rotation=turn))
+        self._add_step(_builds.step(at, seconds, after, easing, rect=moved, rotation=rotation))
 
     def color_at(
         self,

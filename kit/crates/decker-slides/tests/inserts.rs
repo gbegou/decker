@@ -140,7 +140,7 @@ fn style_lock_hide_and_slide_alignment_act_on_every_element_selected_in_one_step
 }
 
 #[test]
-fn a_locked_element_is_not_dragged_nudged_or_turned() {
+fn a_locked_element_is_not_dragged_nudged_or_rotated() {
     use decker_slides::{ElementAttrs, Point, Rect};
     let (mut presentation, slide) = sample();
     let on = Container::Slide(slide);

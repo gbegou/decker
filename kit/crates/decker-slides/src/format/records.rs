@@ -329,7 +329,7 @@ pub(super) struct StepRecord {
     /// The rectangle it moves to.
     #[serde(skip_serializing_if = "is_default")]
     pub rect: Option<[f64; 4]>,
-    /// The rotation it turns to.
+    /// The rotation it rotates to.
     #[serde(skip_serializing_if = "is_default")]
     pub rotation: Option<f64>,
     /// The opacity it goes to.
@@ -520,10 +520,10 @@ pub(super) struct ElementRecord {
     /// Picture: the radius of rounded corners.
     #[serde(skip_serializing_if = "is_default")]
     pub radius: f64,
-    /// Picture: mirrored left to right.
+    /// Picture: flipped left to right.
     #[serde(skip_serializing_if = "is_default")]
     pub flip_horizontal: bool,
-    /// Picture: mirrored top to bottom.
+    /// Picture: flipped top to bottom.
     #[serde(skip_serializing_if = "is_default")]
     pub flip_vertical: bool,
     /// Video: the still shown before it plays.

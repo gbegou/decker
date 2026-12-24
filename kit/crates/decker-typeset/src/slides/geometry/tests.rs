@@ -16,7 +16,7 @@ use crate::{Engine, Files};
 /// The rectangle the tests place their element in.
 const RECT: Rect = Rect::new(100.0, 80.0, 400.0, 200.0);
 
-/// A presentation of one slide holding one element turned by `rotation`.
+/// A presentation of one slide holding one element rotated by `rotation`.
 fn one(kind: ElementKind, rotation: f64) -> (Presentation, SlideId, ElementId) {
     let mut presentation = Presentation::new();
     let slide = presentation.push_slide(SlideAttrs::default());
@@ -78,26 +78,26 @@ fn the_arrows_go_between_the_lines_of_a_box_and_stop_at_its_edges() {
 }
 
 #[test]
-fn a_turned_box_has_its_letters_where_they_would_be_were_it_not_turned() {
+fn a_rotated_box_has_its_letters_where_they_would_be_were_it_not_rotated() {
     let lines = ["Waves break on the shore"];
     let (straight, slide, id) = one(text_box(&lines), 0.0);
-    let (turned, turned_slide, turned_id) = one(text_box(&lines), 30.0);
-    let (found, found_turned) = (letters(&straight, slide), letters(&turned, turned_slide));
-    let (element, element_turned) = (found.element(id).unwrap(), found_turned.element(turned_id).unwrap());
+    let (rotated, rotated_slide, rotated_id) = one(text_box(&lines), 30.0);
+    let (found, found_rotated) = (letters(&straight, slide), letters(&rotated, rotated_slide));
+    let (element, element_rotated) = (found.element(id).unwrap(), found_rotated.element(rotated_id).unwrap());
     for offset in [0, 5, 24] {
         let one = element.caret(&Position::paragraph(id, 0, offset)).unwrap();
-        let other = element_turned.caret(&Position::paragraph(turned_id, 0, offset)).unwrap();
+        let other = element_rotated.caret(&Position::paragraph(rotated_id, 0, offset)).unwrap();
         assert!((one.x - other.x).abs() < 0.01 && (one.top - other.top).abs() < 0.01, "{one:?} {other:?}");
     }
-    // A click on the page is turned back by the frame before it is looked up.
-    let frame = frames(&turned, turned_slide, None)[0];
-    let place = Position::paragraph(turned_id, 0, 6);
-    let own = at_caret(element_turned, &place);
+    // A click on the page is rotated back by the frame before it is looked up.
+    let frame = frames(&rotated, rotated_slide, None)[0];
+    let place = Position::paragraph(rotated_id, 0, 6);
+    let own = at_caret(element_rotated, &place);
     let centre = Point { x: RECT.x + RECT.width / 2.0, y: RECT.y + RECT.height / 2.0 };
     let (sin, cos) = 30_f64.to_radians().sin_cos();
     let (dx, dy) = (own.x - centre.x, own.y - centre.y);
     let on_page = Point { x: centre.x + dx * cos - dy * sin, y: centre.y + dx * sin + dy * cos };
-    assert_eq!(element_turned.hit(frame.unturn(on_page)), Some(place));
+    assert_eq!(element_rotated.hit(frame.unrotate(on_page)), Some(place));
 }
 
 #[test]

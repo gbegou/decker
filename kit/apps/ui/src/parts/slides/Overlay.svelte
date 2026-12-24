@@ -1,9 +1,9 @@
 <!--
   What the canvas draws over the page of a slide: the frames of the elements, the
-  frame of what is selected with its handles and the knob that turns it, the outlines
+  frame of what is selected with its handles and the knob that rotates it, the outlines
   of what is being dragged, the guides of a snap, and a rubber band. While the text of an element is
   typed: the caret (blinking) and the boxes behind the selected letters, which the
-  session gives as if the element were not turned, drawn turned with it.
+  session gives as if the element were not rotated, drawn rotated with it.
 
   It only draws (it lets the mouse through); the canvas decides what a click means.
   It is an SVG picture whose units are points of the slide, laid over the page at its
@@ -14,7 +14,7 @@
   import type { Rect } from "../../wire/Rect";
   import type { Size } from "../../wire/Size";
   import type { TextShown } from "../../wire/TextShown";
-  import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Turned } from "../../slides/geometry";
+  import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Rotated } from "../../slides/geometry";
   import { gridLines, type Guides } from "../../slides/snap";
   import { placeName } from "../../slides/places";
   import { wave, type Underline } from "../../slides/spelling";
@@ -29,7 +29,7 @@
     /** The frames of the elements selected. */
     chosen: ElementFrame[];
     /** The outlines of what is being dragged, where it would go. */
-    ghosts: Turned[];
+    ghosts: Rotated[];
     /** The lines a drag snapped to. */
     guides: Guides;
     /** How big a handle is drawn, and how far the knob is above the frame, in pixels. */
@@ -43,7 +43,7 @@
     blinking: boolean;
     /** The rubber band being drawn, if any. */
     band?: Rect | null;
-    /** The wavy lines under misspelt words of the slide, each with the frame it turns with. */
+    /** The wavy lines under misspelt words of the slide, each with the frame it rotates with. */
     squiggles?: { line: Underline; frame: ElementFrame }[];
     /** The side of the squares of the grid drawn under the rest, in points; `null` for none. */
     grid?: number | null;
@@ -53,14 +53,14 @@
   let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], grid = null, places = [] }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
-  const handled = $derived.by((): Turned | null => {
+  const handled = $derived.by((): Rotated | null => {
     if (chosen.length === 1) return chosen[0]!;
     if (chosen.length > 1) return { rect: boundsOf(chosen.map((frame) => frame.rect)), rotation: 0 };
     return null;
   });
 
-  /** The SVG transform that turns a frame about its centre. */
-  function turn(frame: Turned): string {
+  /** The SVG transform that rotates a frame about its centre. */
+  function rotate(frame: Rotated): string {
     const center = centerOf(frame.rect);
     return `rotate(${frame.rotation} ${center.x} ${center.y})`;
   }
@@ -90,17 +90,17 @@
         y={frame.rect.y}
         width={frame.rect.width}
         height={frame.rect.height}
-        transform={turn(frame)}
+        transform={rotate(frame)}
       />
     {/if}
   {/each}
   {#if chosen.length > 1}
     {#each chosen as frame (frame.element)}
-      <rect class="outline" x={frame.rect.x} y={frame.rect.y} width={frame.rect.width} height={frame.rect.height} transform={turn(frame)} />
+      <rect class="outline" x={frame.rect.x} y={frame.rect.y} width={frame.rect.width} height={frame.rect.height} transform={rotate(frame)} />
     {/each}
   {/if}
   {#if handled && ghosts.length === 0}
-    <g transform={turn(handled)}>
+    <g transform={rotate(handled)}>
       <rect class="selection" x={handled.rect.x} y={handled.rect.y} width={handled.rect.width} height={handled.rect.height} />
       {#each HANDLES as name}
         {@const at = handlePoint(handled.rect, name)}
@@ -122,7 +122,7 @@
     {/if}
   {/if}
   {#each squiggles as { line, frame } (line.key)}
-    <g transform={turn(frame)}>
+    <g transform={rotate(frame)}>
       <polyline
         class="squiggle"
         data-squiggle
@@ -131,7 +131,7 @@
     </g>
   {/each}
   {#if edited}
-    <g transform={turn(edited)} data-text={edited.element}>
+    <g transform={rotate(edited)} data-text={edited.element}>
       <rect class="typed" x={edited.rect.x} y={edited.rect.y} width={edited.rect.width} height={edited.rect.height} />
       {#if text}
         {#each text.boxes as box}
@@ -149,7 +149,7 @@
     </g>
   {/if}
   {#each ghosts as ghost}
-    <rect class="ghost" x={ghost.rect.x} y={ghost.rect.y} width={ghost.rect.width} height={ghost.rect.height} transform={turn(ghost)} />
+    <rect class="ghost" x={ghost.rect.x} y={ghost.rect.y} width={ghost.rect.width} height={ghost.rect.height} transform={rotate(ghost)} />
   {/each}
   {#if band}
     <rect class="band" data-band x={band.x} y={band.y} width={band.width} height={band.height} />

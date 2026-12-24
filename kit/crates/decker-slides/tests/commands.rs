@@ -226,7 +226,7 @@ fn styles_reach_the_text_selected_or_whole_elements() {
 }
 
 #[test]
-fn elements_are_nudged_turned_duplicated_and_deleted() {
+fn elements_are_nudged_rotated_duplicated_and_deleted() {
     let (presentation, ids) = sample();
     let slide = Container::Slide(ids.slides[0]);
     let both = Selection::elements(slide.clone(), vec![ids.text, ids.group]);
@@ -511,10 +511,10 @@ fn cropping_keeps_the_rest_of_the_picture_where_it_is() {
     // Everything back.
     let (whole, _) = run(&after, cut(Crop::default()), &selection);
     assert_eq!(whole, presentation);
-    // Turned a quarter, the left edge is on top: the box, before it is turned, goes down.
-    let (turned, _) = run(&presentation, Command::Rotate(90.0), &selection);
-    let (turned, _) = run(&turned, cut(crop(100.0, 0.0)), &selection);
-    let found = rect(&turned);
+    // Rotated a quarter, the left edge is on top: the box, before it is rotated, goes down.
+    let (rotated, _) = run(&presentation, Command::Rotate(90.0), &selection);
+    let (rotated, _) = run(&rotated, cut(crop(100.0, 0.0)), &selection);
+    let found = rect(&rotated);
     assert!((found.x - 125.0).abs() < 1e-9 && (found.y - 75.0).abs() < 1e-9, "{found:?}");
     assert!(matches!(refused(&presentation, cut(crop(200.0, 200.0)), &selection), EditError::Unfit(_)));
 }
@@ -543,10 +543,10 @@ fn a_path_is_drawn_and_its_nodes_moved_with_its_box_around_it() {
     assert_eq!(rect(&after), Rect::new(100.0, 0.0, 400.0, 150.0));
     assert!(shape(&after).closed);
 
-    // Turned by half, the node that did not move (the first) stays where it is seen.
-    let (turned, _) = run(&drawn, Command::Rotate(180.0), &change.selection);
-    let (after, _) = run(&turned, Command::SetPath { nodes: moved, closed: false }, &change.selection);
-    let (before, now) = (rect(&turned), rect(&after));
+    // Rotated by half, the node that did not move (the first) stays where it is seen.
+    let (rotated, _) = run(&drawn, Command::Rotate(180.0), &change.selection);
+    let (after, _) = run(&rotated, Command::SetPath { nodes: moved, closed: false }, &change.selection);
+    let (before, now) = (rect(&rotated), rect(&after));
     let seen = |rect: Rect, share: Point| (rect.right() - share.x * rect.width, rect.bottom() - share.y * rect.height);
     let (first, then) = (seen(before, Point { x: 0.0, y: 0.0 }), seen(now, shape(&after).path[0].point));
     assert!((first.0 - then.0).abs() < 1e-9 && (first.1 - then.1).abs() < 1e-9, "{first:?} {then:?}");

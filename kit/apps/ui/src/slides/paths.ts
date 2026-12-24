@@ -18,7 +18,7 @@ const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y
 /** A corner at a point. */
 export const corner = (point: Point): PathNode => ({ point, before: null, after: null });
 
-/** The nodes of a shape in points of the slide, from its box there (before it is turned). */
+/** The nodes of a shape in points of the slide, from its box there (before it is rotated). */
 export function onSlide(nodes: readonly PathNode[], rect: Rect): PathNode[] {
   const by = ({ x, y }: Point): Point => ({ x: x * rect.width, y: y * rect.height });
   return nodes.map(({ point, before, after }) => ({
@@ -152,7 +152,7 @@ export interface Hold {
   part: "point" | "before" | "after";
 }
 
-/** The path with a node or a handle put at a point. The other handle turns along, unless `alone`. */
+/** The path with a node or a handle put at a point. The other handle rotates along, unless `alone`. */
 export function held(nodes: readonly PathNode[], { rank, part }: Hold, to: Point, alone: boolean): PathNode[] {
   return nodes.map((node, at) => {
     if (at !== rank) return node;

@@ -54,7 +54,7 @@ fn an_empty_presentation_has_no_pages_to_speak_of() {
 }
 
 #[test]
-fn an_element_is_placed_at_its_rectangle_turned_by_its_rotation() {
+fn an_element_is_placed_at_its_rectangle_rotated_by_its_rotation() {
     let (mut presentation, _, id) = one(ElementKind::Text(TextBox::default()));
     let attrs = ElementAttrs { rect: RECT, rotation: 30.0, ..ElementAttrs::default() };
     presentation.push_element(
@@ -151,7 +151,7 @@ fn shapes_of_every_kind_are_drawn() {
 }
 
 #[test]
-fn a_picture_is_cut_masked_mirrored_and_captioned() {
+fn a_picture_is_cut_masked_flipped_and_captioned() {
     let picture = Picture {
         source: "tank.png".into(),
         crop: Some(Crop { left: 10.0, ..Crop::default() }),
@@ -293,7 +293,7 @@ fn the_elements_of_a_group_are_placed_in_fractions_of_it() {
         .unwrap();
     let typeset = sound(&presentation, &Options::default());
     assert!(typeset.written.source.contains("slides.element(x: 200pt, y: 0pt, width: 200pt, height: 200pt"));
-    // The frame of the child is carried out of the group and turned with it about the
+    // The frame of the child is carried out of the group and rotated with it about the
     // group's centre (300, 180): its centre (400, 180) goes to (300, 280).
     let found = frames(&presentation, slide, None);
     assert_eq!(found.len(), 2);
@@ -305,9 +305,9 @@ fn the_elements_of_a_group_are_placed_in_fractions_of_it() {
 }
 
 #[test]
-fn a_turned_frame_holds_what_is_under_it_once_turned() {
+fn a_rotated_frame_holds_what_is_under_it_once_rotated() {
     let (mut presentation, slide, id) = one(ElementKind::Text(TextBox::default()));
-    // A tall thin box turned a quarter is wide and flat.
+    // A tall thin box rotated a quarter is wide and flat.
     let tall = Rect::new(290.0, 80.0, 20.0, 200.0);
     let attrs = ElementAttrs { rect: tall, rotation: 90.0, ..ElementAttrs::default() };
     presentation.apply(decker_slides::Operation::SetElementAttrs { element: id, attrs }).unwrap();

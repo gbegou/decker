@@ -48,7 +48,7 @@ pub struct ElementAttrs {
     /// Where it stands and how big it is: in points on a slide, in fractions of the group
     /// inside a group (see [`Rect`]).
     pub rect: Rect,
-    /// How far it is turned clockwise about its centre, in degrees.
+    /// How far it is rotated clockwise about its centre, in degrees.
     pub rotation: f64,
     /// How it changes as the presenter clicks, in the order of their clicks.
     pub steps: Vec<Step>,
@@ -61,7 +61,7 @@ pub struct ElementAttrs {
     /// It sits here and not on the text body because tables and pictures have texts
     /// too: one field answers "language of this box" for every kind.
     pub language: Option<String>,
-    /// Kept where it is: the canvas does not move, resize or turn it; it is still
+    /// Kept where it is: the canvas does not move, resize or rotate it; it is still
     /// selected and changed in its panel. (`serde(default)`: a window or a script that
     /// does not know the field sends none, which is "not locked".)
     #[serde(default)]

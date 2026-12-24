@@ -177,7 +177,7 @@ Builds, click by click:
 
 ```python
 formula.appear(1)                          # hidden as the slide comes in, fades in at click 1
-formula.move_to(2, x=300, turn=90, seconds=1, easing="linear")
+formula.move_to(2, x=300, rotation=90, seconds=1, easing="linear")
 formula.color_at(3, "#d03030", back_at=4)  # the emphasis of a term, then its own color again
 formula.disappear(5, after=True)           # after the build before it ends
 formula.steps                              # what it has, as the program holds it

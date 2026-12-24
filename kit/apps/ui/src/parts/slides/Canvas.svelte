@@ -5,15 +5,15 @@
   - A click selects the element under it (Shift adds it or takes it out); a click
     beside every element chooses nothing, and a drag from there is a rubber band that
     selects what it touches (Shift: adds it).
-  - A drag moves what is selected; the handles resize it, the knob above turns it.
+  - A drag moves what is selected; the handles resize it, the knob above rotates it.
     Sides and middles snap to those of the slide and of the other elements (Alt: no
-    snapping); Shift keeps proportions, or turns by steps of 15°.
+    snapping); Shift keeps proportions, or rotates by steps of 15°.
   - The arrows nudge (Shift: by ten), Delete deletes, Tab goes to the next element,
     Escape chooses nothing.
   - A double click on a text box, a shape or a table types in it, the word under the
     mouse selected; Enter types at the end of its text. While a text is typed, the
     keys (TypingField.svelte) and the mouse go to the session, which moves the caret; the
-    caret and the selected letters are drawn by the Overlay, turned with the box.
+    caret and the selected letters are drawn by the Overlay, rotated with the box.
     Escape, or a click outside the box, leaves the text. Enter on a group types in the
     first element inside it with a text; on a picture, in its caption.
   - A picture dropped from the file manager is put where it was dropped (when the
@@ -36,7 +36,7 @@
   import type { Point } from "../../wire/Point";
   import type { Rect } from "../../wire/Rect";
   import { CanvasDrag, HANDLE, STEM } from "../../slides/drag.svelte";
-  import { centerOf, contains, hitAt, turned } from "../../slides/geometry";
+  import { centerOf, contains, hitAt, rotated } from "../../slides/geometry";
   import { canvasAction } from "../../slides/keys";
   import { SlideImages } from "../../slides/pages";
   import { isPicture, placePicture } from "../../slides/pictures";
@@ -421,7 +421,7 @@
   function menuAtCaret(): void {
     const caret = text?.caret;
     if (!oncontext || !sheet || !caret || !editedFrame) return;
-    const at = turned({ x: caret.x, y: caret.bottom }, centerOf(editedFrame.rect), editedFrame.rotation);
+    const at = rotated({ x: caret.x, y: caret.bottom }, centerOf(editedFrame.rect), editedFrame.rotation);
     const box = sheet.getBoundingClientRect();
     oncontext(box.left + at.x * scale, box.top + at.y * scale + 2);
   }

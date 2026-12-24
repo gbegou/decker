@@ -35,7 +35,7 @@ export const made = {
   emphasis: (at: number, color: Color): Step => stepAt(at, { color }),
   /** Goes to a place: its own, moved right by a fifth of it, to be changed in the step's fields. */
   move: (at: number, rect: Rect): Step => stepAt(at, { rect: { ...rect, x: rect.x + Math.max(rect.width / 5, 20) } }),
-  /** Turns a quarter. */
+  /** Rotates a quarter. */
   spin: (at: number, rotation: number): Step => stepAt(at, { rotation: rotation + 90 }),
 };
 
@@ -45,7 +45,7 @@ export function stepWord(step: Step): keyof Words {
   if (changes.opacity === 1 && !changes.rect && changes.rotation === null) return "builds.appears";
   if (changes.opacity === 0) return "builds.disappears";
   if (changes.rect) return "builds.moves";
-  if (changes.rotation !== null) return "builds.turns";
+  if (changes.rotation !== null) return "builds.rotates";
   if (changes.fill || changes.color) return "builds.colors";
   return "builds.changes";
 }

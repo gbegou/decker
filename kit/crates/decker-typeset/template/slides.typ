@@ -141,7 +141,7 @@
   in-font(font, body),
 )
 
-// An element at its place: its left and top edges, its size, turned clockwise about its
+// An element at its place: its left and top edges, its size, rotated clockwise about its
 // centre by `rotation` degrees. What it is goes inside a box of its size.
 #let element(x: 0pt, y: 0pt, width: 0pt, height: 0pt, rotation: 0, body) = place(
   top + left,
@@ -152,7 +152,7 @@
 
 // The box of what an element holds, as large as the element. decker labels it with the
 // element (`<decker-e-7>`) when the element has text: the box is then found on the page,
-// and the places of its letters are read as if the element were not turned.
+// and the places of its letters are read as if the element were not rotated.
 #let own(body) = box(width: 100%, height: 100%, body)
 
 // Something on a page that is not seen and takes no room: the list of entries, which
@@ -299,7 +299,7 @@
 // A picture filling its box. `crop` is what is cut off its edges (left, bottom, right,
 // top, in points of its natural size); what is left is stretched to the box, as
 // PowerPoint does. `radius` rounds the corners, `ellipse` cuts to an ellipse;
-// `flip-x` and `flip-y` mirror it.
+// `flip-x` and `flip-y` flip it.
 #let picture(source, crop: none, radius: 0pt, ellipse: false, flip-x: false, flip-y: false, alt: none) = {
   // The file is read here, before `layout`: a missing file is then reported at the call
   // of `picture`, in the element it belongs to. Inside `layout`, Typst no longer knows

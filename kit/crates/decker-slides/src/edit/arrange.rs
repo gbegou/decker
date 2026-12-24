@@ -1,5 +1,5 @@
-//! Arranging elements: moving and resizing several at once, aligning them, spreading
-//! them out, mirroring them, and their order from back to front.
+//! Arranging elements: moving and resizing several at once, aligning them, distributing
+//! them, flipping them, and their order from back to front.
 //!
 //! Rectangles are compared in the units of the elements' container: points on a slide,
 //! fractions inside a group. One element alone is aligned to its container (the slide, or
@@ -126,7 +126,7 @@ fn align_in(selection: &Chosen, alignment: Alignment, bounds: Rect) -> Transacti
     transaction("Align", operations)
 }
 
-/// Spreads elements out with equal gaps between them, the first and the last staying
+/// Distributes elements with equal gaps between them, the first and the last staying
 /// where they are.
 ///
 /// # Errors
@@ -135,10 +135,10 @@ fn align_in(selection: &Chosen, alignment: Alignment, bounds: Rect) -> Transacti
 pub fn distribute(presentation: &Presentation, ids: &[ElementId], axis: Axis) -> Result<Transaction, EditError> {
     let selection = Chosen::of(presentation, ids, 3)?;
     let bounds = bounds(presentation, &selection);
-    Ok(spread(&selection, axis, bounds, false))
+    Ok(distributed(&selection, axis, bounds, false))
 }
 
-/// Spreads elements out across their slide (or the group they are in), with equal gaps
+/// Distributes elements across their slide (or the group they are in), with equal gaps
 /// between them and at both edges: one element alone is centred.
 ///
 /// # Errors
@@ -151,12 +151,12 @@ pub fn distribute_on_slide(
 ) -> Result<Transaction, EditError> {
     let selection = Chosen::of(presentation, ids, 1)?;
     let bounds = presentation.frame_of(&selection.container);
-    Ok(spread(&selection, axis, bounds, true))
+    Ok(distributed(&selection, axis, bounds, true))
 }
 
-/// Spreads elements out in a rectangle along an axis: from its start to its end, or with
+/// Distributes elements in a rectangle along an axis: from its start to its end, or with
 /// gaps at both edges too (`edges`).
-fn spread(selection: &Chosen, axis: Axis, bounds: Rect, edges: bool) -> Transaction {
+fn distributed(selection: &Chosen, axis: Axis, bounds: Rect, edges: bool) -> Transaction {
     // Along the axis: where each element starts, and its length.
     let along = |rect: &Rect| match axis {
         Axis::Horizontal => (rect.x, rect.width),
@@ -183,20 +183,20 @@ fn spread(selection: &Chosen, axis: Axis, bounds: Rect, edges: bool) -> Transact
     transaction("Distribute", operations)
 }
 
-/// A rectangle mirrored inside another: it keeps its size and goes to the other side.
-fn mirror_rect(rect: Rect, around: &Rect, axis: Axis) -> Rect {
+/// A rectangle flipped inside another: it keeps its size and goes to the other side.
+fn flip_rect(rect: Rect, around: &Rect, axis: Axis) -> Rect {
     match axis {
         Axis::Horizontal => Rect { x: around.x + around.right() - rect.right(), ..rect },
         Axis::Vertical => Rect { y: around.y + around.bottom() - rect.bottom(), ..rect },
     }
 }
 
-/// The content of an element mirrored in its own rectangle: a picture is drawn the other
-/// way, a line or a path turned over, the elements of a group mirrored inside it. Text
+/// The content of an element flipped in its own rectangle: a picture is drawn the other
+/// way, a line or a path flipped, the elements of a group flipped inside it. Text
 /// stays readable. `None` when nothing changes.
-fn mirror_kind(kind: &ElementKind, axis: Axis) -> Option<ElementKind> {
+fn flip_kind(kind: &ElementKind, axis: Axis) -> Option<ElementKind> {
     match kind {
-        ElementKind::Shape(shape) => Some(ElementKind::Shape(shape.mirrored(axis))),
+        ElementKind::Shape(shape) => Some(ElementKind::Shape(shape.flipped(axis))),
         ElementKind::Picture(picture) => {
             let mut picture = picture.clone();
             match axis {
@@ -208,8 +208,8 @@ fn mirror_kind(kind: &ElementKind, axis: Axis) -> Option<ElementKind> {
         ElementKind::Group(group) => {
             let mut group = group.clone();
             for child in &mut group.elements {
-                child.attrs.rect = mirror_rect(child.attrs.rect, &Rect::UNIT, axis);
-                if let Some(kind) = mirror_kind(&child.kind, axis) {
+                child.attrs.rect = flip_rect(child.attrs.rect, &Rect::UNIT, axis);
+                if let Some(kind) = flip_kind(&child.kind, axis) {
                     child.kind = kind;
                 }
             }
@@ -219,20 +219,20 @@ fn mirror_kind(kind: &ElementKind, axis: Axis) -> Option<ElementKind> {
     }
 }
 
-/// Mirrors elements: each is turned over in place, and several change places inside the
+/// Flips elements: each is flipped in place, and several change places inside the
 /// rectangle around them, as a picture of them seen in a mirror.
 ///
 /// # Errors
 ///
 /// As [`align`].
-pub fn mirror(presentation: &Presentation, ids: &[ElementId], axis: Axis) -> Result<Transaction, EditError> {
+pub fn flip(presentation: &Presentation, ids: &[ElementId], axis: Axis) -> Result<Transaction, EditError> {
     let selection = Chosen::of(presentation, ids, 1)?;
     let rects: Vec<Rect> = selection.elements.iter().map(|(_, element)| element.attrs.rect).collect();
     let around = Rect::bounding(&rects).unwrap_or_default();
     let mut operations = Vec::new();
     for (_, element) in &selection.elements {
-        operations.extend(to_rect(element, mirror_rect(element.attrs.rect, &around, axis)));
-        if let Some(kind) = mirror_kind(&element.kind, axis) {
+        operations.extend(to_rect(element, flip_rect(element.attrs.rect, &around, axis)));
+        if let Some(kind) = flip_kind(&element.kind, axis) {
             operations.push(Operation::SetKind { element: element.id, kind });
         }
     }

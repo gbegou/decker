@@ -2,7 +2,7 @@
 //!
 //! A slide is first shown as it is (click 0). Each click reaches the next build step;
 //! an element's [`Step`]s say what it looks like from a click on: where it is, how
-//! visible, turned how far. Playing a step goes smoothly from the appearance before to the new
+//! visible, rotated how far. Playing a step goes smoothly from the appearance before to the new
 //! one. Making an element appear at click 2 is a step at 0 that hides it and a step at 2
 //! that shows it ([`Step::appear`]).
 
@@ -42,7 +42,7 @@ pub enum Trigger {
 pub struct Changes {
     /// Where the element is and how big, in the units of its rectangle.
     pub rect: Option<Rect>,
-    /// How far it is turned clockwise about its centre, in degrees.
+    /// How far it is rotated clockwise about its centre, in degrees.
     pub rotation: Option<f64>,
     /// How visible it is: 0 is not at all, 1 fully.
     pub opacity: Option<f64>,
@@ -91,7 +91,7 @@ impl Step {
 pub struct Appearance {
     /// Where it is and how big.
     pub rect: Rect,
-    /// How far it is turned, in degrees.
+    /// How far it is rotated, in degrees.
     pub rotation: f64,
     /// How visible it is, from 0 to 1.
     pub opacity: f64,

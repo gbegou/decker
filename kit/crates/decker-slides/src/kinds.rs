@@ -49,9 +49,9 @@ pub struct PictureBox {
     pub picture: Picture,
     /// The shape it is cut to.
     pub mask: Mask,
-    /// Drawn mirrored, left to right.
+    /// Drawn flipped, left to right.
     pub flip_horizontal: bool,
-    /// Drawn mirrored, top to bottom.
+    /// Drawn flipped, top to bottom.
     pub flip_vertical: bool,
 }
 

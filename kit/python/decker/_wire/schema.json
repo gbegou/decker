@@ -16246,7 +16246,7 @@
         {
           "properties": {
             "type": {
-              "const": "Mirror",
+              "const": "Flip",
               "type": "string"
             },
             "value": {

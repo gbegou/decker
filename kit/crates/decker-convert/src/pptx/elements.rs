@@ -19,7 +19,7 @@ use decker_slides::{
 };
 use decker_text::{CharStyle, Color, Text};
 
-use super::markup::{emu, fill, frame, geometry, outline, xml, Turn};
+use super::markup::{emu, fill, frame, geometry, outline, xml, Orientation};
 use super::text::{paragraph_properties, with_run_properties, RunDefaults, CODE_FONT};
 use super::{Part, Writer};
 use crate::pptx::master::placeholder_tag;
@@ -58,9 +58,9 @@ impl Placed<'_> {
         format!("<p:cNvPr id=\"{}\" name=\"{}\"{description}{hidden}/>", self.id, xml(&name))
     }
 
-    /// The frame of the shape, turned as the element is.
-    pub(super) fn frame(&self, tag: &str, turn: Turn) -> String {
-        frame(tag, self.rect, Turn { rotation: self.element.attrs.rotation, ..turn })
+    /// The frame of the shape, rotated as the element is.
+    pub(super) fn frame(&self, tag: &str, orientation: Orientation) -> String {
+        frame(tag, self.rect, Orientation { rotation: self.element.attrs.rotation, ..orientation })
     }
 }
 
@@ -166,7 +166,7 @@ impl Writer<'_> {
         format!(
             "<p:sp><p:nvSpPr>{}{kind}</p:nvSpPr><p:spPr>{}{}{}{}</p:spPr>{text}</p:sp>",
             placed.identity(""),
-            placed.frame("a:xfrm", Turn::default()),
+            placed.frame("a:xfrm", Orientation::default()),
             geometry("rect"),
             fill(text_box.fill),
             outline(text_box.stroke, "")
@@ -205,7 +205,7 @@ impl Writer<'_> {
     /// A drawn shape: a rectangle, an ellipse, a line, an arrow or a path, with its text.
     fn drawn(&mut self, part: &mut Part, placed: &Placed<'_>, shape: &Shape) -> String {
         let lines = matches!(shape.kind, ShapeKind::Line | ShapeKind::Arrow);
-        let turn = Turn { flip_vertical: lines && shape.flip, ..Turn::default() };
+        let orientation = Orientation { flip_vertical: lines && shape.flip, ..Orientation::default() };
         let shape_geometry = match shape.kind {
             ShapeKind::Rectangle => geometry("rect"),
             ShapeKind::Ellipse => geometry("ellipse"),
@@ -224,7 +224,7 @@ impl Writer<'_> {
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{shape_geometry}{}{}</p:spPr>{text}</p:sp>",
             placed.identity(""),
-            placed.frame("a:xfrm", turn),
+            placed.frame("a:xfrm", orientation),
             fill(inside),
             outline(shape.stroke, ends)
         )
@@ -258,7 +258,7 @@ impl Writer<'_> {
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>\
              <p:txBody><a:bodyPr wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/>{paragraph}</p:txBody></p:sp>",
             placed.identity(""),
-            placed.frame("a:xfrm", Turn::default()),
+            placed.frame("a:xfrm", Orientation::default()),
             geometry("rect")
         );
         let stand_in = self.source_box(part, placed, &formula.source, formula.size);
@@ -277,7 +277,7 @@ impl Writer<'_> {
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",
             placed.identity(""),
-            placed.frame("a:xfrm", Turn::default()),
+            placed.frame("a:xfrm", Orientation::default()),
             geometry("rect")
         )
     }
@@ -309,7 +309,7 @@ impl Writer<'_> {
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>\
              <a:ln w=\"12700\">{}<a:prstDash val=\"dash\"/></a:ln></p:spPr>{text}</p:sp>",
             placed.identity(description),
-            placed.frame("a:xfrm", Turn::default()),
+            placed.frame("a:xfrm", Orientation::default()),
             geometry("rect"),
             super::markup::solid(grey)
         )
@@ -340,7 +340,7 @@ impl Writer<'_> {
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",
             placed.identity(""),
-            placed.frame("a:xfrm", Turn::default()),
+            placed.frame("a:xfrm", Orientation::default()),
             geometry("rect")
         )
     }
@@ -359,9 +359,10 @@ impl Writer<'_> {
             );
         }
         let rotation = placed.element.attrs.rotation;
-        let turn = if rotation == 0.0 { String::new() } else { format!(" rot=\"{}\"", super::markup::angle(rotation)) };
+        let orientation =
+            if rotation == 0.0 { String::new() } else { format!(" rot=\"{}\"", super::markup::angle(rotation)) };
         format!(
-            "<p:grpSp><p:nvGrpSpPr>{}<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm{turn}>\
+            "<p:grpSp><p:nvGrpSpPr>{}<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm{orientation}>\
              <a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/>\
              <a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></p:grpSpPr>{children}</p:grpSp>",
             placed.identity(""),
@@ -388,7 +389,7 @@ impl Writer<'_> {
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>{}</p:spPr>{text}</p:sp>",
             placed.identity(""),
-            placed.frame("a:xfrm", Turn::default()),
+            placed.frame("a:xfrm", Orientation::default()),
             geometry("rect"),
             outline(Some(decker_slides::Stroke { color: grey, width: 1.0 }), "")
         )

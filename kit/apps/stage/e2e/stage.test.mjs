@@ -271,7 +271,7 @@ test("a word chosen by a double click is made bold, and the file says so", async
   await page.close();
 });
 
-test("a turned box is typed in on the slide, and undo and redo take the typing back and forth", async () => {
+test("a rotated box is typed in on the slide, and undo and redo take the typing back and forth", async () => {
   const { page, file } = await rig.open();
   await showSlide(page, 1);
   const title = (await elements(page))[0];
@@ -281,7 +281,7 @@ test("a turned box is typed in on the slide, and undo and redo take the typing b
   await rotation.fill("20");
   await rotation.press("Enter");
   await until(async () => ((await page.locator(`rect.frame[data-element="${title}"]`).getAttribute("transform")) ?? "").startsWith("rotate(20"), "the box to turn");
-  // A double click on its middle types in it; the caret is drawn turned with the box.
+  // A double click on its middle types in it; the caret is drawn rotated with the box.
   await page.mouse.dblclick(middle.x, middle.y);
   await page.locator(`[data-editing="${title}"]`).waitFor();
   assert.match(await page.locator(`g[data-text="${title}"]`).getAttribute("transform"), /^rotate\(20 /);

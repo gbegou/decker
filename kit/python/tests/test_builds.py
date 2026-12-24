@@ -67,7 +67,7 @@ def test_builds_are_added_checked_and_undone_whole(pres: decker.Presentation):
     formula = slide.add_formula("a^2 + b^2 = c^2")
     formula.appear(1)
     assert [(step["at"], step["changes"]["opacity"]) for step in formula.steps] == [(0, 0.0), (1, 1.0)]
-    formula.move_to(2, x=300, turn=90, seconds=1, easing="linear")
+    formula.move_to(2, x=300, rotation=90, seconds=1, easing="linear")
     moved = formula.steps[-1]
     assert moved["changes"]["rect"]["x"] == 300 and moved["changes"]["rotation"] == 90
     assert moved["easing"] == "Linear" and moved["duration"] == 1

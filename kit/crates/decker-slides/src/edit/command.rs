@@ -37,7 +37,7 @@ use crate::theme::{Layout, Preset, Theme};
 pub enum Command {
     /// [`Editor::place`]: elements dragged or resized to new rectangles.
     Place(Vec<(ElementId, Rect)>),
-    /// [`Editor::rotate`]: the elements selected turned to an angle, in degrees.
+    /// [`Editor::rotate`]: the elements selected rotated to an angle, in degrees.
     Rotate(f64),
     /// [`Editor::nudge`]: the elements selected moved by an offset, in points.
     Nudge(Point),
@@ -45,8 +45,8 @@ pub enum Command {
     Align(Alignment),
     /// [`Editor::distribute`].
     Distribute(Axis),
-    /// [`Editor::mirror`].
-    Mirror(Axis),
+    /// [`Editor::flip`].
+    Flip(Axis),
     /// [`Editor::align_to_slide`].
     AlignToSlide(Alignment),
     /// [`Editor::distribute_on_slide`].
@@ -202,7 +202,7 @@ pub enum Command {
         /// Where each goes at that click.
         rects: Vec<(ElementId, Rect)>,
     },
-    /// [`Editor::rotate_at`]: the elements selected turned while the canvas shows a click.
+    /// [`Editor::rotate_at`]: the elements selected rotated while the canvas shows a click.
     RotateAt {
         /// The click the canvas shows.
         click: u32,
@@ -338,7 +338,7 @@ impl Editor<'_> {
             Command::Nudge(by) => self.nudge(selection, by),
             Command::Align(alignment) => self.align(selection, alignment),
             Command::Distribute(axis) => self.distribute(selection, axis),
-            Command::Mirror(axis) => self.mirror(selection, axis),
+            Command::Flip(axis) => self.flip(selection, axis),
             Command::AlignToSlide(alignment) => self.align_to_slide(selection, alignment),
             Command::DistributeOnSlide(axis) => self.distribute_on_slide(selection, axis),
             Command::PasteStyle(from) => self.paste_style(selection, from),

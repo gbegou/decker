@@ -17,7 +17,7 @@
 //!
 //! Shapes become elements: a text box or a placeholder a [`decker_slides::TextBox`], a
 //! drawn shape a [`decker_slides::Shape`] (rectangles, ellipses, lines, arrows, paths),
-//! a picture a [`decker_slides::PictureBox`] with its crop, mask and mirroring, a table a
+//! a picture a [`decker_slides::PictureBox`] with its crop, mask and flipping, a table a
 //! [`decker_slides::TableBox`], a group a [`decker_slides::Group`], a text box of one
 //! formula a [`decker_slides::Formula`]. Formulas are read from Office math
 //! ([`crate::math::from_omml`]); the slide number field is `{{number}}`.
@@ -57,7 +57,7 @@
 //!   one element in one click that start together and last as long come back as one;
 //!   ranks among the steps of a click are numbered again; a change at click 0 other than
 //!   hiding is not written, and steps of the elements of a group neither;
-//! - a table is never turned, its columns come back without widths when they are all
+//! - a table is never rotated, its columns come back without widths when they are all
 //!   alike, and its header is one row at most;
 //! - visibility: PowerPoint has one switch, a hidden slide (`show="0"`), which it skips
 //!   when presenting and prints. A slide in the handout only and a draft are both

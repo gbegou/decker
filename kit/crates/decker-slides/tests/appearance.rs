@@ -38,7 +38,7 @@ fn a_pentagon_and_a_star_are_regular_with_a_point_at_the_top() {
     for (polygon, inner) in [(Polygon::Pentagon, 0.5), (Polygon::Star, 0.2)] {
         let corners = polygon.corners();
         assert!(near(corners[0].0, 0.5) && near(corners[0].1, 0.0), "{polygon:?}: {corners:?}");
-        // The second corner is on the right: the outline turns as a clock does.
+        // The second corner is on the right: the outline rotates as a clock does.
         assert!(corners[1].0 > 0.5, "{polygon:?}: {corners:?}");
         for (rank, corner) in corners.iter().enumerate() {
             let expected = if polygon == Polygon::Star && rank % 2 == 1 { inner } else { 0.5 };

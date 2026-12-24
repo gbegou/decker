@@ -66,7 +66,7 @@ describe("the builds of a click", () => {
     expect(at(1.25)).toBeLessThan(25);
   });
 
-  it("adds up steps that overlap: a move and a turn, each at its own pace", () => {
+  it("adds up steps that overlap: a move and a rotation, each at its own pace", () => {
     const moving = element(1, [
       step(1, { rect: there }, { duration: 2, easing: "Linear" }),
       step(1, { rotation: 90 }, { duration: 1, easing: "Linear" }),
@@ -100,14 +100,14 @@ describe("the builds of a click", () => {
     expect(playsOf(slide([list]), 5)).toEqual([]);
   });
 
-  it("puts a picture at an appearance, moved, turned and stretched", () => {
+  it("puts a picture at an appearance, moved, rotated and stretched", () => {
     const appearance = { rect: { x: 100, y: 50, width: 200, height: 100 }, rotation: 30, opacity: 1, fill: null, color: null };
     expect(transformTo(appearance, { width: 100, height: 100 }, 2)).toBe("translate(400px, 200px) rotate(30deg) scale(2, 1)");
     // A horizontal line has no height to stretch.
     expect(transformTo(appearance, { width: 200, height: 0 }, 1)).toContain("scale(1, 1)");
   });
 
-  it("places an appearance in percents of the slide, turned", () => {
+  it("places an appearance in percents of the slide, rotated", () => {
     const appearance = { rect: { x: 96, y: 54, width: 192, height: 108 }, rotation: 30, opacity: 0.5, fill: null, color: null };
     expect(placedAt(appearance, { width: 960, height: 540 })).toEqual({
       left: "10%", top: "10%", width: "20%", height: "20%", transform: "rotate(30deg)", opacity: 0.5,

@@ -1,5 +1,5 @@
 // decker Stage from end to end: the Insert menu (ready-made shapes, Typst elements,
-// slides made for a purpose, the fields of the footer) and the Arrange menu (mirror,
+// slides made for a purpose, the fields of the footer) and the Arrange menu (flip,
 // lock, hide, the list of the slide's elements, the grid), and the page of keys.
 //
 // Every test opens a fresh copy of the sample presentation (crates/decker-typeset/
@@ -91,7 +91,7 @@ test("a plan slide, a section and the slide number on the layout", async () => {
   assert.match(toml, /\{\{slide\}\} \/ \{\{slides\}\}/);
 });
 
-test("arranging: mirror, lock against a drag, hide, the grid and the page of keys", async () => {
+test("arranging: flip, lock against a drag, hide, the grid and the page of keys", async () => {
   const { page, file } = await rig.open();
   await showSecond(page);
   await menu(page, "Insert", "insertBlockArrow");

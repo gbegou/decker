@@ -21,7 +21,7 @@
 //!
 //! A slide is a tree of shapes (`p:spTree`): `p:sp` (a text box or a drawn shape, which
 //! may hold text), `p:pic` (a picture), `p:graphicFrame` (a table), `p:grpSp` (a group).
-//! Each has a frame (`a:xfrm`): its place and size in English Metric Units, its turn. Its
+//! Each has a frame (`a:xfrm`): its place and size in English Metric Units, its orientation. Its
 //! text is a `p:txBody` of paragraphs (`a:p`) made of runs (`a:r`), as in Word:
 //!
 //! ```xml
@@ -46,12 +46,12 @@
 //! - Slides with their layout, name, background, section (PowerPoint's sections) and
 //!   visibility (a slide not in the talk is a hidden slide, `show="0"`), and
 //!   their elements: text boxes with paragraphs, runs and their character styles, bullets
-//!   and their levels, alignment; pictures with their crop, mask and mirroring; shapes,
-//!   lines, arrows and paths; tables with merged cells, fills and rules; groups; turns.
+//!   and their levels, alignment; pictures with their crop, mask and flipping; shapes,
+//!   lines, arrows and paths; tables with merged cells, fills and rules; groups; rotations.
 //! - Formulas as Office math (the Word export's [`crate::math::omml`]), in the text and
 //!   as elements of their own; speaker notes; the slide number as PowerPoint's field
 //!   (`{{number}}` in a text); transitions; builds as PowerPoint's animations (fades in
-//!   and out, motion, growing, turning, colors).
+//!   and out, motion, growing, rotating, colors).
 //!
 //! What PowerPoint cannot be given is not dropped silently: each such place is a
 //! [`Diagnostic`] naming its slide in what [`write()`] gives. Typst elements are not

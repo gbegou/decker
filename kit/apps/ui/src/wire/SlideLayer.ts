@@ -7,7 +7,7 @@ import type { LayerPicture } from "./LayerPicture";
  */
 export type SlideLayer = { 
 /**
- * The element that changes: the window places, turns and fades its picture. `None`
+ * The element that changes: the window places, rotates and fades its picture. `None`
  * for a picture of the whole slide (what does not change, the notes).
  */
 element: ElementId | null, 

@@ -36,7 +36,7 @@ import type { Theme } from "./Theme";
  * One command, with what it needs besides the selection. Each variant is documented by
  * the method of [`Editor`] it calls.
  */
-export type SlideCommand = { "type": "Place", "value": Array<[ElementId, Rect]> } | { "type": "Rotate", "value": number } | { "type": "Nudge", "value": Point } | { "type": "Align", "value": Alignment } | { "type": "Distribute", "value": Axis } | { "type": "Mirror", "value": Axis } | { "type": "AlignToSlide", "value": Alignment } | { "type": "DistributeOnSlide", "value": Axis } | { "type": "PasteStyle", "value": ElementId } | { "type": "SetLocked", "value": boolean } | { "type": "SetHidden", "value": boolean } | { "type": "Reorder", "value": Order } | { "type": "Group" } | { "type": "Ungroup" } | { "type": "InsertElement", "value": { 
+export type SlideCommand = { "type": "Place", "value": Array<[ElementId, Rect]> } | { "type": "Rotate", "value": number } | { "type": "Nudge", "value": Point } | { "type": "Align", "value": Alignment } | { "type": "Distribute", "value": Axis } | { "type": "Flip", "value": Axis } | { "type": "AlignToSlide", "value": Alignment } | { "type": "DistributeOnSlide", "value": Axis } | { "type": "PasteStyle", "value": ElementId } | { "type": "SetLocked", "value": boolean } | { "type": "SetHidden", "value": boolean } | { "type": "Reorder", "value": Order } | { "type": "Group" } | { "type": "Ungroup" } | { "type": "InsertElement", "value": { 
 /**
  * What kind of element.
  */

@@ -185,7 +185,7 @@ impl Writer<'_> {
             let id = part.next_id();
             let frame = placeholder
                 .rect
-                .map(|rect| super::markup::frame("a:xfrm", rect, super::markup::Turn::default()))
+                .map(|rect| super::markup::frame("a:xfrm", rect, super::markup::Orientation::default()))
                 .unwrap_or_default();
             let style = &placeholder.style;
             let anchor = style.vertical.map(|vertical| format!(" anchor=\"{}\"", anchor(vertical))).unwrap_or_default();

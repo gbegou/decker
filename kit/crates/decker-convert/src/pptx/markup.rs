@@ -84,28 +84,28 @@ pub(super) fn outline(stroke: Option<Stroke>, ends: &str) -> String {
     }
 }
 
-/// How a shape is turned and mirrored, in the attributes of its frame.
+/// How a shape is rotated and flipped, in the attributes of its frame.
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Turn {
+pub(super) struct Orientation {
     /// Clockwise, in degrees.
     pub rotation: f64,
-    /// Mirrored left to right.
+    /// Flipped left to right.
     pub flip_horizontal: bool,
-    /// Mirrored top to bottom.
+    /// Flipped top to bottom.
     pub flip_vertical: bool,
 }
 
 /// The frame of a shape (`a:xfrm`, `p:xfrm` for a table): where it stands, in points of
-/// the slide or of its group, and how it is turned.
-pub(super) fn frame(tag: &str, rect: Rect, turn: Turn) -> String {
+/// the slide or of its group, and how it is rotated.
+pub(super) fn frame(tag: &str, rect: Rect, orientation: Orientation) -> String {
     let mut attributes = String::new();
-    if turn.rotation != 0.0 {
-        attributes.push_str(&format!(" rot=\"{}\"", angle(turn.rotation)));
+    if orientation.rotation != 0.0 {
+        attributes.push_str(&format!(" rot=\"{}\"", angle(orientation.rotation)));
     }
-    if turn.flip_horizontal {
+    if orientation.flip_horizontal {
         attributes.push_str(" flipH=\"1\"");
     }
-    if turn.flip_vertical {
+    if orientation.flip_vertical {
         attributes.push_str(" flipV=\"1\"");
     }
     format!(
@@ -204,8 +204,9 @@ mod tests {
     }
 
     #[test]
-    fn a_frame_says_its_turn() {
-        let written = frame("a:xfrm", Rect::new(1.0, 2.0, 3.0, 4.0), Turn { rotation: 45.0, ..Turn::default() });
+    fn a_frame_says_its_rotation() {
+        let written =
+            frame("a:xfrm", Rect::new(1.0, 2.0, 3.0, 4.0), Orientation { rotation: 45.0, ..Orientation::default() });
         assert_eq!(
             written,
             "<a:xfrm rot=\"2700000\"><a:off x=\"12700\" y=\"25400\"/><a:ext cx=\"38100\" cy=\"50800\"/></a:xfrm>"

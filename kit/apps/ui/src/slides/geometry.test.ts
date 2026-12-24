@@ -8,9 +8,9 @@ import {
   hitAt,
   onKnob,
   resized,
-  resizedTurned,
+  resizedRotated,
   scaledInto,
-  turned,
+  rotated,
   outerBox,
   rectBetween,
   touchedBy,
@@ -31,14 +31,14 @@ const round = (rect: { x: number; y: number; width: number; height: number }) =>
   height: Math.round(rect.height * 1000) / 1000,
 });
 
-test("a point turned a quarter clockwise on screen goes from the right to below", () => {
-  const point = turned({ x: 10, y: 0 }, { x: 0, y: 0 }, 90);
+test("a point rotated a quarter clockwise on screen goes from the right to below", () => {
+  const point = rotated({ x: 10, y: 0 }, { x: 0, y: 0 }, 90);
   expect(Math.round(point.x)).toBe(0);
   expect(Math.round(point.y)).toBe(10);
 });
 
-test("a turned frame holds the points of its turned shape, not those of its straight rectangle", () => {
-  // A long thin bar turned upright: its ends are above and below its centre.
+test("a rotated frame holds the points of its rotated shape, not those of its straight rectangle", () => {
+  // A long thin bar rotated upright: its ends are above and below its centre.
   const bar = { rect: { x: 0, y: 45, width: 100, height: 10 }, rotation: 90 };
   expect(contains(bar, { x: 50, y: 5 })).toBe(true);
   expect(contains(bar, { x: 5, y: 50 })).toBe(false);
@@ -60,13 +60,13 @@ test("the bounds of rectangles hold them all", () => {
   });
 });
 
-test("a handle is found near its place, turned with its element, and the knob above", () => {
+test("a handle is found near its place, rotated with its element, and the knob above", () => {
   const box = { rect: { x: 0, y: 0, width: 100, height: 50 }, rotation: 0 };
   expect(handleAt(box, { x: 101, y: 49 }, 4)).toBe("se");
   expect(handleAt(box, { x: 50, y: 1 }, 4)).toBe("n");
   expect(handleAt(box, { x: 50, y: 25 }, 4)).toBeNull();
   expect(onKnob(box, { x: 50, y: -20 }, 4, 20)).toBe(true);
-  // Turned half round, its bottom right corner is at the top left.
+  // Rotated half round, its bottom right corner is at the top left.
   expect(handleAt({ ...box, rotation: 180 }, { x: 0, y: 0 }, 4)).toBe("se");
 });
 
@@ -84,17 +84,17 @@ test("a side cannot cross the one opposite, but a flat line stays flat", () => {
   expect(resized({ x: 0, y: 0, width: 100, height: 0 }, "e", 10, 0, how)).toEqual({ x: 0, y: 0, width: 110, height: 0 });
 });
 
-test("a turned element resized keeps the opposite side where it was on the page", () => {
+test("a rotated element resized keeps the opposite side where it was on the page", () => {
   const how = { keepRatio: false, minimum: 10 };
   const rect = { x: 0, y: 0, width: 100, height: 20 };
-  // Turned a quarter: its right side ("e") is at the bottom; pulling down lengthens it.
-  const after = resizedTurned({ rect, rotation: 90 }, "e", 0, 30, how);
+  // Rotated a quarter: its right side ("e") is at the bottom; pulling down lengthens it.
+  const after = resizedRotated({ rect, rotation: 90 }, "e", 0, 30, how);
   expect(round(after)).toMatchObject({ width: 130, height: 20 });
   // Its left side ("w"), at the top of the page, has not moved.
-  const top = (r: typeof rect) => turned({ x: r.x, y: r.y + r.height / 2 }, { x: r.x + r.width / 2, y: r.y + r.height / 2 }, 90);
+  const top = (r: typeof rect) => rotated({ x: r.x, y: r.y + r.height / 2 }, { x: r.x + r.width / 2, y: r.y + r.height / 2 }, 90);
   expect(Math.round(top(after).y * 1000) / 1000).toBe(Math.round(top(rect).y * 1000) / 1000);
-  // Not turned, it is the same as a straight resize.
-  expect(resizedTurned({ rect, rotation: 0 }, "e", 30, 0, how)).toEqual(resized(rect, "e", 30, 0, how));
+  // Not rotated, it is the same as a straight resize.
+  expect(resizedRotated({ rect, rotation: 0 }, "e", 30, 0, how)).toEqual(resized(rect, "e", 30, 0, how));
 });
 
 test("elements resized together keep their places within the box", () => {
@@ -115,7 +115,7 @@ test("a rubber band is the rectangle between where it started and where it is, e
   expect(rectBetween({ x: 50, y: 10 }, { x: 20, y: 40 })).toEqual({ x: 20, y: 10, width: 30, height: 30 });
 });
 
-test("the box around a quarter-turned rectangle is its turned shape", () => {
+test("the box around a quarter-rotated rectangle is its rotated shape", () => {
   expect(round(outerBox({ rect: { x: 0, y: 0, width: 40, height: 20 }, rotation: 90 }))).toEqual({ x: 10, y: -10, width: 20, height: 40 });
 });
 

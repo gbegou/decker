@@ -10,7 +10,7 @@ import type { SlideChange } from "../wire/SlideChange";
 import type { SlideParagraph } from "../wire/SlideParagraph";
 import { VISIBILITIES } from "./visibility";
 
-/** The place, size and turn of any element: fields of `ElementAttrs`. */
+/** The place, size and rotation of any element: fields of `ElementAttrs`. */
 export const PLACE: Group[] = [
   {
     title: "inspect.place",

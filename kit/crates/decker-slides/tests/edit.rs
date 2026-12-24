@@ -83,12 +83,12 @@ fn elements_are_moved_together_and_brought_to_the_front() {
 }
 
 #[test]
-fn elements_are_mirrored_in_place_and_change_places() {
+fn elements_are_flipped_in_place_and_change_places() {
     let (mut presentation, slide, ids) = sample();
     let arrow = ElementKind::Shape(Shape { kind: ShapeKind::Arrow, ..Shape::default() });
     let attrs = ElementAttrs { rect: Rect::new(800.0, 0.0, 100.0, 10.0), ..ElementAttrs::default() };
     let arrow = presentation.push_element(&Container::Slide(slide), attrs, arrow).unwrap();
-    let after = undone(&presentation, edit::mirror(&presentation, &[ids[0], arrow], Axis::Horizontal).unwrap());
+    let after = undone(&presentation, edit::flip(&presentation, &[ids[0], arrow], Axis::Horizontal).unwrap());
     assert_eq!((rect(&after, ids[0]).x, rect(&after, arrow).x), (800.0, 0.0));
     let ElementKind::Shape(shape) = &after.element(arrow).unwrap().kind else { panic!("a shape") };
     assert!(shape.flip && shape.reverse, "the arrow points the other way");
@@ -111,11 +111,11 @@ fn a_group_is_made_and_taken_apart_and_nothing_moves_on_the_slide() {
     let on_slide: Vec<Rect> = chosen.iter().map(|id| grouped.rect_on_slide(*id).unwrap()).collect();
     assert_eq!(on_slide, before);
 
-    // Mirrored as a whole, the group mirrors what it holds.
-    let mirrored = undone(&grouped, edit::mirror(&grouped, &[group], Axis::Horizontal).unwrap());
-    let ElementKind::Picture(flipped) = &mirrored.element(picture).unwrap().kind else { panic!("a picture") };
-    assert!(flipped.flip_horizontal);
-    assert_eq!(mirrored.rect_on_slide(picture).unwrap().x, 300.0);
+    // Flipped as a whole, the group flips what it holds.
+    let flipped = undone(&grouped, edit::flip(&grouped, &[group], Axis::Horizontal).unwrap());
+    let ElementKind::Picture(drawn) = &flipped.element(picture).unwrap().kind else { panic!("a picture") };
+    assert!(drawn.flip_horizontal);
+    assert_eq!(flipped.rect_on_slide(picture).unwrap().x, 300.0);
 
     let apart = undone(&grouped, edit::ungroup(&grouped, group).unwrap());
     assert_eq!(apart.element(group), None);

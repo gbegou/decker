@@ -164,7 +164,7 @@ fn a_click_places_the_caret_a_double_click_selects_a_word_and_it_is_made_bold() 
 }
 
 #[test]
-fn a_turned_box_is_typed_in_where_its_letters_are_drawn() {
+fn a_rotated_box_is_typed_in_where_its_letters_are_drawn() {
     let place = folder();
     let mut open = open(place.path());
     let (slide, id) = title(&open);
@@ -173,7 +173,7 @@ fn a_turned_box_is_typed_in_where_its_letters_are_drawn() {
     open.select(&Selection::elements(Container::Slide(slide), vec![id]));
     open.run(Command::ChangeAttrs(attrs.clone())).unwrap();
     open.refresh(&Engine::new());
-    // The caret is told in the box's own directions; on the page it is turned about
+    // The caret is told in the box's own directions; on the page it is rotated about
     // the centre of the box.
     open.select(&Selection::caret(Position::paragraph(id, 0, 3)));
     let (x, y) = caret_point(&mut open);

@@ -12,7 +12,7 @@ use decker_doc::Align;
 use decker_slides::TableBox;
 
 use super::elements::Placed;
-use super::markup::{emu, frame, hundredths, solid, Turn};
+use super::markup::{emu, frame, hundredths, solid, Orientation};
 use super::text::{paragraph_properties, RunDefaults};
 use super::{Part, Writer};
 
@@ -42,8 +42,8 @@ impl Writer<'_> {
             body.push_str("</a:tr>");
         }
         let header = if table.table.header_rows > 0 { " firstRow=\"1\"" } else { "" };
-        // The frame of a table is never turned.
-        let frame = frame("p:xfrm", placed.rect, Turn::default());
+        // The frame of a table is never rotated.
+        let frame = frame("p:xfrm", placed.rect, Orientation::default());
         format!(
             "<p:graphicFrame><p:nvGraphicFramePr>{}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/>\
              </p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>{frame}<a:graphic>\

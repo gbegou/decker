@@ -50,7 +50,7 @@ enum Change {
     /// The size, by these factors across and down.
     Scale(f64, f64),
     /// The rotation, by this many degrees.
-    Turn(f64),
+    Rotate(f64),
     /// The fill, to this color.
     Fill(Color),
     /// The color of the text, to this color.
@@ -305,7 +305,7 @@ fn change(behaviour: Node<'_, '_>, scheme: &Scheme) -> Option<Change> {
             let value = descendant(behaviour, P, "strVal").or_else(|| descendant(behaviour, P, "fltVal"))?;
             Some(Change::Opacity(value.attribute("val")?.parse().ok()?))
         }
-        "animRot" => Some(Change::Turn(number(behaviour, "by")? / 60_000.0)),
+        "animRot" => Some(Change::Rotate(number(behaviour, "by")? / 60_000.0)),
         "animScale" => {
             let by = child(behaviour, P, "by")?;
             Some(Change::Scale(number(by, "x")? / 100_000.0, number(by, "y")? / 100_000.0))
@@ -350,7 +350,7 @@ fn length(behaviours: Node<'_, '_>, fades: bool) -> f64 {
 fn apply(change: Change, track: &mut Track, changes: &mut Changes, slide: Size) {
     match change {
         Change::Opacity(value) => changes.opacity = Some(value),
-        Change::Turn(by) => changes.rotation = Some(track.rotation + by),
+        Change::Rotate(by) => changes.rotation = Some(track.rotation + by),
         Change::Fill(color) => changes.fill = Some(color),
         Change::Color(color) => changes.color = Some(color),
         Change::Move(across, down) => {

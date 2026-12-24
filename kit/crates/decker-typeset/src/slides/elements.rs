@@ -23,7 +23,7 @@ fn has_text(kind: &ElementKind) -> bool {
 }
 
 /// What an element holds, in a box labelled with the element: the box is found again on
-/// the page, and what is inside it is read as if the element were not turned.
+/// the page, and what is inside it is read as if the element were not rotated.
 fn labelled(body: Content, element: ElementId) -> Content {
     let mut out = Content::new();
     out.value(Call::new("slides.own").arg(body));
@@ -34,7 +34,7 @@ fn labelled(body: Content, element: ElementId) -> Content {
 /// How an element is shown on a page: its appearance, and how many of its parts have come.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Shown {
-    /// Its place, turn and colors.
+    /// Its place, rotation and colors.
     pub(super) appearance: Appearance,
     /// How many of its parts show, when it comes part by part and not all are there by
     /// themselves; `None` for all of it.
@@ -155,7 +155,7 @@ impl Writer<'_> {
             ElementKind::Outline(outline) => self.plan(scene, outline),
             ElementKind::References(references) => self.references(scene, references),
             ElementKind::Group(group) => {
-                // The elements of a group are placed in the group's box, which is turned
+                // The elements of a group are placed in the group's box, which is rotated
                 // with them.
                 let mut inside = Content::new();
                 for child in &group.elements {
