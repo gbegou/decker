@@ -201,7 +201,10 @@ impl Writer<'_> {
         let format = note_format(self.layout.notes.numeral)
             .map(|format| format!("<w:numFmt w:val=\"{format}\"/>"))
             .unwrap_or_default();
-        let (foot, end) = if self.layout.notes.endnotes { ("", format.as_str()) } else { (format.as_str(), "") };
+        // The notes of the end are printed at the end of a section, the one before the list of
+        // works (`blocks.rs`), not after everything.
+        let at = format!("<w:pos w:val=\"sectEnd\"/>{format}");
+        let (foot, end) = if self.layout.notes.endnotes { ("", at.as_str()) } else { (format.as_str(), "") };
         format!(
             "{HEAD}<w:settings {NAMESPACES}>{options}\
              <w:footnotePr>{foot}<w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>\

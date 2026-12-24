@@ -16,7 +16,7 @@ use ts_rs::TS;
 
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Document, Position};
-use decker_typeset::{Moment, PdfError};
+use decker_typeset::{Engine, Moment, PdfError};
 
 use crate::companions::Companions;
 use crate::folder::{Folder, FolderError};
@@ -298,9 +298,17 @@ impl OpenDocument {
     /// [`OpenDocument::refresh`] first), in the PDF standard its layout asks for.
     /// `None` when there are no pages: nothing was typeset yet, or Typst refused the
     /// document.
-    pub fn pdf(&self) -> Option<Result<Vec<u8>, PdfError>> {
-        let compiled = self.view.compiled()?;
-        Some(compiled.pdf(&self.document.layout.output.pdf_standard, Moment::now()))
+    ///
+    /// Pages typeset a chapter at a time cannot be made a PDF: the document is then typeset
+    /// again as one, which takes some seconds when it is long.
+    pub fn pdf(&mut self, engine: &Engine) -> Option<Result<Vec<u8>, PdfError>> {
+        let standard = self.document.layout.output.pdf_standard.clone();
+        if !self.view.compiled()?.is_by_parts() {
+            return Some(self.view.compiled()?.pdf(&standard, Moment::now()));
+        }
+        let (files, options) = self.sources();
+        let whole = decker_typeset::typeset(engine, self.view.document()?, &files, &options).ok()?;
+        Some(whole.compiled.pdf(&standard, Moment::now()))
     }
 
     /// Whether someone else wrote the file since it was read or written here. A file that is gone

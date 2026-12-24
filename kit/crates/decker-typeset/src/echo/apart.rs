@@ -11,7 +11,7 @@ use super::leaves::{leaves, From, Leaf, Origins};
 use super::Ground;
 use crate::engine::{Compiled, Engine};
 use crate::files::Files;
-use crate::geometry::{span_starts, Spot};
+use crate::geometry::Spot;
 use crate::typeset::set_aside;
 use crate::write::{modules, write_alone, Counted, Neighbour, Options, Printed, Written, WrittenAlone, ATOM_LABEL};
 
@@ -123,7 +123,7 @@ fn finish(compiled: Compiled, alone: WrittenAlone) -> Option<Apart> {
     // A second page means that something started a page: it cannot be put back.
     let [page] = compiled.document.pages.as_slice() else { return None };
     let frame = filled(&page.frame, &boxes);
-    let starts = span_starts(&compiled.source);
+    let starts = compiled.starts();
     let (first, last) = (written.blocks.first()?, written.blocks.iter().map(|(range, _)| range.end).max()?);
     let origins = Origins {
         starts: &starts,

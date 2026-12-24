@@ -8,14 +8,17 @@
 //!
 //! A block turned sideways, or across the columns of a page in columns, is a section of
 //! pages of its own: the section before it ends with a paragraph holding its properties
-//! (`<w:sectPr>`), as Word does when one inserts a section break.
+//! (`<w:sectPr>`), as Word does when one inserts a section break. So is a chapter of a
+//! document printed on both sides, which starts on a page on the right: Word leaves a blank
+//! page before a section of that kind when it must. And the notes kept for the end are
+//! printed at the end of the section before the list of works, as on decker's own pages.
 
-use decker_doc::{Block, BlockKind, Heading, ListItem, Theorem};
+use decker_doc::{Block, BlockKind, Heading, ListItem, Listing, Theorem};
 use decker_text::Revision;
 
 use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
 use super::numbering::{APPENDICES, BULLETS, LEVELS};
-use super::sections::Shape;
+use super::sections::{Shape, Start};
 use super::Writer;
 
 /// The paragraph Word needs between two tables, which it would otherwise join into one:
@@ -48,8 +51,8 @@ struct Flow {
     counts: [u32; LEVELS],
     /// The shape of the pages of the current section.
     shape: Shape,
-    /// The current section starts on the page the one before ends on.
-    continuous: bool,
+    /// Where the current section starts.
+    start: Start,
     /// No section has been ended yet: the current one is the first of the document.
     first: bool,
     /// What was written last ends with a table.
@@ -65,7 +68,7 @@ impl Writer<'_> {
             list: None,
             counts: [0; LEVELS],
             shape: normal,
-            continuous: false,
+            start: Start::Page,
             first: true,
             after_table: false,
         };
@@ -74,14 +77,23 @@ impl Writer<'_> {
             // The title block spans the columns: a section of one column of its own.
             flow.shape = Shape { landscape: false, columns: 1 };
         }
-        if !out.is_empty() && self.layout.page.title_page {
+        let document = self.document;
+        // A chapter asks for its page itself: with this one there would be an empty page.
+        let asked = document.blocks().first().is_some_and(|block| self.starts_page(block));
+        if !out.is_empty() && self.layout.page.title_page && !asked {
             out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
         }
-        let document = self.document;
         for block in document.blocks() {
             self.block = block.id;
             let wanted = if block.attrs.continues { flow.shape } else { self.shape_of(block) };
-            out.push_str(&self.turn(&mut flow, wanted));
+            let works = matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) && self.works.any();
+            if works && !self.works.listed {
+                out.push_str(&self.before_works(&mut flow, wanted));
+            } else if self.starts_page(block) && self.chapters_on_the_right() && !out.is_empty() {
+                out.push_str(&self.end_section(&mut flow, wanted, Start::Right));
+            } else {
+                out.push_str(&self.turn(&mut flow, wanted));
+            }
             let written = self.write_block(block, &mut flow);
             if flow.after_table && written.starts_with("<w:tbl>") {
                 out.push_str(SPACER);
@@ -93,6 +105,7 @@ impl Writer<'_> {
         }
         self.block = decker_doc::BlockId(0);
         if self.works.any() && !self.works.listed {
+            out.push_str(&self.before_works(&mut flow, normal));
             out.push_str(&self.bibliography());
             flow.after_table = false;
         }
@@ -101,8 +114,41 @@ impl Writer<'_> {
             // Word wants a paragraph after a table, and comments end in one.
             out.push_str(&paragraph("", &open));
         }
-        out.push_str(&self.section(flow.shape, flow.continuous, flow.first));
+        // Notes of what follows the list of works have nowhere else to go.
+        self.notes_due = true;
+        out.push_str(&self.section(flow.shape, flow.start, flow.first));
         out
+    }
+
+    /// Whether a block starts a page: a chapter, or a list whose title is that of one, in a
+    /// document with chapters.
+    fn starts_page(&self, block: &Block) -> bool {
+        let starts = match &block.kind {
+            BlockKind::Heading(heading) => heading.level <= 1,
+            BlockKind::Listing(_) => true,
+            _ => false,
+        };
+        starts && !block.attrs.continues && self.layout.headings.chapters
+    }
+
+    /// Ends the section before the list of works, for the notes kept for the end to be printed
+    /// there.
+    fn before_works(&mut self, flow: &mut Flow, wanted: Shape) -> String {
+        let start = match self.layout.headings.chapters {
+            true if self.layout.page.two_sided => Start::Right,
+            true => Start::Page,
+            false => Start::Here,
+        };
+        // Word prints the notes of the whole document at the end of the first section that
+        // does not hold them back.
+        self.notes_due = self.layout.notes.endnotes;
+        let ended = if self.notes_due || start == Start::Right {
+            self.end_section(flow, wanted, start)
+        } else {
+            self.turn(flow, wanted)
+        };
+        self.notes_due = false;
+        ended
     }
 
     /// The shape of the pages a block wants.
@@ -118,8 +164,14 @@ impl Writer<'_> {
         if wanted == flow.shape {
             return String::new();
         }
-        let ended = section_break(&self.section(flow.shape, flow.continuous, flow.first));
-        flow.continuous = wanted.landscape == flow.shape.landscape;
+        let start = if wanted.landscape == flow.shape.landscape { Start::Here } else { Start::Page };
+        self.end_section(flow, wanted, start)
+    }
+
+    /// Ends the current section; the next has the shape `wanted` and starts at `start`.
+    fn end_section(&mut self, flow: &mut Flow, wanted: Shape, start: Start) -> String {
+        let ended = section_break(&self.section(flow.shape, flow.start, flow.first));
+        flow.start = start;
         flow.shape = wanted;
         flow.first = false;
         flow.after_table = false;

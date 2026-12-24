@@ -76,7 +76,7 @@ pub(crate) struct Found {
 /// What is known while the pages are read.
 struct Reader<'a> {
     /// The source the pages were compiled from.
-    source: &'a Source,
+    source: &'a str,
     /// What the pages were written from.
     written: &'a Traces<'a>,
     /// The places that are not atoms, in the order of the source: none is inside
@@ -130,7 +130,7 @@ pub(crate) fn read_pages(
 ) -> Found {
     let atoms: Vec<&Placed> = written.placed.iter().filter(|placed| placed.atom).collect();
     let mut reader = Reader {
-        source: &compiled.source,
+        source: compiled.source(),
         written,
         leaves: written.placed.iter().filter(|placed| !placed.atom).collect(),
         around: outer(atoms.iter().map(|atom| &atom.source)),
@@ -274,7 +274,7 @@ impl Reader<'_> {
         if let Some(placed) = self.leaves.get(leaf).copied().filter(|placed| placed.source.start <= at) {
             // An escaped character is one place whatever its bytes; in a stretch, the
             // place is counted in characters from its start.
-            let within = self.source.text().get(placed.source.start..at).map_or(0, |before| before.chars().count());
+            let within = self.source.get(placed.source.start..at).map_or(0, |before| before.chars().count());
             let within = within.min(placed.chars.saturating_sub(1));
             // The width of a ligature is shared between its characters.
             let count = shown.min(placed.chars - within).max(1);

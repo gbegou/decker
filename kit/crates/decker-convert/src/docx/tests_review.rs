@@ -91,7 +91,8 @@ fn notes_are_footnotes_or_endnotes_as_the_layout_says() {
     let (_, parts) = exported("+++\n[layout.notes]\nendnotes = true\nnumbering = \"i\"\n+++\n\nDeep.^[At the end.]\n");
     assert!(part(&parts, "word/document.xml").contains("<w:endnoteReference w:id=\"1\"/>"));
     assert!(part(&parts, "word/endnotes.xml").contains(">At the end.</w:t>"));
-    assert!(part(&parts, "word/settings.xml").contains("<w:endnotePr><w:numFmt w:val=\"lowerRoman\"/>"));
+    assert!(part(&parts, "word/settings.xml")
+        .contains("<w:endnotePr><w:pos w:val=\"sectEnd\"/><w:numFmt w:val=\"lowerRoman\"/>"));
 }
 
 #[test]

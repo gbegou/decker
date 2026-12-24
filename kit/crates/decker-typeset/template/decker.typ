@@ -357,18 +357,39 @@
 // Whether the place is in the appendices, for the numbers that name their section.
 #let in-appendix = state("decker-appendix", false)
 
-// The appendices start here: sections are lettered from A.
-#let appendices(body) = {
-  counter(heading).update(0)
-  in-appendix.update(true)
+// How the headings look among the appendices. A chapter typeset apart (`parts/cut.rs`) is given
+// this rule and `in-main-matter`: what the rules below count was counted already.
+#let among-appendices(body) = {
   set heading(numbering: "A.1", supplement: context setup.get().layout.words.appendix)
   body
 }
 
+// The appendices start here: sections are lettered from A.
+#let appendices(body) = {
+  counter(heading).update(0)
+  in-appendix.update(true)
+  among-appendices(body)
+}
+
+// How the pages of the main matter are numbered.
+#let in-main-matter(body) = {
+  set page(numbering: "1")
+  body
+}
+
+// The page a chapter starts on. In a document printed on both sides (`odd`) it is a page on
+// the right, after a blank one when needed: nothing at all is printed on that one.
+#let chapter-page(odd: false) = {
+  if not odd { return pagebreak(weak: true) }
+  set page(header: none, footer: none, background: none)
+  pagebreak(weak: true, to: "odd")
+}
+
 // The main matter starts here, after front matter with pages numbered i, ii, iii: a new
 // page, numbered 1.
-#let main-matter(body) = {
-  set page(numbering: "1")
+#let main-matter(odd: false, body) = {
+  if odd { chapter-page(odd: true) }
+  show: in-main-matter
   counter(page).update(1)
   body
 }

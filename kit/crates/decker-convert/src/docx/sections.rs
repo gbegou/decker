@@ -26,11 +26,27 @@ pub(super) struct Shape {
     pub columns: usize,
 }
 
+/// Where a section of pages starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Start {
+    /// On the page the one before ends on.
+    Here,
+    /// On the next page.
+    Page,
+    /// On the next page on the right: Word leaves a blank page before it when it must.
+    Right,
+}
+
 impl Writer<'_> {
+    /// Whether chapters start on a page on the right: in a document printed on both sides.
+    pub(super) fn chapters_on_the_right(&self) -> bool {
+        self.layout.headings.chapters && self.layout.page.two_sided
+    }
+
     /// The properties of a section of pages of a shape, in the order of Word's schema.
-    /// `continuous`: it starts on the page the one before ends on. `first`: it is the
-    /// first section, whose first page has no running head.
-    pub(super) fn section(&self, shape: Shape, continuous: bool, first: bool) -> String {
+    /// `start` is where it starts. `first`: it is the first section, whose first page has no
+    /// running head.
+    pub(super) fn section(&self, shape: Shape, start: Start, first: bool) -> String {
         let page = &self.layout.page;
         let mut out = String::from("<w:sectPr>");
         let header = !self.layout.header.is_empty();
@@ -46,8 +62,10 @@ impl Writer<'_> {
             }
         }
         out.push_str(&self.note_numbering());
-        if continuous {
-            out.push_str("<w:type w:val=\"continuous\"/>");
+        match start {
+            Start::Here => out.push_str("<w:type w:val=\"continuous\"/>"),
+            Start::Page => {}
+            Start::Right => out.push_str("<w:type w:val=\"oddPage\"/>"),
         }
         let (width, height) = if shape.landscape { (page.height, page.width) } else { (page.width, page.height) };
         let orient = if shape.landscape { " w:orient=\"landscape\"" } else { "" };
@@ -78,6 +96,10 @@ impl Writer<'_> {
             out.push_str(&format!("<w:cols w:num=\"{}\" w:space=\"{}\"/>", shape.columns, twips(page.gutter)));
         } else {
             out.push_str("<w:cols w:space=\"708\"/>");
+        }
+        if self.layout.notes.endnotes && !self.notes_due {
+            // They wait for the end of the section that prints them all.
+            out.push_str("<w:noEndnote/>");
         }
         if first && header {
             out.push_str("<w:titlePg/>");

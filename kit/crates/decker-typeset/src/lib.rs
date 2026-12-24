@@ -35,6 +35,7 @@ mod geometry;
 mod mend;
 mod output;
 mod packages;
+mod parts;
 pub mod pdf_pages;
 mod printed;
 pub mod slides;
@@ -60,6 +61,6 @@ pub use packages::bundled as bundled_packages;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, typeset_after, Typeset};
 pub use write::{
-    write, AcronymForms, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
+    write, AcronymForms, ByParts, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
     TITLE_BLOCK,
 };

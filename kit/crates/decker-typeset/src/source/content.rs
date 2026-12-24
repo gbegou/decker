@@ -57,6 +57,8 @@ pub enum Piece {
         /// The number it is known by to whoever builds the content.
         tag: usize,
     },
+    /// A place to be told of in the source ([`Rendered::marks`]). It writes nothing.
+    Mark,
     /// The end of a paragraph: an empty line.
     Break,
     /// Typst markup written by the author (a raw block), put in as it is.
@@ -101,6 +103,8 @@ pub struct Rendered {
     pub placed: Vec<Placed>,
     /// The places of the [`Piece::Region`]s, with their tags, in the order they start.
     pub regions: Vec<(Range<usize>, usize)>,
+    /// The places of the [`Piece::Mark`]s, in order.
+    pub marks: Vec<usize>,
 }
 
 /// What the writer notes as it goes.
@@ -110,6 +114,8 @@ pub(super) struct Sink {
     placed: Vec<Placed>,
     /// The places of the regions.
     regions: Vec<(Range<usize>, usize)>,
+    /// The places of the marks.
+    marks: Vec<usize>,
 }
 
 impl Content {
@@ -167,6 +173,11 @@ impl Content {
         self.pieces.push(Piece::Region { content, tag });
     }
 
+    /// Notes this place of the source.
+    pub fn mark(&mut self) {
+        self.pieces.push(Piece::Mark);
+    }
+
     /// Ends the paragraph.
     pub fn paragraph_break(&mut self) {
         self.pieces.push(Piece::Break);
@@ -191,7 +202,7 @@ impl Content {
         let mut text = String::new();
         let mut sink = Sink::default();
         self.write(&mut text, &mut sink);
-        Rendered { text, placed: sink.placed, regions: sink.regions }
+        Rendered { text, placed: sink.placed, regions: sink.regions, marks: sink.marks }
     }
 
     /// Writes the content as markup at the end of `out`.
@@ -236,6 +247,7 @@ impl Content {
                     content.write(out, sink);
                     sink.regions[at].0.end = out.len();
                 }
+                Piece::Mark => sink.marks.push(out.len()),
                 Piece::Break => out.push_str("\n\n"),
                 Piece::Markup(markup) => out.push_str(markup),
             }

@@ -19,7 +19,7 @@
 use comemo::{Track, Tracked};
 use typst::diag::{warning, SourceDiagnostic, SourceResult};
 use typst::engine::{Engine, Route, Sink, Traced};
-use typst::foundations::{StyleChain, Target, TargetElem};
+use typst::foundations::{Content, StyleChain, Target, TargetElem};
 use typst::introspection::Introspector;
 use typst::layout::PagedDocument;
 use typst::syntax::{Source, Span};
@@ -57,14 +57,7 @@ fn pages(
     sink: &mut Sink,
     rounds: &mut usize,
 ) -> SourceResult<PagedDocument> {
-    let library = world.library();
-    let base = StyleChain::new(&library.styles);
-    let target = TargetElem::target.set(Target::Paged).wrap();
-    let styles = base.chain(&target);
-    let traced = Traced::default();
-    let route = Route::default();
-    let content = typst_eval::eval(&ROUTINES, world, traced.track(), sink.track_mut(), route.track(), main)?.content();
-
+    let content = evaluate(world, main, sink)?;
     let nothing = Introspector::default();
     // The numbers the next layout reads: those before, then those of the pages just made.
     let mut known = before.unwrap_or(&nothing);
@@ -74,15 +67,7 @@ fn pages(
         // What the layout reads of the numbers is noted in the constraint, which can then
         // be asked whether other numbers would have given the same answers.
         let constraint = comemo::Constraint::new();
-        let mut engine = Engine {
-            world,
-            introspector: known.track_with(&constraint),
-            traced: traced.track(),
-            sink: said.track_mut(),
-            route: Route::default(),
-            routines: &ROUTINES,
-        };
-        document = typst_layout::layout_document(&mut engine, &content, styles)?;
+        document = lay_out(world, &content, known.track_with(&constraint), &mut said)?;
         *rounds += 1;
         if constraint.validate(&document.introspector) {
             break said;
@@ -100,4 +85,33 @@ fn pages(
     } else {
         Err(delayed)
     }
+}
+
+/// Reads the main source of a world: what it says is to be laid out.
+pub(crate) fn evaluate(world: Tracked<dyn World + '_>, main: &Source, sink: &mut Sink) -> SourceResult<Content> {
+    let (traced, route) = (Traced::default(), Route::default());
+    let module = typst_eval::eval(&ROUTINES, world, traced.track(), sink.track_mut(), route.track(), main)?;
+    Ok(module.content())
+}
+
+/// Lays content out once, with the numbers and places in `known`.
+pub(crate) fn lay_out(
+    world: Tracked<dyn World + '_>,
+    content: &Content,
+    known: Tracked<Introspector>,
+    sink: &mut Sink,
+) -> SourceResult<PagedDocument> {
+    let library = world.library();
+    let base = StyleChain::new(&library.styles);
+    let target = TargetElem::target.set(Target::Paged).wrap();
+    let traced = Traced::default();
+    let mut engine = Engine {
+        world,
+        introspector: known,
+        traced: traced.track(),
+        sink: sink.track_mut(),
+        route: Route::default(),
+        routines: &ROUTINES,
+    };
+    typst_layout::layout_document(&mut engine, content, base.chain(&target))
 }

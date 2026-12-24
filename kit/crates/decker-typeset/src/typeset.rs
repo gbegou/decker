@@ -12,10 +12,11 @@ use std::collections::BTreeMap;
 
 use decker_doc::{BlockId, Document};
 
-use crate::engine::{CompileError, Compiled, Engine, FileProblem};
+use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
+use crate::parts::can_be_cut;
 use crate::source::Placed;
-use crate::write::{write, Options, Written, DEFINITIONS_FILE};
+use crate::write::{write, ByParts, Options, Written, DEFINITIONS_FILE};
 
 /// How many times a document is written again with the blocks Typst refused set aside.
 /// Each round sets aside at least one more block, so this many blocks can be wrong.
@@ -102,13 +103,26 @@ pub fn typeset_after(
     // The drawings are typeset first, in the fonts of the text, and given to the files.
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
+    // Once refused by parts, a document is typeset whole until it is opened again.
+    let mut whole = before.is_some_and(|before| matches!(before.compiled.origin, Origin::Whole { only: true, .. }));
+    let odd = chapters_on_the_right(document);
     let mut round = 0;
     loop {
         let written = write(document, &options);
         let modules = crate::write::modules(&options);
         let from = before.map(|before| &before.compiled);
-        let errors = match engine.compile_after(&written.source, files, &modules, from) {
-            Ok(compiled) => {
+        let mut parted = None;
+        if !whole && by_parts(document, &options, &written, from) {
+            parted = engine.compile_by_parts(&written, files, &modules, odd, from);
+            whole = parted.is_none();
+        }
+        let was_parted = parted.is_some();
+        let compiled = parted.unwrap_or_else(|| engine.compile_after(&written.source, files, &modules, from));
+        let errors = match compiled {
+            Ok(mut compiled) => {
+                if let Origin::Whole { only, .. } = &mut compiled.origin {
+                    *only = whole;
+                }
                 return Ok(Typeset {
                     compiled,
                     written,
@@ -150,11 +164,42 @@ pub fn typeset_after(
         }
         let before = options.failed.len() + options.refused.len();
         set_aside(&errors, &written, &mut options);
+        let stuck = options.failed.len() + options.refused.len() == before || round >= ROUNDS;
+        if stuck && was_parted {
+            // It may be that only a part of the document is wrong without the rest.
+            whole = true;
+            continue;
+        }
         // Nothing more to set aside: the errors are the answer.
-        if options.failed.len() + options.refused.len() == before || round == ROUNDS {
+        if stuck {
             return Err(errors);
         }
     }
+}
+
+/// The length of the source from which a document is typeset by parts, in bytes: that of some 80
+/// pages. A shorter one takes no longer whole.
+const LONG: usize = 200_000;
+
+/// Whether to typeset a document by parts. `from` is what it was a moment ago: a document that
+/// grows or shrinks about the limit does not change ways at every key.
+fn by_parts(document: &Document, options: &Options, written: &Written, from: Option<&Compiled>) -> bool {
+    let long = || {
+        let already = from.is_some_and(Compiled::is_by_parts);
+        written.source.len() > if already { LONG / 4 * 3 } else { LONG }
+    };
+    let wanted = match options.by_parts {
+        ByParts::Never => false,
+        ByParts::WhenLong => long(),
+        ByParts::Always => true,
+    };
+    wanted && !written.chapters.is_empty() && can_be_cut(document, options)
+}
+
+/// Whether the chapters of a document start on a page on the right.
+fn chapters_on_the_right(document: &Document) -> bool {
+    let layout = decker_layout::resolve(&document.layout, &document.meta.language);
+    layout.headings.chapters && layout.page.two_sided
 }
 
 /// The pictures the figures of the document show, each with its block.

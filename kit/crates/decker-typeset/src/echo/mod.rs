@@ -41,7 +41,7 @@ use typst::layout::{Frame, FrameItem};
 
 use crate::engine::Engine;
 use crate::files::Files;
-use crate::geometry::{read_pages, span_starts, BlockGeometry, Geometry, Spot, TextGeometry, Traces};
+use crate::geometry::{read_pages, BlockGeometry, Geometry, Spot, TextGeometry, Traces};
 use crate::typeset::Typeset;
 use crate::write::{referable_labels, AllPrinted, Counted, Options, Printed, ATOM_LABEL};
 use apart::{typeset_apart, Apart, Asked};
@@ -142,7 +142,7 @@ struct Last {
 impl Ground {
     /// Reads what an echo needs from pages just typeset.
     pub fn new(typeset: Typeset, document: Document) -> Ground {
-        let starts = span_starts(&typeset.compiled.source);
+        let starts = typeset.compiled.starts();
         let geometry = Geometry::read_with(&typeset.compiled, &typeset.written, &starts);
         let written = &typeset.written;
         let mut frames = HashMap::new();

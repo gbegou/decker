@@ -61,11 +61,49 @@ fn a_chapter_someone_added_or_put_in_a_quotation_does_not_stop_the_document() {
 }
 
 #[test]
-fn the_works_and_the_notes_of_the_end_start_a_page_like_chapters() {
+fn the_notes_of_the_end_come_before_the_works_and_each_starts_a_page_like_chapters() {
     let header = format!("{CHAPTERS}[layout.notes]\nendnotes = true\n");
     let pages = pages(&made(&read(&header, "# One\n\nWords [@knuth1984]^[Said at the end.].\n")));
     assert_eq!(pages.len(), 4, "{pages:#?}");
-    assert!(pages[2].contains("References") && pages[3].contains("Said at the end."), "{pages:#?}");
+    assert!(pages[2].contains("Said at the end.") && pages[3].contains("References"), "{pages:#?}");
+}
+
+#[test]
+fn the_notes_come_before_a_list_of_works_the_document_places_itself_those_of_what_follows_too() {
+    let header = "[layout.notes]\nendnotes = true\n";
+    let body = "Words [@knuth1984].\n\n::: {#refs}\n:::\n\nAfterword^[Of the afterword.].\n";
+    let text = pages(&made(&read(header, body))).join("\n");
+    let places = ["Notes", "Of the afterword.", "References", "Afterword"].map(|words| text.find(words));
+    assert!(places.iter().all(Option::is_some) && places.is_sorted(), "{text}");
+    assert_eq!(text.matches("Of the afterword.").count(), 1, "{text}");
+}
+
+#[test]
+fn chapters_printed_on_both_sides_start_on_the_right_after_a_page_with_nothing_on_it() {
+    let layout = "[layout.running.header]\nleft = \"{title}\"\n[layout.page]\ntwo_sided = true\n";
+    let body = "# One\n\nWords.\n\n# Two\n\nMore.\n\n# Three\n\nLast.\n";
+    let found = pages(&made(&read(&format!("{layout}{CHAPTERS}"), body)));
+    let on = |words: &str| found.iter().position(|page| page.contains(words));
+    assert_eq!(["Words.", "More.", "Last."].map(on), [Some(2), Some(4), Some(6)], "{found:#?}");
+    for page in [1, 3, 5] {
+        assert_eq!(found[page], "", "{found:#?}");
+    }
+    // The blank pages are counted: the second chapter is on page 5.
+    assert!(found[4].trim_end().ends_with('5'), "{found:#?}");
+    // Without chapters, or on one side, there is no such page.
+    assert_eq!(pages(&made(&read(CHAPTERS, body))).len(), 4);
+    assert_eq!(pages(&made(&read(layout, body))).len(), 1);
+}
+
+#[test]
+fn the_blank_page_before_the_main_matter_is_not_its_first() {
+    let layout = "[layout.page]\ntwo_sided = true\n[layout.numbering]\nroman_front_matter = true\n";
+    let body = "# Preface {-}\n\nBefore.\n\n# One\n\nWords.\n";
+    let done = made(&read(&format!("{layout}{CHAPTERS}"), body));
+    let found = pages(&done);
+    let first = found.iter().position(|page| page.contains("Words.")).expect("printed");
+    assert_eq!((first % 2, found[first - 1].as_str()), (0, ""), "{found:#?}");
+    assert_eq!(done.compiled.page_label(first).as_deref(), Some("1"), "{found:#?}");
 }
 
 #[test]

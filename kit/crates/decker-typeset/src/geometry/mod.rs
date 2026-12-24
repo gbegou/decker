@@ -100,7 +100,7 @@ const DEFAULT_CARET: f64 = 12.0;
 impl Geometry {
     /// Reads where everything is from compiled pages and what they were written from.
     pub fn read(compiled: &Compiled, written: &Written) -> Geometry {
-        Geometry::read_with(compiled, written, &span_starts(&compiled.source))
+        Geometry::read_with(compiled, written, &compiled.starts())
     }
 
     /// Reads as [`Geometry::read`] does, given where the nodes of the source start.

@@ -225,6 +225,39 @@ fn the_page_and_its_sections_follow_the_layout() {
 }
 
 #[test]
+fn chapters_printed_on_both_sides_start_sections_on_the_right() {
+    let layout = "[layout.headings]\nchapters = true\n[layout.page]\ntitle_page = true\n";
+    let text = |sides: &str| {
+        format!("+++\ntitle = \"T\"\n{layout}{sides}+++\n\n::: {{.contents}}\n:::\n\n# One\n\nA.\n\n# Two\n\nB.\n")
+    };
+    let (_, both) = exported(&text("two_sided = true\n"));
+    let document = part(&both, "word/document.xml");
+    // The contents and the two chapters; the title is in a section before them.
+    assert_eq!(document.matches("<w:type w:val=\"oddPage\"/>").count(), 3, "{document}");
+    assert!(!document.contains("<w:br w:type=\"page\"/>"), "{document}");
+    assert!(!part(&both, "word/styles.xml").contains("pageBreakBefore"));
+    // On one side the styles start the pages.
+    let (_, one) = exported(&text(""));
+    assert!(!part(&one, "word/document.xml").contains("oddPage"));
+    assert_eq!(part(&one, "word/styles.xml").matches("<w:pageBreakBefore/>").count(), 2);
+}
+
+#[test]
+fn the_notes_of_the_end_are_printed_by_the_section_before_the_works() {
+    let header = "+++\nbibliography = [\"references.bib\"]\n[layout.notes]\nendnotes = true\n+++\n\n";
+    let (_, parts) = exported(&format!(
+        "{header}One^[A note.] [@airy1845].\n\n| a |\n|---|\n| b |\n\n: T. {{.landscape}}\n\nEnd.\n"
+    ));
+    let document = part(&parts, "word/document.xml");
+    let sections: Vec<&str> = document.split("<w:sectPr>").skip(1).collect();
+    let held: Vec<bool> = sections.iter().map(|section| section.contains("<w:noEndnote/>")).collect();
+    // Before the table turned, the table, the end of the text, the works.
+    assert_eq!(held, [true, true, false, false], "{document}");
+    assert!(sections[2].contains(">References</w:t>"), "{document}");
+    assert!(part(&parts, "word/settings.xml").contains("<w:endnotePr><w:pos w:val=\"sectEnd\"/>"));
+}
+
+#[test]
 fn a_table_of_contents_is_a_field_word_fills() {
     let (_, parts) = exported("::: {.contents}\n:::\n\n# One\n\n## Two\n");
     let document = part(&parts, "word/document.xml");

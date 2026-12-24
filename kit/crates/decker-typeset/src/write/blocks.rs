@@ -60,18 +60,22 @@ impl Writer<'_> {
             out.region(broken, tag);
             return;
         }
+        let mut rules = Content::new();
         // A heading that starts the appendices changes how all that follows is numbered:
         // the rule is written before it, outside anything that wraps the block. Only the
         // first starts them: another one marked so is the next appendix, not A again.
         if !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             self.appendices = true;
-            out.rule(Call::new("decker.appendices"));
+            rules.rule(Call::new("decker.appendices"));
         }
         // So does the first numbered section after front matter numbered i, ii, iii:
         // the pages count from 1 again.
         if self.front && super::starts_main_matter(block) {
             self.front = false;
-            out.rule(Call::new("decker.main-matter"));
+            let rule = Call::new("decker.main-matter");
+            // The blank page a chapter may need before it is still of the front matter.
+            let odd = self.layout.page.two_sided && self.layout.headings.chapters;
+            rules.rule(if odd { rule.named("odd", true) } else { rule });
         }
         let mut content = self.kind(block, inside);
         // The label is on the block itself, inside what may wrap it.
@@ -86,10 +90,20 @@ impl Writer<'_> {
             content = wrap(call, content);
         }
         if let Some(content) = with_change(content, block.attrs.revision.as_ref(), self.options.changes, true) {
+            if starts_part(block) {
+                self.start_part(out);
+            }
+            out.append(rules);
+            self.shown |= !matches!(block.kind, BlockKind::Listing(_) | BlockKind::Raw(_));
+            if matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) {
+                self.write_endnotes(out);
+            }
             if starts_page(block) {
                 self.start_page(out);
             }
             out.region(content, tag);
+        } else {
+            out.append(rules);
         }
     }
 
@@ -277,6 +291,16 @@ fn starts_page(block: &Block) -> bool {
     match &block.kind {
         BlockKind::Heading(heading) => heading.level <= 1,
         BlockKind::Listing(_) => true,
+        _ => false,
+    }
+}
+
+/// Whether the source can be cut before a block that starts a page: when it is sure to print
+/// something. A list may have nothing to list; a table of contents still has its title.
+fn starts_part(block: &Block) -> bool {
+    match &block.kind {
+        BlockKind::Heading(heading) => heading.level <= 1,
+        BlockKind::Listing(listing) => matches!(listing, Listing::Contents),
         _ => false,
     }
 }

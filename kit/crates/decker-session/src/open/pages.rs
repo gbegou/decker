@@ -10,7 +10,7 @@
 //!    everything there is to say about them.
 
 use decker_doc::{BlockKind, Diagnostic, Document};
-use decker_typeset::{EchoPage, Engine, Files, Options};
+use decker_typeset::{ByParts, EchoPage, Engine, Files, Options};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -81,16 +81,21 @@ pub struct EchoDelta {
 
 impl OpenDocument {
     /// Typesets the document as it is now, runs the checks, and gives what a window
-    /// needs to show it.
+    /// needs to show it. It is for what runs once, an export or a check: a document someone
+    /// writes in is brought up to date chapter by chapter ([`Session`](crate::Session)).
     pub fn refresh(&mut self, engine: &Engine) -> Delta {
-        let whole = self.job().run(engine);
+        let mut job = self.job();
+        job.options.by_parts = ByParts::Never;
+        let whole = job.run(engine);
         self.take(whole);
         self.delta()
     }
 
-    /// All that is needed to typeset the document whole, as it is now, on any thread.
+    /// All that is needed to typeset the document whole, as it is now, on any thread. A long one
+    /// is typeset a chapter at a time (`parts/` of `decker-typeset`): the pages are the same.
     pub(crate) fn job(&mut self) -> Job {
-        let (files, options) = self.sources();
+        let (files, mut options) = self.sources();
+        options.by_parts = ByParts::WhenLong;
         self.runs += 1;
         let (number, state) = (self.runs, self.state());
         Job { number, state, document: self.document.clone(), files, options, before: self.view.before() }
@@ -119,7 +124,7 @@ impl OpenDocument {
     }
 
     /// The files of the document, and what the typesetter is told besides its text.
-    fn sources(&mut self) -> (Files, Options) {
+    pub(super) fn sources(&mut self) -> (Files, Options) {
         let files = self.companions.files(&self.folder);
         let mut options = self.companions.options(&self.document.meta.language);
         let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;

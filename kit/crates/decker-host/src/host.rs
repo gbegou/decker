@@ -519,7 +519,8 @@ impl Host {
             Call::ExportPdf { session, path } => {
                 // The pages shown may be an echo: what is exported is typeset whole.
                 self.settle_for(session);
-                (session, Box::new(move |open| export_pdf(open, &path)))
+                let engine = Arc::clone(&self.engine);
+                (session, Box::new(move |open| export_pdf(open, &engine, &path)))
             }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {

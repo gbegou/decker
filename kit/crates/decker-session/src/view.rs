@@ -243,6 +243,11 @@ impl View {
         self.echo.as_ref().map(|echo| &echo.geometry).or_else(whole)
     }
 
+    /// The document the compiled pages show; `None` before the first run.
+    pub(crate) fn document(&self) -> Option<&Document> {
+        self.ground.as_ref().map(|ground| ground.document())
+    }
+
     /// The compiled pages, for an export to PDF; `None` before the first run. They are those
     /// last typeset whole: what is typed since is not on them.
     pub fn compiled(&self) -> Option<&Compiled> {

@@ -10,7 +10,7 @@
 //! of `compile.rs`, `Font::iter`.*
 
 use std::ops::Range;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
@@ -24,7 +24,10 @@ use typst::{Library, LibraryExt, World};
 use crate::compile;
 use crate::drawing::{Kept, KeptDrawings};
 use crate::files::Files;
+use crate::geometry::span_starts;
+use crate::parts::{self, Parts};
 use crate::timing;
+use crate::write::Written;
 
 /// The path of the source being compiled, in the world.
 const MAIN: &str = "/main.typ";
@@ -102,11 +105,25 @@ pub struct Diagnostic {
 pub struct Compiled {
     /// Typst's document.
     pub(crate) document: PagedDocument,
-    /// The source it was compiled from, as Typst read it: what leads from a glyph back
-    /// to a place in the text.
-    pub(crate) source: Source,
+    /// What it was compiled from, as Typst read it: what leads from a glyph back to a place
+    /// in the text.
+    pub(crate) origin: Origin,
     /// What Typst warned about.
     pub warnings: Vec<Diagnostic>,
+}
+
+/// What pages were compiled from.
+#[derive(Debug, Clone)]
+pub(crate) enum Origin {
+    /// One source.
+    Whole {
+        /// The source.
+        source: Source,
+        /// It was tried by parts, and could not be: it is not tried again at each key.
+        only: bool,
+    },
+    /// A source for each chapter (`parts/`).
+    Parts(Arc<Parts>),
 }
 
 /// What is wrong in a file of the document that is not its text: its Typst definitions or
@@ -278,20 +295,24 @@ impl Engine {
         modules: &[(&str, &str)],
         before: Option<&Compiled>,
     ) -> Result<Compiled, CompileError> {
+        // Pages made by parts have no source that can be edited, nor numbers to start from.
+        let before = before.and_then(|before| match &before.origin {
+            Origin::Whole { source, .. } => Some((source, &before.document.introspector)),
+            Origin::Parts(_) => None,
+        });
         let main = match before {
-            Some(before) => {
+            Some((before, _)) => {
                 // The copy shares everything with the source before until it is edited.
-                let mut main = before.source.clone();
+                let mut main = before.clone();
                 main.replace(source);
                 main
             }
             None => Source::new(FileId::new(None, VirtualPath::new(MAIN)), source.to_string()),
         };
-        let extra = files.fonts();
-        let book = (!extra.is_empty()).then(|| LazyHash::new(self.book_with(&extra)));
-        let world = DeckerWorld { engine: self, main: main.clone(), files, modules, extra, book };
+        let desk = self.desk(files, modules);
+        let world = desk.world(main.clone());
         let started = Instant::now();
-        let result = compile::run(&world, &main, before.map(|before| &before.document.introspector));
+        let result = compile::run(&world, &main, before.map(|(_, numbers)| numbers));
         let (took, failed) = (started.elapsed(), result.output.is_err());
         timing::note(took, failed);
         log::debug!(
@@ -302,11 +323,45 @@ impl Engine {
             source.len(),
             modules.len()
         );
-        let diagnostics = |found: &[SourceDiagnostic]| found.iter().map(|one| diagnostic(one, &main, &world)).collect();
+        let diagnostics = |found: &[SourceDiagnostic]| found.iter().map(|one| world.told(one)).collect();
         match result.output {
-            Ok(document) => Ok(Compiled { document, source: main.clone(), warnings: diagnostics(&result.warnings) }),
+            Ok(document) => {
+                let origin = Origin::Whole { source: main.clone(), only: false };
+                Ok(Compiled { document, origin, warnings: diagnostics(&result.warnings) })
+            }
             Err(errors) => Err(CompileError(diagnostics(&errors))),
         }
+    }
+
+    /// Compiles a document by parts, a chapter at a time, starting from its pages of a moment ago
+    /// (see `parts/mod.rs`). `odd`: chapters start on a page on the right. `None` when it must be
+    /// compiled whole.
+    pub(crate) fn compile_by_parts(
+        &self,
+        written: &Written,
+        files: &Files,
+        modules: &[(&str, &str)],
+        odd: bool,
+        before: Option<&Compiled>,
+    ) -> Option<Result<Compiled, CompileError>> {
+        let before = before.and_then(|before| match &before.origin {
+            Origin::Whole { .. } => None,
+            Origin::Parts(parts) => Some(parts.as_ref()),
+        });
+        let started = Instant::now();
+        let compiled = parts::compile(&self.desk(files, modules), written, odd, before);
+        let (took, failed) = (started.elapsed(), !matches!(compiled, Some(Ok(_))));
+        timing::note(took, failed);
+        log::debug!("typst: by parts in {:.1} ms{}", took.as_secs_f64() * 1e3, if failed { ", refused" } else { "" });
+        comemo::evict(RUNS_REMEMBERED);
+        compiled
+    }
+
+    /// What Typst reads while it compiles sources of one document.
+    fn desk<'a>(&'a self, files: &'a Files, modules: &'a [(&'a str, &'a str)]) -> Desk<'a> {
+        let extra = files.fonts();
+        let book = (!extra.is_empty()).then(|| LazyHash::new(self.book_with(&extra)));
+        Desk { engine: self, files, modules, extra, book }
     }
 }
 
@@ -351,12 +406,10 @@ fn describe(id: FileId) -> String {
     }
 }
 
-/// What Typst sees while it compiles one source.
-struct DeckerWorld<'a> {
+/// What Typst reads while it compiles the sources of a document, whichever it is.
+pub(crate) struct Desk<'a> {
     /// The fonts, the library and the template.
     engine: &'a Engine,
-    /// The source being compiled.
-    main: Source,
     /// The files the source may read.
     files: &'a Files,
     /// The modules given with the source: paths and texts.
@@ -367,14 +420,36 @@ struct DeckerWorld<'a> {
     book: Option<LazyHash<FontBook>>,
 }
 
+impl Desk<'_> {
+    /// What Typst sees while it compiles one of the sources.
+    pub(crate) fn world(&self, main: Source) -> DeckerWorld<'_> {
+        DeckerWorld { desk: self, main }
+    }
+}
+
+/// What Typst sees while it compiles one source.
+pub(crate) struct DeckerWorld<'a> {
+    /// What is there for all the sources.
+    desk: &'a Desk<'a>,
+    /// The source being compiled.
+    main: Source,
+}
+
+impl DeckerWorld<'_> {
+    /// A diagnostic of Typst about the source, as decker gives it.
+    pub(crate) fn told(&self, found: &SourceDiagnostic) -> Diagnostic {
+        diagnostic(found, &self.main, self)
+    }
+}
+
 /// The [`World`] trait is how Typst asks for what it needs.
 impl World for DeckerWorld<'_> {
     fn library(&self) -> &LazyHash<Library> {
-        &self.engine.library
+        &self.desk.engine.library
     }
 
     fn book(&self) -> &LazyHash<FontBook> {
-        self.book.as_ref().unwrap_or(&self.engine.book)
+        self.desk.book.as_ref().unwrap_or(&self.desk.engine.book)
     }
 
     fn main(&self) -> FileId {
@@ -387,14 +462,14 @@ impl World for DeckerWorld<'_> {
         if id == self.main.id() {
             return Ok(self.main.clone());
         }
-        if id == self.engine.template.id() {
-            return Ok(self.engine.template.clone());
+        if id == self.desk.engine.template.id() {
+            return Ok(self.desk.engine.template.clone());
         }
-        if id == self.engine.slides_template.id() {
-            return Ok(self.engine.slides_template.clone());
+        if id == self.desk.engine.slides_template.id() {
+            return Ok(self.desk.engine.slides_template.clone());
         }
         let path = id.vpath().as_rootless_path();
-        let module = self.modules.iter().find(|(module, _)| std::path::Path::new(module) == path);
+        let module = self.desk.modules.iter().find(|(module, _)| std::path::Path::new(module) == path);
         if let (Some((_, text)), None) = (module, id.package()) {
             return Ok(Source::new(id, (*text).to_string()));
         }
@@ -410,13 +485,13 @@ impl World for DeckerWorld<'_> {
         if let Some(package) = id.package() {
             return crate::packages::read(package, &package_path(id.vpath())).map(Bytes::new);
         }
-        self.files.read(path).ok_or_else(|| FileError::NotFound(path.into()))
+        self.desk.files.read(path).ok_or_else(|| FileError::NotFound(path.into()))
     }
 
     fn font(&self, index: usize) -> Option<Font> {
-        match index.checked_sub(self.engine.fonts.len()) {
-            None => self.engine.fonts.get(index).cloned(),
-            Some(rank) => self.extra.get(rank).cloned(),
+        match index.checked_sub(self.desk.engine.fonts.len()) {
+            None => self.desk.engine.fonts.get(index).cloned(),
+            Some(rank) => self.desk.extra.get(rank).cloned(),
         }
     }
 
@@ -443,7 +518,24 @@ impl Compiled {
 
     /// The source the pages were compiled from.
     pub fn source(&self) -> &str {
-        self.source.text()
+        match &self.origin {
+            Origin::Whole { source, .. } => source.text(),
+            Origin::Parts(parts) => &parts.text,
+        }
+    }
+
+    /// Whether each chapter was compiled apart: the pages are the same, but no PDF can be made of
+    /// them (see [`crate::ByParts`]).
+    pub fn is_by_parts(&self) -> bool {
+        matches!(self.origin, Origin::Parts(_))
+    }
+
+    /// Where each node of the source starts, by the number of its span, sorted.
+    pub(crate) fn starts(&self) -> Vec<(u64, usize)> {
+        match &self.origin {
+            Origin::Whole { source, .. } => span_starts(source),
+            Origin::Parts(parts) => parts.starts(),
+        }
     }
 
     /// A number that changes when what a page shows changes, and (as good as) only
