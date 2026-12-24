@@ -18,6 +18,7 @@
   import DesignPanel from "./DesignPanel.svelte";
   import ElementPanel from "./ElementPanel.svelte";
   import Layers from "./Layers.svelte";
+  import PresentationFields from "./PresentationFields.svelte";
   import SlidePanel from "./SlidePanel.svelte";
   import Timeline from "./Timeline.svelte";
 
@@ -103,6 +104,9 @@
       {#key slide.id}
         <SlidePanel {slide} layouts={layoutNames(presentation.model)} run={(command) => presentation.run(command)} />
       {/key}
+      {#if presentation.model}
+        <PresentationFields meta={presentation.model.meta} run={(command) => presentation.run(command)} />
+      {/if}
     {:else}
       <p>{say("inspect.noSlide")}</p>
     {/if}

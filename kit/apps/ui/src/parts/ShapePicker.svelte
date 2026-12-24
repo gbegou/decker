@@ -26,6 +26,18 @@
     return "";
   }
 
+  let list: HTMLSelectElement | undefined = $state();
+  /** Opens the list with the keyboard in it: what the command does. */
+  export function open(): void {
+    list?.focus();
+    // A browser may refuse to open a list by itself: the arrows choose in it all the same.
+    try {
+      list?.showPicker();
+    } catch {
+      return;
+    }
+  }
+
   function chosen(event: Event): void {
     const picked = SHAPES.find((choice) => choice.key === (event.currentTarget as HTMLSelectElement).value);
     if (picked) document.input({ type: "Shape", value: picked.shape });
@@ -33,7 +45,7 @@
   }
 </script>
 
-<select value={key} disabled={!shape} aria-label={say("shape.title")} data-tip={say("shape.title")} onchange={chosen}>
+<select bind:this={list} value={key} disabled={!shape} aria-label={say("shape.title")} data-tip={say("shape.title")} onchange={chosen}>
   {#if !shape}<option value=""></option>{/if}
   {#if key === "other"}<option value="other">{other()}</option>{/if}
   {#each SHAPES as choice (choice.key)}

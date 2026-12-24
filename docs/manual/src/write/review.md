@@ -12,12 +12,16 @@ puts a comment aside, **Delete** removes it.
 
 **Review, Track changes** (Ctrl+Shift+T) keeps what you and others change: new words are underlined,
 removed words struck through, each with a name and a date. In the panel, **Accept** or **Reject** them one
-by one, or all together from the Review menu.
+by one, or all together from the Review menu. **Next change** and **Previous change** in that menu go from one to
+the other in the text.
 
-Your name comes from the start screen, or **File, Your name…**. If you gave none, decker asks for it when you start
+While changes are tracked, the status bar says so, with how many wait. Click there to open the panel.
+
+Your name comes from the start screen, or **File, Settings…**. If you gave none, decker asks for it when you start
 tracking.
 
-The PDF shows the changes as they are on the page. Accept or reject them before you export the final one.
+The PDF shows the changes marked, as on the page, and says so before it is exported. Accept or reject them before you
+export the final one.
 
 ## With someone who uses Word
 

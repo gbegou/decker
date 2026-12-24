@@ -458,7 +458,7 @@ misspelt word after the selection (F7) or before it (Shift+F7), as last checked,
 document's order (blocks, then each block's texts, then the place): `Spelling::next_after`
 (`spelling_document.rs`). Past the end it goes on from the start (and the other way), and
 says so: the status bar shows "Went on from the start of the document." for a few seconds, or
-"No misspelt words.". The window (`write/src/misspelt.ts`) selects the word, the caret at its
+"No misspelt words.". The window (`write/src/goto.ts`) selects the word, the caret at its
 start, and opens the same menu a right click opens, with the suggestions. Stage keeps its own
 search in the window (`slides/spelling.ts`): it already has the slides' order and the words,
 and moving it to the session would not make it shorter. Stage does not open the menu after F7.

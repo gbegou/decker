@@ -20,18 +20,20 @@
      */
     counts: { name: string; text: string }[];
     zoom: number;
+    /** The button of the tracked changes: that they are recorded, how many wait. */
+    review?: { text: string; help: string; open: () => void } | null;
     /** What a click does on the sign that the numbers are out of date; `null` while they are right. */
     numbers?: (() => void) | null;
-    /**
-     * Spelling and language, for a text document; a presentation has none. The language
-     * at the caret (its name), what a click on it does, whether spelling is on and what
-     * a click on that does, and the languages said to have no dictionary.
-     */
     /**
      * The button that opens the panel of properties for what the caret is in (a heading,
      * a table): its words and what a click does. `null` when there is none to offer.
      */
     properties?: { text: string; help: string; open: () => void } | null;
+    /**
+     * Spelling and language, for a text document; a presentation has none. The language
+     * at the caret (its name), what a click on it does, whether spelling is on and what
+     * a click on that does, and the languages said to have no dictionary.
+     */
     language?: {
       name: string;
       choose: (button: HTMLElement) => void;
@@ -44,7 +46,7 @@
       notice?: string | null;
     };
   }
-  let { document, counts, zoom, language, numbers = null, properties = null }: Props = $props();
+  let { document, counts, zoom, language, numbers = null, properties = null, review = null }: Props = $props();
 
   /** The debug mode of this window, whose mark is in this bar while it shows. */
   const wrong = diagnosis();
@@ -70,6 +72,9 @@
   <span data-status="saved" class:modified={document.modified}>
     {document.modified ? say("status.modified") : say("status.saved")}
   </span>
+  {#if review}
+    <button type="button" class="plain chip" data-status="review" data-tip={review.help} onclick={review.open}>{review.text}</button>
+  {/if}
   {#if numbers}
     <button type="button" class="plain" data-status="old-numbers" data-tip={say("status.oldNumbers.help")} onclick={numbers}>
       {say("status.oldNumbers")}

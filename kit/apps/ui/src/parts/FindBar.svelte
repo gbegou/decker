@@ -60,11 +60,12 @@
     });
   });
 
-  // Other words: the count starts again before the first find.
+  // Other words: the count starts again before the first find, and other places are marked.
   $effect(() => {
-    void query;
     at = -1;
     finder.show(null);
+    finder.mark?.(query);
+    return () => finder.mark?.(null);
   });
 
   /** The query `found` answers; another one while the answer to the last is awaited. */
@@ -147,7 +148,9 @@
   <input bind:this={field} bind:value={words} aria-label={say("find.words")} placeholder={say("find.words")} spellcheck="false" />
   <span class="count" data-find="count">
     {#if words !== ""}
-      {found.length === 0 ? say("find.none") : say("find.count", { at: at + 1, of: found.length })}
+      {#if found.length === 0}{say("find.none")}
+      {:else if at < 0}{say("find.some", { count: found.length })}
+      {:else}{say("find.count", { at: at + 1, of: found.length })}{/if}
     {/if}
   </span>
   {#if inTitleBlock}

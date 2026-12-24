@@ -6,7 +6,8 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Command, Registry } from "../commands/registry";
-  import { matching } from "../commands/search";
+  import { OTHER_WORDS } from "../commands/otherWords";
+  import { matching, otherWord } from "../commands/search";
   import { onMac, shownShortcut } from "../commands/shortcut";
   import { say } from "../words/words";
 
@@ -29,7 +30,7 @@
   const all = commands
     .all()
     .filter((command) => command.enabled?.() !== false)
-    .map((command) => ({ command, name: commands.name(command.id) }));
+    .map((command) => ({ command, name: commands.name(command.id), also: OTHER_WORDS[command.id] }));
   const found = $derived(matching(all, typed));
 
   // The box takes the keyboard as soon as it shows.
@@ -67,7 +68,9 @@
       onkeydown={keyDown}
     />
     <ul role="listbox">
-      {#each found as { command, name }, rank (command.id)}
+      {#each found as entry, rank (entry.command.id)}
+        {@const { command, name } = entry}
+        {@const other = name.toLowerCase().includes(typed.trim().toLowerCase()) ? undefined : otherWord(entry, typed)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           role="option"
@@ -76,7 +79,7 @@
           onmousemove={() => (chosen = rank)}
           onclick={() => run(command)}
         >
-          <span>{name}</span>
+          <span>{name}{#if other}<span class="other">{other}</span>{/if}</span>
           {#if command.shortcut}<kbd>{shownShortcut(command.shortcut, mac)}</kbd>{/if}
         </li>
       {:else}
@@ -117,6 +120,11 @@
   }
   li.chosen {
     background: var(--accent-soft);
+  }
+  .other {
+    margin-left: 8px;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   li.none {
     color: var(--ink-soft);

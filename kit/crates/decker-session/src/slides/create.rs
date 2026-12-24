@@ -31,8 +31,24 @@ use crate::folder::{Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 /// a new one never replaces one. [`FolderError::Io`] when the folder or the file cannot
 /// be written.
 pub fn create_presentation(path: &Path, title: &str, theme: &str) -> Result<Folder, FolderError> {
+    create_presentation_with(path, title, theme, &decker_layout::starting_for(""))
+}
+
+/// [`create_presentation`] in the language of `starting` (what [`decker_layout::starting_for`]
+/// says of the person's locale), as a new document is.
+///
+/// # Errors
+///
+/// Those of [`create_presentation`].
+pub fn create_presentation_with(
+    path: &Path,
+    title: &str,
+    theme: &str,
+    starting: &decker_layout::Starting,
+) -> Result<Folder, FolderError> {
     let folder = new_folder(path)?;
-    let presentation = first(title, theme);
+    let mut presentation = first(title, theme);
+    presentation.meta.language.clone_from(&starting.language);
     let text = format::write(&presentation)
         .map_err(|source| FolderError::Slides { path: folder.file().display().to_string(), source })?;
     folder.save_text(&text)?;

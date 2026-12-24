@@ -145,7 +145,19 @@
       {#if title === null}
         <em data-title-part="Title" tabindex="-1">{say("whole.inSource")}</em>
       {:else}
-        <input data-title-part="Title" value={title} onchange={(event) => changeMeta((copy) => (copy.title = textOf(event.currentTarget.value)))} />
+        <!-- As many lines as a long title takes; it stays one line of text, so Enter is done with it. -->
+        <textarea
+          class="title"
+          data-title-part="Title"
+          rows={Math.min(4, Math.ceil((title.length + 1) / 34))}
+          value={title}
+          onkeydown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            event.currentTarget.blur();
+          }}
+          onchange={(event) => changeMeta((copy) => (copy.title = textOf(event.currentTarget.value.replace(/\s*\n\s*/g, " "))))}
+        ></textarea>
       {/if}
     </label>
 
@@ -306,6 +318,12 @@
     padding: 0 12px 16px;
     overflow: auto;
   }
+  h2:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
   h2:not(:first-child) {
     margin-top: 8px;
     padding-top: 12px;
@@ -327,6 +345,10 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .title {
+    resize: none;
+    field-sizing: content;
   }
   .author {
     display: grid;

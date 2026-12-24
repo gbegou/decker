@@ -28,7 +28,7 @@ Ctrl and **⌥** for Alt.
 | Export as Word… |  | Save a .docx file. Tracked changes and comments stay tracked changes and comments. |
 | Export as pandoc Markdown… |  | Save a folder with Markdown for pandoc, which converts it to Word, HTML or EPUB. |
 | Merge Word file… |  | Bring in a co-author's edits of the Word file you exported, as tracked changes. |
-| Your name… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
+| Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
 
 ### Edit
 
@@ -80,6 +80,7 @@ Ctrl and **⌥** for Alt.
 
 | Command | Keys | What it does |
 |---|---|---|
+| Paragraph style… |  | Make the current paragraph a heading, a list item, a quotation, a theorem or a proof. |
 | Paragraph | `Ctrl+Alt+0` | Make the current heading or list item an ordinary paragraph. |
 | Heading 1 | `Ctrl+Alt+1` | Make the current paragraph a section heading. |
 | Heading 2 | `Ctrl+Alt+2` | Make the current paragraph a subsection heading. |
@@ -123,6 +124,8 @@ Ctrl and **⌥** for Alt.
 | Command | Keys | What it does |
 |---|---|---|
 | Track changes | `Ctrl+Shift+T` | Record insertions and deletions, to accept or reject later. |
+| Next change |  | Select the next tracked change. |
+| Previous change |  | Select the previous tracked change. |
 | Add comment… | `Ctrl+Alt+M` | Comment on the selected text. |
 | Accept all changes |  | Accept every tracked change of the document. |
 | Reject all changes |  | Reject every tracked change of the document. |
@@ -197,7 +200,7 @@ Ctrl and **⌥** for Alt.
 | Present | `F5` | Present with decker Talk from the first slide, with the edits not saved yet. |
 | Present from current slide | `Shift+F5` | Present with decker Talk from the current slide. |
 | Present in window | `Ctrl+Enter` | Present in this window from the current slide. Click or press an arrow key to go on, Escape to end. |
-| Your name… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
+| Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
 
 ### Edit
 
@@ -421,6 +424,7 @@ The keys of the bibliography. The window of the notations has only
 |---|---|
 | `Ctrl+F` | Search |
 | `Ctrl+N` | New entry |
+| `Ctrl+O` | Open file |
 | `Enter` | Edit entry |
 | `Ctrl+Enter` | Cite in document |
 | `↑ ↓` | Next, previous entry |

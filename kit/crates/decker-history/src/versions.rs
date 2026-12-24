@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use git2::{IndexAddOption, ObjectType, Oid, Repository, Signature, Sort, StatusOptions};
+use git2::{IndexAddOption, ObjectType, Oid, Repository, RepositoryInitOptions, Signature, Sort, StatusOptions};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -128,6 +128,15 @@ pub(crate) fn exact_bytes(repository: &Repository) -> Result<(), HistoryError> {
     Ok(())
 }
 
+/// A new repository in a folder, `bare` for a shared place that only holds history. What git
+/// itself copies into each new one from a folder of this computer, a dozen sample scripts, is
+/// left out: they went into every `.dkw` file, for nobody.
+pub(crate) fn new_repository(folder: &Path, bare: bool) -> Result<Repository, HistoryError> {
+    let mut choices = RepositoryInitOptions::new();
+    choices.external_template(false).bare(bare);
+    Ok(Repository::init_opts(folder, &choices)?)
+}
+
 impl Versions {
     /// The versions of a folder; `None` when none was ever saved there (the folder is
     /// not a git repository).
@@ -160,7 +169,7 @@ impl Versions {
             let place = above.workdir().unwrap_or(above.path()).display().to_string();
             return Err(HistoryError::Inside(place));
         }
-        let repository = Repository::init(folder)?;
+        let repository = new_repository(folder, false)?;
         exact_bytes(&repository)?;
         let ignore = folder.join(".gitignore");
         if !ignore.exists() {
@@ -372,6 +381,18 @@ mod tests {
         std::fs::write(folder.path().join("document.md"), text).unwrap();
         let versions = Versions::start(folder.path()).unwrap();
         (folder, versions)
+    }
+
+    #[test]
+    fn the_sample_scripts_of_git_are_not_put_in_every_document() {
+        let (folder, _versions) = started("One.\n");
+        let hooks = std::fs::read_dir(folder.path().join(".git/hooks"));
+        let samples = hooks
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with("pre-"));
+        assert_eq!(samples.count(), 0);
     }
 
     #[test]

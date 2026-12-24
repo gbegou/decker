@@ -165,7 +165,26 @@ impl OpenDocument {
         Ok(true)
     }
 
-    /// Adds a block after the one the selection is in, and selects it: the caret goes
+    /// Whether the caret is before the first word of a paragraph or of a heading: a block put
+    /// there comes before it, as a table of contents asked for before the first heading does.
+    fn at_start_of_words(&self) -> bool {
+        let Selection::Text { anchor, focus } = &self.selection else { return false };
+        let words = self.document.block(focus.block).and_then(|block| match &block.kind {
+            BlockKind::Paragraph(paragraph) => Some(&paragraph.text),
+            BlockKind::Heading(heading) => Some(&heading.text),
+            _ => None,
+        });
+        anchor == focus && focus.part == Part::Body && focus.offset == 0 && words.is_some_and(|text| !text.is_empty())
+    }
+
+    /// The block before another; `None` when that is the first.
+    fn before(&self, block: BlockId) -> Option<BlockId> {
+        let rank = self.document.index_of(block)?.checked_sub(1)?;
+        self.document.blocks().get(rank).map(|block| block.id)
+    }
+
+    /// Adds a block after the one the selection is in, or before it when the caret is at its
+    /// start, and selects it: the caret goes
     /// in its first text, or the block is selected as a whole when it has none (an
     /// equation). An empty paragraph is not left above the new block: it becomes it.
     pub(super) fn put_block(&mut self, kind: BlockKind) -> Result<bool, EditError> {
@@ -177,6 +196,7 @@ impl OpenDocument {
         let empty_paragraph = here
             .and_then(|id| self.document.block(id))
             .is_some_and(|block| matches!(&block.kind, BlockKind::Paragraph(paragraph) if paragraph.text.is_empty()));
+        let here = if self.at_start_of_words() { here.and_then(|id| self.before(id)) } else { here };
         let block = match here {
             Some(block) if empty_paragraph => {
                 self.command(Command::ChangeBlock { block, kind: Box::new(kind) })?;

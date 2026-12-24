@@ -47,6 +47,7 @@
   import type { OpenPresentation } from "$ui/slides/open.svelte";
   import { FileWork } from "$ui/session/fileWork.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
+  import SidePanel from "$ui/parts/SidePanel.svelte";
   import { menusOf } from "./menus";
   import { canvasMenu } from "./canvasMenu";
   import { TABLE_MENU } from "./tableCommands";
@@ -356,6 +357,12 @@
   $effect(() => {
     window.document.title = `${presentation.modified ? "• " : ""}${presentation.name} — decker Stage`;
   });
+
+  /** Closes a panel with its button: the keyboard goes back to the text. */
+  function shut(panel: () => void): void {
+    panel();
+    canvas?.focus();
+  }
 </script>
 
 <svelte:window onkeydown={keyDown} />
@@ -443,21 +450,21 @@
       {/if}
     </main>
     {#if view.inspector || view.review || view.versions || view.problems || macros.panel}
-      <aside class="right">
+      <aside class="right side-panels">
         {#if view.inspector}
-          <div class="half" data-pane="inspector"><SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} /></div>
+          <SidePanel name="inspector" onclose={() => shut(() => (view.inspector = false))}><SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} /></SidePanel>
         {/if}
         {#if view.review}
-          <div class="half" data-pane="review"><SlideReview {presentation} {backend} /></div>
+          <SidePanel name="review" onclose={() => shut(() => (view.review = false))}><SlideReview {presentation} {backend} /></SidePanel>
         {/if}
         {#if view.versions}
-          <div class="half" data-pane="versions"><Versions of={presentation} oncompare={(version, versions) => (compared = { version, versions })} onsign={onsettings} /></div>
+          <SidePanel name="versions" onclose={() => shut(() => (view.versions = false))}><Versions of={presentation} oncompare={(version, versions) => (compared = { version, versions })} onsign={onsettings} /></SidePanel>
         {/if}
         {#if macros.panel}
-          <div class="half" data-pane="macros"><MacroPanel {macros} /></div>
+          <SidePanel name="macros" onclose={() => shut(() => (macros.panel = false))}><MacroPanel {macros} /></SidePanel>
         {/if}
         {#if view.problems}
-          <div class="half" data-pane="problems"><Problems document={presentation} onwent={() => canvas?.focus()} /></div>
+          <SidePanel name="problems" onclose={() => shut(() => (view.problems = false))}><Problems document={presentation} onwent={() => canvas?.focus()} /></SidePanel>
         {/if}
       </aside>
     {/if}
@@ -589,15 +596,5 @@
     width: 296px;
     flex: none;
     border-left: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-  }
-  /* The panels of the right side share its height. */
-  .half {
-    flex: 1;
-    min-height: 0;
-  }
-  .half + .half {
-    border-top: 1px solid var(--line);
   }
 </style>

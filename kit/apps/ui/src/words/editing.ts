@@ -1,7 +1,7 @@
 // The words of what one does in a document: the commands of decker Write, by menu.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, explain, help, hint, label, type Table } from "./kinds";
+import { command, heading, explain, help, hint, label, type Table } from "./kinds";
 
 export const editing = {
   // Commands: the name on the button or in the menu, then what it does.
@@ -107,6 +107,8 @@ export const editing = {
   "insertAcronymList.help": help("Insert the list of acronyms with their long forms."),
   "insertRaw": command("Raw Typst"),
   "insertRaw.help": explain("Insert a block of Typst markup, and what the LaTeX export writes in its place."),
+  "chooseShape": command("Paragraph style…"),
+  "chooseShape.help": help("Make the current paragraph a heading, a list item, a quotation, a theorem or a proof."),
   "heading1": command("Heading 1"),
   "heading1.help": help("Make the current paragraph a section heading."),
   "heading2": command("Heading 2"),
@@ -146,6 +148,10 @@ export const editing = {
   "removeColumn.help": help("Delete the current column."),
   "trackChanges": command("Track changes"),
   "trackChanges.help": help("Record insertions and deletions, to accept or reject later."),
+  "nextChange": command("Next change"),
+  "nextChange.help": help("Select the next tracked change."),
+  "previousChange": command("Previous change"),
+  "previousChange.help": help("Select the previous tracked change."),
   "updateNumbers": command("Update numbers"),
   "updateNumbers.help": help("Update the numbers of sections, equations, figures and tables, and the references to them."),
   "numbersOnDemand": command("Number on demand"),
@@ -182,9 +188,11 @@ export const editing = {
   "importFile.help": help("Open a LaTeX, Markdown, Typst or Word file as a new document."),
   "newDocument": command("New document…"),
   "newDocument.help": help("Create a document. Its pictures and its versions are kept in the same file."),
-  "settings": command("Your name…"),
+  "settings": command("Settings…"),
   "settings.help": help("Set the name shown on your tracked changes and comments."),
-  "settings.title": label("Your name"),
+  "settings.title": heading("Settings"),
+  "settings.name": label("Your name"),
   "settings.lead": hint("Shown on your tracked changes and comments."),
-  "settings.done": command("Done"),
+  "settings.done": command("Apply"),
+  "settings.cancel": command("Cancel"),
 } satisfies Table;

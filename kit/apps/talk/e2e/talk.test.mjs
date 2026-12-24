@@ -184,3 +184,21 @@ test("Escape closes the times of a rehearsal, and the talk goes on where it was"
   await page.locator("[data-place]").waitFor({ state: "detached" });
   await page.close();
 });
+
+test("no button of the bar moves when the screen goes black, and the pen's are on one line", async () => {
+  const { page } = await rig.open();
+  const lefts = () => page.locator("[data-presenter] .bar button").evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left)));
+  const before = await lefts();
+  await page.keyboard.press("b");
+  await page.locator("[data-black-shown]").waitFor();
+  assert.deepEqual(await lefts(), before);
+  await page.keyboard.press("b");
+  await page.keyboard.press("p");
+  await page.locator("[data-ink-tools] [data-color]").first().waitFor();
+  const tops = await page.locator("[data-ink-tools] button").evaluateAll((all) => all.map((one) => {
+    const box = one.getBoundingClientRect();
+    return Math.round((box.top + box.bottom) / 2);
+  }));
+  assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `one line: ${tops}`);
+  await page.close();
+});

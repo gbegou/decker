@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { en } from "../words/en";
 import type { Layout } from "../wire/Layout";
-import { LAYOUT, valueAt, withChapterSize, withValue } from "./fields";
+import { LAYOUT, paperOf, valueAt, withChapterSize, withValue } from "./fields";
 
 test("a value is read and replaced at a path, and the object given is left as it was", () => {
   const layout = { text: { justify: true, size: "10pt" }, page: { columns: 1 } };
@@ -40,4 +40,12 @@ test("titles that become those of chapters grow, unless somebody chose their siz
   // Made smaller afterwards, it stays so.
   expect(size(layout(true, "20pt"), layout(true, "14pt"))).toBe("14pt");
   expect(size(layout(false, "14pt"), layout(false, "14pt"))).toBe("14pt");
+});
+
+test("a paper is known in whatever unit its size is written", () => {
+  const of = (width: string, height: string) => paperOf({ page: { width, height } } as Layout);
+  expect(of("612pt", "792pt")).toBe(of("8.5in", "11in"));
+  expect(of("21cm", "297mm")).toBe(0);
+  expect(of("6in", "9in")).toBe(null);
+  expect(of("auto", "auto")).toBe(null);
 });

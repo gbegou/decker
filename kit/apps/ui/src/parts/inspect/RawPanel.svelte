@@ -3,15 +3,18 @@
   LaTeX export writes in its place.
 -->
 <script lang="ts">
+  import type { Diagnostic } from "../../wire/Diagnostic";
   import type { Raw } from "../../wire/Raw";
   import { say } from "../../words/words";
 
   interface Props {
     raw: Raw;
+    /** What Typst says is wrong with it, said beside it and not only in the list of problems. */
+    problems?: Diagnostic[];
     /** Called with the block as changed in a field. */
     onchange: (raw: Raw) => void;
   }
-  let { raw, onchange }: Props = $props();
+  let { raw, problems = [], onchange }: Props = $props();
 
   let field: HTMLTextAreaElement | undefined = $state();
 
@@ -33,6 +36,9 @@
     onchange={(event) => onchange({ ...raw, typst: event.currentTarget.value })}
   ></textarea>
 </label>
+{#each problems as problem}
+  <p class="problem" role="status" data-raw-problem>{problem.message} {problem.hint ?? ""}</p>
+{/each}
 <label>
   <span>{say("raw.latex")}</span>
   <textarea
@@ -43,3 +49,12 @@
     onchange={(event) => onchange({ ...raw, latex: event.currentTarget.value })}
   ></textarea>
 </label>
+
+<style>
+  .problem {
+    margin: 0;
+    color: var(--error);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
+  }
+</style>

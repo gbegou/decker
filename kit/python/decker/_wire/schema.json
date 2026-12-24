@@ -1845,6 +1845,46 @@
         {
           "properties": {
             "type": {
+              "const": "FoundBoxes",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "first": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "last": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "query": {
+                  "$ref": "#/$defs/Query"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "query",
+                "first",
+                "last"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Copy",
               "type": "string"
             },
@@ -1956,6 +1996,34 @@
               },
               "required": [
                 "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NextChange",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "forward": {
+                  "type": "boolean"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "forward"
               ],
               "type": "object"
             }
@@ -2678,6 +2746,10 @@
             },
             "value": {
               "properties": {
+                "locale": {
+                  "default": "",
+                  "type": "string"
+                },
                 "path": {
                   "type": "string"
                 },
@@ -7999,6 +8071,21 @@
       },
       "required": [
         "source"
+      ],
+      "type": "object"
+    },
+    "FoundChange": {
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "wrapped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "scope",
+        "wrapped"
       ],
       "type": "object"
     },
@@ -14494,6 +14581,25 @@
         {
           "properties": {
             "type": {
+              "const": "FoundBoxes",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/Spot"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Copied",
               "type": "string"
             },
@@ -14557,6 +14663,29 @@
             },
             "value": {
               "$ref": "#/$defs/Review"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NextChange",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FoundChange"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [

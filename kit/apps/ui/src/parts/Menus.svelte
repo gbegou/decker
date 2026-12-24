@@ -12,6 +12,7 @@
   import { onMac, shownShortcut } from "../commands/shortcut";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
+  import { scrolls } from "./scrolls";
   import Icon from "../icons/Icon.svelte";
 
   /** One menu of the bar. */
@@ -161,7 +162,7 @@
         {say(menu.title)}
       </button>
       {#if open === rank}
-        <div class="list menu-box" role="menu" aria-label={say(menu.title)}>
+        <div class="list menu-box" use:scrolls role="menu" aria-label={say(menu.title)}>
           {#each menu.items as item}
             {#if item === "|"}
               <hr />
@@ -232,7 +233,7 @@
     top: calc(100% + 2px);
     z-index: 25;
     min-width: 260px;
-    max-height: calc(100vh - 60px);
+    max-height: calc(100vh - 40px);
     overflow-y: auto;
   }
 </style>

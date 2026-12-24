@@ -102,6 +102,25 @@ test("a table gets a column width, a landscape page, and two merged cells that a
   await page.close();
 });
 
+test("rows and columns are added and deleted from the panel of the table", async () => {
+  const { page, file } = await rig.open("| Site | Depth |\n| --- | --- |\n| North | 4 |\n");
+  const cell = page.locator(".sheet img").first();
+  await cell.click();
+  await page.keyboard.press("Control+Home");
+  const panel = page.getByRole("complementary").filter({ has: page.getByRole("heading", { name: "Table" }) });
+  await page.keyboard.press("F4");
+  const press = (name) => panel.getByRole("button", { name, exact: true }).click();
+  await press("Insert row below");
+  await press("Insert column right");
+  await savedMatching(page, file, /\| Site \| +\| Depth \|\n(\|.*\n){2,3}\| North \|/);
+  await press("Delete column");
+  await savedMatching(page, file, /^\|\s*\| Depth \|/m);
+  await press("Delete column");
+  // The last column stays: a table has one.
+  await until(() => panel.getByRole("button", { name: "Delete column", exact: true }).isDisabled(), "the button of the last column");
+  await page.close();
+});
+
 test("margins, running heads and the sizes of titles are set in the panel of the document", async () => {
   const { page, file } = await rig.open(TEXT);
   await menu(page, "View", "toggleDocument");
@@ -126,7 +145,7 @@ test("margins, running heads and the sizes of titles are set in the panel of the
 test("the words of the selection and of the section are counted, F1 lists the keys, Save as keeps a copy", async () => {
   const { page } = await rig.open(TEXT);
   await selectLastWord(page);
-  await until(async () => (await status(page, "selected")) === "1 selected", "the words of the selection");
+  await until(async () => (await status(page, "selected")) === "1 word selected", "the words of the selection");
   await until(async () => (await status(page, "section")) === "4 in this section", "the words of the section");
 
   await page.keyboard.press("F1");

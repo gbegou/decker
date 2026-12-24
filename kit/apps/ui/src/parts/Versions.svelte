@@ -36,6 +36,8 @@
   let note = $state("");
   /** Why the last thing asked here could not be done. */
   let refused = $state<string | null>(null);
+  /** What the last comparison found: the version, and how many changes there are since. */
+  let compared = $state<{ id: string; changes: number } | null>(null);
   /** Whether something asked here is being done: the buttons wait. */
   let busy = $state(false);
 
@@ -75,8 +77,16 @@
       oncompare?.(version, list?.versions ?? []);
       return;
     }
-    void attempt(() => document.compareWith(version.id)).then(() => {
-      if (refused === null) oncompared?.();
+    compared = null;
+    void attempt(async () => {
+      // Tracked changes that were there already are not what this comparison found.
+      const listed = async () => (await document.review())?.changes ?? [];
+      const before = JSON.stringify(await listed());
+      await document.compareWith(version.id);
+      const changes = await listed();
+      compared = { id: version.id, changes: JSON.stringify(changes) === before ? 0 : changes.length };
+    }).then(() => {
+      if (compared?.changes) oncompared?.();
     });
   }
 </script>
@@ -112,6 +122,9 @@
     <article class="card" aria-label={say("versions.version")}>
       <p class="note">{version.note === "" ? say("versions.noNote") : version.note}</p>
       <p class="soft">{signed(version)}</p>
+      {#if compared?.id === version.id}
+        <p role="status" data-compared>{compared.changes === 0 ? say("versions.same") : say("versions.compared", { count: compared.changes })}</p>
+      {/if}
       <div class="row">
         {#if document || oncompare}
           <button type="button" disabled={busy} data-tip={say("versions.compare.help")} onclick={() => compare(version)}>

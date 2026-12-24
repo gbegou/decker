@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { OpenDocument } from "../../document/open.svelte";
-  import { type Cell, mergeAt, widerMerge } from "../../document/tables";
+  import { type Cell, mergeAt, type TableAction, tableCommand, widerMerge } from "../../document/tables";
   import type { Align } from "../../wire/Align";
   import type { Block } from "../../wire/Block";
   import type { Table } from "../../wire/Table";
@@ -35,6 +35,12 @@
   };
   const column = $derived(table.columns[cell.column]);
   const merged = $derived(mergeAt(table, cell));
+
+  /** The buttons of the rows and the columns, two on a line, as in the Table menu. */
+  const LINES: TableAction[] = ["rowAbove", "rowBelow", "columnLeft", "columnRight", "removeRow", "removeColumn"];
+  /** Whether a row or a column can go: a table keeps one of each. */
+  const may = (action: TableAction): boolean =>
+    action === "removeRow" ? table.rows.length > 1 : action === "removeColumn" ? table.columns.length > 1 : true;
 
   /** Merges the cell of the caret with the next one, to the right or below. */
   function merge(way: "right" | "down"): void {
@@ -90,6 +96,21 @@
       document.run({ type: "SetHeaderRows", value: { block: cell.block, rows: Number(event.currentTarget.value) } })}
   />
 </label>
+<div class="buttons lines" role="group" aria-label={say("inspect.rowsAndColumns")}>
+  {#each LINES as action (action)}
+    <button
+      type="button"
+      data-table={action}
+      disabled={!may(action)}
+      onclick={() => {
+        document.run(tableCommand(action, cell));
+        onwent?.();
+      }}
+    >
+      {say(action)}
+    </button>
+  {/each}
+</div>
 <div class="buttons" role="group" aria-label={say("table.cells")}>
   <button type="button" disabled={!widerMerge(table, cell, "right")} onclick={() => merge("right")}>
     {say("mergeRight")}
@@ -112,9 +133,17 @@
 {@render children()}
 
 <style>
+  /* Three narrow buttons on a line, two wider ones: each fits its words. */
   .buttons {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
+  }
+  .lines {
+    grid-template-columns: 1fr 1fr;
+  }
+  .buttons button {
+    padding-inline: 4px;
+    white-space: nowrap;
   }
 </style>

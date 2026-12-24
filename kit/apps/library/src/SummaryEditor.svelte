@@ -48,9 +48,9 @@
 <div class="editor">
   <textarea bind:this={field} bind:value={typed} rows="10" aria-label={say("manager.summary")} onkeydown={keyDown}></textarea>
   <p class="hint">{say("manager.summaryHint")}</p>
-  <div class="actions">
-    <button type="button" onclick={oncancel}>{say("manager.cancel")}</button>
+  <div class="actions start">
     <button type="button" class="main" onclick={() => onsave(typed)}>{say("manager.saveSummary")}</button>
+    <button type="button" onclick={oncancel}>{say("manager.cancel")}</button>
   </div>
   {#if shown.trim() !== ""}
     <div class="preview" role="region" aria-label={say("manager.preview")}><SummaryText text={shown} {draw} /></div>

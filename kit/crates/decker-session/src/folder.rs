@@ -362,6 +362,18 @@ impl Folder {
         self.store(&folder, &stem, &extension, &bytes)
     }
 
+    /// [`Folder::take_in`], for a file that is to be a figure: one that is no picture is refused
+    /// before it is copied, and not left in the document for the page to say so.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::NotPicture`] when its name does not end as a picture does; those of
+    /// [`Folder::take_in`].
+    pub fn take_in_picture(&self, picture: &Path) -> Result<String, FolderError> {
+        picture_name(&picture.to_string_lossy())?;
+        self.take_in(picture)
+    }
+
     /// Makes a picture part of the document from its bytes: a picture dropped from a
     /// browser or pasted from the clipboard has no file of its own. It is written into
     /// `figures/` under its name (only the last part of it: a name cannot lead out of
@@ -520,6 +532,12 @@ mod tests {
         std::fs::write(&picture, b"two").unwrap();
         assert_eq!(folder.take_in(&picture).unwrap(), "figures/tank-2.png");
         assert_eq!(std::fs::read(home.path().join("figures/tank.png")).unwrap(), b"one");
+
+        // What is no picture is not taken as one, and nothing of it is left in the folder.
+        let table = elsewhere.path().join("data.csv");
+        std::fs::write(&table, "1,2").unwrap();
+        assert!(matches!(folder.take_in_picture(&table), Err(FolderError::NotPicture(_))));
+        assert!(!home.path().join("figures/data.csv").exists());
 
         // A picture of the folder stays where it is.
         std::fs::create_dir(home.path().join("plots")).unwrap();

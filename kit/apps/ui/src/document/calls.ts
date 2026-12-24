@@ -17,6 +17,7 @@ import type { LibraryView } from "../wire/LibraryView";
 import type { LibraryKind } from "../wire/LibraryKind";
 import type { NotationLibraryChange } from "../wire/NotationLibraryChange";
 import type { NotationLibraryView } from "../wire/NotationLibraryView";
+import type { FoundChange } from "../wire/FoundChange";
 import type { Review } from "../wire/Review";
 import type { MacroReview } from "../wire/MacroReview";
 import type { NotationChange } from "../wire/NotationChange";
@@ -83,6 +84,12 @@ export abstract class DocumentCalls extends OpenFile {
   async review(): Promise<Review | null> {
     const reply = await this.backend.call({ type: "Review", value: { session: this.session } });
     return reply.type === "Review" ? reply.value : null;
+  }
+
+  /** The tracked change after the selection (`forward`) or before it; `null` when there is none. */
+  async nextChange(forward: boolean): Promise<FoundChange | null> {
+    const reply = await this.backend.call({ type: "NextChange", value: { session: this.session, forward } });
+    return reply.type === "NextChange" ? reply.value : null;
   }
 
   /** The entries of the bibliography, with where each is cited. */

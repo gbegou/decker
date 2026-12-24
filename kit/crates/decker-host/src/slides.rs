@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
 use decker_session::{check_slides_pdf, PdfChoices, PictureFormat, SlidesPdf};
-use decker_session::{create_presentation, is_presentation, OpenPresentation, SlideRequest, SlideSession};
+use decker_session::{create_presentation_with, is_presentation, OpenPresentation, SlideRequest, SlideSession};
 use decker_slides::Presentation;
 use decker_typeset::Engine;
 
@@ -54,8 +54,9 @@ impl Host {
     pub(crate) fn slides_call(&self, call: Call) -> Result<Reply, Call> {
         let reply = match call {
             Call::Open { path, author } if is_presentation(Path::new(&path)) => self.open_presentation(&path, &author),
-            Call::CreatePresentation { path, title, theme } => {
-                match create_presentation(Path::new(&path), &title, &theme) {
+            Call::CreatePresentation { path, title, theme, locale } => {
+                let starting = decker_layout::starting_for(&locale);
+                match create_presentation_with(Path::new(&path), &title, &theme, &starting) {
                     Ok(_) => Reply::Done,
                     Err(error) => Reply::Failed(error.to_string()),
                 }

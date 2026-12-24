@@ -5,7 +5,7 @@ You type on the pages as they will be printed.
 ![The window of decker Write](../images/write-window.png)
 
 - On the left, the **outline**: a click goes to that heading.
-- At the bottom, the status bar: pages, words (of the text, of what is selected, of this section),
+- At the bottom, the status bar: the page you read and how many there are, words (of the text, of what is selected, of this section),
   whether the file is saved, the language, the spelling, the zoom. When the window is narrow, the
   page is drawn smaller so that its whole width shows, until you choose a zoom.
 - On the right, a **panel** opens when something can be changed: a formula, a figure, a heading.
@@ -59,20 +59,22 @@ A picture dropped on a page becomes a figure after the paragraph you drop it on.
 
 ## Finding
 
-**Ctrl+F** finds and replaces: type the words, **Enter** goes to the next one, **Tab** goes to what replaces
+**Ctrl+F** finds and replaces: type the words, which are all marked on the pages; **Enter** goes to the next one, **Tab** goes to what replaces
 them, where **Enter** replaces one and shows the next. **Escape** closes the bar.
 When the title, the abstract or the keywords have the words too, the bar says so: **Replace in title block**
 changes them there.
 
 ![Finding a word](../images/write-find.png)
 
-**Ctrl+Shift+P** finds a command: type a few letters of its name.
+**Ctrl+Shift+P** finds a command: type a few letters of its name, or another word for it: "margin" finds **Document
+and layout**, "print" finds **Export as PDF…**.
 
 ![Finding a command](../images/write-palette.png)
 
 ## Without the mouse
 
 - **F10** goes to the menus; the arrows move in them.
+- A click on **×** closes a panel. Open several: each takes the height it needs, and the long ones share the rest.
 - **F6** goes to the next panel, **Shift+F6** to the one before. A panel you open with a command has the
   keyboard at once.
 - **Escape** in a panel takes you back to the text, where you were.

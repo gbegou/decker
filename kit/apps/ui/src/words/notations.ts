@@ -1,7 +1,7 @@
 // The words of the notation manager.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, empty, error, explain, heading, hint, label, option, question, status, type Table } from "./kinds";
+import { command, empty, error, example, explain, heading, hint, label, option, question, status, type Table } from "./kinds";
 
 export const notations = {
   // The notation manager.
@@ -48,6 +48,8 @@ export const notations = {
   "notations.long": label("Long form"),
   "notations.typst": label("Typst symbol"),
   "notations.latex": label("LaTeX symbol"),
+  "notations.typstExample": example("arrow(u)"),
+  "notations.latexExample": example("\\vec{u}"),
   "notations.preview": label("Preview"),
   "notations.arguments": label("Arguments"),
   "notations.units": label("Units"),

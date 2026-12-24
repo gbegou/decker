@@ -57,7 +57,7 @@
   {#if reviews === null}
     <textarea class="code" bind:value={pasted} rows="8" spellcheck="false" aria-label={say("notations.importField")} placeholder={say("notations.importField")}></textarea>
     <div class="row">
-      <button type="button" disabled={pasted.trim() === ""} onclick={() => void read(pasted)}>{say("notations.importRead")}</button>
+      <button type="button" class="main" disabled={pasted.trim() === ""} onclick={() => void read(pasted)}>{say("notations.importRead")}</button>
       <button type="button" onclick={() => fileField?.click()}>{say("notations.importFile")}</button>
       <button type="button" onclick={oncancel}>{say("notations.cancel")}</button>
       <input bind:this={fileField} type="file" accept=".tex,.sty,.cls,.txt" hidden onchange={file} />

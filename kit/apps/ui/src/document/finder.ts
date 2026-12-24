@@ -13,6 +13,7 @@ export function documentFinder(document: OpenDocument, showTitleBlock: () => voi
       return document.revision;
     },
     find: (query) => document.find(query),
+    mark: (query) => document.found.mark(query),
     show: (span) => {
       if (span) document.input({ type: "Select", value: selectionOf({ type: "Span", value: span })! });
     },

@@ -42,6 +42,8 @@ export interface SlideSource {
   readonly page: PageView | undefined;
   /** The frames of its elements, back to front. */
   readonly frames: ElementFrame[];
+  /** Whether the presentation names sections, which a box of the outline lists; left out, it does. */
+  readonly hasSections?: boolean;
   /** What is selected; `null` before the session has said. */
   readonly selection: SlideSelection | null;
   /** The size of the slides, in points. */

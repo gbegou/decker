@@ -50,6 +50,11 @@ slide lists them. A click on the small triangle folds a section.
 Keep the details for questions as **Handout only**. The slides are numbered as the audience counts them, so the
 status bar may say "Slide 1 of 4" and "5 slides, 4 in talk": five in the file, four in the talk.
 
+## The title of the presentation
+
+With nothing selected on the slide, the end of the panel has the **Title** and the **Date** of the presentation, for
+the footers, the PDF and PowerPoint. A new presentation is called by the name of its file.
+
 ## Speaker notes
 
 Write under the slide what you will say. [decker Talk](../talk/presenting.md) shows it to you.

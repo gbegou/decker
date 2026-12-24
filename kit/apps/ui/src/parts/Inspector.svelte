@@ -92,8 +92,9 @@
   let rawPanel: RawPanel | undefined = $state();
   let atomPanel: AtomPanel | undefined = $state();
 
-  /** Whether a panel with a field to give the keyboard to shows. */
-  const hasField = (): boolean => Boolean(formula || codeField || rawPanel || atomPanel);
+  /** Whether a panel with a field to give the keyboard to shows, and is about what is selected now. */
+  const hasField = (): boolean =>
+    Boolean(atomPanel || ((formula || codeField || rawPanel) && block !== null && block.id === blockId));
 
   /** Whether the keyboard is wanted in the panel as soon as its field is there. */
   let wanted = false;
@@ -216,6 +217,7 @@
     <RawPanel
       bind:this={rawPanel}
       raw={block.kind.value}
+      problems={document.diagnostics.filter((problem) => problem.place.type === "Block" && problem.place.value === blockId)}
       onchange={(raw) =>
         changeBlock((copy) => {
           if (copy.kind.type === "Raw") copy.kind.value = raw;
@@ -358,6 +360,12 @@
     margin: 0;
     padding: 9px 0 1px;
   }
+  .inspector > :global(h2:first-child) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
   .inspector :global(label) {
     display: flex;
     flex-direction: column;
@@ -380,7 +388,7 @@
     color: var(--ink);
     font-size: inherit;
   }
-  .inspector :global(textarea.code) {
+  .inspector :global(textarea.code:not(.wraps)) {
     white-space: pre;
   }
 </style>

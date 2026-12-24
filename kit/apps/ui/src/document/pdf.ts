@@ -26,6 +26,8 @@ export interface PdfKept {
   meta: Metadata | null;
   /** The slides of a presentation it is made of; `null` for a document. */
   slides: SlidesPdf | null;
+  /** How many tracked changes wait for a decision: the PDF shows them marked, as the pages do. */
+  changes?: number;
 }
 
 /** What is wrong with the PDF chosen, and the metadata it would have. */

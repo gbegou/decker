@@ -20,7 +20,7 @@
   import PerLanguage from "./PerLanguage.svelte";
   import Symbol from "./Symbol.svelte";
   import SymbolFields from "./SymbolFields.svelte";
-  import { allGroups, complete, emptyEntry, firstText, isWord, nameProblem, tagsOf } from "./notations";
+  import { allGroups, complete, emptyEntry, firstText, isWord, nameProblem, sampleOf, tagsOf } from "./notations";
 
   interface Props {
     /** The entry being edited; the form works on a copy and gives it back on save. */
@@ -97,7 +97,9 @@
     <PerLanguage label={say("notations.long")} words={edit.long} {languages} onchange={(words) => (edit.long = words)} />
   {:else}
     <SymbolFields symbol={edit.symbol} {languages} onchange={(symbol) => (edit.symbol = symbol)} />
-    <div class="preview" role="group" aria-label={say("notations.preview")}><Symbol entry={edit} {draw} /></div>
+    {#if sampleOf(edit)}
+      <div class="preview" role="group" aria-label={say("notations.preview")}><Symbol entry={edit} {draw} /></div>
+    {/if}
     <label>
       <span>{say("notations.arguments")}</span>
       <input type="number" min="0" max="9" bind:value={edit.arguments} />
@@ -130,7 +132,7 @@
       {#each tagChoices as tag (tag)}<option value={tag}></option>{/each}
     </datalist>
   </label>
-  <div class="row">
+  <div class="row form-end">
     <button type="submit" class="main" disabled={!ready}>{say("notations.save")}</button>
     <button type="button" onclick={oncancel}>{say("notations.cancel")}</button>
   </div>

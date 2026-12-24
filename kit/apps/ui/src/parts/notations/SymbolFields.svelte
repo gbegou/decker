@@ -45,11 +45,11 @@
   {@const now = spellingIn(symbol, language)}
   <label>
     <span>{wanted && several ? say("notations.inLanguage", { label: say("notations.typst"), language }) : say("notations.typst")}</span>
-    <input value={now?.typst ?? ""} oninput={(event) => set(language, "typst", event.currentTarget.value)} spellcheck="false" />
+    <input value={now?.typst ?? ""} placeholder={say("notations.typstExample")} oninput={(event) => set(language, "typst", event.currentTarget.value)} spellcheck="false" />
   </label>
   <label>
     <span>{wanted && several ? say("notations.inLanguage", { label: say("notations.latex"), language }) : say("notations.latex")}</span>
-    <input value={now?.latex ?? ""} oninput={(event) => set(language, "latex", event.currentTarget.value)} spellcheck="false" />
+    <input value={now?.latex ?? ""} placeholder={say("notations.latexExample")} oninput={(event) => set(language, "latex", event.currentTarget.value)} spellcheck="false" />
   </label>
   {#if rank > 0}<p class="note">{say("notations.fallsBack", { language: languages[0] ?? "" })}</p>{/if}
 {/each}

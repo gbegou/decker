@@ -6,6 +6,7 @@ import type { Text } from "../../wire/Text";
 import type { BibEntryRow } from "../../wire/BibEntryRow";
 import type { BibEntryEdit } from "../../wire/BibEntryEdit";
 import type { BibEntryField } from "../../wire/BibEntryField";
+import type { ImportReport } from "../../wire/ImportReport";
 import { known, say } from "../../words/words";
 import { fold } from "./keywords";
 
@@ -208,4 +209,15 @@ export function fieldLabel(name: string): string {
 export function kindLabel(kind: string): string {
   const id = `bibliography.kind.${kind}`;
   return known(id) ? say(id) : kind;
+}
+
+/** What an import did, in one line, without what did not happen: "4 added, 1 already present". */
+export function importLine(report: ImportReport): string {
+  const { added, duplicates, renamed } = report;
+  const parts = [
+    added.length > 0 || duplicates.length === 0 ? say("bibliography.reportAdded", { count: added.length }) : "",
+    duplicates.length > 0 ? say("bibliography.reportSkipped", { count: duplicates.length }) : "",
+    renamed.length > 0 ? say("bibliography.reportRenamed", { count: renamed.length }) : "",
+  ];
+  return parts.filter((part) => part !== "").join(", ");
 }

@@ -1,5 +1,6 @@
 <!--
-  What to do in the placeholders of a slide that have no text yet: "Click to add a title".
+  What to do in the placeholders of a slide that have no text yet: "Click to add a title". And in
+  a box of the outline, while the presentation has no section to list.
 
   Drawn over the slide on the canvas only: neither the slides presented nor the PDF have it.
 -->
@@ -22,7 +23,9 @@
   /** The empty placeholders, with what each says. */
   const empty = $derived(
     source.frames.flatMap((frame) => {
-      const placeholder = frame.element === editing ? null : emptyPlaceholder(source.element(frame.element));
+      const element = source.element(frame.element);
+      if (element?.kind.type === "Outline" && source.hasSections === false) return [{ frame, says: say("placeholder.noSections") }];
+      const placeholder = frame.element === editing ? null : emptyPlaceholder(element);
       if (placeholder === null) return [];
       const kind = kindOf(placeholder);
       const words = kind === "title" ? "placeholder.addTitle" : kind === "subtitle" ? "placeholder.addSubtitle" : "placeholder.addText";
@@ -55,6 +58,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    text-align: center;
     border: 1px dashed var(--paper-ink-soft);
     color: var(--paper-ink-soft);
     pointer-events: none;

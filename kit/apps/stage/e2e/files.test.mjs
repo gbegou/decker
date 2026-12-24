@@ -112,3 +112,16 @@ test("a picture and a video chosen in the Insert menu are copied beside the pres
   assert.equal(await count(page), before + 2);
   await page.close();
 });
+
+test("the title of the presentation is changed beside the slide, and the file has it", async () => {
+  // A file is seldom called as the talk is. (The sample's own title has italics, which a field cannot show.)
+  const { page, file } = await rig.open(1, undefined, (text) => text.replace(/^title = .*$/m, 'title = "Talk 3"'));
+  const fields = page.locator("[data-presentation-fields]");
+  await fields.getByLabel("Title").fill("Waves over a ridge");
+  await fields.getByLabel("Date").fill("May 2027");
+  await fields.getByLabel("Date").press("Tab");
+  await until(async () => (await fields.getByLabel("Title").inputValue()) === "Waves over a ridge", "the new title");
+  await page.keyboard.press("Control+s");
+  await until(async () => /^title = "Waves over a ridge"[^]*date = "May 2027"/.test(await readFile(file, "utf8")), "both in the file");
+  await page.close();
+});

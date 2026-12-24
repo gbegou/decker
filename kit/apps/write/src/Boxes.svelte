@@ -1,0 +1,116 @@
+<!--
+  What opens over the window of a document and closes again: the menu of a place on the pages,
+  the list of languages, the box of the PDF export, the keyboard shortcuts, the commands.
+
+  Each is open while the window's own state says so (`view`, and the two places); when one
+  closes, the keyboard goes back to the pages (`onback`).
+-->
+<script lang="ts">
+  import type { Registry } from "$ui/commands/registry";
+  import { languageChange, type LanguageTarget } from "$ui/document/languageChoice";
+  import type { OpenDocument } from "$ui/document/open.svelte";
+  import { documentPdf } from "$ui/document/pdfSubject";
+  import Help from "$ui/parts/Help.svelte";
+  import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
+  import type { Menu } from "$ui/parts/Menus.svelte";
+  import PageMenu from "$ui/parts/PageMenu.svelte";
+  import Palette from "$ui/parts/Palette.svelte";
+  import PdfDialog from "$ui/parts/PdfDialog.svelte";
+  import type { FileWork } from "$ui/session/fileWork.svelte";
+  import type { Window } from "./commands";
+
+  /** Where a menu opens, in pixels from the top left of the window. */
+  interface Place {
+    x: number;
+    y: number;
+  }
+  interface Props {
+    document: OpenDocument;
+    commands: Registry;
+    /** What the person set in the window: it says which boxes are open. */
+    view: Window;
+    menus: Menu[];
+    /** Writes the PDF. */
+    work: FileWork;
+    /** Where the menu of a place on the pages is open, `null` when it is closed. */
+    pageMenu: Place | null;
+    /** Where the list of languages opens when the status bar asked; `null`: near the top. */
+    languagePlace: Place | null;
+    /** Gives the keyboard back to the pages. */
+    onback: () => void;
+  }
+  let { document, commands, view = $bindable(), menus, work, pageMenu = $bindable(), languagePlace = $bindable(), onback }: Props = $props();
+
+  /** What choosing a language does for what the list was opened for: the selection or the paragraph. */
+  function languagePicked(target: LanguageTarget): (tag: string | null) => void {
+    return (tag) => {
+      const change = languageChange(target, tag, document.shown?.selection);
+      if (change === null) return;
+      if ("input" in change) document.input(change.input);
+      else document.run(change.command);
+    };
+  }
+</script>
+
+{#if pageMenu}
+  <PageMenu
+    {document}
+    {commands}
+    x={pageMenu.x}
+    y={pageMenu.y}
+    onclose={() => {
+      pageMenu = null;
+      onback();
+    }}
+  />
+{/if}
+{#if view.language}
+  <LanguageMenu
+    languages={() => document.spell.languages()}
+    onpick={languagePicked(view.language)}
+    x={languagePlace?.x ?? window.innerWidth / 2 - 100}
+    y={languagePlace?.y ?? 120}
+    onclose={() => {
+      view.language = null;
+      languagePlace = null;
+      onback();
+    }}
+  />
+{/if}
+{#if view.pdf}
+  <PdfDialog
+    subject={documentPdf(document)}
+    onexport={(choices, _, keep) => {
+      view.pdf = false;
+      onback();
+      void work.exportWith(`${document.name}.pdf`, async (path) => {
+        keep();
+        await document.exportPdf(path, choices);
+        return [];
+      });
+    }}
+    onclose={() => {
+      view.pdf = false;
+      onback();
+    }}
+  />
+{/if}
+{#if view.help}
+  <Help
+    {commands}
+    {menus}
+    onclose={() => {
+      view.help = false;
+      onback();
+    }}
+  />
+{/if}
+{#if view.palette}
+  <Palette
+    {commands}
+    onclose={() => {
+      view.palette = false;
+      onback();
+    }}
+  />
+{/if}

@@ -197,7 +197,23 @@ session: SessionId,
 /**
  * What is looked for.
  */
-query: Query, } } | { "type": "Copy", "value": { 
+query: Query, } } | { "type": "FoundBoxes", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What is looked for.
+ */
+query: Query, 
+/**
+ * The first page asked for (from 0).
+ */
+first: number, 
+/**
+ * The last page asked for.
+ */
+last: number, } } | { "type": "Copy", "value": { 
 /**
  * The session.
  */
@@ -221,7 +237,15 @@ latex: string, } } | { "type": "Review", "value": {
 /**
  * The session.
  */
-session: SessionId, } } | { "type": "AddPicture", "value": { 
+session: SessionId, } } | { "type": "NextChange", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The next one (`true`) or the one before.
+ */
+forward: boolean, } } | { "type": "AddPicture", "value": { 
 /**
  * The session.
  */
@@ -438,7 +462,11 @@ title: string,
 /**
  * The name of its theme.
  */
-theme: string, } } | { "type": "SlidesRun", "value": { 
+theme: string, 
+/**
+ * The locale of the person's system, which gives it its language, as in [`Call::Create`].
+ */
+locale: string, } } | { "type": "SlidesRun", "value": { 
 /**
  * The session.
  */

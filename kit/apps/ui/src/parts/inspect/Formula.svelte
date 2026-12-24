@@ -150,7 +150,7 @@
 <label>
   <span>{say("formula.title")}</span>
   <textarea
-    class="code"
+    class="code wraps"
     bind:this={field}
     bind:value={typed}
     rows="3"

@@ -35,7 +35,7 @@
   import BibEntryForm from "./BibEntryForm.svelte";
   import BibEntryItem from "./BibEntryItem.svelte";
   import { byKeywords, mergeKnown, toggled } from "./keywords";
-  import { citationOf, editOf, emptyBibEntry, filterBibEntries, sortBibEntries, type SortBy } from "./bibEntries";
+  import { citationOf, editOf, emptyBibEntry, filterBibEntries, importLine, sortBibEntries, type SortBy } from "./bibEntries";
   import Icon from "../../icons/Icon.svelte";
 
   interface Props {
@@ -160,15 +160,10 @@
 
   /** The words that tell what an import did. */
   function reportLine(report: ImportReport): string {
-    const sentence = say("bibliography.report", {
-      added: report.added.length,
-      skipped: report.duplicates.length,
-      renamed: report.renamed.length,
-    });
     const why = report.duplicates.map((one) =>
       say("bibliography.reportSame", { key: one.key, of: one.of, why: say(`bibliography.why.${one.reason}`) }),
     );
-    return [sentence, ...why].join(" ");
+    return [importLine(report), ...why].join(" ");
   }
 
   async function save(entry: BibEntryEdit): Promise<void> {

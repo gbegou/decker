@@ -104,6 +104,8 @@ impl Writer<'_> {
         shown: &Shown,
     ) -> Call {
         let mut paragraphs = Vec::new();
+        // The bullet of a placeholder nobody has written in yet is not printed: it keeps its room only.
+        let blank = body.paragraphs.iter().all(|paragraph| paragraph.text.is_empty());
         for (index, paragraph) in body.paragraphs.iter().enumerate() {
             // A paragraph not reached yet keeps its room, unseen; its notes are not printed.
             let there = shown.has(index);
@@ -131,7 +133,11 @@ impl Writer<'_> {
             }
             self.texts.print_notes(printing);
             let call = call.arg(content);
-            paragraphs.push(Value::Call(if there { call } else { Call::new("hide").arg(call) }));
+            paragraphs.push(Value::Call(if there && !(blank && paragraph.bullet.is_some()) {
+                call
+            } else {
+                Call::new("hide").arg(call)
+            }));
         }
         let vertical =
             if body.align == VerticalAlign::Top { text_style.vertical.unwrap_or_default() } else { body.align };

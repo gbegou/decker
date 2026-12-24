@@ -269,6 +269,28 @@ fn chapters_printed_on_both_sides_start_sections_on_the_right() {
 }
 
 #[test]
+fn a_chapter_has_no_running_head_on_its_first_page() {
+    let head = "[layout.running.header]\nleft = \"In\"\n";
+    let text = |sides: &str| {
+        format!(
+            "+++\ntitle = \"T\"\n[layout.headings]\nchapters = true\n{sides}{head}+++\n\nIntro.\n\n# One\n\nA.\n\n\
+             | a |\n|---|\n| b |\n\n: Turned. {{.landscape}}\n\nMore.\n\n# Two\n\nB.\n"
+        )
+    };
+    for sides in ["", "[layout.page]\ntwo_sided = true\n"] {
+        let (_, parts) = exported(&text(sides));
+        let document = part(&parts, "word/document.xml");
+        // The title and what follows it, chapter one, the table turned, what follows it, chapter two.
+        let opens: Vec<bool> =
+            document.split("<w:sectPr>").skip(1).map(|section| section.contains("<w:titlePg/>")).collect();
+        assert_eq!(opens, [true, true, false, false, true], "{document}");
+        // The foot is on every page, the first of a chapter too.
+        assert_eq!(document.matches("<w:footerReference w:type=\"first\"").count(), 3, "{document}");
+        assert!(!document.contains("<w:headerReference w:type=\"first\""), "{document}");
+    }
+}
+
+#[test]
 fn the_notes_of_the_end_are_printed_by_the_section_before_the_entries() {
     let header = "+++\nbibliography = [\"references.bib\"]\n[layout.notes]\nendnotes = true\n+++\n\n";
     let (_, parts) = exported(&format!(

@@ -43,7 +43,7 @@ export const stageScenes = {
     const page = await talk(tools);
     await slide(page, 3);
     await step("text", () => choosing(page, 1));
-    await step("text-low", () => page.locator("aside.right .half").first().evaluate((box) => { for (const one of [box, ...box.querySelectorAll("*")]) one.scrollTop = 99999; }));
+    await step("text-low", () => page.locator("aside.right .side-panel").first().evaluate((box) => { for (const one of [box, ...box.querySelectorAll("*")]) one.scrollTop = 99999; }));
     await step("typing", async () => {
       const box = await page.locator("rect.frame[data-element]").nth(1).boundingBox();
       await page.mouse.dblclick(box.x + 60, box.y + 20);

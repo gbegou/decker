@@ -80,6 +80,26 @@ test("without the program, the button of the document says why no window opens",
   await page.close();
 });
 
+test("the bibliography opens the notations and another file, each in a window of its own", async () => {
+  const { page, folder } = await rig.open(LIBRARY);
+  const popup = async (name) => {
+    const opening = page.context().waitForEvent("page");
+    await page.getByRole("button", { name, exact: true }).click();
+    const opened = await opening;
+    await opened.waitForLoadState();
+    return opened;
+  };
+  const notations = await popup("Notations");
+  // There is none yet: the window asks for one.
+  await notations.getByRole("button", { name: "Choose notation file…" }).waitFor();
+  const other = join(folder, "other.toml");
+  await writeFile(other, "");
+  page.once("dialog", (dialog) => dialog.accept(other));
+  const opened = await popup("Open file…");
+  await opened.getByRole("heading", { level: 1, name: "other.toml" }).waitFor();
+  await Promise.all([notations.close(), opened.close(), page.close()]);
+});
+
 test("the notations of a file are listed, changed, exported and inserted", async () => {
   const { page: paper, folder } = await rig.document(TEXT);
   await paper.locator(".sheet img").first().click({ position: { x: 300, y: 200 } });

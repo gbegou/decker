@@ -15,7 +15,8 @@ export function documentPdf(document: OpenDocument): PdfSubject {
     kept: async () => {
       const whole = document.sourceOnly ? null : await document.whole();
       layout = whole?.layout ?? null;
-      return { standard: layout?.output.pdf_standard ?? "", meta: whole?.meta ?? null, slides: null };
+      const changes = document.sourceOnly ? 0 : ((await document.review())?.changes.length ?? 0);
+      return { standard: layout?.output.pdf_standard ?? "", meta: whole?.meta ?? null, slides: null, changes };
     },
     check: (choices) => (document.sourceOnly ? Promise.resolve(null) : document.checkPdf(choices)),
     keep: (kept, before) => {

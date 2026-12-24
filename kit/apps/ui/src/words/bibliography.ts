@@ -48,7 +48,9 @@ export const bibliography = {
   "bibliography.moreFields": label("Other fields"),
   "bibliography.addField": command("Add field"),
   "bibliography.fieldName": label("Field name"),
-  "bibliography.report": status("{added} added, {skipped} already present, {renamed} with a new key"),
+  "bibliography.reportAdded": status("{count} added"),
+  "bibliography.reportSkipped": status("{count} already present"),
+  "bibliography.reportRenamed": status("{count} with a new key"),
   "bibliography.reportSame": status("{key} is already present as {of} ({why})"),
   "bibliography.why.Key": status("same key"),
   "bibliography.why.Doi": status("same DOI"),
@@ -150,5 +152,6 @@ export const bibliography = {
   "keywords.changed": status("{count} {count|entry|entries} changed"),
   "panel.dock": command("Dock"),
   "panel.detach": command("Undock"),
+  "panel.close": command("Close panel"),
   "panel.closed": error("The document was closed. Open it again to use this window."),
 } satisfies Table;

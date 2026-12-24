@@ -19,8 +19,8 @@
   let typed = $state(name);
 </script>
 
-<!-- A click beside the box closes it, keeping what was typed; Escape leaves the name as it was. -->
-<div class="veil" role="presentation" onclick={(event) => event.target === event.currentTarget && ondone(typed)}>
+<!-- A click beside the box, Escape and Cancel leave the name as it was. -->
+<div class="veil" role="presentation" onclick={(event) => event.target === event.currentTarget && ondone(name)}>
   <div
     role="dialog"
     tabindex="-1"
@@ -35,9 +35,15 @@
     }}
   >
     <h2>{say("settings.title")}</h2>
+    <label>
+      <span>{say("settings.name")}</span>
+      <input bind:value={typed} autocomplete="name" />
+    </label>
     <p>{say("settings.lead")}</p>
-    <input bind:value={typed} aria-label={say("settings.title")} autocomplete="name" />
-    <button type="submit" class="main">{say("settings.done")}</button>
+    <div class="end">
+      <button type="button" onclick={() => ondone(name)}>{say("settings.cancel")}</button>
+      <button type="submit" class="main">{say("settings.done")}</button>
+    </div>
   </form>
   </div>
 </div>
@@ -53,8 +59,15 @@
   p {
     color: var(--ink-soft);
   }
-  button {
-    align-self: flex-end;
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .end {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
     margin-top: 4px;
   }
   [role="dialog"] {

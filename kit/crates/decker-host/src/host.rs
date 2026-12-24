@@ -504,13 +504,19 @@ impl Host {
             Call::Find { session, query } => {
                 (session, Box::new(move |open| Reply::Found(open.document().find(&query))))
             }
+            Call::FoundBoxes { session, query, first, last } => {
+                (session, Box::new(move |open| Reply::FoundBoxes(open.found_boxes(&query, first, last))))
+            }
             Call::Copy { session } => (session, Box::new(|open| Reply::Copied(open.copied()))),
             Call::Review { session } => {
                 (session, Box::new(|open| Reply::Review(Box::new(decker_doc::review(open.document())))))
             }
+            Call::NextChange { session, forward } => {
+                (session, Box::new(move |open| Reply::NextChange(open.next_change(forward))))
+            }
             Call::AddPicture { session, path } => (
                 session,
-                Box::new(move |open| match open.folder().take_in(Path::new(&path)) {
+                Box::new(move |open| match open.folder().take_in_picture(Path::new(&path)) {
                     Ok(inside) => Reply::Path(inside),
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
@@ -522,6 +528,15 @@ impl Host {
                 let engine = Arc::clone(&self.engine);
                 (session, Box::new(move |open| Reply::FormulaSaid(open.say_formula(&engine, &formula))))
             }
+            other => return self.ask_for_files(other),
+        };
+        self.question(id, question)
+    }
+
+    /// Answers the questions about what a document gives outside of itself: exports, versions. The
+    /// second part of [`Host::ask`].
+    fn ask_for_files(&self, call: Call) -> Reply {
+        let (id, question): (SessionId, Question) = match call {
             Call::PdfCheck { session, choices } => (session, Box::new(move |open| pdf_check(open, &choices))),
             Call::ExportPdf { session, path, choices } => {
                 // The pages shown may be an echo, or have old numbers: what is exported is right.

@@ -361,3 +361,14 @@ test("what an assistant proposes waits for the person, who takes a part of it", 
   assistant.stop();
   await page.close();
 });
+
+test("Save of a long form is always on the window", async () => {
+  const { page } = await rig.open(LIBRARY);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.keyboard.press("Control+n");
+  const save = page.locator(".bib-entry-form").getByRole("button", { name: "Save" });
+  await save.waitFor();
+  const bottom = await save.evaluate((button) => button.getBoundingClientRect().bottom);
+  assert.ok(bottom < 600, `the button ends at ${bottom}`);
+  await page.close();
+});

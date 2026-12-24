@@ -43,6 +43,21 @@ test("after a figure is put in, its caption is typed at once, and Enter goes on 
   await page.close();
 });
 
+test("the palette finds a command by another word for it, and says the word", async () => {
+  const { page } = await rig.open(TEXT);
+  const field = page.getByRole("textbox", { name: "Search commands" });
+  for (const [typed, name] of [["margin", "Document and layout"], ["print", "Export as PDF…"], ["image", "Figure…"], ["theorem", "Paragraph style…"]]) {
+    await page.keyboard.press("Control+Shift+p");
+    await field.fill(typed);
+    assert.match(await page.getByRole("dialog").getByRole("option").first().innerText(), new RegExp(`^${name}`), typed);
+    await page.keyboard.press("Escape");
+  }
+  // The list of paragraph styles takes the keyboard.
+  await command(page, "theorem");
+  await until(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Paragraph style"), "the list of styles");
+  await page.close();
+});
+
 test("the palette gives the command whose name is typed before those that start like it", async () => {
   const { page, file } = await rig.open(TEXT);
   await atEndOfSecondParagraph(page);
@@ -148,5 +163,58 @@ test("a message that something was exported goes with the next key", async () =>
   await page.getByText(target).waitFor();
   await page.keyboard.type("x");
   await page.getByText(target).waitFor({ state: "detached" });
+  await page.close();
+});
+
+test("the page does not move when the find bar comes over it, nor when it goes", async () => {
+  const { page } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  const top = () => page.locator(".sheet").first().evaluate((sheet) => sheet.getBoundingClientRect().top);
+  const still = async (what) => {
+    const now = await top();
+    assert.ok(Math.abs(now - before) < 1, `${what}: ${before} became ${now}`);
+  };
+  const before = await top();
+  await page.keyboard.press("Control+f");
+  await page.getByRole("search").waitFor();
+  await still("the bar is there");
+  await page.keyboard.press("Escape");
+  await page.getByRole("search").waitFor({ state: "detached" });
+  await still("the bar is gone");
+  await page.close();
+});
+
+test("a panel with little in it leaves its room to the others, and its button closes it", async () => {
+  const { page } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await command(page, "Document and layout");
+  await page.locator("[data-pane=whole] textarea").first().waitFor();
+  await command(page, "Problems");
+  const height = (pane) => page.locator(`[data-pane=${pane}]`).evaluate((box) => box.getBoundingClientRect().height);
+  await until(async () => (await page.locator("[data-pane=problems]").count()) === 1, "the list of problems");
+  assert.ok((await height("whole")) > 3 * (await height("problems")), "the long panel has the room");
+  await page.locator("[data-pane=problems]").getByRole("button", { name: "Close panel" }).click();
+  await page.locator("[data-pane=problems]").waitFor({ state: "detached" });
+  // One types on.
+  await page.keyboard.type(" On.");
+  await page.locator("[data-status=saved]", { hasText: "Not saved" }).waitFor();
+  await page.close();
+});
+
+test("a second equation put in while the first shows is the one that is typed", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  const field = page.locator("[data-pane=inspector] textarea.code");
+  for (const formula of ["a = 1", "b = 2"]) {
+    await command(page, "Equation");
+    await until(async () => (await page.evaluate(() => document.activeElement?.matches("[data-pane=inspector] textarea"))) && (await field.inputValue()) === "x", "the field of the new equation");
+    await field.fill(formula);
+    // Another is asked for with the first still selected.
+    await until(async () => (await page.locator("[data-status=saved]").innerText()) !== "", "the status");
+  }
+  await page.keyboard.press("Escape");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.ok(/a = 1/.test(text) && /b = 2/.test(text), text);
   await page.close();
 });

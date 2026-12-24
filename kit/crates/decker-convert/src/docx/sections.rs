@@ -44,9 +44,15 @@ impl Writer<'_> {
         self.layout.headings.chapters && self.layout.page.two_sided
     }
 
+    /// Whether each chapter is a section of pages: to start on a page on the right, or to have no
+    /// running head on its first page. Word can ask for either in no other way.
+    pub(super) fn chapters_are_sections(&self) -> bool {
+        self.layout.headings.chapters && (self.layout.page.two_sided || !self.layout.header.is_empty())
+    }
+
     /// The heads and the feet of a section: for every page or, printed on both sides, one for the
     /// pages on the right and one for those on the left.
-    fn references(&self, first: bool) -> String {
+    fn references(&self, opens: bool) -> String {
         let mut out = String::new();
         let mut refer = |tag: &str, kind: &str, id: &str| {
             out.push_str(&format!("<w:{tag}Reference w:type=\"{kind}\" r:id=\"{id}\"/>"));
@@ -64,7 +70,7 @@ impl Writer<'_> {
             if both {
                 refer("footer", "even", "rIdFooterEven");
             }
-            if first && header {
+            if opens && header {
                 // The first page has the foot but not the head.
                 refer("footer", "first", "rIdFooter");
             }
@@ -73,13 +79,13 @@ impl Writer<'_> {
     }
 
     /// The properties of a section of pages of a shape, in the order of Word's schema.
-    /// `start` is where it starts. `first`: it is the first section, whose first page has no
-    /// running head.
-    pub(super) fn section(&self, shape: Shape, start: Start, first: bool) -> String {
+    /// `start` is where it starts. `opens`: it opens the document or a chapter, whose first
+    /// page has no running head.
+    pub(super) fn section(&self, shape: Shape, start: Start, opens: bool) -> String {
         let page = &self.layout.page;
         let mut out = String::from("<w:sectPr>");
         let header = !self.layout.header.is_empty();
-        out.push_str(&self.references(first));
+        out.push_str(&self.references(opens));
         out.push_str(&self.note_numbering());
         match start {
             Start::Here => out.push_str("<w:type w:val=\"continuous\"/>"),
@@ -120,7 +126,7 @@ impl Writer<'_> {
             // They wait for the end of the section that prints them all.
             out.push_str("<w:noEndnote/>");
         }
-        if first && header {
+        if opens && header {
             out.push_str("<w:titlePg/>");
         }
         out.push_str("</w:sectPr>");

@@ -65,7 +65,7 @@ test("a presentation changed outside is read again, or asked about when it chang
   await writeFile(file, `${text}\n[[slides]]\nlayout = "Title and content"\n`);
   await page.getByText("Reloaded: the presentation changed on disk").waitFor();
   await until(async () => (await status(page, "slides")) === "4 slides", "the slide of the co-author");
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await addSlide(page, 5);
   await writeFile(file, text);

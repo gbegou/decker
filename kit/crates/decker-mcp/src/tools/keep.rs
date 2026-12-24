@@ -225,7 +225,7 @@ fn create(desk: &Desk, caller: &Caller, asked: Creating) -> Answer {
     desk.call(if let Some(from) = from {
         Call::CreateWithLayouts { path: file, title, layouts: from.display().to_string() }
     } else if ending == "dks" {
-        Call::CreatePresentation { path: file, title, theme: "Theme".to_string() }
+        Call::CreatePresentation { path: file, title, theme: "Theme".to_string(), locale: String::new() }
     } else {
         Call::Create { path: file, title, locale: asked.language }
     })?;

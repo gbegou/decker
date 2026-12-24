@@ -199,12 +199,13 @@ test("typing is tracked, listed, and taken back by rejecting it", async () => {
   await atEndOfMethod(page);
   await menu(page, "Review", "trackChanges");
   // Nobody has said who they are yet: it is asked, and the text has the keyboard again after it.
-  await page.getByRole("dialog", { name: "Your name" }).waitFor();
+  await page.getByRole("dialog", { name: "Settings" }).waitFor();
   await page.keyboard.type("Ana");
   await page.keyboard.press("Enter");
   await page.keyboard.type(" added");
   await menu(page, "View", "toggleReview");
   const change = page.getByRole("article", { name: "Tracked change" });
+  await until(async () => (await status(page, "review")) === "Tracking changes (1)", "the status bar to say so");
   await change.getByText("added").waitFor();
   await save(page);
   // The file keeps the change as a change: who made it is written with it.
@@ -405,7 +406,9 @@ test("words are found one after the other, and replaced one by one or all at onc
   const bar = page.getByRole("search", { name: "Find and replace" });
   const count = bar.locator("[data-find=count]");
   await bar.getByRole("textbox", { name: "Find" }).fill("PARAGRAPH");
-  await until(async () => (await count.innerText()) === "0 of 2", "the finds");
+  await until(async () => (await count.innerText()) === "2 results", "the finds");
+  // Every one is marked on the page, before any is gone to.
+  await until(async () => (await page.locator(".found").count()) === 2, "the marks");
   // Enter goes to the first one, which shows as selected in the page.
   await page.keyboard.press("Enter");
   await until(async () => (await count.innerText()) === "1 of 2", "the first find");
@@ -419,6 +422,7 @@ test("words are found one after the other, and replaced one by one or all at onc
   await page.keyboard.press("Escape");
   // The bar goes when the window has drawn again, not at the key itself.
   await until(async () => (await bar.count()) === 0, "the bar to close");
+  assert.equal(await page.locator(".found").count(), 0, "the marks go with the bar");
   await save(page);
   const text = await readFile(file, "utf8");
   assert.match(text, /The first section\./);
@@ -427,7 +431,7 @@ test("words are found one after the other, and replaced one by one or all at onc
   // With capitals counting, the same words are not found.
   await page.keyboard.press("Control+f");
   await bar.getByRole("textbox", { name: "Find" }).fill("SECTION");
-  await until(async () => (await count.innerText()) === "0 of 2", "the finds");
+  await until(async () => (await count.innerText()) === "2 results", "the finds");
   await bar.getByLabel("Match case").check();
   await until(async () => (await count.innerText()) === "No results", "no find with these capitals");
 
@@ -466,6 +470,9 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
   await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
   await versions.getByRole("button", { name: "Save version" }).click();
   await until(async () => (await versions.getByRole("article").count()) === 2, "the second version");
+  // Nothing was changed since this one, and it is said.
+  await versions.getByRole("article").first().getByRole("button", { name: "Compare" }).click();
+  await versions.getByText("No changes found").waitFor();
   assert.match(await readFile(file, "utf8"), /## Methods and means/);
 
   // Comparing with the first version lists what was typed since as a change.
@@ -473,6 +480,7 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
   await first.getByRole("button", { name: "Compare" }).click();
   const review = page.getByRole("region", { name: "Changes and comments" });
   await review.getByText("s and means").waitFor();
+  await first.getByText("2 changes found, shown as tracked changes").waitFor();
   // One undo takes the marks away.
   await page.keyboard.press("Control+z");
   await review.getByText("No tracked changes or comments.").waitFor();

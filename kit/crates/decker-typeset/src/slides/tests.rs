@@ -100,6 +100,20 @@ fn a_text_box_takes_the_style_of_its_placeholder() {
 }
 
 #[test]
+fn the_bullet_of_a_box_nobody_has_written_in_is_not_printed() {
+    let bullet = |words: &str| Paragraph { bullet: Some(0), ..Paragraph::plain(words) };
+    let of = |paragraphs: Vec<Paragraph>| {
+        source_of(ElementKind::Text(TextBox {
+            body: TextBody { paragraphs, ..TextBody::default() },
+            ..TextBox::default()
+        }))
+    };
+    assert!(of(vec![bullet("")]).contains("hide(slides.paragraph("));
+    // The next point of a list being written shows its bullet.
+    assert!(!of(vec![bullet("One"), bullet("")]).contains("hide("));
+}
+
+#[test]
 fn the_texts_of_a_text_box_are_noted_by_their_paragraph() {
     let body = TextBody::plain(&["One", "Two"]);
     let (presentation, _, id) = one(ElementKind::Text(TextBox { body, ..TextBox::default() }));

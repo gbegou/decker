@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{recover, recovered_name, ContainerError, Home, Kind, Working};
 use decker_history::Access;
-use decker_session::{create_presentation, Folder};
+use decker_session::{create_presentation_with, Folder};
 
 use crate::host::Host;
 use crate::messages::{Call, Reply, SessionId};
@@ -69,9 +69,10 @@ impl Host {
                         .map_err(|error| Failure::Said(error.to_string()))
                 })
             }
-            Call::CreatePresentation { path, title, theme } if is_file(&path) => {
+            Call::CreatePresentation { path, title, theme, locale } if is_file(&path) => {
+                let starting = decker_layout::starting_for(&locale);
                 self.make_file(&path, Kind::Presentation, |folder| {
-                    create_presentation(folder, &title, &theme)
+                    create_presentation_with(folder, &title, &theme, &starting)
                         .map(|_| ())
                         .map_err(|error| Failure::Said(error.to_string()))
                 })

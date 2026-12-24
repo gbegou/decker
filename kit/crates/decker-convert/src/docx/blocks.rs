@@ -8,9 +8,9 @@
 //!
 //! A block turned sideways, or across the columns of a page in columns, is a section of
 //! pages of its own: the section before it ends with a paragraph holding its properties
-//! (`<w:sectPr>`), as Word does when one inserts a section break. So is a chapter of a
-//! document printed on both sides, which starts on a page on the right: Word leaves a blank
-//! page before a section of that kind when it must. And the notes kept for the end are
+//! (`<w:sectPr>`), as Word does when one inserts a section break. So is a chapter, whose first
+//! page has no running head, which Word says of a section only; printed on both sides, it
+//! starts on a page on the right, and Word leaves a blank page before it when it must. And the notes kept for the end are
 //! printed at the end of the section before the list of entries, as on decker's own pages.
 
 use decker_doc::{Block, BlockKind, Heading, ListItem, Listing, Theorem};
@@ -56,8 +56,9 @@ struct Flow {
     shape: Shape,
     /// Where the current section starts.
     start: Start,
-    /// No section has been ended yet: the current one is the first of the document.
-    first: bool,
+    /// The first page of the current section opens the document or a chapter: it has no
+    /// running head.
+    opens: bool,
     /// What was written last ends with a table.
     after_table: bool,
 }
@@ -72,7 +73,7 @@ impl Writer<'_> {
             counts: [0; LEVELS],
             shape: normal,
             start: Start::Page,
-            first: true,
+            opens: true,
             after_table: false,
         };
         let mut out = self.title_block();
@@ -92,8 +93,8 @@ impl Writer<'_> {
             let entries = matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) && self.bibliography.any();
             if entries && !self.listed {
                 out.push_str(&self.before_entries(&mut flow, wanted));
-            } else if self.starts_page(block) && self.chapters_on_the_right() && !out.is_empty() {
-                out.push_str(&self.end_section(&mut flow, wanted, Start::Right));
+            } else if self.starts_page(block) && self.chapters_are_sections() && !out.is_empty() {
+                out.push_str(&self.begin_chapter(&mut flow, wanted));
             } else {
                 out.push_str(&self.turn(&mut flow, wanted));
             }
@@ -121,7 +122,7 @@ impl Writer<'_> {
         }
         // Notes of what follows the list of entries have nowhere else to go.
         self.notes_due = true;
-        out.push_str(&self.section(flow.shape, flow.start, flow.first));
+        out.push_str(&self.section(flow.shape, flow.start, flow.opens));
         out
     }
 
@@ -139,16 +140,14 @@ impl Writer<'_> {
     /// Ends the section before the list of entries, for the notes kept for the end to be printed
     /// there.
     fn before_entries(&mut self, flow: &mut Flow, wanted: Shape) -> String {
-        let start = match self.layout.headings.chapters {
-            true if self.layout.page.two_sided => Start::Right,
-            true => Start::Page,
-            false => Start::Here,
-        };
         // Word prints the notes of the whole document at the end of the first section that
         // does not hold them back.
         self.notes_due = self.layout.notes.endnotes;
         let mut ended = self.notes_title(flow);
-        ended.push_str(&if self.notes_due || start == Start::Right {
+        ended.push_str(&if self.chapters_are_sections() {
+            self.begin_chapter(flow, wanted)
+        } else if self.notes_due {
+            let start = if self.layout.headings.chapters { Start::Page } else { Start::Here };
             self.end_section(flow, wanted, start)
         } else {
             self.turn(flow, wanted)
@@ -168,10 +167,10 @@ impl Writer<'_> {
             return String::new();
         }
         let wanted = Shape { landscape: false, columns: self.layout.page.columns };
-        let mut out = if self.chapters_on_the_right() {
+        let mut out = if self.chapters_are_sections() {
             // The section before does not print the notes: the one of the title does.
             let due = std::mem::replace(&mut self.notes_due, false);
-            let ended = self.end_section(flow, wanted, Start::Right);
+            let ended = self.begin_chapter(flow, wanted);
             self.notes_due = due;
             ended
         } else {
@@ -204,12 +203,21 @@ impl Writer<'_> {
         self.end_section(flow, wanted, start)
     }
 
+    /// Ends the current section and starts the one of a chapter, whose first page has no running
+    /// head.
+    fn begin_chapter(&mut self, flow: &mut Flow, wanted: Shape) -> String {
+        let start = if self.layout.page.two_sided { Start::Right } else { Start::Page };
+        let ended = self.end_section(flow, wanted, start);
+        flow.opens = true;
+        ended
+    }
+
     /// Ends the current section; the next has the shape `wanted` and starts at `start`.
     fn end_section(&mut self, flow: &mut Flow, wanted: Shape, start: Start) -> String {
-        let ended = section_break(&self.section(flow.shape, flow.start, flow.first));
+        let ended = section_break(&self.section(flow.shape, flow.start, flow.opens));
         flow.start = start;
         flow.shape = wanted;
-        flow.first = false;
+        flow.opens = false;
         flow.after_table = false;
         ended
     }

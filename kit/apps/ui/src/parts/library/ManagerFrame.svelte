@@ -75,6 +75,10 @@
     gap: 8px;
     min-height: 22px;
   }
+  /* Beside the pages, the button that closes the panel is on the right (SidePanel.svelte). */
+  :global(.side-panel) header {
+    padding-right: 30px;
+  }
   .count {
     flex: 1;
     color: var(--ink-soft);

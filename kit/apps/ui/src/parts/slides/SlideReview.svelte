@@ -6,6 +6,7 @@
   steps the person can undo. A click on what a comment is about goes there.
 -->
 <script lang="ts">
+  import { signedOn } from "../../document/dates";
   import { onDestroy } from "svelte";
   import type { Backend } from "../../backend/backend";
   import type { OpenPresentation } from "../../slides/open.svelte";
@@ -58,11 +59,6 @@
     };
   });
 
-  /** Who and when, as one line: "Ana, 2026-12-07". */
-  function signed(by: { author: string; date: string }): string {
-    return [by.author, by.date.slice(0, 10)].filter((part) => part !== "").join(", ");
-  }
-
   function run(command: ReviewCommand): void {
     presentation.run({ type: "Review", value: command });
   }
@@ -89,7 +85,7 @@
 
 {#snippet message(said: Message)}
   <p class="said">{said.text}</p>
-  <p class="by">{signed(said)}</p>
+  <p class="by">{signedOn(said)}</p>
 {/snippet}
 
 <section class="pane review" aria-label={say("review.title")}>
@@ -107,7 +103,7 @@
       <article class="card change" aria-label={say("review.change")} data-proposal={proposal.what.type}>
         <strong>{headline(model, proposal)}</strong>
         <p class="said">{proposal.label}</p>
-        <p class="by">{signed(proposal)}</p>
+        <p class="by">{signedOn(proposal)}</p>
         {#if preview}
           <img src={images.of(preview.slide, preview.page)} alt={say("review.asProposed")} draggable="false" />
         {/if}

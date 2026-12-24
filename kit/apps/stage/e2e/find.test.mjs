@@ -36,7 +36,7 @@ test("words are found in the notes and on the slides, and replaced one by one or
   const words = bar.getByRole("textbox", { name: "Find" });
   const count = bar.locator("[data-find=count]");
   await words.fill("tank");
-  await until(async () => (await count.innerText()) === "0 of 3", "the finds");
+  await until(async () => (await count.innerText()) === "3 results", "the finds");
 
   // The first is in the notes of the first slide, marked there; the keyboard stays in the bar.
   await page.keyboard.press("Enter");

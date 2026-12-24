@@ -41,3 +41,15 @@
     onchange={(event) => onchange(event.currentTarget.value.trim())}
   ></textarea>
 </label>
+
+<style>
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  span {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+</style>

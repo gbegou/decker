@@ -8,6 +8,8 @@ export interface Finder<Place> {
   readonly revision: number;
   /** Every place where the words are, in reading order. */
   find(query: Query): Promise<Place[]>;
+  /** Marks every find of a query where it is read; `null` takes the marks away. */
+  mark?(query: Query | null): void;
   /** Shows a find, selected; `null` when none is current any more. */
   show(place: Place | null): void;
   /** Puts other words in the place of a find. */

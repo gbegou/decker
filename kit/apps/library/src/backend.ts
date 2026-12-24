@@ -42,6 +42,8 @@ export interface LibraryBackend extends Backend {
   chooseAnyLibrary(): Promise<string | null>;
   /** Asks for a document or a presentation, to know what it cites. */
   chooseCiting(): Promise<string | null>;
+  /** Shows a library in the window it has, or in a new one; `path` is `null` for the person's own. */
+  showLibrary(kind: LibraryKind, path: string | null): Promise<void>;
   /** Closes this window. */
   closeSelf(): void;
 }
@@ -110,6 +112,14 @@ class BrowserBackend extends SocketBackend implements LibraryBackend {
 
   async chooseCiting(): Promise<string | null> {
     return askPath(fileFilter("file.deckerFiles", "dkw", "dks").name);
+  }
+
+  async showLibrary(kind: LibraryKind, path: string | null): Promise<void> {
+    const query = new URLSearchParams(location.search);
+    query.set("kind", kind);
+    if (path) query.set("path", path);
+    else query.delete("path");
+    window.open(`?${query}`);
   }
 
   closeSelf(): void {

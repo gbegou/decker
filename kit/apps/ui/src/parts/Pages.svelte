@@ -32,6 +32,8 @@
     zoom: number;
     /** Told by this component: the zoom at which the whole width of a page shows, 1 at most. */
     fits?: number;
+    /** Told by this component: the page read, the one in the middle of the window (from 0). */
+    reading?: number;
     /** Whether the pages are only looked at: clicks and keys change nothing. */
     readonly?: boolean;
     /**
@@ -42,9 +44,12 @@
     /** Called when the person clicks the title block, which is written in a panel and not on the page. */
     ontitle?: (part: TitlePart) => void;
   }
-  let { document, zoom, fits = $bindable(1), readonly = false, oncontext, ontitle }: Props = $props();
+  let { document, zoom, fits = $bindable(1), reading = $bindable(0), readonly = false, oncontext, ontitle }: Props = $props();
 
   const mac = onMac();
+
+  /** Between two pages, the one above is read: half of what is left between them, in pixels. */
+  const PAGE_GAP = 8;
 
   const scale = $derived(zoom * PIXELS_PER_POINT);
   const caret = $derived(document.shown?.caret ?? null);
@@ -119,6 +124,7 @@
       }));
       // A page and a half more than the window shows, so that scrolling meets lines already drawn.
       const next = visiblePages(sheets, area.scrollTop, area.clientHeight, area.clientHeight / 2);
+      reading = visiblePages(sheets, area.scrollTop + area.clientHeight / 2, 0, PAGE_GAP)?.[0] ?? 0;
       if (next?.[0] === visible?.[0] && next?.[1] === visible?.[1]) return;
       visible = next;
       if (next) document.look(next[0] - 1, next[1] + 1);
@@ -145,6 +151,15 @@
     const wanted = document.spell.on && document.spell.words.size > 0;
     if (!range || !wanted) return;
     const timer = setTimeout(() => void document.spell.refresh(range[0], range[1]), 120);
+    return () => clearTimeout(timer);
+  });
+
+  // So are the marks under what the find bar found.
+  $effect(() => {
+    void document.revision;
+    const range = visible;
+    if (!range || !document.found.query) return;
+    const timer = setTimeout(() => void document.found.refresh(range[0], range[1]), 60);
     return () => clearTimeout(timer);
   });
 
@@ -337,6 +352,24 @@
     keyDown(event);
   }
 
+  /**
+   * Keeps the pages where they are on the screen when a line of news or the find bar comes over
+   * them or goes: what the area loses at its top is scrolled by. An observer hears it before the
+   * window is drawn, so nothing is seen to jump.
+   */
+  $effect(() => {
+    if (!area) return;
+    const pages = area;
+    let top = pages.getBoundingClientRect().top;
+    const watch = new ResizeObserver(() => {
+      const now = pages.getBoundingClientRect().top;
+      pages.scrollTop += now - top;
+      top = now;
+    });
+    watch.observe(pages);
+    return () => watch.disconnect();
+  });
+
   // Keeps the caret in view: after a key, the page scrolls to where the caret went.
   // The hidden field follows the caret.
   $effect(() => keepCaretInView());
@@ -355,7 +388,6 @@
       <div
         class="sheet"
         data-page={index}
-        data-tip={page.label ? say("page.label", { label: page.label }) : undefined}
         style:--point="{scale}px"
         style:width="{page.width * scale}px"
         style:height="{page.height * scale}px"
@@ -374,6 +406,17 @@
               style:left="{line.left * scale}px"
               style:top="{line.bottom * scale - 3}px"
               style:width="{(line.right - line.left) * scale}px"
+            ></div>
+          {/if}
+        {/each}
+        {#each document.found.boxes as box}
+          {#if box.page === index}
+            <div
+              class="found"
+              style:left="{box.left * scale}px"
+              style:top="{box.top * scale}px"
+              style:width="{(box.right - box.left) * scale}px"
+              style:height="{(box.bottom - box.top) * scale}px"
             ></div>
           {/if}
         {/each}
@@ -486,6 +529,12 @@
     position: absolute;
     display: block;
   }
+  .found {
+    position: absolute;
+    background: var(--paper-found);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
   .selected {
     position: absolute;
     background: var(--paper-accent-soft);
@@ -509,8 +558,8 @@
     position: absolute;
     white-space: nowrap;
     font-size: 12px;
-    color: var(--ink-soft);
-    background: var(--panel);
+    /* On the page, which is white in the dark theme too. */
+    color: color-mix(in srgb, var(--paper-ink) 60%, transparent);
     pointer-events: none;
   }
   .caret.blinking {

@@ -40,7 +40,12 @@ fn scene() -> Scene {
     let area = Area::at(&home.path().join("open"));
     let host = Host::new(move |one| drop(push.send(one))).with_area(area);
     let path = home.path().join("talk.dks").display().to_string();
-    host.call(Call::CreatePresentation { path: path.clone(), title: "Tides".into(), theme: "Sea".into() });
+    host.call(Call::CreatePresentation {
+        path: path.clone(),
+        title: "Tides".into(),
+        theme: "Sea".into(),
+        locale: String::new(),
+    });
     assert!(matches!(host.call(Call::Open { path, author: "Ana".into() }), Reply::Opened { .. }));
     let (listener, note, address) = place::listen_in(&home.path().join("run")).expect("listens");
     door::watch(host.clone(), listener, address.clone());

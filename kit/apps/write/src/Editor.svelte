@@ -19,12 +19,8 @@
   import Menus from "$ui/parts/Menus.svelte";
   import Outline from "$ui/parts/Outline.svelte";
   import Pages from "$ui/parts/Pages.svelte";
-  import Help from "$ui/parts/Help.svelte";
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import { documentLines } from "$ui/diagnosis/page";
-  import PdfDialog from "$ui/parts/PdfDialog.svelte";
-  import { documentPdf } from "$ui/document/pdfSubject";
-  import Palette from "$ui/parts/Palette.svelte";
   import Problems from "$ui/parts/Problems.svelte";
   import { Assistants } from "$ui/assistants/assistants.svelte";
   import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
@@ -36,10 +32,7 @@
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
   import Source from "$ui/parts/Source.svelte";
   import WriteStatus from "$ui/parts/WriteStatus.svelte";
-  import PageMenu from "$ui/parts/PageMenu.svelte";
-  import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
-  import { languageChange, type LanguageTarget } from "$ui/document/languageChoice";
   import { passageOf } from "$ui/document/review";
   import { documentCounts } from "$ui/document/pages";
   import type { Review as Reviewed } from "$ui/wire/Review";
@@ -55,10 +48,12 @@
   import { Panels } from "$ui/panels/panels.svelte";
   import { PANEL_COMPONENTS } from "$ui/panels/registry";
   import type { PanelWindows } from "$ui/panels/windows";
+  import Boxes from "./Boxes.svelte";
   import { commandsOf, type Window } from "./commands";
-  import { gotoMisspelt } from "./misspelt";
+  import { gotoChange, gotoMisspelt } from "./goto";
   import { FileWork } from "$ui/session/fileWork.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
+  import SidePanel from "$ui/parts/SidePanel.svelte";
   import Told from "$ui/parts/Told.svelte";
   import Drawing from "./Drawing.svelte";
   import { Drawings } from "./drawings.svelte";
@@ -86,6 +81,10 @@
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
+  /** The page in the middle of the window (from 0): the status bar says which. */
+  let reading = $state(0);
+  /** The list of the kinds of paragraph, in the toolbar. */
+  let shapes: ShapePicker | undefined = $state();
   /** The panel of what is selected, to give it the keyboard after an insertion. */
   let inspector: Inspector | undefined = $state();
   /** The panel of the whole document, to give the keyboard to a field of the title block. */
@@ -100,16 +99,6 @@
   let pageMenu: { x: number; y: number } | null = $state(null);
   /** Where the list of languages opens when the status bar asked; `null`: near the top. */
   let languagePlace: { x: number; y: number } | null = $state(null);
-
-  /** What choosing a language does for what the list was opened for: the selection or the paragraph. */
-  function languagePicked(target: LanguageTarget): (tag: string | null) => void {
-    return (tag) => {
-      const change = languageChange(target, tag, document.shown?.selection);
-      if (change === null) return;
-      if ("input" in change) document.input(change.input);
-      else document.run(change.command);
-    };
-  }
 
   /** What this window does with other files: a copy, exports. */
   // svelte-ignore state_referenced_locally
@@ -147,7 +136,7 @@
   const docked = $derived(DETACHABLE.some((panel) => panels.isDocked(panel.id)));
 
   /** What the person set in this window. `$state` makes the toolbar follow it. */
-  const view: Window = $state({
+  let view: Window = $state({
     macros,
     zoom: null,
     fits: 1,
@@ -177,6 +166,8 @@
       commenting = passageOf(document.shown?.selection);
       if (commenting) view.review = true;
     },
+    gotoChange: (forward) => void gotoChange(document, forward).then(() => pages?.reveal()),
+    chooseShape: () => shapes?.open(),
     insertCode: () =>
       insert({ type: "PutBlock", value: { type: "Code", value: { source: "", language: "", caption: [] } } }, false),
     insertFigure: () => void insertFigure(),
@@ -250,11 +241,22 @@
    * what makes its panel show; a block is selected by the session itself.
    */
   function insert(input: Input, inLine: boolean): void {
+    const before = JSON.stringify(document.shown?.selection);
     document.input(input);
     if (inLine) document.input({ type: "Key", value: { key: "Left", extend: true, word: false } });
     view.inspector = true;
-    // The panel is drawn after this function returns: `tick` waits for it.
-    void tick().then(() => inspector?.focusSoon());
+    void openPanel(before, inLine);
+  }
+
+  /**
+   * Gives the keyboard to the panel of what was just inserted, once it is what is selected. The
+   * panel may show an equation already: what is typed next would go in that one.
+   */
+  async function openPanel(before: string | undefined, inLine: boolean): Promise<void> {
+    const arrived = () => JSON.stringify(document.shown?.selection) !== before && (!inLine || Boolean(document.shown?.atom));
+    for (let tries = 0; tries < 3 && !arrived(); tries++) await document.nextShown();
+    await tick();
+    inspector?.focusSoon();
   }
 
   /**
@@ -373,6 +375,12 @@
   $effect(() => {
     window.document.title = `${document.modified ? "• " : ""}${document.name} — decker Write`;
   });
+
+  /** Closes a panel with its button: the keyboard goes back to the text. */
+  function shut(panel: () => void): void {
+    panel();
+    pages?.focus();
+  }
 </script>
 
 <svelte:window onkeydown={keyDown} />
@@ -388,12 +396,14 @@
   {:else}
     <div class="bar">
       <Toolbar {commands} items={["undo", "redo", "|"]} />
-      <ShapePicker {document} onwent={() => pages?.focus()} />
+      <ShapePicker bind:this={shapes} {document} onwent={() => pages?.focus()} />
       <Toolbar
         {commands}
         items={[
           "|", "bold", "italic", "underline", "strike", "code", "superscript", "subscript", "highlight", "link", "|",
-          "insertFormula", "insertEquation", "openBibliography", "|", "zoomOut", "zoomIn",
+          "bulletList", "numberList", "|",
+          "insertFigure", "insertTable", "insertFormula", "insertEquation", "insertCitation", "openBibliography", "|",
+          "addComment", "trackChanges", "|", "zoomOut", "zoomIn",
         ]}
       />
     </div>
@@ -445,51 +455,51 @@
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} ontitle={writeTitle} /></main>
+    <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} bind:reading readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} ontitle={writeTitle} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.problems}
-        <aside class="right"><div class="half" data-pane="problems"><Problems {document} /></div></aside>
+        <aside class="right side-panels"><SidePanel name="problems" onclose={() => shut(() => (view.problems = false))}><Problems {document} /></SidePanel></aside>
       {/if}
     {:else if view.inspector || view.problems || view.review || view.whole || view.versions || docked || macros.panel}
-      <aside class="right">
+      <aside class="right side-panels">
         {#if view.inspector}
-          <div class="half" data-pane="inspector">
+          <SidePanel name="inspector" onclose={() => shut(() => (view.inspector = false))}>
             <Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} ondrawing={(source) => void drawings.edit(source)} onaddpicture={choosePanel} />
-          </div>
+          </SidePanel>
         {/if}
         {#if view.whole}
-          <div class="half" data-pane="whole"><DocumentPanel bind:this={whole} {document} /></div>
+          <SidePanel name="whole" onclose={() => shut(() => (view.whole = false))}><DocumentPanel bind:this={whole} {document} /></SidePanel>
         {/if}
         {#if view.review}
-          <div class="half" data-pane="review">
+          <SidePanel name="review" onclose={() => shut(() => (view.review = false))}>
             <Review {document} {review} bind:commenting onwent={() => pages?.focus()} />
-          </div>
+          </SidePanel>
         {/if}
         <!-- The panels that can have a window of their own, when the person keeps them here. -->
         {#each DETACHABLE as panel (panel.id)}
           {@const Panel = PANEL_COMPONENTS[panel.id]}
           {#if panels.isDocked(panel.id) && Panel}
-            <div class="half" data-pane={panel.id}>
+            <SidePanel name={panel.id} onclose={() => shut(() => panels.show(panel.id))}>
               <Panel {document} newRequest={panels.creating[panel.id] ?? 0} onwent={() => pages?.focus()} onplace={() => panels.detach(panel.id)} />
-            </div>
+            </SidePanel>
           {/if}
         {/each}
         {#if macros.panel}
-          <div class="half" data-pane="macros"><MacroPanel {macros} /></div>
+          <SidePanel name="macros" onclose={() => shut(() => (macros.panel = false))}><MacroPanel {macros} /></SidePanel>
         {/if}
         {#if view.versions}
-          <div class="half" data-pane="versions"><Versions of={document} {document} onsign={onsettings} oncompared={() => (view.review = true)} /></div>
+          <SidePanel name="versions" onclose={() => shut(() => (view.versions = false))}><Versions of={document} {document} onsign={onsettings} oncompared={() => (view.review = true)} /></SidePanel>
         {/if}
         {#if view.problems}
-          <div class="half" data-pane="problems"><Problems {document} onwent={() => pages?.focus()} /></div>
+          <SidePanel name="problems" onclose={() => shut(() => (view.problems = false))}><Problems {document} onwent={() => pages?.focus()} /></SidePanel>
         {/if}
       </aside>
     {/if}
   </div>
   {/if}
 
-  <WriteStatus {document} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
+  <WriteStatus {document} tracking={view.tracking} changes={view.changes} onreview={() => (view.review = true)} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
       languagePlace = { x, y };
       view.language = "selection";
     }} counts={documentCounts(
@@ -498,70 +508,10 @@
       document.shown?.selected?.words ?? null,
       document.shown?.section?.words ?? null,
       document.laying,
+      { rank: reading, label: document.pages[reading]?.label ?? null },
     )} zoom={view.zoom ?? view.fits} />
 
-  {#if pageMenu}
-    <PageMenu
-      {document}
-      {commands}
-      x={pageMenu.x}
-      y={pageMenu.y}
-      onclose={() => {
-        pageMenu = null;
-        pages?.focus();
-      }}
-    />
-  {/if}
-  {#if view.language}
-    <LanguageMenu
-      languages={() => document.spell.languages()}
-      onpick={languagePicked(view.language)}
-      x={languagePlace?.x ?? window.innerWidth / 2 - 100}
-      y={languagePlace?.y ?? 120}
-      onclose={() => {
-        view.language = null;
-        languagePlace = null;
-        pages?.focus();
-      }}
-    />
-  {/if}
-  {#if view.pdf}
-    <PdfDialog
-      subject={documentPdf(document)}
-      onexport={(choices, _, keep) => {
-        view.pdf = false;
-        pages?.focus();
-        void work.exportWith(`${document.name}.pdf`, async (path) => {
-          keep();
-          await document.exportPdf(path, choices);
-          return [];
-        });
-      }}
-      onclose={() => {
-        view.pdf = false;
-        pages?.focus();
-      }}
-    />
-  {/if}
-  {#if view.help}
-    <Help
-      {commands}
-      menus={documentMenus(macros)}
-      onclose={() => {
-        view.help = false;
-        pages?.focus();
-      }}
-    />
-  {/if}
-  {#if view.palette}
-    <Palette
-      {commands}
-      onclose={() => {
-        view.palette = false;
-        pages?.focus();
-      }}
-    />
-  {/if}
+  <Boxes {document} {commands} bind:view {work} menus={documentMenus(macros)} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
 </div>
 
 <style>
@@ -600,15 +550,5 @@
     width: 296px;
     border-right: 0;
     border-left: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-  }
-  /* The panels of the right side share its height. */
-  .half {
-    flex: 1;
-    min-height: 0;
-  }
-  .half + .half {
-    border-top: 1px solid var(--line);
   }
 </style>

@@ -151,13 +151,48 @@ test("rejecting every change gives the text back as it was before", async () => 
   const { page, file } = await atEnd(text, {}, false);
   await run(page, "Review", "trackChanges");
   // Nobody has said who they are yet: it is asked, once.
-  await page.getByRole("dialog", { name: "Your name" }).waitFor();
+  await page.getByRole("dialog", { name: "Settings" }).waitFor();
   await page.keyboard.type("Ana");
   await page.keyboard.press("Enter");
   await page.keyboard.type(" And sand.");
   await written(page, file, (now) => now.includes("And sand."), "the change in the file");
   await run(page, "Review", "rejectAll");
   await written(page, file, (now) => !now.includes("sand") && now.includes("The tide moves water."), "the text before the change");
+  await page.close();
+});
+
+test("next change goes from one tracked change to the other, and the status bar opens their list", async () => {
+  const ins = '{.insertion author="Ben"}';
+  const { page } = await atEnd(`Deep [cold]${ins} water.\n\nIt [never]${ins} moves.\n`, {}, false);
+  await until(async () => (await page.locator("[data-status=review]").innerText()) === "2 tracked changes", "the count");
+  await run(page, "Review", "nextChange");
+  await page.locator(".selected").first().waitFor();
+  const first = await page.locator(".selected").first().boundingBox();
+  await run(page, "Review", "nextChange");
+  await until(async () => (await page.locator(".selected").first().boundingBox())?.y > first.y, "the second change");
+  // After the last comes the first.
+  await run(page, "Review", "nextChange");
+  await until(async () => (await page.locator(".selected").first().boundingBox())?.y === first.y, "the first again");
+  await page.locator("[data-status=review]").click();
+  await until(async () => (await page.getByRole("article", { name: "Tracked change" }).count()) === 2, "the list");
+  await page.close();
+});
+
+test("Cancel in the settings leaves the name as it was", async () => {
+  const { page } = await atEnd("The tide.\n", {}, false);
+  const box = page.getByRole("dialog", { name: "Settings" });
+  const name = async (typed, button) => {
+    await page.keyboard.press("Control+,");
+    const field = box.getByLabel("Your name");
+    const before = await field.inputValue();
+    await field.fill(typed);
+    await box.getByRole("button", { name: button }).click();
+    await until(async () => (await box.count()) === 0, "the box to close");
+    return before;
+  };
+  assert.equal(await name("Ana", "Apply"), "");
+  assert.equal(await name("Zoe", "Cancel"), "Ana");
+  assert.equal(await name("Ana", "Apply"), "Ana");
   await page.close();
 });
 

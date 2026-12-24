@@ -61,17 +61,17 @@
     <div class="ask" role="alert">
       <h3>{say("manager.askAllow")}</h3>
       <p>{say("manager.askAllowMore")}</p>
-      <div class="actions">
-        <button type="button" onclick={oncancel}>{say("manager.cancel")}</button>
+      <div class="actions start">
         <button type="button" class="main" onclick={() => void allow()}>{say("manager.allow")}</button>
+        <button type="button" onclick={oncancel}>{say("manager.cancel")}</button>
       </div>
     </div>
   {:else}
     {#if failed}<p class="failed" role="alert">{failed}</p>{/if}
-    <div class="actions">
+    <div class="actions start">
       {#if step === "looking"}<span class="hint" role="status">{say("manager.looking")}</span>{/if}
-      <button type="button" onclick={oncancel}>{say("manager.cancel")}</button>
       <button type="submit" class="main" disabled={step === "looking" || typed.trim() === ""}>{say("manager.find")}</button>
+      <button type="button" onclick={oncancel}>{say("manager.cancel")}</button>
     </div>
   {/if}
 </form>

@@ -13,7 +13,7 @@
   import type { ManagerOptions } from "$ui/wire/ManagerOptions";
   import type { OpenPlace } from "$ui/wire/OpenPlace";
   import { say } from "$ui/words/words";
-  import type { LibraryBackend } from "./backend";
+  import { kindOf, type LibraryBackend } from "./backend";
   import HelpBox from "./HelpBox.svelte";
   import OptionsBox from "./OptionsBox.svelte";
   import type { Tools } from "./tools";
@@ -131,12 +131,19 @@
     });
   }
 
+  /** Asks for a file, and shows it in a window of its own: what is typed here stays. */
+  async function openFile(): Promise<void> {
+    const path = await backend.chooseAnyLibrary();
+    if (path) await run(() => backend.showLibrary(kindOf(path), path));
+  }
+
   const mac = onMac();
   function keyDown(event: KeyboardEvent): void {
     const mod = mac ? event.metaKey : event.ctrlKey;
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
     const key = event.key.toLowerCase();
     if (event.key === "F1") box = "help";
+    else if (mod && key === "o") void openFile();
     else if (mod && key === "w") backend.closeSelf();
     else if (mod && key === "z" && !typing) void run(() => library.step(!event.shiftKey));
     else if (mod && key === "y" && !typing) void run(() => library.step(false));
@@ -181,6 +188,10 @@
         {/each}
       </select>
     </label>
+    <button type="button" class="quiet" onclick={() => void run(() => backend.showLibrary(kind === "Bibliography" ? "Notations" : "Bibliography", null))}>
+      {say(kind === "Bibliography" ? "manager.showNotations" : "manager.showBibliography")}
+    </button>
+    <button type="button" class="quiet" data-tip="{say('manager.openFile')} ({shownShortcut('Mod+O', mac)})" onclick={() => void openFile()}>{say("manager.openFile")}</button>
     <button type="button" class="quiet" onclick={() => (box = "options")}>{say("manager.options")}</button>
     <button type="button" class="quiet" data-tip="{say('manager.help')} (F1)" onclick={() => (box = "help")}>{say("manager.help")}</button>
   </header>
@@ -222,12 +233,19 @@
     flex: none;
     display: flex;
     align-items: center;
+    /* In a narrow window the last buttons go to a second line, and the name stays readable. */
+    flex-wrap: wrap;
     gap: var(--space-3);
     min-height: 40px;
-    padding: 0 var(--space-5);
+    padding: var(--space-2) var(--space-5);
     border-bottom: 1px solid var(--line);
   }
+  header button {
+    white-space: nowrap;
+  }
   h1 {
+    min-width: 0;
+    max-width: 100%;
     overflow: hidden;
     font-size: var(--text-title);
     letter-spacing: 0;

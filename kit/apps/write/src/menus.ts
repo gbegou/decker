@@ -33,7 +33,7 @@ export function documentMenus(macros: Macros): Menu[] {
     {
       title: "menu.format",
       items: [
-        "paragraph", "heading1", "heading2", "heading3", "bulletList", "numberList", "|",
+        "chooseShape", "paragraph", "heading1", "heading2", "heading3", "bulletList", "numberList", "|",
         "bold", "italic", "underline", "strike", "code", "|",
         "superscript", "subscript", "smallCaps", "|",
         "highlight", "textColor", "|",
@@ -47,7 +47,7 @@ export function documentMenus(macros: Macros): Menu[] {
       items: ["insertTable", "|", ...TABLE_MENU],
       names: { insertTable: "insertTable.inMenu" },
     },
-    { title: "menu.review", items: ["trackChanges", "|", "addComment", "|", "acceptAll", "rejectAll", "|", "nextMisspelt", "previousMisspelt", "toggleSpelling", "languageSelection", "languageParagraph"] },
+    { title: "menu.review", items: ["trackChanges", "nextChange", "previousChange", "|", "addComment", "|", "acceptAll", "rejectAll", "|", "nextMisspelt", "previousMisspelt", "toggleSpelling", "languageSelection", "languageParagraph"] },
     {
       title: "menu.view",
       items: [

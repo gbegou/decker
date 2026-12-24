@@ -203,6 +203,18 @@ pub enum Call {
         /// What is looked for.
         query: Query,
     },
+    /// The boxes of every place [`Call::Find`] gives in a document, on the pages `first` to
+    /// `last`: the find bar marks them. Answered by [`Reply::FoundBoxes`].
+    FoundBoxes {
+        /// The session.
+        session: SessionId,
+        /// What is looked for.
+        query: Query,
+        /// The first page asked for (from 0).
+        first: usize,
+        /// The last page asked for.
+        last: usize,
+    },
     /// The selection as source, to put on the clipboard. Answered by
     /// [`Reply::Copied`].
     Copy {
@@ -235,6 +247,14 @@ pub enum Call {
     Review {
         /// The session.
         session: SessionId,
+    },
+    /// The tracked change after the selection (`forward`) or before it. The session does not
+    /// select it: the window does. Answered by [`Reply::NextChange`].
+    NextChange {
+        /// The session.
+        session: SessionId,
+        /// The next one (`true`) or the one before.
+        forward: bool,
     },
     /// Make a picture part of the document: it is copied into the document's folder
     /// unless it is there already. Answered by [`Reply::Path`], the path to name in a
@@ -466,6 +486,9 @@ pub enum Call {
         title: String,
         /// The name of its theme.
         theme: String,
+        /// The locale of the person's system, which gives it its language, as in [`Call::Create`].
+        #[serde(default)]
+        locale: String,
     },
     /// Run an editing command of slides on what is selected in a presentation. The
     /// pages and the selection follow as a push ([`Event::SlideDelta`]).

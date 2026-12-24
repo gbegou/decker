@@ -9,6 +9,7 @@ import type { DiagnosisReply } from "./DiagnosisReply";
 import type { Diagnostic } from "./Diagnostic";
 import type { EntrySummary } from "./EntrySummary";
 import type { Followed } from "./Followed";
+import type { FoundChange } from "./FoundChange";
 import type { FoundMisspelt } from "./FoundMisspelt";
 import type { Interpreter } from "./Interpreter";
 import type { LabelHints } from "./LabelHints";
@@ -48,6 +49,7 @@ import type { SlideSquiggle } from "./SlideSquiggle";
 import type { SlidesCompared } from "./SlidesCompared";
 import type { SlidesOverview } from "./SlidesOverview";
 import type { Span } from "./Span";
+import type { Spot } from "./Spot";
 import type { Squiggle } from "./Squiggle";
 import type { Suggestion } from "./Suggestion";
 import type { VersionList } from "./VersionList";
@@ -88,7 +90,7 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
 /**
  * What keeps the document from the standard chosen, each with its place.
  */

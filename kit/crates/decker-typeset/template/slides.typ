@@ -409,7 +409,7 @@
 // The list of the entries cited, in its box, smaller if it does not fit. `list` is the
 // call of Typst's `bibliography`, or none when another element shows it already or the
 // presentation has no bibliography.
-#let references(size: 18pt, color: none, list) = {
+#let references(size: 18pt, color: none, list) = block(width: 100%, height: 100%, inset: text-inset, {
   set text(size: size)
   set text(fill: color) if color != none
   if list == none {
@@ -417,19 +417,16 @@
   } else {
     fitted(list)
   }
-}
+})
 
 // The sections of the presentation, the current one stressed. `entries` are `(level:,
-// title:, current:)`; subsections are indented under their section.
+// title:, current:)`; subsections are indented under their section. Before the first section is
+// named there is nothing to print: the canvas of Stage says what fills it (EmptyPlaceholders.svelte).
 #let outline(entries, size: none, color: none, highlight: none, accent: none) = {
   set text(size: size) if size != none
   let other = if color == none { default-other } else { color }
   let stressed = if highlight != none { highlight } else if accent != none { accent } else { default-accent }
   block(width: 100%, height: 100%, inset: text-inset, {
-    // Before the first section is named, the slide says what fills it rather than stay blank.
-    if entries.len() == 0 {
-      text(fill: other, size: 0.7em, style: "italic")[The sections of the presentation are listed here. A slide starts one with its field "Starts a section named", or Slide, New section.]
-    }
     for entry in entries {
       let shown = if entry.current { text(fill: stressed, weight: "bold", entry.title) } else {
         text(fill: other, entry.title)

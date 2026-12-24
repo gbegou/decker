@@ -33,6 +33,7 @@ import { openSession } from "../session/openFile.svelte";
 import { DocumentCalls } from "./calls";
 import { mergePages, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
+import { FoundMarks } from "./found.svelte";
 import { DocumentSpell } from "./spell.svelte";
 
 /**
@@ -48,8 +49,8 @@ const MOST_CITED = 5;
 /** How long the pages may be taking shape before the status bar says so, in milliseconds. */
 const SLOW = 1500;
 
-/** The locale of the system (`fr-CA`), which a new document takes its language and paper from. */
-function systemLocale(): string {
+/** The locale of the system (`fr-CA`), which a new document takes its language and paper from, and a new presentation its language. */
+export function systemLocale(): string {
   return typeof navigator === "undefined" ? "" : (navigator.language ?? "");
 }
 
@@ -80,6 +81,8 @@ export class OpenDocument extends DocumentCalls {
 
   /** Misspelt words, suggestions and the person's answers to them. */
   readonly spell: DocumentSpell;
+  /** The marks under what the find bar found. */
+  readonly found: FoundMarks;
 
   /** Whether the session was closed (by the window that opened it): see `follow`. */
   closed = $state(false);
@@ -99,6 +102,7 @@ export class OpenDocument extends DocumentCalls {
   ) {
     super(backend, session, path);
     this.spell = new DocumentSpell(backend, session);
+    this.found = new FoundMarks(backend, session);
   }
 
   /**
@@ -185,7 +189,7 @@ export class OpenDocument extends DocumentCalls {
 
   /** Runs an editing command: what a panel or a menu does. */
   run(command: Command): void {
-    this.order.send(() => {
+    this.order.change(() => {
       const selection = this.shown?.selection;
       const before = selection?.type === "Text" ? selection.value.focus : null;
       this.ask({ type: "Run", value: { session: this.session, command, before } });

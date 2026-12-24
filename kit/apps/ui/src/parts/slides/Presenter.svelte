@@ -88,6 +88,8 @@
 
 <div class="presenter always-dark" data-presenter>
   <header class="bar">
+    <!-- What comes and goes stands on the left, in room of its own: the buttons never move under the hand. -->
+    <div class="states">
     <strong class="place" data-place>
       {#if place}
         {say(deck.kind === "pdf" ? "talk.page" : "talk.place", { number: place.number, count: place.count })}
@@ -107,6 +109,7 @@
     {/if}
     {@render status?.()}
     {#if wrong}<span class="wrong"><DebugMark diagnosis={wrong} /></span>{/if}
+    </div>
     <span class="time" data-clock data-tip={say("talk.clock")}>{clockText(new Date(now))}</span>
     <span class="time" data-timer data-tip={say("talk.timer")} class:stopped={talk.timer.since === null}>
       {lengthText(elapsed(talk.timer, now))}
@@ -181,6 +184,19 @@
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
+  .states {
+    flex: 1 1 260px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    /* A long message goes on a second line, never over the buttons. */
+    flex-wrap: wrap;
+  }
+  .place,
+  .badge {
+    white-space: nowrap;
+  }
   .place {
     font-size: var(--text-title);
   }
@@ -208,9 +224,6 @@
     font-size: var(--text-large);
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
-  }
-  .time:first-of-type {
-    margin-left: auto;
   }
   .time.stopped {
     color: var(--ink-soft);

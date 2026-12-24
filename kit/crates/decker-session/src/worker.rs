@@ -324,12 +324,9 @@ impl Worker {
             Request::Settle(answer) => self.settle(&answer),
             Request::Say(event) => self.say(*event),
             Request::ShowChangesSince(earlier) => {
-                match self.open.show_changes_since(&earlier) {
-                    // The person asked to see changes: seeing none must not look like
-                    // nothing happened.
-                    Ok(None) => self.emit(Event::Refused("There are no differences from this version.".to_string())),
-                    done => self.did(done.map_err(|error| error.to_string())),
-                }
+                // Without a difference nothing changes: the panel that asked says that there is none.
+                let done = self.open.show_changes_since(&earlier).map_err(|error| error.to_string());
+                self.did(done);
             }
             edit => {
                 let done = self.edit(edit);

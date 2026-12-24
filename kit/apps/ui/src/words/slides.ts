@@ -117,6 +117,7 @@ export const slides = {
   "placeholder.addTitle": example("Click to add a title"),
   "placeholder.addSubtitle": example("Click to add a subtitle"),
   "placeholder.addText": example("Click to add text"),
+  "placeholder.noSections": hint("The sections are listed here. To start one, choose Slide ▸ New section."),
   "placeholder.title": label("Title"),
   "placeholder.subtitle": label("Subtitle"),
   "placeholder.body": label("Text"),

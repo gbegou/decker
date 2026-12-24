@@ -143,7 +143,7 @@
     <input bind:value={extra} aria-label={say("bibliography.fieldName")} placeholder={say("bibliography.fieldName")} />
     <button type="button" onclick={addField}>{say("bibliography.addField")}</button>
   </div>
-  <div class="row">
+  <div class="row form-end">
     <button type="submit" class="main" disabled={!usable}>{say("bibliography.save")}</button>
     <button type="button" onclick={oncancel}>{say("bibliography.cancel")}</button>
   </div>

@@ -20,6 +20,7 @@ import type { Backend } from "../backend/backend";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { readLatex } from "../document/latex";
+import { systemLocale } from "../document/open.svelte";
 import { AS_THE_DOCUMENT_SAYS } from "../document/pdf";
 import { looksLikeBibliography, textOf } from "../document/plain";
 import type { Call } from "../wire/Call";
@@ -153,7 +154,7 @@ export class OpenPresentation extends OpenFile implements SlideSource {
 
   /** Makes a new presentation in a folder, with a title and a theme of that name. */
   static async create(backend: Backend, path: string, title: string, theme: string): Promise<void> {
-    const reply = await backend.call({ type: "CreatePresentation", value: { path, title, theme } });
+    const reply = await backend.call({ type: "CreatePresentation", value: { path, title, theme, locale: systemLocale() } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
@@ -196,6 +197,10 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   }
 
   /** The size of the slides, in points. */
+  get hasSections(): boolean {
+    return this.model?.slides.some((slide) => slide.attrs.section !== null || slide.attrs.subsection !== null) ?? true;
+  }
+
   get size(): Size {
     return this.model?.settings.size ?? USUAL_SIZE;
   }
@@ -274,9 +279,14 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     if (slides) this.shown = slides;
   }
 
-  /** Runs an editing command on what is selected. */
+  /**
+   * Runs an editing command on what is selected. Delete and the arrows are keys pressed on the
+   * slide: when a command opened a field meanwhile they were meant for it, and must not delete here.
+   */
   run(command: SlideCommand): void {
-    this.order.send(() => this.ask({ type: "SlidesRun", value: { session: this.session, command } }));
+    const go = () => this.ask({ type: "SlidesRun", value: { session: this.session, command } });
+    if (command.type === "Delete" || command.type === "Nudge") this.order.send(go);
+    else this.order.change(go);
   }
 
   /**

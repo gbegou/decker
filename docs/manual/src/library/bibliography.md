@@ -17,6 +17,8 @@ On the left, filters; in the middle, the entries; on the right, the one selected
 
 The first time, choose your `.bib` file or make a new one. It is then **your library**, for every document.
 
+At the top of the window, **Notations** shows the [library of notations](notations.md), and **Open file…** another file.
+
 Each file has one window. Asked for a second time, from anywhere, the window comes to the front.
 
 A file you opened that is not your library says **Other file** beside its name. **Use as my library** makes it yours.
@@ -47,6 +49,7 @@ document you choose).
 | Enter | edit |
 | Ctrl+Enter | cite in the document |
 | Ctrl+N | new entry |
+| Ctrl+O | open another file |
 | Delete | delete |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | F1 | all the keys |

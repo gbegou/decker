@@ -33,6 +33,8 @@ use numbers::Waiting;
 mod apply;
 mod assistant;
 mod bibliography;
+mod changes;
+mod found;
 mod input;
 mod labels;
 mod library;
@@ -45,6 +47,7 @@ mod spell;
 
 pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError};
+pub use changes::FoundChange;
 pub use input::{Copied, Input, Key, Selection, Shown, TitlePart};
 pub use labels::LabelHints;
 pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};

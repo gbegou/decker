@@ -238,7 +238,32 @@
   min-height: 0;
   background: var(--panel);
 }
-/* The title of a panel: it stays while the panel scrolls. */
+/*
+ * The panels of the right side, one over the other (`SidePanel.svelte`). Each takes the height
+ * of what it holds, and the long ones share what is left. The properties change with the
+ * cursor: they take the room the others leave, a third of it at least, so that nothing under
+ * them moves while the cursor does.
+ */
+:where(.side-panels) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, max-content);
+  background: var(--panel);
+}
+:where(.side-panels:has(> [data-pane="inspector"])) {
+  grid-template-rows: minmax(34%, 1fr);
+}
+:where(.side-panels > * + *) {
+  border-top: 1px solid var(--line);
+}
+/* The title of a panel: it stays while the panel scrolls, the button that closes it on its right. */
+:where(.side-panel .pane-title) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-right: 48px;
+  background: var(--panel);
+}
 :where(.pane-title) {
   flex: none;
   display: flex;
@@ -252,6 +277,18 @@
   min-height: 0;
   overflow-y: auto;
   padding: 2px var(--space-5) var(--space-6);
+}
+
+/* The buttons of a form longer than its place stay at the foot of it, whatever is scrolled. */
+:where(.form-end) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -12px -12px;
+  padding: var(--space-4) 12px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
 }
 
 /* ---------- Choices beside one another, of which one is on ---------- */
@@ -356,6 +393,27 @@
   padding-left: var(--space-7);
 }
 
+/* A menu taller than the window (`parts/scrolls.ts`): an arrow at the end where it goes on. */
+:where(.menu-box[data-above])::before,
+:where(.menu-box[data-below])::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  display: block;
+  height: 20px;
+  pointer-events: none;
+  background: var(--chevron) center / 16px no-repeat, var(--surface);
+}
+:where(.menu-box[data-above])::before {
+  top: calc(-1 * var(--space-2));
+  margin-bottom: -20px;
+  transform: scaleY(-1);
+}
+:where(.menu-box[data-below])::after {
+  bottom: calc(-1 * var(--space-2));
+  margin-top: -20px;
+}
+
 /* ---------- Dialogs ---------- */
 
 :where(.veil) {
@@ -382,10 +440,15 @@
   font-size: var(--text-title);
 }
 /* The buttons at the bottom of a dialog or a form, the main one last. */
+/* Of a box over the window: Cancel, then what it is there for, at its bottom right corner. */
 :where(.actions) {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-4);
+}
+/* Of a form in a panel: what it is there for first, under the fields, then Cancel. */
+:where(.actions.start) {
+  justify-content: flex-start;
 }
 @keyframes appear {
   from {

@@ -21,10 +21,15 @@
     onchoose: (x: number, y: number) => void;
     /** Whether the panel of properties shows: the status bar offers it only when it does not. */
     inspector?: boolean;
+    /** Whether the document records edits as tracked changes, and how many it has. */
+    tracking?: boolean;
+    changes?: number;
+    /** Opens the list of the changes. */
+    onreview?: () => void;
     /** Opens the panel of properties with the keyboard in it. */
     onproperties?: () => void;
   }
-  let { document, counts, zoom, onchoose, inspector = true, onproperties }: Props = $props();
+  let { document, counts, zoom, onchoose, inspector = true, tracking = false, changes = 0, onreview, onproperties }: Props = $props();
 
   /** What the caret is in that has properties, offered while the panel is closed. */
   const properties = $derived.by(() => {
@@ -32,6 +37,13 @@
     if (!name || !onproperties) return null;
     const text = name === "inspector.title" ? say("properties.any") : say("properties.of", { what: say(name) });
     return { text, help: say("properties.chip"), open: onproperties };
+  });
+
+  /** What is said of tracked changes: that they are recorded, and how many wait for a decision. */
+  const review = $derived.by(() => {
+    if (!onreview || (!tracking && changes === 0)) return null;
+    const text = !tracking ? say("status.changes", { count: changes }) : changes === 0 ? say("status.tracking") : say("status.trackingCount", { count: changes });
+    return { text, help: say("status.changes.help"), open: onreview };
   });
 
   /** The language of the paragraph the caret is in, `null` when it has none of its own. */
@@ -58,6 +70,7 @@
 
 <StatusBar
   {properties}
+  {review}
   {document}
   numbers={document.oldNumbers ? () => document.updateNumbers() : null}
   {counts}

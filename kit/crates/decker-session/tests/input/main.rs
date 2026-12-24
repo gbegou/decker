@@ -2,6 +2,7 @@
 
 mod labels;
 mod pasting;
+mod review;
 
 use decker_doc::{BlockId, BlockKind, Part, Position};
 use decker_session::{Input, Key, OpenDocument, Selection, TitlePart, DOCUMENT_FILE};
@@ -471,6 +472,25 @@ fn a_block_is_put_after_the_caret_and_an_empty_paragraph_becomes_it() {
     assert!(open.input(Input::PutBlock(equation("c = d"))).expect("put"));
     assert_eq!(bodies(&open), ["One.", "<equation>", "Two.", "<equation>"]);
     assert_eq!(open.selection(), &Selection::Block(block(&open, 3)));
+}
+
+#[test]
+fn at_the_start_of_a_heading_a_block_is_put_before_it() {
+    let contents = || Input::PutBlock(Box::new(BlockKind::Listing(decker_doc::Listing::Contents)));
+    let (_place, mut open) = open("# One\n\nText.\n");
+    caret_at(&mut open, 0, 0);
+    assert!(open.input(contents()).expect("put"));
+    let is_contents = |open: &OpenDocument, rank: usize| {
+        matches!(open.document().blocks()[rank].kind, BlockKind::Listing(decker_doc::Listing::Contents))
+    };
+    assert!(is_contents(&open, 0));
+    // At the start of the paragraph, between the heading and it; inside its words, after it.
+    caret_at(&mut open, 2, 0);
+    assert!(open.input(contents()).expect("put"));
+    assert!(is_contents(&open, 2));
+    caret_at(&mut open, 3, 2);
+    assert!(open.input(contents()).expect("put"));
+    assert!(is_contents(&open, 4));
 }
 
 #[test]

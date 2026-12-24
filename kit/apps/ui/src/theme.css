@@ -55,6 +55,7 @@
   --paper-ink-soft: #565e70;
   --paper-accent: #2456c7; /* the caret, the frame of what is chosen */
   --paper-accent-soft: rgba(36, 86, 199, 0.2); /* behind selected text */
+  --paper-found: #ffe58a; /* behind what the find bar found */
   --paper-error: #b3261e; /* spelling marks, guides */
   --screen: #000000; /* around a slide being presented, as on a projector */
   --screen-ink: #ffffff; /* text on it */

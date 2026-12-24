@@ -55,6 +55,22 @@ it("letters typed after a command that opens a field go in that field", async ()
   expect(did).toEqual(["shift+home", "field: Wh"]);
 });
 
+it("what a field sends as a command takes the keyboard from it is done, unlike a key", async () => {
+  const did: string[] = [];
+  let keyboard = "formula";
+  const order = new InOrder(
+    () => Promise.resolve(),
+    () => keyboard,
+    (letters) => did.push(`field: ${letters}`),
+  );
+  order.run(() => (keyboard = "palette"));
+  order.change(() => did.push("a = 1"));
+  order.send(() => did.push("delete"));
+  order.send(() => did.push("E"), "E");
+  await settled();
+  expect(did).toEqual(["a = 1", "field: E"]);
+});
+
 it("goes on when the answer fails", async () => {
   const did: string[] = [];
   const order = new InOrder(

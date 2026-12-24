@@ -38,6 +38,17 @@ export function mergePages(
 }
 
 /**
+ * Which page is read, of how many, with the number printed on it when that is another one (the
+ * front matter of a book is numbered i, ii, iii).
+ */
+function pageRead(pages: number, reading: { rank: number; label: string | null }): string {
+  if (pages < 2) return say("status.pages", { count: pages });
+  const at = Math.min(reading.rank + 1, pages);
+  if (reading.label && reading.label !== String(at)) return say("status.pageLabel", { label: reading.label, at, count: pages });
+  return say("status.pageOf", { at, count: pages });
+}
+
+/**
  * What the status bar counts of a document: its pages and its words, with the words
  * that say how many. The words of the selected text and of the section of the caret
  * follow when there are some. While a long document is being laid out (`laying`), how many
@@ -50,10 +61,11 @@ export function documentCounts(
   selected: number | null = null,
   section: number | null = null,
   laying = false,
+  reading: { rank: number; label: string | null } = { rank: 0, label: null },
 ): { name: string; text: string }[] {
   if (words === null) return [{ name: "pages", text: say("status.laying") }];
   const counts = [
-    { name: "pages", text: laying ? say("status.laying") : say("status.pages", { count: pages }) },
+    { name: "pages", text: laying ? say("status.laying") : pageRead(pages, reading) },
     { name: "words", text: say("status.words", { count: words }) },
   ];
   if (selected !== null) counts.push({ name: "selected", text: say("status.selected", { count: selected }) });

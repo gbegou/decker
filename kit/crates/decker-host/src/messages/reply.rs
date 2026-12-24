@@ -14,12 +14,13 @@ use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
-    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundMisspelt, LabelHints, LanguageUse, LibraryChanged,
-    LibraryView, MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled,
-    SlideLayers, SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, Squiggle, Suggestion,
+    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundChange, FoundMisspelt, LabelHints, LanguageUse,
+    LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer, PageView,
+    Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, Squiggle, Suggestion,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
+use decker_typeset::Spot;
 use serde::Serialize;
 use ts_rs::TS;
 // For the links of the documentation only.
@@ -76,6 +77,8 @@ pub enum Reply {
     Found(Vec<Span>),
     /// The places where the words looked for are, in the reading order of the presentation.
     FoundInSlides(Vec<SlideSpan>),
+    /// The boxes of the words looked for on the pages asked for, one for each line they run over.
+    FoundBoxes(Vec<Spot>),
     /// The selection as source; `None` when nothing is selected.
     Copied(Option<String>),
     /// The selection as source and as HTML; `None` when nothing is selected.
@@ -84,6 +87,8 @@ pub enum Reply {
     Formula(LatexFormula),
     /// The tracked changes and the comments. Boxed because it is large.
     Review(Box<Review>),
+    /// The next tracked change of a document; `None` when it has none.
+    NextChange(Option<FoundChange>),
     /// The layouts a document can start from, the usual one first.
     Bases(Vec<Layout>),
     /// The names of fonts, in alphabetical order.

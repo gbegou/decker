@@ -1,3 +1,5 @@
+// Going to the next misspelt word or tracked change, and back.
+//
 // F7 and Shift+F7 in decker Write: select the next (or previous) misspelt word and open its
 // menu at it, with the suggestions, as Word and LibreOffice do with their spelling pane but
 // without leaving the page.
@@ -8,6 +10,7 @@
 
 import type { OpenDocument } from "$ui/document/open.svelte";
 import type { Position } from "$ui/wire/Position";
+import { selectionOf } from "$ui/document/review";
 import { say } from "$ui/words/words";
 import { tick } from "svelte";
 
@@ -44,6 +47,18 @@ export async function gotoMisspelt(document: OpenDocument, window: MisspeltWindo
   await tick();
   window.reveal();
   window.menuAtCaret();
+}
+
+/**
+ * Selects the tracked change after the selection (`forward`) or before it. Going round the end of
+ * the document is said in the status bar, as for misspelt words.
+ */
+export async function gotoChange(document: OpenDocument, forward: boolean): Promise<void> {
+  const found = await document.nextChange(forward);
+  const selection = found && selectionOf(found.scope);
+  if (!selection) return;
+  document.spell.say(found.wrapped ? say(forward ? "spell.wrappedStart" : "spell.wrappedEnd") : null);
+  document.input({ type: "Select", value: selection });
 }
 
 /** Whether the session's selection is `wanted`, waiting for its next descriptions up to a second and a half. */

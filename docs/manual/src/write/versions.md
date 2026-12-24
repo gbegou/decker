@@ -9,8 +9,8 @@ inside the file.
 
 ![Two versions](../images/write-versions.png)
 
-- **Compare** shows what changed since that version, as [tracked changes](review.md). When nothing
-  changed, the status bar says so.
+- **Compare** shows what changed since that version, as [tracked changes](review.md), and says how many
+  changes there are, or that there are none.
 - **Restore** makes the document as it was then. What you had is saved as a version first.
 
 Saving (Ctrl+S) writes the file and makes no version.
@@ -36,5 +36,5 @@ Then, both of you:
 
 You need not take turns. When two people changed the same words, both changes are shown and you choose.
 
-Everyone should give their name first, on the start screen or with **File, Your name…**: it is how the others know
+Everyone should give their name first, on the start screen or with **File, Settings…**: it is how the others know
 whose changes they read.

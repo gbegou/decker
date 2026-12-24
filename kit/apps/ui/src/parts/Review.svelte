@@ -6,6 +6,7 @@
   Rust side (decker-doc, review.rs) and handed over by the window.
 -->
 <script lang="ts">
+  import { signedOn } from "../document/dates";
   import type { OpenDocument } from "../document/open.svelte";
   import { selectionOf } from "../document/review";
   import type { Message } from "../wire/Message";
@@ -38,10 +39,10 @@
     if (commenting) field?.focus();
   });
 
-  /** Who and when, as one line: "Ana, 2026-12-07". */
-  function signed(by: { author: string; date: string }): string {
-    // A date is written `2026-12-07T14:30:00Z`: its first ten characters are the day.
-    return [by.author, by.date.slice(0, 10)].filter((part) => part !== "").join(", ");
+  /** The words of a change; what it is about when it has none that can be seen. */
+  function wordsOf(change: TrackedChange): string {
+    if (change.words.trim() !== "") return change.words;
+    return say(change.words === "" ? "review.noWords" : "review.space");
   }
 
   function go(change: TrackedChange): void {
@@ -84,7 +85,7 @@
 
 {#snippet message(said: Message)}
   <p class="said">{said.text}</p>
-  <p class="by">{signed(said)}</p>
+  <p class="by">{signedOn(said)}</p>
 {/snippet}
 
 <section class="pane review" aria-label={say("review.title")}>
@@ -113,7 +114,7 @@
         }}
       ></textarea>
       <div class="row">
-        <button type="submit">{say("review.add")}</button>
+        <button type="submit" class="main">{say("review.add")}</button>
         <button type="button" onclick={cancel}>{say("review.cancel")}</button>
       </div>
     </form>
@@ -159,9 +160,9 @@
     <article class="card change" aria-label={say("review.change")}>
       <button type="button" class="quoted" onclick={() => go(change)}>
         <strong>{say(change.revision.change === "Inserted" ? "review.inserted" : "review.deleted")}</strong>
-        <span class={change.revision.change.toLowerCase()}>{change.words}</span>
+        <span class={change.revision.change.toLowerCase()}>{wordsOf(change)}</span>
       </button>
-      <p class="by">{signed(change.revision)}</p>
+      <p class="by">{signedOn(change.revision)}</p>
       <div class="row">
         <button type="button" onclick={() => decide(change, "Accept")}>{say("review.accept")}</button>
         <button type="button" onclick={() => decide(change, "Reject")}>{say("review.reject")}</button>

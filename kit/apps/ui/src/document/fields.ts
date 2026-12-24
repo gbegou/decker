@@ -227,8 +227,21 @@ export const LAYOUT: Group[] = [
   },
 ];
 
-/** The paper of a layout among those offered; `null` when it is another size. */
+/** The points in each unit a length is written in. */
+const POINTS: Record<string, number> = { pt: 1, in: 72, mm: 72 / 25.4, cm: 72 / 2.54 };
+
+/** A length as it is written ("8.5in", "612pt"), in points; `NaN` when it is written in another way. */
+function points(length: string): number {
+  const [, number, unit] = /^([\d.]+)(pt|in|mm|cm)$/.exec(length.trim()) ?? [];
+  return Number(number) * (POINTS[unit ?? ""] ?? NaN);
+}
+
+/**
+ * The paper of a layout among those offered, in whatever unit its sizes are written ("612pt" is
+ * the width of US Letter); `null` when it is another size.
+ */
 export function paperOf(layout: Layout): number | null {
-  const found = PAPERS.findIndex((paper) => paper.width === layout.page.width && paper.height === layout.page.height);
+  const same = (one: string, other: string) => Math.abs(points(one) - points(other)) < 0.5;
+  const found = PAPERS.findIndex((paper) => same(paper.width, layout.page.width) && same(paper.height, layout.page.height));
   return found < 0 ? null : found;
 }

@@ -12,6 +12,8 @@ export const review = {
   "versions.upToDate": status("No changes since the last version"),
   "versions.noNote": status("No description"),
   "versions.compare": command("Compare"),
+  "versions.compared": status("{count} {count|change|changes} found, shown as tracked changes"),
+  "versions.same": status("No changes found"),
   "versions.compare.help": help("Show the changes since this version as tracked changes. Undo removes them."),
   "versions.restore": command("Restore"),
   "versions.restore.help": help("Return the document to this version. The current state is saved as a version first."),
@@ -61,6 +63,8 @@ export const review = {
   "review.passageGone": status("Commented text deleted"),
   "review.inserted": status("Inserted"),
   "review.deleted": status("Deleted"),
+  "review.space": status("(space)"),
+  "review.noWords": status("(no text)"),
   "review.accept": command("Accept"),
   "review.reject": command("Reject"),
   // The review panel of a presentation (parts/slides/SlideReview).

@@ -7,6 +7,7 @@ import type { LibraryKind } from "$ui/wire/LibraryKind";
 const KEYS = [
   ["search", "Mod+F"],
   ["new", "Mod+N"],
+  ["open", "Mod+O"],
   ["edit", "Enter"],
   ["cite", "Mod+Enter"],
   ["move", "↑ ↓"],
@@ -20,7 +21,7 @@ const KEYS = [
 ] as const;
 
 /** The notations have the keys of the window, not those of the list. */
-const OF_BOTH: readonly string[] = ["undo", "help", "close"];
+const OF_BOTH: readonly string[] = ["open", "undo", "help", "close"];
 
 /** The keys of the window of a library. */
 export const keysOf = (kind: LibraryKind) => KEYS.filter(([name]) => kind === "Bibliography" || OF_BOTH.includes(name));

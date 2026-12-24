@@ -152,3 +152,20 @@ test("a Typst project is asked for what its source does not say", async () => {
   assert.doesNotMatch(await exported(page, box), /Lopes/);
   await page.close();
 });
+
+test("a document with tracked changes says that the PDF shows them marked", async () => {
+  const { page } = await rig.open(TEXT);
+  await page.locator(".sheet img").first().click({ position: { x: 300, y: 200 } });
+  let box = await boxOf(page);
+  await box.locator("[data-pdf-changes]").waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+Shift+T");
+  await page.getByRole("dialog", { name: "Settings" }).waitFor();
+  await page.keyboard.type("Ana");
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
+  await page.keyboard.type("New ");
+  box = await boxOf(page);
+  await box.getByText("The document has 1 tracked change.").waitFor();
+  await page.close();
+});

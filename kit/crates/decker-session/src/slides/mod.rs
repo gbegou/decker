@@ -62,7 +62,7 @@ use crate::settings::Settings;
 
 pub use carry::Carried;
 pub use compare::{compare, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};
-pub use create::create_presentation;
+pub use create::{create_presentation, create_presentation_with};
 pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};

@@ -14,6 +14,8 @@ interface Held {
   go: () => void;
   /** The letters it types, if it types some. */
   letters: string;
+  /** Whether it is done wherever the keyboard is by then: a change of a field, and no key. */
+  always?: boolean;
 }
 
 export class InOrder {
@@ -40,6 +42,20 @@ export class InOrder {
   send(go: () => void, letters = ""): void {
     if (this.held && !this.running) {
       this.held.push({ go: () => this.send(go, letters), letters });
+      return;
+    }
+    this.behind = true;
+    go();
+  }
+
+  /**
+   * Sends a change that names what it changes: what was written in a field, a button of a panel.
+   * It waits like the rest, but is never dropped: a field sends what it has as the keyboard
+   * leaves it, which is just when a command takes the keyboard elsewhere.
+   */
+  change(go: () => void): void {
+    if (this.held && !this.running) {
+      this.held.push({ go: () => this.change(go), letters: "", always: true });
       return;
     }
     this.behind = true;
@@ -80,7 +96,7 @@ export class InOrder {
   /**
    * Lets go what waited. When the command took the keyboard elsewhere (it opened the field
    * of a comment), the letters typed meanwhile were meant for there: in the text, they
-   * would replace what is selected.
+   * would replace what is selected. The keys are dropped, the changes of the fields are done.
    */
   private release(before: unknown): void {
     const waiting = this.held ?? [];
@@ -89,6 +105,7 @@ export class InOrder {
       waiting.forEach((one) => one.go());
       return;
     }
+    waiting.filter((one) => one.always).forEach((one) => one.go());
     const letters = waiting.map((one) => one.letters).join("");
     if (letters !== "") this.typeHere(letters);
   }

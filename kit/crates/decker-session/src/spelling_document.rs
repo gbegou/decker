@@ -68,18 +68,18 @@ pub struct FoundMisspelt {
 
 /// Where a place is in reading order: the block's rank, the text's rank in the block, the
 /// offset. Words and the selection are compared by it.
-type Rank = (usize, usize, usize);
+pub(crate) type Rank = (usize, usize, usize);
 
 /// The reading order of a document's texts: for each block, its rank and its texts' parts in
 /// order. Made once for a search.
-struct Order {
+pub(crate) struct Order {
     /// The blocks by id, with their rank and the parts of their texts.
     blocks: HashMap<BlockId, (usize, Vec<Part>)>,
 }
 
 impl Order {
     /// The order of the texts of `document`.
-    fn new(document: &Document) -> Order {
+    pub(crate) fn new(document: &Document) -> Order {
         let blocks = document
             .blocks()
             .iter()
@@ -90,7 +90,7 @@ impl Order {
     }
 
     /// The rank of a place; `None` for a block that is not there any more.
-    fn rank(&self, block: BlockId, part: &Part, offset: usize) -> Option<Rank> {
+    pub(crate) fn rank(&self, block: BlockId, part: &Part, offset: usize) -> Option<Rank> {
         let (rank, parts) = self.blocks.get(&block)?;
         Some((*rank, parts.iter().position(|each| each == part).unwrap_or(0), offset))
     }

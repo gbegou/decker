@@ -9,7 +9,7 @@ export const FOCUSABLE = [
   "input:not([type=hidden], [hidden], :disabled)",
   "select:not(:disabled)",
   "textarea:not(:disabled)",
-  "button:not(:disabled)",
+  "button:not(:disabled, [data-close-panel])",
   "a[href]",
   "[contenteditable=true]",
   "[tabindex='0']",

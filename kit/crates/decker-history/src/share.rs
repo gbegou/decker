@@ -70,7 +70,7 @@ impl Versions {
     pub fn share_with(&self, place: &str) -> Result<(), HistoryError> {
         let place = place.trim();
         if is_folder(place) && Repository::open(place).is_err() {
-            Repository::init_bare(place)?;
+            crate::versions::new_repository(Path::new(place), true)?;
         }
         if self.repository.find_remote(SHARED).is_ok() {
             self.repository.remote_set_url(SHARED, place)?;

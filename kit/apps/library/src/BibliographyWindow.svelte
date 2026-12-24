@@ -14,7 +14,7 @@
   import KeywordsView from "$ui/parts/bibliography/KeywordsView.svelte";
   import PasteImport from "$ui/parts/bibliography/PasteImport.svelte";
   import BibEntryForm from "$ui/parts/bibliography/BibEntryForm.svelte";
-  import { editOf, emptyBibEntry, filterBibEntries, sortBibEntries, type SortBy } from "$ui/parts/bibliography/bibEntries";
+  import { editOf, emptyBibEntry, filterBibEntries, importLine, sortBibEntries, type SortBy } from "$ui/parts/bibliography/bibEntries";
   import FieldReview from "$ui/parts/library/FieldReview.svelte";
   import UnsavedForm from "$ui/parts/library/UnsavedForm.svelte";
   import type { LibraryProposal } from "$ui/wire/LibraryProposal";
@@ -170,7 +170,7 @@
       await written(from, null);
       if (!report) return null;
       if (report.added.length > 0) chosen = { keys: report.added, at: report.added[0] ?? null, from: report.added[0] ?? null };
-      return say("bibliography.report", { added: report.added.length, skipped: report.duplicates.length, renamed: report.renamed.length });
+      return importLine(report);
     });
   }
 
@@ -556,6 +556,9 @@
     margin-bottom: var(--space-5);
     font-size: 17px;
   }
+  .files button {
+    flex: none;
+  }
   .files {
     display: flex;
     align-items: center;
@@ -593,5 +596,9 @@
       border-right: 0;
       border-bottom: 1px solid var(--line);
     }
+  }
+  /* The buttons of a form are at the foot of the panel, under its padding. */
+  .side :global(.form-end) {
+    bottom: calc(-1 * var(--space-6));
   }
 </style>

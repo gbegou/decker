@@ -140,6 +140,7 @@
       }}
     >
       <div class="body" inert={!kept} bind:this={body}>
+        {#if kept?.changes}<p class="hint" role="note" data-pdf-changes>{say("pdf.changes", { count: kept.changes })}</p>{/if}
         {#if subject.hasSlides}
           <label class="row">
             <span>{say("pdf.slides")}</span>

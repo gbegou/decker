@@ -301,14 +301,14 @@
     <form class="inline" aria-label={say("notations.newGroup")} onsubmit={(event) => (event.preventDefault(), void saveGroup())}>
       <input bind:value={grouping.key} aria-label={say("notations.groupKey")} placeholder={say("notations.groupKey")} spellcheck="false" />
       <PerLanguage label={say("notations.groupTitle")} words={grouping.title} {languages} onchange={(words) => grouping && (grouping.title = words)} />
-      <button type="submit" disabled={grouping.key.trim() === ""}>{say("notations.save")}</button>
+      <button type="submit" class="main" disabled={grouping.key.trim() === ""}>{say("notations.save")}</button>
       <button type="button" onclick={() => (grouping = null)}>{say("notations.cancel")}</button>
     </form>
   {/if}
   {#if renaming}
     <form class="inline" aria-label={say("notations.rename")} onsubmit={(event) => (event.preventDefault(), void rename())}>
       <input bind:value={renaming.name} aria-label={say("notations.newName")} spellcheck="false" aria-invalid={renameProblem !== null} />
-      <button type="submit" disabled={renameProblem !== null}>{say("notations.rename")}</button>
+      <button type="submit" class="main" disabled={renameProblem !== null}>{say("notations.rename")}</button>
       <button type="button" onclick={() => (renaming = null)}>{say("notations.cancel")}</button>
     </form>
     <p class="said">{say("notations.renameNote")}</p>
@@ -374,7 +374,6 @@
   {#each found?.conflicts ?? [] as group (group.join())}
     <p class="said conflict">{say("manager.conflict", { names: group.join(", ") })}</p>
   {/each}
-  {#if found && !found.readable && rows.length === 0}<p class="said">{say("notations.noFile")}</p>{/if}
   <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
   {#if source === "library" && inDocument}
     <NotationLibraryList document={inDocument} {library} shown={shownLibrary} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
@@ -399,7 +398,7 @@
         />
       {/each}
     {:else}
-      <p class="empty">{say(rows.length === 0 ? "notations.none" : "notations.noMatch")}</p>
+      <p class="empty">{say(rows.length === 0 && !found?.readable && found ? "notations.noFile" : rows.length === 0 ? "notations.none" : "notations.noMatch")}</p>
     {/each}
   {/if}
   {/snippet}

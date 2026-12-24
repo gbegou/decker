@@ -30,7 +30,7 @@ and after the last cell makes a new row. **↓** from the last row goes to the c
 ![A table and its panel](../images/write-table.png)
 
 With the cursor in a cell, the panel sets how the **column** is aligned and its width, how many **header
-rows** there are, and merges the cell with its neighbor. The **Table** menu adds and removes rows and
+rows** there are, and merges the cell with its neighbor. The panel and the **Table** menu add and remove rows and
 columns.
 
 You can paste cells copied from a spreadsheet; the table grows if it must.

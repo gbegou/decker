@@ -82,7 +82,10 @@
   .tools {
     position: absolute;
     left: 50%;
-    bottom: 14px;
+    bottom: 6px;
+    /* On one line, as wide as it needs: half of the slide's width is not enough with the pen. */
+    width: max-content;
+    max-width: 100%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
@@ -95,6 +98,9 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.4s;
+  }
+  .tools > :global(*) {
+    flex: none;
   }
   .tools.shown {
     opacity: 1;

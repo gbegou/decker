@@ -29,6 +29,7 @@ export const pdf = {
   "pdf.otherTagsHint": hint("Choose this level only if the archive asks for it by name. It needs a description for every picture."),
   "pdf.problems": hint("The document does not meet this standard. You can export, but decker may refuse, or the file may not conform."),
   "pdf.tags": label("Accessibility tags"),
+  "pdf.changes": hint("The document has {count} tracked {count|change|changes}. The PDF shows {count|it|them} marked, as on the page. For a clean copy, accept or reject {count|it|them} first."),
   "pdf.tagsHint": hint("Lets screen readers follow the text, and keeps the word order when you copy. Turn off for a smaller file."),
   "pdf.tagsNeeded": hint("The standard needs the tags."),
   "pdf.tagsPages": hint("Only a PDF of all the pages can have tags."),

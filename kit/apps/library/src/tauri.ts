@@ -11,6 +11,7 @@ import type { Listener } from "$ui/backend/backend";
 import { inPlace } from "$ui/backend/aside";
 import { exportFilter, fileFilter, withExtension } from "$ui/backend/files";
 import { Pushes } from "$ui/backend/pushes";
+import { showLibrary } from "$ui/library/open.svelte";
 import type { Call } from "$ui/wire/Call";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
 import type { Push } from "$ui/wire/Push";
@@ -143,6 +144,10 @@ export class TauriBackend implements LibraryBackend {
   async openAddress(address: string): Promise<void> {
     const reply = await this.call({ type: "OpenAddress", value: { address } });
     if (reply.type === "Failed") throw new Error(reply.value);
+  }
+
+  showLibrary(kind: LibraryKind, path: string | null): Promise<void> {
+    return showLibrary(this, kind, null, path);
   }
 
   closeSelf(): void {

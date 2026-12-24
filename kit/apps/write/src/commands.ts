@@ -64,6 +64,10 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   tracking: boolean;
   /** How many tracked changes the document has. */
   changes: number;
+  /** Selects the next tracked change, or the one before. */
+  gotoChange: (forward: boolean) => void;
+  /** Opens the list of the kinds of paragraph, in the toolbar. */
+  chooseShape: () => void;
   /** Opens the field of a new comment on the selected text. */
   comment: () => void;
   /** Adds a block of code and opens its panel. */
@@ -238,6 +242,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "insertNote", shortcut: "Mod+Alt+F", run: () => document.input({ type: "PutNote" }) },
     { id: "insertCode", run: window.insertCode },
     ...insertCommands(document, window),
+    { id: "chooseShape", run: window.chooseShape },
     { id: "insertFigure", run: window.insertFigure },
     { id: "insertDrawing", run: window.insertDrawing },
     { id: "editDrawing", enabled: () => window.drawing !== null, run: window.editDrawing },
@@ -261,6 +266,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       },
       active: () => window.tracking,
     },
+    { id: "nextChange", run: () => window.gotoChange(true), enabled: () => window.changes > 0 },
+    { id: "previousChange", run: () => window.gotoChange(false), enabled: () => window.changes > 0 },
     { id: "updateNumbers", shortcut: "F9", enabled: () => document.numbersOnDemand, run: () => document.updateNumbers(), everywhere: true },
     {
       id: "numbersOnDemand",
