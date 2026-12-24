@@ -9,8 +9,6 @@ it when its work is merged. [Progress](progress.md) says what works today.
   with a check.
 - **The bugs the audits left**: files over the size rule, commands that no browser test
   runs.
-- **One `decker` program with modes** ([how](installer.md#one-program)): in place on the three systems. Left: a
-  double-click on a `.dkw` or `.dks` file on a Mac.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.

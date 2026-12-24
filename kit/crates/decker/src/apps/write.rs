@@ -17,6 +17,7 @@ use decker_host::{Call, Host, Push, Reply};
 use tauri::{Emitter, Manager, State, WebviewWindow};
 
 use crate::apps::panels;
+use crate::handed;
 use crate::shell;
 use decker_mode::{App, Start};
 
@@ -84,6 +85,8 @@ pub fn run(asked: Start) {
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,
+            handed::take_handed,
+            handed::open_another,
             panels::open_panel,
             panels::close_panel,
             panels::close_panels_of,

@@ -31,7 +31,7 @@ dictionaries. Five programs carried it five times. Release builds, on Linux wher
 |---|---|---|
 | Installed | 641 MB | 144 MB |
 | The package to download | 143 MB | 31 MB |
-| The installer of Windows | 184 MB | 40 MB (197 MB installed) |
+| The installer of Windows | 184 MB (905 MB installed) | 40 MB (197 MB installed) |
 | The disk image of macOS | 210 MB | 50 MB (127 MB installed) |
 | Memory, Write and Stage open | 779 MB | 737 MB |
 | Until the window shows | 0.24 to 0.38 s | 0.22 to 0.44 s |
@@ -39,6 +39,26 @@ dictionaries. Five programs carried it five times. Release builds, on Linux wher
 
 The command line pays 30 ms at each start: the system loads the libraries of the web view, which the program is linked
 with, also for a command that shows nothing. [A decker without the windows](building.md#without-the-windows) does not pay it.
+
+On Windows and macOS, by `kit/installer/measure.mjs` on the machines of CI (23 December 2026; it says what each word
+means). Each run of CI prints the lines again (`MEASURE`). The times go from the start of the program to the moment its page
+runs: the second of three starts, in brackets the first one on that machine.
+
+| | Windows, five programs | Windows, one program | macOS (Intel), one program |
+|---|---|---|---|
+| Write | 0.7 s (7.1 s), 76 MB | 0.6 s (12.6 s), 78 MB | 1.2 s (2.9 s), 88 MB |
+| Stage | 0.7 s (2.0 s), 73 MB | 0.5 s (2.6 s), 77 MB | 0.9 s (1.1 s), 82 MB |
+| Talk | 0.6 s (2.3 s), 68 MB | 0.5 s (2.3 s), 70 MB | 0.7 s (0.8 s), 63 MB |
+| Library | 0.6 s (2.1 s), 70 MB | 0.5 s (2.0 s), 70 MB | 0.7 s (0.9 s), 62 MB |
+| The four together | 282 MB | 297 MB | 313 MB |
+| `decker --version` | 15 ms | 21 ms | 20 ms |
+
+Not to be compared with the memory on Linux above, which is counted another way and with documents open. The five programs
+were built for Apple silicon only, so they have no number on that Mac.
+
+**The first start on a new Windows machine** takes 7 to 13 s, and once took more than 30 s in CI. The program is there after
+0.05 s; the rest is WebView2 making its first window on that machine, with five programs as with one. The next app, whose
+web view also starts from nothing, needs 2 s. The smoke tests wait 90 s for it.
 
 Tauri's own bundler (`tauri build`) is not used. It makes a package for one app; here one program has several entries in the
 menu, each with its icon and its identity. A Tauri app is an ordinary program (its pages are inside it, `custom-protocol`),
@@ -112,8 +132,10 @@ presentation a `.dks` file, and a folder still works, so:
   folder entries, "Open folder with decker Write" and "... Stage"; none for Talk, since a folder cannot be told as a
   presentation.
 - macOS: `Info.plist` declares the document types and the exported types (`org.decker.write-document`,
-  `org.decker.stage-presentation`). macOS hands a double-clicked file over as an Apple event, which only decker Library
-  handles; with the others, File, Open in the app.
+  `org.decker.stage-presentation`). macOS hands a double-clicked file over in a message to the app, at its start or
+  while it runs (`kit/crates/decker/src/handed.rs`): the first file takes the window when it shows nothing yet, each other
+  one starts the app once more, as on the other systems. `verify-macos.sh` tries it with `open`, which sends what a
+  double-click does.
 
 **decker Library has two entries.** It shows a bibliography or notations, by the word it is started with. "decker Bibliography" and
 "decker Notations" in the menu start it with `bibliography` and `notations`, each with its icon. It runs once whoever
@@ -125,7 +147,7 @@ one icon and no arguments; its first window offers the two.
 - Windows: a ProgID of decker is listed under `OpenWithProgids` of `.bib`, `.toml` and `.dkl`, and the default value of the
   ending is never written. The uninstaller removes its own keys and leaves what others wrote there.
 - macOS: the bundle opens `bib` and `toml` with the rank `Alternate`. decker Library handles the Apple event that brings
-  the file (`run_opening` in `kit/crates/decker/src/shell.rs`). **Not tried on a Mac.**
+  the file (`run_opening` in `kit/crates/decker/src/shell.rs`), and `verify-macos.sh` tries it.
 - Linux: the entries name no type for them. Where no program is set for a type, GNOME takes the first entry that names it
   (tried with `gio mime`: an entry that names `text/x-bibtex` takes the file from the text editor), and there is no way to
   say "only offered". The entry has `%f`, so it is in the full list of "Open with". `verify-linux.sh` checks that no
@@ -278,9 +300,8 @@ what it prints, and the Windows Event Viewer entry "Application Error" if there 
 
 ## First test on macOS
 
-CI (`macOS (check, disk image)`) passes the whole check on macOS, makes the disk image, verifies the signatures in it and starts
-each app, which must still be there after eight seconds. **Nobody has used them there**: no key was typed, no file
-opened, and the pages were not looked at. The image is kept by each run (`decker-installer-macos`, as for
+CI (`macOS (check, disk image)`) passes the whole check on macOS, makes the disk image, and runs `kit/installer/verify-macos.sh` on it: the signatures, each app started, files opened as
+the Finder does. **Nobody has used them there**: no key was typed and the pages were not looked at. The image is kept by each run (`decker-installer-macos`, as for
 [Windows](building.md#builds-by-a-machine-ci)).
 
 To build it on a Mac: the Xcode command line tools (`xcode-select --install`),

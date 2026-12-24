@@ -5,8 +5,9 @@
   browser (development, tests), `?open=/path/to/folder` in the address of the page.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import { receive } from "$ui/backend/handed";
   import { showLibrary } from "$ui/library/open.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
@@ -135,11 +136,21 @@
     }
   }
 
+  /** Stops hearing the files the system hands over. */
+  let stopReceiving = () => {};
+  onDestroy(() => stopReceiving());
+
   // The app may have been started for a presentation. `onMount` runs once, when this
   // component is first shown.
   onMount(async () => {
     const path = await backend.startDocument();
     if (path) await open(path);
+    // The files a Mac hands over, now and later.
+    stopReceiving = receive(backend.handed, {
+      shown: () => presentation?.path ?? null,
+      open,
+      failed: (why) => (failure = why),
+    });
   });
 </script>
 
