@@ -184,7 +184,7 @@ two differ on purpose.
 | **Speaker notes** | what the speaker reads and the room does not see | notes, except where the panel names them |
 | **Alt text** | what a picture shows, for people who cannot see it | description |
 | **Caption** | the text under a figure or above a table | legend |
-| **Template** | the base layout a document takes its settings from | start from, base |
+| **Template** | the base layout a document takes its settings from | start from; `base` in the code and in a file |
 | **Layout** | how a document looks; for slides, a kind of slide with its placeholders | master |
 | **Theme** | the fonts, the colors and the background the layouts of a presentation share | look |
 | **Placeholder** | a place of a layout that a slide fills | place, box |
