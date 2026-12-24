@@ -12,12 +12,12 @@ One dialog, **Export as PDF**, in Write and in Stage. The file is asked for afte
 | Option | Choices | What it says |
 |---|---|---|
 | **Pages** (Write) | All, or a list such as `1-3, 7` | Page numbers count from the first page of the file. |
-| **Slides** (Stage) | Handout, Talk, All slides, Speaker notes | the four sentences the menu has today |
+| **Slides** (Stage) | Handout, Talk, All slides, Speaker notes | One sentence each. |
 | **PDF standard** | Plain PDF | For reading, printing and sending. Right in most cases. |
 | | PDF/A-2b, for archives | For archives and thesis deposits. Needs a date; takes no PDF as a picture. |
 | | PDF/UA, accessible | For readers who use a screen reader. Needs a title and a description of every picture. Not yet possible with formulas (see [below](#what-a-standard-demands-checked-before-the-export)). |
 | | Other… | the seven other levels of PDF/A, for a deposit that asks for one by name |
-| **Accessibility tags** | on, off | Let screen readers follow the text, and keep the order of words when copying. Without them the file is smaller. A PDF of some of the pages has none (Typst cannot tag a part of a document). |
+| **Accessibility tags** | on, off | Let screen readers follow the text, and keep the order of words when copying. Without them the file is smaller. A PDF of some of the pages has none ([Typst cannot tag a part of a document](../typst-problems.md)). |
 | **Metadata** | the group below | What PDF viewers show under "Properties". |
 
 Three facts are told in one line under the options, because people ask and there is nothing to
@@ -41,10 +41,13 @@ checked and cannot be changed.
 | **Language** | the document's; it is only shown | It guides the voice of a screen reader, so it cannot be another than the text's. |
 
 The fields show **what will be written**. A field that follows the title block shows its words in
-gray, as a placeholder; typing replaces them, and a button goes back. `Metadata::written` works
+gray; typing replaces them, emptying the field writes nothing, and a button goes back. In an
+anonymous file the fields are empty and cannot be changed: what they held is kept, and comes back
+with the box unchecked. `Metadata::written` works
 this out once, for the dialog and for the file.
 
-**Hide authors** stands beside *Anonymous file*. An anonymous file still has the names that are
+**Hide authors** stands beside *Anonymous file* in Write (the pages of a presentation do not print
+its authors by themselves). An anonymous file still has the names that are
 printed on its pages; this one leaves the authors, their institutions and their addresses out of
 the title block and the running heads. They stay in the document.
 
@@ -103,8 +106,8 @@ its settings.
 
 ### What it cannot do
 
-The dialog says it in one sentence: *Names on the pages stay: check the title block, the
-acknowledgments and the headers.* In full:
+The dialog says it under the two boxes: *Names printed on the pages stay*, and under **Hide authors**
+*Check the rest yourself, such as the acknowledgments*. In full:
 
 - names in the text, the notes, the acknowledgments, the running heads, on slides;
 - "our earlier work [3]", and an address such as a repository with a user name in it;
@@ -130,7 +133,7 @@ A half-anonymous file is not written. The sentence says what to do.
 
 The dialog lists what is wrong under the standard, as soon as it is chosen, each line leading to
 its place in the document. The command line prints the same list. The export can be tried all the
-same, for the last word is Typst's. Two sources:
+same, for the last word is Typst's: the dialog says that decker may refuse, or the file may not conform. Two sources:
 
 1. **The document**, at once (`decker-session/src/pdf_check.rs`): pictures without a description
    and formulas (PDF/UA and the *a* levels), a PDF used as a picture (every level), no title, no
@@ -168,8 +171,10 @@ file (`docProps/core.xml` and `app.xml`), the authors and dates of comments and 
 | `decker-session/src/pdf_choices.rs` | `PdfChoices`: what is chosen for one file, over what the document says |
 | `decker-session/src/pdf_check.rs` | what a standard demands and the document does not give, with places |
 | `Call::PdfCheck`, `ExportPdf`, `SlidesExportPdf` | the same in the protocol: the check and the metadata to be written; the file |
+| `apps/ui/src/parts/PdfDialog.svelte`, `document/pdf.ts`, `document/pdfSubject.ts` | the dialog, its rules, and what it needs of a document or of a presentation |
 | `decker-cli/src/pdf_options.rs` | the options of `decker typeset` |
 | `decker-typeset/tests/anonymous.rs` | searches the bytes of the files for every name |
 
-Built: the model, the engine, the protocol and the command line. Still to do, in this order: the
-dialog in both apps; Python and MCP; the page of the manual; Word, PowerPoint and LaTeX.
+Built: the model, the engine, the protocol, the command line and the dialog. Still to do, in this
+order: a description of every formula, made from its source, so that PDF/UA is possible with formulas;
+Python and MCP; pictures in the manual; Word, PowerPoint and LaTeX.

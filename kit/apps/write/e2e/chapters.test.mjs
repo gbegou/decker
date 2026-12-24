@@ -96,6 +96,7 @@ test("in a thesis typeset by chapters, a later chapter follows the numbers, and 
   const target = join(folder, "thesis.pdf");
   page.once("dialog", (dialog) => dialog.accept(target));
   await page.keyboard.press("Control+Shift+E");
+  await page.locator("[data-pdf-dialog]").getByRole("button", { name: "Export…" }).click();
   const pdf = await until(() => readFile(target).catch(() => null), "the PDF file", 60000);
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   // Every page, and the outline a whole document has.

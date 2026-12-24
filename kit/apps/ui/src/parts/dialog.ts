@@ -8,7 +8,8 @@ import { FOCUSABLE } from "../commands/panes";
 /** A Svelte action for the element of a box. `close` is what Escape does. */
 export function dialog(node: HTMLElement, close: () => void): { destroy: () => void } {
   const before = document.activeElement;
-  const fields = () => [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((one) => one.tabIndex >= 0);
+  // What is inert (a part that waits for an answer) refuses the keyboard: it would stay behind the box.
+  const fields = () => [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((one) => one.tabIndex >= 0 && !one.closest("[inert]"));
   node.setAttribute("aria-modal", "true");
   if (!node.hasAttribute("tabindex")) node.tabIndex = -1;
   (fields()[0] ?? node).focus();

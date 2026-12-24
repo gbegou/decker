@@ -144,6 +144,7 @@ test("a message that something was exported goes with the next key", async () =>
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper.pdf");
   page.once("dialog", (dialog) => dialog.accept(target));
   await page.keyboard.press("Control+Shift+E");
+  await page.locator("[data-pdf-dialog]").getByRole("button", { name: "Export…" }).click();
   await page.getByText(target).waitFor();
   await page.keyboard.type("x");
   await page.getByText(target).waitFor({ state: "detached" });

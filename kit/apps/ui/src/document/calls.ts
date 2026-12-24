@@ -229,9 +229,9 @@ export abstract class DocumentCalls extends OpenFile {
   }
 
   /** Writes the pages as a PDF file. Resolves when the file is written. */
-  async exportPdf(path: string): Promise<void> {
+  async exportPdf(path: string, choices = AS_THE_DOCUMENT_SAYS): Promise<void> {
     this.flush();
-    const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path, choices: AS_THE_DOCUMENT_SAYS } });
+    const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path, choices } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 }

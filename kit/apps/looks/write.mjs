@@ -101,6 +101,8 @@ export const writeScenes = {
     await page.keyboard.press("Escape");
     await step("help", () => page.keyboard.press("F1"));
     await page.keyboard.press("Escape");
+    await step("pdf", () => choose(page, "File", "exportPdf"));
+    await page.keyboard.press("Escape");
     await step("settings", () => choose(page, "File", "settings"));
     await page.keyboard.press("Escape");
   },

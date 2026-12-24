@@ -349,8 +349,8 @@ at every change.
 Each PDF is then the whole of its compile; an output with no slide gives no PDF but a
 sentence that says why. A fourth, `SlidesPdf::Notes`, is for the speaker: a sheet of A4 for
 each slide of the talk, the slide above and its notes under it
-(`decker-typeset/src/slides/notes_page.rs`). Stage's File menu has the PDFs (**Export handout (PDF)…**,
-**Export talk (PDF)…**, **Export all slides (PDF)…**, **Export speaker notes (PDF)…**); the terminal has `decker typeset talk --of
+(`decker-typeset/src/slides/notes_page.rs`). In Stage, **Export as PDF…** asks which of
+the four (see [PDF](pdf.md)); the terminal has `decker typeset talk --of
 handout|talk|everything|notes` (handout by default; `--notes` also writes the file of notes
 Talk reads beside a PDF). The same outputs are written as pictures or as a Typst project
 (`decker export talk --to svg|png|typst`, `decker-session/src/slides/outputs.rs`). The window asks for one with

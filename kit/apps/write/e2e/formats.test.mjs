@@ -25,6 +25,7 @@ test("the pages are written as a PDF", async () => {
   page.once("dialog", (dialog) => dialog.accept(target));
   await page.getByRole("menuitem", { name: "File" }).click();
   await page.getByRole("menuitem", { name: "Export as PDF…" }).click();
+  await page.locator("[data-pdf-dialog]").getByRole("button", { name: "Export…" }).click();
   const pdf = await until(() => readFile(target).catch(() => null), "the PDF file");
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   await page.close();

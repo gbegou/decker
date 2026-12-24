@@ -90,14 +90,19 @@ test("each visibility is set from the menu, marked, saved, and decides what each
   }, "the three keys saved");
 
   const out = await mkdtemp(join(tmpdir(), "decker-stage-visibility-"));
-  for (const [command, name] of [
-    ["exportSlidesPdf", "handout.pdf"],
-    ["exportClicksPdf", "talk.pdf"],
-    ["exportEverythingPdf", "everything.pdf"],
+  for (const [command, name, slides] of [
+    ["exportPdf", "handout.pdf", "Handout"],
+    ["exportPdf", "talk.pdf", "Talk"],
+    ["exportPdf", "everything.pdf", "Everything"],
   ]) {
     const path = join(out, name);
     page.once("dialog", (dialog) => dialog.accept(path));
     await menu(page, "File", command);
+    if (slides) {
+      const box = page.locator("[data-pdf-dialog]");
+      await box.getByLabel("Slides").selectOption(slides);
+      await box.getByRole("button", { name: "Export…" }).click();
+    }
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
     await page.locator(".question", { hasText: path }).getByRole("button", { name: "Close" }).click();
   }

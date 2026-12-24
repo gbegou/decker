@@ -15,6 +15,35 @@ All in the File menu.
 After an export a line under the toolbar says where the file is, and lists what could not be written as it
 was.
 
+## PDF options
+
+**Export as PDF…** first asks how. Left as it is, it writes a plain PDF of all the pages.
+
+| Option | What it does | When to change it |
+|---|---|---|
+| **Pages** | Writes some of the pages: `1-3, 7`. Empty means all. | to send one chapter or one page |
+| **PDF standard** | *PDF/A-2b* is for keeping: the file needs a date, and no picture may itself be a PDF. *PDF/UA* is for readers who use a screen reader: it needs a title and a description of every picture. | an archive, a university or a funder asks for it |
+| **Accessibility tags** | Let screen readers follow the text, and keep the order of words when copying. | leave them on, unless the file must be small |
+| **Anonymous file** | Writes no title, author, subject, keywords or date, and removes the camera data of the pictures. | a blind review |
+| **Hide authors** | Leaves the authors, their institutions and addresses out of the title block and the headers. | a blind review |
+| **Title, Authors, Subject, Keywords, Date** | What PDF viewers show under Properties. They follow the title block; empty a field to write nothing. | the file should say something else than its first page |
+
+The fonts are always in the file, the pictures keep their full quality, and links and bookmarks are
+always there.
+
+What a standard finds missing is listed as you choose: click a line to go to its place. You can export all
+the same, but decker may refuse, or the file may not conform.
+
+The document keeps these choices, except the pages and the tags. Undo takes them back.
+
+### For a blind review
+
+1. Check **Anonymous file** and **Hide authors**.
+2. Read the PDF once: the acknowledgments, "in our earlier work", the names in the text and in the file's own name
+   are yours to change.
+
+A file for a blind review can be PDF/A (its date is then 1 January 2000), but not PDF/UA, which needs a title.
+
 ## Sending to a journal
 
 1. Choose the journal's [layout](layout.md).

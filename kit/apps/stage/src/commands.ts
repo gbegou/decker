@@ -72,11 +72,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   importFile: () => void;
   /** Opens the box where the person sets their name. */
   settings: () => void;
-  /** Asks where and writes a PDF of the handout, of the talk, of every slide, or of the notes. */
-  exportSlidesPdf: () => void;
-  exportClicksPdf: () => void;
-  exportEverythingPdf: () => void;
-  exportNotesPdf: () => void;
+  /** Opens the box that asks of which slides and how, then where, and writes the PDF. */
+  exportPdf: () => void;
   /** Asks where and writes a PowerPoint file, pictures of the slides, or a Typst project. */
   exportPowerPoint: () => void;
   exportPng: () => void;
@@ -84,6 +81,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   exportTypst: () => void;
   /** Whether the page of keys (F1) shows. */
   help: boolean;
+  /** Whether the box of the PDF export is open. */
+  pdf: boolean;
 }
 
 /** The inserts that put a tool in hand: doing them "again" would draw nothing. */
@@ -183,10 +182,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "openPresentation", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importPowerPoint", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
-    { id: "exportSlidesPdf", shortcut: "Mod+Shift+E", run: window.exportSlidesPdf, everywhere: true },
-    { id: "exportClicksPdf", run: window.exportClicksPdf },
-    { id: "exportEverythingPdf", run: window.exportEverythingPdf },
-    { id: "exportNotesPdf", run: window.exportNotesPdf },
+    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
     { id: "exportPowerPoint", run: window.exportPowerPoint },
     { id: "exportPng", run: window.exportPng },
     { id: "exportSvg", run: window.exportSvg },

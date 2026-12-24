@@ -84,8 +84,6 @@ export const layout = {
   "layout.figureName": label("Figure name"),
   "layout.tableName": label("Table name"),
   "layout.tableGrid": label("Table grid"),
-  "layout.pdfStandard": label("PDF standard"),
-  "layout.pdfStandardHint": example("a-2b"),
   "layout.tableAbove": label("Captions above tables"),
   "layout.endnotes": label("Endnotes"),
   "layout.citations": label("Citation style"),

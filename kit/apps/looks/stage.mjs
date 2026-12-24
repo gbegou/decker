@@ -119,9 +119,10 @@ export const stageScenes = {
     await page.keyboard.press("Escape");
     await step("help", () => page.keyboard.press("F1"));
     await page.keyboard.press("Escape");
+    await step("pdf", () => choose(page, "File", "exportPdf"));
     await step("exported", async () => {
       answer(page, "/tmp/decker-looks-talk.pdf");
-      await choose(page, "File", "exportSlidesPdf");
+      await page.locator("[data-pdf-dialog] .main").click();
       await page.getByText("Exported to").waitFor({ timeout: 40000 });
     });
     await step("presenting", () => choose(page, "File", "present"));

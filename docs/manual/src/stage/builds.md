@@ -31,5 +31,5 @@ Slides with builds have a star in the strip.
 
 ## In print
 
-The handout has one page for each slide, with everything on it. **File, Export talk (PDF)…** has one page for
+The handout has one page for each slide, with everything on it. **File, Export as PDF…**, Slides: Talk, has one page for
 each click, for a computer where decker is not installed. See [Outputs](outputs.md).

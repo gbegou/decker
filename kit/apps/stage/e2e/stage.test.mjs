@@ -406,16 +406,21 @@ test("F5 presents with decker Talk from the first slide, Shift+F5 from the slide
 test("exports write a PDF of the handout, of the talk and of the notes, a PowerPoint file and pictures", async () => {
   const { page } = await rig.open();
   const out = await mkdtemp(join(tmpdir(), "decker-stage-export-"));
-  for (const [command, name] of [
-    ["exportSlidesPdf", "slides.pdf"],
-    ["exportClicksPdf", "clicks.pdf"],
-    ["exportNotesPdf", "notes.pdf"],
+  for (const [command, name, slides] of [
+    ["exportPdf", "slides.pdf", "Handout"],
+    ["exportPdf", "clicks.pdf", "Talk"],
+    ["exportPdf", "notes.pdf", "Notes"],
     ["exportPowerPoint", "talk.pptx"],
     ["exportPng", "pictures"],
   ]) {
     const path = join(out, name);
     page.once("dialog", (dialog) => dialog.accept(path));
     await menu(page, "File", command);
+    if (slides) {
+      const box = page.locator("[data-pdf-dialog]");
+      await box.getByLabel("Slides").selectOption(slides);
+      await box.getByRole("button", { name: "Export…" }).click();
+    }
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
     await page.locator(".question", { hasText: path }).getByRole("button", { name: "Close" }).click();
   }

@@ -48,4 +48,4 @@ When the talk was started from decker Stage, what you change there shows in deck
 ## Before the day
 
 - Try the projector: the two windows, a video with its sound.
-- Take a PDF of the talk on a USB stick (**File, Export talk (PDF)…** in Stage).
+- Take a PDF of the talk on a USB stick (**File, Export as PDF…** in Stage, Slides: Talk).

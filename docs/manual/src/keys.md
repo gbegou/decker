@@ -22,7 +22,7 @@ Ctrl and **⌥** for Alt.
 | Save as… | `Ctrl+Shift+S` | Save a copy with its versions under another name, and continue in the copy. |
 | Save as folder… |  | Save a copy as a folder, to keep it in git or edit its text by hand, and continue in the copy. |
 | Versions |  | Show or hide the versions of the document, to save, compare or restore one. |
-| Export as PDF… | `Ctrl+Shift+E` | Save the pages as a PDF file. |
+| Export as PDF… | `Ctrl+Shift+E` | Choose the standard and the metadata, and save a PDF file. |
 | Export as Typst project… |  | Save a folder with the Typst source and its files, ready to compile with Typst alone. |
 | Export as LaTeX… |  | Save a folder with the LaTeX source, the bibliography and the pictures, for a journal or a co-author. |
 | Export as Word… |  | Save a .docx file. Tracked changes and comments stay tracked changes and comments. |
@@ -187,10 +187,7 @@ Ctrl and **⌥** for Alt.
 | Save as… | `Ctrl+Shift+S` | Save a copy with its versions under another name, and continue in the copy. |
 | Save as folder… |  | Save a copy as a folder, to keep it in git or edit its text by hand, and continue in the copy. |
 | Versions |  | Show or hide the versions of the presentation, to save, compare or restore one. |
-| Export handout (PDF)… | `Ctrl+Shift+E` | Save the slides of the handout as a PDF, one page per slide, with every build shown. |
-| Export talk (PDF)… |  | Save the slides of the talk as a PDF, one page per click, to present from a PDF viewer. |
-| Export all slides (PDF)… |  | Save every slide as a PDF, drafts included, one page per slide, to proofread. |
-| Export speaker notes (PDF)… |  | Save a PDF to print, with the speaker notes under each slide. |
+| Export as PDF… | `Ctrl+Shift+E` | Choose the standard and the metadata, and save a PDF file. |
 | Export as PowerPoint… |  | Save a .pptx file with its builds and transitions. |
 | Export slides (PNG)… |  | Save a folder with a PNG picture of each slide of the handout. |
 | Export slides (SVG)… |  | Save a folder with an SVG drawing of each slide of the handout, sharp at any size. |

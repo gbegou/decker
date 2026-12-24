@@ -80,6 +80,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   find: boolean;
   /** Whether the command palette is open. */
   palette: boolean;
+  /** Whether the box of the PDF export is open. */
+  pdf: boolean;
   /** Whether the page of keyboard shortcuts is open. */
   help: boolean;
   /** Asks where and keeps a copy of the document there, opened instead of this one. */
@@ -88,7 +90,7 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   saveAsFolder: () => void;
   /** Asks which folder and opens it as a document instead of this one. */
   openFolder: () => void;
-  /** Asks where and writes the PDF. */
+  /** Opens the box that asks how, then where, and writes the PDF. */
   exportPdf: () => void;
   /** Asks where and writes the document as a Typst project. */
   exportTypst: () => void;

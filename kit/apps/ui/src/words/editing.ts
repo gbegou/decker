@@ -44,7 +44,7 @@ export const editing = {
   "save": command("Save"),
   "save.help": help("Save the open file."),
   "exportPdf": command("Export as PDF…"),
-  "exportPdf.help": help("Save the pages as a PDF file."),
+  "exportPdf.help": help("Choose the standard and the metadata, and save a PDF file."),
   "exportTypst": command("Export as Typst project…"),
   "exportTypst.help": explain("Save a folder with the Typst source and its files, ready to compile with Typst alone."),
   "exportLatex": command("Export as LaTeX…"),

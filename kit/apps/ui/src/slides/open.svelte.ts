@@ -366,10 +366,9 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     }
   }
 
-  /** Writes a PDF: of the handout, of the talk, or of every slide. Resolves when it is written. */
-  async exportPdf(path: string, of: SlidesPdf): Promise<void> {
+  /** Writes a PDF: of the handout, of the talk, of every slide, or of the notes. Resolves when it is written. */
+  async exportPdf(path: string, of: SlidesPdf, choices = AS_THE_DOCUMENT_SAYS): Promise<void> {
     this.flush();
-    const choices = AS_THE_DOCUMENT_SAYS;
     const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, of, choices } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }

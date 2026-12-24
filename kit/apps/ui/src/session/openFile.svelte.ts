@@ -11,6 +11,7 @@
 import { CallFailed, type Backend } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { InOrder } from "../document/order";
+import type { PdfChecked } from "../document/pdf";
 import { Unsent } from "../document/unsent";
 import { VersionCalls } from "../document/versions";
 import { showLibrary } from "../library/open.svelte";
@@ -24,6 +25,7 @@ import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
 import type { Offer } from "../wire/Offer";
 import type { Outside } from "../wire/Outside";
+import type { PdfChoices } from "../wire/PdfChoices";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 import type { SessionId } from "../wire/SessionId";
@@ -173,6 +175,13 @@ export abstract class OpenFile {
    */
   flush(): void {
     this.unsent.send();
+  }
+
+  /** What a PDF made with these choices would have as metadata, and what its standard finds wrong. */
+  async checkPdf(choices: PdfChoices): Promise<PdfChecked | null> {
+    this.flush();
+    const reply = await this.backend.call({ type: "PdfCheck", value: { session: this.session, choices } });
+    return reply.type === "PdfCheck" ? reply.value : null;
   }
 
   save(): void {

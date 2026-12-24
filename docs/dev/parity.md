@@ -327,9 +327,9 @@ Kit paths are under `kit/`.
 
 | Capability | Old | Kit |
 |---|---|---|
-| PDF one page a slide, with bookmarks | `docs/src/export.md`, lines 6–21 | **has**: `exportSlidesPdf`; `decker-typeset/src/slides/page.rs` |
-| PDF one page a click | `export.md` | **has**: `exportClicksPdf`, `decker typeset --clicks` |
-| PDF handout with notes | `export.md`, lines 12–13 | **has**: `exportNotesPdf`, `decker typeset talk --of notes`; `decker-typeset/src/slides/notes_page.rs` |
+| PDF one page a slide, with bookmarks | `docs/src/export.md`, lines 6–21 | **has**: `exportPdf`, Handout; `decker-typeset/src/slides/page.rs` |
+| PDF one page a click | `export.md` | **has**: `exportPdf`, Talk; `decker typeset --clicks` |
+| PDF handout with notes | `export.md`, lines 12–13 | **has**: `exportPdf`, Speaker notes; `decker typeset talk --of notes`; `decker-typeset/src/slides/notes_page.rs` |
 | `name.notes.md` written beside the PDF | `export.md`, lines 18–19 | **has**: `decker typeset talk --of talk --notes`; the window does not write it (it could replace notes the person wrote in Talk) |
 | Selectable, searchable text in the PDF | `export.md`, lines 21–25 | **has**: typeset by Typst, text is text |
 | PowerPoint export: layouts, placeholders, notes, pictures with crop, shapes, tables, groups, rotation, videos, builds, sections | `export.md`, lines 34–60 | **has**: `decker-convert/src/pptx` (transitions too) |

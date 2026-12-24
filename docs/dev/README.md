@@ -54,6 +54,7 @@ A word you do not know is probably in the [glossary](glossary.md).
 | [Python](python.md), [languages](language.md) | the notes behind these two parts |
 | [Parity](parity.md) | what the old decker did, and whether this one does |
 | [Third-party material](third-party.md) | licences of what is bundled |
+| [Problems of Typst](typst-problems.md) | what decker works around, with the smallest source that shows each |
 | [How it was built](history.md) | the notes of each stage |
 | Audits: [docs](audits/2026-12-docs.md), [docs again](audits/2026-12-docs-2.md), [ergonomics](audits/2026-12-ergonomics.md), [long documents](audits/2026-12-long-documents.md), [looks](audits/2026-12-looks.md), [speed](audits/2026-12-speed.md), [tests](audits/2026-12-tests.md), [tests again](audits/2026-12-tests-2.md), [second use](audits/2026-12-use-2.md), [wording](audits/2026-12-wording.md) and [labels](audits/2026-12-wording-labels.md) | what each audit looked at and found |
 

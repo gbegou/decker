@@ -24,7 +24,7 @@ there takes you to it.
    authors, the abstract, and the layout of the page. In the list **Template**, choose a journal:
    the pages change at once.
 7. Press **Ctrl+S** to save. The status bar at the bottom says "Saved".
-8. **File, Export as PDF…** (Ctrl+Shift+E) writes the PDF.
+8. **File, Export as PDF…** (Ctrl+Shift+E) asks for the standard and the metadata, then writes the PDF.
 
 If the computer stops before you saved, decker offers your work back when you open the file again.
 

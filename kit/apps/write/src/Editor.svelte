@@ -22,6 +22,8 @@
   import Help from "$ui/parts/Help.svelte";
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import { documentLines } from "$ui/diagnosis/page";
+  import PdfDialog from "$ui/parts/PdfDialog.svelte";
+  import { documentPdf } from "$ui/document/pdfSubject";
   import Palette from "$ui/parts/Palette.svelte";
   import Problems from "$ui/parts/Problems.svelte";
   import { Assistants } from "$ui/assistants/assistants.svelte";
@@ -187,11 +189,8 @@
     create: () => oncreate(),
     importFile: () => onimport(),
     settings: () => onsettings(),
-    exportPdf: () =>
-      void work.exportWith(`${document.name}.pdf`, async (path) => {
-        await document.exportPdf(path);
-        return [];
-      }),
+    pdf: false,
+    exportPdf: () => (view.pdf = true),
     mergeWord: () => void mergeWord(),
     exportTypst: () => void work.exportAs("TypstProject", `${document.name}-typst`),
     exportLatex: () => void work.exportAs("Latex", `${document.name}-latex`),
@@ -522,6 +521,24 @@
       onclose={() => {
         view.language = null;
         languagePlace = null;
+        pages?.focus();
+      }}
+    />
+  {/if}
+  {#if view.pdf}
+    <PdfDialog
+      subject={documentPdf(document)}
+      onexport={(choices, _, keep) => {
+        view.pdf = false;
+        pages?.focus();
+        void work.exportWith(`${document.name}.pdf`, async (path) => {
+          keep();
+          await document.exportPdf(path, choices);
+          return [];
+        });
+      }}
+      onclose={() => {
+        view.pdf = false;
         pages?.focus();
       }}
     />

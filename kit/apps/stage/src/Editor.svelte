@@ -21,6 +21,7 @@
   import FindBar from "$ui/parts/FindBar.svelte";
   import FormatBar from "$ui/parts/FormatBar.svelte";
   import Help from "$ui/parts/Help.svelte";
+  import PdfDialog from "$ui/parts/PdfDialog.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Problems from "$ui/parts/Problems.svelte";
   import Source from "$ui/parts/Source.svelte";
@@ -42,6 +43,7 @@
   import Sorter from "$ui/parts/slides/Sorter.svelte";
   import { NEW_FORMULA, textWith } from "$ui/document/atoms";
   import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
+  import { slidesPdf } from "$ui/document/pdfSubject";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
   import { FileWork } from "$ui/session/fileWork.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
@@ -56,6 +58,7 @@
   import { isIn, shownNumber } from "$ui/slides/visibility";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
+  import type { PdfChoices } from "$ui/wire/PdfChoices";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
   import { onDestroy, tick } from "svelte";
@@ -137,10 +140,8 @@
       view.inspector = true;
       void tick().then(() => enterPane("inspector"));
     },
-    exportSlidesPdf: () => void exportPdf("Handout", `${presentation.name}.pdf`),
-    exportClicksPdf: () => void exportPdf("Talk", `${presentation.name}-talk.pdf`),
-    exportEverythingPdf: () => void exportPdf("Everything", `${presentation.name}-everything.pdf`),
-    exportNotesPdf: () => void exportPdf("Notes", `${presentation.name}-notes.pdf`),
+    pdf: false,
+    exportPdf: () => (view.pdf = true),
     exportPowerPoint: () => void work.exportAs("PowerPoint", `${presentation.name}.pptx`),
     exportPng: () => void work.exportAs("Png", `${presentation.name}-png`),
     exportSvg: () => void work.exportAs("Svg", `${presentation.name}-svg`),
@@ -251,12 +252,27 @@
   // svelte-ignore state_referenced_locally
   onDestroy(onPresented(backend, presentation));
 
-  /** Asks where and writes a PDF of the slides, their clicks or their notes. */
-  function exportPdf(pages: SlidesPdf, name: string): Promise<void> {
-    return work.exportWith(name, async (path) => {
-      await presentation.exportPdf(path, pages);
+  /** The end of the name proposed for the PDF of each choice of slides. */
+  const PDF_NAMES: Record<SlidesPdf, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
+
+  /** The slides last exported in this window: they are chosen when the box opens again. */
+  let exported = $state<SlidesPdf>("Handout");
+
+  /** Asks where, keeps the choices in the presentation, and writes the PDF. */
+  function exportPdf(choices: PdfChoices, slides: SlidesPdf, keep: () => void): void {
+    closePdf();
+    exported = slides;
+    void work.exportWith(`${presentation.name}${PDF_NAMES[slides]}.pdf`, async (path) => {
+      keep();
+      await presentation.exportPdf(path, slides, choices);
       return [];
     });
+  }
+
+  /** Closes the box of the PDF export; the slide has the keyboard again. */
+  function closePdf(): void {
+    view.pdf = false;
+    canvas?.focus();
   }
 
   /** Asks where and writes the layouts and themes as a file of their own. */
@@ -504,6 +520,9 @@
         canvas?.focus();
       }}
     />
+  {/if}
+  {#if view.pdf}
+    <PdfDialog subject={slidesPdf(presentation)} slides={exported} onexport={exportPdf} onclose={closePdf} />
   {/if}
   {#if view.help}
     <Help
