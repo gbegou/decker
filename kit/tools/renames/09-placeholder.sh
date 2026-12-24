@@ -60,4 +60,4 @@ done
 perl -0777 -i -pe 's/\bplacesOf\b/placeholdersOf/g' "$ui/parts/slides/SlideCanvas.svelte"
 perl -0777 -i -pe 's/^  \.place(-name)? \{/  .placeholder$1 {/gm' "$ui/parts/slides/Overlay.svelte"
 
-echo "Now, in kit/: cargo fmt --all"
+echo "Now, in kit/: cargo fmt --all && cargo run -q -p decker-host --example wire && python3 python/tools/wire.py"

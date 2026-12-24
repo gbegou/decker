@@ -3,7 +3,7 @@ import type { PlaceholderStyle } from "./PlaceholderStyle";
 import type { Rect } from "./Rect";
 
 /**
- * A named place of a layout, `title` or `body2`, with the style its text starts with.
+ * A named placeholder of a layout, `title` or `body2`, with the style its text starts with.
  */
 export type Placeholder = { 
 /**

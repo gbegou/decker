@@ -23,4 +23,4 @@ git ls-files --cached --others --exclude-standard -- kit docs .github |
     s/\bconfig folder\b/settings folder/g;
   '
 
-echo "Now, in kit/: cargo fmt --all"
+echo "Now, in kit/: cargo fmt --all && cargo run -q -p decker-host --example wire && python3 python/tools/wire.py"
