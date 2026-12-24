@@ -248,9 +248,9 @@ impl Host {
 
     /// Waits until a presentation is typeset as it is now.
     pub(crate) fn settle_slides(&self, session: SessionId) {
-        if let Some(opened) = self.presentations().get(&session) {
-            opened.session.settle();
-        }
+        // The list of the presentations is free again before the wait.
+        let settled = self.presentations().get(&session).and_then(|opened| opened.session.settle_later());
+        let _ = settled.map(|settled| settled.recv());
     }
 
     /// A file of an open presentation's folder, named by its path inside the folder as
@@ -403,9 +403,6 @@ impl Host {
         session: SessionId,
         change: impl FnOnce(&mut OpenPresentation) -> (Reply, bool) + Send + 'static,
     ) -> Reply {
-        match self.presentations().get(&session) {
-            Some(opened) => opened.session.change(change).unwrap_or_else(|| unknown(session)),
-            None => unknown(session),
-        }
+        self.on_presentation(session, change).unwrap_or_else(|| unknown(session))
     }
 }

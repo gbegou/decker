@@ -16,19 +16,42 @@
 //! ```
 //!
 //! Word keeps the "custom XML" parts of a file it does not understand when it saves,
-//! which is why this one is such a part. The importer reads it
+//! which is why this one is such a part. LibreOffice keeps those with a part of properties beside
+//! them (`itemProps1.xml`), as Word always writes one. The importer reads it
 //! (`from_docx/kept.rs`); a Word file without it is read all the same, with labels
 //! made from the names of the bookmarks.
 
 use super::markup::HEAD;
+use super::package::{KINDS, RELATIONSHIPS};
 use super::Writer;
 use crate::math::omml::xml;
 
 /// The name of the part in the package.
-pub(crate) const PART: &str = "customXml/item1.xml";
+pub(super) const PART: &str = "customXml/item1.xml";
+
+/// The name of the part of its properties.
+pub(super) const PROPERTIES: &str = "customXml/itemProps1.xml";
 
 /// The namespace of the part's elements: what tells it from the custom parts of others.
 pub(crate) const NAMESPACE: &str = "urn:decker:word";
+
+/// The parts that go with it: its properties, and the relationship that leads to them.
+pub(super) fn beside() -> [(String, Vec<u8>); 2] {
+    // The number only has to be the same as that of no other part of the file.
+    let properties = format!(
+        "{HEAD}<ds:datastoreItem ds:itemID=\"{{6B6B6572-0001-4D5A-8C0B-6465636B6572}}\" \
+         xmlns:ds=\"http://schemas.openxmlformats.org/officeDocument/2006/customXml\">\
+         <ds:schemaRefs><ds:schemaRef ds:uri=\"{NAMESPACE}\"/></ds:schemaRefs></ds:datastoreItem>"
+    );
+    let leads = format!(
+        "{HEAD}<Relationships xmlns=\"{RELATIONSHIPS}\"><Relationship Id=\"rId1\" \
+         Type=\"{KINDS}/customXmlProps\" Target=\"itemProps1.xml\"/></Relationships>"
+    );
+    [
+        (PROPERTIES.to_string(), properties.into_bytes()),
+        (String::from("customXml/_rels/item1.xml.rels"), leads.into_bytes()),
+    ]
+}
 
 impl Writer<'_> {
     /// The part: the bibliography files of the document that can be read, the label or

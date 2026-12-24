@@ -8,6 +8,7 @@
 //! document itself, on the thread of its session.
 
 use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 use decker_session::{Done, OpenDocument, OpenPresentation, Settled};
@@ -73,14 +74,23 @@ impl Host {
         session: SessionId,
         work: impl FnOnce(&mut OpenPresentation) -> (T, bool) + Send + 'static,
     ) -> Option<T> {
-        self.presentations().get(&session).and_then(|opened| opened.session().change(work))
+        // The list of the presentations is free again before the wait.
+        let changed = self.presentations().get(&session).and_then(|opened| opened.session().change_later(work));
+        changed?.recv().ok()
     }
 
     /// Waits until a document or a presentation is typeset as it is now, and says how it came
     /// out. `None` when no such session is open.
     pub fn typeset_now(&self, session: SessionId) -> Option<Settled> {
-        self.settle_for(session)
-            .or_else(|| self.presentations().get(&session).and_then(|opened| opened.session().settle()))
+        self.typeset_later(session)?.recv().ok()
+    }
+
+    /// Has a document or a presentation typeset as [`Host::typeset_now`] does, without waiting: how
+    /// it came out is said in the channel, for a caller that may lose interest meanwhile. `None`
+    /// when no such session is open.
+    pub fn typeset_later(&self, session: SessionId) -> Option<Receiver<Settled>> {
+        self.settle_document_later(session)
+            .or_else(|| self.presentations().get(&session).and_then(|opened| opened.session().settle_later()))
     }
 
     /// The typesetter the sessions share.

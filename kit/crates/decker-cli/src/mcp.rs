@@ -36,7 +36,7 @@ fn permission(word: &str) -> Result<Permission, String> {
 pub fn run(arguments: &Arguments) -> Result<(), String> {
     let mut roots = Vec::new();
     for root in &arguments.root {
-        let full = root.canonicalize().map_err(|error| decker_disk::not_opened(root, &error))?;
+        let full = decker_session::existing_path(root).map_err(|error| decker_disk::not_opened(root, &error))?;
         if !full.is_dir() {
             return Err(format!("{} is not a folder", root.display()));
         }

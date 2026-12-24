@@ -42,7 +42,8 @@ impl Importer<'_> {
     ) {
         let plain = text.to_plain();
         self.in_abstract = false;
-        if !self.headings_seen && self.abstract_heading(&plain) {
+        // A document that has its abstract may have a chapter of that name, in another language say.
+        if !self.headings_seen && self.document.meta.summary.is_empty() && self.abstract_heading(&plain) {
             self.in_abstract = true;
             return;
         }

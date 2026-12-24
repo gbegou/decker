@@ -59,10 +59,14 @@ impl Writer<'_> {
                     self.field(&format!("REF {bookmark} \\h"), &result)
                 }
                 Counted::Section | Counted::Chapter | Counted::Appendix => {
-                    let word = self.words(&format!("{}{NO_BREAK}", number.word));
-                    let result = self.words(&number.text);
+                    let word = format!("{}{NO_BREAK}", number.word);
+                    // The number of a chapter has the word in it (`numbering.rs`), and so does the field.
+                    let (before, inside) =
+                        if self.is_chapter(target.block) { ("", word.as_str()) } else { (word.as_str(), "") };
+                    let before = self.words(before);
+                    let result = self.words(&format!("{inside}{}", number.text));
                     // `\r` asks for the number of the paragraph the bookmark is in.
-                    format!("{word}{}", self.field(&format!("REF {bookmark} \\r \\h"), &result))
+                    format!("{before}{}", self.field(&format!("REF {bookmark} \\r \\h"), &result))
                 }
             },
         }
@@ -72,6 +76,13 @@ impl Writer<'_> {
     pub(super) fn link(&mut self, bookmark: &str, words: &str) -> String {
         let runs = self.words(words);
         format!("<w:hyperlink w:anchor=\"{}\" w:history=\"1\">{runs}</w:hyperlink>", xml(bookmark))
+    }
+
+    /// Whether a heading prints its word before its number: "Chapter 1", "Appendix A".
+    fn is_chapter(&self, block: decker_doc::BlockId) -> bool {
+        let first = matches!(self.document.block(block).map(|block| &block.kind),
+            Some(decker_doc::BlockKind::Heading(heading)) if heading.level <= 1);
+        first && self.layout.headings.chapters
     }
 
     /// The title of a heading, as plain text.

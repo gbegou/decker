@@ -108,6 +108,13 @@ impl Writer<'_> {
         let rank = usize::from(heading.level.max(1)) - usize::from(self.layout.headings.chapters);
         let command = COMMANDS[rank.min(COMMANDS.len() - 1)];
         let mut out = String::new();
+        if self.front && block.kind.starts_main_matter() {
+            self.front = false;
+            // The pages before keep their Roman numbers only when a new page starts first.
+            let right = self.layout.page.two_sided && self.layout.headings.chapters;
+            let page = if right { "cleardoublepage" } else { "clearpage" };
+            out.push_str(&format!("\\{page}\n\\pagenumbering{{arabic}}\n\n"));
+        }
         if heading.appendix && !self.appendix {
             // From here on LaTeX numbers the headings with letters.
             self.appendix = true;

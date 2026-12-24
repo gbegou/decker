@@ -10,7 +10,9 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use decker_host::{Call, Host, OpenedKind, OpenedPlace, Reply, SessionId};
 use decker_session::{Done, OpenDocument, OpenPresentation, Settled};
@@ -27,7 +29,12 @@ pub struct Desk {
     opens: bool,
     /// The sessions with work a crash left, for which nobody said yet whether to take it.
     undecided: Mutex<HashSet<SessionId>>,
+    /// Whether the call the desk works for still waits for its answer.
+    wanted: Box<dyn Fn() -> bool + Send + Sync>,
 }
+
+/// How often a wait looks whether the call is still wanted.
+const LOOK: Duration = Duration::from_millis(100);
 
 /// What a call to open found.
 #[derive(Debug, Clone, PartialEq)]
@@ -44,12 +51,18 @@ pub type Changed<T> = Result<T, Stop>;
 impl Desk {
     /// The desk of a server on its own: it opens what it is asked for.
     pub fn alone(host: Host) -> Desk {
-        Desk { host, opens: true, undecided: Mutex::default() }
+        Desk { host, opens: true, undecided: Mutex::default(), wanted: Box::new(|| true) }
     }
 
     /// The desk of an app: only what its windows have open.
     pub fn of_windows(host: Host) -> Desk {
-        Desk { host, opens: false, undecided: Mutex::default() }
+        Desk { host, opens: false, undecided: Mutex::default(), wanted: Box::new(|| true) }
+    }
+
+    /// Tells the desk how to know whether the call it works for is still wanted: it stops waiting
+    /// for the pages when it is not.
+    pub fn work_while(&mut self, wanted: impl Fn() -> bool + Send + Sync + 'static) {
+        self.wanted = Box::new(wanted);
     }
 
     /// The host.
@@ -241,13 +254,22 @@ impl Desk {
         }
     }
 
-    /// Waits until a session is typeset as it is now.
+    /// Waits until a session is typeset as it is now. When the call is given up, the typesetting goes on,
+    /// for nothing can stop it, but the next call is not kept waiting by this one.
     ///
     /// # Errors
     ///
-    /// A refusal when it was closed meanwhile.
+    /// A refusal when it was closed meanwhile, or the call given up.
     pub fn typeset(&self, session: SessionId) -> Result<Settled, Stop> {
-        self.host.typeset_now(session).ok_or_else(closed)
+        let typeset = self.host.typeset_later(session).ok_or_else(closed)?;
+        loop {
+            match typeset.recv_timeout(LOOK) {
+                Ok(settled) => return Ok(settled),
+                Err(RecvTimeoutError::Disconnected) => return Err(closed()),
+                Err(RecvTimeoutError::Timeout) if (self.wanted)() => {}
+                Err(RecvTimeoutError::Timeout) => return Err(refuse("The call was given up.")),
+            }
+        }
     }
 
     /// Whether the desk has the document at a path open with edits that are not saved.
@@ -287,4 +309,41 @@ pub fn shown(caller: &Caller, path: &Path) -> String {
     let short: Option<PathBuf> = root.and_then(|root| path.strip_prefix(root).ok().map(Path::to_path_buf));
     let path = short.filter(|short| !short.as_os_str().is_empty()).unwrap_or_else(|| path.to_path_buf());
     path.display().to_string().replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+
+    use decker_host::{Call, Reply};
+
+    use super::*;
+
+    #[test]
+    fn a_call_given_up_does_not_wait_for_the_pages() {
+        let home = tempfile::tempdir().expect("a folder");
+        let path = home.path().join("tides.md");
+        std::fs::write(&path, "The tide rises.\n").expect("written");
+        let host = Host::new(|_| {});
+        let open = Call::Open { path: path.display().to_string(), author: "Ana".into() };
+        let Reply::Opened { session, .. } = host.call(open) else { panic!("opened") };
+        // The document is busy until the test lets it go, as with pages that take minutes.
+        let (go, going) = channel::<()>();
+        let (busy, is_busy) = channel();
+        let other = host.clone();
+        let working = std::thread::spawn(move || {
+            other.on_document(session, move |_| {
+                let _ = busy.send(());
+                (going.recv().is_ok(), None)
+            })
+        });
+        is_busy.recv().expect("the document is busy");
+        let mut desk = Desk::of_windows(host);
+        desk.work_while(|| false);
+        assert!(matches!(desk.typeset(session), Err(Stop::Refused(why)) if why.contains("given up")));
+        go.send(()).expect("still busy");
+        assert_eq!(working.join().expect("no panic"), Some(true));
+        desk.work_while(|| true);
+        assert_eq!(desk.typeset(session).expect("typeset").page_count, 1);
+    }
 }

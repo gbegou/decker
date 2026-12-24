@@ -313,7 +313,7 @@ enum Next {
     Drop,
 }
 
-impl<W: Write> Worker<W> {
+impl<W: Write + Send + 'static> Worker<W> {
     /// Runs the calls as they come, then closes the documents.
     fn work(mut self, waiting: &Receiver<Job>) {
         for job in waiting {
@@ -321,6 +321,8 @@ impl<W: Write> Worker<W> {
             if !self.shared.is_wanted(&job.id) {
                 continue;
             }
+            let (shared, id) = (Arc::clone(&self.shared), job.id.clone());
+            self.desk.work_while(move || shared.is_wanted(&id));
             let started = std::time::Instant::now();
             let result = self.run(&job);
             let name = job.params["name"].as_str().unwrap_or_default();

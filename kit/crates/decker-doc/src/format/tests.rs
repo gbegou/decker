@@ -491,3 +491,39 @@ fn blocks_and_brackets_nested_without_end_are_read_and_keep_their_text() {
         assert_eq!(read(&written, &BTreeSet::new()).expect("read again"), document, "{open}");
     }
 }
+
+#[test]
+fn odd_input_does_not_change_when_it_is_saved_a_second_time() {
+    for source in [
+        ":::} a\n",
+        "\\ h\n",
+        "a ~ b\n\n~\n",
+        "a `` b\nc `` d\n",
+        "\u{a0}\n",
+        "+++\n\na\n",
+        "|\n|-",
+        "| a | b\n|---|---\n| c | d\n",
+        "a<br>\n",
+    ] {
+        let once = write(&read(source, &BTreeSet::new()).expect("read")).expect("written");
+        let twice = write(&read(&once, &BTreeSet::new()).expect("read again")).expect("written");
+        assert_eq!(once, twice, "{source:?}");
+    }
+}
+
+#[test]
+fn a_table_without_its_last_bars_keeps_its_last_column() {
+    let document = read("| a | b\n|---|---\n| c | d\n", &BTreeSet::new()).expect("read");
+    let BlockKind::Table(table) = &document.blocks()[0].kind else { panic!("a table") };
+    assert_eq!(table.columns.len(), 2);
+    assert_eq!(table.rows[1][1].to_plain(), "d");
+}
+
+#[test]
+fn code_that_holds_indented_backticks_ends_where_it_ends() {
+    let mut document = Document::new();
+    let source = String::from("a\n  ```\nb");
+    document.push(BlockKind::Code(Code { source, ..Code::default() }));
+    let written = write(&document).expect("written");
+    assert_eq!(content(&read(&written, &BTreeSet::new()).expect("read")), content(&document), "{written}");
+}

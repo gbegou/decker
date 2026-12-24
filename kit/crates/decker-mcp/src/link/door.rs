@@ -128,7 +128,7 @@ struct Guest<'a> {
 
 impl Guest<'_> {
     /// Answers its questions one after the other, until there are no more.
-    fn serve(mut self, waiting: &Receiver<(u64, Value)>, to: &mut impl Write, given_up: &AtomicU64) {
+    fn serve(mut self, waiting: &Receiver<(u64, Value)>, to: &mut impl Write, given_up: &Arc<AtomicU64>) {
         for (id, asked) in waiting {
             // The number of the last call given up, or the largest when the program is gone.
             let wanted = || given_up.load(Ordering::SeqCst) < id;
@@ -136,7 +136,10 @@ impl Guest<'_> {
                 Ok(Asked::Has(path)) => Given::Has(Desk::of_windows(self.host.clone()).open_at(&path).is_some()),
                 Ok(Asked::Errand(errand)) => Given::Errand(self.host.errand(errand)),
                 Ok(Asked::Run { tool, arguments, caller }) if wanted() => {
-                    Given::Ran(self.run(&tool, &arguments, caller, &wanted))
+                    let given_up = Arc::clone(given_up);
+                    let mut desk = Desk::of_windows(self.host.clone());
+                    desk.work_while(move || given_up.load(Ordering::SeqCst) < id);
+                    Given::Ran(self.run(&desk, &tool, &arguments, caller, &wanted))
                 }
                 Ok(Asked::Run { .. }) => continue,
                 Err(error) => Given::Ran(Outcome::refusal(format!("The app did not understand: {error}."))),
@@ -151,19 +154,25 @@ impl Guest<'_> {
     }
 
     /// Runs a tool for the assistant, and lets the person see it.
-    fn run(&mut self, name: &str, arguments: &Value, mut caller: Caller, wanted: &impl Fn() -> bool) -> Outcome {
+    fn run(
+        &mut self,
+        desk: &Desk,
+        name: &str,
+        arguments: &Value,
+        mut caller: Caller,
+        wanted: &impl Fn() -> bool,
+    ) -> Outcome {
         let Some(tool) = self.tools.iter().find(|tool| tool.name == name) else {
             return Outcome::refusal("The app that is open does not have this tool: it is another version of decker.");
         };
         caller.granted.extend(self.granted.iter().cloned());
-        let desk = Desk::of_windows(self.host.clone());
         let session = arguments["document"].as_str().and_then(|document| {
             let path = access::resolve(&caller, document).ok()?;
             Some(desk.open_at(&path)?.session)
         });
         let Some(session) = session else {
             // The list of what is open is about no document in particular.
-            return ended(tool.run(&desk, &caller, arguments.clone()));
+            return ended(tool.run(desk, &caller, arguments.clone()));
         };
         if !self.host.assistant_starts(&self.id, &caller.name, session) {
             return Outcome::refusal(
@@ -171,7 +180,7 @@ impl Guest<'_> {
                  back in from the window of the document.",
             );
         }
-        let outcome = self.agreed(tool, &desk, arguments, &mut caller, wanted);
+        let outcome = self.agreed(tool, desk, arguments, &mut caller, wanted);
         log::debug!("tool {name} on s{}: refused {}", session.0, outcome.refused);
         self.host.assistant_did(&self.id, session, &done(tool, arguments, &outcome));
         outcome

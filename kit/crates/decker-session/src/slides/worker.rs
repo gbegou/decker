@@ -160,6 +160,15 @@ impl SlideSession {
         &self,
         change: impl FnOnce(&mut OpenPresentation) -> (T, bool) + Send + 'static,
     ) -> Option<T> {
+        self.change_later(change)?.recv().ok()
+    }
+
+    /// Runs a function as [`SlideSession::change`] does, without waiting: the answer comes in
+    /// the channel given back. `None` when the session is closed.
+    pub fn change_later<T: Send + 'static>(
+        &self,
+        change: impl FnOnce(&mut OpenPresentation) -> (T, bool) + Send + 'static,
+    ) -> Option<Receiver<T>> {
         let (answer, answered) = channel();
         let change: Change = Box::new(move |open| {
             let (reply, changed) = change(open);
@@ -167,15 +176,21 @@ impl SlideSession {
             changed
         });
         self.requests.send(SlideRequest::Change(change)).ok()?;
-        answered.recv().ok()
+        Some(answered)
     }
 
     /// Waits until the presentation is typeset as it is now, and says how it came out;
     /// `page_count` is the number of slides. `None` when the session is closed.
     pub fn settle(&self) -> Option<Settled> {
+        self.settle_later()?.recv().ok()
+    }
+
+    /// Has the presentation typeset as [`SlideSession::settle`] does, without waiting: how it
+    /// came out is said in the channel given back. `None` when the session is closed.
+    pub fn settle_later(&self) -> Option<Receiver<Settled>> {
         let (answer, answered) = channel();
         self.requests.send(SlideRequest::Settle(answer)).ok()?;
-        answered.recv().ok()
+        Some(answered)
     }
 }
 

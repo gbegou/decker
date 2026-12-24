@@ -45,7 +45,8 @@ impl OpenDocument {
     /// and the last cut where the selection starts and ends.
     pub fn copied(&self) -> Option<String> {
         Some(match self.copied_parts()? {
-            Copied::Words { text, .. } => decker_text::markdown::write(&text),
+            // A piece of a line: the spaces at its ends are part of it, which the text of a paragraph drops.
+            Copied::Words { text, .. } => decker_text::markdown::write_on_one_line(&text),
             Copied::Blocks(blocks) => {
                 let mut fragment = Document::new();
                 for block in blocks {

@@ -183,6 +183,11 @@ fn a_line_break_ends_the_line_with_a_backslash() {
     let text = Text::plain("a\n- b");
     assert_eq!(write(&text), "a\\\n\\- b");
     assert_eq!(read("a\\\n\\- b", &names()), text);
+    // The last of a text has no line after it.
+    for source in ["a\n", "\n", "a\n\n"] {
+        let text = Text::plain(source);
+        assert_eq!(read(write(&text).trim(), &names()), text, "{source:?}");
+    }
 }
 
 #[test]
@@ -211,4 +216,13 @@ fn a_language_written_without_quotes_is_read_as_pandoc_writes_it() {
     let text = read("[la vie]{lang=fr-CA}", &Names::default());
     let Some(Inline { kind: InlineKind::Run(run), .. }) = text.inlines().first() else { panic!("no run") };
     assert_eq!(run.style.language.as_deref(), Some("fr-CA"));
+}
+
+#[test]
+fn spaces_at_the_edges_are_dropped_unless_they_do_not_break() {
+    // A reader drops them: a file that kept them would change when it is saved again.
+    assert_eq!(write(&Text::plain(" a ")), "a");
+    let text = Text::plain("\u{a0}a\n\u{a0}b\u{a0}");
+    assert_eq!(write(&text), "[\u{a0}]{}a\\\n[\u{a0}]{}b[\u{a0}]{}");
+    assert_eq!(read(&write(&text), &names()), text);
 }

@@ -128,9 +128,9 @@ impl From<decker_container::ContainerError> for Said {
 /// (`paper` gives `paper.dkw`, beside it). Any other source is one file, and the new
 /// one takes its name (`thesis.docx` gives `thesis.dkw`, `talk.pptx` `talk.dks`).
 fn default_file(source: &Path, format: SourceFormat) -> Result<PathBuf, String> {
-    // `canonicalize` gives the full path, so that the folder of `main.tex` has a name
+    // `existing_path` gives the full path, so that the folder of `main.tex` has a name
     // even when the command is run inside it.
-    let full = source.canonicalize().map_err(|error| decker_disk::not_opened(source, &error))?;
+    let full = decker_session::existing_path(source).map_err(|error| decker_disk::not_opened(source, &error))?;
     let ending = if format.is_presentation() {
         decker_container::PRESENTATION_EXTENSION
     } else {

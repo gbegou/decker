@@ -91,8 +91,13 @@ impl Writer<'_> {
         let mut out = format!("{HEAD}<w:numbering {NAMESPACES}>");
         let pattern = self.layout.headings.numbering.clone().unwrap_or_else(|| Pattern::parse("1.1"));
         let own = self.layout.headings.own_number_only;
-        out.push_str(&headings(0, &pattern, Some("Heading"), own));
-        out.push_str(&headings(3, &Pattern::of_appendices(), None, false));
+        // Above the title of a chapter the pages print "Chapter 1": here it is before the title, as Word
+        // has no numbering on a line of its own.
+        let words = &self.layout.words;
+        let (chapter, appendix) =
+            if self.layout.headings.chapters { (words.chapter.as_str(), words.appendix.as_str()) } else { ("", "") };
+        out.push_str(&headings(0, &pattern, Some("Heading"), own, chapter));
+        out.push_str(&headings(3, &Pattern::of_appendices(), None, false, appendix));
         let step = list_step(&self.layout);
         let indent = |level: usize| {
             format!(
@@ -149,11 +154,15 @@ impl Writer<'_> {
 /// An abstract numbering of headings, of id `id`, by a pattern, each printing its `own`
 /// number only or those above it too. With a `style`, each level is tied to the style of the
 /// headings of that level (`Heading2`), which then numbers them; a style can be tied to one
-/// numbering only, so the appendices' is not.
-fn headings(id: usize, pattern: &Pattern, style: Option<&str>, own: bool) -> String {
+/// numbering only, so the appendices' is not. `word` comes before the number of the first level;
+/// empty for none.
+fn headings(id: usize, pattern: &Pattern, style: Option<&str>, own: bool, word: &str) -> String {
     let mut out = format!("<w:abstractNum w:abstractNumId=\"{id}\"><w:multiLevelType w:val=\"multilevel\"/>");
     for level in 0..LEVELS {
-        let (numeral, text) = heading_level(pattern, level, own);
+        let (numeral, mut text) = heading_level(pattern, level, own);
+        if level == 0 && !word.is_empty() {
+            text = format!("{word} {text}");
+        }
         let style = style.map(|name| format!("<w:pStyle w:val=\"{name}{}\"/>", level + 1)).unwrap_or_default();
         out.push_str(&format!(
             "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{}\"/>{style}\

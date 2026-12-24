@@ -34,9 +34,9 @@ const TYPST: &str = "{=typst}";
 /// What follows the backticks of raw markup for LaTeX.
 const LATEX: &str = "{=latex}";
 
-/// Writes text between two lines of backticks, longer than any the text has.
+/// Writes text between two lines of backticks, longer than any that starts a line of the text.
 fn fence(info: &str, source: &str) -> Vec<String> {
-    let longest = source.split('\n').map(|line| line.chars().take_while(|c| *c == '`').count()).max();
+    let longest = source.split('\n').map(backticks).max();
     let ticks = "`".repeat(longest.unwrap_or(0).max(2) + 1);
     let mut lines = vec![format!("{ticks}{info}")];
     // `split` and not `lines`: a last empty line of the source is kept.

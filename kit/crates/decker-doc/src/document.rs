@@ -82,6 +82,13 @@ impl Document {
         &self.blocks
     }
 
+    /// The block whose page is numbered 1, when the layout numbers the pages before it i, ii, iii: the first
+    /// numbered section. `None` when it does not, or when there is no such section to tell them from.
+    pub fn main_matter(&self) -> Option<BlockId> {
+        let starts = |block: &&Block| block.kind.starts_main_matter();
+        self.layout.numbering.roman_front_matter.then(|| self.blocks.iter().find(starts))?.map(|block| block.id)
+    }
+
     /// A block by its id.
     pub fn block(&self, id: BlockId) -> Option<&Block> {
         self.blocks.iter().find(|block| block.id == id)

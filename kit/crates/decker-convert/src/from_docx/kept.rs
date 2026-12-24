@@ -11,7 +11,10 @@ use std::collections::HashMap;
 
 use super::package::Package;
 use super::File;
-use crate::docx::kept::{NAMESPACE, PART};
+use crate::docx::kept::NAMESPACE;
+
+/// The folder of the package these parts are in.
+const FOLDER: &str = "customXml/";
 
 /// What the export kept.
 #[derive(Debug, Default)]
@@ -22,21 +25,26 @@ pub(super) struct Kept {
     pub files: Vec<File>,
     /// The label or the citation key each bookmark stands for, by the bookmark's name.
     pub names: HashMap<String, String>,
+    /// The authors of each entry as a sentence names them, by key: "Knuth and Lamport".
+    pub authors: HashMap<String, String>,
     /// The document as it was exported, in the file format.
     pub original: Option<String>,
 }
 
 impl Kept {
-    /// Reads the part from a package. Empty when it is not there or is not decker's.
-    pub(super) fn read(package: &Package) -> Kept {
+    /// Reads the part from a package. Empty when it is not there. `and` is the word between two authors.
+    pub(super) fn read(package: &Package, and: &str) -> Kept {
         let mut kept = Kept::default();
-        let Some(text) = package.text(PART) else { return kept };
+        // Another program may give the part another number, or have parts of its own: the first
+        // that says it is decker's is it.
+        let names = package.names().into_iter().filter(|name| name.starts_with(FOLDER) && name.ends_with(".xml"));
+        let Some(text) =
+            names.filter_map(|name| package.text(name)).find(|text| text.contains(NAMESPACE) && is_ours(text))
+        else {
+            return kept;
+        };
         let Ok(tree) = roxmltree::Document::parse(&text) else { return kept };
         let root = tree.root_element();
-        // Word's own sources live in a part of the same name in files it made itself.
-        if root.tag_name().namespace() != Some(NAMESPACE) {
-            return kept;
-        }
         for node in root.children().filter(roxmltree::Node::is_element) {
             let content = node.text().unwrap_or_default();
             match node.tag_name().name() {
@@ -44,6 +52,9 @@ impl Kept {
                     let Some(name) = node.attribute("name").filter(|name| safe(name)) else { continue };
                     kept.bibliography.push(name.to_string());
                     if node.attribute("missing").is_none() {
+                        let read = decker_science::bib::BibSource::parse(content);
+                        let named = read.entries().map(|entry| (entry.key.clone(), entry.named(and)));
+                        kept.authors.extend(named);
                         kept.files.push(File { name: name.to_string(), content: content.as_bytes().to_vec() });
                     }
                 }
@@ -58,6 +69,12 @@ impl Kept {
         }
         kept
     }
+}
+
+/// Whether the text of a part is what the export kept: its first element says so, where the
+/// properties of the part only name it.
+fn is_ours(text: &str) -> bool {
+    roxmltree::Document::parse(text).is_ok_and(|tree| tree.root_element().tag_name().namespace() == Some(NAMESPACE))
 }
 
 /// Whether a file name stays inside the document's folder: a Word file from someone

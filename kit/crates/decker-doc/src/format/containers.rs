@@ -161,7 +161,9 @@ pub(super) fn read_fenced(
     let next = (close + 1).min(lines.len());
     let mut block = BlockAttrs::default();
     read_common(&attrs, &mut block);
-    let kind_class = attrs.classes.iter().find(|class| !COMMON_CLASSES.contains(&class.as_str()));
+    // A class with a brace in it (`:::} a`) is a slip: it could not be written back.
+    let named = |class: &&String| !COMMON_CLASSES.contains(&class.as_str()) && !class.contains(['{', '}']);
+    let kind_class = attrs.classes.iter().find(named);
     if let Some(style) = attrs.get(STYLE) {
         let (text, inner) = read_body(reader, inside);
         drafts.push((block, BlockKind::Styled(Styled { style: style.to_string(), text })));

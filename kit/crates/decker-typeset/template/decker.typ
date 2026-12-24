@@ -383,11 +383,12 @@
   let words = setup.get().layout.words
   // What a list shows of a heading or a caption is a copy of it: it is marked as one,
   // so that a click on it is not taken for a click in the text copied.
-  show outline.entry: it => [#block(it)<decker-copy>]
+  // The chapters stand out in the contents. The entry itself is only styled: put in anything more
+  // (`strong(it)`), it is no entry any more for PDF/UA, which then refuses the document.
+  let chapters = kind == "contents" and setup.get().layout.headings.chapters
+  show outline.entry: it => [#block(..if chapters and it.level == 1 { (above: 1.1em) }, it)<decker-copy>]
   if kind == "contents" {
-    // The chapters stand out in their contents.
-    let chapter(it) = it.level == 1 and setup.get().layout.headings.chapters
-    show outline.entry: it => if chapter(it) { block(above: 1.1em, strong(it)) } else { it }
+    show outline.entry.where(level: 1): set text(weight: "bold") if chapters
     outline(title: words.contents)
   }
   else if kind == "figures" { outline(title: words.figures, target: figure.where(kind: image)) }

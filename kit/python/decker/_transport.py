@@ -68,6 +68,10 @@ class Link:
     (:class:`MacroLink`).
     """
 
+    #: What is at the other end, for the messages. A script may have found another program than the
+    #: one its writer thinks of, so the one that was started says its path.
+    _other_end = "The decker program"
+
     def __init__(
         self, reader: IO[bytes], writer: IO[bytes], on_push: Callable[[dict[str, Any]], None] | None = None
     ) -> None:
@@ -98,7 +102,7 @@ class Link:
         slot: list[Any] = [threading.Event(), None]
         with self._write_lock:
             if self._lost:
-                raise ConnectionLost("The decker program has ended.")
+                raise ConnectionLost(f"{self._other_end} has ended.")
             number = self._next
             self._next += 1
             self._waiting[number] = slot
@@ -108,10 +112,10 @@ class Link:
                 self._writer.flush()
             except (OSError, ValueError) as error:
                 self._waiting.pop(number, None)
-                raise ConnectionLost("The decker program has ended.") from error
+                raise ConnectionLost(f"{self._other_end} has ended.") from error
         slot[0].wait()
         if slot[1] is None:
-            raise ConnectionLost("The decker program ended before it answered.")
+            raise ConnectionLost(f"{self._other_end} ended before it answered.")
         return slot[1]  # type: ignore[no-any-return]
 
     def _read(self) -> None:
@@ -159,6 +163,7 @@ class Host(Link):
 
     def __init__(self, program: str | None = None, on_push: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.program = program or find_program()
+        self._other_end = f"The program {self.program}, started as decker,"
         try:
             self._process = subprocess.Popen([self.program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         except OSError as error:

@@ -177,3 +177,8 @@ fn the_bibliography_and_the_exact_labels_come_back() {
     let file = imported.files.iter().find(|file| file.name == "references.bib").expect("the bibliography");
     assert_eq!(String::from_utf8_lossy(&file.content), entries);
 }
+
+#[test]
+fn a_document_with_an_abstract_keeps_its_chapter_of_that_name() {
+    same("+++\nlanguage = \"en\"\nabstract = \"We look.\"\n+++\n\n# Résumé {.unnumbered}\n\nOn regarde.\n\n# One\n\nText.\n");
+}

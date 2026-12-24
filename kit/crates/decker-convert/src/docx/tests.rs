@@ -165,10 +165,12 @@ fn the_package_has_its_parts_and_each_is_well_formed() {
         "word/footer1.xml",
         "word/media/image1.png",
         "customXml/item1.xml",
+        "customXml/itemProps1.xml",
+        "customXml/_rels/item1.xml.rels",
     ] {
         assert!(parts.contains_key(name), "{name} is missing");
     }
-    assert_eq!(parts.len(), 13, "{:?}", parts.keys());
+    assert_eq!(parts.len(), 15, "{:?}", parts.keys());
     for (name, content) in &parts {
         if name.ends_with(".xml") || name.ends_with(".rels") {
             let text = std::str::from_utf8(content).expect("UTF-8");

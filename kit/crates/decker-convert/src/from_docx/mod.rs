@@ -90,6 +90,7 @@
 //! | `heads.rs` | what a paragraph's start says: typed numbers, theorems' heads |
 //! | `front.rs` | the title block: title, authors, affiliations, abstract, keywords |
 //! | `inline.rs` | the runs of a paragraph: text, styles, notes, tracked changes |
+//! | `pieces.rs` | the runs around citations, cut again after another program joined them |
 //! | `fields.rs` | fields and links: references, citations, tables of contents |
 //! | `citations.rs` | the citations of decker's export, gathered with their brackets |
 //! | `bibliography.rs` | the entries of reference managers, as BibTeX |
@@ -113,6 +114,7 @@ mod kept;
 mod labels;
 mod lists;
 pub(crate) mod package;
+mod pieces;
 mod styles;
 mod tables;
 mod text;
@@ -312,6 +314,7 @@ impl<'p> Importer<'p> {
         let styles = package.text("word/styles.xml").map(|text| styles::Styles::read(&text)).unwrap_or_default();
         let numbering =
             package.text("word/numbering.xml").map(|text| lists::Numbering::read(&text)).unwrap_or_default();
+        let and = decker_layout::words(&styles.language).and.clone();
         let mut importer = Importer {
             package,
             styles,
@@ -341,7 +344,7 @@ impl<'p> Importer<'p> {
             bibliography_at: None,
             section_start: 0,
             bibliography: bibliography::Bibliography::default(),
-            kept: kept::Kept::read(package),
+            kept: kept::Kept::read(package, &and),
             diagnostics: Vec::new(),
             said: BTreeSet::new(),
         };

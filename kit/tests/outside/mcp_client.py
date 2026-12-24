@@ -40,6 +40,12 @@ async def talk(decker: str, folder: pathlib.Path) -> None:
             result = await client.call_tool(name, arguments)
             assert not result.is_error, f"{name}: {result.content}"
             print(f"{name}: accepted")
+        # A call given up leaves the server to the next one.
+        slow = asyncio.create_task(client.call_tool("render", {"document": paper, "page": 1}))
+        await asyncio.sleep(0.05)
+        slow.cancel()
+        await asyncio.wait_for(client.call_tool("list_documents", {}), timeout=60)
+        print("after a call given up: accepted")
         # What is wrong must be an answer, not the end of the program.
         refused = await client.call_tool("outline", {"document": str(folder / "nothing")})
         assert refused.is_error, "a document that is not there was opened"

@@ -146,6 +146,8 @@ impl Importer<'_> {
     /// as a share of the text's when the options give one.
     fn picture(&mut self, command: &Command) -> (Picture, Option<f64>) {
         let named = trimmed(command.mandatory(0).unwrap_or_default());
+        // TeX reads the end of a line as a space.
+        let named = named.split_whitespace().collect::<Vec<_>>().join(" ");
         let source = self.find_picture(&named).unwrap_or_else(|| named.trim_start_matches("./").to_string());
         let source = self.readable_picture(source, command);
         // The options with their commands (`\linewidth`) written out: the text alone

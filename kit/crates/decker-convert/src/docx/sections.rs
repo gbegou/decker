@@ -38,6 +38,17 @@ pub(super) enum Start {
     Right,
 }
 
+/// How the pages of a section are numbered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PageNumbers {
+    /// In figures, from the number of the page before.
+    GoOn,
+    /// i, ii, iii: before the first numbered section, when the layout asks for it.
+    Front,
+    /// In figures, from 1: the first section after these.
+    StartAgain,
+}
+
 impl Writer<'_> {
     /// Whether chapters start on a page on the right: in a document printed on both sides.
     pub(super) fn chapters_on_the_right(&self) -> bool {
@@ -80,8 +91,8 @@ impl Writer<'_> {
 
     /// The properties of a section of pages of a shape, in the order of Word's schema.
     /// `start` is where it starts. `opens`: it opens the document or a chapter, whose first
-    /// page has no running head.
-    pub(super) fn section(&self, shape: Shape, start: Start, opens: bool) -> String {
+    /// page has no running head. `pages` says how its pages are numbered.
+    pub(super) fn section(&self, shape: Shape, start: Start, opens: bool, pages: PageNumbers) -> String {
         let page = &self.layout.page;
         let mut out = String::from("<w:sectPr>");
         let header = !self.layout.header.is_empty();
@@ -117,6 +128,11 @@ impl Writer<'_> {
         if self.layout.text.line_numbers {
             out.push_str("<w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/>");
         }
+        out.push_str(match pages {
+            PageNumbers::GoOn => "",
+            PageNumbers::Front => "<w:pgNumType w:fmt=\"lowerRoman\"/>",
+            PageNumbers::StartAgain => "<w:pgNumType w:start=\"1\"/>",
+        });
         if shape.columns > 1 {
             out.push_str(&format!("<w:cols w:num=\"{}\" w:space=\"{}\"/>", shape.columns, twips(page.gutter)));
         } else {

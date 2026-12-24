@@ -153,3 +153,17 @@ pub(crate) fn definitions_problem(from: &Path, code: &'static str) -> Option<dec
     let message = "The Typst definitions of the document were left out: this format does not support them.";
     Some(decker_doc::Diagnostic::warning(code, place, message))
 }
+
+/// The problem an export without comments and tracked changes makes of a document that has some: a file
+/// for a co-author would hide what is still being discussed. `None` when there are none.
+pub(crate) fn review_problem(document: &decker_doc::Document, code: &'static str) -> Option<decker_doc::Diagnostic> {
+    let review = decker_doc::review(document);
+    let message = match (review.changes.is_empty(), review.comments.is_empty()) {
+        (true, true) => return None,
+        (false, true) => "The tracked changes were written as if they were all accepted.",
+        (true, false) => "The comments were left out.",
+        (false, false) => "The tracked changes were written as if they were all accepted, and the comments left out.",
+    };
+    let hint = "A Word file keeps both.";
+    Some(decker_doc::Diagnostic::warning(code, decker_doc::Place::Document, message).with_hint(hint))
+}

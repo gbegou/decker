@@ -85,6 +85,7 @@ impl Writer<'_> {
             parts.push((String::from("word/commentsExtended.xml"), self.marks.extended(self.document).into_bytes()));
         }
         parts.push((String::from(super::kept::PART), self.kept().into_bytes()));
+        parts.extend(super::kept::beside());
         for media in std::mem::take(&mut self.media) {
             parts.extend(media.files().into_iter().map(|(name, bytes)| (format!("word/media/{name}"), bytes)));
         }
@@ -129,6 +130,10 @@ impl Writer<'_> {
         for (part, kind) in overrides {
             out.push_str(&format!("<Override PartName=\"/{part}\" ContentType=\"{OFFICE_TYPE}.{kind}+xml\"/>"));
         }
+        out.push_str(&format!(
+            "<Override PartName=\"/{}\" ContentType=\"{OFFICE_TYPE}.customXmlProperties+xml\"/>",
+            super::kept::PROPERTIES
+        ));
         out.push_str(
             "<Override PartName=\"/docProps/core.xml\" \
              ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>",
@@ -218,7 +223,7 @@ impl Writer<'_> {
             "{HEAD}<w:settings {NAMESPACES}>{options}\
              <w:footnotePr>{foot}<w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>\
              <w:endnotePr>{end}<w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>\
-             <w:compat><w:compatSetting w:name=\"compatibilityMode\" \
+             <w:compat><w:doNotExpandShiftReturn/><w:compatSetting w:name=\"compatibilityMode\" \
              w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat>\
              <m:mathPr><m:mathFont m:val=\"Cambria Math\"/><m:dispDef/></m:mathPr></w:settings>"
         )

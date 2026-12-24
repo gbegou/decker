@@ -163,6 +163,15 @@ impl Session {
         &self,
         change: impl FnOnce(&mut OpenDocument) -> (T, Option<Done>) + Send + 'static,
     ) -> Option<T> {
+        self.change_later(change)?.recv().ok()
+    }
+
+    /// Runs a function as [`Session::change`] does, without waiting: the answer comes in the
+    /// channel given back. `None` when the session is closed.
+    pub fn change_later<T: Send + 'static>(
+        &self,
+        change: impl FnOnce(&mut OpenDocument) -> (T, Option<Done>) + Send + 'static,
+    ) -> Option<Receiver<T>> {
         let (answer, answered) = channel();
         let change: Change = Box::new(move |open| {
             let (reply, done) = change(open);
@@ -170,15 +179,21 @@ impl Session {
             done
         });
         self.requests.send(Request::Change(change)).ok()?;
-        answered.recv().ok()
+        Some(answered)
     }
 
     /// Waits until the document is typeset as it is now (the requests sent before are
     /// done first), and says how it came out. `None` when the session is closed.
     pub fn settle(&self) -> Option<Settled> {
+        self.settle_later()?.recv().ok()
+    }
+
+    /// Has the document typeset as [`Session::settle`] does, without waiting: how it came out is
+    /// said in the channel given back. `None` when the session is closed.
+    pub fn settle_later(&self) -> Option<Receiver<Settled>> {
         let (answer, answered) = channel();
         self.requests.send(Request::Settle(answer)).ok()?;
-        answered.recv().ok()
+        Some(answered)
     }
 
     /// Stops the thread and waits for it. If the document has unsaved changes, a

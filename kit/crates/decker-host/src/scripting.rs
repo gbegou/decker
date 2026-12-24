@@ -16,7 +16,6 @@
 //! - A script waits: [`Call::Settle`] answers when the pages are typeset, so that what it
 //!   reads or exports next is the document as it is now.
 
-use decker_session::Settled;
 use schemars::JsonSchema;
 use serde::Serialize;
 use ts_rs::TS;
@@ -213,14 +212,7 @@ impl Host {
 
     /// Waits until the typesetter has caught up with a document or a presentation.
     fn settle(&self, session: SessionId) -> Reply {
-        let settled: Option<Settled> = self.settle_for(session).or_else(|| {
-            self.presentations
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get(&session)
-                .and_then(|opened| opened.session().settle())
-        });
-        settled.map_or_else(|| unknown(session), Reply::Settled)
+        self.typeset_now(session).map_or_else(|| unknown(session), Reply::Settled)
     }
 
     /// The page of a slide at a click as a PNG picture.

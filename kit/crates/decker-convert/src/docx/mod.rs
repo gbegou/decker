@@ -9,7 +9,8 @@
 //! ```text
 //! [Content_Types].xml           the type of each part
 //! _rels/.rels                   where the document is (and its properties)
-//! customXml/item1.xml         what Word cannot say, kept for the way back (`kept.rs`)
+//! customXml/item1.xml         what Word cannot say, kept for the way back (`kept.rs`), with
+//! customXml/itemProps1.xml    its properties
 //! docProps/core.xml             title and authors, as the file manager shows them
 //! word/document.xml             the text
 //! word/_rels/document.xml.rels  what the text refers to by an id: styles, pictures…

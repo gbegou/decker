@@ -337,3 +337,25 @@ fn a_long_table_in_two_columns_is_told_for_latex_cuts_none_there() {
     assert!(found.tex.contains("\\begin{tabular}") && !found.tex.contains("longtable"));
     assert_eq!(found.diagnostics.iter().map(|one| one.code).collect::<Vec<_>>(), ["latex.long-table"]);
 }
+
+#[test]
+fn a_thesis_keeps_its_roman_pages_and_its_chapters_on_the_right() {
+    let text = "+++\ntitle = \"T\"\n[layout.page]\ntwo_sided = true\n[layout.headings]\nchapters = true\n\
+                [layout.numbering]\nroman_front_matter = true\n+++\n\n# Preface {.unnumbered}\n\nBefore.\n\n# First\n\n\
+                Text.\n\n# Second\n\nMore.\n";
+    let tex = written(text).tex;
+    assert!(tex.contains("twoside,openright"), "{tex}");
+    assert!(tex.contains("\\begin{document}\n\n\\pagenumbering{roman}\n"), "{tex}");
+    assert!(tex.contains("\\cleardoublepage\n\\pagenumbering{arabic}\n\n\\chapter{First}"), "{tex}");
+    assert_eq!(tex.matches("pagenumbering{arabic}").count(), 1, "{tex}");
+}
+
+#[test]
+fn what_is_still_being_discussed_is_said_to_be_left_out() {
+    let text = "+++\n[[comments]]\nid = 3\ntext = \"Sure?\"\n+++\n\nDeep [shallow]{.deletion author=\"Ana\"} \
+                [water]{.comment id=\"3\"}.\n";
+    let written = written(text);
+    assert!(!written.tex.contains("Sure?"), "{}", written.tex);
+    let said: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
+    assert_eq!(said, ["latex.review"]);
+}

@@ -53,11 +53,7 @@ impl Host {
         session: SessionId,
         change: impl FnOnce(&mut decker_session::OpenPresentation) -> (Reply, bool) + Send + 'static,
     ) -> Reply {
-        let opened = self.presentations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        match opened.get(&session) {
-            Some(opened) => opened.session().change(change).unwrap_or_else(|| unknown(session)),
-            None => unknown(session),
-        }
+        self.on_presentation(session, change).unwrap_or_else(|| unknown(session))
     }
 
     /// Runs a command on a presentation on the spot, so that a command that does not apply is

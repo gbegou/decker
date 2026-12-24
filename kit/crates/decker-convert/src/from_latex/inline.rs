@@ -111,8 +111,11 @@ impl Importer<'_> {
                 for item in &cited.items {
                     self.citations.entry(item.key.clone()).or_insert(node.span);
                 }
+                // `\cite{}`, left to be filled in, cites nothing: brackets around nothing would be text.
+                if !cited.items.is_empty() {
+                    out.push(citation);
+                }
             }
-            out.push(citation);
         } else if let Some(form) = reference_form(name) {
             // `\cref{a,b}` (cleveref) names several labels: one reference each. LaTeX's own
             // commands name one, which may have a comma.

@@ -24,6 +24,10 @@ fn words_are_copied_with_their_style_and_pasted_into_a_line() {
     caret_at(&mut open, 1, 0);
     paste(&mut open, "*cold* ", true);
     assert_eq!(open.source().expect("written"), "Deep *cold* water.\n\n*cold* End.\n");
+    // A space before the words is copied as well.
+    select(&mut open, (0, 4), (0, 9));
+    assert_eq!(open.copied().as_deref(), Some(" *cold*"));
+    caret_at(&mut open, 1, 0);
     // The same text from another program is not source: its stars are stars.
     paste(&mut open, "*not italic*", false);
     assert!(open.source().expect("written").contains("\\*not italic\\*"));

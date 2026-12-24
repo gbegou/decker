@@ -112,6 +112,10 @@ impl Writer<'_> {
         }
         if page.two_sided {
             options.push(String::from("twoside"));
+            if self.layout.headings.chapters {
+                // `report` starts its chapters on any page unless it is told.
+                options.push(String::from("openright"));
+            }
         }
         let class = if self.layout.headings.chapters { "report" } else { "article" };
         let mut out = class_line(class, &options);

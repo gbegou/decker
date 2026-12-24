@@ -83,3 +83,14 @@ fn a_panel_with_a_label_and_the_picture_of_a_video_are_described() {
     let done = typeset_slides(&Engine::new(), &presentation, &files(), &Default::default()).expect("pages");
     done.compiled.pdf("ua-1", None).expect("PDF/UA");
 }
+
+/// An entry of the contents put in anything more than its own element is no entry for PDF/UA.
+#[test]
+fn a_thesis_with_its_contents_is_pdf_ua() {
+    let text = "+++\ntitle = \"T\"\n[layout.headings]\nchapters = true\n+++\n\n::: {.contents}\n:::\n\n\
+                # One\n\nA.\n\n## Under\n\nB.\n\n# Two\n\nC.\n";
+    let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+    let done = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).expect("pages");
+    let request = PdfRequest { metadata: Some(&document.meta.written()), ..ACCESSIBLE };
+    done.compiled.pdf_as(&request).expect("PDF/UA");
+}

@@ -463,7 +463,12 @@ impl Host {
     /// Waits until a document's session has typeset what it was sent: `None` when no such
     /// document is open.
     pub(crate) fn settle_for(&self, id: SessionId) -> Option<decker_session::Settled> {
-        self.sessions().get(&id).and_then(|opened| opened.session.settle())
+        self.settle_document_later(id)?.recv().ok()
+    }
+
+    /// The same without waiting. As for a question, the list of the sessions is free again at once.
+    pub(crate) fn settle_document_later(&self, id: SessionId) -> Option<Receiver<decker_session::Settled>> {
+        self.sessions().get(&id).and_then(|opened| opened.session.settle_later())
     }
 
     /// Runs a function that changes the open document of a session, and waits for its
@@ -473,7 +478,8 @@ impl Host {
         id: SessionId,
         change: impl FnOnce(&mut decker_session::OpenDocument) -> (T, Option<decker_session::Done>) + Send + 'static,
     ) -> Option<T> {
-        self.sessions().get(&id).and_then(|opened| opened.session.change(change))
+        let changed = self.sessions().get(&id).and_then(|opened| opened.session.change_later(change));
+        changed?.recv().ok()
     }
 
     /// Answers the calls that are questions about a document.

@@ -304,12 +304,6 @@ impl Writer<'_> {
     }
 }
 
-/// Whether the main matter starts at this block: a numbered section (or chapter) that
-/// is not an appendix.
-fn starts_main_matter(block: &Block) -> bool {
-    matches!(&block.kind, BlockKind::Heading(heading) if heading.level <= 1 && heading.numbered && !heading.appendix)
-}
-
 /// Writes a document as Typst source.
 ///
 /// ```
@@ -366,7 +360,7 @@ pub fn write_readable(document: &Document, options: &Options) -> String {
 fn content<'a>(document: &'a Document, options: &'a Options) -> (Content, Writer<'a>) {
     let mut writer = Writer::new(document, options);
     // Without a numbered section there is no main matter to tell the front matter from.
-    writer.front = writer.layout.numbering.roman_front_matter && document.blocks().iter().any(starts_main_matter);
+    writer.front = document.main_matter().is_some();
     let mut content = Content::new();
     content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n")));
     if options.notations.is_some() {

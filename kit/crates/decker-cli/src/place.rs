@@ -37,7 +37,8 @@ impl Named {
                     }
                     other => other.to_string(),
                 })?;
-                let full = path.canonicalize().map_err(|error| decker_disk::not_opened(path, &error))?;
+                let full =
+                    decker_session::existing_path(&path).map_err(|error| decker_disk::not_opened(path, &error))?;
                 Ok(Named { folder: copy.folder().to_path_buf(), file: Some(full), _copy: Some(copy) })
             }
         }
@@ -64,7 +65,8 @@ impl Named {
     pub fn like_folder(&self) -> Result<PathBuf, String> {
         match &self.file {
             Some(file) => Ok(file.with_extension("")),
-            None => self.folder.canonicalize().map_err(|error| decker_disk::not_opened(&self.folder, &error)),
+            None => decker_session::existing_path(&self.folder)
+                .map_err(|error| decker_disk::not_opened(&self.folder, &error)),
         }
     }
 

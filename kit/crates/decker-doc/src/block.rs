@@ -296,6 +296,12 @@ pub enum Part {
 }
 
 impl BlockKind {
+    /// Whether the main matter of a document starts at a block of this kind: a numbered section (or
+    /// chapter) that is not an appendix.
+    pub fn starts_main_matter(&self) -> bool {
+        matches!(self, BlockKind::Heading(heading) if heading.level <= 1 && heading.numbered && !heading.appendix)
+    }
+
     /// Whether blocks can continue a block of this kind ([`BlockAttrs::continues`]): so
     /// it is for a theorem, a quotation, a styled paragraph and a list item.
     pub fn holds_blocks(&self) -> bool {

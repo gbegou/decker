@@ -110,6 +110,7 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
             format!("Could not write the document text: {error}."),
         )),
     }
+    preparer.diagnostics.extend(crate::files::review_problem(document, "pandoc.review"));
     Written { markdown, diagnostics: preparer.diagnostics }
 }
 

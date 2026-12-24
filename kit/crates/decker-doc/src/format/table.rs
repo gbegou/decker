@@ -99,8 +99,10 @@ fn split_row(line: &str) -> Vec<String> {
         }
         previous = c;
     }
-    // What follows the last `|` is not a cell.
-    cells.pop();
+    // Markdown written elsewhere may leave the last `|` out: only nothing after it is no cell.
+    if cells.last().is_some_and(|cell| cell.trim().is_empty()) {
+        cells.pop();
+    }
     cells
 }
 

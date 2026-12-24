@@ -24,7 +24,8 @@
 //! What LaTeX cannot be told is not dropped silently: each such place is a
 //! [`Diagnostic`] in what [`write()`] gives.
 //!
-//! Tracked changes are written as if they were all accepted.
+//! Tracked changes are written as if they were all accepted, and comments are left out: the source is what a
+//! journal or arXiv is sent, and others read it there. A warning says so.
 
 mod blocks;
 mod entries;
@@ -91,6 +92,8 @@ struct Writer<'a> {
     packages: BTreeSet<&'static str>,
     /// The kinds of theorems the body uses: each is declared in the preamble.
     theorems: BTreeSet<String>,
+    /// Whether the blocks being written come before the first numbered section, on pages numbered i, ii, iii.
+    front: bool,
     /// Whether an appendix was started: `\appendix` is written once.
     appendix: bool,
     /// Whether the document has an index: marks in its text, or the list itself.
@@ -143,6 +146,7 @@ fn write_with(document: &Document, notations: Option<&Spelled>, beside: &Beside)
         let said = |why: &String| Diagnostic::warning("latex.notation", Place::Document, why.clone());
         notations.problems.iter().map(said).collect::<Vec<_>>()
     }));
+    written.diagnostics.extend(crate::files::review_problem(document, "latex.review"));
     written.diagnostics.extend(beside.diagnostics.iter().cloned());
     written
 }
@@ -155,6 +159,8 @@ fn write_for(
     beside: &Beside,
 ) -> (Written, BTreeSet<char>) {
     let layout = resolve(&document.layout, &document.meta.language);
+    // The class of a journal numbers the pages its own way.
+    let front = layout.latex_class.name.is_empty() && document.main_matter().is_some();
     let mut writer = Writer {
         document,
         layout,
@@ -164,6 +170,7 @@ fn write_for(
         beyond: BTreeSet::new(),
         packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
         theorems: BTreeSet::new(),
+        front,
         appendix: false,
         indexed: false,
         cited: false,
@@ -175,7 +182,8 @@ fn write_for(
     };
     // The body first: it tells which packages and theorems the preamble declares.
     let body = writer.body();
-    let title = writer.title();
+    let numbered = if front { "\\pagenumbering{roman}\n\n" } else { "" };
+    let title = format!("{numbered}{}", writer.title());
     let preamble = writer.preamble(&format!("{title}{body}"));
     let tex = format!("{preamble}\n\\begin{{document}}\n\n{title}{body}\\end{{document}}\n");
     let mut languages = writer.languages;

@@ -137,6 +137,36 @@ fn text(depth: u32) -> BoxedStrategy<Text> {
     proptest::collection::vec(inline(depth), 0..6).prop_map(Text::from_inlines).boxed()
 }
 
+/// A text as a paragraph keeps it: without the ordinary spaces at its ends and after a line break, which no
+/// reader of Markdown keeps. Those in a styled, commented or changed passage are inside its signs, and stay.
+fn without_edge_spaces(text: &Text) -> Text {
+    let mut kept: Vec<Inline> = Vec::new();
+    for inline in text.inlines() {
+        let mut inline = inline.clone();
+        let starts = kept.last().is_none_or(|before| before.kind == InlineKind::LineBreak);
+        if starts && !trim(&mut inline, |words| words.trim_start_matches(' ')) {
+            continue;
+        }
+        kept.push(inline);
+    }
+    if kept.last_mut().is_some_and(|last| !trim(last, |words| words.trim_end_matches(' '))) {
+        kept.pop();
+    }
+    Text::from_inlines(kept)
+}
+
+/// Trims an element that is ordinary words, and says whether anything is left of it.
+fn trim(inline: &mut Inline, trimmed: fn(&str) -> &str) -> bool {
+    let ordinary = inline.revision.is_none() && inline.comments.is_empty();
+    match &mut inline.kind {
+        InlineKind::Run(run) if ordinary && run.style == CharStyle::default() => {
+            run.text = trimmed(&run.text).to_string();
+            !run.text.is_empty()
+        }
+        _ => true,
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(3000))]
 
@@ -150,7 +180,7 @@ proptest! {
     #[test]
     fn a_text_written_in_sentences_reads_back_the_same(text in text(1)) {
         let written = markdown::write(&text);
-        prop_assert_eq!(markdown::read(&written, &names()), text, "written as {}", written);
+        prop_assert_eq!(markdown::read(&written, &names()), without_edge_spaces(&text), "written as {}", written);
     }
 
     #[test]

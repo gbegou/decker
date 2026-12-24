@@ -18,7 +18,7 @@ use decker_text::{InlineKind, Revision, Text};
 
 use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
 use super::numbering::{APPENDICES, BULLETS, LEVELS};
-use super::sections::{Shape, Start};
+use super::sections::{PageNumbers, Shape, Start};
 use super::Writer;
 
 /// The paragraph Word needs between two tables, which it would otherwise join into one:
@@ -59,6 +59,8 @@ struct Flow {
     /// The first page of the current section opens the document or a chapter: it has no
     /// running head.
     opens: bool,
+    /// How the pages of the current section are numbered.
+    pages: PageNumbers,
     /// What was written last ends with a table.
     after_table: bool,
 }
@@ -67,6 +69,8 @@ impl Writer<'_> {
     /// The body: what goes inside `<w:body>`.
     pub(super) fn body(&mut self) -> String {
         let normal = Shape { landscape: false, columns: self.layout.page.columns };
+        let document = self.document;
+        let main_matter = document.main_matter();
         let mut flow = Flow {
             container: Container::Nothing,
             list: None,
@@ -74,6 +78,7 @@ impl Writer<'_> {
             shape: normal,
             start: Start::Page,
             opens: true,
+            pages: if main_matter.is_some() { PageNumbers::Front } else { PageNumbers::GoOn },
             after_table: false,
         };
         let mut out = self.title_block();
@@ -81,23 +86,17 @@ impl Writer<'_> {
             // The title block spans the columns: a section of one column of its own.
             flow.shape = Shape { landscape: false, columns: 1 };
         }
-        let document = self.document;
-        // A chapter asks for its page itself: with this one there would be an empty page.
-        let asked = document.blocks().first().is_some_and(|block| self.starts_page(block));
+        // A chapter asks for its page itself: with this one there would be an empty page. So does the first
+        // section after the pages numbered i, ii, iii.
+        let asks = |block: &Block| self.starts_page(block) || Some(block.id) == main_matter;
+        let asked = document.blocks().first().is_some_and(asks);
         if !out.is_empty() && self.layout.page.title_page && !asked {
             out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
         }
         for block in document.blocks() {
             self.block = block.id;
-            let wanted = if block.attrs.continues { flow.shape } else { self.shape_of(block) };
-            let entries = matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) && self.bibliography.any();
-            if entries && !self.listed {
-                out.push_str(&self.before_entries(&mut flow, wanted));
-            } else if self.starts_page(block) && self.chapters_are_sections() && !out.is_empty() {
-                out.push_str(&self.begin_chapter(&mut flow, wanted));
-            } else {
-                out.push_str(&self.turn(&mut flow, wanted));
-            }
+            let before = self.before_block(block, &mut flow, out.is_empty());
+            out.push_str(&before);
             let written = self.write_block(block, &mut flow);
             if flow.after_table && written.starts_with("<w:tbl>") {
                 out.push_str(SPACER);
@@ -122,8 +121,31 @@ impl Writer<'_> {
         }
         // Notes of what follows the list of entries have nowhere else to go.
         self.notes_due = true;
-        out.push_str(&self.section(flow.shape, flow.start, flow.opens));
+        out.push_str(&self.section(flow.shape, flow.start, flow.opens, flow.pages));
         out
+    }
+
+    /// What comes before a block: the end of the section, when the block starts another. `first`: nothing
+    /// is written yet.
+    fn before_block(&mut self, block: &Block, flow: &mut Flow, first: bool) -> String {
+        let wanted = if block.attrs.continues { flow.shape } else { self.shape_of(block) };
+        let entries = matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) && self.bibliography.any();
+        let chapter = self.starts_page(block) && self.chapters_are_sections();
+        if flow.pages == PageNumbers::Front && block.kind.starts_main_matter() {
+            let ended = match (first, chapter) {
+                (true, _) => String::new(),
+                (false, true) => self.begin_chapter(flow, wanted),
+                (false, false) => self.end_section(flow, wanted, Start::Page),
+            };
+            flow.pages = PageNumbers::StartAgain;
+            ended
+        } else if entries && !self.listed {
+            self.before_entries(flow, wanted)
+        } else if chapter && !first {
+            self.begin_chapter(flow, wanted)
+        } else {
+            self.turn(flow, wanted)
+        }
     }
 
     /// Whether a block starts a page: a chapter, or a list whose title is that of one, in a
@@ -214,7 +236,10 @@ impl Writer<'_> {
 
     /// Ends the current section; the next has the shape `wanted` and starts at `start`.
     fn end_section(&mut self, flow: &mut Flow, wanted: Shape, start: Start) -> String {
-        let ended = section_break(&self.section(flow.shape, flow.start, flow.opens));
+        let ended = section_break(&self.section(flow.shape, flow.start, flow.opens, flow.pages));
+        if flow.pages == PageNumbers::StartAgain {
+            flow.pages = PageNumbers::GoOn;
+        }
         flow.start = start;
         flow.shape = wanted;
         flow.opens = false;

@@ -70,7 +70,7 @@ impl Writer<'_> {
         }
         // So does the first numbered section after front matter numbered i, ii, iii:
         // the pages count from 1 again.
-        if self.front && super::starts_main_matter(block) {
+        if self.front && block.kind.starts_main_matter() {
             self.front = false;
             let rule = Call::new("decker.main-matter");
             // The blank page a chapter may need before it is still of the front matter.

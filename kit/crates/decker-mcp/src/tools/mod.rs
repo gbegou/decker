@@ -37,6 +37,7 @@ mod slide_edits;
 mod slides_read;
 mod words;
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
 use schemars::JsonSchema;
@@ -121,13 +122,21 @@ impl Tool {
         self
     }
 
-    /// Does what the tool does.
+    /// Does what the tool does. A failure inside it is an answer too: the server goes on, and what
+    /// waits after this call is not lost with it.
     ///
     /// # Errors
     ///
     /// Why it did not, or the question to ask first (see [`crate::outcome::Stop`]).
     pub fn run(&self, desk: &Desk, caller: &Caller, arguments: Value) -> Answer {
-        (self.run)(desk, caller, arguments)
+        let run = AssertUnwindSafe(|| (self.run)(desk, caller, arguments));
+        catch_unwind(run).unwrap_or_else(|_| {
+            log::error!("the tool {} failed", self.name);
+            Err(refuse(
+                "Something failed inside decker during this call. Read the document again before you go on: a part \
+                 of what was asked may have been done.",
+            ))
+        })
     }
 
     /// The tool as the protocol lists it.
@@ -198,6 +207,17 @@ proposal the person takes or not. Read `research_profile` before a summary or ke
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::outcome::Stop;
+
+    #[test]
+    fn a_tool_that_fails_inside_answers_all_the_same() {
+        let tool = Tool::new("break", "Break", Effect::Reads, "Fails.", |_, _, _: serde_json::Map<String, Value>| {
+            panic!("a failure of decker itself")
+        });
+        let caller = Caller::default();
+        let answer = tool.run(&Desk::alone(decker_host::Host::new(|_| {})), &caller, json!({}));
+        assert!(matches!(answer, Err(Stop::Refused(why)) if why.contains("inside decker")));
+    }
 
     #[test]
     fn every_tool_is_described_within_reason() {

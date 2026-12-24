@@ -366,3 +366,49 @@ fn the_journals_of_roman_numerals_have_their_headings_and_captions_as_printed() 
     assert!(document.contains(">I.A<"), "a reference names the section too: {document}");
     assert!(document.contains(">A.1<"), "the appendices are numbered as they print: {document}");
 }
+
+#[test]
+fn pages_before_the_first_numbered_section_have_roman_numbers() {
+    let text = "+++\ntitle = \"T\"\n[layout.numbering]\nroman_front_matter = true\n+++\n\n\
+                # Preface {.unnumbered}\n\nBefore.\n\n# First\n\nText.\n";
+    let document = body(text);
+    let front = document.find("<w:pgNumType w:fmt=\"lowerRoman\"/>").expect("a front matter");
+    let main = document.find("<w:pgNumType w:start=\"1\"/>").expect("a main matter");
+    assert!(document.find("Before.").expect("written") < front && front < document.find("First").expect("written"));
+    assert!(front < main);
+    // Without a numbered section there is no front matter.
+    let plain = body("+++\n[layout.numbering]\nroman_front_matter = true\n+++\n\nText.\n");
+    assert!(!plain.contains("pgNumType"), "{plain}");
+}
+
+#[test]
+fn a_chapter_says_its_word_once_where_it_starts_and_where_it_is_cited() {
+    let text = "+++\n[layout.headings]\nchapters = true\n+++\n\nSee @sec:one.\n\n# One {#sec:one}\n\n\
+                # Tables {#sec:tables .appendix}\n\nAnd @sec:tables.\n";
+    let (written, parts) = exported(text);
+    let numbering = part(&parts, "word/numbering.xml");
+    assert!(numbering.contains("w:val=\"Chapter %1\"") && numbering.contains("w:val=\"Appendix %1\""), "{numbering}");
+    // Word puts the number with its word in the place of the field.
+    let document = part(&parts, "word/document.xml");
+    assert_eq!(document.matches(">Chapter\u{a0}1</w:t>").count(), 1, "{document}");
+    assert!(!document.contains(">Chapter\u{a0}</w:t>"), "{document}");
+    let back = crate::from_docx::read(&written.bytes).expect("read back").document;
+    let back = decker_doc::format::write(&back).expect("written");
+    assert!(back.contains("See @sec:one.") && back.contains("And @sec:tables."), "{back}");
+}
+
+#[test]
+fn the_first_chapter_after_the_roman_pages_has_no_running_head_and_starts_at_one() {
+    let (_, parts) = exported(
+        "+++\ntitle = \"T\"\n[layout.numbering]\nroman_front_matter = true\n[layout.headings]\nchapters = true\n\
+         [layout.running.header]\nleft = \"In\"\n+++\n\nIntro.\n\n# One\n\nA.\n\n# Two\n\nB.\n",
+    );
+    let document = part(&parts, "word/document.xml");
+    let sections: Vec<&str> = document.split("<w:sectPr>").skip(1).collect();
+    let numbers = ["<w:pgNumType w:fmt=\"lowerRoman\"/>", "<w:pgNumType w:start=\"1\"/>", "<w:cols"];
+    assert_eq!(sections.len(), 3, "{document}");
+    for (section, numbers) in sections.iter().zip(numbers) {
+        assert!(section.contains("<w:titlePg/>") && section.contains(numbers), "{section}");
+    }
+    assert!(!sections[2].contains("pgNumType"), "{document}");
+}

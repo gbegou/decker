@@ -30,8 +30,9 @@ def test_a_program_that_is_not_decker_is_refused(monkeypatch: pytest.MonkeyPatch
         fake.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(3)\n")
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("DECKER_BIN", str(fake))
-    with pytest.raises(decker.ConnectionLost):
+    with pytest.raises(decker.ConnectionLost) as lost:
         decker.open(tmp_path)
+    assert str(fake) in str(lost.value), "it does not say which program was started"
 
 
 def test_a_program_of_another_version_is_a_version_mismatch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, program: str):

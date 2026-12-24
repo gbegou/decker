@@ -77,6 +77,8 @@ Overleaf.
   `date` becomes `year`). Your own file does not change.
 - **SVG pictures** are converted to PDF. In a Word file or a PowerPoint deck, an SVG goes with a PNG of it, for
   programs that do not draw SVG.
+- **Comments and tracked changes** stay in your document: a journal or arXiv shows the source to others. The export says
+  so, and writes the changes as if you had accepted them all.
 - **Long tables** go on the next page in one column (`longtable`). LaTeX cannot do that in two columns: the export says
   so, and you may have to make two tables.
 

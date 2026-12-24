@@ -185,7 +185,12 @@ impl Writer {
             }
         }
         self.close_down_to(0);
-        self.flush();
+        self.end_spaces();
+        // A backslash with no line after it would be read as one: the last break has its other form.
+        if self.line_start && self.out.ends_with("\\\n") {
+            self.out.truncate(self.out.len() - 2);
+            self.out.push_str("<br>");
+        }
         with_sentence_breaks(&self.out, &self.breaks)
     }
 
@@ -356,8 +361,32 @@ impl Writer {
         self.put_spaces(&pending);
     }
 
-    /// Writes spaces, noting those that may become line breaks.
+    /// Writes the spaces that were waiting at the end of the text. A reader drops ordinary spaces there;
+    /// one of another kind (a space that does not break) was put on purpose, and a span keeps it. On one
+    /// line (a note, a cell) all are kept: what is around the text says where it ends.
+    fn end_spaces(&mut self) {
+        let pending = std::mem::take(&mut self.pending);
+        let kept = if self.one_line { pending.as_str() } else { pending.trim_end_matches(' ') };
+        if kept.ends_with(' ') {
+            self.put_spaces(kept);
+        } else if let Some((at, last)) = kept.char_indices().next_back() {
+            self.put_spaces(&kept[..at]);
+            self.put(&format!("[{last}]{{}}"));
+        }
+    }
+
+    /// Writes spaces, noting those that may become line breaks. At the start of a line they are written as
+    /// at the end of the text (see [`Writer::end_spaces`]).
     fn put_spaces(&mut self, spaces: &str) {
+        let mut spaces = spaces;
+        if self.line_start && !(self.one_line && spaces.starts_with(' ')) {
+            spaces = spaces.trim_start_matches(' ');
+            let mut inside = spaces.chars();
+            if let Some(first) = inside.next() {
+                self.put(&format!("[{first}]{{}}"));
+                spaces = inside.as_str();
+            }
+        }
         if spaces.is_empty() {
             return;
         }
