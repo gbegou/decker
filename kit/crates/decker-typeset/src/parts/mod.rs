@@ -3,8 +3,8 @@
 //! Typst lays a document out again and again until its numbers hold, and after a formula is
 //! added near the start nearly every page has to be made again: in a thesis that takes more than
 //! a second. But a chapter starts a page, so its pages depend on the other chapters by numbers
-//! and places only: what a reference prints, how many pages come before. So each chapter is
-//! compiled as a source of its own, against one **table** of the numbers and places of all the
+//! and places only: what a reference prints, how many pages come before. So each chapter (or a few
+//! short ones together) is compiled as a source of its own, against one **table** of the numbers and places of all the
 //! parts, and three things follow:
 //!
 //! - after a key, the chapter it is in is laid out, and the others are only asked whether what
@@ -38,6 +38,7 @@ use typst::layout::PagedDocument;
 use typst::syntax::{FileId, Source, VirtualPath};
 
 pub(crate) use cut::can_be_cut;
+pub(crate) use cut::Cutting;
 use cut::{cut, Cut};
 use table::Laid;
 
@@ -76,15 +77,15 @@ struct Rounds<'a> {
 pub(crate) fn compile(
     desk: &Desk<'_>,
     written: &Written,
-    odd: bool,
+    cutting: Cutting,
     before: Option<&Parts>,
 ) -> Option<Result<Compiled, CompileError>> {
-    let cuts = cut(written);
-    // A chapter is known by its first block, whatever is added or taken out before it.
+    // A part is known by its first block, whatever is added or taken out before it.
     let kept: HashMap<u64, &Arc<Laid>> =
         before.iter().flat_map(|before| &before.parts).map(|(cut, laid)| (cut.key, laid)).collect();
+    let cuts = cut(written, cutting.shortest, |key| kept.contains_key(&key));
     let laid = cuts.iter().map(|cut| kept.get(&cut.key).map(|laid| Arc::clone(laid))).collect();
-    let mut rounds = Rounds { desk, cuts, laid, odd, layouts: 0 };
+    let mut rounds = Rounds { desk, cuts, laid, odd: cutting.odd, layouts: 0 };
     let settled = roomy(|| rounds.settle());
     log::debug!("typst: {} parts, laid out {} times", rounds.cuts.len(), rounds.layouts);
     match settled {

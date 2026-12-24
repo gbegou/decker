@@ -170,7 +170,7 @@ pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, odd: bool) -> Introspe
 }
 
 /// The pages of the parts, one after the other, each with its number, and the blank ones that
-/// bring a chapter to a page on the right. `true` beside a part: its pages count from 1.
+/// bring a chapter to a page on the right. `true` beside a part: its first page is page 1.
 pub(super) fn joined<'a>(parts: impl Iterator<Item = (&'a Laid, bool)>, odd: bool) -> Vec<Page> {
     let mut pages: Vec<Page> = Vec::new();
     let mut count = 0;
@@ -182,8 +182,12 @@ pub(super) fn joined<'a>(parts: impl Iterator<Item = (&'a Laid, bool)>, odd: boo
         if restarts {
             count = 0;
         }
-        for page in &part.pages {
+        for (rank, page) in part.pages.iter().enumerate() {
             count += 1;
+            // Typst counted from 1 in the part: a jump is where the main matter starts.
+            if rank > 0 && page.number != part.pages[rank - 1].number + 1 {
+                count = page.number;
+            }
             pages.push(Page { number: count, ..page.clone() });
         }
     }

@@ -227,3 +227,29 @@ fn first_blocks(document: &Document) -> Option<usize> {
     let left: usize = document.blocks()[last + 1..].iter().map(size).sum();
     (left > FIRST).then_some(last)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pdf_is_made_of_the_document_typeset_as_one_even_when_its_pages_were_made_by_parts() {
+        let place = tempfile::tempdir().expect("a folder");
+        let text = "+++\ntitle = \"T\"\n[layout.headings]\nchapters = true\n+++\n\n::: {.contents}\n:::\n\n\
+                    # One {#sec:one}\n\nSee @sec:two.\n\n# Two {#sec:two}\n\nSee @sec:one.\n";
+        std::fs::write(place.path().join("document.md"), text).expect("written");
+        let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
+        let engine = Engine::new();
+        let mut job = open.job();
+        job.options.by_parts = ByParts::Always;
+        open.take(job.run(&engine));
+        assert!(open.view.compiled().is_some_and(decker_typeset::Compiled::is_by_parts));
+        let pdf = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
+
+        open.refresh(&engine);
+        assert!(!open.view.compiled().is_some_and(decker_typeset::Compiled::is_by_parts));
+        let whole = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
+        // The time they were made is all that differs. Without the links it would be much shorter.
+        assert!(pdf.starts_with(b"%PDF") && pdf.len().abs_diff(whole.len()) < 50, "{} {}", pdf.len(), whole.len());
+    }
+}

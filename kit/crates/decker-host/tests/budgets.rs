@@ -1,5 +1,5 @@
 //! What must stay fast as a document grows: a key in a paper of a hundred pages, opening it,
-//! and a talk of two hundred slides.
+//! a thesis of more than two hundred, and a talk of two hundred slides.
 //!
 //! Two times are held for a key: until it is **shown** (the first event that brings it, which must
 //! not depend on the length), and until the pages have **settled** (typeset whole).
@@ -15,6 +15,8 @@ use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use decker_corpus::long::{Filling, Long};
+use decker_doc::edit::Command;
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
 
@@ -141,6 +143,68 @@ fn a_key_in_a_paper_of_a_hundred_pages_shows_within_the_budget() {
     assert!(opening < budget(15_000, 90_000), "opening took {opening:?}");
     assert!(typical < budget(150, 1_500), "a key took {typical:?} to show");
     assert!(settling < budget(3_000, 15_000), "the pages took {settling:?} to settle");
+}
+
+/// Types a letter and gives the time until the pages have settled.
+fn letter(host: &Host, received: &Receiver<Value>, revision: u64) -> Duration {
+    let started = Instant::now();
+    call(host, "Input", json!({"session": 1, "input": {"type": "Type", "value": "a"}}));
+    settled(received, revision);
+    started.elapsed()
+}
+
+#[test]
+fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
+    let _alone = alone();
+    let place = tempfile::tempdir().expect("a folder");
+    let long = Long { filling: Filling::Thesis, pages: size(225, 12) };
+    long.write_to(place.path()).expect("written");
+    let text = long.document().replacen("\n+++\n\n", "\n[layout.headings]\nchapters = true\n+++\n\n", 1);
+    std::fs::write(place.path().join("document.md"), text).expect("written");
+    let (host, received) = host();
+    let started = Instant::now();
+    call(&host, "Open", json!({"path": place.path(), "author": "Ana"}));
+    let whole = settled(&received, 0);
+    let opening = started.elapsed();
+    let count = whole["page_count"].as_u64().unwrap_or_default();
+    assert!(count >= size(200, 12) as u64, "{count} pages");
+
+    // A letter in a chapter of the middle: no number changes.
+    let outline = call(&host, "Outline", json!({"session": 1}));
+    let titles = outline["value"].as_array().expect("a list");
+    let block = titles[titles.len() / 2]["block"].as_u64().expect("a section") + 1;
+    let caret = json!({"block": block, "part": {"type": "Body"}, "offset": 4});
+    let select = json!({"type": "Select", "value": {"type": "Text", "value": {"anchor": caret, "focus": caret}}});
+    call(&host, "Input", json!({"session": 1, "input": select}));
+    let mut letters: Vec<Duration> = (1..=5).map(|revision| letter(&host, &received, revision)).collect();
+    letters.sort();
+
+    // A formula there: every one after it has another number.
+    let equation = decker_doc::Equation { source: String::from("z = 1"), numbered: true, ..Default::default() };
+    let kind = Box::new(decker_doc::BlockKind::Equation(equation));
+    let command = Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false };
+    let started = Instant::now();
+    call(&host, "Run", json!({"session": 1, "command": command, "before": null}));
+    settled(&received, 6);
+    let formula = started.elapsed();
+
+    // The PDF is made of the document typeset as one, however the pages of the window are.
+    let started = Instant::now();
+    let pdf = place.path().join("thesis.pdf");
+    call(&host, "ExportPdf", json!({"session": 1, "path": pdf}));
+    let export = started.elapsed();
+    let pdf = std::fs::read(&pdf).expect("the PDF");
+    assert!(pdf.starts_with(b"%PDF"));
+    println!(
+        "{count} pages: all in {opening:?}; a letter settles in {:?} (longest {:?}), a formula in {formula:?}; \
+         the PDF is written in {export:?}",
+        letters[2], letters[4]
+    );
+    assert!(opening < budget(20_000, 90_000), "opening took {opening:?}");
+    // The pause that waits for the next key is counted (`typesetting.rs`): a quarter of a second.
+    assert!(letters[2] < budget(2_000, 15_000), "a letter took {:?} to settle", letters[2]);
+    assert!(formula < budget(5_000, 30_000), "a formula took {formula:?} to settle");
+    assert!(export < budget(30_000, 90_000), "the PDF took {export:?}");
 }
 
 #[test]

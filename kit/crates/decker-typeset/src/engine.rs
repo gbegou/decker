@@ -25,7 +25,7 @@ use crate::compile;
 use crate::drawing::{Kept, KeptDrawings};
 use crate::files::Files;
 use crate::geometry::span_starts;
-use crate::parts::{self, Parts};
+use crate::parts::{self, Cutting, Parts};
 use crate::timing;
 use crate::write::Written;
 
@@ -334,14 +334,14 @@ impl Engine {
     }
 
     /// Compiles a document by parts, a chapter at a time, starting from its pages of a moment ago
-    /// (see `parts/mod.rs`). `odd`: chapters start on a page on the right. `None` when it must be
+    /// (see `parts/mod.rs`). `None` when it must be
     /// compiled whole.
     pub(crate) fn compile_by_parts(
         &self,
         written: &Written,
         files: &Files,
         modules: &[(&str, &str)],
-        odd: bool,
+        cutting: Cutting,
         before: Option<&Compiled>,
     ) -> Option<Result<Compiled, CompileError>> {
         let before = before.and_then(|before| match &before.origin {
@@ -349,7 +349,7 @@ impl Engine {
             Origin::Parts(parts) => Some(parts.as_ref()),
         });
         let started = Instant::now();
-        let compiled = parts::compile(&self.desk(files, modules), written, odd, before);
+        let compiled = parts::compile(&self.desk(files, modules), written, cutting, before);
         let (took, failed) = (started.elapsed(), !matches!(compiled, Some(Ok(_))));
         timing::note(took, failed);
         log::debug!("typst: by parts in {:.1} ms{}", took.as_secs_f64() * 1e3, if failed { ", refused" } else { "" });

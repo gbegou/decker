@@ -17,11 +17,14 @@ struct Bench {
     engine: Engine,
     files: Files,
     options: Options,
+    /// How it is typeset by parts.
+    way: ByParts,
 }
 
 impl Bench {
     fn new(files: Vec<(&str, String)>) -> Bench {
-        let mut bench = Bench { engine: Engine::new(), files: Files::none(), options: Options::default() };
+        let mut bench =
+            Bench { engine: Engine::new(), files: Files::none(), options: Options::default(), way: ByParts::Always };
         for (name, content) in files {
             if name.ends_with(".bib") {
                 bench.options = bench.options.with_bibliography(&content);
@@ -33,7 +36,7 @@ impl Bench {
 
     /// Typesets by parts, from the pages of a moment ago.
     fn parts(&self, document: &Document, before: Option<&Typeset>) -> Typeset {
-        let options = Options { by_parts: ByParts::Always, ..self.options.clone() };
+        let options = Options { by_parts: self.way, ..self.options.clone() };
         typeset_after(&self.engine, document, &self.files, &options, before).expect("pages")
     }
 
@@ -181,10 +184,12 @@ fn the_benchmark_thesis_is_the_same_by_parts() {
 #[test]
 #[ignore = "typesets more than two hundred pages, several times"]
 fn a_thesis_of_two_hundred_pages_is_the_same_by_parts_after_each_edit() {
-    let (bench, document) = long(225);
+    let (mut bench, document) = long(270);
+    // As in a window: chapters of four pages go together.
+    bench.way = ByParts::WhenLong;
     let first = bench.same(&document, None, "at first");
     assert!(first.compiled.page_count() > 200, "{} pages", first.compiled.page_count());
-    let long = Long { filling: Filling::Thesis, pages: 225 };
+    let long = Long { filling: Filling::Thesis, pages: 270 };
     let start = long.document();
     let middle = start.len() / 2 + start[start.len() / 2..].find("\n\n").expect("a paragraph");
     let mut last = first;

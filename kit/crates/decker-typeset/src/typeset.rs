@@ -14,7 +14,7 @@ use decker_doc::{BlockId, Document};
 
 use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
-use crate::parts::can_be_cut;
+use crate::parts::{can_be_cut, Cutting};
 use crate::source::Placed;
 use crate::write::{write, ByParts, Options, Written, DEFINITIONS_FILE};
 
@@ -105,7 +105,7 @@ pub fn typeset_after(
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
     // Once refused by parts, a document is typeset whole until it is opened again.
     let mut whole = before.is_some_and(|before| matches!(before.compiled.origin, Origin::Whole { only: true, .. }));
-    let odd = chapters_on_the_right(document);
+    let cutting = Cutting { odd: chapters_on_the_right(document), shortest: shortest(&options) };
     let mut round = 0;
     loop {
         let written = write(document, &options);
@@ -113,7 +113,7 @@ pub fn typeset_after(
         let from = before.map(|before| &before.compiled);
         let mut parted = None;
         if !whole && by_parts(document, &options, &written, from) {
-            parted = engine.compile_by_parts(&written, files, &modules, odd, from);
+            parted = engine.compile_by_parts(&written, files, &modules, cutting, from);
             whole = parted.is_none();
         }
         let was_parted = parted.is_some();
@@ -194,6 +194,16 @@ fn by_parts(document: &Document, options: &Options, written: &Written, from: Opt
         ByParts::Always => true,
     };
     wanted && !written.chapters.is_empty() && can_be_cut(document, options)
+}
+
+/// The least length of the source of a part, in bytes: that of some 20 pages. For the tests, each
+/// chapter is a part.
+fn shortest(options: &Options) -> usize {
+    if options.by_parts == ByParts::Always {
+        0
+    } else {
+        LONG / 4
+    }
 }
 
 /// Whether the chapters of a document start on a page on the right.
