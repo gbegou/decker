@@ -347,7 +347,7 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
         ExportFormat::TypstProject => {
             let (files, options) = open.typesetting_of(SlidesPdf::Handout);
             decker_convert::typst_project::export_presentation(engine, open.presentation(), &files, &options, to)
-                .map(|_| Vec::new())
+                .map(|(_, problems)| problems)
                 .map_err(|error| error.to_string())
         }
         ExportFormat::Latex | ExportFormat::Pandoc | ExportFormat::Word => {

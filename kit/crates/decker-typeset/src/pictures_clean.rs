@@ -1,4 +1,5 @@
-//! Taking out of a PDF what its photographs say of who took them, for an anonymous file.
+//! Taking out of a PDF what its photographs say of who took them, for an anonymous file; and out of a
+//! photograph alone, for the other formats.
 //!
 //! Typst puts a JPEG picture in a PDF as it is, and a camera or a phone writes in it the name of
 //! its owner, its serial number, the place and the time (EXIF, XMP, IPTC). The other pictures
@@ -23,6 +24,42 @@ pub(crate) fn clean(pdf: &mut [u8]) {
         }
         from = end;
     }
+}
+
+/// A JPEG photograph without what the camera and its owner wrote in it, for a file that is copied
+/// as it is (a Word file, a LaTeX folder). The picture turns as it did: which side is up is the one
+/// thing kept.
+///
+/// ```
+/// let photograph = b"\xFF\xD8\xFF\xFE\0\x05Ana\xFF\xD9";
+/// assert!(!decker_typeset::clean_photograph(photograph).windows(3).any(|three| three == b"Ana"));
+/// ```
+pub fn clean_photograph(jpeg: &[u8]) -> Vec<u8> {
+    let mut clean = jpeg.to_vec();
+    clean_jpeg(&mut clean);
+    if let Some(side @ 2..=8) = side_up(jpeg) {
+        // The smallest EXIF there is: a segment of 34 bytes with one entry.
+        let mut exif = b"\xFF\xE1\0\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
+        exif.extend([side, 0, 0, 0, 0, 0, 0]);
+        clean.splice(2..2, exif);
+    }
+    clean
+}
+
+/// Which side of a photograph is up, from its EXIF data: 1 for the picture as it is stored, 2 to
+/// 8 for one to be turned or mirrored.
+fn side_up(jpeg: &[u8]) -> Option<u8> {
+    // The data comes before the pixels, in the first segments.
+    let exif = &jpeg[find(jpeg, b"Exif\0\0")? + 6..];
+    let little = exif.starts_with(b"II");
+    let two = |at: usize| {
+        let bytes = [*exif.get(at)?, *exif.get(at + 1)?];
+        Some(if little { u16::from_le_bytes(bytes) } else { u16::from_be_bytes(bytes) })
+    };
+    let list = usize::from(two(if little { 4 } else { 6 })?);
+    // Entries of twelve bytes: what it is, the kind of number, how many, the number.
+    let entry = (0..usize::from(two(list)?)).map(|rank| list + 2 + 12 * rank).find(|at| two(*at) == Some(0x0112))?;
+    u8::try_from(two(entry + 8)?).ok()
 }
 
 /// Where the data of the next stream of a PDF starts and ends, looking from `from` on.
@@ -144,10 +181,27 @@ mod tests {
     }
 
     #[test]
+    fn a_photograph_alone_still_turns() {
+        for (order, entry) in [
+            (&b"MM\0*\0\0\0\x08\0\x01"[..], &b"\x01\x12\0\x03\0\0\0\x01\0\x06\0\0"[..]),
+            (b"II*\0\x08\0\0\0\x01\0", b"\x12\x01\x03\0\x01\0\0\0\x06\0\0\0"),
+        ] {
+            let exif = segment(0xE1, &[b"Exif\0\0", order, entry, b"\0\0\0\0Ana"].concat());
+            let end = segment(0xDA, b"scan");
+            let clean = clean_photograph(&[&[0xFF, 0xD8][..], &exif, &end, &[7, 0xFF, 0xD9]].concat());
+            assert_eq!(find(&clean, b"Ana"), None);
+            assert_eq!(side_up(&clean), Some(6));
+            // The segment put in is whole: the one after it starts where it says.
+            assert_eq!(clean[2..6], [0xFF, 0xE1, 0, 34]);
+            assert_eq!(clean[38..40], [0xFF, 0xE1]);
+        }
+    }
+
+    #[test]
     fn a_damaged_picture_or_file_is_no_reason_to_stop() {
         let whole = [&[0xFF, 0xD8][..], &segment(0xE1, b"Exif"), &segment(0xDA, b"s"), &[1, 2, 0xFF, 0xD9]].concat();
         for length in 0..whole.len() {
-            clean_jpeg(&mut whole[..length].to_vec());
+            clean_photograph(&whole[..length]);
             let file = [b"1 0 obj <</Length 900>>\nstream\n", &whole[..length], b"\nendstream"].concat();
             clean(&mut file.clone());
         }

@@ -5,6 +5,10 @@ width = 960.0
 height = 540.0
 preamble = "#let depth = $h$"
 
+[file]
+subject = "Waves & tides"
+date = "2026-12-24"
+
 [[authors]]
 name = "Ana Lopes"
 
@@ -132,6 +136,7 @@ rect = [660.0, 129.6, 260.0, 200.0]
 
 [[slides.elements]]
 type = "formula"
+alt = "The <depth> & the width"
 rect = [660.0, 360.0, 260.0, 100.0]
 source = "F = G (m_1 m_2) / r^2"
 

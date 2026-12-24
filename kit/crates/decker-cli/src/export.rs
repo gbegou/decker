@@ -119,8 +119,10 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         Format::Typst => {
             let files = companions.files(open.folder());
             let options = companions.options(&document.meta.language);
-            decker_convert::typst_project::export(&Engine::new(), document, &files, &options, &output)
-                .map_err(|error| error.to_string())?
+            let exported = decker_convert::typst_project::export(&Engine::new(), document, &files, &options, &output);
+            let (files, problems) = exported.map_err(|error| error.to_string())?;
+            report::print(document, &problems);
+            files
         }
         Format::Powerpoint | Format::Svg | Format::Png => {
             return Err("A document can be exported as latex, word, pandoc or typst.".to_string());

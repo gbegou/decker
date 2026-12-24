@@ -38,7 +38,9 @@ impl Writer<'_> {
         for name in &self.document.meta.bibliography {
             // A file that cannot be read was reported when the entries were read: its
             // name is kept all the same, so that the document names it when it is back.
-            match std::fs::read_to_string(self.folder.join(name)) {
+            let text = std::fs::read_to_string(self.folder.join(name));
+            let public = |text: String| self.cleaner.bibliography(name, text);
+            match text.map(public) {
                 Ok(text) => out.push_str(&format!("<file name=\"{}\">{}</file>", xml(name), xml(&text))),
                 Err(_) => out.push_str(&format!("<file name=\"{}\" missing=\"true\"/>", xml(name))),
             }
@@ -49,7 +51,7 @@ impl Writer<'_> {
         for (name, bookmark) in names {
             out.push_str(&format!("<name bookmark=\"{}\">{}</name>", xml(bookmark), xml(name)));
         }
-        // The document as it is, for the merge when the file comes back
+        // The document as it is (without what an anonymous file must not say), for the merge when the file comes back
         // (`from_docx/back.rs`). One that cannot be written is left out: the merge
         // then compares the file with the open document.
         if let Ok(text) = decker_doc::format::write(self.document) {

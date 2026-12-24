@@ -44,6 +44,7 @@ use decker_doc::{Diagnostic, Document, Place};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::{LatexTarget, NotationSet};
 
+use crate::anonymous::Cleaner;
 use crate::notation_latex::{spelled, Spelled};
 use crate::ConvertError;
 use entries::Beside;
@@ -121,7 +122,7 @@ struct Writer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
-    write_with(document, notations.map(spelled).as_ref(), &Beside::default())
+    write_with(&crate::anonymous::document(document), notations.map(spelled).as_ref(), &Beside::default())
 }
 
 /// As [`write()`], with what the files beside the document say of its citations. The file is written for
@@ -196,11 +197,14 @@ pub fn export(
     from: &Path,
     to: &Path,
 ) -> Result<(Written, Vec<String>), ConvertError> {
+    let mut cleaner = Cleaner::new(&document.meta);
+    let shown = crate::anonymous::document(document);
+    let document = shown.as_ref();
     // LaTeX knows no drawing of decker, nor an SVG: each is written as a PDF beside it.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Latex, "latex.drawing");
     let document = pictured.document.as_ref();
     let layout = resolve(&document.layout, &document.meta.language);
-    let mut beside = Beside::read(document, from, &layout.words.and);
+    let mut beside = Beside::read(document, from, &layout.words.and, &cleaner);
     let notations = notations.map(spelled);
     let mut written = write_with(document, notations.as_ref(), &beside);
     let commands = notations.as_ref().map(|notations| commands(document, &notations.set, &written.languages));
@@ -229,7 +233,8 @@ pub fn export(
         None => {}
     }
     let made = pictured.pictures.iter().map(|(name, _)| name.as_str()).collect();
-    copy_companions(document, &beside, &made, (from, to), &mut files, &mut written.diagnostics)?;
+    copy_companions(document, &beside, &made, (from, to), &mut files, &mut written.diagnostics, &mut cleaner)?;
+    written.diagnostics.extend(cleaner.finish());
     for (name, content) in guide::files(&written) {
         crate::files::write(to, name, content.as_bytes())?;
         files.push(name.to_string());
@@ -258,6 +263,7 @@ fn copy_companions(
     folders: (&Path, &Path),
     files: &mut Vec<String>,
     diagnostics: &mut Vec<Diagnostic>,
+    cleaner: &mut Cleaner,
 ) -> Result<(), ConvertError> {
     let (from, to) = folders;
     for name in crate::files::companions(document) {
@@ -268,7 +274,7 @@ fn copy_companions(
         let ready = beside.files.iter().find(|(file, _)| *file == name).map(|(_, text)| text.clone().into_bytes());
         match ready.map_or_else(|| std::fs::read(from.join(&name)), Ok) {
             Ok(content) => {
-                crate::files::write(to, &name, &content)?;
+                crate::files::write(to, &name, &cleaner.file(&name, content))?;
                 files.push(name);
             }
             Err(_) => diagnostics.push(Diagnostic::warning(

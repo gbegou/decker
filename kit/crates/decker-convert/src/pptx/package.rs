@@ -77,7 +77,7 @@ impl Writer<'_> {
             )
             .into_bytes(),
         ));
-        parts.push((String::from("docProps/core.xml"), core(presentation).into_bytes()));
+        parts.push((String::from("docProps/core.xml"), crate::docx::package::core(&presentation.meta).into_bytes()));
         let mut root = format!("{HEAD}<Relationships xmlns=\"{RELATIONSHIPS}\">");
         root.push_str(&format!(
             "<Relationship Id=\"rId1\" Type=\"{}/officeDocument\" Target=\"ppt/presentation.xml\"/>\
@@ -218,28 +218,6 @@ fn sections(presentation: &Presentation) -> String {
 /// The name PowerPoint gives the section of the slides before any other: the importer
 /// takes a first section of this name as no section.
 pub(crate) const DEFAULT_SECTION: &str = "Default Section";
-
-/// `docProps/core.xml`: the title, the authors (separated by `;`), the keywords and the
-/// language.
-fn core(presentation: &Presentation) -> String {
-    let meta = &presentation.meta;
-    let authors: Vec<&str> = meta.authors.iter().map(|author| author.name.as_str()).collect();
-    let language = if meta.language.is_empty() {
-        String::new()
-    } else {
-        format!("<dc:language>{}</dc:language>", xml(&meta.language))
-    };
-    format!(
-        "{HEAD}<cp:coreProperties \
-         xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" \
-         xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
-         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>{}</dc:title><dc:creator>{}</dc:creator>\
-         <cp:keywords>{}</cp:keywords>{language}</cp:coreProperties>",
-        xml(&crate::words::words(&meta.title)),
-        xml(&authors.join("; ")),
-        xml(&meta.keywords.join("; "))
-    )
-}
 
 /// The notes master: where the picture of the slide and the notes stand on a page of
 /// notes.

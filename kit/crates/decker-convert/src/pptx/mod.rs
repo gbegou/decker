@@ -103,6 +103,7 @@ use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NotationSet;
 use decker_slides::Presentation;
 
+use crate::anonymous::Cleaner;
 use crate::docx::formula::Symbols;
 use crate::docx::pictures::Media;
 use crate::ConvertError;
@@ -140,6 +141,8 @@ struct Writer<'a> {
     media: Vec<Media>,
     /// What paints the pictures PowerPoint does not take, made for the first of them.
     engine: Option<decker_typeset::Engine>,
+    /// What takes the metadata out of the pictures and the films of an anonymous file.
+    cleaner: Cleaner,
     /// The acronyms already written in full.
     expanded: BTreeSet<String>,
     /// The last number given to a field (the slide number), whose id PowerPoint wants
@@ -226,6 +229,7 @@ pub fn write(
         listed: false,
         media: Vec::new(),
         engine: None,
+        cleaner: Cleaner::new(&presentation.meta),
         expanded: BTreeSet::new(),
         fields: 0,
         math_as_text: false,
@@ -234,8 +238,9 @@ pub fn write(
         diagnostics,
     };
     let parts = writer.parts();
-    let bytes = crate::docx::package::zip(&parts)?;
-    Ok(Written { bytes, diagnostics: writer.diagnostics })
+    let mut diagnostics = writer.diagnostics;
+    diagnostics.extend(writer.cleaner.finish());
+    Ok(Written { bytes: crate::docx::package::zip(&parts)?, diagnostics })
 }
 
 /// Writes `presentation`, whose folder is `from`, as the PowerPoint file `to`, making the

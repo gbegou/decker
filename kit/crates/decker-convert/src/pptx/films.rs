@@ -109,6 +109,7 @@ impl Writer<'_> {
             return Ok(media.name.clone());
         }
         let bytes = self.read_beside(source)?;
+        let bytes = self.cleaner.file(source, bytes);
         let name = format!("media{}.{extension}", self.media.len() + 1);
         self.media.push(Media { source: source.to_string(), name: name.clone(), bytes, svg: None });
         Ok(name)

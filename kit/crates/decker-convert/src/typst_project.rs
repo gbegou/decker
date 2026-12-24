@@ -21,7 +21,7 @@
 
 use std::path::Path;
 
-use decker_doc::Document;
+use decker_doc::{Diagnostic, Document};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_slides::Presentation;
 use decker_typeset::{
@@ -29,6 +29,7 @@ use decker_typeset::{
     Files, Options, DEFINITIONS_FILE, FONTS_FOLDER, MAIN_FILE, SLIDE_FONT, TEMPLATE_FILE,
 };
 
+use crate::anonymous::Cleaner;
 use crate::ConvertError;
 
 /// The name decker's template of slides has in a project: what the source imports.
@@ -37,7 +38,7 @@ const SLIDES_TEMPLATE_FILE: &str = "slides.typ";
 /// Writes `document` as a Typst project in the folder `to`, which is made if it is not
 /// there. `files` and `options` are those the document is typeset with (the files of
 /// its folder, its notations and bibliography). Gives the names of the files written,
-/// the main one first.
+/// the main one first, and what could not be made anonymous when the document asks for it.
 ///
 /// The files to copy are not guessed from the document: it is typeset once, and what
 /// Typst read is what is copied.
@@ -52,10 +53,10 @@ pub fn export(
     files: &Files,
     options: &Options,
     to: &Path,
-) -> Result<Vec<String>, ConvertError> {
+) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     log::info!("writing a Typst project in {}", to.display());
     let exported = typeset_for_export(engine, document, files, options)?;
-    write(exported, &[(TEMPLATE_FILE, template())], options, files, to)
+    write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, Cleaner::new(&document.meta)))
 }
 
 /// Writes `presentation` as a Typst project in the folder `to`, as [`export`] does a
@@ -71,10 +72,10 @@ pub fn export_presentation(
     files: &Files,
     options: &slides::Options,
     to: &Path,
-) -> Result<Vec<String>, ConvertError> {
+) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     let exported = slides_for_export(engine, presentation, files, options)?;
     let templates = [(TEMPLATE_FILE, template()), (SLIDES_TEMPLATE_FILE, slides_template())];
-    write(exported, &templates, &options.texts, files, to)
+    write(exported, &templates, &options.texts, files, (to, Cleaner::new(&presentation.meta)))
 }
 
 /// Writes the files of a project: the source, decker's templates, the person's own Typst
@@ -85,8 +86,9 @@ fn write(
     templates: &[(&str, &str)],
     options: &Options,
     files: &Files,
-    to: &Path,
-) -> Result<Vec<String>, ConvertError> {
+    out: (&Path, Cleaner),
+) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
+    let (to, mut cleaner) = out;
     let Exported { source, without_notations, file_problems, .. } = exported;
     let source_names_slide_font = source.contains(&format!("\"{SLIDE_FONT}\""));
     let mut written = vec![(MAIN_FILE.to_string(), source.into_bytes())];
@@ -101,7 +103,10 @@ fn write(
     if let Some(template) = options.template.as_ref().filter(|template| !refused(&template.file)) {
         written.push((template.file.clone(), template.text.clone().into_bytes()));
     }
-    written.extend(files.used());
+    written.extend(files.used().into_iter().map(|(name, content)| {
+        let content = cleaner.file(&name, content);
+        (name, content)
+    }));
     // Typst alone has not the font of new presentations. A document uses it when its layout
     // or a slide names it, and the source then holds its name.
     if source_names_slide_font {
@@ -111,7 +116,7 @@ fn write(
     for (name, content) in &written {
         crate::files::write(to, name, content)?;
     }
-    Ok(written.into_iter().map(|(name, _)| name).collect())
+    Ok((written.into_iter().map(|(name, _)| name).collect(), cleaner.finish()))
 }
 
 #[cfg(test)]
@@ -137,7 +142,7 @@ mod tests {
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let engine = Engine::new();
 
-        let files = export(&engine, &document, &Files::folder(&from), &Options::default(), &to).expect("exported");
+        let (files, _) = export(&engine, &document, &Files::folder(&from), &Options::default(), &to).expect("exported");
         assert_eq!(files, ["main.typ", "decker.typ", "figures/square.svg"]);
         assert!(!to.join("unused.txt").exists());
 
@@ -161,7 +166,7 @@ mod tests {
         let document = decker_doc::format::read("Value $double(3)$.\n", &BTreeSet::new()).expect("a document");
         let options = Options { definitions: Some(definitions.into()), ..Options::default() };
         let engine = Engine::new();
-        let files = export(&engine, &document, &Files::folder(&from), &options, &to).expect("exported");
+        let (files, _) = export(&engine, &document, &Files::folder(&from), &options, &to).expect("exported");
         assert_eq!(files, ["main.typ", "decker.typ", "definitions.typ"]);
         let main = std::fs::read_to_string(to.join("main.typ")).expect("read");
         engine.compile(&main, &Files::folder(&to)).expect("typeset from the export alone");

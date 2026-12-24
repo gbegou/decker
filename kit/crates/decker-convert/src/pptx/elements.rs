@@ -245,7 +245,7 @@ impl Writer<'_> {
                  written instead."
                 );
                 self.warn(&place, "pptx.formula", &message);
-                return self.source_box(part, placed, &formula.source, formula.size);
+                return self.source_box(part, placed, formula);
             }
         };
         let paragraph = format!(
@@ -257,26 +257,27 @@ impl Writer<'_> {
         let shape = format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>\
              <p:txBody><a:bodyPr wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/>{paragraph}</p:txBody></p:sp>",
-            placed.identity(""),
+            placed.identity(formula.alt.trim()),
             placed.frame("a:xfrm", Orientation::default()),
             geometry("rect")
         );
-        let stand_in = self.source_box(part, placed, &formula.source, formula.size);
+        let stand_in = self.source_box(part, placed, formula);
         format!(
             "<mc:AlternateContent><mc:Choice Requires=\"a14\">{shape}</mc:Choice>\
              <mc:Fallback>{stand_in}</mc:Fallback></mc:AlternateContent>"
         )
     }
 
-    /// A text box that shows a source as code, centered.
-    fn source_box(&mut self, part: &mut Part, placed: &Placed<'_>, source: &str, size: Option<f64>) -> String {
-        let text = Text::styled(source, CharStyle { code: true, ..CharStyle::default() });
-        let paragraph = Paragraph { text, align: decker_doc::Align::Center, size, ..Paragraph::default() };
+    /// A text box that shows the source of a formula as code, centered.
+    fn source_box(&mut self, part: &mut Part, placed: &Placed<'_>, formula: &Formula) -> String {
+        let text = Text::styled(&formula.source, CharStyle { code: true, ..CharStyle::default() });
+        let paragraph =
+            Paragraph { text, align: decker_doc::Align::Center, size: formula.size, ..Paragraph::default() };
         let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",
-            placed.identity(""),
+            placed.identity(formula.alt.trim()),
             placed.frame("a:xfrm", Orientation::default()),
             geometry("rect")
         )

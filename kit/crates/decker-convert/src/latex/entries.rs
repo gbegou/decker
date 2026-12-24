@@ -11,6 +11,8 @@ use std::path::Path;
 use decker_doc::{Diagnostic, Document, Place};
 use decker_science::bib::{BibEntry, BibSource};
 
+use crate::anonymous::Cleaner;
+
 use super::letters::{beyond_pdflatex, known};
 
 /// The fields BibTeX prints as they are, or not at all: an address keeps its letters.
@@ -33,13 +35,13 @@ pub(super) struct Beside {
 impl Beside {
     /// Reads the bibliographies of a document in its folder. One that is not there, or is not a
     /// BibTeX file, is left to the copy of the files, which says it.
-    pub(super) fn read(document: &Document, from: &Path, and: &str) -> Beside {
+    pub(super) fn read(document: &Document, from: &Path, and: &str, cleaner: &Cleaner) -> Beside {
         let mut beside = Beside::default();
         let cited: BTreeSet<String> = document.citation_uses().into_iter().map(|used| used.key).collect();
         let mut seen = BTreeSet::new();
         for name in document.meta.bibliography.iter().filter(|name| name.to_lowercase().ends_with(".bib")) {
             let Ok(content) = std::fs::read(from.join(name)) else { continue };
-            let mut source = BibSource::parse(&String::from_utf8_lossy(&content));
+            let mut source = BibSource::parse(&cleaner.bibliography(name, String::from_utf8_lossy(&content).into()));
             // Two pairs of braces: BibTeX puts titles in small letters, and would make `\Delta` a `\delta`.
             let tidy = |field: &str, value: &str| {
                 let changes = !AS_WRITTEN.contains(&field) && !value.is_ascii();

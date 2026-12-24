@@ -26,9 +26,12 @@
 //! is exported as a picture the format takes: a PDF for LaTeX and pandoc, a PNG for
 //! Word, the SVG of the pages for a Typst project (`drawings.rs`).
 //!
+//! A document that is to name nobody is made ready for it first (`anonymous`).
+//!
 //! What a format cannot say is never lost in silence: it is a `Diagnostic`, which the window
 //! shows after the export or the import. `docs/dev/architecture/formats.md` tells more.
 
+mod anonymous;
 mod cited;
 pub mod docx;
 mod drawings;

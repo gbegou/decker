@@ -1,9 +1,9 @@
 # PDF: the options and the metadata
 
 What a person can choose when a document or a presentation becomes a PDF, what the file says of
-itself, and how a file is made that says nothing: for a blind review. The page is the plan of
-the dialog and the reference of the engine; the [last section](#where-it-is-and-what-is-left)
-says what is built.
+itself, and how a file is made that says nothing: for a blind review. The page is the reference of
+the dialog and of the engine; the [last section](#where-it-is)
+says where it is.
 
 ## What a person chooses
 
@@ -176,14 +176,45 @@ formula would need the MathML of PDF 2.0 (PDF/UA-2), which Typst 0.14 does not w
 What is given there is for this export only, and what is not given is as the document says
 (`GivenMetadata::over`). Metadata given by hand goes in the file even when the document is anonymous;
 asked together, the two are refused. Only
-the dialog, `doc.metadata` and the title block tool change the document.
+the dialog, `doc.set_metadata` and the title block tool change the document.
 
-**Word, PowerPoint and LaTeX** will read the same choices from the document: the properties of the
-file (`docProps/core.xml` and `app.xml`), the authors and dates of comments and tracked changes
-(which become "Author", without a date), the EXIF data of the pictures, `\author` and the
-`pdfinfo` of `hyperref`.
+## The other formats
 
-## Where it is, and what is left
+Word, PowerPoint, LaTeX, Markdown and Typst projects read the same choices **from the document**: there is
+no option for one export, on the command line either. `Metadata::written` says what goes in the
+properties of a Word or PowerPoint file (`docProps/core.xml`), and in `hyperref`'s `pdfinfo` for LaTeX. LaTeX gets that
+only when the document asks for something of its own. The time of the export is not written there: two exports of one
+document are the same file. A date that was given is.
+
+These files have more places for a name than a PDF. In an anonymous one:
+
+| Place | What is done |
+|---|---|
+| Comments and tracked changes | signed "Author", without a date, as Word does when told to remove personal information |
+| The copy of the document kept in a Word file for the way back | the same, without the ORCIDs, the metadata typed for other files, and the comments whose passage is gone; without the authors when they are hidden. The file can still be merged when it comes back |
+| Photographs (JPEG, PNG, GIF, WebP) | EXIF, XMP, texts, dates and comments out; a photograph turns as it did |
+| SVG drawings | what Inkscape and Illustrator add (names, folders, their own file), `metadata`, comments; the photographs inside are cleaned |
+| PDF drawings | put in a new PDF, which has no title and no author |
+| MP4 videos | place, dates and telephone out; the film does not move |
+| BibTeX files | the paths of the PDFs, the summaries, who added an entry and when, the comments between entries ("Created for …") |
+| The PDF somebody makes of the LaTeX folder | empty fields and no date. pdfTeX would copy the title and author of each PDF drawing into it (`PTEX.InfoDict`): it is told not to |
+
+What cannot be cleaned is exported as it is, with a warning that names the file (`export.not-anonymous`). The export also says
+that it is anonymous, since that was chosen in the document, perhaps long ago.
+
+It cannot do more than for a PDF ([above](#what-it-cannot-do)), and three things less:
+
+- the names of the files of the document are in a Word file, and are those of the copies in a folder;
+- the Typst code of the person (`definitions.typ`, a template of their own) and the class files of `latex/` are copied as they are;
+- a class such as `acmart` writes the authors it prints in the PDF it makes: hide them too.
+
+Slides exported as SVG pictures are not cleaned (as PNG, there is nothing to clean).
+
+**The words of a formula** go in a PowerPoint file as the description of its shape. Word has no place for them: Office
+math has no description, and only a picture or a table has one. They stay in the copy kept for the way back. LaTeX has none
+without the tagging that is still being made for it.
+
+## Where it is
 
 | | |
 |---|---|
@@ -196,7 +227,5 @@ file (`docProps/core.xml` and `app.xml`), the authors and dates of comments and 
 | `Call::PdfCheck`, `ExportPdf`, `SlidesExportPdf` | the same in the protocol: the check and the metadata to be written; the file |
 | `apps/ui/src/parts/PdfDialog.svelte`, `document/pdf.ts`, `document/pdfSubject.ts` | the dialog, its rules, and what it needs of a document or of a presentation |
 | `decker-cli/src/pdf_options.rs` | the options of `decker typeset` |
-| `decker-typeset/tests/anonymous.rs` | searches the bytes of the files for every name |
-
-Built: the model, the engine, the protocol, the command line, the dialog and the words of formulas. Still
-to do: Word, PowerPoint and LaTeX.
+| `decker-convert/src/anonymous` | the document and the files as an anonymous export of another format takes them |
+| `decker-typeset/tests/anonymous.rs`, `decker-convert/tests/anonymous.rs` | search the bytes of the files for every name |

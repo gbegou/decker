@@ -70,7 +70,7 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, forma
             let files = companions.files(open.folder());
             let options = companions.options(&document.meta.language);
             decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
-                .map(|_| Vec::new())
+                .map(|(_, problems)| problems)
         }
         ExportFormat::Latex => {
             let notations = companions.notations.as_ref();

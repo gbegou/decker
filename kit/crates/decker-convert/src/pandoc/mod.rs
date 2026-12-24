@@ -46,6 +46,7 @@ use std::path::Path;
 use decker_doc::{Diagnostic, Document, Place};
 use decker_science::notations::{LatexTarget, NotationSet};
 
+use crate::anonymous::Cleaner;
 use crate::ConvertError;
 use prepare::Preparer;
 
@@ -74,6 +75,8 @@ pub struct Written {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
+    let shown = crate::anonymous::document(document);
+    let document = shown.as_ref();
     let mut preparer = Preparer::new(notations, &document.meta.language);
     let copy = preparer.document(document);
     let title = preparer.text(document.meta.title.clone(), &Place::Document);
@@ -128,6 +131,7 @@ pub fn export(
         return Err(ConvertError::Outside(to.display().to_string()));
     };
     log::info!("writing Markdown for pandoc: {}", to.display());
+    let mut cleaner = Cleaner::new(&document.meta);
     // pandoc knows no drawing of decker: each is written as a PDF beside its folder.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pandoc, "pandoc.drawing");
     let document = pictured.document.as_ref();
@@ -144,7 +148,7 @@ pub fn export(
         }
         match std::fs::read(from.join(&companion)) {
             Ok(content) => {
-                crate::files::write(folder, &companion, &content)?;
+                crate::files::write(folder, &companion, &cleaner.file(&companion, content))?;
                 files.push(companion);
             }
             Err(_) => written.diagnostics.push(Diagnostic::warning(
@@ -154,6 +158,7 @@ pub fn export(
             )),
         }
     }
+    written.diagnostics.extend(cleaner.finish());
     Ok((written, files))
 }
 

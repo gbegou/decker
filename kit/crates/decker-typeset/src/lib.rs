@@ -68,6 +68,7 @@ pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError, PdfRequest};
 pub use packages::bundled as bundled_packages;
 pub use picture::typeset_picture;
+pub use pictures_clean::clean_photograph;
 pub use spoken::say_formula;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};

@@ -98,6 +98,10 @@ impl Writer<'_> {
             return Ok(Stored { name: media.name.clone(), svg: media.svg_name(), natural });
         }
         let mut bytes = self.read_beside(source)?;
+        if extension != "pdf" {
+            // A PDF is painted: nothing of its metadata goes in the file.
+            bytes = self.cleaner.file(source, bytes);
+        }
         let mut svg = None;
         if crate::painted::is_painted(&extension) {
             svg = (extension == "svg").then(|| bytes.clone());

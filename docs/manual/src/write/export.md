@@ -46,6 +46,10 @@ The document keeps these choices, except the pages and the tags. Undo takes them
 2. Read the PDF once: the acknowledgments, "in our earlier work", the names in the text and in the file's own name
    are yours to change.
 
+The two choices also hold for Word, LaTeX, Markdown and Typst: the document keeps them. There, **Anonymous file**
+also signs the comments and the tracked changes "Author", without a date, and cleans the pictures and the bibliography
+that are copied. decker says so after the export, and names a file it could not clean.
+
 A file for a blind review can be PDF/A (its date is then 1 January 2000), but not PDF/UA, which needs a title.
 
 ## Typst projects

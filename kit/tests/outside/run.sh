@@ -36,9 +36,16 @@ try() {
 openxml() {
   try "decker writes a Word file" "$decker" export "$here/paper" --to word -o "$work/paper.docx"
   try "decker writes a PowerPoint file" "$decker" export "$here/talk" --to powerpoint -o "$work/talk.pptx"
+  # The same two for a blind review: without names, dates and metadata.
+  for name in paper talk; do
+    cp -r "$here/$name" "$work/blind-$name"
+    sed -i 's/^\[file\]$/[file]\nanonymous = true/; s/^title = /hide_authors = true\ntitle = /' "$work/blind-$name"/{document.md,presentation.toml} 2> /dev/null
+  done
+  try "decker writes an anonymous Word file" "$decker" export "$work/blind-paper" --to word -o "$work/blind.docx"
+  try "decker writes an anonymous PowerPoint file" "$decker" export "$work/blind-talk" --to powerpoint -o "$work/blind.pptx"
   # Built outside the repository, so that no file of the build is left in it.
   cp -r "$here/openxml" "$work/openxml"
-  try "the Open XML SDK accepts both" dotnet run --project "$work/openxml" -- "$work/paper.docx" "$work/talk.pptx"
+  try "the Open XML SDK accepts them" dotnet run --project "$work/openxml" -- "$work"/{paper,blind}.docx "$work"/{talk,blind}.pptx
 }
 
 pandoc_reads() {

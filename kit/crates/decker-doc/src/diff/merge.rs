@@ -25,6 +25,7 @@
 use super::{align, alike, Step};
 use crate::block::Block;
 use crate::document::Document;
+use crate::meta::Metadata;
 use crate::operation::Operation;
 
 /// What [`merge`] gives.
@@ -70,7 +71,7 @@ enum Level {
 /// assert_eq!(merged.document.blocks()[2].kind, theirs.blocks()[2].kind);
 /// ```
 ///
-/// The title block and the layout are theirs if they changed them, ours otherwise.
+/// Each field of the title block, and the layout, is theirs if they changed it, ours otherwise.
 pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
     // `iter().collect()` makes a list of references to the blocks: the functions below
     // pick among them without copying any.
@@ -80,7 +81,7 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
     let blocks = three_way(&b, &o, &t, Level::Exact, &mut conflicts);
 
     let mut document = Document::new();
-    document.meta = if theirs.meta == base.meta { ours.meta.clone() } else { theirs.meta.clone() };
+    document.meta = title_block(&base.meta, &ours.meta, &theirs.meta);
     document.layout = if theirs.layout == base.layout { ours.layout.clone() } else { theirs.layout.clone() };
     for block in blocks {
         document.insert(usize::MAX, block.attrs.clone(), block.kind.clone());
@@ -93,6 +94,36 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
         let _ = document.apply(Operation::PutComment { comment: comment.clone() });
     }
     Merged { document, conflicts }
+}
+
+/// The title block, field by field. A co-author who works in Word sees neither the choices of the
+/// document nor, when they are hidden, its authors: a title they correct must not take those away.
+fn title_block(base: &Metadata, ours: &Metadata, theirs: &Metadata) -> Metadata {
+    /// A field: theirs when it is not the one of the base.
+    macro_rules! merged {
+        ($($field:ident),*) => {
+            Metadata { $($field: if theirs.$field == base.$field { &ours.$field } else { &theirs.$field }.clone()),* }
+        };
+    }
+    let mut meta = merged!(
+        title,
+        authors,
+        affiliations,
+        summary,
+        keywords,
+        date,
+        language,
+        bibliography,
+        track_changes,
+        hide_authors,
+        file
+    );
+    // Authors point at their institutions by rank: the two lists go together.
+    if theirs.authors != base.authors || theirs.affiliations != base.affiliations {
+        meta.authors.clone_from(&theirs.authors);
+        meta.affiliations.clone_from(&theirs.affiliations);
+    }
+    meta
 }
 
 /// Whether two blocks are the same block, unchanged.
@@ -198,6 +229,19 @@ mod tests {
             document.push(BlockKind::Paragraph(Paragraph { text: Text::plain(words) }));
         }
         document
+    }
+
+    #[test]
+    fn a_title_corrected_in_word_does_not_take_away_what_word_does_not_show() {
+        let base = document(&["One."]);
+        let mut ours = base.clone();
+        ours.meta.authors = vec![crate::Author { name: "Ana".into(), ..crate::Author::default() }];
+        ours.meta.hide_authors = true;
+        let mut theirs = base.clone();
+        theirs.meta.title = Text::plain("Tides");
+        let merged = merge(&base, &ours, &theirs).document.meta;
+        assert_eq!(merged.title.to_plain(), "Tides");
+        assert_eq!((merged.authors, merged.hide_authors), (ours.meta.authors, true));
     }
 
     /// The words of the paragraphs of a document.

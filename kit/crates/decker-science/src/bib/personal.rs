@@ -14,7 +14,7 @@
 //! them behind ([`BibSource::public_text`]), and a copy that comes back does not wipe them
 //! ([`BibSource::take_text`]). The abstract of the publisher is another field, `abstract`.
 
-use super::source::BibSource;
+use super::source::{BibSource, Piece};
 use super::{BibEntry, BibError};
 
 /// The fields where a summary may be, the one written first.
@@ -27,6 +27,39 @@ pub const PRIVATE_FIELDS: [&str; 5] = ["comment", "annotation", "annote", "revie
 #[must_use]
 pub fn is_private(field: &str) -> bool {
     PRIVATE_FIELDS.contains(&field)
+}
+
+/// The fields programs write for themselves: who added the entry, when, in which group.
+const TRACES: [&str; 9] = [
+    "owner",
+    "timestamp",
+    "username",
+    "creationdate",
+    "modificationdate",
+    "date-added",
+    "date-modified",
+    "groups",
+    "local-url",
+];
+
+/// Whether a field is one a program keeps for itself.
+fn is_trace(field: &str) -> bool {
+    TRACES.contains(&field) || field.starts_with("bdsk-") || field.starts_with("__")
+}
+
+/// The `@preamble{…}` of what stands between two entries: titles may use the commands it defines.
+fn commands(gap: &str) -> Option<&str> {
+    let start = gap.to_ascii_lowercase().find("@preamble")?;
+    let mut depth = 0_usize;
+    for (at, sign) in gap[start..].char_indices() {
+        match sign {
+            '{' => depth += 1,
+            '}' if depth == 1 => return Some(&gap[start..=start + at]),
+            '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    None
 }
 
 impl BibEntry {
@@ -124,6 +157,41 @@ impl BibSource {
         let mut alone = BibSource::parse(text);
         alone.put(Some(key), shared).ok()?;
         alone.entry_text(key).map(str::to_string)
+    }
+
+    /// The text of the file for somebody who must not learn whose it is: the entries without what the
+    /// person and their program keep in them, and nothing of what stands between them (the comments, the
+    /// folders of JabRef, "Created for …"), except commands the entries are written with.
+    ///
+    /// ```
+    /// use decker_science::bib::BibSource;
+    ///
+    /// let file = BibSource::parse("%% Created for Ana\n@misc{tide, title = {Tides}, file = {/home/ana/tide.pdf}}\n");
+    /// assert!(file.public().contains("Tides") && !file.public().to_lowercase().contains("ana"));
+    /// ```
+    #[must_use]
+    pub fn public(&self) -> String {
+        let mut text = String::new();
+        for piece in &self.pieces {
+            let kept = match piece {
+                Piece::Gap(gap) => commands(gap).map(str::to_string),
+                Piece::Entry { source, read } => self.entry_for_anybody(&read.entry, source),
+            };
+            if let Some(kept) = kept {
+                text.push_str(kept.trim());
+                text.push_str("\n\n");
+            }
+        }
+        text
+    }
+
+    /// An entry without the fields a person or a program keeps for itself; `source` is its text.
+    fn entry_for_anybody(&self, entry: &BibEntry, source: &str) -> Option<String> {
+        let mut shared = self.written_out(entry);
+        shared.fields.retain(|field| !is_private(&field.name) && !is_trace(&field.name));
+        let mut alone = BibSource::parse(source);
+        alone.put(Some(&entry.key), shared).ok()?;
+        alone.entry_text(&entry.key).map(str::to_string)
     }
 
     /// Puts an entry given as text into the file, as [`BibSource::put_text`], keeping the

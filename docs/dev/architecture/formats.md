@@ -15,6 +15,9 @@ Everything about other formats is in `decker-convert`, one module a direction:
 | PowerPoint (presentations) | `pptx` | `from_pptx` (PowerPoint's, LibreOffice's and decker's files) |
 | HTML (the clipboard) | `html::write` (a fragment) | `html::read` (a page or fragment: Word, browsers, Google Docs) |
 
+A document that is to name nobody is made ready for every way out by the module `anonymous`
+([pdf.md](pdf.md#the-other-formats)).
+
 The clipboard is not a file format but uses the same crate: `html` writes the selection as
 an HTML fragment and reads the HTML of other programs as blocks, so that both are tested
 without a browser. The session knows nothing of HTML (it does not use `decker-convert`):

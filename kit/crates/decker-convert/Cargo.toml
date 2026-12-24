@@ -31,6 +31,7 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 yaml-rust2 = { version = "0.10", default-features = false }
 # Reads XML into a tree, for the parts of a Word file the importer reads.
 roxmltree = "0.21"
+base64 = "0.22"
 # Reads JSON, for the entries a reference manager stores in the citations of a Word file.
 serde_json = "1"
 # Reads the HTML other programs put on the clipboard (Word, browsers) into a tree. It is

@@ -20,6 +20,8 @@ use std::path::Path;
 use decker_doc::{drawing_file, drawing_picture, BlockKind, Diagnostic, Document, Operation, Picture, Place};
 use decker_typeset::{typeset_drawing, typeset_picture, Engine};
 
+use crate::anonymous::picture_as_pdf;
+
 /// How many pixels a point of a drawing is painted with for a Word file: about 220
 /// dots to the inch, sharp in print.
 const PIXELS_PER_POINT: f32 = 3.0;
@@ -76,7 +78,7 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
             let made = if picture.is_drawing() {
                 picture_of(engine, document, from, &picture.source, kind)
             } else {
-                as_pdf(engine, from, &picture.source)
+                as_pdf(engine, from, &picture.source, document.meta.file.anonymous)
             };
             match made {
                 Ok(bytes) => {
@@ -116,7 +118,7 @@ fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, k
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let done = typeset_drawing(engine, &text, Some(from), source, &fonts)?;
     match kind {
-        Kind::Latex | Kind::Pandoc => done.compiled.pdf("", None).map_err(|error| error.to_string()),
+        Kind::Latex | Kind::Pandoc => picture_as_pdf(&done.compiled, document.meta.file.anonymous),
         Kind::Word => {
             let png = done.compiled.png(0, PIXELS_PER_POINT).ok_or("it could not be drawn")?;
             Ok(crate::painted::with_resolution(png, PIXELS_PER_POINT))
@@ -125,9 +127,9 @@ fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, k
 }
 
 /// A picture file of the document's folder as a PDF of its size.
-fn as_pdf(engine: &Engine, from: &Path, source: &str) -> Result<Vec<u8>, String> {
+fn as_pdf(engine: &Engine, from: &Path, source: &str, anonymous: bool) -> Result<Vec<u8>, String> {
     let content = std::fs::read(from.join(source)).map_err(|error| decker_disk::why(source, &error))?;
-    typeset_picture(engine, &extension_of(source), content)?.pdf("", None).map_err(|error| error.to_string())
+    picture_as_pdf(&typeset_picture(engine, &extension_of(source), content)?, anonymous)
 }
 
 #[cfg(test)]
@@ -217,7 +219,8 @@ mod tests {
         let to = place.path().join("typst");
         let files = decker_typeset::Files::folder(&from);
         let options = decker_typeset::Options::default();
-        let written = crate::typst_project::export(&Engine::new(), &document, &files, &options, &to).expect("exported");
+        let (written, _) =
+            crate::typst_project::export(&Engine::new(), &document, &files, &options, &to).expect("exported");
         assert!(written.contains(&"figures/pump.drawing.svg".to_string()), "{written:?}");
         assert!(to.join("figures/pump.drawing.svg").exists());
     }

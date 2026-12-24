@@ -34,7 +34,7 @@ export const pdf = {
   "pdf.tagsPages": hint("Only a PDF of all the pages can have tags."),
   "pdf.always": hint("The file always has embedded fonts, pictures at full quality, links and bookmarks."),
   "pdf.metadata": heading("Metadata"),
-  "pdf.metadataHint": hint("What PDF viewers show under Properties. The document keeps these choices for the next export."),
+  "pdf.metadataHint": hint("What PDF viewers show under Properties. The document keeps these choices, also for other formats."),
   "pdf.anonymous": label("Anonymous file"),
   "pdf.anonymousHint": hint(
     "For a blind review. Writes no title, author, subject, keywords or date, and removes the camera data of the pictures. Names printed on the pages stay.",

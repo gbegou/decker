@@ -142,6 +142,10 @@ impl Writer<'_> {
             return Ok((rank + 1, size));
         }
         let mut bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+        if extension != "pdf" {
+            // A PDF is painted: nothing of its metadata goes in the file.
+            bytes = self.cleaner.file(source, bytes);
+        }
         let mut svg = None;
         if crate::painted::is_painted(&extension) {
             svg = (extension == "svg").then(|| bytes.clone());

@@ -10,7 +10,7 @@
 
 use std::fmt::Write as _;
 
-use decker_doc::Theorem;
+use decker_doc::{FileMetadata, Theorem};
 use decker_layout::Journal;
 
 use super::blocks::environment_name;
@@ -92,6 +92,7 @@ impl Writer<'_> {
             out.push_str("\\usepackage{hyperref}\n");
         }
         out.push_str(&self.declarations());
+        out.push_str(&self.properties());
         if !class.preamble.is_empty() {
             let _ = writeln!(out, "{}", class.preamble.trim_end());
         }
@@ -138,6 +139,40 @@ impl Writer<'_> {
         } else {
             String::from("\\usepackage{natbib}\n\\bibliographystyle{plainnat}\n")
         }
+    }
+
+    /// What the PDF is to say of itself, when the document asks for something of its own; nothing
+    /// otherwise.
+    ///
+    /// An anonymous file needs more than empty fields: pdfTeX copies the title and the author of
+    /// each PDF drawing into the PDF it makes, with the name of its file, unless it is told not to.
+    fn properties(&self) -> String {
+        let meta = &self.document.meta;
+        if meta.file == FileMetadata::default() {
+            return String::new();
+        }
+        let written = meta.written();
+        let fields = [
+            ("title", written.title),
+            ("author", written.authors.join("; ")),
+            ("subject", written.subject),
+            ("keywords", written.keywords.join(", ")),
+        ];
+        let fields: Vec<String> =
+            fields.iter().map(|(name, value)| format!("pdf{name}={{{}}}", escape(value))).collect();
+        let mut out = String::from("% What the PDF says of itself.\n");
+        if written.anonymous {
+            out.push_str(match self.engine {
+                Engine::Pdf => {
+                    "\\ifdefined\\pdfsuppressptexinfo\\pdfsuppressptexinfo=-1 \\fi\n\
+                     \\ifdefined\\pdfinfoomitdate\\pdfinfoomitdate=1 \\fi\n"
+                }
+                Engine::Lua => "\\pdfvariable suppressoptionalinfo 1023\\relax\n",
+            });
+        }
+        // The classes of some journals load `hyperref` themselves, or not at all.
+        let _ = writeln!(out, "\\AtBeginDocument{{\\ifdefined\\hypersetup\\hypersetup{{{}}}\\fi}}", fields.join(","));
+        out
     }
 
     /// What the body needs declared: the kinds of theorems, the index, the notations.

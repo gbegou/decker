@@ -13,6 +13,8 @@
 
 use std::io::Write as _;
 
+use decker_doc::{FileDate, Metadata};
+
 use super::markup::{xml, HEAD, NAMESPACES};
 use super::sections::note_format;
 use super::Writer;
@@ -53,7 +55,7 @@ impl Writer<'_> {
         let mut parts: Parts = vec![
             (String::from("[Content_Types].xml"), self.content_types(header, footer, comments).into_bytes()),
             (String::from("_rels/.rels"), root_relationships().into_bytes()),
-            (String::from("docProps/core.xml"), self.core().into_bytes()),
+            (String::from("docProps/core.xml"), core(&self.document.meta).into_bytes()),
             (String::from("word/document.xml"), document.into_bytes()),
             (String::from("word/styles.xml"), self.styles_part().into_bytes()),
             (String::from("word/numbering.xml"), self.numbering_part().into_bytes()),
@@ -185,21 +187,6 @@ impl Writer<'_> {
         out
     }
 
-    /// `docProps/core.xml`: the title and the authors.
-    fn core(&self) -> String {
-        let meta = &self.document.meta;
-        let authors: Vec<&str> = meta.authors.iter().map(|author| author.name.as_str()).collect();
-        format!(
-            "{HEAD}<cp:coreProperties \
-             xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" \
-             xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
-             xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>{}</dc:title><dc:creator>{}</dc:creator>\
-             </cp:coreProperties>",
-            xml(&crate::words::words(&meta.title)),
-            xml(&authors.join(", "))
-        )
-    }
-
     /// `word/settings.xml`, its elements in the order of Word's schema.
     fn settings(&self) -> String {
         let mut options = String::new();
@@ -262,6 +249,38 @@ impl Writer<'_> {
         out.push_str(&format!("</w:{kind}s>"));
         out
     }
+}
+
+/// `docProps/core.xml`: the metadata of a Word or PowerPoint file, which the file manager and
+/// "Properties" show. The authors and the keywords are separated by `;`, as Office does.
+///
+/// The only date written is one the document gives: the time of the export would make two exports
+/// of the same document two different files. An anonymous file has its language alone.
+pub(crate) fn core(meta: &Metadata) -> String {
+    let written = meta.written();
+    let date = match written.date {
+        FileDate::On { year, month, day } => format!("{year:04}-{month:02}-{day:02}T00:00:00Z"),
+        FileDate::Automatic | FileDate::None => String::new(),
+    };
+    let fields = [
+        ("dc:title", "", written.title),
+        ("dc:subject", "", written.subject),
+        ("dc:creator", "", written.authors.join("; ")),
+        ("cp:keywords", "", written.keywords.join("; ")),
+        ("dc:language", "", meta.language.clone()),
+        ("dcterms:created", " xsi:type=\"dcterms:W3CDTF\"", date),
+    ];
+    let mut out = format!(
+        "{HEAD}<cp:coreProperties \
+         xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" \
+         xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
+         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">"
+    );
+    for (name, kind, value) in fields.into_iter().filter(|(_, _, value)| !value.is_empty()) {
+        out.push_str(&format!("<{name}{kind}>{}</{name}>", xml(&value)));
+    }
+    out.push_str("</cp:coreProperties>");
+    out
 }
 
 /// The parts in a zip archive, `[Content_Types].xml` first as Word expects.

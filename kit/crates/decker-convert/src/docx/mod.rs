@@ -104,6 +104,7 @@ use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NotationSet;
 use decker_text::Revision;
 
+use crate::anonymous::Cleaner;
 use crate::ConvertError;
 pub(crate) use blocks::NOTES_BOOKMARK;
 
@@ -153,6 +154,8 @@ struct Writer<'a> {
     media: Vec<pictures::Media>,
     /// What paints the pictures Word does not take, made for the first of them.
     engine: Option<decker_typeset::Engine>,
+    /// What takes the metadata out of the pictures of an anonymous file.
+    cleaner: &'a mut Cleaner,
     /// For each numbered list, the number each of its levels starts at: one instance of
     /// Word's numbering each (see `numbering.rs`).
     lists: Vec<[u32; numbering::LEVELS]>,
@@ -199,9 +202,12 @@ struct Writer<'a> {
 /// cause. A picture or a bibliography that is not there is not an error: it is a
 /// diagnostic, and the rest is written.
 pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path) -> Result<Written, ConvertError> {
+    let mut cleaner = Cleaner::new(&document.meta);
+    let shown = crate::anonymous::document(document);
+    let document = shown.as_ref();
     // Word takes no drawing of decker, nor a vector picture: each drawing is a PNG.
     let pictured = crate::drawings::as_pictures(document, folder, crate::drawings::Kind::Word, "word.drawing");
-    let mut writer = Writer::new(&pictured.document, notations, folder);
+    let mut writer = Writer::new(&pictured.document, notations, folder, &mut cleaner);
     for (source, bytes) in pictured.pictures {
         let name = format!("image{}.png", writer.media.len() + 1);
         writer.media.push(pictures::Media { source, name, bytes, svg: None });
@@ -209,8 +215,9 @@ pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path
     writer.diagnostics.extend(pictured.diagnostics);
     let body = writer.body();
     let parts = writer.parts(body);
-    let bytes = package::zip(&parts)?;
-    Ok(Written { bytes, diagnostics: writer.diagnostics })
+    let mut diagnostics = writer.diagnostics;
+    diagnostics.extend(cleaner.finish());
+    Ok(Written { bytes: package::zip(&parts)?, diagnostics })
 }
 
 /// Writes `document`, whose folder is `from`, as the Word file `to`, making the folders
@@ -240,7 +247,12 @@ pub fn export(
 
 impl<'a> Writer<'a> {
     /// A writer for a document, with its numbers worked out and its bibliography read.
-    fn new(document: &'a Document, notations: Option<&'a NotationSet>, folder: &'a Path) -> Writer<'a> {
+    fn new(
+        document: &'a Document,
+        notations: Option<&'a NotationSet>,
+        folder: &'a Path,
+        cleaner: &'a mut Cleaner,
+    ) -> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         let numbers = decker_doc::numbers(document, &layout);
         let (bibliography, mut diagnostics) = crate::cited::Bibliography::read(
@@ -278,6 +290,7 @@ impl<'a> Writer<'a> {
             notes_titled: false,
             media: Vec::new(),
             engine: None,
+            cleaner,
             lists: Vec::new(),
             ids: marks.count(),
             drawings: 0,

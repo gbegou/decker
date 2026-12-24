@@ -32,7 +32,9 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
             let (engine, to) = (Engine::new(), to(&folder)?);
             let written =
                 decker_convert::typst_project::export_presentation(&engine, open.presentation(), &files, &options, &to);
-            said(&to, written.map_err(|error| error.to_string())?.len());
+            let (files, problems) = written.map_err(|error| error.to_string())?;
+            report::print_presentation(open.presentation(), &problems);
+            said(&to, files.len());
             Ok(())
         }
         Format::Latex | Format::Pandoc | Format::Word => {
