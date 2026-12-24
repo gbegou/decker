@@ -20,7 +20,7 @@ use decker_slides::{
 use decker_text::{CharStyle, Color, Text};
 
 use super::markup::{emu, fill, frame, geometry, outline, xml, Turn};
-use super::text::{paragraph_properties, with_run_properties, Look, CODE_FONT};
+use super::text::{paragraph_properties, with_run_properties, RunDefaults, CODE_FONT};
 use super::{Part, Writer};
 use crate::pptx::master::placeholder_tag;
 
@@ -233,9 +233,9 @@ impl Writer<'_> {
     /// A formula: a text box of one paragraph of Office math, with the source in its
     /// stand-in; a text box of its source when Office math cannot hold it.
     fn formula(&mut self, part: &mut Part, placed: &Placed<'_>, formula: &Formula) -> String {
-        let look = Look { size: formula.size, font: Some(String::from(MATH_FONT)) };
+        let defaults = RunDefaults { size: formula.size, font: Some(String::from(MATH_FONT)) };
         let style = CharStyle { italic: true, color: formula.color, ..CharStyle::default() };
-        let properties = self.properties(part, &style, &look);
+        let properties = self.properties(part, &style, &defaults);
         let omml = match crate::docx::formula::omml(&self.symbols_here(), &formula.source) {
             Ok(omml) => omml,
             Err(why) => {

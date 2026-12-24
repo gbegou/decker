@@ -1,5 +1,5 @@
-//! The format painter: the look of one element given to others ("Copy style", then
-//! "Paste style"). The look is what can be shared between kinds: the fill, the outline,
+//! The format painter: the style of one element given to others ("Copy style", then
+//! "Paste style"). The style is what can be shared between kinds: the fill, the outline,
 //! where the text sits, and the alignment, size and font of the paragraphs; for a
 //! formula its size and color, for a table the size of its text and its rules. What an
 //! element is (its text, its file, its source) never changes.
@@ -11,9 +11,9 @@ use crate::element::{ElementId, ElementKind};
 use crate::operation::Operation;
 use crate::text::TextBody;
 
-/// The look a source element gives, whatever its kind; `None` where it has none of it.
+/// The style a source element gives, whatever its kind; `None` where it has none of it.
 #[derive(Default)]
-struct LookOf {
+struct CopiedStyle {
     /// Its fill: `Some(None)` is "no fill".
     fill: Option<Option<decker_text::Color>>,
     /// Its outline: `Some(None)` is "no outline".
@@ -27,32 +27,34 @@ struct LookOf {
 }
 
 /// What an element of any kind gives to the format painter.
-fn look_of(kind: &ElementKind) -> LookOf {
+fn copied_style(kind: &ElementKind) -> CopiedStyle {
     match kind {
-        ElementKind::Text(text_box) => LookOf {
+        ElementKind::Text(text_box) => CopiedStyle {
             fill: Some(text_box.fill),
             stroke: Some(text_box.stroke),
             body: Some(text_box.body.clone()),
-            ..LookOf::default()
+            ..CopiedStyle::default()
         },
-        ElementKind::Shape(shape) => LookOf {
+        ElementKind::Shape(shape) => CopiedStyle {
             fill: Some(shape.fill),
             stroke: Some(shape.stroke),
             body: Some(shape.body.clone()),
-            ..LookOf::default()
+            ..CopiedStyle::default()
         },
-        ElementKind::Table(table) => LookOf { stroke: Some(table.stroke), size: Some(table.size), ..LookOf::default() },
+        ElementKind::Table(table) => {
+            CopiedStyle { stroke: Some(table.stroke), size: Some(table.size), ..CopiedStyle::default() }
+        }
         ElementKind::Formula(formula) => {
-            LookOf { size: Some(formula.size), color: Some(formula.color), ..LookOf::default() }
+            CopiedStyle { size: Some(formula.size), color: Some(formula.color), ..CopiedStyle::default() }
         }
         ElementKind::Outline(outline) => {
-            LookOf { size: Some(outline.size), color: Some(outline.color), ..LookOf::default() }
+            CopiedStyle { size: Some(outline.size), color: Some(outline.color), ..CopiedStyle::default() }
         }
-        _ => LookOf::default(),
+        _ => CopiedStyle::default(),
     }
 }
 
-/// A body given the look of another: where the text sits, and the alignment, size and
+/// A body given the style of another: where the text sits, and the alignment, size and
 /// font of its first paragraph on every paragraph.
 fn painted_body(body: &mut TextBody, from: &TextBody) {
     body.align = from.align;
@@ -65,35 +67,35 @@ fn painted_body(body: &mut TextBody, from: &TextBody) {
     }
 }
 
-/// An element's content given a look; what the look does not have stays.
-fn painted(kind: &ElementKind, look: &LookOf) -> ElementKind {
+/// An element's content given a style; what the style does not have stays.
+fn painted(kind: &ElementKind, copied: &CopiedStyle) -> ElementKind {
     let mut kind = kind.clone();
     match &mut kind {
         ElementKind::Text(text_box) => {
-            text_box.fill = look.fill.unwrap_or(text_box.fill);
-            text_box.stroke = look.stroke.unwrap_or(text_box.stroke);
-            if let Some(body) = &look.body {
+            text_box.fill = copied.fill.unwrap_or(text_box.fill);
+            text_box.stroke = copied.stroke.unwrap_or(text_box.stroke);
+            if let Some(body) = &copied.body {
                 painted_body(&mut text_box.body, body);
             }
         }
         ElementKind::Shape(shape) => {
-            shape.fill = look.fill.unwrap_or(shape.fill);
-            shape.stroke = look.stroke.unwrap_or(shape.stroke);
-            if let Some(body) = &look.body {
+            shape.fill = copied.fill.unwrap_or(shape.fill);
+            shape.stroke = copied.stroke.unwrap_or(shape.stroke);
+            if let Some(body) = &copied.body {
                 painted_body(&mut shape.body, body);
             }
         }
         ElementKind::Table(table) => {
-            table.stroke = look.stroke.unwrap_or(table.stroke);
-            table.size = look.size.unwrap_or(table.size);
+            table.stroke = copied.stroke.unwrap_or(table.stroke);
+            table.size = copied.size.unwrap_or(table.size);
         }
         ElementKind::Formula(formula) => {
-            formula.size = look.size.unwrap_or(formula.size);
-            formula.color = look.color.unwrap_or(formula.color);
+            formula.size = copied.size.unwrap_or(formula.size);
+            formula.color = copied.color.unwrap_or(formula.color);
         }
         ElementKind::Outline(outline) => {
-            outline.size = look.size.unwrap_or(outline.size);
-            outline.color = look.color.unwrap_or(outline.color);
+            outline.size = copied.size.unwrap_or(outline.size);
+            outline.color = copied.color.unwrap_or(outline.color);
         }
         _ => {}
     }
@@ -101,7 +103,7 @@ fn painted(kind: &ElementKind, look: &LookOf) -> ElementKind {
 }
 
 impl Editor<'_> {
-    /// Gives the elements selected the look of another element (see the top of this
+    /// Gives the elements selected the style of another element (see the top of this
     /// module): one step, whatever their number.
     ///
     /// # Errors
@@ -109,7 +111,7 @@ impl Editor<'_> {
     /// [`EditError::NoElement`] for an unknown element, [`EditError::Unfit`] when no
     /// element is selected.
     pub fn paste_style(&mut self, selection: &Selection, from: ElementId) -> Result<Change, EditError> {
-        let look = look_of(&self.element(from)?.kind);
+        let copied = copied_style(&self.element(from)?.kind);
         let ids = selection.element_ids();
         if ids.is_empty() {
             return Err(EditError::Unfit("Select an element first."));
@@ -117,7 +119,7 @@ impl Editor<'_> {
         let mut operations = Vec::new();
         for id in ids {
             let element = self.element(id)?;
-            let kind = painted(&element.kind, &look);
+            let kind = painted(&element.kind, &copied);
             if kind != element.kind {
                 operations.push(Operation::SetKind { element: id, kind });
             }

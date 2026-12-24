@@ -3,7 +3,7 @@ import type { Color } from "./Color";
 import type { Script } from "./Script";
 
 /**
- * The look of the characters of a run of text.
+ * The style of the characters of a run of text.
  *
  * The default value is plain text: every switch off, no color, no style, no link. A style
  * is built from it by setting what differs; `..CharStyle::default()` means "and the rest
@@ -55,7 +55,7 @@ color: Color | null,
  */
 highlight: Color | null, 
 /**
- * The name of a character style of the document ("Keyword", "Species"), whose look is
+ * The name of a character style of the document ("Keyword", "Species"), whose style is
  * defined once in the layout; `None` is no named style.
  */
 named: string | null, 
@@ -70,6 +70,6 @@ link: string | null,
  * The language of the characters as a tag (`fr`, `en-GB`), or `zxx` for "no language,
  * do not check"; `None` is the language of the block, else of the document.
  *
- * Like a link it is not a look: clearing the formatting keeps it.
+ * Like a link it is not a style: clearing the formatting keeps it.
  */
 language: string | null, };

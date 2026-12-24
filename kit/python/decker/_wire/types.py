@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "c2c853ccf3c79c73"
+SCHEMA_FINGERPRINT = "acd6d20513d76e8b"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -373,7 +373,7 @@ class BlockKind_Raw(t.TypedDict):
 BlockKind = t.Union["BlockKind_Paragraph", "BlockKind_Heading", "BlockKind_ListItem", "BlockKind_Equation", "BlockKind_Figure", "BlockKind_Table", "BlockKind_Code", "BlockKind_Theorem", "BlockKind_Quote", "BlockKind_Styled", "BlockKind_PageBreak", "BlockKind_Listing", "BlockKind_Raw"]
 
 
-BroughtLook = t.Literal["Ours", "Theirs"]
+BroughtFormatting = t.Literal["Ours", "Theirs"]
 
 
 class Call_Open_Value(t.TypedDict):
@@ -972,7 +972,7 @@ class Call_CompareSlides(t.TypedDict):
 
 
 class Call_SlidesBring_Value(t.TypedDict):
-    look: "BroughtLook"
+    formatting: "BroughtFormatting"
     path: str
     session: "SessionId"
     slides: t.List[int]

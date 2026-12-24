@@ -16,7 +16,7 @@
 //! `Quote`…) are kept, so that Word recognises them: its outline, its table of contents
 //! and its style gallery work on the export as on a document made in Word. A style the
 //! document defines itself (a paragraph in a "Key point" style, characters in a
-//! "Species" style) becomes a plain style of that name, for the co-author to give a look.
+//! "Species" style) becomes a plain style of that name, for the co-author to change.
 
 use decker_doc::{BlockKind, Document};
 use decker_layout::HEADING_LEVELS;

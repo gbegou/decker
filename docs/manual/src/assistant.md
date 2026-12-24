@@ -95,8 +95,8 @@ ask, and answers in them. It can leave you comments too.
 > Propose a shorter ending, do not change it yet.
 
 Its edits then wait in the same panel, each with a picture of the slide as it would be, until
-you accept or reject it. In a paper they show in the text as tracked changes. The look of a
-talk (themes, layouts) and its title block cannot be proposed, only changed.
+you accept or reject it. In a paper they show in the text as tracked changes. The
+themes, the layouts and the title block of a talk cannot be proposed, only changed.
 
 What helps: say who the talk is for and how long it is; ask it to look at each slide after
 changing it; ask for a version before large changes.

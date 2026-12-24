@@ -68,7 +68,7 @@ async function another(folder) {
   return { other, picture };
 }
 
-test("slides chosen in another presentation come after the one shown, with their pictures and their look", async () => {
+test("slides chosen in another presentation come after the one shown, with their pictures and their formatting", async () => {
   const { page, file, folder } = await rig.open();
   const { other, picture } = await another(folder);
   answer(page, other);
@@ -99,7 +99,7 @@ test("slides chosen in another presentation come after the one shown, with their
   await page.close();
 });
 
-test("slides brought with this presentation's look use its layouts, and Escape brings nothing", async () => {
+test("slides brought with this presentation's formatting use its layouts, and Escape brings nothing", async () => {
   const { page, file, folder } = await rig.open();
   const { other } = await another(folder);
   answer(page, other);

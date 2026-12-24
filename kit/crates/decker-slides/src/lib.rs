@@ -76,7 +76,7 @@ mod text;
 mod theme;
 mod visibility;
 
-pub use animation::{Changes, Easing, Look, Step, Trigger};
+pub use animation::{Appearance, Changes, Easing, Step, Trigger};
 pub use compare::{compare_slides, without_ids, SlidePair};
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
@@ -86,7 +86,7 @@ pub use kinds::{
 };
 pub use operation::{Operation, OperationError, Transaction};
 pub use presentation::{Container, Presentation, Section, Settings};
-pub use reuse::{Brought, BroughtLook, Needs};
+pub use reuse::{Brought, BroughtFormatting, Needs};
 pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
 pub use review::{merged, CommentOn, Proposal, Proposed, Review, SlideComment, Stale};
 pub use shape::{PathNode, Polygon, Shape, ShapeKind};

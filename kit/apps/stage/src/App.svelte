@@ -44,7 +44,7 @@
   let fresh = $state(false);
 
   async function open(path: string, made = false, copied = false): Promise<void> {
-    // A file of layouts holds no slide to show: it is for making a presentation that has its look.
+    // A file of layouts holds no slide to show: it is for making a presentation that has its layouts.
     if (/\.dkl$/i.test(path)) return createFrom(path);
     failure = null;
     try {

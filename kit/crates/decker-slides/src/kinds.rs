@@ -16,7 +16,7 @@ use crate::text::TextBody;
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct TextBox {
     /// The placeholder of the slide's layout this box fills (`title`, `body2`), by name;
-    /// `None` for a box of its own. A box that fills a placeholder takes its look (size,
+    /// `None` for a box of its own. A box that fills a placeholder takes its style (size,
     /// font, bullets…) from it, wherever its paragraphs set none.
     pub placeholder: Option<String>,
     /// The text.

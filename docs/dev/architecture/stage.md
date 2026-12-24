@@ -63,7 +63,7 @@ a click puts one on it. Variables can be joined: `{{section, " | ", subsection}}
 The Arrange menu (`stage/src/arrangeCommands.ts`) orders (front, forward, backward,
 back), groups, aligns and spreads either by the selection or, with "Align to the slide",
 by the slide (`AlignToSlide`, `DistributeOnSlide`), turns by quarters, mirrors, gives the
-look of one element to others (`PasteStyle`, `edit/painter.rs`: fill, outline, text
+style of one element to others (`PasteStyle`, `edit/painter.rs`: fill, outline, text
 alignment, size and font, a formula's size and color), locks and hides
 (`ElementAttrs::locked`, `hidden`; a locked element is skipped by every command that
 moves or turns, so neither a drag nor a nudge nor an align moves it, only its panel; a
@@ -194,13 +194,13 @@ A presentation takes the same road, through `decker-typeset/src/slides/`, with t
 same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
 
 1. `slides::write`: one page a slide, or one a click (`Pages::Slides` for the canvas
-   and handouts, `Pages::Clicks` to present from: `Look::at(click)` of
+   and handouts, `Pages::Clicks` to present from: `Appearance::at(click)` of
    `decker-slides` says what each element looks like then). Each element is
    `slides.element(x:, y:, width:, height:, rotation:, [what it is])`; a group's
    elements are placed inside its box. The layout's elements (the theme's footer)
    come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`; numbers
    count the slides of the output made, see "Visibility" below). With
-   `Options::output`, only the slides of the talk or of the handout are written. The look
+   `Options::output`, only the slides of the talk or of the handout are written. The style
    of a text box comes from its paragraph, then its placeholder, then the layout and
    theme (`text.rs`).
 2. The texts inside elements are written by the document's own writer of texts
@@ -231,10 +231,10 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
 **The model.** A slide is a sequence of clicks, 0 to N; click 0 is the slide as it comes
 in, and N is the highest click of its elements' builds (`Slide::last_step`). Every build
 is a `Step` of an element (`decker-slides/src/animation.rs`): at a click it sets some of
-the element's look (place and size, turn, opacity, fill, color of its text) and says
+the element's appearance (place and size, turn, opacity, fill, color of its text) and says
 how it gets there: its duration, delay and easing, whether it starts with the step
 before or after it (`Trigger`), and its rank among the steps of its click (`order`).
-How an element looks at click n is `Look::at(n)`: its own rectangle and turn, with every
+How an element looks at click n is `Appearance::at(n)`: its own rectangle and turn, with every
 step up to n made in order. So the usual effects are all steps:
 
 | Effect | Steps |
@@ -242,7 +242,7 @@ step up to n made in order. So the usual effects are all steps:
 | Appear at click n | opacity 0 at click 0, opacity 1 at n |
 | Disappear at n | opacity 0 at n |
 | Emphasis (`color_at`) | fill or text color (or opacity) at n, and back at a later click if wanted |
-| Move, grow, turn | rectangle or rotation at n, played from the look at n−1 |
+| Move, grow, turn | rectangle or rotation at n, played from the appearance at n−1 |
 
 There is no separate "effect" type to keep in step with these: a PowerPoint fly-in is a
 step whose rectangle starts off the slide; the PowerPoint export and import map steps to
@@ -277,7 +277,7 @@ What happens is worked out once, in the shared front end (`ui/src/slides/timelin
 order; the first on the click, one "with" the step before starting with it, one "after"
 when it ends, each then waiting its delay), and `playingOf` how each element looks sixty
 times a second: its place, turn and opacity, and how far one picture has faded into the
-next. `parts/slides/LayeredSlide.svelte` puts each picture at the look of the click and
+next. `parts/slides/LayeredSlide.svelte` puts each picture at the appearance of the click and
 gives the instants to the browser (Web Animations), which only joins them. The page always
 describes the end of the click: when an animation ends, or is cancelled by the next click,
 what is left is right. `Screen.svelte` shows a slide this way for decker Talk's windows,
@@ -379,7 +379,7 @@ drawn for one size of slide. Three layers bring them over, each with what it kno
    themes they use, or a whole design with no slide. It says what it needs (`Needs`: files,
    entries, acronyms, formula sources), takes other names for them, and fits itself to another
    size of slide. The commands (`edit/reuse.rs`) match layouts and themes by name. With *our*
-   look, a layout we lack comes in our theme; with *theirs*, one already here unchanged is used
+   formatting, a layout we lack comes in our theme; with *theirs*, one already here unchanged is used
    again and one whose name is taken is numbered ("Content 2").
 2. **The session** (`decker-session/src/slides/{reuse,carry}.rs`) copies what is needed into the
    folder. Nothing there is replaced: a file whose name is taken gets a number, an entry whose key

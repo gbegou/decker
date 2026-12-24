@@ -107,8 +107,8 @@ impl Writer<'_> {
         for section in set.list(notations) {
             let heading = section.title.as_ref().map(text).unwrap_or_default();
             if !heading.trim().is_empty() {
-                let look = if section.depth == 0 { "<w:b/>" } else { "<w:i/>" };
-                rows.push_str(&format!("<w:tr>{}</w:tr>", cell(&plain_run(look, heading.trim()), 3)));
+                let properties = if section.depth == 0 { "<w:b/>" } else { "<w:i/>" };
+                rows.push_str(&format!("<w:tr>{}</w:tr>", cell(&plain_run(properties, heading.trim()), 3)));
             }
             for notation in &section.notations {
                 let mut call = flat_name(&notation.name);

@@ -23,11 +23,11 @@ use crate::theme::{Layout, Placeholder, Theme};
 
 /// Which look slides brought from another presentation have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
-pub enum BroughtLook {
-    /// The look of this presentation: its layouts of the same names, its theme.
+pub enum BroughtFormatting {
+    /// The formatting of this presentation: its layouts of the same names, its theme.
     #[default]
     Ours,
-    /// The look they had: their layouts and themes come along.
+    /// The formatting they had: their layouts and themes come along.
     Theirs,
 }
 

@@ -3,13 +3,13 @@
 
 use decker_doc::Align;
 use decker_slides::{
-    ElementId, Formula, Look, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy, Shape, ShapeKind,
-    Size, TableBox, TypstBox, VerticalAlign, Video,
+    Appearance, ElementId, Formula, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy, Shape,
+    ShapeKind, Size, TableBox, TypstBox, VerticalAlign, Video,
 };
 
 use super::elements::Shown;
 use super::page::Scene;
-use super::text::{align_value, text_look, TextLook};
+use super::text::{align_value, text_style, TextStyle};
 use super::{color, maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Piece, Value};
 use crate::write::is_sound;
@@ -62,7 +62,7 @@ impl Writer<'_> {
             .arg(kind)
             .named("width", Value::Pt(size.width))
             .named("height", Value::Pt(size.height))
-            .named("fill", maybe_color(shown.look.fill.or(shape.fill)))
+            .named("fill", maybe_color(shown.appearance.fill.or(shape.fill)))
             .named("stroke", stroke(shape.stroke));
         call = match shape.kind {
             ShapeKind::Line | ShapeKind::Arrow => call.named("flip", shape.flip).named("reverse", shape.reverse),
@@ -76,10 +76,10 @@ impl Writer<'_> {
         if !shape.body.paragraphs.is_empty() {
             // The text of a shape is centred both ways unless it says otherwise, as in
             // PowerPoint.
-            let centred = TextLook {
+            let centred = TextStyle {
                 align: Some(Align::Center),
                 vertical: Some(VerticalAlign::Middle),
-                ..text_look(scene, None)
+                ..text_style(scene, None)
             };
             out.value(self.text_call(scene, id, &shape.body, &centred, shown));
         }
@@ -243,7 +243,7 @@ pub(super) fn video(video: &Video) -> Content {
 }
 
 /// Writes a formula, centred in its box; one Typst cannot read is shown as its source.
-pub(super) fn formula(scene: &Scene, formula: &Formula, look: &Look) -> Content {
+pub(super) fn formula(scene: &Scene, formula: &Formula, appearance: &Appearance) -> Content {
     if !is_sound(&formula.source) {
         return content_of(Call::new("decker.broken-math").arg(formula.source.as_str()));
     }
@@ -253,7 +253,7 @@ pub(super) fn formula(scene: &Scene, formula: &Formula, look: &Look) -> Content 
     if let Some(size) = formula.size.or(scene.layout.style.size) {
         call = call.named("size", Value::Pt(size));
     }
-    if let Some(chosen) = look.color.or(formula.color).or(scene.layout.style.color) {
+    if let Some(chosen) = appearance.color.or(formula.color).or(scene.layout.style.color) {
         call = call.named("color", color(chosen));
     }
     content_of(call.arg(math))

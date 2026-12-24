@@ -13,7 +13,7 @@ use decker_slides::TableBox;
 
 use super::elements::Placed;
 use super::markup::{emu, frame, hundredths, solid, Turn};
-use super::text::{paragraph_properties, Look};
+use super::text::{paragraph_properties, RunDefaults};
 use super::{Part, Writer};
 
 impl Writer<'_> {
@@ -77,9 +77,9 @@ impl Writer<'_> {
             None => {}
         }
         let align = grid.columns.get(column).map(|own| own.align).unwrap_or(Align::Left);
-        let look = Look { size: table.size, font: None };
+        let defaults = RunDefaults { size: table.size, font: None };
         let text = grid.cell(row, column).cloned().unwrap_or_default();
-        let runs = self.runs(part, &text, &look);
+        let runs = self.runs(part, &text, &defaults);
         let size = table.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
         let end = format!("<a:endParaRPr{size}/>");
         let mut properties = String::new();

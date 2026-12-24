@@ -8,7 +8,7 @@
 //! A placeholder is a shape with `p:ph`, of a kind (`title`, `body`, `dt`…) and an index
 //! that ties the slides' placeholders to it. decker's export names it with decker's name
 //! (`body1`); a file of PowerPoint names it its own way (`Title 1`), and the placeholder is
-//! named after its kind. The look of its text is the first level of its list style,
+//! named after its kind. The style of its text is the first level of its list style,
 //! over the master's text style of its kind.
 //!
 //! A theme that chose no colors or fonts is written by decker's export with Office's,
@@ -27,7 +27,7 @@ use super::{Reader, Sheet};
 use crate::pptx::markup::{OFFICE, OFFICE_ACCENTS};
 
 /// A placeholder as the slides find it: by its kind and index, with its decker name,
-/// where it stands and the look of its text, the master's under the layout's.
+/// where it stands and the style of its text, the master's under the layout's.
 #[derive(Debug, Clone)]
 pub(super) struct Spot {
     /// PowerPoint's kind: `title`, `subTitle`, `dt`, `ftr`, `sldNum`, or `body` for any
@@ -39,7 +39,7 @@ pub(super) struct Spot {
     pub name: String,
     /// Where it stands, in points.
     pub rect: Option<Rect>,
-    /// The look of its text.
+    /// The style of its text.
     pub style: PlaceholderStyle,
 }
 
@@ -356,7 +356,7 @@ fn spot_name(kind: &str, own: &str, bodies: &mut usize, master: bool) -> String 
     }
 }
 
-/// The look of a body's text: the first level of its list style, and where it sits.
+/// The style of a body's text: the first level of its list style, and where it sits.
 fn body_style(body: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
     let level = child(body, A, "lstStyle").and_then(|list| child(list, A, "lvl1pPr"));
     let mut style = level.map(|level| level_style(level, scheme)).unwrap_or_default();
@@ -383,7 +383,7 @@ pub(super) fn align(value: &str) -> Align {
     }
 }
 
-/// The look a level of a list style gives (`a:lvl1pPr`): alignment, bullets, and the
+/// The style a level of a list style gives (`a:lvl1pPr`): alignment, bullets, and the
 /// size, boldness, color and font of its characters (`a:defRPr`). A font that names the
 /// theme's (`+mn-lt`) is kept as written, for the caller to resolve.
 fn level_style(level: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {

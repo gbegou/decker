@@ -9,7 +9,7 @@ use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::animation::{Look, Step};
+use crate::animation::{Appearance, Step};
 use crate::geometry::Rect;
 use crate::kinds::{Formula, Group, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::reveal::Reveal;
@@ -213,9 +213,9 @@ impl Element {
         own.chain(inside).max().unwrap_or(0).max(self.last_reveal())
     }
 
-    /// How the element looks at a click (see [`Look::at`]).
-    pub fn look_at(&self, click: u32) -> Look {
-        Look::at(self.attrs.rect, self.attrs.rotation, &self.attrs.steps, click)
+    /// How the element looks at a click (see [`Appearance::at`]).
+    pub fn appearance_at(&self, click: u32) -> Appearance {
+        Appearance::at(self.attrs.rect, self.attrs.rotation, &self.attrs.steps, click)
     }
 
     /// A label for a list such as the builds of a slide: the element's name, else its

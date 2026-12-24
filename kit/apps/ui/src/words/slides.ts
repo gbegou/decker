@@ -88,7 +88,7 @@ export const slides = {
   "picker.empty": empty("This file has no slides."),
   "picker.all": command("Select all"),
   "picker.none": command("Select none"),
-  "picker.look": label("Formatting"),
+  "picker.formatting": label("Formatting"),
   "picker.ours": option("Use current layouts"),
   "picker.oursHint": hint("The slides take the layouts of this presentation that have the same names."),
   "picker.theirs": option("Keep source formatting"),

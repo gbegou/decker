@@ -70,7 +70,7 @@ fn an_element_is_placed_at_its_rectangle_turned_by_its_rotation() {
 }
 
 #[test]
-fn a_text_box_takes_the_look_of_its_placeholder() {
+fn a_text_box_takes_the_style_of_its_placeholder() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Ocean", presentation.settings.size);
     theme.style.font = Some("Libertinus Serif".into());

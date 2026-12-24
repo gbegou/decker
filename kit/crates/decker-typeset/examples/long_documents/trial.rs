@@ -306,7 +306,7 @@ fn blank(rest: &Rest) -> usize {
 
 /// The rules in force where a chapter starts: those written between the blocks before it. One
 /// that starts there is written as it is; one that started before also sets a counter, which the
-/// table of the document has already, and only its look is written.
+/// table of the document has already, and only its style is written.
 pub fn rules(written: &Written, from: usize) -> String {
     let mut out = String::new();
     let mut end = 0;

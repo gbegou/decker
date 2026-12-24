@@ -79,10 +79,10 @@ fn the_placeholders_of_every_layout_are_on_the_slide_and_apart() {
 #[test]
 fn a_title_page_is_centred_and_its_title_stands_out() {
     let layout = Layout::preset("Title", Preset::Title, Size::default());
-    let looks: Vec<_> = layout.placeholders.iter().map(|one| &one.style).collect();
-    assert!(looks.iter().all(|look| look.align == Some(Align::Center)), "{looks:?}");
-    assert_eq!((looks[0].bold, looks[1].bold), (Some(true), Some(false)));
-    assert!(looks[0].size > looks[1].size && looks[1].size.is_some_and(|size| size >= 18.0), "{looks:?}");
+    let styles: Vec<_> = layout.placeholders.iter().map(|one| &one.style).collect();
+    assert!(styles.iter().all(|style| style.align == Some(Align::Center)), "{styles:?}");
+    assert_eq!((styles[0].bold, styles[1].bold), (Some(true), Some(false)));
+    assert!(styles[0].size > styles[1].size && styles[1].size.is_some_and(|size| size >= 18.0), "{styles:?}");
 }
 
 #[test]

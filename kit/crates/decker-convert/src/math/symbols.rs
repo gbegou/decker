@@ -9,7 +9,7 @@
 ///
 /// As in Typst, the variant chosen is the one with all the modifiers asked and the
 /// fewest others: `arrow` alone is `→`. The variation selector some symbols end with
-/// (which asks for a text or an emoji look) is left out, since a formula has its own
+/// (which asks for a text or an emoji style) is left out, since a formula has its own
 /// font. (`&'static str` is text that lives as long as the program, here in codex's
 /// table, so the result does not borrow `name`.)
 pub(crate) fn resolve(name: &str) -> Option<&'static str> {

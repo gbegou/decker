@@ -78,7 +78,7 @@ struct Played {
     changes: Vec<Change>,
 }
 
-/// Where an element is in its builds while they are read: its look before the step
+/// Where an element is in its builds while they are read: its appearance before the step
 /// being read, and what that step does to its rectangle so far.
 #[derive(Debug, Clone, Copy)]
 struct Track {
@@ -222,8 +222,12 @@ impl Reader<'_> {
                     order += 1;
                 }
                 last_rank = Some(rank);
-                let look = decker_slides::Look::at(read.attrs.rect, read.attrs.rotation, &read.attrs.steps, at);
-                tracks.insert(rank, Track { rect: look.rect, rotation: look.rotation, motion: (0.0, 0.0, 1.0, 1.0) });
+                let appearance =
+                    decker_slides::Appearance::at(read.attrs.rect, read.attrs.rotation, &read.attrs.steps, at);
+                tracks.insert(
+                    rank,
+                    Track { rect: appearance.rect, rotation: appearance.rotation, motion: (0.0, 0.0, 1.0, 1.0) },
+                );
                 let entrance = effect.changes.first() == Some(&Change::Opacity(1.0));
                 if entrance && at == 0 {
                     // Shown as the slide is: nothing changes.
@@ -342,7 +346,7 @@ fn length(behaviours: Node<'_, '_>, fades: bool) -> f64 {
     }
 }
 
-/// Makes one change in a step, the rectangle worked out from the look before the step.
+/// Makes one change in a step, the rectangle worked out from the appearance before the step.
 fn apply(change: Change, track: &mut Track, changes: &mut Changes, slide: Size) {
     match change {
         Change::Opacity(value) => changes.opacity = Some(value),

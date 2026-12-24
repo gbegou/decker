@@ -32,10 +32,10 @@ def test_slides_come_with_their_pictures(tmp_path: Path, other: Path):
         assert (brought.index, brought.title) == (1, "In the tank")
         assert (tmp_path / "talk/figures/tank.svg").read_bytes() == SVG
         assert pres.not_brought == {}
-        assert [one.title for one in pres.insert_from(other, look="theirs")] == ["Tides", "In the tank"]
+        assert [one.title for one in pres.insert_from(other, formatting="theirs")] == ["Tides", "In the tank"]
         assert "Desert" in [theme["name"] for theme in pres.model["themes"]]
         with pytest.raises(ValueError, match="ours"):
-            pres.insert_from(other, look="mine")
+            pres.insert_from(other, formatting="mine")
         with pytest.raises(decker.DeckerError):
             pres.insert_from(tmp_path / "lost.dks")
 

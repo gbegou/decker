@@ -157,11 +157,11 @@ the panel. It needs Python 3.10 or newer; the `decker` package comes with the ap
 `save()`. Slides are editable too: `pres.slides`, `pres.add_slide(layout=...)`, `slide.placeholder("title").text = ...`,
 `slide.add_picture(path)`, `slide.duplicate()`, `slide.move(to)`, `slide.visibility = ...`; `pres.step()` groups changes.
 
-Slides and looks go from one presentation to another:
+Slides and their formatting go from one presentation to another:
 
 ```python
 pres.insert_from("old-talk.dks", [2, 5], after=pres.slides[0])  # with their pictures, notations and entries
-pres.insert_from("their-talk.pptx", look="theirs")              # all of them, with their layouts and themes
+pres.insert_from("their-talk.pptx", formatting="theirs")              # all of them, with their layouts and themes
 pres.not_brought                                                # what could not come along, by kind
 pres.save_layouts("lab.dkl")                                    # the layouts and themes, as a file
 pres.apply_layouts("lab.dkl")                                   # or any other presentation

@@ -227,7 +227,7 @@ impl Importer<'_> {
     }
 
     /// `#text(lang: "fr", region: "CA")[words]`: the words in their language, as a span. The
-    /// other arguments of `text` (size, color) are looks decker's text does not take from
+    /// other arguments of `text` (size, color) are styles decker's text does not take from
     /// here: they are left out, and noted.
     fn text_call(&mut self, call: ast::FuncCall, positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> String {
         if args.iter().any(|(name, _)| name != "lang" && name != "region") {

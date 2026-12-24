@@ -17,7 +17,7 @@ use decker_session::{
     Presenting, SlideInput, SlidesPdf, Spelled, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
-use decker_slides::{BroughtLook, SlideId};
+use decker_slides::{BroughtFormatting, SlideId};
 use decker_typeset::pdf_pages::PagePart;
 use serde::Deserialize;
 use ts_rs::TS;
@@ -524,8 +524,8 @@ pub enum Call {
         path: String,
         /// The slides to bring, by rank from 0 in the other presentation.
         slides: Vec<usize>,
-        /// Whether they take the look of this presentation or keep theirs.
-        look: BroughtLook,
+        /// Whether they take the formatting of this presentation or keep theirs.
+        formatting: BroughtFormatting,
     },
     /// The natural size of a picture of a presentation, by its path in the folder: what a crop
     /// is measured in. Answered by [`Reply::PictureSize`].

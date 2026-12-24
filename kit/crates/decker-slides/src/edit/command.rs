@@ -51,7 +51,7 @@ pub enum Command {
     AlignToSlide(Alignment),
     /// [`Editor::distribute_on_slide`].
     DistributeOnSlide(Axis),
-    /// [`Editor::paste_style`]: the look of this element given to those selected.
+    /// [`Editor::paste_style`]: the style of this element given to those selected.
     PasteStyle(ElementId),
     /// [`Editor::set_locked`].
     SetLocked(bool),

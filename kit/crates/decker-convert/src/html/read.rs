@@ -1,7 +1,7 @@
 //! HTML from other programs as blocks.
 //!
 //! The clipboard of Word, of a browser or of a mail program holds HTML written for
-//! their own looks. Only what the document model has is taken from it: headings,
+//! their own styles. Only what the document model has is taken from it: headings,
 //! paragraphs, lists, tables, quotations, code, and the bold, italic, underline, strike,
 //! code, sub- and superscript, and links of the text. Everything else (fonts, colors,
 //! sizes, `mso-` properties, comments, `<style>`, `<script>`, pictures) is dropped, and no
@@ -148,7 +148,7 @@ impl Reader {
         self.depth -= 1;
     }
 
-    /// Reads one element: a block, a list, a table, or a look to put on its text.
+    /// Reads one element: a block, a list, a table, or a style to put on its text.
     fn element(&mut self, node: &NodeRef, style: &CharStyle) {
         let name = node.node_name().map(|name| name.to_lowercase()).unwrap_or_default();
         let class = attribute(node, "class");
@@ -271,7 +271,7 @@ impl Reader {
         let text = |inlines: Vec<Inline>| Text::from_inlines(inlines);
         let kind = match self.roles.last_mut() {
             Some(Role::Heading(level)) => {
-                // A heading is bold already: the bold is the look, not part of the text.
+                // A heading is bold already: the bold is the style, not part of the text.
                 let plain = inlines.into_iter().map(unbolded).collect();
                 BlockKind::Heading(Heading { level: *level, text: text(plain), numbered: true, appendix: false })
             }

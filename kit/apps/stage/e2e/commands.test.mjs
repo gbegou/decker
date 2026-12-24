@@ -156,7 +156,7 @@ test("boxes spread evenly, turned, mirrored, sent back, locked and hidden are so
   await page.close();
 });
 
-test("the look of a box is given to another; the boxes of one kind are selected together; a group comes apart", async () => {
+test("the style of a box is given to another; the boxes of one kind are selected together; a group comes apart", async () => {
   const { page, file } = await boxes();
   await page.keyboard.press("Escape");
   await pick(page, 0);

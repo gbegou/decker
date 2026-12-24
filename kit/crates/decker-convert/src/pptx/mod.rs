@@ -41,7 +41,7 @@
 //!
 //! - The size of the slides; the first theme as the slide master, with its colors and
 //!   fonts (`theme1.xml`), its background, its elements and its placeholders; every
-//!   layout, with its background, elements and placeholders and the look of their text;
+//!   layout, with its background, elements and placeholders and the style of their text;
 //!   the themes slides use as layouts.
 //! - Slides with their layout, name, background, section (PowerPoint's sections) and
 //!   visibility (a slide not in the talk is a hidden slide, `show="0"`), and

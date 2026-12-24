@@ -4,7 +4,7 @@ use std::path::Path;
 
 use decker_session::{create_presentation, create_with_layouts, OpenPresentation, ReuseError, PRESENTATION_FILE};
 use decker_slides::edit::Selection;
-use decker_slides::BroughtLook;
+use decker_slides::BroughtFormatting;
 use decker_typeset::Engine;
 
 /// A picture that is one, as SVG.
@@ -94,7 +94,7 @@ fn slides_bring_all_they_need() {
     let from = theirs(home.path());
     let path = talk(home.path(), "ours", &[]);
     let mut ours = open(&path);
-    let carried = ours.bring_slides(&from, &[1], BroughtLook::Ours).expect("brought");
+    let carried = ours.bring_slides(&from, &[1], BroughtFormatting::Ours).expect("brought");
     assert_eq!(carried.missing, ["clips/lost.mp4"]);
     assert_eq!((carried.notations.len(), carried.definitions.len()), (0, 0));
     assert_eq!(ours.presentation().slides().len(), 2);
@@ -126,7 +126,7 @@ fn what_has_the_same_name_here_is_never_replaced() {
         ],
     );
     let mut ours = open(&path);
-    let carried = ours.bring_slides(&from, &[1], BroughtLook::Ours).expect("brought");
+    let carried = ours.bring_slides(&from, &[1], BroughtFormatting::Ours).expect("brought");
     assert_eq!(carried.notations, ["speed"]);
     assert_eq!(carried.definitions, ["badge"]);
     assert_eq!(std::fs::read_to_string(path.join("figures/tank.svg")).expect("read"), picture("blue"));
@@ -139,7 +139,7 @@ fn what_has_the_same_name_here_is_never_replaced() {
     let entries = &ours.companions().bibliography[0].file;
     assert_eq!(entries.entry("gill1982a").and_then(|entry| entry.get("title")), Some("Ocean dynamics"));
     // A second time, nothing is copied again.
-    ours.bring_slides(&from, &[1], BroughtLook::Ours).expect("brought again");
+    ours.bring_slides(&from, &[1], BroughtFormatting::Ours).expect("brought again");
     assert!(!path.join("figures/tank-3.svg").exists());
 }
 
@@ -152,7 +152,7 @@ fn a_name_that_leads_out_of_the_folder_is_not_followed() {
     let text = std::fs::read_to_string(&file).expect("read") + &RICH.replace("figures/tank.svg", "../private.svg");
     std::fs::write(&file, text).expect("written");
     let mut ours = open(&talk(home.path(), "ours", &[]));
-    let carried = ours.bring_slides(&open(&path), &[1], BroughtLook::Ours).expect("brought");
+    let carried = ours.bring_slides(&open(&path), &[1], BroughtFormatting::Ours).expect("brought");
     assert!(carried.missing.contains(&"../private.svg".to_string()));
     assert!(!home.path().join("ours/figures/private.svg").exists());
 }
@@ -187,7 +187,7 @@ fn layouts_go_through_a_file_to_other_presentations() {
     let mut ours = open(&talk(home.path(), "ours", &[]));
     ours.apply_layouts(&layouts).expect("applied");
     assert_eq!(ours.presentation().slides()[0].title(), "ours");
-    let nothing = ours.bring_slides(&layouts, &[0], BroughtLook::Ours);
+    let nothing = ours.bring_slides(&layouts, &[0], BroughtFormatting::Ours);
     assert!(matches!(nothing, Err(ReuseError::Nothing)));
     assert!(ours.selection() != &Selection::Nothing);
 }

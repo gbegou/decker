@@ -2,7 +2,7 @@
 //! undo. The same as a document's (`open/assistant.rs`).
 
 use decker_slides::edit::{Command, Draft, EditError, Editor, ReviewCommand, Selection, Stamp};
-use decker_slides::{BroughtLook, SlideId};
+use decker_slides::{BroughtFormatting, SlideId};
 use decker_typeset::slides::{typeset, Options, Pages, Typeset};
 use decker_typeset::Engine;
 
@@ -70,12 +70,12 @@ impl OpenPresentation {
         name: &str,
         from: &OpenPresentation,
         ranks: &[usize],
-        look: BroughtLook,
+        formatting: BroughtFormatting,
         after: Option<SlideId>,
     ) -> Result<Carried, ReuseError> {
         let (depth, selected) = (self.history.depth(), self.selection.clone());
         let place = after.map_or(Selection::Nothing, |slide| Selection::Slides(vec![slide]));
-        let carried = self.bring_slides_to(Some(place), from, ranks, look)?;
+        let carried = self.bring_slides_to(Some(place), from, ranks, formatting)?;
         self.history.join_since(depth, name);
         self.selection = selected;
         Ok(carried)

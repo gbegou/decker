@@ -6,7 +6,7 @@
 //! sections, then:
 //!
 //! - each slide master as a theme: the name of its theme part, its colors (the accents
-//!   as the palette) and fonts, its background, its shapes and its placeholders, the look
+//!   as the palette) and fonts, its background, its shapes and its placeholders, the style
 //!   of each from its list style and the master's text styles;
 //! - each layout as a layout of that theme: its name, background, shapes and placeholders,
 //!   and whether it hides the master's shapes;
@@ -36,7 +36,7 @@
 //!   not be shown come back as what stood in their place (a still picture, a text box);
 //!   a Typst element comes back whole, from the description of its placeholder;
 //! - every layout belongs to the first theme (the file has one master), and those of
-//!   other themes come back with their theme's look folded in; a layout's own fonts and
+//!   other themes come back with their theme's style folded in; a layout's own fonts and
 //!   colors, a subsection, a placeholder's prefix (written into each slide's text), a
 //!   caption, a character style's name, and tracked changes (the text as it reads) are
 //!   not kept;
@@ -70,7 +70,7 @@
 //! |------|-------|
 //! | `mod.rs` (this file) | the interface, the presentation part, what the others share |
 //! | `xml.rs` | namespaces, helpers, units and colors |
-//! | `master.rs` | slide masters as themes, layouts, placeholders and their looks |
+//! | `master.rs` | slide masters as themes, layouts, placeholders and their styles |
 //! | `slides.rs` | slides, their notes, sections, the properties of the file |
 //! | `shapes.rs` | the shapes of a slide as elements: text boxes, shapes, groups |
 //! | `text.rs` | text bodies: paragraphs, runs, fields, formulas |

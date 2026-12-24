@@ -43,7 +43,7 @@ pub(crate) use setup::{language, language_call, region};
 pub const DEFINITIONS_FILE: &str = "definitions.typ";
 
 /// The name the source gives the module of the definitions: a function of the module is
-/// the look of a style of the same name.
+/// what a style of the same name says.
 pub(crate) const DEFINITIONS_NAME: &str = "definitions";
 
 /// The name the source gives the function of the document's own template.

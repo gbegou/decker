@@ -1,4 +1,4 @@
-//! The look shared by many elements: lines around shapes, and the fonts and colors a
+//! The style shared by many elements: lines around shapes, and the fonts and colors a
 //! theme gives the text.
 
 use decker_text::Color;

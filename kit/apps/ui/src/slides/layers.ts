@@ -2,7 +2,7 @@
 // typeset (`SlidesLayers`), each picture given an address the page can draw from.
 //
 // A layer is what does not change (one picture of the whole slide, at rest), or one
-// element, whose pictures are put at its look by the window (`slides/timeline.ts`).
+// element, whose pictures are put at its appearance by the window (`slides/timeline.ts`).
 
 import type { ElementId } from "../wire/ElementId";
 import type { SlideId } from "../wire/SlideId";

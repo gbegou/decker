@@ -5,7 +5,7 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
-import type { BroughtLook } from "../wire/BroughtLook";
+import type { BroughtFormatting } from "../wire/BroughtFormatting";
 import type { Call } from "../wire/Call";
 import type { Carried } from "../wire/Carried";
 import type { Reply } from "../wire/Reply";
@@ -62,12 +62,12 @@ export class Reuse {
   }
 
   /** Brings the slides chosen (by rank, in the order of their presentation), and closes the picker. */
-  async bring(slides: number[], look: BroughtLook): Promise<void> {
+  async bring(slides: number[], formatting: BroughtFormatting): Promise<void> {
     const path = this.picker?.path;
     this.picker = null;
     if (path === undefined || slides.length === 0) return;
     const sorted = [...slides].sort((one, other) => one - other);
-    this.done(await this.ask({ type: "SlidesBring", value: { session: this.presentation.session, path, slides: sorted, look } }));
+    this.done(await this.ask({ type: "SlidesBring", value: { session: this.presentation.session, path, slides: sorted, formatting } }));
   }
 
   /** Asks for a file of layouts, or a presentation, and gives its layouts to this one. */

@@ -3,7 +3,7 @@ import type { Access } from "./Access";
 import type { BibChange } from "./BibChange";
 import type { Block } from "./Block";
 import type { BlockId } from "./BlockId";
-import type { BroughtLook } from "./BroughtLook";
+import type { BroughtFormatting } from "./BroughtFormatting";
 import type { Command } from "./Command";
 import type { DiagnosisCall } from "./DiagnosisCall";
 import type { ExportFormat } from "./ExportFormat";
@@ -489,9 +489,9 @@ path: string,
  */
 slides: Array<number>, 
 /**
- * Whether they take the look of this presentation or keep theirs.
+ * Whether they take the formatting of this presentation or keep theirs.
  */
-look: BroughtLook, } } | { "type": "SlidesPictureSize", "value": { 
+formatting: BroughtFormatting, } } | { "type": "SlidesPictureSize", "value": { 
 /**
  * The session.
  */

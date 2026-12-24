@@ -18,7 +18,7 @@ import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 import type { Step } from "../wire/Step";
 import type { Video } from "../wire/Video";
-import { lastClickOf, lookAt } from "./timeline";
+import { lastClickOf, appearanceAt } from "./timeline";
 import { isIn } from "./visibility";
 
 /** One thing shown while presenting: a slide at a click (0 is how it first appears). */
@@ -227,10 +227,10 @@ export function videosAt(slide: Slide | null, click: number): Showing[] {
   const showing: Showing[] = [];
   const visit = (elements: readonly Element[], group: { rect: Rect; rotation: number } | null) => {
     for (const element of elements) {
-      const look = lookAt(element, click);
-      if (look.opacity <= 0) continue;
-      const rect = group ? placedIn(look.rect, group.rect, group.rotation) : look.rect;
-      const rotation = (group?.rotation ?? 0) + look.rotation;
+      const appearance = appearanceAt(element, click);
+      if (appearance.opacity <= 0) continue;
+      const rect = group ? placedIn(appearance.rect, group.rect, group.rotation) : appearance.rect;
+      const rotation = (group?.rotation ?? 0) + appearance.rotation;
       if (element.kind.type === "Video")
         showing.push({
           element: element.id,

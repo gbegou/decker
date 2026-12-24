@@ -25,7 +25,7 @@
 //! | `page.rs` | one page: the background, the layout's elements, the slide's |
 //! | `layers.rs` | the layers of a slide with builds, for the windows that play it |
 //! | `elements.rs` | one element: its place, its look at a click, groups |
-//! | `text.rs` | text boxes, with the look of their placeholder and theme |
+//! | `text.rs` | text boxes, with the style of their placeholder and theme |
 //! | `kinds.rs` | the other kinds: shapes, pictures, videos, tables, formulas, Typst, plans |
 //! | `notes_page.rs` | a slide with the speaker's notes under it |
 //! | `variables.rs` | `{{slide}}`, `{{section}}`… in the texts of themes and layouts |
@@ -76,7 +76,7 @@ pub enum Pages {
     #[default]
     Slides,
     /// One page a click: a slide as first shown (click 0), then after each click, with
-    /// the builds played up to it ([`decker_slides::Look::at`]). What a PDF to present
+    /// the builds played up to it ([`decker_slides::Appearance::at`]). What a PDF to present
     /// from holds.
     Clicks,
     /// One page of paper a slide: the slide, smaller, and the speaker's notes under it. What

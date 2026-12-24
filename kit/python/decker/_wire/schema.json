@@ -1207,7 +1207,7 @@
         }
       ]
     },
-    "BroughtLook": {
+    "BroughtFormatting": {
       "oneOf": [
         {
           "const": "Ours",
@@ -2886,8 +2886,8 @@
             },
             "value": {
               "properties": {
-                "look": {
-                  "$ref": "#/$defs/BroughtLook"
+                "formatting": {
+                  "$ref": "#/$defs/BroughtFormatting"
                 },
                 "path": {
                   "type": "string"
@@ -2908,7 +2908,7 @@
                 "session",
                 "path",
                 "slides",
-                "look"
+                "formatting"
               ],
               "type": "object"
             }

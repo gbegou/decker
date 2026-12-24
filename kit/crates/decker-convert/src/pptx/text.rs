@@ -1,7 +1,7 @@
 //! Text bodies: the paragraphs of a text box, a shape or a cell, as DrawingML.
 //!
 //! A body (`p:txBody`, `a:txBody` in a cell) has its properties (`a:bodyPr`: where the
-//! text sits, whether it shrinks), a list style (empty: the look comes from the
+//! text sits, whether it shrinks), a list style (empty: the style comes from the
 //! placeholder or the master), then paragraphs. A paragraph (`a:p`) has its properties
 //! (`a:pPr`: alignment, bullet and level) and runs (`a:r`), each characters with one look
 //! (`a:rPr`):
@@ -38,7 +38,7 @@ pub(super) const CODE_FONT: &str = "Consolas";
 
 /// What all the runs of a paragraph (or a cell) are given.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Look {
+pub(super) struct RunDefaults {
     /// The size of their characters, in points.
     pub size: Option<f64>,
     /// Their font.
@@ -69,14 +69,14 @@ impl Writer<'_> {
 
     /// One paragraph.
     pub(super) fn paragraph(&mut self, part: &mut Part, paragraph: &Paragraph) -> String {
-        let look = Look { size: paragraph.size, font: paragraph.font.clone() };
-        let runs = self.runs(part, &paragraph.text, &look);
-        let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &look));
+        let defaults = RunDefaults { size: paragraph.size, font: paragraph.font.clone() };
+        let runs = self.runs(part, &paragraph.text, &defaults);
+        let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &defaults));
         format!("<a:p>{}{runs}{end}</a:p>", paragraph_properties(paragraph.align, paragraph.bullet))
     }
 
     /// The runs of a text, each with `look`.
-    pub(super) fn runs(&mut self, part: &mut Part, text: &Text, look: &Look) -> String {
+    pub(super) fn runs(&mut self, part: &mut Part, text: &Text, defaults: &RunDefaults) -> String {
         let mut out = String::new();
         for (inline, language) in text.inlines().iter().zip(text.languages()) {
             if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
@@ -85,39 +85,39 @@ impl Writer<'_> {
                 continue;
             }
             self.atom_language = language.map(String::from);
-            out.push_str(&self.inline(part, inline, look));
+            out.push_str(&self.inline(part, inline, defaults));
             self.atom_language = None;
         }
         out
     }
 
     /// One element of a text.
-    fn inline(&mut self, part: &mut Part, inline: &Inline, look: &Look) -> String {
+    fn inline(&mut self, part: &mut Part, inline: &Inline, defaults: &RunDefaults) -> String {
         let plain = CharStyle::default();
         match &inline.kind {
-            InlineKind::Run(run) => self.styled(part, &run.text, &run.style, look),
-            InlineKind::Math(math) => self.inline_formula(part, &math.source, look),
-            InlineKind::LineBreak => format!("<a:br>{}</a:br>", self.properties(part, &plain, look)),
+            InlineKind::Run(run) => self.styled(part, &run.text, &run.style, defaults),
+            InlineKind::Math(math) => self.inline_formula(part, &math.source, defaults),
+            InlineKind::LineBreak => format!("<a:br>{}</a:br>", self.properties(part, &plain, defaults)),
             InlineKind::Note(note) => {
                 let place = part.place.clone();
                 self.warn(&place, "pptx.note", "PowerPoint has no footnotes: the footnote is written in brackets.");
                 let content = note.content.to_plain();
-                self.styled(part, &format!(" [{content}]"), &plain, look)
+                self.styled(part, &format!(" [{content}]"), &plain, defaults)
             }
             InlineKind::Citation(citation) => {
                 let place = part.place.clone();
                 self.warn(&place, "pptx.citation", "PowerPoint has no citations: the citation keys are written.");
                 let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
-                self.styled(part, &format!("[{}]", keys.join("; ")), &plain, look)
+                self.styled(part, &format!("[{}]", keys.join("; ")), &plain, defaults)
             }
             InlineKind::Reference(reference) => {
                 let place = part.place.clone();
                 self.warn(&place, "pptx.reference", "A cross-reference has no target: the label is written.");
-                self.styled(part, &reference.label, &plain, look)
+                self.styled(part, &reference.label, &plain, defaults)
             }
             InlineKind::Acronym(acronym) => {
                 let shown = self.acronym(&part.place.clone(), &acronym.key, acronym.form);
-                self.styled(part, &shown, &plain, look)
+                self.styled(part, &shown, &plain, defaults)
             }
             // An index mark prints nothing; slides have no index.
             InlineKind::IndexMark(_) => String::new(),
@@ -125,36 +125,36 @@ impl Writer<'_> {
     }
 
     /// Characters with their style; the slide number where the text names it.
-    fn styled(&mut self, part: &mut Part, characters: &str, style: &CharStyle, look: &Look) -> String {
+    fn styled(&mut self, part: &mut Part, characters: &str, style: &CharStyle, defaults: &RunDefaults) -> String {
         let mut out = String::new();
         let mut rest = characters;
         // Each turn writes the characters before the next `{{number}}`, then its field.
         while let Some((at, word)) = NUMBER.iter().filter_map(|word| rest.find(word).map(|at| (at, *word))).min() {
-            out.push_str(&self.plain_run(part, &rest[..at], style, look));
-            out.push_str(&self.number_field(part, style, look));
+            out.push_str(&self.plain_run(part, &rest[..at], style, defaults));
+            out.push_str(&self.number_field(part, style, defaults));
             rest = &rest[at + word.len()..];
         }
-        out.push_str(&self.plain_run(part, rest, style, look));
+        out.push_str(&self.plain_run(part, rest, style, defaults));
         out
     }
 
     /// A run of characters, without fields.
-    fn plain_run(&mut self, part: &mut Part, characters: &str, style: &CharStyle, look: &Look) -> String {
+    fn plain_run(&mut self, part: &mut Part, characters: &str, style: &CharStyle, defaults: &RunDefaults) -> String {
         if characters.is_empty() {
             return String::new();
         }
-        let properties = self.properties(part, style, look);
+        let properties = self.properties(part, style, defaults);
         format!("<a:r>{properties}<a:t>{}</a:t></a:r>", xml(characters))
     }
 
     /// The slide number, as PowerPoint's field: it shows the number of the slide it is on,
     /// on a slide and on a layout or the master alike.
-    fn number_field(&mut self, part: &mut Part, style: &CharStyle, look: &Look) -> String {
+    fn number_field(&mut self, part: &mut Part, style: &CharStyle, defaults: &RunDefaults) -> String {
         self.fields += 1;
         // What the field shows until PowerPoint works it out: the slide's number, or `‹#›`
         // on a layout, as PowerPoint writes it.
         let shown = part.slide.map_or_else(|| String::from("‹#›"), |rank| (rank + 1).to_string());
-        let properties = self.properties(part, style, look);
+        let properties = self.properties(part, style, defaults);
         format!(
             "<a:fld id=\"{{B6F5B7C2-0000-4000-8000-{:012X}}}\" type=\"slidenum\">{properties}<a:t>{shown}</a:t></a:fld>",
             self.fields
@@ -164,7 +164,7 @@ impl Writer<'_> {
     /// The size and the language of a run, as attributes: its own language, else its
     /// element's, else the presentation's, written as PowerPoint writes it (`en-GB`). "No
     /// proofing" is a switch.
-    fn size_attributes(&self, style: &CharStyle, look: &Look) -> String {
+    fn size_attributes(&self, style: &CharStyle, defaults: &RunDefaults) -> String {
         let language =
             style.language.as_deref().or(self.element_language.as_deref()).unwrap_or(&self.presentation.meta.language);
         let mut out = match office(language) {
@@ -172,16 +172,16 @@ impl Writer<'_> {
             None if language == NO_PROOFING => String::from(" noProof=\"1\""),
             None => String::new(),
         };
-        if let Some(size) = look.size {
+        if let Some(size) = defaults.size {
             out.push_str(&format!(" sz=\"{}\"", hundredths(size)));
         }
         out
     }
 
-    /// The properties of a run (`a:rPr`): its look, then its color, highlight, font and
+    /// The properties of a run (`a:rPr`): its defaults, then its color, highlight, font and
     /// link in the order of the schema.
-    pub(super) fn properties(&mut self, part: &mut Part, style: &CharStyle, look: &Look) -> String {
-        let mut attributes = self.size_attributes(style, look);
+    pub(super) fn properties(&mut self, part: &mut Part, style: &CharStyle, defaults: &RunDefaults) -> String {
+        let mut attributes = self.size_attributes(style, defaults);
         let switches = [
             (style.bold, " b=\"1\""),
             (style.italic, " i=\"1\""),
@@ -206,7 +206,7 @@ impl Writer<'_> {
         if let Some(color) = style.highlight {
             children.push_str(&format!("<a:highlight>{}</a:highlight>", super::markup::rgb(color)));
         }
-        let font = if style.code { Some(CODE_FONT) } else { look.font.as_deref() };
+        let font = if style.code { Some(CODE_FONT) } else { defaults.font.as_deref() };
         if let Some(font) = font {
             children.push_str(&format!("<a:latin typeface=\"{}\"/>", xml(font)));
         }
@@ -226,15 +226,15 @@ impl Writer<'_> {
 
     /// A formula in the line: Office math, or its source when Office math cannot hold it
     /// or the text is the stand-in for programs that do not read it.
-    fn inline_formula(&mut self, part: &mut Part, source: &str, look: &Look) -> String {
+    fn inline_formula(&mut self, part: &mut Part, source: &str, defaults: &RunDefaults) -> String {
         let code = CharStyle { code: true, ..CharStyle::default() };
         if self.math_as_text {
-            return self.plain_run(part, source, &code, look);
+            return self.plain_run(part, source, &code, defaults);
         }
         match crate::docx::formula::omml(&self.symbols_here(), source) {
             Ok(omml) => {
                 self.wrote_math = true;
-                let properties = self.properties(part, &CharStyle { italic: true, ..CharStyle::default() }, look);
+                let properties = self.properties(part, &CharStyle { italic: true, ..CharStyle::default() }, defaults);
                 format!("<a14:m><m:oMath>{}</m:oMath></a14:m>", with_run_properties(&omml, &properties))
             }
             Err(why) => {
@@ -244,7 +244,7 @@ impl Writer<'_> {
                  written instead."
                 );
                 self.warn(&place, "pptx.formula", &message);
-                self.plain_run(part, source, &code, look)
+                self.plain_run(part, source, &code, defaults)
             }
         }
     }

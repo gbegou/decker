@@ -8,7 +8,7 @@ preamble = "#let depth = $h$"
 [[authors]]
 name = "Ana Lopes"
 
-# The theme: its fonts and colors, the look of its placeholders, and a footer drawn on
+# The theme: its fonts and colors, the style of its placeholders, and a footer drawn on
 # every slide, with the number of the slide and its section.
 [[themes]]
 name = "Ocean"

@@ -1,10 +1,10 @@
-//! Themes and layouts: the look slides share.
+//! Themes and layouts: the style slides share.
 //!
 //! A [`Layout`] is what slides of one kind share (PowerPoint's slide layouts): a
 //! background, elements drawn under the slide's own (a logo, a footer), and the
 //! [`Placeholder`]s a new slide starts from (a title, a body). A [`Theme`] is what a family
 //! of layouts shares (PowerPoint's slide master): the fonts and colors, a background,
-//! elements, and the look of each kind of placeholder.
+//! elements, and the style of each kind of placeholder.
 //!
 //! A layout that belongs to a theme says only what it changes: what it leaves unset comes
 //! from the theme, so that a change to the theme reaches every layout that did not change
@@ -23,7 +23,7 @@ use crate::geometry::{Rect, Size};
 use crate::style::Style;
 use crate::text::VerticalAlign;
 
-/// The look of the text of a placeholder. What is `None` comes from the theme's
+/// The style of the text of a placeholder. What is `None` comes from the theme's
 /// placeholder of the same kind (see [`PlaceholderStyle::over`]).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct PlaceholderStyle {
@@ -58,15 +58,15 @@ impl PlaceholderStyle {
     }
 }
 
-/// A named place of a layout, `title` or `body2`, with the look its text starts with.
+/// A named place of a layout, `title` or `body2`, with the style its text starts with.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Placeholder {
     /// Its name. Its kind is the name without the digits at its end: `body2` is a `body`.
     pub name: String,
-    /// Where it stands on the slide. `None` in a theme: the placeholder only gives the look
+    /// Where it stands on the slide. `None` in a theme: the placeholder only gives the style
     /// of its kind. `None` in a layout: it stands where the theme's of its kind does.
     pub rect: Option<Rect>,
-    /// The look of its text.
+    /// The style of its text.
     pub style: PlaceholderStyle,
     /// Text shown before the slide's own text in it, on every slide, with variables such
     /// as `{{section}}` filled in by whoever draws; empty for none.
@@ -111,7 +111,7 @@ pub struct Theme {
     /// Elements drawn on every slide of its layouts (unless a layout hides them), under
     /// the layout's own.
     pub elements: Vec<Element>,
-    /// The look of each kind of placeholder (`title`, `subtitle`, `body`). Those with a
+    /// The style of each kind of placeholder (`title`, `subtitle`, `body`). Those with a
     /// rectangle are also the placeholders of the theme used as a layout.
     pub placeholders: Vec<Placeholder>,
 }
@@ -144,7 +144,7 @@ impl Theme {
         let title = Layout::preset("", Preset::Title, size);
         let mut placeholders: Vec<Placeholder> = Vec::new();
         // The title and the body of "Title and content" keep their place; the subtitle of
-        // "Title slide" only gives its look.
+        // "Title slide" only gives its style.
         for placeholder in content.placeholders.iter().chain(&title.placeholders) {
             if placeholders.iter().any(|own| own.name == placeholder.kind()) {
                 continue;
@@ -199,15 +199,15 @@ pub enum Preset {
     Blank,
 }
 
-/// A placeholder placed by fractions of the slide, with a look.
+/// A placeholder placed by fractions of the slide, with a style.
 fn placed(name: &str, size: Size, fractions: [f64; 4], style: PlaceholderStyle) -> Placeholder {
     let [x, y, width, height] = fractions;
     let rect = Rect::new(x * size.width, y * size.height, width * size.width, height * size.height);
     Placeholder { name: name.to_string(), rect: Some(rect), style, prefix: String::new() }
 }
 
-/// The look of a placeholder: a size, and whether it is bold, centred, bulleted.
-fn look(size: f64, bold: bool, centred: bool, bullets: bool) -> PlaceholderStyle {
+/// The style of a placeholder: a size, and whether it is bold, centred, bulleted.
+fn style(size: f64, bold: bool, centred: bool, bullets: bool) -> PlaceholderStyle {
     PlaceholderStyle {
         size: Some(size),
         bold: Some(bold),
@@ -228,20 +228,20 @@ impl Layout {
     /// assert_eq!(names, ["title", "body1", "body2"]);
     /// ```
     pub fn preset(name: &str, preset: Preset, size: Size) -> Layout {
-        let title = placed("title", size, [0.06, 0.05, 0.88, 0.15], look(40.0, true, false, false));
+        let title = placed("title", size, [0.06, 0.05, 0.88, 0.15], style(40.0, true, false, false));
         let body = |name: &str, x: f64, y: f64, width: f64, height: f64| {
-            placed(name, size, [x, y, width, height], look(24.0, false, false, true))
+            placed(name, size, [x, y, width, height], style(24.0, false, false, true))
         };
-        let heading = |name: &str, x: f64| placed(name, size, [x, 0.24, 0.42, 0.09], look(26.0, true, false, false));
+        let heading = |name: &str, x: f64| placed(name, size, [x, 0.24, 0.42, 0.09], style(26.0, true, false, false));
         let placeholders = match preset {
             Preset::Title => vec![
-                placed("title", size, [0.1, 0.28, 0.8, 0.2], look(48.0, true, true, false)),
-                placed("subtitle", size, [0.15, 0.52, 0.7, 0.14], look(26.0, false, true, false)),
+                placed("title", size, [0.1, 0.28, 0.8, 0.2], style(48.0, true, true, false)),
+                placed("subtitle", size, [0.15, 0.52, 0.7, 0.14], style(26.0, false, true, false)),
             ],
             Preset::Content => vec![title, body("body1", 0.06, 0.24, 0.88, 0.68)],
             Preset::Section => vec![
-                placed("title", size, [0.08, 0.38, 0.84, 0.18], look(44.0, true, false, false)),
-                placed("subtitle", size, [0.08, 0.58, 0.84, 0.12], look(22.0, false, false, false)),
+                placed("title", size, [0.08, 0.38, 0.84, 0.18], style(44.0, true, false, false)),
+                placed("subtitle", size, [0.08, 0.58, 0.84, 0.12], style(22.0, false, false, false)),
             ],
             Preset::TwoContents => {
                 vec![title, body("body1", 0.06, 0.24, 0.42, 0.68), body("body2", 0.52, 0.24, 0.42, 0.68)]

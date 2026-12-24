@@ -372,8 +372,8 @@ fn dragging_at_a_click_sets_the_build_of_that_click() {
     let (after, _) = run(&after, Command::RotateAt { click: 2, degrees: 30.0 }, &chosen);
     let element = after.element(ids.text).unwrap();
     assert_eq!(element.attrs.steps.len(), 1);
-    assert_eq!((element.look_at(1).rect, element.look_at(2).rect), (home, there));
-    assert_eq!(element.look_at(2).rotation, 30.0);
+    assert_eq!((element.appearance_at(1).rect, element.appearance_at(2).rect), (home, there));
+    assert_eq!(element.appearance_at(2).rotation, 30.0);
     // At click 0 with no build there, the element itself is placed.
     let (after, _) = run(&after, place(0, Rect::new(5.0, 6.0, 7.0, 8.0)), &chosen);
     let element = after.element(ids.text).unwrap();

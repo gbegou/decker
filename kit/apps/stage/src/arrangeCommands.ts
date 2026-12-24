@@ -31,7 +31,7 @@ export function arrangeCommands(presentation: OpenPresentation, window: ArrangeW
   const chosen = (): ElementId[] => chosenElements(presentation.selection);
   /** Whether elements are chosen. */
   const elements = (): boolean => chosen().length > 0;
-  /** The element whose look the format painter gives; `null` until "Copy style". */
+  /** The element whose style the format painter gives; `null` until "Copy style". */
   let style: ElementId | null = null;
   /** The first element chosen, as the presentation has it. */
   const first = () => {

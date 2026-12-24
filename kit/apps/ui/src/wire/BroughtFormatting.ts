@@ -3,4 +3,4 @@
 /**
  * Which look slides brought from another presentation have.
  */
-export type BroughtLook = "Ours" | "Theirs";
+export type BroughtFormatting = "Ours" | "Theirs";

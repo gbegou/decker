@@ -91,17 +91,17 @@ fn style(style: &Style) -> StyleRecord {
 
 /// A placeholder as written.
 fn placeholder(placeholder: &Placeholder) -> PlaceholderRecord {
-    let look = &placeholder.style;
+    let style = &placeholder.style;
     PlaceholderRecord {
         name: placeholder.name.clone(),
         rect: placeholder.rect.as_ref().map(rect),
-        size: look.size,
-        bold: look.bold,
-        color: color(look.color),
-        font: look.font.clone(),
-        align: look.align,
-        bullets: look.bullets,
-        vertical: look.vertical,
+        size: style.size,
+        bold: style.bold,
+        color: color(style.color),
+        font: style.font.clone(),
+        align: style.align,
+        bullets: style.bullets,
+        vertical: style.vertical,
         prefix: placeholder.prefix.clone(),
     }
 }

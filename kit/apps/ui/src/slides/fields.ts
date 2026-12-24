@@ -220,7 +220,7 @@ export const PLACE_RECT: Group = {
   ],
 };
 
-/** The look of the text put in a place of a layout; what is left empty is the theme's. */
+/** The style of the text put in a place of a layout; what is left empty is the theme's. */
 export const PLACE_FIELDS: Group = {
   title: "inspect.design",
   fields: [

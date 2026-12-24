@@ -45,7 +45,7 @@ export function findSlide(presentation: Presentation | null, id: SlideId | null)
   return presentation?.slides.find((slide) => slide.id === id) ?? null;
 }
 
-/** The names a slide can take its look from: the layouts, then the themes. */
+/** The names a slide can take its style from: the layouts, then the themes. */
 export function layoutNames(presentation: Presentation | null): string[] {
   if (!presentation) return [];
   return [...presentation.layouts.map((layout) => layout.name), ...presentation.themes.map((theme) => theme.name)];

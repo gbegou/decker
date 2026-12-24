@@ -7,7 +7,7 @@ nearest winning: the document (`Metadata::language`, written `language = "en-GB"
 header of `document.md`), a block (`BlockAttrs::language`, written `lang="fr"` among the
 braces of the block or in a `::: {lang="fr"}` wrapper) and a run of words
 (`CharStyle::language`, written `[words]{lang="fr"}`). The tag `zxx` means "no language, do
-not check". A run's language is not a look: "Clear formatting" keeps it, as it keeps a
+not check". A run's language is not a style: "Clear formatting" keeps it, as it keeps a
 link. It is set with `StyleChange::Language` (command `Restyle`) for words and
 `Editor::set_block_language` (command `SetBlockLanguage`) for a block; both undo as any
 edit. The typesetter writes `text(lang:, region:)` for the document (`setup.rs`), a block

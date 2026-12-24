@@ -70,7 +70,7 @@ pub(super) fn solid(color: Color) -> String {
 }
 
 /// The inside of a shape: a color, or nothing. "Nothing" is written, so that the shape
-/// does not take the look of the theme's shapes.
+/// does not take the style of the theme's shapes.
 pub(super) fn fill(color: Option<Color>) -> String {
     color.map_or_else(|| String::from("<a:noFill/>"), solid)
 }

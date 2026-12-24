@@ -65,7 +65,7 @@ class Match:
         self._document._run({"type": "ReplaceFound", "value": {"span": self._span, "with": words}})
 
     def style(self, **switches: Any) -> None:
-        """Changes the look of the words: ``bold=True``, ``italic=True``… (see
+        """Changes the style of the words: ``bold=True``, ``italic=True``… (see
         :meth:`decker.blocks.Block.style`)."""
         self._check()
         self._document._restyle(self._span["block"], self._span["start"], self._span["end"], switches, self._span["part"])
@@ -539,7 +539,7 @@ class Document:
         return [self._handle(block_id) for block_id in reply["value"]]
 
     def _restyle(self, block_id: int, start: int, end: int, switches: dict[str, Any], part: dict[str, Any] | None = None) -> None:
-        """Queues the changes of look of a stretch of text."""
+        """Queues the changes of style of a stretch of text."""
         span = {"block": block_id, "part": part or {"type": "Body"}, "start": start, "end": end}
         if end <= start:
             return

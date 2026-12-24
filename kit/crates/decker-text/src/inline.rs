@@ -55,7 +55,7 @@ pub enum InlineKind {
 pub struct Run {
     /// The characters.
     pub text: String,
-    /// Their look.
+    /// Their style.
     pub style: CharStyle,
 }
 

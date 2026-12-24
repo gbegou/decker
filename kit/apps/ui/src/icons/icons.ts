@@ -50,7 +50,7 @@ const drawings = {
   detach: { lines: "M9.2 2.8h4v4 M13 3 7.6 8.4 M11.8 9.4v3.8h-9v-9h3.8" },
   dock: { lines: `${FRAME} M9.8 3.4v9.2` },
 
-  // The look of characters.
+  // The style of characters.
   bold: { lines: "M4.8 3h3.6a2.5 2.5 0 0 1 0 5H4.8z M4.8 8h4.4a2.5 2.5 0 0 1 0 5H4.8z", width: 1.9 },
   italic: { lines: "M7 3h5 M4 13h5 M9.6 3 6.4 13" },
   underline: { lines: "M4.6 2.5v4.8a3.4 3.4 0 0 0 6.8 0V2.5 M4 13.6h8" },

@@ -15,7 +15,7 @@
 use std::path::Path;
 
 use decker_slides::edit::{Editor, Selection, Stamp};
-use decker_slides::{format, Brought, BroughtLook, Needs, Presentation, Size};
+use decker_slides::{format, Brought, BroughtFormatting, Needs, Presentation, Size};
 use decker_typeset::Engine;
 use serde::Serialize;
 use ts_rs::TS;
@@ -96,7 +96,7 @@ impl OpenPresentation {
     }
 
     /// Brings slides of another presentation, by rank from 0, after those selected, with
-    /// what they need; `look` says whether they keep theirs. They are selected after.
+    /// what they need; `formatting` says whether they keep theirs. They are selected after.
     ///
     /// # Errors
     ///
@@ -105,9 +105,9 @@ impl OpenPresentation {
         &mut self,
         from: &OpenPresentation,
         ranks: &[usize],
-        look: BroughtLook,
+        formatting: BroughtFormatting,
     ) -> Result<Carried, ReuseError> {
-        self.bring_slides_to(None, from, ranks, look)
+        self.bring_slides_to(None, from, ranks, formatting)
     }
 
     /// The same, after the slides `place` selects (at the end when it selects none), or, for
@@ -117,14 +117,14 @@ impl OpenPresentation {
         place: Option<Selection>,
         from: &OpenPresentation,
         ranks: &[usize],
-        look: BroughtLook,
+        formatting: BroughtFormatting,
     ) -> Result<Carried, ReuseError> {
         let brought = Brought::slides(&from.presentation, ranks);
         if brought.slides.is_empty() {
             return Err(ReuseError::Nothing);
         }
         let mut needed = brought.clone();
-        if look == BroughtLook::Ours {
+        if formatting == BroughtFormatting::Ours {
             // Only what comes needs its files: a layout there is one of already stays there,
             // and so do the themes when there is one here.
             let known = |name: &str| self.presentation.layouts().iter().any(|own| same_name(&own.name, name));
@@ -133,7 +133,7 @@ impl OpenPresentation {
         }
         let needs = needed.needs();
         self.bring(from, brought, &needs, |editor, selected, brought| {
-            editor.bring_slides(place.as_ref().unwrap_or(selected), brought, look)
+            editor.bring_slides(place.as_ref().unwrap_or(selected), brought, formatting)
         })
     }
 

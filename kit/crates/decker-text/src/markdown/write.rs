@@ -95,7 +95,7 @@ fn revision_attrs(revision: &Revision) -> Attrs {
 }
 
 /// The marks of an element in a style, as its bracket marks (outermost first) and its other marks.
-/// `code_as_class` says the run's code look is written as a class of its span, which is
+/// `code_as_class` says the run's code style is written as a class of its span, which is
 /// the case when its text cannot stand between backticks.
 fn marks_of(style: &CharStyle, inline: &Inline, code_as_class: bool) -> (Vec<Mark>, Vec<Mark>) {
     let mut brackets = Vec::new();

@@ -1,7 +1,7 @@
 //! One function per kind of block.
 //!
 //! Each writes *what* the block is, as a call (`#decker.figure(…)`); *how* it looks is in
-//! `template/decker.typ`, which defines those functions. To change the look of something, change
+//! `template/decker.typ`, which defines those functions. To change the style of something, change
 //! the template; come here only when the template lacks a fact about the block.
 
 use std::collections::{BTreeMap, BTreeSet};

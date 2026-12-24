@@ -14,7 +14,7 @@
 //! drawn, and sent only if the drawing differs from the one sent before. Each page is
 //! drawn at most once a refresh, and only when Typst says something about it moved.
 //! (A slide moved to or from the first rank is sent again all the same: Typst nests
-//! the groups of the first page differently, which changes its drawing, not its look.)
+//! the groups of the first page differently, which changes its drawing, not its style.)
 //!
 //! A change is shown by the page of its slide **typeset alone** ([`SlideView::show_alone`]),
 //! which takes the same time in a talk of ten slides and of three hundred; the whole

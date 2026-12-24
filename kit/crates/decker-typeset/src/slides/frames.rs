@@ -13,7 +13,7 @@
 
 use decker_slides::{Container, Element, ElementId, Point, Presentation, Rect, SlideId};
 
-use super::elements::look_of;
+use super::elements::appearance_of;
 
 /// Where an element is on the page of a slide.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -103,23 +103,23 @@ fn frames_of(elements: &[Element], click: Option<u32>) -> Vec<Frame> {
 /// Adds the frame of an element, and those of the elements inside it. `parent` is the
 /// frame of the group it is in (`group` its id), or one of no size for the page.
 fn add(element: &Element, group: Option<ElementId>, parent: &Frame, click: Option<u32>, found: &mut Vec<Frame>) {
-    let look = look_of(element, click);
-    if look.opacity <= 0.0 || element.attrs.hidden {
+    let appearance = appearance_of(element, click);
+    if appearance.opacity <= 0.0 || element.attrs.hidden {
         return;
     }
     let frame = match group {
-        None => Frame { element: element.id, group: None, rect: look.rect, rotation: look.rotation },
+        None => Frame { element: element.id, group: None, rect: appearance.rect, rotation: appearance.rotation },
         Some(_) => {
             // Placed in the group as if it were not turned, then turned with it about
             // the group's centre.
-            let rect = look.rect.outside(&parent.rect);
+            let rect = appearance.rect.outside(&parent.rect);
             let centre = |rect: &Rect| Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
             let (own, of_group) = (centre(&rect), centre(&parent.rect));
             let moved = turned(Point { x: own.x - of_group.x, y: own.y - of_group.y }, parent.rotation);
             let x = of_group.x + moved.x - rect.width / 2.0;
             let y = of_group.y + moved.y - rect.height / 2.0;
             let rect = Rect::new(x, y, rect.width, rect.height);
-            Frame { element: element.id, group, rect, rotation: parent.rotation + look.rotation }
+            Frame { element: element.id, group, rect, rotation: parent.rotation + appearance.rotation }
         }
     };
     found.push(frame);

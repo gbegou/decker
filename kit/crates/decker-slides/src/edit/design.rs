@@ -96,7 +96,7 @@ impl Editor<'_> {
         self.commit(renaming, after)
     }
 
-    /// Replaces a layout with a changed one: its look, its placeholders, as the
+    /// Replaces a layout with a changed one: its style, its placeholders, as the
     /// inspector of the layout changes them. Its elements are changed as elements are,
     /// with the layout shown; its name with [`Editor::rename_layout`].
     ///
@@ -110,7 +110,7 @@ impl Editor<'_> {
     }
 
     /// Adds a theme with the usual placeholders, after the others. It is in the font of the
-    /// first theme, so that a new look does not change the letters of the talk.
+    /// first theme, so that a new style does not change the letters of the talk.
     ///
     /// # Errors
     ///
@@ -167,7 +167,7 @@ impl Editor<'_> {
         self.commit(transaction("Rename theme", operations), after)
     }
 
-    /// Replaces a theme with a changed one: its fonts, colors, background, the look of
+    /// Replaces a theme with a changed one: its fonts, colors, background, the style of
     /// its placeholders. Its elements are changed as elements are; its name with
     /// [`Editor::rename_theme`].
     ///
