@@ -3,6 +3,7 @@
   of the caret, the header rows, merged cells, and where the table goes.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { OpenDocument } from "../../document/open.svelte";
   import { type Cell, mergeAt, widerMerge } from "../../document/tables";
   import type { Align } from "../../wire/Align";
@@ -22,8 +23,10 @@
     onchange: (change: (copy: Block) => void) => void;
     /** Called when the person is done in a field: the keyboard goes back to the pages. */
     onwent?: () => void;
+    /** The field of the label, put at the end. */
+    children: Snippet;
   }
-  let { document, block, table, cell, onchange, onwent }: Props = $props();
+  let { document, block, table, cell, onchange, onwent, children }: Props = $props();
 
   const aligns: Record<Align, keyof Words> = {
     Left: "table.left",
@@ -105,7 +108,8 @@
     {say("splitCell")}
   </button>
 </div>
-<Placement attrs={block.attrs} hint="table.labelHint" onchange={(change) => onchange((copy) => change(copy.attrs))} />
+<Placement attrs={block.attrs} onchange={(change) => onchange((copy) => change(copy.attrs))} />
+{@render children()}
 
 <style>
   .buttons {

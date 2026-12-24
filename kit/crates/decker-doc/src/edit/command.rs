@@ -122,6 +122,16 @@ pub enum Command {
         /// Its attributes now.
         attrs: BlockAttrs,
     },
+    /// [`Editor::set_label`]: the label changed, and every cross-reference to it.
+    SetLabel {
+        /// The block.
+        block: BlockId,
+        /// The rank of the panel of a figure whose label it is; `None` for the label of
+        /// the block.
+        picture: Option<usize>,
+        /// The label; `None` for none.
+        label: Option<String>,
+    },
     /// [`Editor::set_block_language`]: the language of a whole block, or none.
     SetBlockLanguage {
         /// The block.
@@ -312,6 +322,7 @@ impl Editor<'_> {
             Command::ChangeBlock { block, kind } => self.change_block(block, *kind),
             Command::ChangeAttrs { block, attrs } => self.change_attrs(block, attrs),
             Command::SetBlockLanguage { block, language } => self.set_block_language(block, language),
+            Command::SetLabel { block, picture, label } => self.set_label(block, picture, label.as_deref()),
             other => self.run_more(other),
         }
     }

@@ -11,6 +11,7 @@ import type { EntrySummary } from "./EntrySummary";
 import type { Followed } from "./Followed";
 import type { FoundMisspelt } from "./FoundMisspelt";
 import type { Interpreter } from "./Interpreter";
+import type { LabelHints } from "./LabelHints";
 import type { LanguageUse } from "./LanguageUse";
 import type { LatexFormula } from "./LatexFormula";
 import type { Layout } from "./Layout";
@@ -79,7 +80,7 @@ kind: OpenedKind,
  * The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
  * file, its working folder. Pictures and videos are read from it.
  */
-folder: string, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "Whole", "value": { 
+folder: string, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */

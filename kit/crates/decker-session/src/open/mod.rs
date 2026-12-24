@@ -33,6 +33,7 @@ mod apply;
 mod assistant;
 mod bibliography;
 mod input;
+mod labels;
 mod library;
 mod notations;
 mod pages;
@@ -43,6 +44,7 @@ mod spell;
 pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError};
 pub use input::{Copied, Input, Key, Selection, Shown, TitlePart};
+pub use labels::LabelHints;
 pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};
 pub use notations::{NotationsChanged, NotationsError};
 pub use pages::{Delta, EchoDelta};
@@ -222,6 +224,9 @@ impl OpenDocument {
     ///
     /// [`EditError`] when the command does not apply; the document is then unchanged.
     pub fn run(&mut self, command: Command, before: Option<Position>) -> Result<Done, EditError> {
+        if let Command::SetLabel { label: Some(label), .. } = &command {
+            self.check_name(label)?;
+        }
         let typing = command.is_typing();
         // Typing continues the step before when it follows it at once and in place.
         let continues =

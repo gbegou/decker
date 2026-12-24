@@ -203,3 +203,9 @@ Nothing of these is in the installer or in the repository; they are programs the
 used by `decker-convert` for Word and PowerPoint files) and checksums contents with `crc32fast`
 (MIT or Apache-2.0, already pulled in by `zip`). On Windows it asks the system for the number of a
 file with `winapi-util` (Unlicense or MIT, already there through `walkdir`). Nothing is copied into the source.
+
+## Letters without their accents
+
+The label suggested for a heading or a figure is made of its words without accents ("Énergie" gives
+`energie`): `decker-session` takes them off with `unicode-normalization` (MIT or Apache-2.0), already
+in the build through other crates. Nothing is copied into the source.

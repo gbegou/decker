@@ -140,11 +140,25 @@ fn the_entries_the_source_lists_itself_become_a_bibliography_file() {
 #[test]
 fn a_label_in_a_paragraph_names_its_section() {
     let written = clean(
-        "\\section{One}\nWords.\\label{here}\n\\section{Two}\\label{sec two}\nSee \\ref{here} and \\ref{sec two}.",
+        "\\section{One}\nWords.\\label{here}\n\\section{Two}\\label{sec-two}\nSee \\ref{here} and \\ref{sec-two}.",
     );
     assert!(written.contains("# One {#here}"), "{written}");
     assert!(written.contains("# Two {#sec-two}"), "{written}");
     assert!(written.contains("See -@here and -@sec-two."), "{written}");
+}
+
+#[test]
+fn a_label_with_other_characters_is_changed_with_what_refers_to_it_and_said() {
+    let (written, codes, messages) = imported_beside(
+        "\\section{One}\\label{sec: a, b}\n\\section{Two}\\label{sec:a-b}\nSee \\ref{sec: a, b}\\footnote{Not \\ref{sec:a-b}.}.",
+        &[],
+    );
+    assert!(written.contains("# One {#sec:a-b-2}") && written.contains("# Two {#sec:a-b}"), "{written}");
+    assert!(written.contains("See -@sec:a-b-2^[Not -@sec:a-b.]"), "{written}");
+    assert_eq!(codes, ["latex.label-changed"]);
+    let said = "The label \"sec: a, b\" was changed to \"sec:a-b-2\", with its cross-references: \
+                a label has letters, digits and : . _ - only.";
+    assert_eq!(messages, [said]);
 }
 
 /// Reads LaTeX with files beside it, given as texts by name: the document as its
@@ -168,11 +182,12 @@ fn a_reference_to_a_label_nothing_has_is_said_and_printed_as_latex_does() {
 
 #[test]
 fn each_label_of_a_formula_of_several_lines_reaches_it() {
-    let written = clean(
+    let (written, codes) = imported(
         "\\begin{align}\na &= b \\label{eq:a} \\\\\nc &= d \\label{eq:c}\n\\end{align}\nSee \\eqref{eq:a} and \\eqref{eq:c}.",
     );
     assert!(written.contains("{#eq:a}"), "{written}");
     assert!(written.contains("See -@eq:a and -@eq:a."), "{written}");
+    assert_eq!(codes, ["latex.label-of-a-line"], "the person is told");
 }
 
 #[test]

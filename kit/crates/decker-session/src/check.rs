@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{BlockId, BlockKind, Diagnostic, Document, Part, Place};
+use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, Document, Part, Place};
 use decker_text::{InlineKind, Text};
 
 use crate::companions::Companions;
@@ -29,7 +29,8 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 4] = [unknown_citations, unknown_references, labels_used_twice, missing_pictures];
+const CHECKS: [Check; 5] =
+    [unknown_citations, unknown_references, labels_used_twice, unusable_labels, missing_pictures];
 
 /// Runs every check. The findings are in the order of the document within each check.
 pub fn check(checked: &Checked<'_>) -> Vec<Diagnostic> {
@@ -148,6 +149,19 @@ fn labels_used_twice(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     }
 }
 
+/// A label with a character that cannot be in one: the file was made elsewhere, since the
+/// window refuses it. The pages show it, but an export may not keep it.
+fn unusable_labels(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    for label in checked.document.labels() {
+        let (Some(fault), Some((block, _))) = (label_fault(&label), checked.document.labeled(&label)) else { continue };
+        let message = format!("The label \"{label}\" has {fault}.");
+        found.push(
+            Diagnostic::warning("label.unusable", Place::Block(block), message)
+                .with_hint("Exports may change it. Change the label in Properties: its cross-references follow."),
+        );
+    }
+}
+
 /// A picture whose file is not in the folder.
 fn missing_pictures(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let Some(folder) = checked.folder else { return };
@@ -214,6 +228,11 @@ mod tests {
     #[test]
     fn a_label_used_twice_is_reported() {
         assert_eq!(codes("# One {#sec:a}\n\n# Two {#sec:a}\n", &[]), ["label.twice"]);
+    }
+
+    #[test]
+    fn a_label_an_export_could_not_keep_is_reported() {
+        assert_eq!(codes("# One {#s/a}\n\n# Two {#sec:b}\n", &[]), ["label.unusable"]);
     }
 
     #[test]

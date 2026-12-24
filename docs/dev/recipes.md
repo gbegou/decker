@@ -523,7 +523,7 @@ models to read first).
 
 1. `write(document, notations, …) -> Written { text or bytes, diagnostics }`: the
    document in the format, nothing written to disk. Numbers and cross-references come
-   from the shared walk (`docx/numbers.rs` shows its use); lengths and names from the
+   from the shared walk (`decker_doc::numbers`; `docx/mod.rs` shows its use); lengths and names from the
    resolved layout (`decker_layout::resolve`). Formulas go through `math/`.
 2. `export(document, notations, from, to)`: calls `write`, writes the result at `to`
    and copies the companions (pictures, bibliography) with `files::write`, which

@@ -317,7 +317,7 @@ impl Writer<'_> {
             .numbers
             .blocks
             .get(&block.id)
-            .is_some_and(|number| number.kind == super::numbers::Counted::Appendix && !number.text.is_empty());
+            .is_some_and(|number| number.kind == decker_doc::Counted::Appendix && !number.text.is_empty());
         if numbered && !heading.numbered {
             // Out of the numbering the style gives.
             properties.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>");
@@ -379,11 +379,15 @@ impl Writer<'_> {
             let word = if name.is_empty() { self.layout.words.theorem("proof") } else { name.to_string() };
             head.push_str(&plain_run("<w:i/>", &format!("{word}. ")));
         } else {
-            let number = self.numbers.blocks.get(&block.id).cloned();
-            let (word, count) = number.map_or((String::new(), 0), |number| (number.word, number.count));
-            let shown = plain_run("<w:b/>", &count.to_string());
-            let mut numbered = plain_run("<w:b/>", &format!("{word} "));
-            numbered.push_str(&self.field("SEQ Theorem \\* ARABIC", &shown));
+            let numbered = match self.numbers.blocks.get(&block.id).cloned() {
+                Some(number) => {
+                    let shown = plain_run("<w:b/>", &number.count.to_string());
+                    let field = self.field(&format!("SEQ {} \\* ARABIC", sequence_name(&theorem.kind)), &shown);
+                    plain_run("<w:b/>", &format!("{} ", number.word)) + &field
+                }
+                // A remark or an example: its word alone.
+                None => plain_run("<w:b/>", &self.layout.words.theorem(&theorem.kind)),
+            };
             head.push_str(&self.labelled(block.attrs.label.as_ref(), numbered));
             let named = if name.is_empty() { String::from(". ") } else { format!(" ({name}). ") };
             head.push_str(&plain_run("<w:b/>", &named));
@@ -410,6 +414,15 @@ fn continued(container: &Container, layout: &decker_layout::ResolvedLayout) -> S
             format!("{}<w:ind w:left=\"{left}\" w:firstLine=\"0\"/>", style("ListParagraph"))
         }
     }
+}
+
+/// The name of the counter Word numbers a kind of theorem with: each kind has its own, as on
+/// the pages (`Theorem`, `Lemma`). Word takes letters and digits in it.
+fn sequence_name(kind: &str) -> String {
+    let mut letters = kind.chars().filter(|letter| letter.is_alphanumeric());
+    // `to_uppercase` gives one or more letters: `collect` joins them.
+    let first: String = letters.next().map(|letter| letter.to_uppercase().collect()).unwrap_or_default();
+    first + &letters.collect::<String>()
 }
 
 /// The paragraph style of a kind of theorem: theorems, lemmas, propositions and

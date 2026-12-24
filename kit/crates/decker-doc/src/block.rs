@@ -190,6 +190,21 @@ pub struct Theorem {
     pub text: Text,
 }
 
+impl Theorem {
+    /// Whether it takes a number, so that it can be referred to: a proof, a remark and an
+    /// example do not.
+    ///
+    /// ```
+    /// use decker_doc::Theorem;
+    ///
+    /// assert!(Theorem { kind: "lemma".into(), ..Theorem::default() }.is_numbered());
+    /// assert!(!Theorem { kind: "remark".into(), ..Theorem::default() }.is_numbered());
+    /// ```
+    pub fn is_numbered(&self) -> bool {
+        !matches!(self.kind.as_str(), "proof" | "remark" | "example")
+    }
+}
+
 impl Default for Theorem {
     /// An empty theorem.
     fn default() -> Theorem {

@@ -443,13 +443,5 @@ pub(super) fn is_drawing(name: &str) -> bool {
 /// The name a `\label` node gives; `None` for another node.
 pub(super) fn label_of(node: &Node) -> Option<String> {
     let command = node.as_command().filter(|command| command.name == "label")?;
-    Some(label_name(&trimmed(command.mandatory(0)?))).filter(|label| !label.is_empty())
-}
-
-/// A label as decker writes it: LaTeX lets a label hold any character (spaces,
-/// commas), decker's are letters, digits and `: _ . -`. The others become `-`, the
-/// same way where the label is given and where it is referred to.
-pub(super) fn label_name(label: &str) -> String {
-    let kept = |character: char| character.is_alphanumeric() || matches!(character, ':' | '_' | '.' | '-');
-    label.trim().chars().map(|character| if kept(character) { character } else { '-' }).collect()
+    Some(trimmed(command.mandatory(0)?)).filter(|label| !label.is_empty())
 }

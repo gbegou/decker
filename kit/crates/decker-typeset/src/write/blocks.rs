@@ -45,7 +45,7 @@ fn has_number(kind: &BlockKind) -> bool {
         BlockKind::Equation(equation) => equation.numbered && math::is_sound(&equation.source),
         // A table or a listing with a label is given a number even without a caption.
         BlockKind::Figure(_) | BlockKind::Table(_) | BlockKind::Code(_) => true,
-        BlockKind::Theorem(theorem) => !matches!(theorem.kind.as_str(), "proof" | "remark" | "example"),
+        BlockKind::Theorem(theorem) => theorem.is_numbered(),
         _ => false,
     }
 }

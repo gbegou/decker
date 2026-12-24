@@ -8,10 +8,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::BlockKind;
+use decker_doc::{label_fault, usable_label, BlockKind};
 use decker_text::{CharStyle, Inline, InlineKind, Reference, Text};
 
-use super::Importer;
+use super::{Importer, Span};
 
 /// What LaTeX prints for a reference to a label nothing has.
 const UNPLACED: &str = "??";
@@ -62,6 +62,49 @@ impl Importer<'_> {
             let message =
                 format!("The label \"{label}\" does not exist: cross-references to it are written \"{UNPLACED}\".");
             self.report("latex.unknown-label", span, message);
+        }
+    }
+
+    /// Changes the labels that have a character decker does not take, with the
+    /// cross-references to them, and says each: LaTeX takes any (`\label{fig: a, b}`).
+    pub(super) fn usable_labels(&mut self) {
+        let mut labels: Vec<&mut String> = Vec::new();
+        for (attrs, kind) in &mut self.blocks {
+            labels.extend(attrs.label.as_mut());
+            if let BlockKind::Figure(figure) = kind {
+                labels.extend(figure.pictures.iter_mut().filter_map(|picture| picture.label.as_mut()));
+            }
+        }
+        let mut taken: BTreeSet<String> = labels.iter().map(|label| (**label).clone()).collect();
+        let mut changed: BTreeMap<String, String> = BTreeMap::new();
+        for label in labels.into_iter().filter(|label| label_fault(label).is_some()) {
+            let new = changed.entry(label.clone()).or_insert_with(|| {
+                // `a/b` and `a-b` were two labels, and stay two.
+                let plain = Some(usable_label(label)).filter(|new| !new.is_empty()).unwrap_or_else(|| "label".into());
+                let numbered = (2..).map(|number| format!("{plain}-{number}"));
+                let mut tried = std::iter::once(plain.clone()).chain(numbered);
+                tried.find(|new| taken.insert(new.clone())).unwrap_or(plain)
+            });
+            label.clone_from(new);
+        }
+        if changed.is_empty() {
+            return;
+        }
+        let mut follow = |reference: &Reference| {
+            let label = changed.get(&reference.label)?.clone();
+            Some(Inline::new(InlineKind::Reference(Reference { label, form: reference.form })))
+        };
+        for (_, kind) in &mut self.blocks {
+            each_text(kind, &mut |text| *text = replaced(text, &mut follow));
+        }
+        self.document.meta.summary = replaced(&self.document.meta.summary, &mut follow);
+        for (old, new) in changed {
+            let start = self.source.find(&format!("{{{old}")).unwrap_or_default();
+            let message = format!(
+                "The label \"{old}\" was changed to \"{new}\", with its cross-references: \
+                 a label has letters, digits and : . _ - only."
+            );
+            self.report("latex.label-changed", Span::new(start, start), message);
         }
     }
 

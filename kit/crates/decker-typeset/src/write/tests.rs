@@ -75,3 +75,13 @@ fn an_author_without_a_name_yet_is_not_printed() {
     document.meta.authors.push(Author::default());
     assert_eq!(write(&document, &Options::default()).source, alone, "no comma after Ana Lopes");
 }
+
+#[test]
+fn a_heading_without_a_number_does_not_start_the_numbers_of_the_formulas_again() {
+    let text = "+++\n[layout.numbering]\nequations_by_section = true\n+++\n\n# One\n\n$$ a $$\n\n# Aside {.unnumbered}\n\n$$ b $$\n";
+    let document = decker_doc::format::read(text, &std::collections::BTreeSet::new()).expect("a document");
+    let layout = decker_layout::resolve(&document.layout, "en");
+    let markup = |end| super::alone::Counted::before(&document, end, &layout);
+    assert_ne!(markup(2), markup(1), "the formula counts");
+    assert_eq!(markup(3), markup(2), "the heading changes nothing");
+}

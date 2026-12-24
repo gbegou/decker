@@ -2,12 +2,12 @@
 //! (formulas, citations), an atom edited in its panel, a whole block.
 
 use decker_doc::edit::{Command, EditError, Span};
-use decker_doc::{BlockAttrs, BlockId, BlockKind, Part, Position};
+use decker_doc::{BlockId, BlockKind, Part, Position};
 use decker_text::{Inline, InlineKind, Note, Text};
 
 use super::{Offer, Offered, Selection};
 use crate::complete::formula_closed;
-use crate::labels::unlabelled;
+use crate::label_names::suggested;
 use crate::open::bibliography::BibChange;
 use crate::open::OpenDocument;
 
@@ -106,13 +106,12 @@ impl OpenDocument {
         self.typing = None;
         let depth = self.history.depth();
         let wanted = &offer.candidate.insert;
-        let block = unlabelled(&self.document).into_iter().find(|(_, found)| found.insert == *wanted).map(|(id, _)| id);
-        let attrs = block.and_then(|block| self.document.block(block)).map(|block| block.attrs.clone());
+        let names = suggested(&self.document, &self.companions);
+        let block = names.into_iter().find(|(_, label)| label == wanted).map(|(id, _)| id);
         self.command(Command::Replace { span, text: Text::from_inlines(vec![offer.inline()]) })?;
         let after = self.selection.clone();
-        if let (Some(block), Some(attrs)) = (block, attrs) {
-            let attrs = BlockAttrs { label: Some(wanted.clone()), ..attrs };
-            self.command(Command::ChangeAttrs { block, attrs })?;
+        if let Some(block) = block {
+            self.command(Command::SetLabel { block, picture: None, label: Some(wanted.clone()) })?;
         }
         // Naming the block does not take the caret there: the sentence goes on.
         self.selection = after;

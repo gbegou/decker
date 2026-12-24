@@ -195,6 +195,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     let mut made = importer.bibliography_files();
     importer.resolve_aliases();
     importer.unknown_references();
+    importer.usable_labels();
     importer.unknown_citations(&made);
     made.extend(notations);
     made.append(&mut importer.drawings);

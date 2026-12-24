@@ -126,7 +126,20 @@ block: BlockId,
 /**
  * Its attributes now.
  */
-attrs: BlockAttrs, } } | { "type": "SetBlockLanguage", "value": { 
+attrs: BlockAttrs, } } | { "type": "SetLabel", "value": { 
+/**
+ * The block.
+ */
+block: BlockId, 
+/**
+ * The rank of the panel of a figure whose label it is; `None` for the label of
+ * the block.
+ */
+picture: number | null, 
+/**
+ * The label; `None` for none.
+ */
+label: string | null, } } | { "type": "SetBlockLanguage", "value": { 
 /**
  * The block.
  */

@@ -364,7 +364,7 @@ Left for later in what is done:
 
 - `decker-convert::docx`: a document written as a Word file. Tracked changes and
   comments are Word's own; formulas are Word's math; numbers and cross-references
-  are fields (`docx/numbers.rs` works the numbers out); citations are printed in a
+  are fields (`numbers.rs`, now in `decker-doc`, works the numbers out); citations are printed in a
   plain author–year or numeric form. A test opens the file with LibreOffice when it
   is installed. In Write (File, "Export as a Word file…") and at the terminal
   (`decker export report --to word`). Not done: CSL citation styles, SVG and PDF

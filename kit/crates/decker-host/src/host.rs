@@ -484,6 +484,9 @@ impl Host {
             Call::Block { session, block } => {
                 (session, Box::new(move |open| Reply::Block(open.document().block(block).cloned().map(Box::new))))
             }
+            Call::LabelHints { session, block } => {
+                (session, Box::new(move |open| Reply::LabelHints(open.label_hints(block))))
+            }
             Call::Whole { session } => (
                 session,
                 Box::new(|open| Reply::Whole {

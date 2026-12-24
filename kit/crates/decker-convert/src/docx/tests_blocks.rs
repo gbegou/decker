@@ -172,6 +172,13 @@ fn references_show_the_numbers_worked_out() {
 }
 
 #[test]
+fn each_kind_of_theorem_has_its_own_counter_and_a_remark_none() {
+    let document = body("::: {.theorem}\nA.\n:::\n\n::: {.lemma}\nB.\n:::\n\n::: {.remark}\nC.\n:::\n");
+    assert!(document.contains(" SEQ Theorem \\* ARABIC ") && document.contains(" SEQ Lemma \\* ARABIC "), "{document}");
+    assert!(!document.contains("SEQ Remark") && document.contains(">Remark</w:t>"), "{document}");
+}
+
+#[test]
 fn a_reference_to_nothing_is_reported() {
     let (written, parts) = exported("+++\n+++\n\nSee @fig:none.\n");
     let codes: Vec<&str> = written.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();

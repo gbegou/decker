@@ -3,15 +3,15 @@
 //! A cross-reference is written the way Word writes its own: the target has a bookmark
 //! (around "Figure 2" in its caption, around the number of an equation, around the title
 //! of a section), and the reference is a `REF` field to that bookmark, whose result is the
-//! text [`super::numbers`] worked out. Word shows that text, and computes it again when the
+//! text [`decker_doc::numbers`] worked out. Word shows that text, and computes it again when the
 //! reader updates the fields, so a figure added in Word renumbers the references to the
 //! others. A reference to a panel ("Figure 2b"), which Word cannot compute, and a reference
 //! to the number alone are links to the bookmark, with the text as it is.
 
+use decker_doc::Counted;
 use decker_text::{Acronym, AcronymForm, Reference, ReferenceForm};
 
 use super::markup::xml;
-use super::numbers::Counted;
 use super::Writer;
 
 /// A space that does not break, between a word and its number.

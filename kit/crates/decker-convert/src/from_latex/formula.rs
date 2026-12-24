@@ -6,7 +6,6 @@ use decker_tex::{Math, Node};
 
 use crate::math::from_latex::math_to_typst;
 
-use super::blocks::label_name;
 use super::Importer;
 
 /// A formula read from LaTeX.
@@ -41,10 +40,18 @@ impl Importer<'_> {
         }
         // A formula of several lines may label each; decker numbers the formula as a
         // whole, so the first label names it and the others stand for it.
-        let mut labels = converted.labels.iter().map(|label| label_name(label)).filter(|label| !label.is_empty());
+        let mut labels = converted.labels.into_iter().filter(|label| !label.is_empty());
         let label = labels.next();
         if let Some(first) = &label {
             for other in labels.filter(|other| other != first) {
+                self.report(
+                    "latex.label-of-a-line",
+                    node.span,
+                    format!(
+                        "The label \"{other}\" is on one line of a formula, which has a single number: \
+                         cross-references to it lead to the whole formula."
+                    ),
+                );
                 self.aliases.insert(other, first.clone());
             }
         }

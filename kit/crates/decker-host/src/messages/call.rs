@@ -150,6 +150,14 @@ pub enum Call {
         /// The block.
         block: BlockId,
     },
+    /// The labels decker would give to a block that has none, to show in gray in the field.
+    /// Answered by [`Reply::LabelHints`].
+    LabelHints {
+        /// The session.
+        session: SessionId,
+        /// The block.
+        block: BlockId,
+    },
     /// The title block and the layout, for their panels. Answered by
     /// [`Reply::Whole`].
     Whole {

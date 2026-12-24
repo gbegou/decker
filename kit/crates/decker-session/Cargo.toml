@@ -31,6 +31,8 @@ decker-layout.workspace = true
 decker-typeset.workspace = true
 decker-history.workspace = true
 decker-spell.workspace = true
+# Takes "é" apart into "e" and its accent, for a label without accents.
+unicode-normalization = "0.1"
 # The lines of the log (docs/dev/diagnosing.md).
 log.workspace = true
 

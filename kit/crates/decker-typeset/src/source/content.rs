@@ -43,8 +43,8 @@ pub enum Piece {
         /// The place it takes (the `offset` is that place).
         origin: Origin,
     },
-    /// A label on what comes just before: `<fig:tank>`. A label Typst could not read is
-    /// left out.
+    /// A label on what comes just before: `<fig:tank>`. One with other characters is
+    /// written as a call, `#label("a/b");`.
     Label(String),
     /// A function applied to all that follows: `#show: decker.document.with(…)`. The
     /// call is written with `.with`, which gives the function with its arguments set.
@@ -233,6 +233,12 @@ impl Content {
                         out.push('<');
                         out.push_str(label);
                         out.push('>');
+                    } else if !label.is_empty() {
+                        // Other characters, in a file made elsewhere: the same call that a
+                        // reference to it makes (`value.rs`), or it would lead nowhere.
+                        out.push('#');
+                        Value::Label(label.clone()).write(out, sink);
+                        out.push(';');
                     }
                 }
                 Piece::Rule(call) => {
@@ -380,8 +386,11 @@ mod tests {
         content.rule(Call::new("decker.document").named("columns", 2));
         content.region(heading, 5);
         let rendered = content.render();
-        assert_eq!(rendered.text, "#show: decker.document.with(columns: 2)\n#heading([]);<sec:one>");
-        assert_eq!(rendered.regions, [(40..62, 5)]);
+        assert_eq!(
+            rendered.text,
+            "#show: decker.document.with(columns: 2)\n#heading([]);<sec:one>#label(\"not a label\");"
+        );
+        assert_eq!(rendered.regions, [(40..84, 5)]);
     }
 
     #[test]

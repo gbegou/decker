@@ -48,7 +48,7 @@
 //!   co-author can accept or reject; real comments with their replies.
 //! - Figures, tables, equations, listings and theorems are numbered with `SEQ` fields, and
 //!   a cross-reference is a `REF` field to a bookmark, so that Word renumbers them. The
-//!   text they show is worked out by `numbers.rs`, the way the Typst output numbers them.
+//!   text they show is worked out by [`decker_doc::numbers`], the way the pages number them.
 //! - Citations and the list of entries are written as text, by number or by author and
 //!   year (`bibliography`): Word has no citation styles to hand them to.
 //! - The page, its margins and columns, the fonts and sizes come from the resolved
@@ -61,7 +61,6 @@
 //!
 //! | file | holds |
 //! |------|-------|
-//! | `numbers.rs` | the numbering walk, which other exporters can use too |
 //! | `markup.rs` | small pieces of XML and Word's units |
 //! | `inline.rs` | a text as runs: styles, tracked changes, notes, fields |
 //! | `references.rs` | cross-references, acronyms, index marks |
@@ -89,7 +88,6 @@ pub(crate) mod kept;
 mod listings;
 pub(crate) mod markup;
 mod numbering;
-pub(crate) mod numbers;
 pub(crate) mod package;
 pub(crate) mod pictures;
 mod references;
@@ -101,14 +99,13 @@ mod title;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
-use decker_doc::{BlockId, Diagnostic, Document, Place};
+use decker_doc::{BlockId, Diagnostic, Document, Numbers, Place};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NotationSet;
 use decker_text::Revision;
 
 use crate::ConvertError;
 pub(crate) use blocks::NOTES_BOOKMARK;
-use numbers::Numbers;
 
 /// A document written as a Word file.
 #[derive(Debug, Clone, PartialEq)]
@@ -241,7 +238,7 @@ impl<'a> Writer<'a> {
     /// A writer for a document, with its numbers worked out and its bibliography read.
     fn new(document: &'a Document, notations: Option<&'a NotationSet>, folder: &'a Path) -> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
-        let numbers = numbers::number(document, &layout);
+        let numbers = decker_doc::numbers(document, &layout);
         let mut diagnostics = Vec::new();
         let bibliography =
             bibliography::Bibliography::read(document, &layout, folder, &numbers.cited, &mut diagnostics);

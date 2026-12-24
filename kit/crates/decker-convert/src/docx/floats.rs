@@ -10,11 +10,10 @@
 //! formula, centered, and its number, at the right. This is how Word's own templates set
 //! them, and it keeps the formula displayed (`m:oMathPara`) while the number is beside it.
 
-use decker_doc::{Block, Code, Equation, Figure};
+use decker_doc::{Block, Code, Counted, Equation, Figure};
 use decker_text::Text;
 
 use super::markup::{plain_run, style, twips};
-use super::numbers::Counted;
 use super::Writer;
 
 /// The fonts of code, for a formula written as its source.

@@ -1,5 +1,6 @@
 //! Keys and clicks on an open document: the rules of editing, without a window.
 
+mod labels;
 mod pasting;
 
 use decker_doc::{BlockId, BlockKind, Part, Position};
@@ -491,22 +492,6 @@ fn an_offer_of_the_completion_replaces_what_was_typed_after_the_at_sign() {
     type_in(&mut open, "@kn");
     assert!(open.input(Input::Complete { back: 3, offer: offer(Offered::Entry, "knuth1984") }).expect("completed"));
     assert_eq!(open.source().expect("source"), "See @eq:one first and [@knuth1984].\n\n$$ x $$ {#eq:one}\n");
-}
-
-#[test]
-fn what_has_no_label_gets_one_when_it_is_referred_to() {
-    let (_place, mut open) = open("See .\n\n$$ x $$\n");
-    caret_at(&mut open, 0, 4);
-    type_in(&mut open, "@eq");
-    let offers = open.names().after_at("eq", 5);
-    assert_eq!(offers[0].candidate.insert, "eq:1");
-    assert!(open.input(Input::Complete { back: 3, offer: offers[0].clone() }).expect("completed"));
-    type_in(&mut open, " first");
-    assert_eq!(open.source().expect("source"), "See @eq:1 first.\n\n$$ x $$ {#eq:1}\n");
-    // The reference and the label are one step.
-    open.input(Input::Undo).expect("undone");
-    open.input(Input::Undo).expect("undone");
-    assert_eq!(open.source().expect("source"), "See \\@eq.\n\n$$ x $$\n");
 }
 
 #[test]

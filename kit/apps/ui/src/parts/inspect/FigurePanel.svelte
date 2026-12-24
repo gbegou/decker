@@ -3,12 +3,15 @@
   for those who cannot see it, its crop, the width of the figure and where it goes.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { isDrawing } from "../../document/drawing";
   import { cropField, cropWith, panelOf, SIDES } from "../../document/figures";
   import type { Block } from "../../wire/Block";
   import type { Figure } from "../../wire/Figure";
+  import type { LabelHints } from "../../wire/LabelHints";
   import type { Picture } from "../../wire/Picture";
   import { say } from "../../words/words";
+  import LabelField from "./LabelField.svelte";
   import Placement from "./Placement.svelte";
 
   interface Props {
@@ -16,12 +19,18 @@
     figure: Figure;
     /** Changes the block: `change` gets a copy to modify. */
     onchange: (change: (copy: Block) => void) => void;
+    /** The labels decker would give; `null` until they are known. */
+    hints: LabelHints | null;
+    /** Changes the label of a panel. */
+    onlabel: (label: string | null, picture: number) => void;
     /** Opens a drawing on the canvas; without it, drawings have no button. */
     ondrawing?: (source: string) => void;
     /** Asks for a picture and makes it part of the document; gives its path. */
     onaddpicture?: () => Promise<string | null>;
+    /** The field of the label of the figure, put at the end. */
+    children: Snippet;
   }
-  let { block, figure, onchange, ondrawing, onaddpicture }: Props = $props();
+  let { block, figure, onchange, hints, onlabel, ondrawing, onaddpicture, children }: Props = $props();
 
   /** Changes one picture of the figure. */
   function changePicture(rank: number, change: (picture: Picture) => void): void {
@@ -87,18 +96,12 @@
       {/each}
     </div>
     {#if figure.pictures.length > 1}
-      <label>
-        <span>{say("figure.panelLabel")}</span>
-        <input
-          placeholder="({letter(rank)})"
-          value={picture.label ?? ""}
-          spellcheck="false"
-          onchange={(event) => {
-            const label = event.currentTarget.value.trim() || null;
-            changePicture(rank, (changed) => (changed.label = label));
-          }}
-        />
-      </label>
+      <LabelField
+        name={say("figure.panelLabel")}
+        label={picture.label}
+        hint={hints?.panels[rank]}
+        onchange={(label) => onlabel(label, rank)}
+      />
       <button
         type="button"
         onclick={() =>
@@ -134,7 +137,8 @@
     }}
   />
 </label>
-<Placement attrs={block.attrs} hint="figure.labelHint" onchange={(change) => onchange((copy) => change(copy.attrs))} />
+<Placement attrs={block.attrs} onchange={(change) => onchange((copy) => change(copy.attrs))} />
+{@render children()}
 
 <style>
   .panel {

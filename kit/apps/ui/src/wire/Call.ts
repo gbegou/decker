@@ -144,6 +144,14 @@ session: SessionId,
 /**
  * The block.
  */
+block: BlockId, } } | { "type": "LabelHints", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The block.
+ */
 block: BlockId, } } | { "type": "Whole", "value": { 
 /**
  * The session.

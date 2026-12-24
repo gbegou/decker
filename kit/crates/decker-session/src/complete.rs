@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::companions::Companions;
-use crate::labels::{labels, unlabelled};
+use crate::labels::Referables;
 
 /// What an offer names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -104,12 +104,21 @@ impl Names<'_> {
     /// library, `limit` of each at most.
     ///
     /// Labels come first: a document has few of them, and the person who types `@fig`
-    /// wants the figures before the papers that have "fig" in their key.
+    /// wants the figures before the papers that have "fig" in their key. What is found only
+    /// by a word of its caption comes after the entries: `@knuth` is the book before the
+    /// figure that mentions its author.
     pub fn after_at(&self, typed: &str, limit: usize) -> Vec<Offer> {
-        let labels = self.document.map(labels).unwrap_or_default();
-        let mut offers = offers_of(Offered::Label, complete::among(labels, typed, limit));
-        let others = self.document.map(unlabelled).unwrap_or_default().into_iter().map(|(_, candidate)| candidate);
-        offers.extend(offers_of(Offered::Unlabelled, complete::among(others, typed, limit)));
+        let (mut offers, mut by_words) = (Vec::new(), Vec::new());
+        if let Some(document) = self.document {
+            let referables = Referables::of(document, self.companions);
+            for (kind, fitting) in [
+                (Offered::Label, referables.labeled(typed, limit)),
+                (Offered::Unlabelled, referables.unlabeled(typed, limit)),
+            ] {
+                offers.extend(offers_of(kind, fitting.by_name));
+                by_words.extend(offers_of(kind, fitting.by_words));
+            }
+        }
         if let Some(notations) = &self.companions.notations {
             offers.extend(offers_of(Offered::Acronym, complete::acronyms(notations, typed, self.language, limit)));
         }
@@ -117,6 +126,7 @@ impl Names<'_> {
         for bibliography in own {
             offers.extend(offers_of(Offered::Entry, complete::references(&bibliography.file, typed, limit)));
         }
+        offers.append(&mut by_words);
         // With nothing typed, a library of thousands of entries says nothing useful.
         if let Some(library) = self.library.filter(|_| !typed.is_empty()) {
             let others = library.entries().filter(|entry| own.iter().all(|file| file.file.entry(&entry.key).is_none()));
@@ -212,14 +222,17 @@ mod tests {
         assert_eq!(kinds, [Offered::Label, Offered::Acronym, Offered::Entry, Offered::LibraryEntry, Offered::Notation]);
         assert_eq!(found[3].1, "wake2001", "an entry the document has is not offered again");
         assert_eq!(found[0].1, "sec:waves");
-        assert_eq!(found[0].2, "Section: Waves in deep water");
+        assert_eq!(found[0].2, "Section 1: Waves in deep water");
         assert_eq!(found[2].2, "Waterhouse, 1900, On tanks");
     }
 
     #[test]
     fn a_label_is_told_apart_by_the_caption_of_its_figure() {
         let found = offered("fig");
-        assert_eq!(found, [(Offered::Label, "fig:tank".to_string(), "Figure: The tank seen from above.".to_string())]);
+        assert_eq!(
+            found,
+            [(Offered::Label, "fig:tank".to_string(), "Figure 1: The tank seen from above.".to_string())]
+        );
     }
 
     #[test]

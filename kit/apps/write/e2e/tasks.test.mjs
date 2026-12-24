@@ -69,13 +69,13 @@ test("an equation without a label is referred to by @: it gets one, in the same 
   const { page, file } = await rig.open(`${TEXT}\n$$ P = rho g $$\n`);
   await atEndOfMethod(page);
   await page.keyboard.type(" See @eq");
-  await page.getByRole("option", { name: /eq:1/ }).waitFor();
+  await page.getByRole("option", { name: /eq:method/ }).waitFor();
   await page.keyboard.press("Enter");
   await page.keyboard.type(" here.");
   await save(page);
   const text = await readFile(file, "utf8");
-  assert.match(text, /See @eq:1 here\./);
-  assert.match(text, /\$\$ P = rho g \$\$ \{#eq:1\}/);
+  assert.match(text, /See @eq:method-see here\./);
+  assert.match(text, /\$\$ P = rho g \$\$ \{#eq:method-see\}/);
   await page.close();
 });
 

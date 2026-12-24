@@ -14,9 +14,9 @@ use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
-    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundMisspelt, LanguageUse, LibraryChanged, LibraryView,
-    MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers,
-    SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, Squiggle, Suggestion,
+    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundMisspelt, LabelHints, LanguageUse, LibraryChanged,
+    LibraryView, MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled,
+    SlideLayers, SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, Squiggle, Suggestion,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
@@ -57,6 +57,8 @@ pub enum Reply {
     Outline(Vec<OutlineEntry>),
     /// A block; `None` when the document has no such block (any more).
     Block(Option<Box<Block>>),
+    /// The labels decker would give to a block and to its panels.
+    LabelHints(LabelHints),
     /// The title block and the layout.
     Whole {
         /// The title block.

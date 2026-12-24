@@ -137,6 +137,12 @@ fn citations_and_references_are_left_to_latex() {
 }
 
 #[test]
+fn a_remark_has_no_number_as_on_the_pages() {
+    let tex = written("::: {.remark}\nA.\n:::\n\n::: {.lemma}\nB.\n:::\n").tex;
+    assert!(tex.contains("\\newtheorem*{remark}{Remark}\n") && tex.contains("\\newtheorem{lemma}{Lemma}\n"), "{tex}");
+}
+
+#[test]
 fn headings_lists_and_theorems_are_environments() {
     let tex = written(PAPER).tex;
     assert!(tex.contains(r"\section{Introduction}\label{sec:intro}"), "{tex}");

@@ -16,6 +16,7 @@
 //! | `properties.rs` | what a block holds and its attributes, as an inspector changes them |
 //! | `whole.rs` | the title block, the layout |
 //! | `citations.rs` | the key of an entry changed: every citation of it follows |
+//! | `labels.rs` | the label of a block or of a panel: every cross-reference to it follows |
 //! | `notations.rs` | the name of a notation changed: every formula that uses it follows |
 //!
 //! [`Command`] is the same list as data, for a window to send: `command.rs`.
@@ -50,6 +51,7 @@ mod citations;
 mod command;
 mod draft;
 mod find;
+mod labels;
 mod notations;
 mod properties;
 mod review;
@@ -71,6 +73,7 @@ use crate::operation::{Operation, OperationError, Transaction};
 pub use command::Command;
 pub use draft::Draft;
 pub use find::{in_place_of, Query};
+pub use labels::LabelError;
 pub use review::{Decision, Scope};
 pub use structure::{Direction, Shape};
 
@@ -176,6 +179,9 @@ pub enum EditError {
     /// The document has no such comment.
     #[error("the document has no comment {0:?}")]
     NoComment(CommentId),
+    /// The label asked for cannot be given, or the one there cannot be removed.
+    #[error(transparent)]
+    Label(#[from] LabelError),
     /// A file beside the document (a bibliography) could not be written while an undo or
     /// a redo put it back as it was.
     #[error("{0}")]

@@ -10,6 +10,7 @@
 
 use std::fmt::Write as _;
 
+use decker_doc::Theorem;
 use decker_layout::Journal;
 
 use super::blocks::environment_name;
@@ -148,7 +149,9 @@ impl Writer<'_> {
             // `proof` is an environment `amsthm` already has.
             if kind != "proof" && !defined.contains(&environment_name(kind)) {
                 let title = escape(&self.layout.words.theorem(kind));
-                let _ = writeln!(out, "\\newtheorem{{{}}}{{{title}}}", environment_name(kind));
+                // With the star, no number: remarks and examples have none on the pages.
+                let star = if (Theorem { kind: kind.clone(), ..Theorem::default() }).is_numbered() { "" } else { "*" };
+                let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}", environment_name(kind));
             }
         }
         if self.notations.is_some() {

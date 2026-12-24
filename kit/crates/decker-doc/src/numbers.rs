@@ -2,29 +2,32 @@
 //! equations, listings of code and theorems; what each label stands for; the entries cited,
 //! in the order of their first citation.
 //!
-//! Word cannot count everything by itself, and what it counts it counts only once the
-//! reader updates the fields. So the exporter writes every number as text (inside a field
-//! where Word can renumber it), and that text comes from this walk, which numbers the
-//! blocks the way the Typst output does:
+//! On the pages, Typst counts. Two others need the same numbers without typesetting: the
+//! Word export, which writes every number as text (Word counts only once the reader
+//! updates the fields), and the list after `@`, which says which equation is number 2.
+//! This walk numbers the blocks the way the pages do:
 //!
 //! - headings by the pattern of the layout (`1.1`), the appendices lettered (A, A.1);
 //! - equations, figures and tables through the document, or within the sections of
 //!   level 1 when the layout says so (2.1, 2.2…); tables in Roman numerals if asked;
 //! - the panels of a figure by its number and a letter (2a, 2b);
-//! - every kind of theorem in one sequence (Theorem 1, Lemma 2), proofs not at all.
+//! - a table or a listing of code only when it has a caption or a label;
+//! - each kind of theorem apart (Theorem 1, Lemma 1), and proofs, remarks and examples
+//!   not at all.
 //!
-//! Nothing here is about Word: other exporters (pandoc, HTML) can take the same
-//! [`Numbers`]. A cross-reference is then a lookup in [`Numbers::labels`].
+//! A cross-reference is a lookup in [`Numbers::labels`].
 
 use std::collections::HashMap;
 
-use decker_doc::{BlockId, BlockKind, Document};
 use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
 use decker_text::{InlineKind, Text};
 
+use crate::block::{BlockId, BlockKind};
+use crate::document::Document;
+
 /// What a number counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Counted {
+pub enum Counted {
     /// A section, of any level.
     Section,
     /// A heading of level 1 when the layout has chapters.
@@ -41,13 +44,13 @@ pub(crate) enum Counted {
     Table,
     /// A listing of code.
     Code,
-    /// A theorem, a lemma, a definition… (not a proof, which has no number).
+    /// A theorem, a lemma, a definition… (not a proof, a remark or an example, which have no number).
     Theorem,
 }
 
 /// The number of a block, or of a panel of a figure.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Number {
+pub struct Number {
     /// What it counts.
     pub kind: Counted,
     /// The number as it is printed: `2`, `2.1`, `B.1`, `IV`, `2b`. Empty for a heading
@@ -62,7 +65,7 @@ pub(crate) struct Number {
 
 /// What a label of the document stands for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Target {
+pub struct Target {
     /// The block that has the label.
     pub block: BlockId,
     /// For the label of a panel, its rank in the figure; `None` otherwise.
@@ -73,7 +76,7 @@ pub(crate) struct Target {
 
 /// The numbers of a document.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Numbers {
+pub struct Numbers {
     /// The number of each block that has one, headings without a number included (with
     /// an empty text), so that a reference to them still knows their kind.
     pub blocks: HashMap<BlockId, Number>,
@@ -101,12 +104,21 @@ struct Counters {
     totals: [usize; 3],
     /// Listings of code so far.
     codes: usize,
-    /// Theorems so far, all kinds in one sequence.
-    theorems: usize,
+    /// Theorems so far, each kind apart.
+    theorems: HashMap<String, usize>,
 }
 
 /// Numbers the blocks of a document as its layout says.
-pub(crate) fn number(document: &Document, layout: &ResolvedLayout) -> Numbers {
+///
+/// ```
+/// use decker_doc::{numbers, BlockKind, Document, Equation};
+///
+/// let mut document = Document::new();
+/// let block = document.push(BlockKind::Equation(Equation { source: "E = m c^2".into(), numbered: true }));
+/// let layout = decker_layout::resolve(&document.layout, "en");
+/// assert_eq!(numbers(&document, &layout).blocks[&block].text, "1");
+/// ```
+pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
     let mut numbers = Numbers::default();
     let mut counters = Counters::default();
     for block in document.blocks() {
@@ -131,18 +143,21 @@ pub(crate) fn number(document: &Document, layout: &ResolvedLayout) -> Numbers {
                 }
                 Some(number)
             }
-            BlockKind::Table(_) => Some(counters.table(layout)),
+            BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => {
+                Some(counters.table(layout))
+            }
             // A listing is numbered when it has a caption or a label, as a figure of code.
             BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => {
                 counters.codes += 1;
                 let count = counters.codes;
                 Some(Number { kind: Counted::Code, text: count.to_string(), count, word: layout.words.listing.clone() })
             }
-            BlockKind::Theorem(theorem) if theorem.kind != "proof" => {
-                counters.theorems += 1;
-                let count = counters.theorems;
+            BlockKind::Theorem(theorem) if theorem.is_numbered() => {
+                // `entry` gives the count of the kind, made at 0 the first time.
+                let count = counters.theorems.entry(theorem.kind.clone()).or_default();
+                *count += 1;
                 let word = layout.words.theorem(&theorem.kind);
-                Some(Number { kind: Counted::Theorem, text: count.to_string(), count, word })
+                Some(Number { kind: Counted::Theorem, text: count.to_string(), count: *count, word })
             }
             _ => None,
         };
@@ -273,8 +288,8 @@ mod tests {
 
     /// The numbers of a document given as its file.
     fn numbers_of(source: &str) -> Numbers {
-        let document = decker_doc::format::read(source, &BTreeSet::new()).expect("a document");
-        number(&document, &decker_layout::resolve(&document.layout, "en"))
+        let document = crate::format::read(source, &BTreeSet::new()).expect("a document");
+        numbers(&document, &decker_layout::resolve(&document.layout, "en"))
     }
 
     /// The printed number of a label.
@@ -307,6 +322,16 @@ mod tests {
         assert_eq!(text(&numbers, "sec:more"), "A.1");
         assert_eq!(numbers.labels["sec:more"].number.kind, Counted::Appendix);
         assert_eq!(text(&numbers, "tab:t"), "I");
+    }
+
+    #[test]
+    fn each_kind_of_theorem_is_counted_apart_and_a_table_without_a_caption_not_at_all() {
+        let source =
+            "::: {#thm:a .theorem}\nA.\n:::\n\n::: {#thm:b .lemma}\nB.\n:::\n\n::: {#thm:c .remark}\nC.\n:::\n\n\
+                      ::: {#thm:d .theorem}\nD.\n:::\n\n| a |\n|---|\n| b |\n\n| a |\n|---|\n| b |\n\n: T. {#tab:t}\n";
+        let numbers = numbers_of(source);
+        let texts = ["thm:a", "thm:b", "thm:c", "thm:d", "tab:t"].map(|label| text(&numbers, label));
+        assert_eq!(texts, ["1", "1", "", "2", "1"]);
     }
 
     #[test]

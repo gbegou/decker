@@ -11,6 +11,7 @@
   import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
   import type { Block } from "../wire/Block";
+  import type { LabelHints } from "../wire/LabelHints";
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
   import type { BibEntryRow } from "../wire/BibEntryRow";
@@ -19,6 +20,7 @@
   import Formula from "./inspect/Formula.svelte";
   import HeadingPanel from "./inspect/HeadingPanel.svelte";
   import ItemPanel from "./inspect/ItemPanel.svelte";
+  import LabelField from "./inspect/LabelField.svelte";
   import TablePanel from "./inspect/TablePanel.svelte";
   import RawPanel from "./inspect/RawPanel.svelte";
 
@@ -54,11 +56,15 @@
 
   /** The selected block, as the session last gave it. */
   let block: Block | null = $state(null);
-  // Asked again when another block is selected, and after every change.
+  /** The labels decker would give it; `null` until they are known. */
+  let hints: LabelHints | null = $state(null);
+  // Asked again when another block is selected, after every change, and when a change is
+  // refused: the fields then show again what there is.
   $effect(() => {
     void document.revision;
+    void document.refused;
     const [asked, id] = [changes, blockId];
-    if (id === null) block = null;
+    if (id === null) [block, hints] = [null, null];
     else {
       void document.block(id).then((found) => {
         // An answer asked for before the last change made here shows the block as it
@@ -66,6 +72,9 @@
         // awaited (see `changeBlock`). So is an answer about a block the caret left
         // meanwhile: the panel would go on showing it.
         if (asked === changes && id === blockId) block = found;
+      });
+      void document.labelHints(id).then((found) => {
+        if (id === blockId) hints = found;
       });
     }
   });
@@ -169,7 +178,26 @@
       document.run({ type: "ChangeAttrs", value: { block: copy.id, attrs: copy.attrs } });
     }
   }
+
+  /** Changes the label of the block, or of a panel of a figure (`picture`, its rank). */
+  function setLabel(label: string | null, picture: number | null = null): void {
+    if (!block) return;
+    // Shown at once, as in `changeBlock`, for a change made right after this one.
+    const copy = structuredClone($state.snapshot(block)) as Block;
+    const panel = copy.kind.type === "Figure" && picture !== null ? copy.kind.value.pictures[picture] : undefined;
+    if (panel) panel.label = label;
+    else copy.attrs.label = label;
+    block = copy;
+    changes += 1;
+    // A refusal said before is over: the same one, said again, must be seen as new.
+    document.refused = null;
+    document.run({ type: "SetLabel", value: { block: copy.id, picture, label } });
+  }
 </script>
+
+{#snippet labelField(of: Block)}
+  <LabelField label={of.attrs.label} hint={hints?.block} onchange={(label) => setLabel(label)} />
+{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="pane inspector" aria-label={say("inspector.title")} bind:this={section} tabindex="-1" onkeydown={doneOnEnter}>
@@ -205,18 +233,7 @@
       {names}
       ondone={() => onwent?.()}
     />
-    <label>
-      <span>{say("block.label")}</span>
-      <input
-        value={block.attrs.label ?? ""}
-        placeholder={say("block.labelHint")}
-        spellcheck="false"
-        onchange={(event) =>
-          changeBlock((copy) => {
-            copy.attrs.label = event.currentTarget.value.trim() || null;
-          })}
-      />
-    </label>
+    {@render labelField(block)}
     <label class="check">
       <input
         type="checkbox"
@@ -229,9 +246,12 @@
       <span>{say("equation.numbered")}</span>
     </label>
   {:else if block?.kind.type === "Table" && cell}
-    <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} {onwent} />
+    <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} {onwent}>
+      {@render labelField(block)}
+    </TablePanel>
   {:else if block?.kind.type === "Heading"}
-    <HeadingPanel {block} heading={block.kind.value} onchange={changeBlock} />
+    <HeadingPanel heading={block.kind.value} onchange={changeBlock} />
+    {@render labelField(block)}
   {:else if block?.kind.type === "ListItem"}
     <ItemPanel item={block.kind.value} onchange={changeBlock} />
   {:else if block?.kind.type === "Code"}
@@ -264,6 +284,7 @@
           })}
       ></textarea>
     </label>
+    {@render labelField(block)}
   {:else if block?.kind.type === "Theorem"}
     {@const theorem = block.kind.value}
     <h2>{say("inspector.theorem")}</h2>
@@ -298,27 +319,19 @@
           })}
       />
     </label>
-    <label>
-      <span>{say("block.label")}</span>
-      <input
-        value={block.attrs.label ?? ""}
-        placeholder={say("theorem.labelHint")}
-        spellcheck="false"
-        onkeydown={doneOnEnter}
-        onchange={(event) =>
-          changeBlock((copy) => {
-            copy.attrs.label = event.currentTarget.value.trim() || null;
-          })}
-      />
-    </label>
+    {@render labelField(block)}
   {:else if block?.kind.type === "Figure"}
     <FigurePanel
       {block}
       figure={block.kind.value}
       onchange={changeBlock}
+      {hints}
+      onlabel={setLabel}
       {ondrawing}
       {onaddpicture}
-    />
+    >
+      {@render labelField(block)}
+    </FigurePanel>
   {:else}
     <h2>{say("inspector.title")}</h2>
     <p class="empty">{say("inspector.empty")}</p>

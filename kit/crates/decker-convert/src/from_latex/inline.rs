@@ -12,7 +12,6 @@ use decker_text::{
 
 use crate::math::from_latex::math_to_typst;
 
-use super::blocks::label_name;
 use super::characters::{accent, accented, dingbat, ligatures, symbol};
 use super::{trimmed, Importer};
 
@@ -115,9 +114,13 @@ impl Importer<'_> {
             }
             out.push(citation);
         } else if let Some(form) = reference_form(name) {
-            // `\ref{a,b}` (cleveref) names several labels: one reference each.
-            for label in trimmed(argument).split(',').map(str::trim).filter(|label| !label.is_empty()) {
-                self.reference(label_name(label), form, node, out);
+            // `\cref{a,b}` (cleveref) names several labels: one reference each. LaTeX's own
+            // commands name one, which may have a comma.
+            let whole = trimmed(argument);
+            let one = matches!(name, "ref" | "eqref" | "pageref" | "autoref" | "nameref");
+            let labels: Vec<&str> = if one { vec![whole.as_str()] } else { whole.split(',').collect() };
+            for label in labels.into_iter().map(str::trim).filter(|label| !label.is_empty()) {
+                self.reference(label.to_string(), form, node, out);
             }
         } else {
             self.other_command(command, node, style, out);
@@ -152,7 +155,7 @@ impl Importer<'_> {
                 let last = command.arguments.iter().rev().find_map(|argument| argument.value.as_deref());
                 self.inlines(last.unwrap_or_default(), style, out);
             }
-            "subref" => self.reference(label_name(&trimmed(argument)), ReferenceForm::Number, node, out),
+            "subref" => self.reference(trimmed(argument), ReferenceForm::Number, node, out),
             "ding" => out.push(Inline::run(&dingbat(&trimmed(argument)), style.clone())),
             "footnotetext" => out.push(Inline::note(self.text(argument))),
             "doi" => {

@@ -1,15 +1,14 @@
 # Labels, and what is under the hood
 
-A proposal, for the owner to read: how a person names an equation or a figure, and how the app shows
-the text that decker writes. The first part is being built. The second waits for an answer to the
-[questions](#questions-for-the-owner).
+How a person names an equation or a figure, and how the app shows the text that decker writes. The first part is
+built. The second is a proposal, and waits for an answer to the [questions](#questions-for-the-owner).
 
 The aim is trust. A person who knows LaTeX and Typst should be able to look at what decker keeps and
 what it will export, find their own names in it, and leave with it.
 
-## What exists
+## What there was
 
-| | Today |
+| | |
 |---|---|
 | **Labels** | Equations, figures, sub-figures, tables, sections, theorems and listings can have one. It is in the file: `$$ E = m c^2 $$ {#eq:energy}`, and `@eq:energy` where it is referred to. |
 | **The field** | **Label**, in Properties. Any text is taken, without a check. |
@@ -18,7 +17,9 @@ what it will export, find their own names in it, and leave with it.
 | **Imports** | A label of LaTeX or Typst keeps its name (`eq:My_Label`). |
 | **Source** | **View, Source** shows the Markdown of a document, or the TOML of a presentation, beside the pages. It can be edited. |
 
-### What is wrong with it
+### What was wrong with it
+
+The first six are corrected; the last two belong to the second part.
 
 1. **Renaming a label breaks what refers to it.** Every `@eq:old` then says that the label does not exist.
 2. **A bad label breaks the page.** Typst takes no `/` in a label: with `x/y`, the equation loses its label and
@@ -26,14 +27,18 @@ what it will export, find their own names in it, and leave with it.
 3. **A remark or an example is offered after @**, but prints no number, so the cross-reference is printed as missing.
 4. **`eq:1` misleads**: it stays `eq:1` when the equation becomes number 4.
 5. **The list after @ searches the label only**, not the caption, the formula or the number.
-6. **The second label of an aligned LaTeX formula is lost at import**, without a word. decker gives such a formula one
-   number.
+6. **The second label of an aligned LaTeX formula goes at import**, without a word: decker gives such a formula one
+   number, and what refers to that line leads to the whole.
 7. **The Typst export is hard to read.** `See @eq:energy` comes out as
    `See #box([#ref(<eq:energy>);]);<decker-a-2-0-4>`: the marks decker uses to find a click on the page are left in,
    and the layout is one line of several thousand letters.
 8. **Source opens at the start of the document**, and does not follow the cursor.
 
 ## 1. Labels
+
+In the code: `decker-doc` has what a label may be (`label.rs`), the change with its cross-references
+(`edit/labels.rs`, the command `SetLabel`) and the numbers of a document (`numbers.rs`); `decker-session` has the
+label decker would give (`label_names.rs`) and the list after **@** (`labels.rs`); the field is `LabelField.svelte`.
 
 **The field.** Properties shows **Label** for each thing that prints a number, right under the formula for an equation:
 **Tab** goes there from the formula. While it is empty, it shows in gray the label decker would give. Nothing is
@@ -56,6 +61,7 @@ other labels still opens, and **Problems** names them.
 |---|---|
 | A letter that cannot be used | Could not change the label: "eq a" has a space. Use letters, digits and : . _ - only. |
 | Already used | Could not change the label: another figure is labeled "fig:tank". Choose another label. |
+| A sign at an end | Could not change the label: "eq:" has ":" at its end. A label starts and ends with a letter or a digit. |
 | Key of an entry | Could not change the label: "knuth1984" is a citation key. Choose another label. |
 | Emptied while in use | Could not remove the label: 3 cross-references use it. Change or delete them first. |
 

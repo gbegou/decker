@@ -113,10 +113,11 @@ impl Counted {
                     self.headings.resize(level, 0);
                     self.headings[level - 1] += 1;
                 }
-                if level == 1 && layout.numbering.equations_by_section {
+                // A heading without a number starts no section: the numbers go on.
+                if level == 1 && heading.numbered && layout.numbering.equations_by_section {
                     self.equations = 0;
                 }
-                if level == 1 && layout.numbering.figures_by_section {
+                if level == 1 && heading.numbered && layout.numbering.figures_by_section {
                     self.figures.remove("image");
                     self.figures.remove("table");
                 }
@@ -127,7 +128,7 @@ impl Counted {
             BlockKind::Figure(_) => figure("image"),
             BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => figure("table"),
             BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => figure("raw"),
-            BlockKind::Theorem(theorem) if !matches!(theorem.kind.as_str(), "proof" | "remark" | "example") => {
+            BlockKind::Theorem(theorem) if theorem.is_numbered() => {
                 figure(&format!("decker-{}", theorem.kind));
             }
             _ => {}

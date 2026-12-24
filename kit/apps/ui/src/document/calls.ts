@@ -5,6 +5,7 @@
 // this extends. `OpenDocument` (`open.svelte.ts`) adds what the window keeps of the document.
 
 import { CallFailed } from "../backend/backend";
+import type { LabelHints } from "../wire/LabelHints";
 import type { LatexFormula } from "../wire/LatexFormula";
 import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
@@ -52,6 +53,12 @@ export abstract class DocumentCalls extends OpenFile {
   async block(id: BlockId): Promise<Block | null> {
     const reply = await this.backend.call({ type: "Block", value: { session: this.session, block: id } });
     return reply.type === "Block" ? reply.value : null;
+  }
+
+  /** The labels decker would give to a block and to its panels, to show in gray in their fields. */
+  async labelHints(id: BlockId): Promise<LabelHints | null> {
+    const reply = await this.backend.call({ type: "LabelHints", value: { session: this.session, block: id } });
+    return reply.type === "LabelHints" ? reply.value : null;
   }
 
   /** Every place where some words are, in the order of the document. */

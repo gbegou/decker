@@ -1,44 +1,145 @@
-//! The labels of a document: those it has, and the ones it could have.
+//! The labels of a document as the list after `@` offers them, and blocks in a few words.
 //!
 //! A cross-reference names what it refers to by a label. A person who writes "see @fig" thinks
-//! of the figure, not of its label: what has none is offered too, with a label made from its
-//! words, and gets it when it is chosen (`OpenDocument`, `complete`).
+//! of the figure, of its number or of a word of its caption, so each is found by any of
+//! them. What has no label is offered too, with the one it would get (`label_names.rs`), and
+//! gets it when it is chosen (`OpenDocument`, `complete`).
 
-use std::collections::BTreeSet;
+use std::collections::HashMap;
 
-use decker_doc::{Block, BlockId, BlockKind, Document, Part};
+use decker_doc::{numbers, Block, BlockKind, Document, Part};
 use decker_science::Candidate;
 
-/// Every label of the document as a candidate, with what tells it apart: the kind of
-/// the block that has it and its first words.
-pub(crate) fn labels(document: &Document) -> Vec<Candidate> {
-    let mut found = Vec::new();
-    for block in document.blocks() {
-        let detail = describe_block(block);
-        if let Some(label) = &block.attrs.label {
-            found.push(Candidate { insert: label.clone(), label: label.clone(), detail: detail.clone() });
-        }
-        if let BlockKind::Figure(figure) = &block.kind {
-            for picture in &figure.pictures {
-                if let Some(label) = &picture.label {
-                    let detail = format!("{detail} ({})", first_words(&picture.caption.to_plain()));
-                    found.push(Candidate { insert: label.clone(), label: label.clone(), detail });
+use crate::companions::Companions;
+use crate::label_names::{folded, suggested};
+
+/// Something of the document that can be referred to.
+struct Referable {
+    /// Its label, and what to show beside it: "Equation 2: E = m c^2".
+    candidate: Candidate,
+    /// The number it prints, "2" or "3.1"; empty when it has none yet.
+    number: String,
+}
+
+/// What can be referred to, among which the list after `@` chooses.
+pub(crate) struct Referables {
+    /// What has a label.
+    labeled: Vec<Referable>,
+    /// What has none, each with the one it would get.
+    unlabeled: Vec<Referable>,
+}
+
+/// What fits the letters typed after `@`, best first.
+pub(crate) struct Fitting {
+    /// Found by its number or its label.
+    pub(crate) by_name: Vec<Candidate>,
+    /// Found by a word of its caption, its title or its formula only.
+    pub(crate) by_words: Vec<Candidate>,
+}
+
+impl Referables {
+    /// Those of a document.
+    pub(crate) fn of(document: &Document, companions: &Companions) -> Referables {
+        let layout = decker_layout::resolve(&document.layout, &document.meta.language);
+        let printed = numbers(document, &layout);
+        let numbers_of: HashMap<&str, &str> =
+            printed.labels.iter().map(|(label, target)| (label.as_str(), target.number.text.as_str())).collect();
+        let one = |label: &str, number: &str, detail: String| Referable {
+            candidate: Candidate { insert: label.to_string(), label: label.to_string(), detail },
+            number: number.to_string(),
+        };
+        let names = suggested(document, companions);
+        let (mut labeled, mut unlabeled) = (Vec::new(), Vec::new());
+        for block in document.blocks() {
+            let number = printed.blocks.get(&block.id).map_or("", |number| number.text.as_str());
+            if let Some(label) = &block.attrs.label {
+                // Something that prints no number (a proof) is not offered: a reference to it
+                // would be printed as missing.
+                if printed.labels.contains_key(label) {
+                    labeled.push(one(label, number, described(block, number)));
                 }
+            } else if let Some(label) = names.get(&block.id) {
+                unlabeled.push(one(label, number, described(block, number)));
+            }
+            let BlockKind::Figure(figure) = &block.kind else { continue };
+            for picture in &figure.pictures {
+                let Some(label) = &picture.label else { continue };
+                let Some(number) = numbers_of.get(label.as_str()) else { continue };
+                let words = first_words(&picture.caption.to_plain());
+                let detail = if words.is_empty() { described(block, number) } else { named("Figure", number, &words) };
+                labeled.push(one(label, number, detail));
             }
         }
+        Referables { labeled, unlabeled }
     }
-    found
+
+    /// What has a label and fits what is typed, `limit` at most of each sort.
+    pub(crate) fn labeled(&self, typed: &str, limit: usize) -> Fitting {
+        fitting(&self.labeled, typed, limit)
+    }
+
+    /// What has no label and fits what is typed, by the one it would get.
+    pub(crate) fn unlabeled(&self, typed: &str, limit: usize) -> Fitting {
+        fitting(&self.unlabeled, typed, limit)
+    }
+}
+
+/// How well something fits what is typed, the best first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Fit {
+    /// Its number is what is typed.
+    Number,
+    /// Its number or its label starts so.
+    Start,
+    /// Its label has it further on.
+    Inside,
+    /// A word of what it says starts so.
+    Word,
+}
+
+/// How a thing fits `typed`, already without accents and capitals; `None` when it does not.
+fn fit(one: &Referable, typed: &str) -> Option<Fit> {
+    let label = folded(&one.candidate.label);
+    if !typed.is_empty() && one.number.to_lowercase() == typed {
+        Some(Fit::Number)
+    } else if label.starts_with(typed) || one.number.to_lowercase().starts_with(typed) {
+        Some(Fit::Start)
+    } else if label.contains(typed) {
+        Some(Fit::Inside)
+    } else {
+        // One letter starts a word of nearly every caption.
+        let detail = folded(&one.candidate.detail);
+        let mut words = detail.split(|letter: char| !letter.is_alphanumeric());
+        (typed.chars().count() > 1 && words.any(|word| word.starts_with(typed))).then_some(Fit::Word)
+    }
+}
+
+/// Those that fit `typed`, best first, then in the order of their labels.
+fn fitting(among: &[Referable], typed: &str, limit: usize) -> Fitting {
+    let typed = folded(typed);
+    let mut found: Vec<(Fit, &Referable)> = among.iter().filter_map(|one| Some((fit(one, &typed)?, one))).collect();
+    found.sort_by_key(|(fit, one)| (*fit, folded(&one.candidate.label)));
+    // `partition` makes two lists of one, by what the function says of each.
+    let (by_words, by_name): (Vec<_>, Vec<_>) = found.into_iter().partition(|(fit, _)| *fit == Fit::Word);
+    let first =
+        |list: Vec<(Fit, &Referable)>| list.into_iter().take(limit).map(|(_, one)| one.candidate.clone()).collect();
+    Fitting { by_name: first(by_name), by_words: first(by_words) }
 }
 
 /// A block in a few words, to name it for a person: "Figure: A wave tank seen from…".
 pub fn describe_block(block: &Block) -> String {
+    described(block, "")
+}
+
+/// A block in a few words, with its number: "Figure 2: A wave tank seen from…".
+fn described(block: &Block, number: &str) -> String {
     let kind = match &block.kind {
         BlockKind::Heading(_) => "Section",
         BlockKind::Figure(_) => "Figure",
         BlockKind::Table(_) => "Table",
         BlockKind::Equation(_) => "Equation",
         BlockKind::Code(_) => "Listing",
-        BlockKind::Theorem(_) => "Theorem",
+        BlockKind::Theorem(theorem) => &capitalized(&theorem.kind),
         BlockKind::Paragraph(_) => "Paragraph",
         BlockKind::ListItem(_) => "List item",
         BlockKind::Quote(_) => "Quotation",
@@ -48,16 +149,30 @@ pub fn describe_block(block: &Block) -> String {
     // text when it has no caption.
     let words = match &block.kind {
         BlockKind::Equation(equation) => equation.source.clone(),
+        BlockKind::Theorem(theorem) if !theorem.name.is_empty() => theorem.name.clone(),
         kind => {
             let text = kind.text(&Part::Caption).or_else(|| kind.text(&Part::Body));
             text.map(decker_text::Text::to_plain).unwrap_or_default()
         }
     };
-    if words.trim().is_empty() {
-        kind.to_string()
+    named(kind, number, &first_words(&words))
+}
+
+/// A thing by its kind, its number and its words, those that it has: "Figure 2: A tank".
+fn named(kind: &str, number: &str, words: &str) -> String {
+    let start = if number.is_empty() { kind.to_string() } else { format!("{kind} {number}") };
+    if words.is_empty() {
+        start
     } else {
-        format!("{kind}: {}", first_words(&words))
+        format!("{start}: {words}")
     }
+}
+
+/// A word with a capital: "Lemma". The kinds of theorems are kept in lower case.
+fn capitalized(word: &str) -> String {
+    let mut letters = word.chars();
+    let first: String = letters.next().map(|letter| letter.to_uppercase().collect()).unwrap_or_default();
+    first + letters.as_str()
 }
 
 /// The start of a text, cut at a few words, with "…" when something was cut.
@@ -76,60 +191,22 @@ fn first_words(text: &str) -> String {
     format!("{}…", start[..cut].trim_end())
 }
 
-/// What of the document prints a number and has no label, each with the label it would get.
-///
-/// The labels are the same each time they are asked for in the same document: the one that is
-/// chosen says which block it is for.
-pub(crate) fn unlabelled(document: &Document) -> Vec<(BlockId, Candidate)> {
-    let mut taken: BTreeSet<String> = document.labels();
-    let mut found = Vec::new();
-    for block in document.blocks().iter().filter(|block| block.attrs.label.is_none()) {
-        let Some((prefix, words)) = prefix_and_words(&block.kind) else { continue };
-        let label = free_label(prefix, &slug(&words), &taken);
-        taken.insert(label.clone());
-        let detail = describe_block(block);
-        found.push((block.id, Candidate { insert: label.clone(), label, detail }));
-    }
-    found
-}
-
-/// How the label of a block starts and the words it is made of; `None` for a block that prints
-/// no number to refer to. A figure or a table prints one with its caption.
-fn prefix_and_words(kind: &BlockKind) -> Option<(&'static str, String)> {
-    let caption = || kind.text(&Part::Caption).map(decker_text::Text::to_plain).unwrap_or_default();
-    match kind {
-        BlockKind::Heading(heading) if heading.numbered => Some(("sec", heading.text.to_plain())),
-        BlockKind::Figure(_) => Some(("fig", caption())),
-        BlockKind::Table(_) => Some(("tab", caption())),
-        BlockKind::Code(_) => Some(("lst", caption())),
-        // A formula makes no good name: equations are counted.
-        BlockKind::Equation(equation) if equation.numbered => Some(("eq", String::new())),
-        BlockKind::Theorem(theorem) if theorem.kind != "proof" => Some(("thm", theorem.name.clone())),
-        _ => None,
-    }
-}
-
-/// The first words of a text as they are written in a label: `the-wave-tank`.
-fn slug(text: &str) -> String {
-    /// Words beyond these make a label long and tell nothing more.
-    const WORDS: usize = 3;
-    let words = text.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
-    words.take(WORDS).collect::<Vec<_>>().join("-").to_lowercase()
-}
-
-/// A label that nothing has: `fig:tank`, else `fig:tank-2`; `eq:1`, `eq:2`… without words.
-fn free_label(prefix: &str, words: &str, taken: &BTreeSet<String>) -> String {
-    let plain = format!("{prefix}:{words}");
-    if !words.is_empty() && !taken.contains(&plain) {
-        return plain;
-    }
-    let (start, first) = if words.is_empty() { (plain, 1) } else { (format!("{plain}-"), 2) };
-    (first..).map(|number| format!("{start}{number}")).find(|label| !taken.contains(label)).unwrap_or(start)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+
+    /// What has a label and fits what is typed: by name, then by words.
+    fn found(typed: &str) -> (Vec<String>, Vec<String>) {
+        let text = "# Waves {#sec:waves}\n\n$$ a $$ {#eq:first}\n\n$$ E = m c^2 $$ {#eq:energy}\n\n\
+                    ::: {#fig:two .subfigures}\n![A wave.](a.png){#fig:two-a}\n![](b.png){#fig:two-b}\n\nThe été tank.\n:::\n\n\
+                    ::: {#thm:r .remark}\nX.\n:::\n\n::: {#thm:l .lemma name=\"Stokes\"}\nX.\n:::\n";
+        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+        let fitting = Referables::of(&document, &Companions::default()).labeled(typed, 10);
+        let details =
+            |list: Vec<Candidate>| list.into_iter().map(|one| format!("{} {}", one.label, one.detail)).collect();
+        (details(fitting.by_name), details(fitting.by_words))
+    }
 
     #[test]
     fn long_texts_are_cut_at_a_word() {
@@ -138,11 +215,16 @@ mod tests {
     }
 
     #[test]
-    fn what_has_a_number_and_no_label_gets_one_of_its_own() {
-        let text = "# The Wave Tank {#sec:the-wave-tank}\n\n# The wave tank\n\n## L'été à Brest\n\n$$ a $$\n\n$$ b $$ {#eq:1}\n\n\
-                    ![A long tank seen from above.](t.png)\n\nWords.\n";
-        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
-        let labels: Vec<String> = unlabelled(&document).into_iter().map(|(_, found)| found.insert).collect();
-        assert_eq!(labels, ["sec:the-wave-tank-2", "sec:l-été-à", "eq:2", "fig:a-long-tank"]);
+    fn a_thing_is_found_by_its_number_its_label_or_its_words() {
+        assert_eq!(found("2").0, ["eq:energy Equation 2: E = m c^2"]);
+        assert_eq!(found("ener").0, ["eq:energy Equation 2: E = m c^2"]);
+        assert_eq!(found("ete").1[0], "fig:two Figure 1: The été tank.");
+        assert_eq!(found("1b").0, ["fig:two-b Figure 1b: The été tank."]);
+        assert_eq!(found("stokes").1, ["thm:l Lemma 1: Stokes"]);
+    }
+
+    #[test]
+    fn a_remark_is_not_offered_because_it_prints_no_number() {
+        assert!(!found("").0.iter().any(|one| one.starts_with("thm:r")));
     }
 }
