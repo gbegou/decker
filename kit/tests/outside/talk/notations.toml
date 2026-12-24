@@ -1,0 +1,11 @@
+version = 1
+languages = ["en"]
+
+[notations.velocity]
+symbol = 'u'
+description = 'Velocity'
+units = 'm/s'
+
+[acronyms.cfd]
+short = 'CFD'
+long = 'computational fluid dynamics'

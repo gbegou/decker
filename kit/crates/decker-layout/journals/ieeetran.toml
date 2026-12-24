@@ -37,3 +37,4 @@ signatures = { IEEEauthorblockN = "m", IEEEauthorblockA = "m", IEEEauthorrefmark
 style = "ieee"
 latex = "IEEEtran"
 natbib = "numbers"
+nameless = true

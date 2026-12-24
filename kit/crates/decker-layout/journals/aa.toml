@@ -6,6 +6,13 @@ base = "A&A"
 [latex]
 classes = ["aa"]
 one_column = ["onecolumn", "referee"]
+loads_babel = true
+# The class has its own `proof`, which amsthm's would clash with, and the usual theorems.
+not_loaded = ["amsthm"]
+defines = [
+    "theorem", "lemma", "corollary", "proposition", "definition", "example", "exercise", "note", "problem",
+    "question", "remark", "solution",
+]
 
 [title_block]
 form = "listed"

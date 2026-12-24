@@ -84,7 +84,7 @@ impl Writer<'_> {
         }
         parts.push((String::from(super::kept::PART), self.kept().into_bytes()));
         for media in std::mem::take(&mut self.media) {
-            parts.push((format!("word/media/{}", media.name), media.bytes));
+            parts.extend(media.files().into_iter().map(|(name, bytes)| (format!("word/media/{name}"), bytes)));
         }
         parts
     }
@@ -96,12 +96,9 @@ impl Writer<'_> {
              <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
              <Default Extension=\"xml\" ContentType=\"application/xml\"/>"
         );
-        let mut extensions: Vec<&str> =
-            self.media.iter().filter_map(|media| media.name.rsplit_once('.').map(|(_, extension)| extension)).collect();
-        extensions.sort_unstable();
-        extensions.dedup();
-        for extension in extensions {
-            out.push_str(&format!("<Default Extension=\"{extension}\" ContentType=\"image/{extension}\"/>"));
+        for extension in super::pictures::extensions(&self.media) {
+            let kind = crate::painted::mime(&extension);
+            out.push_str(&format!("<Default Extension=\"{extension}\" ContentType=\"{kind}\"/>"));
         }
         let mut overrides = vec![
             ("word/document.xml", "wordprocessingml.document.main"),
@@ -176,11 +173,13 @@ impl Writer<'_> {
         let kept = super::kept::PART;
         out.push_str(&format!("<Relationship Id=\"rIdKept\" Type=\"{KINDS}/customXml\" Target=\"../{kept}\"/>"));
         for (rank, media) in self.media.iter().enumerate() {
-            out.push_str(&format!(
-                "<Relationship Id=\"rIdImage{}\" Type=\"{KINDS}/image\" Target=\"media/{}\"/>",
-                rank + 1,
-                media.name
-            ));
+            let files = [("rIdImage", Some(media.name.clone())), ("rIdSvg", media.svg_name())];
+            for (id, name) in files.into_iter().filter_map(|(id, name)| Some((id, name?))) {
+                out.push_str(&format!(
+                    "<Relationship Id=\"{id}{}\" Type=\"{KINDS}/image\" Target=\"media/{name}\"/>",
+                    rank + 1
+                ));
+            }
         }
         out.push_str("</Relationships>");
         out
@@ -196,7 +195,7 @@ impl Writer<'_> {
              xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
              xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>{}</dc:title><dc:creator>{}</dc:creator>\
              </cp:coreProperties>",
-            xml(&meta.title.to_plain()),
+            xml(&crate::words::words(&meta.title)),
             xml(&authors.join(", "))
         )
     }

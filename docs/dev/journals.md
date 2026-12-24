@@ -31,7 +31,7 @@ by their institutions), `elsarticle.toml` (institutions numbered and listed),
    - In `kit/crates/decker-convert/src/latex/journal_tests.rs`: a test of the title block
      written (`tex_for("my-class", &[…])` and the lines expected), and a call to
      `typesets("my-class", &[…])` in one of the `latex_typesets_…` tests. That one runs
-     pdflatex and BibTeX on a whole paper when the class is installed (`kpsewhich
+     pdflatex, BibTeX and makeindex on a whole paper when the class is installed (`kpsewhich
      my-class.cls` says whether it is) and is skipped otherwise.
    - If the importer must read new commands: a test at the bottom of
      `kit/crates/decker-convert/src/from_latex/front.rs`.
@@ -56,6 +56,9 @@ two_columns = ["twocolumn"]      # …or two, on import
 pages = { small = "My Small" }   # options that choose another base layout (a page)
 not_loaded = ["natbib"]          # packages the class loads itself, or clashes with
                                  # (without `subcaption`, panels are lettered by hand)
+                                 # the line of a package, when the usual one clashes with the class
+loads_babel = true               # the class loads babel: the languages are said before it
+package_lines = { acro = '\usepackage{acro}\acsetup{patch/longtable=false}' }
 defines = ["theorem"]            # environments the class already defines
 
 [title_block]
@@ -75,6 +78,8 @@ signatures = { inst = "m" }      # the arguments of the class's own commands
 style = "ieee"                   # the citation style on screen (a name Typst knows)
 latex = "myjournal"              # the BibTeX style; empty when the class chooses
 natbib = "numbers"               # natbib's options, when the export loads it
+nameless = true                  # the BibTeX style does not tell natbib the names and the years
+                                 # (it prints "(author?)" for \citet): the export writes the names
 ```
 
 Write the templates as TOML *literal* strings, between single quotes (`'\inst{#1}'`, or

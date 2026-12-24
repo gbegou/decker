@@ -98,7 +98,8 @@ fn first_slide(presentation: &mut Presentation) {
         let notes = Text::from_inlines(vec![
             Inline::run("Start with the photograph.", CharStyle::default()),
             Inline::new(decker_text::InlineKind::LineBreak),
-            Inline::run("Ask who has seen a bore.", CharStyle::default()),
+            Inline::run("Ask who has seen a bore, as high as ", CharStyle::default()),
+            Inline::math("h"),
         ]);
         set_notes(presentation, found, notes);
     }
@@ -279,6 +280,36 @@ fn the_package_has_its_parts_and_each_is_well_formed() {
     assert!(presentation.contains("<p14:section name=\"Waves\""), "{presentation}");
     let types = part(&parts, "[Content_Types].xml");
     assert!(types.contains("PartName=\"/ppt/slides/slide2.xml\""), "{types}");
+}
+
+/// A formula is of a namespace the notes do not have to know: PowerPoint repairs the file, and drops the
+/// notes, unless a plain text stands beside it.
+#[test]
+fn a_formula_in_the_notes_has_a_text_beside_it() {
+    let (_, parts) = written();
+    let notes = part(&parts, "ppt/notesSlides/notesSlide1.xml");
+    let (before, after) = notes.split_once("<mc:Fallback>").expect("a text beside the formula");
+    assert!(before.contains("<mc:Choice") && before.contains("<a14:m"), "{notes}");
+    assert!(!after.contains("<a14:m") && after.contains("Ask who has seen a bore"), "{notes}");
+}
+
+#[test]
+fn an_svg_goes_with_a_png_of_it() {
+    let (mut presentation, place) = sample();
+    let drawing =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\"/></svg>";
+    std::fs::write(place.path().join("plan.svg"), drawing).expect("written");
+    let picture =
+        PictureBox { picture: Picture { source: "plan.svg".into(), ..Picture::default() }, ..PictureBox::default() };
+    let slide = Container::Slide(presentation.slides()[2].id);
+    presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
+    let written = write(&presentation, None, place.path()).expect("written");
+    let parts = parts(&written.bytes);
+    assert!(parts["ppt/media/image2.png"].starts_with(b"\x89PNG"), "{:?}", parts.keys());
+    assert_eq!(parts["ppt/media/image2.svg"], drawing.as_bytes());
+    let slide = part(&parts, "ppt/slides/slide3.xml");
+    assert!(slide.contains(":svgBlip"), "{slide}");
+    assert!(part(&parts, "[Content_Types].xml").contains("image/svg+xml"));
 }
 
 #[test]

@@ -150,6 +150,8 @@ struct Writer<'a> {
     notes_titled: bool,
     /// The pictures put in the package so far.
     media: Vec<pictures::Media>,
+    /// What paints the pictures Word does not take, made for the first of them.
+    engine: Option<decker_typeset::Engine>,
     /// For each numbered list, the number each of its levels starts at: one instance of
     /// Word's numbering each (see `numbering.rs`).
     lists: Vec<[u32; numbering::LEVELS]>,
@@ -197,11 +199,11 @@ struct Writer<'a> {
 /// diagnostic, and the rest is written.
 pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path) -> Result<Written, ConvertError> {
     // Word takes no drawing of decker, nor a vector picture: each drawing is a PNG.
-    let pictured = crate::drawings::as_pictures(document, folder, crate::drawings::Kind::Png, "word.drawing");
+    let pictured = crate::drawings::as_pictures(document, folder, crate::drawings::Kind::Word, "word.drawing");
     let mut writer = Writer::new(&pictured.document, notations, folder);
     for (source, bytes) in pictured.pictures {
         let name = format!("image{}.png", writer.media.len() + 1);
-        writer.media.push(pictures::Media { source, name, bytes });
+        writer.media.push(pictures::Media { source, name, bytes, svg: None });
     }
     writer.diagnostics.extend(pictured.diagnostics);
     let body = writer.body();
@@ -268,6 +270,7 @@ impl<'a> Writer<'a> {
             notes_due: false,
             notes_titled: false,
             media: Vec::new(),
+            engine: None,
             lists: Vec::new(),
             ids: marks.count(),
             drawings: 0,

@@ -44,3 +44,4 @@ signatures = { inst = "m", at = "" }
 style = "springer-mathphys"
 latex = "spmpsci"
 natbib = "numbers"
+nameless = true

@@ -122,7 +122,7 @@ impl Writer<'_> {
     ///
     /// `write` is a closure: a function written in place, which can use the variables
     /// around it (`placed`, `text_box`…). `impl Fn(…)` takes any such closure.
-    fn twice(&mut self, part: &mut Part, write: impl Fn(&mut Writer<'_>, &mut Part) -> String) -> String {
+    pub(super) fn twice(&mut self, part: &mut Part, write: impl Fn(&mut Writer<'_>, &mut Part) -> String) -> String {
         self.wrote_math = false;
         let shape = write(self, part);
         if !self.wrote_math {
@@ -190,7 +190,7 @@ impl Writer<'_> {
             .prefix
             .replace("{{section}}", section.unwrap_or_default())
             .replace("{{subsection}}", subsection.unwrap_or_default())
-            .replace("{{title}}", &self.presentation.meta.title.to_plain());
+            .replace("{{title}}", &crate::words::words(&self.presentation.meta.title));
         match body.paragraphs.first_mut() {
             Some(first) => {
                 let mut text = Text::plain(&prefix);

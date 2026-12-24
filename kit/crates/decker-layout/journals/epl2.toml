@@ -34,3 +34,4 @@ signatures = { inst = "m", shorttitle = "m", shortauthor = "m", pacs = "mm" }
 [bibliography]
 style = "american-physics-society"
 latex = "eplbib"
+nameless = true

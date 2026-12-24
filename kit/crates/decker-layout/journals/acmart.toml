@@ -11,8 +11,8 @@ two_columns = ["sigconf", "sigplan", "sigchi"]
 # The journals' small page; the conferences' is the record's base.
 pages = { acmsmall = "ACM small" }
 # The class loads natbib and hyperref with its own options, and its fonts clash with
-# amssymb's symbols.
-not_loaded = ["natbib", "hyperref", "amssymb"]
+# amssymb's symbols; it defines the commands of an index too.
+not_loaded = ["natbib", "hyperref", "amssymb", "makeidx"]
 
 [title_block]
 form = "each"
@@ -20,8 +20,9 @@ author = '''
 \author{#1}
 #3'''
 email = '\email{#1}'
-# The class asks for a country, which decker does not know apart: it is left empty.
-affiliation = '\affiliation{\institution{#1}\country{}}'
+# The class asks for a country, which decker does not know apart. A command left
+# empty stops LaTeX; one that prints nothing does not.
+affiliation = '\affiliation{\institution{#1}\country{\relax}}'
 keywords = '\keywords{#1}'
 abstract_first = true
 date = ''

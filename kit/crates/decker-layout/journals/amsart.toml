@@ -6,6 +6,10 @@ base = "AMS article"
 
 [latex]
 classes = ["amsart", "amsproc"]
+# The class defines the commands of an index itself, and clashes with the package.
+not_loaded = ["makeidx"]
+# The titles the package `tocbasic` makes do not go through the page heads of the class.
+package_lines = { nomencl = '\usepackage[notocbasic]{nomencl}' }
 
 [title_block]
 form = "each"
@@ -26,3 +30,4 @@ marks = []
 [bibliography]
 latex = "amsplain"
 natbib = "numbers"
+nameless = true

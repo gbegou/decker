@@ -1,0 +1,23 @@
+version = 1
+languages = ["en"]
+
+[styles.vect]
+template = 'bold(#1)'
+
+[notations.velocity]
+style = 'vect'
+symbol = 'u'
+description = 'Velocity'
+units = 'm/s'
+
+[notations.pressure]
+symbol = 'p'
+description = 'Pressure'
+
+[notations.norm]
+symbol = 'lr(|| #1 ||)'
+description = 'Norm'
+
+[acronyms.cfd]
+short = 'CFD'
+long = 'computational fluid dynamics'

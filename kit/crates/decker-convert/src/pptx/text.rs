@@ -101,7 +101,7 @@ impl Writer<'_> {
             InlineKind::Note(note) => {
                 let place = part.place.clone();
                 self.warn(&place, "pptx.note", "PowerPoint has no footnotes: the footnote is written in brackets.");
-                let content = note.content.to_plain();
+                let content = crate::words::words(&note.content);
                 self.styled(part, &format!(" [{content}]"), &plain, defaults)
             }
             InlineKind::Citation(citation) => {

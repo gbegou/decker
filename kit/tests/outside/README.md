@@ -1,0 +1,11 @@
+# What other programs say of decker's files
+
+decker's own tests read its exports with decker's own eyes. `run.sh` gives them to the programs they are for: the
+validator of Office's schemas, pandoc, Typst, LaTeX with the journals' classes, the MCP SDK. The [audit of
+December 2026](../../../docs/dev/audits/2026-12-tests-2.md) says what this found the first time.
+
+- `paper/` and `talk/` hold a bit of everything decker writes: formulas, merged tables, sub-figures, an SVG, an index,
+  notations, tracked changes, Japanese and Arabic; a video, a formula in the notes, animations.
+- `run.sh` says at its top what each check needs. In CI they run on Linux.
+
+When you add something that an export writes, add it to `paper/` or `talk/`.

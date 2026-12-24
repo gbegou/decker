@@ -124,6 +124,8 @@ struct Writer<'a> {
     atom_language: Option<String>,
     /// The pictures put in the package so far.
     media: Vec<Media>,
+    /// What paints the pictures PowerPoint does not take, made for the first of them.
+    engine: Option<decker_typeset::Engine>,
     /// The acronyms already written in full.
     expanded: BTreeSet<String>,
     /// The last number given to a field (the slide number), whose id PowerPoint wants
@@ -204,6 +206,7 @@ pub fn write(
         element_language: None,
         atom_language: None,
         media: Vec::new(),
+        engine: None,
         expanded: BTreeSet::new(),
         fields: 0,
         math_as_text: false,

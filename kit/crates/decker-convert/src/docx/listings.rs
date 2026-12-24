@@ -44,7 +44,7 @@ impl Writer<'_> {
                 (BlockKind::Heading(heading), None) if heading.level <= 3 => {
                     let number =
                         self.numbers.blocks.get(&block.id).map(|number| number.text.clone()).unwrap_or_default();
-                    let text = heading.text.to_plain();
+                    let text = crate::words::words(&heading.text);
                     let entry = if number.is_empty() { text } else { format!("{number} {text}") };
                     entries.push((format!("TOC{}", heading.level), entry));
                 }
@@ -83,7 +83,7 @@ impl Writer<'_> {
     fn entry(&self, block: decker_doc::BlockId, caption: &decker_text::Text) -> (String, String) {
         let number = self.numbers.blocks.get(&block);
         let name = number.map(|number| format!("{} {}", number.word, number.text)).unwrap_or_default();
-        (String::from("TableofFigures"), format!("{name}: {}", caption.to_plain()))
+        (String::from("TableofFigures"), format!("{name}: {}", crate::words::words(caption)))
     }
 
     /// The list of the notations (symbol, what it stands for, units) or of the acronyms

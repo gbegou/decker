@@ -10,12 +10,16 @@
 //!   notations.tex    its notations as commands, when it has some
 //!   references.bib   the bibliography, and every picture, at the paths the
 //!   figures/…        document names them by
+//!   README.txt       how to make the PDF, and the same for latexmk (latexmkrc),
+//!                    when it takes more than running pdfLaTeX
 //! ```
 //!
 //! The modules are read in this order: `inline` (a text: words, styles, formulas,
 //! citations), `blocks` (paragraphs, headings, lists, formulas), `floats` (figures,
 //! tables, code), `preamble` (the class, the packages), `title` (the title block, as
-//! the journal's record says), and this file, which puts them together.
+//! the journal's record says), and this file, which puts them together. Beside them, `letters`
+//! says which characters pdfLaTeX prints, `entries` makes the bibliography ready for BibTeX, and
+//! `guide` writes how to make the PDF.
 //!
 //! What LaTeX cannot be told is not dropped silently: each such place is a
 //! [`Diagnostic`] in what [`write()`] gives.
@@ -23,21 +27,27 @@
 //! Tracked changes are written as if they were all accepted.
 
 mod blocks;
+mod entries;
 mod floats;
 mod formula;
+mod guide;
 mod inline;
 mod languages;
+mod letters;
 mod preamble;
 mod title;
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use decker_doc::{Diagnostic, Document};
+use decker_doc::{Diagnostic, Document, Place};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::{LatexTarget, NotationSet};
 
+use crate::notation_latex::{spelled, Spelled};
 use crate::ConvertError;
+use entries::Beside;
+pub use letters::Engine;
 
 /// The folder of a document whose files go beside `main.tex`: a journal's class, its BibTeX
 /// style.
@@ -58,6 +68,8 @@ pub struct Written {
     /// The `babel` names of the languages the source loads (the document's among them):
     /// the notations may switch between those only.
     pub languages: BTreeSet<&'static str>,
+    /// The program the source is written for.
+    pub engine: Engine,
 }
 
 /// What the functions of this module share while a document is written.
@@ -68,6 +80,12 @@ struct Writer<'a> {
     layout: ResolvedLayout,
     /// Its notations, if it has some.
     notations: Option<&'a NotationSet>,
+    /// The names of the authors of the entries.
+    beside: &'a Beside,
+    /// The program the source is written for.
+    engine: Engine,
+    /// The characters of the listings pdfLaTeX has no font for.
+    beyond: BTreeSet<char>,
     /// The packages the body turned out to need, besides those always loaded.
     packages: BTreeSet<&'static str>,
     /// The kinds of theorems the body uses: each is declared in the preamble.
@@ -103,12 +121,47 @@ struct Writer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
+    write_with(document, notations.map(spelled).as_ref(), &Beside::default())
+}
+
+/// As [`write()`], with what the files beside the document say of its citations. The file is written for
+/// pdfLaTeX, and again for LuaLaTeX when it turns out to hold characters pdfLaTeX has no font for.
+fn write_with(document: &Document, notations: Option<&Spelled>, beside: &Beside) -> Written {
+    let (mut written, mut beyond) = write_for(Engine::Pdf, document, notations, beside);
+    beyond.extend(letters::beyond_pdflatex(&written.tex));
+    beyond.extend(&beside.beyond);
+    if !beyond.is_empty() {
+        written = write_for(Engine::Lua, document, notations, beside).0;
+        let some: Vec<String> = beyond.iter().take(8).map(char::to_string).collect();
+        let more = if beyond.len() > some.len() { "…" } else { "" };
+        let message = format!("pdfLaTeX has no font for some characters of the document: {}{more}", some.join(" "));
+        let hint = "The files are written for LuaLaTeX: compile them with it. README.txt says how.";
+        written.diagnostics.push(Diagnostic::warning("latex.engine", Place::Document, message).with_hint(hint));
+    }
+    written.diagnostics.extend(notations.into_iter().flat_map(|notations| {
+        let said = |why: &String| Diagnostic::warning("latex.notation", Place::Document, why.clone());
+        notations.problems.iter().map(said).collect::<Vec<_>>()
+    }));
+    written.diagnostics.extend(beside.diagnostics.iter().cloned());
+    written
+}
+
+/// The document written for one program, and the characters of its listings pdfLaTeX has no font for.
+fn write_for(
+    engine: Engine,
+    document: &Document,
+    notations: Option<&Spelled>,
+    beside: &Beside,
+) -> (Written, BTreeSet<char>) {
     let layout = resolve(&document.layout, &document.meta.language);
     let mut writer = Writer {
         document,
         layout,
-        notations,
-        packages: BTreeSet::new(),
+        notations: notations.map(|notations| &notations.set),
+        beside,
+        engine,
+        beyond: BTreeSet::new(),
+        packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
         theorems: BTreeSet::new(),
         appendix: false,
         indexed: false,
@@ -122,11 +175,11 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
     // The body first: it tells which packages and theorems the preamble declares.
     let body = writer.body();
     let title = writer.title();
-    let preamble = writer.preamble();
+    let preamble = writer.preamble(&format!("{title}{body}"));
     let tex = format!("{preamble}\n\\begin{{document}}\n\n{title}{body}\\end{{document}}\n");
     let mut languages = writer.languages;
     languages.extend(crate::languages::babel_or_english(&document.meta.language));
-    Written { tex, diagnostics: writer.diagnostics, languages }
+    (Written { tex, diagnostics: writer.diagnostics, languages, engine }, writer.beyond)
 }
 
 /// Writes `document` as LaTeX in the folder `to`, with its notations, its bibliography
@@ -143,10 +196,22 @@ pub fn export(
     from: &Path,
     to: &Path,
 ) -> Result<(Written, Vec<String>), ConvertError> {
-    // LaTeX knows no drawing of decker: each is written as a PDF beside its folder.
-    let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pdf, "latex.drawing");
+    // LaTeX knows no drawing of decker, nor an SVG: each is written as a PDF beside it.
+    let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Latex, "latex.drawing");
     let document = pictured.document.as_ref();
-    let mut written = write(document, notations);
+    let layout = resolve(&document.layout, &document.meta.language);
+    let mut beside = Beside::read(document, from, &layout.words.and);
+    let notations = notations.map(spelled);
+    let mut written = write_with(document, notations.as_ref(), &beside);
+    let commands = notations.as_ref().map(|notations| commands(document, &notations.set, &written.languages));
+    if let Some(Ok(commands)) = &commands {
+        // A symbol or a description may be what pdfLaTeX has no font for.
+        let beyond = letters::beyond_pdflatex(commands);
+        if written.engine == Engine::Pdf && !beyond.is_empty() {
+            beside.beyond = beyond;
+            written = write_with(document, notations.as_ref(), &beside);
+        }
+    }
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
     log::info!("writing a LaTeX project in {}", to.display());
@@ -155,42 +220,65 @@ pub fn export(
     for (name, content) in &pictured.pictures {
         crate::files::write(to, name, content)?;
     }
-    if let Some(set) = notations {
-        // A symbol that differs per language switches between the languages loaded.
-        let loaded = |language: &str| {
-            crate::languages::babel(language).filter(|name| written.languages.contains(name)).map(String::from)
-        };
-        match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &loaded) {
-            Ok(commands) => {
-                crate::files::write(to, NOTATIONS_FILE, commands.as_bytes())?;
-                files.push(NOTATIONS_FILE.to_string());
-            }
-            Err(error) => written.diagnostics.push(Diagnostic::error(
-                "latex.notations",
-                decker_doc::Place::Document,
-                format!("Could not convert the notations to LaTeX: {error}."),
-            )),
+    match commands {
+        Some(Ok(commands)) => {
+            crate::files::write(to, NOTATIONS_FILE, commands.as_bytes())?;
+            files.push(NOTATIONS_FILE.to_string());
         }
+        Some(Err(why)) => written.diagnostics.push(Diagnostic::error("latex.notations", Place::Document, why)),
+        None => {}
     }
+    let made = pictured.pictures.iter().map(|(name, _)| name.as_str()).collect();
+    copy_companions(document, &beside, &made, (from, to), &mut files, &mut written.diagnostics)?;
+    for (name, content) in guide::files(&written) {
+        crate::files::write(to, name, content.as_bytes())?;
+        files.push(name.to_string());
+    }
+    files.extend(class_files(from, to)?);
+    Ok((written, files))
+}
+
+/// The notations as commands for the languages the source loads, or a sentence saying why not.
+fn commands(document: &Document, set: &NotationSet, languages: &BTreeSet<&'static str>) -> Result<String, String> {
+    // A symbol that differs per language switches between the languages loaded.
+    let loaded =
+        |language: &str| crate::languages::babel(language).filter(|name| languages.contains(name)).map(String::from);
+    let made = set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &loaded);
+    let commands = made.map_err(|error| format!("Could not convert the notations to LaTeX: {error}."))?;
+    Ok(letters::known(&commands, |command| command))
+}
+
+/// Puts the files the document names beside `main.tex`: its bibliographies as `beside` has them, its
+/// pictures copied from the folder `folders.0` to `folders.1`, except those in `made`, which are there.
+/// Adds their names to `files`.
+fn copy_companions(
+    document: &Document,
+    beside: &Beside,
+    made: &BTreeSet<&str>,
+    folders: (&Path, &Path),
+    files: &mut Vec<String>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<(), ConvertError> {
+    let (from, to) = folders;
     for name in crate::files::companions(document) {
-        if pictured.pictures.iter().any(|(made, _)| *made == name) {
+        if made.contains(name.as_str()) {
             files.push(name);
             continue;
         }
-        match std::fs::read(from.join(&name)) {
+        let ready = beside.files.iter().find(|(file, _)| *file == name).map(|(_, text)| text.clone().into_bytes());
+        match ready.map_or_else(|| std::fs::read(from.join(&name)), Ok) {
             Ok(content) => {
                 crate::files::write(to, &name, &content)?;
                 files.push(name);
             }
-            Err(_) => written.diagnostics.push(Diagnostic::warning(
+            Err(_) => diagnostics.push(Diagnostic::warning(
                 "latex.missing-file",
-                decker_doc::Place::File { name: name.clone(), line: None },
+                Place::File { name: name.clone(), line: None },
                 format!("The file {name} is not in the document folder: it was not copied."),
             )),
         }
     }
-    files.extend(class_files(from, to)?);
-    Ok((written, files))
+    Ok(())
 }
 
 /// Copies the files of the folder `latex/` of the document beside `main.tex`: a journal's class
@@ -213,7 +301,8 @@ fn class_files(from: &Path, to: &Path) -> Result<Vec<String>, ConvertError> {
     Ok(copied)
 }
 
-/// A text with the characters LaTeX reads as commands written so that they print.
+/// A text with the characters LaTeX reads as commands written so that they print, and the signs it has
+/// commands for as those commands ([`letters::known`]).
 pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for character in text.chars() {
@@ -230,11 +319,13 @@ pub(crate) fn escape(text: &str) -> String {
             other => out.push(other),
         }
     }
-    out
+    letters::known(&out, |command| command)
 }
 
 #[cfg(test)]
 mod journal_tests;
+#[cfg(test)]
+mod letters_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -125,6 +125,11 @@ pub struct JournalClass {
     /// The packages the export must not load: the class loads them itself, with its own
     /// options, or clashes with them.
     pub not_loaded: Vec<String>,
+    /// The class loads `babel` itself: the languages of the document have to be said before it.
+    pub loads_babel: bool,
+    /// The lines that load a package for this class, by the name of the package, in place of the usual
+    /// one: some packages clash with a class unless they are told so.
+    pub package_lines: BTreeMap<String, String>,
     /// The environments the class defines itself (`theorem`, `lemma`): the export does
     /// not declare them again.
     pub defines: Vec<String>,
@@ -284,6 +289,9 @@ pub struct Bibliography {
     /// The options of `natbib` when the export loads it (`numbers`); the export does
     /// not load it when `not_loaded` names it.
     pub natbib: String,
+    /// The BibTeX style does not tell `natbib` the names and the years of the entries: a citation in the
+    /// sentence is written with the names as text, or it would print "(author?)".
+    pub nameless: bool,
 }
 
 /// The records, `article` first. They are read once.

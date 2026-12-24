@@ -8,8 +8,8 @@
 //! Word needs the size of the frame. It is read from the header of the file (PNG, JPEG
 //! and GIF give their size in pixels, and PNG and JPEG often their resolution), so that a
 //! picture keeps its proportions and, without a width of its own, its natural size up to
-//! the width of the text. SVG and PDF pictures, which Word does not take as they are, are
-//! reported, and a placeholder stands in their place.
+//! the width of the text. SVG, PDF and WebP pictures, which Word does not take, are painted as
+//! PNG (`crate::painted`); an SVG goes in the file beside its PNG.
 
 use std::path::{Component, Path};
 
@@ -29,6 +29,29 @@ pub(crate) struct Media {
     pub(crate) name: String,
     /// The content of the file.
     pub(crate) bytes: Vec<u8>,
+    /// The SVG the picture was painted from, which goes in the package beside it.
+    pub(crate) svg: Option<Vec<u8>>,
+}
+
+impl Media {
+    /// The name in `word/media/` of the SVG the picture was painted from: `image1.svg`.
+    pub(crate) fn svg_name(&self) -> Option<String> {
+        self.svg.as_ref().map(|_| Path::new(&self.name).with_extension("svg").display().to_string())
+    }
+
+    /// The files of the picture, each with its name in the package's folder of pictures.
+    pub(crate) fn files(self) -> Vec<(String, Vec<u8>)> {
+        let svg_name = self.svg_name();
+        let mut files = vec![(self.name, self.bytes)];
+        files.extend(svg_name.zip(self.svg));
+        files
+    }
+}
+
+/// The endings of the names of the pictures of a package, each once.
+pub(crate) fn extensions(media: &[Media]) -> std::collections::BTreeSet<String> {
+    let names = media.iter().flat_map(|media| [Some(media.name.clone()), media.svg_name()]).flatten();
+    names.filter_map(|name| name.rsplit_once('.').map(|(_, extension)| extension.to_string())).collect()
 }
 
 /// What the header of a picture says of it.
@@ -86,12 +109,16 @@ impl Writer<'_> {
              <a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic>\
              <a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr>\
              <pic:cNvPr id=\"{id}\" name=\"{source}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>\
-             <a:blip r:embed=\"rIdImage{rank}\"/>{cut}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>\
+             {blip}{cut}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>\
              <a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
              <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>\
              </wp:inline></w:drawing>",
             alt = xml(alt),
             source = xml(&picture.source),
+            blip = crate::painted::blip(
+                &format!("rIdImage{rank}"),
+                self.media[rank - 1].svg.as_ref().map(|_| format!("rIdSvg{rank}")).as_deref()
+            ),
         );
         Ok(self.run("", &drawing))
     }
@@ -107,20 +134,25 @@ impl Writer<'_> {
             "png" => "png",
             "jpg" | "jpeg" => "jpeg",
             "gif" => "gif",
-            "svg" | "pdf" => return Err(format!("Word does not take .{extension} pictures; convert it to PNG")),
+            painted if crate::painted::is_painted(painted) => "png",
             other => return Err(format!("Word does not take .{other} pictures")),
         };
         if let Some(rank) = self.media.iter().position(|media| media.source == source) {
             let size = size(&self.media[rank].bytes).ok_or("the picture size could not be read")?;
             return Ok((rank + 1, size));
         }
-        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+        let mut bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+        let mut svg = None;
+        if crate::painted::is_painted(&extension) {
+            svg = (extension == "svg").then(|| bytes.clone());
+            bytes = crate::painted::painted(&mut self.engine, &extension, bytes)?;
+        }
         let size = size(&bytes).ok_or("the picture size could not be read")?;
         if size.width == 0 || size.height == 0 {
             return Err(String::from("the file is empty"));
         }
         let rank = self.media.len() + 1;
-        self.media.push(Media { source: source.to_string(), name: format!("image{rank}.{kind}"), bytes });
+        self.media.push(Media { source: source.to_string(), name: format!("image{rank}.{kind}"), bytes, svg });
         Ok((rank, size))
     }
 }

@@ -15,7 +15,7 @@ use std::path::Path;
 
 use decker_doc::{Diagnostic, Document, Place};
 use decker_layout::ResolvedLayout;
-use decker_science::bib::BibEntry;
+use decker_science::bib::{plain, BibEntry};
 use decker_science::BibFile;
 use decker_text::{Citation, CitationForm, CitationItem};
 
@@ -35,6 +35,8 @@ pub(super) struct Bibliography {
     bookmarks: HashMap<String, String>,
     /// Citations by author and year, rather than by number.
     author_year: bool,
+    /// The word between two authors, in the language of the document.
+    and: String,
     /// Whether the list has been written: a document that does not say where gets it at
     /// its end.
     pub(super) listed: bool,
@@ -69,7 +71,10 @@ impl Bibliography {
             match std::fs::read_to_string(folder.join(name)) {
                 Ok(text) => {
                     let file = BibFile::parse(&text);
-                    entries.extend(file.entries().map(|entry| (entry.key.clone(), entry.clone())));
+                    // A key given twice names the first entry, as in the PDF.
+                    for entry in file.entries() {
+                        entries.entry(entry.key.clone()).or_insert_with(|| entry.clone());
+                    }
                 }
                 Err(error) => {
                     let message =
@@ -86,6 +91,7 @@ impl Bibliography {
             cited: cited.to_vec(),
             bookmarks,
             author_year: AUTHOR_YEAR.contains(&style.as_str()),
+            and: layout.words.and.clone(),
             listed: false,
         }
     }
@@ -103,14 +109,11 @@ impl Bibliography {
     /// "Knuth", "Knuth and Lamport", "Knuth et al.": the authors of an entry as a citation
     /// names them.
     fn authors(&self, key: &str) -> String {
-        let Some(entry) = self.entries.get(key) else { return key.to_string() };
-        let people = entry.get("author").or_else(|| entry.get("editor")).unwrap_or_default();
-        let families: Vec<String> = split_people(people).iter().map(|person| family(person)).collect();
-        match families.as_slice() {
-            [] => key.to_string(),
-            [one] => one.clone(),
-            [one, two] => format!("{one} and {two}"),
-            [one, ..] => format!("{one} et al."),
+        let named = self.entries.get(key).map(|entry| entry.named(&self.and)).unwrap_or_default();
+        if named.is_empty() {
+            key.to_string()
+        } else {
+            named
         }
     }
 
@@ -239,17 +242,6 @@ fn split_people(people: &str) -> Vec<String> {
     people.split(" and ").map(str::trim).filter(|person| !person.is_empty()).map(String::from).collect()
 }
 
-/// The family name of a person as BibTeX writes them: `Knuth, Donald` or `Donald Knuth`,
-/// a braced name being one word.
-fn family(person: &str) -> String {
-    let family = match person.split_once(',') {
-        Some((family, _)) => family.trim(),
-        None if person.ends_with('}') => &person[person.rfind('{').unwrap_or(0)..],
-        None => person.rsplit(' ').next().unwrap_or(person),
-    };
-    clean(family)
-}
-
 /// A person given name first: `Knuth, Donald E.` is `Donald E. Knuth`.
 fn given_first(person: &str) -> String {
     match person.split_once(',') {
@@ -258,58 +250,10 @@ fn given_first(person: &str) -> String {
     }
 }
 
-/// A BibTeX value as text: without braces, with the usual escapes of TeX undone.
+/// A BibTeX value as text: without braces, the commands of TeX as the characters they stand for, and one
+/// space between words.
 fn clean(value: &str) -> String {
-    let mut out = String::new();
-    // `peekable` lets the loop look at the next character without taking it.
-    let mut characters = value.chars().peekable();
-    while let Some(character) = characters.next() {
-        match character {
-            '{' | '}' => {}
-            '~' => out.push('\u{a0}'),
-            '-' if characters.peek() == Some(&'-') => {
-                characters.next();
-                if characters.peek() == Some(&'-') {
-                    characters.next();
-                    out.push('—');
-                } else {
-                    out.push('–');
-                }
-            }
-            '\\' => match characters.peek() {
-                Some(&next) if "&%$#_{}".contains(next) => {
-                    out.push(next);
-                    characters.next();
-                }
-                // An accent command (`\'e` or `\'{e}`): the accented letter when it is a common one.
-                Some(&accent) if "'`^\"~".contains(accent) => {
-                    characters.next();
-                    let letter = characters.by_ref().find(|letter| *letter != '{');
-                    if let Some(letter) = letter {
-                        out.push(accented(accent, letter));
-                    }
-                }
-                _ => {}
-            },
-            other => out.push(other),
-        }
-    }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// A letter with the accent a BibTeX command names (`'` acute, `` ` `` grave, `^` circumflex, `"` diaeresis,
-/// `~` tilde), for the letters of the Latin alphabets of Western Europe; other letters stay plain.
-fn accented(accent: char, letter: char) -> char {
-    // Each row: the plain letters, then the same letters with the accent, in the same order.
-    let (plain, marked) = match accent {
-        '\'' => ("aeiouyAEIOUYcnCN", "áéíóúýÁÉÍÓÚÝćńĆŃ"),
-        '`' => ("aeiouAEIOU", "àèìòùÀÈÌÒÙ"),
-        '^' => ("aeiouAEIOU", "âêîôûÂÊÎÔÛ"),
-        '"' => ("aeiouyAEIOU", "äëïöüÿÄËÏÖÜ"),
-        '~' => ("anoANO", "ãñõÃÑÕ"),
-        _ => ("", ""),
-    };
-    plain.chars().position(|each| each == letter).and_then(|at| marked.chars().nth(at)).unwrap_or(letter)
+    plain(value).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// An entry of the list, as pieces of text with whether each is in italics.
@@ -321,9 +265,11 @@ fn reference(entry: &BibEntry) -> Vec<(String, bool)> {
     match names.as_slice() {
         [] => {}
         [one] => out.push((format!("{one}. "), false)),
+        [first @ .., last] if last == "others" => out.push((format!("{} et al. ", first.join(", ")), false)),
         [first @ .., last] => out.push((format!("{} and {last}. ", first.join(", ")), false)),
     }
-    let container = get("journal").or_else(|| get("booktitle")).or_else(|| get("series"));
+    let container =
+        get("journal").or_else(|| get("journaltitle")).or_else(|| get("booktitle")).or_else(|| get("series"));
     if let Some(title) = get("title") {
         // A book's title is the work, in italics; an article's is in its journal.
         out.push((format!("{title}. "), container.is_none()));
@@ -336,10 +282,11 @@ fn reference(entry: &BibEntry) -> Vec<(String, bool)> {
         });
     }
     details.extend(get("pages"));
-    for field in ["publisher", "school", "institution", "address"] {
+    for field in ["publisher", "school", "institution", "address", "location"] {
         details.extend(get(field));
     }
-    details.extend(get("year").or_else(|| get("date")));
+    // The year alone, whether the entry gives a `year` or a whole `date`.
+    details.extend(Some(entry.year()).filter(|year| !year.is_empty()));
     match container {
         Some(container) => {
             out.push((container, true));
@@ -368,9 +315,8 @@ mod tests {
 
     #[test]
     fn names_and_values_are_read_as_bibtex_writes_them() {
-        assert_eq!(family("Knuth, Donald E."), "Knuth");
-        assert_eq!(family("Jan {van der Berg}"), "van der Berg");
         assert_eq!(given_first("Le Gall, Ana"), "Ana Le Gall");
+        assert_eq!(given_first("Dvo\\v{r}\\'ak, Anton\\'in"), "Antonín Dvořák");
         assert_eq!(clean("{T}he \\'{e}t\\'e -- 50\\% ---"), "The été – 50% —");
     }
 

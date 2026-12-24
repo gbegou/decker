@@ -21,6 +21,18 @@ was.
 2. **View, Problems**: nothing should be left there.
 3. **Export as LaTeX…** and send the folder, zipped.
 
+When the document needs more than pdfLaTeX and BibTeX (an index, a nomenclature, another program), the folder
+has a `README.txt` that says how to make the PDF, and a `latexmkrc` that says the same to `latexmk` and
+Overleaf.
+
+- **Other scripts.** Japanese, Chinese, Arabic, Cyrillic or emoji stop pdfLaTeX. The folder is then written for
+  LuaLaTeX, and the export says which characters asked for it. Many journals take pdfLaTeX only: remove those
+  characters if you can.
+- **The bibliography.** Entries from Zotero or JabRef are rewritten for BibTeX (`journaltitle` becomes `journal`,
+  `date` becomes `year`). Your own file does not change.
+- **SVG pictures** are converted to PDF. In a Word file or a PowerPoint deck, an SVG goes with a PNG of it, for
+  programs that do not draw SVG.
+
 decker does not come with the journals' classes: to typeset the folder yourself, you need a LaTeX
 installation that has the class. Formulas are translated from Typst's math. Read the result once before you
 send it.

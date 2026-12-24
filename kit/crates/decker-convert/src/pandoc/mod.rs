@@ -129,7 +129,7 @@ pub fn export(
     };
     log::info!("writing Markdown for pandoc: {}", to.display());
     // pandoc knows no drawing of decker: each is written as a PDF beside its folder.
-    let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pdf, "pandoc.drawing");
+    let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pandoc, "pandoc.drawing");
     let document = pictured.document.as_ref();
     let mut written = write(document, notations);
     written.diagnostics.extend(pictured.diagnostics);
@@ -165,9 +165,13 @@ pub fn export(
 /// of that file (the lists of notations, the acronyms) is for LaTeX packages pandoc does
 /// not have.
 fn definitions(document: &Document, notations: Option<&NotationSet>, diagnostics: &mut Vec<Diagnostic>) -> String {
-    let Some(set) = notations else {
+    let Some(spelled) = notations.map(crate::notation_latex::spelled) else {
         return String::new();
     };
+    for why in spelled.problems {
+        diagnostics.push(Diagnostic::warning("pandoc.notation", Place::Document, why));
+    }
+    let set = &spelled.set;
     let latex = match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &|_| None) {
         Ok(latex) => latex,
         Err(error) => {

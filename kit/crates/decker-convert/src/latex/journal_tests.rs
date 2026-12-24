@@ -102,7 +102,17 @@ fn installed(file: &str) -> bool {
     Command::new("kpsewhich").arg(file).output().is_ok_and(|output| output.status.success())
 }
 
-/// Exports `PAPER` for a class and typesets it, if the class is installed. Gives the
+/// What a paper may hold besides `PAPER`: citations with the names in the sentence, an index, a list of
+/// notations and one of acronyms. Each needs a package that some class clashes with.
+const MORE: &str = "\nAs @stokes1847 and @airy1845 [p. 3] say, in [-@airy1845]. The @cfd of $velocity$. \
+                    Tides[]{.index entry=\"tide\"} and waves[]{.index entry=\"wave\"}.\n\n\
+                    ::: {.symbols}\n:::\n\n::: {.acronyms}\n:::\n\n::: {.index}\n:::\n";
+
+/// The notations `MORE` uses.
+const NOTATIONS: &str = "[notations.velocity]\nsymbol = 'bold(u)'\ndescription = 'Velocity'\n\n\
+                         [acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n";
+
+/// Exports `PAPER` and `MORE` for a class and typesets it, if the class is installed. Gives the
 /// log of LaTeX when it fails.
 fn typesets(class: &str, options: &[&str]) {
     if !installed(&format!("{class}.cls")) {
@@ -114,7 +124,9 @@ fn typesets(class: &str, options: &[&str]) {
     std::fs::create_dir_all(from.join("figures")).expect("made");
     std::fs::write(from.join("figures/tank.png"), PICTURE).expect("written");
     std::fs::write(from.join("references.bib"), REFERENCES).expect("written");
-    let (written, _) = export(&read(&paper_for(class, options)), None, &from, &to).expect("exported");
+    let notations = decker_science::notations::NotationSet::from_toml(NOTATIONS).expect("a valid set");
+    let paper = read(&format!("{}{MORE}", paper_for(class, options)));
+    let (written, _) = export(&paper, Some(&notations), &from, &to).expect("exported");
     assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
     let passed = run("pdflatex", "main.tex", &to);
     let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
@@ -122,7 +134,15 @@ fn typesets(class: &str, options: &[&str]) {
     // The entries are listed with the journal's style: BibTeX must find it.
     let bibtex = Command::new("bibtex").arg("main").current_dir(&to).output().expect("bibtex runs");
     assert!(bibtex.status.success(), "{class}: {}", String::from_utf8_lossy(&bibtex.stdout));
+    for arguments in [["main.nlo", "-s", "nomencl.ist", "-o", "main.nls"].as_slice(), &["main"]] {
+        let sorted = Command::new("makeindex").args(arguments).current_dir(&to).output().expect("makeindex runs");
+        assert!(sorted.status.success(), "{class}: {}", String::from_utf8_lossy(&sorted.stderr));
+    }
     assert!(run("pdflatex", "main.tex", &to), "{class}: the second run fails");
+    assert!(run("pdflatex", "main.tex", &to), "{class}: the third run fails");
+    // Where the style does not tell the names of the authors, natbib would print "(author?)".
+    let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
+    assert!(!log.contains("Author undefined"), "{class}:\n{}", written.tex);
 }
 
 #[test]

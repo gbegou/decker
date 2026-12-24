@@ -158,7 +158,7 @@ impl Writer<'_> {
         for piece in pieces {
             let written = match piece {
                 HeadPiece::Words(words) => plain_run("", words),
-                HeadPiece::Title => plain_run("", &self.document.meta.title.to_plain()),
+                HeadPiece::Title => plain_run("", &crate::words::words(&self.document.meta.title)),
                 HeadPiece::Authors => {
                     let names: Vec<&str> =
                         self.document.meta.authors.iter().map(|author| author.name.as_str()).collect();

@@ -42,9 +42,11 @@ mod languages;
 pub mod latex;
 pub mod math;
 mod notation_latex;
+mod painted;
 pub mod pandoc;
 pub mod pptx;
 pub mod typst_project;
+mod words;
 
 /// A document read from another format, by one of the importers ([`from_latex`],
 /// [`from_pandoc`], [`from_typst`]).

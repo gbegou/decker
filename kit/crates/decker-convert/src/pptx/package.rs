@@ -89,7 +89,7 @@ impl Writer<'_> {
         // `[Content_Types].xml` first, as Office expects; the pictures last.
         parts.insert(0, (String::from("[Content_Types].xml"), types.into_bytes()));
         for media in std::mem::take(&mut self.media) {
-            parts.push((format!("ppt/media/{}", media.name), media.bytes));
+            parts.extend(media.files().into_iter().map(|(name, bytes)| (format!("ppt/media/{name}"), bytes)));
         }
         parts
     }
@@ -141,12 +141,9 @@ impl Writer<'_> {
              <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
              <Default Extension=\"xml\" ContentType=\"application/xml\"/>"
         );
-        let mut extensions: Vec<&str> =
-            self.media.iter().filter_map(|media| media.name.rsplit_once('.').map(|(_, extension)| extension)).collect();
-        extensions.sort_unstable();
-        extensions.dedup();
-        for extension in extensions {
-            out.push_str(&format!("<Default Extension=\"{extension}\" ContentType=\"image/{extension}\"/>"));
+        for extension in crate::docx::pictures::extensions(&self.media) {
+            let kind = crate::painted::mime(&extension);
+            out.push_str(&format!("<Default Extension=\"{extension}\" ContentType=\"{kind}\"/>"));
         }
         for (name, _) in parts {
             if let Some(kind) = part_type(name) {
@@ -236,7 +233,7 @@ fn core(presentation: &Presentation) -> String {
          xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
          xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>{}</dc:title><dc:creator>{}</dc:creator>\
          <cp:keywords>{}</cp:keywords>{language}</cp:coreProperties>",
-        xml(&meta.title.to_plain()),
+        xml(&crate::words::words(&meta.title)),
         xml(&authors.join("; ")),
         xml(&meta.keywords.join("; "))
     )

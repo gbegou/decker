@@ -14,6 +14,7 @@ use decker_layout::Journal;
 
 use super::blocks::environment_name;
 use super::floats::number;
+use super::letters::{Engine, FALLBACK};
 use super::{escape, Writer};
 
 /// The packages the body can ask for, in the order they are loaded, with the options
@@ -39,17 +40,28 @@ const PACKAGES: [(&str, &str); 14] = [
 impl Writer<'_> {
     /// The preamble: everything before `\begin{document}`. It is written after the
     /// body, which tells what it has to declare.
-    pub(super) fn preamble(&mut self) -> String {
+    /// `text` is what follows it, whose characters say what LuaLaTeX has to be told.
+    pub(super) fn preamble(&mut self, text: &str) -> String {
         let class = self.layout.latex_class.clone();
         let own = class.name.is_empty();
         let journal = class.journal();
         // What the class loads itself, or clashes with, is not loaded again.
         let wanted = |package: &str| !journal.latex.not_loaded.iter().any(|name| name == package);
         self.indexed = self.packages.contains("makeidx");
-        let mut out = if own { self.own_class() } else { class_line(&class.name, &class.options) };
-        out.push_str("\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n");
+        // Editors read this line, and run the program it names.
+        let mut out = String::from(if self.engine == Engine::Lua { "% !TEX program = lualatex\n" } else { "" });
+        let languages = self.babel_options(text);
+        if journal.latex.loads_babel {
+            // Before the class: a package loaded a second time with other options is an error.
+            out.push_str(&format!("\\PassOptionsToPackage{{{languages}}}{{babel}}\n"));
+        }
+        out.push_str(&if own { self.own_class() } else { class_line(&class.name, &class.options) });
+        out.push_str(match self.engine {
+            Engine::Pdf => "\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n",
+            Engine::Lua => FALLBACK,
+        });
         if wanted("babel") {
-            out.push_str(&self.babel_line());
+            out.push_str(&self.babel_lines(&languages, text));
         }
         for package in ["amsmath", "amssymb"].into_iter().filter(|package| wanted(package)) {
             out.push_str(&usepackage(package, ""));
@@ -61,7 +73,10 @@ impl Writer<'_> {
         // for, which the table does not know.
         for (package, options) in PACKAGES {
             if self.packages.remove(package) && wanted(package) {
-                out.push_str(&usepackage(package, options));
+                match journal.latex.package_lines.get(package) {
+                    Some(line) => out.push_str(&format!("{line}\n")),
+                    None => out.push_str(&usepackage(package, options)),
+                }
             }
         }
         for package in self.packages.iter().filter(|package| !matches!(**package, "amsmath" | "amssymb")) {
@@ -117,10 +132,7 @@ impl Writer<'_> {
     fn natbib(&self) -> String {
         // The layout names a CSL style; LaTeX has its own. What matters most is kept:
         // whether entries are cited by number or by author and year.
-        let style = self.layout.citation_style.to_lowercase();
-        let numbered =
-            ["ieee", "numeric", "vancouver", "nature", "science", "ama"].iter().any(|name| style.contains(name));
-        if numbered {
+        if is_numbered(&self.layout.citation_style) {
             String::from("\\usepackage[numbers,sort&compress]{natbib}\n\\bibliographystyle{unsrtnat}\n")
         } else {
             String::from("\\usepackage{natbib}\n\\bibliographystyle{plainnat}\n")
@@ -147,6 +159,12 @@ impl Writer<'_> {
         }
         out
     }
+}
+
+/// Whether a citation style cites by number, by its name.
+pub(super) fn is_numbered(style: &str) -> bool {
+    let style = style.to_lowercase();
+    ["ieee", "numeric", "vancouver", "nature", "science", "ama"].iter().any(|name| style.contains(name))
 }
 
 /// The line that names a class, with its options.

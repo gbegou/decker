@@ -77,7 +77,7 @@ impl Writer<'_> {
     /// The title of a heading, as plain text.
     fn heading_title(&self, block: decker_doc::BlockId) -> String {
         match self.document.block(block).map(|block| &block.kind) {
-            Some(decker_doc::BlockKind::Heading(heading)) => heading.text.to_plain(),
+            Some(decker_doc::BlockKind::Heading(heading)) => crate::words::words(&heading.text),
             _ => String::new(),
         }
     }

@@ -1,4 +1,4 @@
-//! Drawings for the formats that cannot hold one: each becomes a picture.
+//! Drawings, and pictures of a kind LaTeX does not read, for the formats that cannot hold them.
 //!
 //! A drawing of a document (`figures/pump.drawing`, a presentation of one slide) means
 //! nothing to LaTeX, pandoc or Word. Before such an export, each drawing is typeset on
@@ -7,26 +7,45 @@
 //! document that is exported names that picture instead. A PDF stays vector (LaTeX and
 //! pandoc take it); Word takes no PDF, so it gets a PNG.
 //!
+//! pdfLaTeX stops at an SVG, a GIF or a WebP picture, so each of those goes to LaTeX as a PDF too
+//! (`flux.svg.pdf`). pandoc reads them, and Word gets them painted where they are put in its file
+//! (`crate::painted`).
+//!
 //! The Typst project needs none of this: the SVG picture the pages are made with is
 //! among the files the typesetter read, and is copied with them.
 
 use std::borrow::Cow;
 use std::path::Path;
 
-use decker_doc::{drawing_file, drawing_picture, BlockKind, Diagnostic, Document, Operation, Place};
-use decker_typeset::{typeset_drawing, Engine};
+use decker_doc::{drawing_file, drawing_picture, BlockKind, Diagnostic, Document, Operation, Picture, Place};
+use decker_typeset::{typeset_drawing, typeset_picture, Engine};
 
 /// How many pixels a point of a drawing is painted with for a Word file: about 220
 /// dots to the inch, sharp in print.
 const PIXELS_PER_POINT: f32 = 3.0;
 
-/// The kind of picture a format takes for a drawing.
+/// The format a document is made ready for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
-    /// A PDF: vector, for LaTeX and pandoc.
-    Pdf,
-    /// A PNG, in pixels: for Word.
-    Png,
+    /// LaTeX: drawings, and the pictures it does not read, become PDFs.
+    Latex,
+    /// pandoc: drawings become PDFs.
+    Pandoc,
+    /// Word: drawings become PNGs.
+    Word,
+}
+
+impl Kind {
+    /// Whether a picture has to be made into another for this format.
+    fn converts(self, picture: &Picture) -> bool {
+        let extension = extension_of(&picture.source);
+        picture.is_drawing() || (self == Kind::Latex && matches!(extension.as_str(), "svg" | "gif" | "webp"))
+    }
+}
+
+/// The ending of the name of a file, in lower case.
+fn extension_of(source: &str) -> String {
+    Path::new(source).extension().map(|extension| extension.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
 /// A document ready for a format that cannot hold drawings.
@@ -48,20 +67,29 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
     let mut engine: Option<Engine> = None;
     for block in document.blocks() {
         let BlockKind::Figure(figure) = &block.kind else { continue };
-        if !figure.pictures.iter().any(decker_doc::Picture::is_drawing) {
+        if !figure.pictures.iter().any(|picture| kind.converts(picture)) {
             continue;
         }
         let engine = engine.get_or_insert_with(Engine::new);
         let mut changed = figure.clone();
-        for picture in changed.pictures.iter_mut().filter(|picture| picture.is_drawing()) {
-            match picture_of(engine, document, from, &picture.source, kind) {
+        for picture in changed.pictures.iter_mut().filter(|picture| kind.converts(picture)) {
+            let made = if picture.is_drawing() {
+                picture_of(engine, document, from, &picture.source, kind)
+            } else {
+                as_pdf(engine, from, &picture.source)
+            };
+            match made {
                 Ok(bytes) => {
                     let name = drawing_picture(&picture.source, extension(kind));
                     pictured.pictures.push((name.clone(), bytes));
                     picture.source = name;
                 }
                 Err(why) => {
-                    let message = format!("Could not convert the drawing {} to a picture: {why}.", picture.source);
+                    let message = if picture.is_drawing() {
+                        format!("Could not convert the drawing {} to a picture: {why}.", picture.source)
+                    } else {
+                        format!("Could not convert the picture {} to PDF for LaTeX: {why}.", picture.source)
+                    };
                     pictured.diagnostics.push(Diagnostic::warning(code, Place::Block(block.id), message));
                 }
             }
@@ -76,8 +104,8 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
 /// The ending of the name of a picture of a kind.
 fn extension(kind: Kind) -> &'static str {
     match kind {
-        Kind::Pdf => "pdf",
-        Kind::Png => "png",
+        Kind::Latex | Kind::Pandoc => "pdf",
+        Kind::Word => "png",
     }
 }
 
@@ -88,9 +116,18 @@ fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, k
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let done = typeset_drawing(engine, &text, Some(from), source, &fonts)?;
     match kind {
-        Kind::Pdf => done.compiled.pdf("", None).map_err(|error| error.to_string()),
-        Kind::Png => done.compiled.png(0, PIXELS_PER_POINT).ok_or_else(|| String::from("it could not be drawn")),
+        Kind::Latex | Kind::Pandoc => done.compiled.pdf("", None).map_err(|error| error.to_string()),
+        Kind::Word => {
+            let png = done.compiled.png(0, PIXELS_PER_POINT).ok_or("it could not be drawn")?;
+            Ok(crate::painted::with_resolution(png, PIXELS_PER_POINT))
+        }
     }
+}
+
+/// A picture file of the document's folder as a PDF of its size.
+fn as_pdf(engine: &Engine, from: &Path, source: &str) -> Result<Vec<u8>, String> {
+    let content = std::fs::read(from.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+    typeset_picture(engine, &extension_of(source), content)?.pdf("", None).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -137,6 +174,20 @@ mod tests {
         assert!(pdf.starts_with(b"%PDF"));
         // The drawing that is not there is said, at its figure.
         assert_eq!(codes(&written.diagnostics), ["latex.drawing", "latex.missing-file"]);
+    }
+
+    #[test]
+    fn latex_gets_a_picture_it_does_not_read_as_a_pdf() {
+        let (place, from, _) = folder();
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><path d=\"M0 0h9v9z\"/></svg>";
+        std::fs::write(from.join("flux.svg"), svg).expect("written");
+        let document = decker_doc::format::read("![Flux.](flux.svg)\n", &BTreeSet::new()).expect("read");
+        let to = place.path().join("latex");
+        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        assert!(written.tex.contains("{flux.svg.pdf}"), "{}", written.tex);
+        assert_eq!(files, ["main.tex", "flux.svg.pdf"]);
+        assert!(std::fs::read(to.join("flux.svg.pdf")).expect("there").starts_with(b"%PDF"));
+        assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
     }
 
     #[test]

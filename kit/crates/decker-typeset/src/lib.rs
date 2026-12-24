@@ -38,6 +38,7 @@ mod output;
 mod packages;
 mod parts;
 pub mod pdf_pages;
+mod picture;
 mod pictures_clean;
 mod printed;
 pub mod slides;
@@ -60,6 +61,7 @@ pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError, PdfRequest};
 pub use packages::bundled as bundled_packages;
+pub use picture::typeset_picture;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{

@@ -7,7 +7,8 @@
 use decker_doc::{BlockId, Diagnostic, Place};
 use decker_science::notations::flat_name;
 use decker_text::{
-    Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, InlineKind, Reference, ReferenceForm, Script, Text,
+    Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, CitationItem, InlineKind, Reference,
+    ReferenceForm, Script, Text,
 };
 
 use super::formula::formula;
@@ -122,10 +123,42 @@ impl Writer<'_> {
         self.diagnostics.push(Diagnostic::warning("latex.formula", Place::Block(block), message).with_hint(hint));
     }
 
+    /// Whether a citation in the sentence has to be given the names of the authors as text: the BibTeX style
+    /// of the journal does not tell them to `natbib`, which would print "(author?)".
+    fn nameless(&self) -> bool {
+        let class = &self.layout.latex_class;
+        !class.name.is_empty() && class.journal().bibliography.nameless
+    }
+
+    /// Whether entries are cited by number, so that a year alone means nothing.
+    fn by_number(&self) -> bool {
+        let class = &self.layout.latex_class;
+        if class.name.is_empty() {
+            super::preamble::is_numbered(&self.layout.citation_style)
+        } else {
+            self.nameless() || class.journal().bibliography.natbib.contains("numbers")
+        }
+    }
+
+    /// A citation in the sentence with the names written out: `Knuth~\citep{knuth1984}`.
+    fn named_citation(&mut self, citation: &Citation) -> String {
+        let mut out = Vec::new();
+        for item in &citation.items {
+            let name = self.beside.names.get(&item.key).map(|name| escape(name)).unwrap_or_default();
+            let number = format!("\\citep{}{{{}}}", around(item), item.key);
+            out.push(if name.is_empty() { number } else { format!("{name}~{number}") });
+        }
+        out.join(", ")
+    }
+
     /// A citation, for `natbib`: `\citep{a,b}`, `\citet[p.~3]{a}`.
     fn citation(&mut self, citation: &Citation) -> String {
         self.cited = true;
+        if citation.form == CitationForm::Narrative && self.nameless() {
+            return self.named_citation(citation);
+        }
         let command = match citation.form {
+            CitationForm::YearOnly if self.by_number() => "citep",
             CitationForm::Parenthetical => "citep",
             CitationForm::Narrative => "citet",
             CitationForm::YearOnly => "citeyearpar",
@@ -138,13 +171,7 @@ impl Writer<'_> {
         }
         let mut commands = Vec::new();
         for item in &citation.items {
-            // natbib reads `[before][after]`; a lone `[text]` is what comes after.
-            let notes = match (item.prefix.is_empty(), item.locator.is_empty()) {
-                (true, true) => String::new(),
-                (true, false) => format!("[{}]", escape(&item.locator)),
-                (false, _) => format!("[{}][{}]", escape(&item.prefix), escape(&item.locator)),
-            };
-            commands.push(format!("\\{command}{notes}{{{}}}", item.key));
+            commands.push(format!("\\{command}{}{{{}}}", around(item), item.key));
         }
         commands.join(" ")
     }
@@ -165,6 +192,16 @@ impl Writer<'_> {
             AcronymForm::Plural => "acp",
         };
         format!("\\{command}{{{}}}", flat_name(&acronym.key))
+    }
+}
+
+/// What is said before and after an entry cited, as `natbib` reads it: `[before][after]`; a lone `[text]` is
+/// what comes after.
+fn around(item: &CitationItem) -> String {
+    match (item.prefix.is_empty(), item.locator.is_empty()) {
+        (true, true) => String::new(),
+        (true, false) => format!("[{}]", escape(&item.locator)),
+        (false, _) => format!("[{}][{}]", escape(&item.prefix), escape(&item.locator)),
     }
 }
 

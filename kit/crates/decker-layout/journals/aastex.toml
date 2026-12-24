@@ -12,6 +12,8 @@ two_columns = ["twocolumn", "preprint2"]
 pages = { preprint = "AAS preprint", modern = "AAS preprint", manuscript = "AAS preprint" }
 # REVTeX loads natbib itself, with its own options. `subcaption` clashes with the class.
 not_loaded = ["natbib", "subcaption"]
+# The long tables of REVTeX are not those `acro` knows how to change.
+package_lines = { acro = '\usepackage{acro}\acsetup{patch/longtable=false}' }
 
 [title_block]
 form = "each"

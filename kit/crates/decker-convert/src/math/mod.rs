@@ -17,7 +17,7 @@ pub mod from_latex;
 pub mod from_omml;
 pub mod latex;
 pub mod omml;
-mod symbols;
+pub(crate) mod symbols;
 
 /// What is said of a formula with more levels than is safe to read.
 const TOO_DEEP: &str = "the formula is nested too deeply";

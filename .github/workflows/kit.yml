@@ -106,6 +106,51 @@ jobs:
         with:
           manifest-path: kit/Cargo.toml
 
+  # What other programs say of the files decker writes: Microsoft's Open XML validator,
+  # pandoc, Typst's own command, LaTeX with the journals' classes, an MCP client.
+  outside:
+    name: outside programs (Word and PowerPoint rules, pandoc, Typst, LaTeX, MCP)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kit
+          key: outside
+          cache-on-failure: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The programs decker writes for
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk lmodern cm-super fonts-cmu \
+            fonts-hosny-amiri fonts-noto-color-emoji fonts-dejavu texlive-latex-extra texlive-science \
+            texlive-publishers texlive-bibtex-extra texlive-fonts-recommended texlive-fonts-extra \
+            texlive-lang-french texlive-lang-japanese texlive-lang-chinese texlive-lang-arabic texlive-luatex
+          mkdir -p "$HOME/outside" && cd "$HOME/outside"
+          curl -fsSL https://github.com/jgm/pandoc/releases/download/3.1.8/pandoc-3.1.8-linux-amd64.tar.gz | tar xz --strip-components=2 pandoc-3.1.8/bin/pandoc
+          curl -fsSL https://github.com/lierdakil/pandoc-crossref/releases/download/v0.3.17.0/pandoc-crossref-Linux.tar.xz | tar xJ
+          curl -fsSL https://github.com/typst/typst/releases/download/v0.14.2/typst-x86_64-unknown-linux-musl.tar.xz | tar xJ --strip-components=1
+          echo "$HOME/outside" >> "$GITHUB_PATH"
+          pip install mcp==2.4.1 jsonschema
+      # The program without its windows is enough: only files are made.
+      - name: Build decker
+        working-directory: kit
+        run: cargo build -p decker --no-default-features
+      - name: What other programs say of decker's files
+        run: kit/tests/outside/run.sh
+      # The tests of the journals' classes are skipped where there is no LaTeX; here there is.
+      - name: The journals' classes, compiled
+        if: success() || failure()
+        working-directory: kit
+        run: cargo test -p decker-convert
+
   check-windows:
     name: check (Windows, conda + Rust GNU)
     runs-on: windows-latest

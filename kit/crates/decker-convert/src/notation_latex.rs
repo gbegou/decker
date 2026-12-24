@@ -13,7 +13,9 @@
 //! Both use the LaTeX reader's own expansion of macros (`decker_tex::expand`), so that
 //! arguments, styles and references between notations are put in place as LaTeX would.
 
-use decker_science::notations::{flat_name, Notation, NotationSet};
+use std::collections::BTreeSet;
+
+use decker_science::notations::{flat_name, Notation, NotationSet, Rendered};
 use decker_tex::{expand, tokenize, untokenize, Limits, MacroTable};
 
 /// The number of arguments of a notation, as the formula converter asks it: `None` for a
@@ -21,6 +23,88 @@ use decker_tex::{expand, tokenize, untokenize, Limits, MacroTable};
 pub(crate) fn arguments_in(set: Option<&NotationSet>, name: &str) -> Option<usize> {
     let found = set?.notations.iter().find(|notation| notation.name == name)?;
     Some(usize::from(found.arguments))
+}
+
+/// The names that stand for the arguments of a symbol while it is converted, `#1` first. Names of
+/// letters only, which no one gives a notation.
+const ARGUMENTS: [&str; 4] = ["deckerarga", "deckerargb", "deckerargc", "deckerargd"];
+
+/// A set whose every symbol has a LaTeX form, and what could not be given one.
+pub(crate) struct Spelled {
+    /// The set.
+    pub set: NotationSet,
+    /// The packages the forms made here need.
+    pub packages: BTreeSet<&'static str>,
+    /// The symbols that LaTeX cannot be told, each with the reason.
+    pub problems: Vec<String>,
+}
+
+/// Gives a LaTeX form to each symbol and style written once for both formats. A file may say only
+/// `symbol = 'lr(|| #1 ||)'`: that is a formula of decker, so Typst, and LaTeX would print it letter for
+/// letter. A text with a backslash is LaTeX already, and is left as it is.
+pub(crate) fn spelled(set: &NotationSet) -> Spelled {
+    let mut out = Spelled { set: set.clone(), packages: BTreeSet::new(), problems: Vec::new() };
+    let mut told = |name: &str, form: &mut Rendered| {
+        let given = !form.latex.trim().is_empty() && form.latex != form.typst;
+        if given || form.typst.trim().is_empty() || form.typst.contains('\\') {
+            return;
+        }
+        match converted(set, &form.typst) {
+            Ok((latex, packages)) => {
+                form.latex = latex;
+                out.packages.extend(packages);
+            }
+            Err(why) => out.problems.push(format!("Could not convert the symbol of {name} to LaTeX: {why}.")),
+        }
+    };
+    for style in &mut out.set.styles {
+        told(&style.name, &mut style.template);
+    }
+    for notation in &mut out.set.notations {
+        for (_, form) in &mut notation.symbol.0 {
+            told(&notation.name, form);
+        }
+    }
+    out
+}
+
+/// A symbol written in Typst as LaTeX, with the packages it needs. Its arguments (`#1`) and the
+/// notations it names (`@{delta}`) take the place of plain names while the formula is converted.
+fn converted(set: &NotationSet, typst: &str) -> Result<(String, Vec<&'static str>), String> {
+    let mut source = typst.to_string();
+    for (rank, name) in ARGUMENTS.iter().enumerate() {
+        source = source.replace(&format!("#{}", rank + 1), &format!(" {name} "));
+    }
+    let mut named: Vec<(String, String)> = Vec::new();
+    while let Some((start, length)) = source.find("@{").and_then(|at| Some((at, source[at..].find('}')?))) {
+        let name = source[start + 2..start + length].to_string();
+        // One more letter for each: names of letters only.
+        let stand_in = format!("deckername{}", "x".repeat(named.len() + 1));
+        source.replace_range(start..=start + length, &format!(" {stand_in} "));
+        named.push((stand_in, name));
+    }
+    // The space put after a name would part a call from it.
+    for name in ARGUMENTS.iter().copied().chain(named.iter().map(|(stand_in, _)| stand_in.as_str())) {
+        source = source.replace(&format!("{name} ("), &format!("{name}("));
+    }
+    let arity = |name: &str| {
+        if ARGUMENTS.contains(&name) {
+            return Some(0);
+        }
+        let (_, name) = named.iter().find(|(stand_in, _)| stand_in == name)?;
+        Some(arguments_in(Some(set), name).unwrap_or(0))
+    };
+    let done = crate::math::latex::convert(&source, &arity).map_err(|error| error.to_string())?;
+    let mut latex = done.latex;
+    // The longest first: each is the start of the next.
+    for (stand_in, name) in named.iter().rev() {
+        latex = latex.replace(&format!("{{\\{stand_in}}}"), &format!("@{{{name}}}"));
+        latex = latex.replace(&format!("\\{stand_in}"), &format!("@{{{name}}}"));
+    }
+    for (rank, name) in ARGUMENTS.iter().enumerate() {
+        latex = latex.replace(&format!("\\{name}"), &format!("#{}", rank + 1));
+    }
+    Ok((latex, done.packages))
 }
 
 /// `latex` with the commands of `notations` replaced by their symbols in `language`.
@@ -76,6 +160,32 @@ mod tests {
              [notations.mean]\nsymbol = { en = '\\overline{#1}', fr = '\\langle #1 \\rangle' }\n",
         )
         .expect("a valid set")
+    }
+
+    #[test]
+    fn a_symbol_written_once_is_given_a_latex_form() {
+        let set = NotationSet::from_toml(
+            "[styles.vect]\ntemplate = 'bold(#1)'\n\
+             [notations.norm]\nsymbol = 'lr(|| #1 ||)'\n\
+             [notations.depth]\nsymbol = 'h_0'\n\
+             [notations.ratio]\nsymbol = '@{norm}(x) / @{depth}'\n\
+             [notations.own]\nsymbol = '\\hat{x}'\n\
+             [notations.wrong]\nsymbol = 'nosuchname'\n",
+        )
+        .expect("a valid set");
+        let done = spelled(&set);
+        let latex = |name: &str| done.set.latex_symbol(&notation(&done.set, name), "en");
+        assert_eq!(done.set.styles[0].template.latex, r"\bm{#1}");
+        assert_eq!(latex("norm"), r"\left\| #1 \right\|");
+        assert_eq!(latex("ratio"), r"\frac{\norm{x}}{\depth}");
+        assert_eq!(latex("own"), r"\hat{x}");
+        assert_eq!(done.problems.len(), 1, "{:?}", done.problems);
+        assert!(done.problems[0].contains("wrong"), "{:?}", done.problems);
+    }
+
+    /// A notation of a set, by name.
+    fn notation(set: &NotationSet, name: &str) -> Notation {
+        set.notations.iter().find(|notation| notation.name == name).expect("there").clone()
     }
 
     #[test]

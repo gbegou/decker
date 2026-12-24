@@ -44,3 +44,4 @@ signatures = { inst = "m", orcidID = "m" }
 style = "springer-lecture-notes-in-computer-science"
 latex = "splncs04"
 natbib = "numbers"
+nameless = true

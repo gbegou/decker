@@ -30,6 +30,7 @@
 //! | `parse.rs` | [`BibFile::parse`] |
 //! | `write.rs` | [`BibFile::write`] |
 //! | `edit.rs` | [`BibFile::put`], [`BibFile::remove`], [`BibFile::merge`], [`BibFile::problems`] |
+//! | `classic.rs` | [`BibSource::for_bibtex`]: a file for BibLaTeX as BibTeX reads it |
 //! | `keys.rs` | [`bib_keys`]: the keys of a bibliography file, BibTeX or Hayagriva |
 //! | `source.rs`, `render.rs`, `import.rs` | [`BibSource`]: a file edited without touching what is not edited, and importing into it |
 //! | `keywords.rs` | [`Keywords`]: the `keywords` field, near-duplicates, [`BibSource::change_keyword`] |
@@ -56,6 +57,7 @@
 //! assert!(bib.write().starts_with("@book{knuth1984,\n  title  = {The {\\TeX}book},\n"));
 //! ```
 
+mod classic;
 mod edit;
 mod identity;
 mod import;
@@ -75,6 +77,8 @@ mod strings;
 mod tests;
 mod verbatim;
 mod write;
+
+use unicode_normalization::UnicodeNormalization;
 
 pub use edit::BibProblem;
 pub use identity::{duplicates, Known};
@@ -157,6 +161,29 @@ impl BibEntry {
         people.split(" and ").map(str::trim).filter(|name| !name.is_empty()).map(family_name).collect()
     }
 
+    /// The authors as a sentence names them: "Knuth", "Knuth and Lamport", "Knuth et al."; empty without
+    /// authors or editors. `and` is the word between two names, in the language of the sentence.
+    ///
+    /// ```
+    /// use decker_science::bib::BibEntry;
+    ///
+    /// let mut entry = BibEntry::default();
+    /// entry.set("author", "Lamport, Leslie and Knuth, Donald");
+    /// assert_eq!(entry.named("et"), "Lamport et Knuth");
+    /// // BibTeX writes "and others" for the authors that are not listed.
+    /// entry.set("author", "Lamport, Leslie and others");
+    /// assert_eq!(entry.named("and"), "Lamport et al.");
+    /// ```
+    pub fn named(&self, and: &str) -> String {
+        let names = self.authors();
+        match names.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
+            [] => String::new(),
+            [one] => (*one).to_string(),
+            [one, two] if *two != "others" => format!("{one} {and} {two}"),
+            [one, ..] => format!("{one} et al."),
+        }
+    }
+
     /// Where the work appeared: the journal, the book or the series, as plain text.
     pub fn container(&self) -> String {
         let name = ["journal", "journaltitle", "booktitle", "series", "school", "institution", "publisher"]
@@ -176,7 +203,8 @@ impl BibEntry {
     /// A key from the first author and the year (`knuth1984`), ASCII only; `entry` for an
     /// entry with neither.
     pub fn suggested_key(&self) -> String {
-        let author: String = self.first_author().chars().filter(char::is_ascii_alphanumeric).collect();
+        // `nfd` takes a letter and its accent apart: "Müller" gives "muller", not "mller".
+        let author: String = self.first_author().nfd().filter(char::is_ascii_alphanumeric).collect();
         let key = format!("{}{}", author.to_lowercase(), self.year());
         if key.is_empty() {
             "entry".into()
@@ -192,12 +220,15 @@ fn family_name(first: &str) -> String {
     let family = match first.split_once(',') {
         // "Family, Given".
         Some((family, _)) => family.trim(),
-        // "Given {von Family}": a braced name is one word.
-        None if first.ends_with('}') => first[first.rfind('{').unwrap_or(0)..].trim(),
+        // "Given {von Family}": a braced name is one word. In "Paul Erd{\H{o}}s" the braces are those
+        // of an accent, inside a word.
+        None if first.ends_with('}') && (first.starts_with('{') || first.contains(" {")) => {
+            first[first.rfind(" {").unwrap_or(0)..].trim()
+        }
         // "Given Family".
         None => first.rsplit(' ').next().unwrap_or(""),
     };
-    family.chars().filter(|c| !"{}\\\"'`^~".contains(*c)).collect()
+    plain(family)
 }
 
 /// A piece of a file: an entry, or text kept as it is.

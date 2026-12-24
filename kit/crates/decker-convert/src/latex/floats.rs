@@ -7,6 +7,7 @@
 use decker_doc::{Align, Block, Code, Diagnostic, Figure, Picture, Place, Table};
 
 use super::blocks::label;
+use super::letters::literate;
 use super::Writer;
 
 impl Writer<'_> {
@@ -206,6 +207,11 @@ impl Writer<'_> {
         }
         if let Some(label) = &block.attrs.label {
             options.push(format!("label={{{label}}}"));
+        }
+        let (letters, beyond) = literate(&code.source, self.engine);
+        self.beyond.extend(beyond);
+        if !letters.is_empty() {
+            options.push(letters);
         }
         let options = if options.is_empty() { String::new() } else { format!("[{}]", options.join(", ")) };
         format!("\\begin{{lstlisting}}{options}\n{}\n\\end{{lstlisting}}", code.source.trim_end_matches('\n'))

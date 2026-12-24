@@ -72,17 +72,23 @@ impl Writer<'_> {
         let mut part = Part::new(format!("The notes of slide {}", rank + 1), Some(rank));
         part.relations.id("notesMaster", "../notesMasters/notesMaster1.xml");
         part.relations.id("slide", &format!("../slides/slide{}.xml", rank + 1));
-        let mut paragraphs = String::new();
-        for line in lines(&slide.notes) {
-            paragraphs.push_str(&self.paragraph(&mut part, &Paragraph { text: line, ..Paragraph::default() }));
-        }
+        // Written twice when it holds a formula, as a shape of the slide is: PowerPoint refuses
+        // Office math that stands in a part without its stand-in.
+        let body = self.twice(&mut part, |writer, part| {
+            let mut paragraphs = String::new();
+            for line in lines(&slide.notes) {
+                paragraphs.push_str(&writer.paragraph(part, &Paragraph { text: line, ..Paragraph::default() }));
+            }
+            format!(
+                "<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Notes\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr>\
+                 <p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/>\
+                 <a:lstStyle/>{paragraphs}</p:txBody></p:sp>"
+            )
+        });
         let xml = format!(
             "{HEAD}<p:notes {NAMESPACES}><p:cSld>{TREE_START}<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Slide Image\"/>\
              <p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr>\
-             <p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr>\
-             <p:cNvPr id=\"3\" name=\"Notes\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr>\
-             <p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>\
-             {paragraphs}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>\
+             <p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp>{body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>\
              </p:notes>"
         );
         (xml, part.relations)

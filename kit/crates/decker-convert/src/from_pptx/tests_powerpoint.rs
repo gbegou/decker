@@ -429,7 +429,9 @@ fn a_file_libreoffice_wrote_is_read() {
     for rank in 0..3 {
         assert_eq!(title(found, rank), title(&presentation, rank), "slide {}", rank + 1);
     }
-    assert_eq!(found.slides()[0].notes.to_plain(), presentation.slides()[0].notes.to_plain());
+    // LibreOffice keeps of a formula in the notes the text beside it.
+    let notes = presentation.slides()[0].notes.to_plain().replace('\u{fffc}', "h");
+    assert_eq!(found.slides()[0].notes.to_plain(), notes);
     let pictures = found.slides()[1].elements.iter().filter(|element| matches!(element.kind, ElementKind::Picture(_)));
     assert_eq!(pictures.count(), 1);
 }

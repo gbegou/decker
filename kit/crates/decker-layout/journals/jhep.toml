@@ -33,3 +33,4 @@ signatures = { emailAdd = "m" }
 
 [bibliography]
 latex = "JHEP"
+nameless = true

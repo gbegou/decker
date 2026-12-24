@@ -7,9 +7,9 @@
 //!
 //! decker measures a crop in points of the picture's natural size, which is read from the
 //! header of its file as the Word export does ([`crate::docx::pictures::size`]). PNG, JPEG
-//! and GIF pictures go in as they are (PowerPoint plays an animated GIF); SVG and PDF
-//! pictures, which PowerPoint does not take alone, are reported and a placeholder stands
-//! in their place.
+//! and GIF pictures go in as they are (PowerPoint plays an animated GIF); SVG, PDF and WebP
+//! pictures, which PowerPoint does not take alone, are painted as PNG (`crate::painted`), and an
+//! SVG goes in the file beside its PNG.
 
 use std::path::{Component, Path};
 
@@ -20,11 +20,21 @@ use super::markup::{share, Orientation};
 use super::{Part, Writer};
 use crate::docx::pictures::{size, Media};
 
+/// A picture of the package.
+struct Stored {
+    /// The name of its file in `ppt/media/`.
+    name: String,
+    /// The name of the SVG it was painted from.
+    svg: Option<String>,
+    /// Its natural size, in points.
+    natural: (f64, f64),
+}
+
 impl Writer<'_> {
     /// A picture, or a placeholder that says why it is not there.
     pub(super) fn picture(&mut self, part: &mut Part, placed: &Placed<'_>, picture: &PictureBox) -> String {
         let source = &picture.picture.source;
-        let (name, natural) = match self.media_of(source) {
+        let Stored { name, svg, natural } = match self.media_of(source) {
             Ok(found) => found,
             Err(why) => {
                 let place = part.place.clone();
@@ -38,6 +48,8 @@ impl Writer<'_> {
             self.warn(&place, "pptx.caption", "PowerPoint pictures have no caption: the caption was left out.");
         }
         let id = part.relations.id("image", &format!("../media/{name}"));
+        let svg = svg.map(|name| part.relations.id("image", &format!("../media/{name}")));
+        let blip = crate::painted::blip(&id, svg.as_deref());
         let crop = picture.picture.crop.unwrap_or_default();
         // Each cut as a share of the picture's natural size, off its edge.
         let cut = |cut: f64, whole: f64| if whole > 0.0 { share(cut.max(0.0) / whole) } else { 0 };
@@ -55,7 +67,7 @@ impl Writer<'_> {
         };
         format!(
             "<p:pic><p:nvPicPr>{}<p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>\
-             <p:blipFill><a:blip r:embed=\"{id}\"/>{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
+             <p:blipFill>{blip}{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
              <p:spPr>{}{}</p:spPr></p:pic>",
             placed.identity(&picture.picture.alt),
             placed.frame("a:xfrm", orientation),
@@ -85,9 +97,8 @@ impl Writer<'_> {
         }
     }
 
-    /// The name of a picture in `ppt/media/`, putting it there the first time, and its
-    /// natural size in points.
-    fn media_of(&mut self, source: &str) -> Result<(String, (f64, f64)), String> {
+    /// A picture of `ppt/media/`, put there the first time.
+    fn media_of(&mut self, source: &str) -> Result<Stored, String> {
         if source.is_empty() || !Path::new(source).components().all(|part| matches!(part, Component::Normal(_))) {
             return Err(String::from("the file is outside the presentation folder"));
         }
@@ -96,21 +107,28 @@ impl Writer<'_> {
             "png" => "png",
             "jpg" | "jpeg" => "jpeg",
             "gif" => "gif",
-            "svg" | "pdf" => return Err(format!("PowerPoint does not take .{extension} pictures; convert it to PNG")),
+            painted if crate::painted::is_painted(painted) => "png",
             other => return Err(format!("PowerPoint does not take .{other} pictures")),
         };
         if let Some(media) = self.media.iter().find(|media| media.source == source) {
             let natural = size(&media.bytes).map(|size| size.points()).unwrap_or_default();
-            return Ok((media.name.clone(), natural));
+            return Ok(Stored { name: media.name.clone(), svg: media.svg_name(), natural });
         }
-        let bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+        let mut bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+        let mut svg = None;
+        if crate::painted::is_painted(&extension) {
+            svg = (extension == "svg").then(|| bytes.clone());
+            bytes = crate::painted::painted(&mut self.engine, &extension, bytes)?;
+        }
         let natural = size(&bytes).ok_or("the picture size could not be read")?.points();
         if natural.0 <= 0.0 || natural.1 <= 0.0 {
             return Err(String::from("the file is empty"));
         }
         let name = format!("image{}.{kind}", self.media.len() + 1);
-        self.media.push(Media { source: source.to_string(), name: name.clone(), bytes });
-        Ok((name, natural))
+        let media = Media { source: source.to_string(), name: name.clone(), bytes, svg };
+        let svg = media.svg_name();
+        self.media.push(media);
+        Ok(Stored { name, svg, natural })
     }
 }
 

@@ -27,6 +27,26 @@ pub(crate) fn resolve(name: &str) -> Option<&'static str> {
     symbol.get(modifiers).map(|(value, _)| value.trim_end_matches(['\u{fe0e}', '\u{fe0f}']))
 }
 
+/// The character of a formula that is one symbol and nothing else, by its name (`alpha`) or by the signs
+/// Typst has for it (`<=`); `None` for any other formula, letters and digits among them.
+pub(crate) fn sign(formula: &str) -> Option<&'static str> {
+    /// The signs typed with the keys of a keyboard.
+    const TYPED: [(&str, &str); 9] = [
+        ("-", "−"),
+        ("<=", "≤"),
+        (">=", "≥"),
+        ("!=", "≠"),
+        ("->", "→"),
+        ("<-", "←"),
+        ("=>", "⇒"),
+        ("'", "′"),
+        ("''", "″"),
+    ];
+    let formula = formula.trim();
+    let typed = TYPED.iter().find(|(typed, _)| *typed == formula).map(|(_, sign)| *sign);
+    typed.or_else(|| resolve(formula).filter(|sign| !sign.is_ascii()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::resolve;

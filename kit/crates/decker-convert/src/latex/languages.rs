@@ -12,6 +12,7 @@
 
 use decker_doc::{Block, BlockId, Diagnostic, Place};
 
+use super::letters::{breaks_anywhere, Engine};
 use super::Writer;
 use crate::languages::{babel, babel_or_english, same, NO_PROOFING};
 
@@ -98,9 +99,23 @@ impl Writer<'_> {
         }
     }
 
-    /// The line that loads `babel`: every language the text uses, the main one (the
+    /// The lines that load `babel` with its options.
+    ///
+    /// For LuaLaTeX, it also breaks the lines of Chinese and Japanese between any two characters, where
+    /// `text` has some.
+    pub(super) fn babel_lines(&self, options: &str, text: &str) -> String {
+        let mut lines = format!("\\usepackage[{options}]{{babel}}\n");
+        if self.engine == Engine::Lua && text.chars().any(breaks_anywhere) {
+            lines.push_str("\\babelprovide[import,onchar=ids]{japanese}\n");
+        }
+        lines
+    }
+
+    /// The options of `babel`: every language the text uses, the main one (the
     /// document's) last.
-    pub(super) fn babel_line(&mut self) -> String {
+    ///
+    /// For LuaLaTeX, `babel` also sets Arabic and Hebrew from right to left, where `text` has some.
+    pub(super) fn babel_options(&mut self, text: &str) -> String {
         let tag = self.document.meta.language.clone();
         let main = match babel_or_english(&tag) {
             Some(name) => name,
@@ -116,6 +131,10 @@ impl Writer<'_> {
         };
         let mut options: Vec<&str> = self.languages.iter().copied().filter(|name| *name != main).collect();
         options.push(main);
-        format!("\\usepackage[{}]{{babel}}\n", options.join(","))
+        let lua = self.engine == Engine::Lua;
+        if lua && text.chars().any(|character| matches!(character, '\u{590}'..='\u{8ff}')) {
+            options.insert(0, "bidi=basic");
+        }
+        options.join(",")
     }
 }

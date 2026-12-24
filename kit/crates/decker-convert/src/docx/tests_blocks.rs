@@ -1,7 +1,7 @@
 //! Tests of the Word export of the blocks: styles, headings, lists, formulas, figures,
 //! tables, numbers and references, citations, the title block and the page.
 
-use super::tests::{body, exported, part, PAPER};
+use super::tests::{body, exported, folder, part, parts, read, PAPER};
 
 #[test]
 fn characters_keep_their_styles() {
@@ -111,6 +111,25 @@ fn figures_are_pictures_of_their_size_with_a_numbered_caption() {
     assert!(document.contains(">The tank.</w:t>"), "{document}");
     // The panels are a table, lettered.
     assert!(document.contains(">(a)</w:t>") && document.contains(">(b)</w:t>"), "{document}");
+}
+
+/// Word draws an SVG from the picture named in the extension of the `blip`, and versions before 2016 the
+/// PNG the `blip` itself names. Without the PNG, or with an SVG alone, the picture is a red cross.
+#[test]
+fn an_svg_goes_with_a_png_of_it() {
+    let place = folder();
+    let drawing =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\"/></svg>";
+    std::fs::write(place.path().join("figures/plan.svg"), drawing).expect("written");
+    let written = super::write(&read("![A drawing.](figures/plan.svg)\n"), None, place.path()).expect("written");
+    assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+    let parts = parts(&written.bytes);
+    assert!(parts["word/media/image1.png"].starts_with(b"\x89PNG"));
+    assert_eq!(parts["word/media/image1.svg"], drawing.as_bytes());
+    let document = part(&parts, "word/document.xml");
+    assert!(document.contains("<a:blip r:embed=\"rIdImage1\">") && document.contains(":svgBlip"), "{document}");
+    assert!(part(&parts, "[Content_Types].xml").contains("image/svg+xml"));
+    assert!(part(&parts, "word/_rels/document.xml.rels").contains("media/image1.svg"));
 }
 
 #[test]

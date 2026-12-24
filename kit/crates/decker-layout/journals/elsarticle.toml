@@ -42,3 +42,4 @@ signatures = { ead = "om", corref = "m", fnref = "m", cortext = "om", fntext = "
 [bibliography]
 style = "elsevier-with-titles"
 latex = "elsarticle-num"
+nameless = true

@@ -167,7 +167,11 @@ impl Importer<'_> {
                     body: argument.to_vec(),
                 };
                 let formula = self.formula(&math, node);
-                out.push(Inline::math(&formula.typst));
+                // A sign alone is a character of the text: `\ensuremath{\alpha}` is how the export writes `α`.
+                out.push(match crate::math::symbols::sign(&formula.typst) {
+                    Some(sign) => Inline::run(sign, style.clone()),
+                    None => Inline::math(&formula.typst),
+                });
             }
             name if SILENT.contains(&name) => {}
             _ if self.marked(command, style, out) => {}

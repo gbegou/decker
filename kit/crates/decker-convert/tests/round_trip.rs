@@ -22,6 +22,7 @@ struct Piece {
 /// The pieces every format is to give back.
 const PIECES: &[Piece] = &[
     Piece { name: "styles", text: "Plain, **bold**, *italic*, ***both***, `code`, a^2^ and H~2~O.\n" },
+    Piece { name: "signs", text: "An α of 3 ± 1, x ≤ 2 × 10, → and ∞; 日本, Волна.\n" },
     Piece { name: "characters", text: "50 % of \\$5 & more \\#1, a_b, {x}, ~ and “quotes” — é ß Ω.\n" },
     Piece { name: "headings", text: "# One {#sec:one}\n\n## Two\n\n### Three\n\n# Four {.unnumbered}\n" },
     Piece { name: "appendix", text: "# One\n\nText.\n\n# Data {#sec:data .appendix}\n\nMore, see @sec:data.\n" },
