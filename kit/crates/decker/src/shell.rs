@@ -35,6 +35,7 @@ pub fn start(asked: &Asked) {
     failure::hide_no_display();
     diagnosis::start(asked.app.program(), how);
     failure::watch_main_thread(asked.clone());
+    failure::need_display(asked.app);
     identity::announce(asked.app);
 }
 

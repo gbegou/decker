@@ -3,7 +3,7 @@
 The decker logo: a terrier (the Decker terrier) in front of a slide, with a D tile.
 `decker_logo.py` draws it, with no dependency: the traced dog and the Montserrat ExtraBold
 outlines of the lettering are embedded (Montserrat is under the SIL Open Font License, which
-allows this).
+allows this). `install_icons.py` makes the icons of the programs from its drawings.
 
 | File | Use |
 | --- | --- |
@@ -17,7 +17,16 @@ To draw the four files again, at the root of the repository:
 python3 branding/decker_logo.py branding
 ```
 
-The icons that the programs carry are in `kit/crates/decker/icons/`, a folder for each app: the same drawing for
-Write, Stage and Talk, others for Library. `install_icons.py`, which made them from these files, **does not run
-any more**: it writes in the folders of the first version of decker, which are gone. Until it is brought up to date,
-an icon that changes is replaced by hand.
+Then, to make the icons of the programs from them (`npm ci` done in `kit/apps`, and a Chromium for Playwright):
+
+```bash
+python3 branding/install_icons.py
+```
+
+It writes `kit/crates/decker/icons/{write,stage,talk}/`, where the program and the installers take them: the same icon
+for the three apps, with the simplified drawing up to 64 px. On 24 December 2026 it gave the pictures that are there,
+pixel for pixel; some files differ by a few bytes, in how the PNG is packed. When the drawing did not change, drop what it wrote
+with `git checkout kit/crates/decker/icons`.
+
+decker Library has icons of its own, in `kit/crates/decker/icons/library/`: one for the app, one for a bibliography,
+one for notations. Their drawings were not kept, only the pictures.

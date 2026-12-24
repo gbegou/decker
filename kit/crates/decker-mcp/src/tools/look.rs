@@ -1,4 +1,10 @@
 //! The tools that find documents and read them, piece by piece.
+//!
+//! A document can be longer than what an assistant can hold. So `outline` gives the headings, each
+//! with the id of its block, and `read` gives a section or a run of blocks, about [`ROOM`] letters
+//! at most: an answer cut short says which id to go on from. The text is decker's Markdown, the form
+//! it has in `document.md` and in which `edit_document` takes it back. A presentation is read by
+//! `slides_read.rs`, which these tools call.
 
 use std::path::Path;
 

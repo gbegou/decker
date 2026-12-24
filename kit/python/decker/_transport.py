@@ -281,10 +281,12 @@ class _Shared:
             listener(event)
 
     def _stop(self) -> None:
+        """Ends the program, when Python itself ends."""
         with self._lock:
             self._stop_locked()
 
     def _stop_locked(self) -> None:
+        """The same for a caller that holds the lock already (it cannot be taken twice)."""
         host, self._host, self._users = self._host, None, 0
         if host is not None:
             host.close()

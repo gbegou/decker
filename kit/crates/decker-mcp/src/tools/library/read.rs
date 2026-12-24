@@ -1,4 +1,8 @@
 //! Reading a library: finding entries, reading them whole, reading the papers attached to them.
+//!
+//! In three depths, from many entries to one: `search_library` gives a line for each entry, `read_entries`
+//! all the fields of a few, with what each lacks and the entries like it, and `read_paper` the
+//! text of some pages of the PDF attached to one. The constants below bound each answer.
 
 use std::collections::HashSet;
 

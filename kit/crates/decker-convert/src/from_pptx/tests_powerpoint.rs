@@ -103,7 +103,7 @@ fn master() -> String {
     )
 }
 
-/// A layout: a centred title slide, or a title and content that place nothing.
+/// A layout: a centered title slide, or a title and content that place nothing.
 fn layout(title_slide: bool) -> String {
     let (name, kind, shapes) = if title_slide {
         let centred = "<a:lstStyle><a:lvl1pPr algn=\"ctr\"><a:defRPr sz=\"6000\"/></a:lvl1pPr></a:lstStyle>";
@@ -134,7 +134,7 @@ fn layout(title_slide: bool) -> String {
     )
 }
 
-/// The first slide: a centred title and a subtitle that inherit everything, and a wipe.
+/// The first slide: a centered title and a subtitle that inherit everything, and a wipe.
 fn first_slide() -> String {
     let title = placeholder(2, "Title 1", "<p:ph type=\"ctrTitle\"/>", "", &paragraph("", "Tides"));
     let subtitle =

@@ -1,17 +1,15 @@
-//! The texts written by this crate are, byte for byte, those the old implementation
-//! wrote.
+//! The texts written by this crate are, byte for byte, those the first decker wrote.
 //!
-//! The files of `tests/golden/` were written by the old code
-//! (`crates/deck-core/src/notations.rs`, before the rebuild) from the two notation files
-//! next to them: `example.toml`, which is the documented example
+//! The files of `tests/golden/` were written by the first decker (before all of it was written
+//! again in `kit/`; only git's history has it) from the two notation files next to them: `example.toml`, which is the documented example
 //! (`examples/notations.toml`), and `prefixed.toml`, which has names with a prefix. A
-//! document made with the old decker relies on these texts: a difference here is a change
-//! of behaviour, to be made on purpose or not at all.
+//! document made with it relies on these texts: a difference here is a change
+//! of behavior, to be made on purpose or not at all.
 //!
 //! One change was made on purpose: the Typst modules (`*.typ`) now let a symbol or an
 //! acronym that differs between languages follow the language of the passage where it is
 //! printed (`notation-in-language`), so they were written again by
-//! `regenerate_the_typst_goldens`. The LaTeX and TOML files are still the old code's.
+//! `regenerate_the_typst_goldens`. The LaTeX and TOML files are still the first decker's.
 
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -88,10 +86,10 @@ fn the_latex_file_is_the_one_the_old_code_wrote() {
     assert_eq!(prefixed, include_str!("golden/prefixed.nomencl.tex"));
 }
 
-/// Strings are written the way the old code wrote them. It chose a literal string (single
+/// Strings are written the way the first decker wrote them. It chose a literal string (single
 /// quotes) when that avoids doubling backslashes, and left the others to the `toml` crate,
 /// which has its own preferences: three quotes around a text that holds a quote or a line
-/// break. The expected texts below were printed by the old code.
+/// break. The expected texts below were printed by it.
 #[test]
 fn awkward_strings_are_quoted_as_the_old_code_quoted_them() {
     let cases = [

@@ -31,7 +31,7 @@ use crate::pptx::markup::{OFFICE, OFFICE_ACCENTS};
 #[derive(Debug, Clone)]
 pub(super) struct Spot {
     /// PowerPoint's kind: `title`, `subTitle`, `dt`, `ftr`, `sldNum`, or `body` for any
-    /// other (a centred title is a `title`).
+    /// other (a centered title is a `title`).
     pub kind: String,
     /// Its index, 0 for none.
     pub index: u32,
@@ -321,7 +321,7 @@ pub(super) fn placeholder_of<'a, 'input>(node: Node<'a, 'input>) -> Option<Node<
     child(child(names, P, "nvPr")?, P, "ph")
 }
 
-/// The kind and index of a placeholder (`p:ph`): a centred title is a title, and every
+/// The kind and index of a placeholder (`p:ph`): a centered title is a title, and every
 /// kind decker does not name (content, picture, table…) a body.
 pub(super) fn kind_of(ph: Node<'_, '_>) -> (String, u32) {
     let kind = match ph.attribute("type").unwrap_or("body") {

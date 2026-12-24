@@ -8,8 +8,8 @@
 //! columns is set).
 //!
 //! The running head and foot are parts of their own (`word/header1.xml`,
-//! `word/footer1.xml`), each one paragraph with a centred and a right tab stop: the left,
-//! centre and right places of the layout are set apart by tabs. Their fields (the page,
+//! `word/footer1.xml`), each one paragraph with a centered and a right tab stop: the left,
+//! center and right places of the layout are set apart by tabs. Their fields (the page,
 //! the number of pages, the current section) are Word fields.
 
 use decker_layout::{HeadPiece, ResolvedHeads};

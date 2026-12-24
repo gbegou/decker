@@ -1,5 +1,11 @@
 //! Proposing: an entry, values of fields, a summary, keywords, a notation. The person takes or
 //! leaves each in the window of the library.
+//!
+//! Nothing here writes in a library: proposals are kept in a file of the settings folder
+//! ([`Proposals`]), which the window reads. One is checked before it is kept, so that the person is
+//! not shown what cannot be taken: the entry it changes exists, the keys a summary cites are in the
+//! library, a new entry has a title and is not there already. The answer names the new keywords that are nearly one the library
+//! has, which an assistant should then use.
 
 use std::collections::BTreeMap;
 

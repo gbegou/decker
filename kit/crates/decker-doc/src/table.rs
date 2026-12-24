@@ -10,7 +10,7 @@ pub enum Align {
     /// To the left.
     #[default]
     Left,
-    /// Centred.
+    /// Centered.
     Center,
     /// To the right.
     Right,

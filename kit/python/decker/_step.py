@@ -18,15 +18,25 @@ class Steppable(Protocol):
     _step_depth: int
     _pending: list[dict[str, Any]]
 
-    def _call(self, kind: str, **fields: Any) -> dict[str, Any]: ...
+    def _call(self, kind: str, **fields: Any) -> dict[str, Any]:
+        """Sends a call about this document and waits for the reply."""
+        ...
 
-    def _flush(self) -> None: ...
+    def _flush(self) -> None:
+        """Sends the changes that are queued."""
+        ...
 
-    def _invalidate(self) -> None: ...
+    def _invalidate(self) -> None:
+        """Forgets what was read, so that the next question is asked again."""
+        ...
 
 
 class Step:
-    """The context manager of ``step``."""
+    """The context manager of ``step``.
+
+    Steps may be nested (a function with a step of its own, called inside another): only the
+    outermost one is a step for the program, which is what ``_step_depth`` counts.
+    """
 
     def __init__(self, owner: Steppable, name: str) -> None:
         self._owner = owner

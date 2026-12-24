@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-# The built-in dictionaries keep their own licences: see dictionaries/*/LICENSE.
+# The built-in dictionaries keep their own licenses: see dictionaries/*/LICENSE.
 include = ["src/**", "dictionaries/**", "Cargo.toml"]
 
 [dependencies]

@@ -20,7 +20,7 @@ use crate::math::from_omml;
 #[derive(Debug, Clone, Default)]
 pub(super) struct Line {
     /// The elements of its text, in order, each run as Word had it (not yet merged with
-    /// its neighbours, so that the citations of decker's export can be told by their
+    /// its neighbors, so that the citations of decker's export can be told by their
     /// runs).
     pub inlines: Vec<Inline>,
     /// The bookmarks it holds.

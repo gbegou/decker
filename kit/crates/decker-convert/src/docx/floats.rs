@@ -7,7 +7,7 @@
 //! sections (2.1) are written as text: Word's counters cannot print them simply.
 //!
 //! A numbered equation is a table of three cells without borders: an empty one, the
-//! formula, centred, and its number, at the right. This is how Word's own templates set
+//! formula, centered, and its number, at the right. This is how Word's own templates set
 //! them, and it keeps the formula displayed (`m:oMathPara`) while the number is beside it.
 
 use decker_doc::{Block, Code, Equation, Figure};

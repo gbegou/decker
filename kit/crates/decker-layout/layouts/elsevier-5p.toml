@@ -1,5 +1,5 @@
 # Elsevier's journals, as `elsarticle` sets them with its option `5p`: A4, two columns
-# of 10 pt type in a block of 522 by 682 TeX points, centred. The page is approximate;
+# of 10 pt type in a block of 522 by 682 TeX points, centered. The page is approximate;
 # the LaTeX export uses the class itself.
 base = "Elsevier 5p"
 

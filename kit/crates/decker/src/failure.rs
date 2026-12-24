@@ -5,10 +5,14 @@
 //! problem, and offers the report; the session offers the work that was not saved. An app that
 //! fails again right after is left closed, with the reason in a small window of the system.
 //!
-//! One failure is no mistake of decker: Linux without a display (over ssh, on a server). The library
-//! of the windows panics then too; the person is told in a sentence, and the panic is only in the log.
+//! One failure is no mistake of decker: Linux without a display (over ssh, on a server). It is looked
+//! for before a window is asked for ([`need_display`]). When a display is named and does not answer,
+//! the library of the windows panics: the person is told the same sentence, and the panic is only in
+//! the log.
 
+use std::ffi::OsString;
 use std::panic::PanicHookInfo;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread::ThreadId;
 
@@ -19,6 +23,32 @@ use decker_mode::{App, Start};
 /// The options that say an app is run by another through pipes (decker Talk by decker Stage):
 /// started again it would have nobody to talk to.
 const JOINED: &str = "--follow";
+
+/// Ends an app that has no display to open its window on, with the reason. For Linux: the other
+/// systems always have one.
+pub fn need_display(app: App) {
+    if cfg!(target_os = "linux") && !has_display(|name| std::env::var_os(name)) {
+        log::error!("no display: neither DISPLAY nor WAYLAND_DISPLAY is set");
+        end_without_display(app);
+    }
+}
+
+/// Whether the variables of the system name a display.
+fn has_display(variable: impl Fn(&str) -> Option<OsString>) -> bool {
+    let named = |name: &str| variable(name).filter(|value| !value.is_empty());
+    // `GDK_BACKEND` may ask for a display of another kind. Without `WAYLAND_DISPLAY`, a program of
+    // Wayland tries the display named `wayland-0`.
+    let usual = || named("XDG_RUNTIME_DIR").is_some_and(|folder| Path::new(&folder).join("wayland-0").exists());
+    ["DISPLAY", "WAYLAND_DISPLAY", "GDK_BACKEND"].into_iter().any(|name| named(name).is_some()) || usual()
+}
+
+/// Tells that there is no display, and ends the app.
+fn end_without_display(app: App) -> ! {
+    tell(&no_display(app));
+    // The reason was told: the next start need not say that this one failed.
+    diagnosis::end();
+    std::process::exit(1);
+}
 
 /// What the library of the windows says, as it panics, when Linux has no display for it.
 const NO_DISPLAY: &str = "Failed to initialize gtk";
@@ -62,10 +92,7 @@ pub fn watch_main_thread(asked: Start) {
             return;
         }
         if is_no_display(info) {
-            tell(&no_display(asked.app));
-            // The reason was told: the next start need not say that this one failed.
-            diagnosis::end();
-            std::process::exit(1);
+            end_without_display(asked.app);
         }
         start_again(&asked);
     }));
@@ -126,6 +153,21 @@ pub fn tell(sentence: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_display_is_named_by_the_variables_of_the_system() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let runtime = folder.path().to_str().expect("a name").to_string();
+        let with = |set: &[(&str, &str)]| {
+            has_display(|name| set.iter().find(|(known, _)| *known == name).map(|(_, value)| OsString::from(value)))
+        };
+        assert!(with(&[("DISPLAY", ":0")]));
+        assert!(with(&[("WAYLAND_DISPLAY", "wayland-1")]));
+        assert!(!with(&[]) && !with(&[("DISPLAY", "")]));
+        assert!(!with(&[("XDG_RUNTIME_DIR", &runtime)]));
+        std::fs::write(folder.path().join("wayland-0"), "").expect("written");
+        assert!(with(&[("XDG_RUNTIME_DIR", &runtime)]));
+    }
 
     #[test]
     fn a_missing_display_is_told_from_the_other_failures() {

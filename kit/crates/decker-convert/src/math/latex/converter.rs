@@ -1,5 +1,14 @@
 //! The walk through the syntax tree of a formula: sequences, text, symbols, names,
 //! attachments, fractions and roots. The calls of functions are in `functions.rs`.
+//!
+//! [`Converter::node`] is the heart: it looks at the kind of a node of Typst's tree and calls the
+//! function for it, which calls `node` again on the parts. Each writes at the end of an [`Out`]:
+//! the LaTeX so far, with what must be known of it afterwards (whether it is taller than a line, for
+//! `\left` and `\right`). A part that needs braces or a decision of its own is written in an `Out` of
+//! its own first ([`Converter::group`]), then added.
+//!
+//! A kind of node that is not in the list of `node` is an error, not a guess: to convert one more,
+//! add its line there.
 
 use std::collections::BTreeSet;
 

@@ -15,7 +15,7 @@ width: Length,
  */
 height: Length, 
 /**
- * The margins.
+ * The blank left on the four sides of the block of text.
  */
 margins: Margins, 
 /**

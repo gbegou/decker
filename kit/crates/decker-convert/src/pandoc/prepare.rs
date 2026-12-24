@@ -1,5 +1,10 @@
 //! The copy of a document that pandoc reads as it is: TeX math, tracked changes accepted,
 //! no comments, acronyms as words, no index marks.
+//!
+//! `mod.rs` says why a copy, and what differs in it. [`Preparer::document`] makes it: `block` for
+//! each block, [`Preparer::text`] for each text in one, and a function for each element that changes
+//! (`formula`, `acronym`). What pandoc cannot be told is added to the warnings with its place, and
+//! the export goes on.
 
 use std::collections::BTreeSet;
 

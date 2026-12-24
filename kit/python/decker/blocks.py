@@ -110,6 +110,7 @@ class Block:
     # --- for the subclasses ------------------------------------------------------
 
     def _data(self) -> dict[str, Any]:
+        """The program's record of the block, as it is now; not a copy, so not to be changed."""
         return self._document._block_data(self.id)
 
     def _words(self) -> str:
@@ -132,6 +133,7 @@ class Block:
         raise TypeError(f"A {self.kind} has no text to comment on.")
 
     def _body_length(self) -> int:
+        """The length of the block's own text, as the program counts it (see :func:`places`)."""
         value = self._data()["kind"].get("value") or {}
         return len(places(value.get("text", [])))
 

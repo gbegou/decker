@@ -1,7 +1,8 @@
 // Windows: one installer, `decker-<version>-setup.exe`, made with NSIS from `windows.nsi`.
 //
-// This file lays the files out in a "staging" folder (what will be in the install folder:
-// the program and the small one of the terminal, the icons, the Python package, the notices) and runs `makensis` on the script.
+// This file lays the files out in a "staging" folder (what will be in the install folder: the
+// program and the small one of the terminal, the icons, the Python package, the notices) and runs
+// `makensis` on the script.
 // Run from PowerShell or an Anaconda Prompt; nothing here needs a Unix shell.
 //
 // Run by CI at each push (.github/workflows/kit.yml). See docs/dev/installer.md, "First test on Windows".

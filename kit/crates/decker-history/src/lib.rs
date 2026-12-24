@@ -37,7 +37,7 @@
 //!
 //! A document is *shared* through a place that every co-author can reach: a
 //! repository on a git host, or simply a folder they all see (a network drive, a
-//! synchronised folder). Each person *sends* their versions there and *receives* those
+//! synchronized folder). Each person *sends* their versions there and *receives* those
 //! of the others (`share.rs`).
 //!
 //! | here | in git |

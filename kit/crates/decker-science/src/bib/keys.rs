@@ -67,8 +67,7 @@ mod tests {
         assert!(bib_keys("").is_empty() && bib_keys("no entry here").is_empty());
     }
 
-    /// In the old code this test was ignored as a known bug: the keys were read one entry
-    /// per line. They are now read by the parser itself.
+    /// A file written by hand may have two entries on a line, or an entry over several.
     #[test]
     fn the_keys_of_a_file_written_by_hand_are_those_of_the_bib_parser() {
         for text in [

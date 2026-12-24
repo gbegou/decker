@@ -66,7 +66,7 @@ impl Text {
     }
 
     /// The tracked changes of the text, each with the range of places it covers, in order.
-    /// Neighbouring elements changed the same way by the same person are given as one
+    /// Neighboring elements changed the same way by the same person are given as one
     /// range, with the date of the first: a word typed while the clock went from one
     /// second to the next is one insertion, not two.
     ///

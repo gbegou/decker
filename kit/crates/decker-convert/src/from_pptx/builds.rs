@@ -45,7 +45,7 @@ const P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 enum Change {
     /// The opacity, to this value.
     Opacity(f64),
-    /// The centre, by these shares of the slide across and down.
+    /// The center, by these shares of the slide across and down.
     Move(f64, f64),
     /// The size, by these factors across and down.
     Scale(f64, f64),
@@ -86,7 +86,7 @@ struct Track {
     rect: Rect,
     /// The rotation before the step.
     rotation: f64,
-    /// The move of the step's centre, in shares of the slide, and its scale.
+    /// The move of the step's center, in shares of the slide, and its scale.
     motion: (f64, f64, f64, f64),
 }
 
@@ -296,7 +296,7 @@ fn hidden() -> Changes {
     Changes { opacity: Some(0.0), ..Changes::default() }
 }
 
-/// What one behaviour of an emphasis or a motion changes; `None` for what decker cannot
+/// What one behavior of an emphasis or a motion changes; `None` for what decker cannot
 /// play.
 fn change(behaviour: Node<'_, '_>, scheme: &Scheme) -> Option<Change> {
     let attribute = descendant(behaviour, P, "attrName").and_then(|name| name.text()).unwrap_or_default();
@@ -329,7 +329,7 @@ fn change(behaviour: Node<'_, '_>, scheme: &Scheme) -> Option<Change> {
     }
 }
 
-/// The length of an effect in seconds: its longest behaviour, the settings that only
+/// The length of an effect in seconds: its longest behavior, the settings that only
 /// show or hide of an entrance or an exit left out. A length of one millisecond (an
 /// "appear") is none.
 fn length(behaviours: Node<'_, '_>, fades: bool) -> f64 {
@@ -366,7 +366,7 @@ fn apply(change: Change, track: &mut Track, changes: &mut Changes, slide: Size) 
     }
 }
 
-/// The rectangle a step gives: the one before, its centre moved and its size scaled.
+/// The rectangle a step gives: the one before, its center moved and its size scaled.
 fn moved(track: &Track, slide: Size) -> Rect {
     let before = track.rect;
     let (across, down, wide, high) = track.motion;

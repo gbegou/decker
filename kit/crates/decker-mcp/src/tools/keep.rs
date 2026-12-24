@@ -1,4 +1,14 @@
 //! The tools that make, save and close documents, take edits back, and keep versions.
+//!
+//! What these tools refuse matters as much as what they do, since the person's work is at stake:
+//!
+//! - `create_document` never replaces a file;
+//! - `undo` takes back only the assistant's own steps (`edited::is_own_step`), never the person's;
+//! - `restore_version` keeps the state it replaces as a version too;
+//! - `close_document` with edits not saved asks what to do with them.
+//!
+//! When the document is the one in a window of the person (`Desk::is_shown`), the person makes and closes
+//! documents, not the assistant.
 
 use decker_doc::Metadata;
 use decker_history::{Signer, Version, VersionId, Versions};

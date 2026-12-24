@@ -1,5 +1,11 @@
 //! The OMML elements that hold others: fractions, scripts, roots, delimiters, big
 //! operators, accents, limits and matrices.
+//!
+//! One function for each element of the table in `mod.rs`, which calls them. Each takes the XML
+//! element, reads its parts as Typst (`m:num`, `m:den`, `m:e`…) and gives the Typst text of the
+//! whole. The settings of an element are in its properties (`m:fPr`, `m:dPr`…), and one that is
+//! missing has the value Word gives it: a big operator without a character is an integral. The first
+//! functions are tables from Word's characters to Typst's names.
 
 use roxmltree::Node;
 

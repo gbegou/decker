@@ -2,7 +2,7 @@
 //!
 //! The system says "No such file or directory (os error 2)". A person needs to know which file,
 //! why in plain words, and what to do (rule 8 of `docs/dev/wording.md`). This crate is the only
-//! place that turns one into the other; every error of the Kit that holds an
+//! place that turns one into the other; every error of decker that holds an
 //! [`std::io::Error`] uses it for its message.
 //!
 //! - [`refused`] is a message that stands after "Could not open the document." or alone.

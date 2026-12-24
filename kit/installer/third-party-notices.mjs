@@ -1,4 +1,4 @@
-// Writes THIRD-PARTY-NOTICES.txt: the licences of everything the installer carries that is
+// Writes THIRD-PARTY-NOTICES.txt: the licenses of everything the installer carries that is
 // not decker's own, gathered from the files the authors ship, for the platform being built.
 //
 //   node kit/installer/third-party-notices.mjs [file]     (build.mjs calls `writeNotices`)
@@ -9,14 +9,14 @@
 //
 // 1. The Rust crates linked into the program (`cargo metadata` for this computer's
 //    platform, from decker and the small program of the terminal on Windows, normal dependencies only): each with its
-//    licence expression, and the licence, notice and copyright files of its package. A text
+//    license expression, and the license, notice and copyright files of its package. A text
 //    used by several crates is written once, with their names.
-// 2. The Typst packages carried by decker-typeset (CeTZ and the others): their licence files.
-// 3. The spelling dictionaries: the licence files beside them.
-// 4. The fonts decker adds to those of Typst: the licence file of each.
+// 2. The Typst packages carried by decker-typeset (CeTZ and the others): their license files.
+// 3. The spelling dictionaries: the license files beside them.
+// 4. The fonts decker adds to those of Typst: the license file of each.
 // 5. The npm packages compiled into the pages: the ones the lock file marks as needed at run
 //    time, and Svelte's runtime, which the build compiles in although Svelte is a tool of the
-//    build. Each with the licence file of its package.
+//    build. Each with the license file of its package.
 //
 // The decision of what is allowed is cargo-deny's (kit/deny.toml); this file only collects.
 
@@ -31,11 +31,11 @@ const kit = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** The programs the installer carries, by Cargo package: what is linked into them is listed. */
 const PROGRAMS = ["decker", "decker-terminal"];
 
-/** The names of the files of a package that hold its licence or its notices. */
+/** The names of the files of a package that hold its license or its notices. */
 const LICENCE_FILE = /^(licen[cs]e|copying|notice|copyright|unlicense|ofl|authors)([-._].*)?$/i;
 
 /**
- * Licence files below the top of a package, for crates that build C sources they carry into
+ * License files below the top of a package, for crates that build C sources they carry into
  * the program: libgit2 (GPL-2.0 with its linking exception) and zlib. Taken when present.
  */
 const BUNDLED_SOURCES = {
@@ -58,7 +58,7 @@ function hostTriple() {
   return /^host: (\S+)$/m.exec(output("rustc", ["-vV"], kit))?.[1] ?? "";
 }
 
-/** The licence files at the top of a folder, as `{ name, text }`, sorted by name. */
+/** The license files at the top of a folder, as `{ name, text }`, sorted by name. */
 function licenceFiles(folder) {
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
@@ -67,7 +67,7 @@ function licenceFiles(folder) {
     .map((name) => ({ name, text: readFileSync(join(folder, name), "utf8").replace(/\r\n/g, "\n").trim() }));
 }
 
-/** The licence files of the C sources a crate carries (see `BUNDLED_SOURCES`). */
+/** The license files of the C sources a crate carries (see `BUNDLED_SOURCES`). */
 function bundledSources(found) {
   const folder = dirname(found.manifest_path);
   return (BUNDLED_SOURCES[found.name] ?? [])
@@ -125,7 +125,7 @@ export function npmPackages() {
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The licence files of the Typst packages decker-typeset carries, by package. */
+/** The license files of the Typst packages decker-typeset carries, by package. */
 function typstPackages() {
   const preview = join(kit, "crates", "decker-typeset", "packages", "preview");
   return readdirSync(preview).flatMap((name) =>
@@ -138,7 +138,7 @@ function typstPackages() {
   );
 }
 
-/** The licence files of the dictionaries, one entry a language folder. */
+/** The license files of the dictionaries, one entry a language folder. */
 function dictionaries() {
   const folder = join(kit, "crates", "decker-spell", "dictionaries");
   return readdirSync(folder).map((language) => ({
@@ -153,7 +153,7 @@ function dictionaries() {
   }));
 }
 
-/** The licence files of the fonts in decker-typeset, one entry a family. */
+/** The license files of the fonts in decker-typeset, one entry a family. */
 function fonts() {
   const folder = join(kit, "crates", "decker-typeset", "fonts");
   return readdirSync(folder).map((family) => ({
@@ -165,14 +165,14 @@ function fonts() {
 }
 
 /**
- * One part of the notices: the list of what it holds, then each distinct licence text once,
- * after the names of those that carry it. A package without licence files is listed with
- * its licence expression only.
+ * One part of the notices: the list of what it holds, then each distinct license text once,
+ * after the names of those that carry it. A package without license files is listed with
+ * its license expression only.
  */
 function part(title, entries) {
   const lines = [`${"=".repeat(78)}`, title, `${"=".repeat(78)}`, ""];
   for (const entry of entries) lines.push(`${entry.name} ${entry.version}`.trim() + `: ${entry.licence}`);
-  // Texts that differ only in their spaces and line breaks (the Apache licence is copied in
+  // Texts that differ only in their spaces and line breaks (the Apache license is copied in
   // many ways) are the same text: the first copy is written.
   const byText = new Map();
   for (const entry of entries) {

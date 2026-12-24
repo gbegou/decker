@@ -1,5 +1,16 @@
 //! Commands on blocks: splitting and joining them, changing what they are, lists, adding,
 //! removing and moving them.
+//!
+//! These are the keys Enter ([`Editor::split`]), Backspace at the start of a block
+//! ([`Editor::join_backward`]), Delete at its end ([`Editor::join_forward`]) and Tab in a list
+//! ([`Editor::indent`]), the menu of kinds ([`Editor::reshape`], to a [`Shape`]), and deleting a
+//! selection of several blocks ([`Editor::delete_between`]).
+//!
+//! Each command has the same three steps: look at the block and refuse what makes no sense (an
+//! [`EditError`]), write the few [`Operation`]s that do it, and give them to `Editor::commit`,
+//! with the name the **Edit** menu shows after "Undo" and the place of the caret. What a key does
+//! in a case of its own (Enter in an empty item leaves the list) is decided here, not in the
+//! page: a script that sends the same command gets the same result.
 
 use decker_text::{Change as Tracked, Text};
 use serde::{Deserialize, Serialize};
@@ -292,7 +303,7 @@ impl Editor<'_> {
                 Direction::Up => index.checked_sub(1),
                 Direction::Down => Some(index + 1),
             };
-            // The neighbour must be inside too: the head itself is not stepped over.
+            // The neighbor must be inside too: the head itself is not stepped over.
             let to = to.filter(|to| blocks.get(*to).is_some_and(|other| other.attrs.continues)).ok_or(stuck)?;
             return self.commit("Move", vec![Operation::MoveBlock { block, to }], None);
         }

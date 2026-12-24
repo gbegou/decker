@@ -60,7 +60,7 @@ impl Speller {
         self.dictionary(language).is_some()
     }
 
-    /// The misspelt words of `text` in `language`, as ranges of characters, in order. Empty
+    /// The misspelled words of `text` in `language`, as ranges of characters, in order. Empty
     /// when the language has no dictionary or is `zxx`.
     pub fn check(&mut self, text: &str, language: &str) -> Vec<Range<usize>> {
         let Some(dictionary) = self.dictionary(language) else { return Vec::new() };
@@ -75,7 +75,7 @@ impl Speller {
         wrong
     }
 
-    /// Up to `most` suggestions for a misspelt word, the likeliest first. Empty when the
+    /// Up to `most` suggestions for a misspelled word, the likeliest first. Empty when the
     /// language has no dictionary.
     pub fn suggest(&mut self, word: &str, language: &str, most: usize) -> Vec<String> {
         self.dictionary(language).map(|dictionary| dictionary.suggest(word, most)).unwrap_or_default()

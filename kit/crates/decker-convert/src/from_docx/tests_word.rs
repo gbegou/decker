@@ -1,5 +1,5 @@
 //! Tests of the Word import on files as Word and its reference managers write them,
-//! ported from the importer decker had before.
+//! which are the documents people have.
 
 use decker_doc::{BlockKind, Theorem};
 use decker_text::Text;

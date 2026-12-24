@@ -57,7 +57,7 @@ fn is_default<T: Default + PartialEq>(value: &T) -> bool {
 /// The header as written.
 ///
 /// `default` lets every field be absent from the file; `deny_unknown_fields` refuses a
-/// misspelt name rather than dropping it silently.
+/// misspelled name rather than dropping it silently.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Header {

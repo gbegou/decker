@@ -375,6 +375,7 @@ class Presentation:
         return str(self._call("PutPicture", name=name, data=encoded)["value"])
 
     def _heard(self, event: dict[str, Any]) -> None:
+        """Keeps the sentence of a refusal; what was sent without waiting raises it later."""
         if event["type"] == "Refused":
             self._refused.append(str(event["value"]))
 

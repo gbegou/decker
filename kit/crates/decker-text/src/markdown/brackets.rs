@@ -1,4 +1,9 @@
 //! Reading what is written with brackets: links, spans with attributes, citations.
+//!
+//! A `[` says nothing until its `]` is found, and what comes after it decides: `(` a link, `{` a
+//! span, anything else a citation if the inside holds a cited name, or else a plain bracket.
+//! [`Reader::bracket`] makes this choice. Finding the `]` ([`Reader::matching`]) must step over what
+//! hides one: a backslash, code, a formula, a name in braces.
 
 use crate::inline::{Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem};
 use crate::inline::{IndexMark, InlineKind, Reference, ReferenceForm, Revision};
