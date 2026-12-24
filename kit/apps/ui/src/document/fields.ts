@@ -74,6 +74,21 @@ export function withValue<T>(object: T, path: string, value: unknown): T {
   return copy;
 }
 
+/** The size the title of a chapter takes when it was that of a section, and under which it does. */
+const CHAPTER_SIZE = { points: 20, under: 16 };
+
+/**
+ * A layout just changed in the panel, with larger titles when its headings became chapters: a
+ * title alone at the top of a page is lost at the size of a section. The field of the size shows
+ * it, to be changed like any other. A size given in another unit than points is somebody's choice.
+ */
+export function withChapterSize(before: Layout, changed: Layout): Layout {
+  const points = Number(/^([\d.]+)pt$/.exec(changed.headings.sizes[0])?.[1]);
+  const small = points < CHAPTER_SIZE.under;
+  if (before.headings.chapters || !changed.headings.chapters || !small) return changed;
+  return withValue(changed, "headings.sizes.0", `${CHAPTER_SIZE.points}pt`);
+}
+
 /** A color as its red, green and blue parts, from 0 to 255. */
 export interface Rgb {
   red: number;

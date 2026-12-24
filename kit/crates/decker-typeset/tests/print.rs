@@ -134,7 +134,14 @@ fn reference(text: &str, label: &str) -> Option<String> {
 /// The number printed with a thing, with its word: `Figure 2`, `(2.1)`, `A`.
 fn target(text: &str, beside: &str) -> Option<String> {
     // The last place: the first one may be the running head or a list.
-    let line = text.lines().rfind(|line| line.contains(beside) && !line.contains("Qfig") && !line.contains("Qeq"))?;
+    let lines: Vec<&str> = text.lines().collect();
+    let at = lines.iter().rposition(|line| line.contains(beside) && !line.contains("Qfig") && !line.contains("Qeq"))?;
+    // The number of a chapter is over its title.
+    let over = at
+        .checked_sub(1)
+        .map(|over| lines[over])
+        .filter(|over| over.starts_with("Chapter ") || over.starts_with("Appendix "));
+    let line = if lines[at].trim() == beside { over.unwrap_or(lines[at]) } else { lines[at] };
     Some(line.replace(beside, "").trim().trim_end_matches([':', '.', ' ']).to_string())
 }
 

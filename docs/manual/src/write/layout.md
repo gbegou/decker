@@ -15,6 +15,17 @@ The pages on the screen are close to the journal's, not the same: the journal ty
 When you [export to LaTeX](export.md), decker writes for the journal's own class, with its commands for
 authors and institutions.
 
+## Writing a thesis or a book
+
+Choose **Thesis** (A4) or **Book** (17 by 24 cm) in **Template**. Both have chapters, a page for the title, two sides,
+i, ii, iii before the first numbered chapter, and equations and figures numbered by chapter. Then:
+
+1. Write each chapter as a heading of level 1. For a preface, uncheck **Numbered** in its **Properties**.
+2. Insert the [contents and the lists](writing.md#footnotes-contents-index) of figures and tables after the preface.
+3. To print on one side, uncheck **Two-sided** and make the left and right margins equal.
+
+A university often has rules for the margins: change them below.
+
 ## Changing the layout
 
 Below that, everything can be changed: paper, margins, columns, font and size, line spacing, line numbers
@@ -30,7 +41,8 @@ Useful ones:
 - **Line numbers**.
 - **Line spacing**, for a double-spaced manuscript.
 - **Watermark**: "Draft".
-- **Chapter headings**, **Separate title page**.
+- **Chapter headings**: each heading of level 1 starts a page, under "Chapter 1".
+- **Separate title page**: the title alone on the first page, which has no number.
 - **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
   chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
   The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,

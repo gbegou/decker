@@ -238,6 +238,9 @@
   })).flatten()
 }
 
+// What no page may cut unless it is long. It stays with the caption under it, too.
+#let whole-unless(long, body) = if long { body } else { block(breakable: false, sticky: true, body) }
+
 // A table. `cells` are the cells in reading order, each `(body:, colspan:, rowspan:)`;
 // `aligns` and `widths` are per column (a width is a share of the text's width, or
 // `auto`); the first `header` rows are repeated when the table breaks.
@@ -251,6 +254,7 @@
   wide: false,
   captioned: true,
   grid-lines: false,
+  long: false,
 ) = {
   let cells = cells-of(cells)
   let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
@@ -268,21 +272,22 @@
     ..rest,
     ..if grid-lines { () } else { (table.hline(stroke: 0.8pt),) },
   )
+  let made = whole-unless(long, made)
   if not captioned { return made }
   figure(
     made,
     caption: caption,
     kind: table,
-    placement: if wide { top } else { none },
+    placement: if wide and not long { top } else { none },
     scope: if wide { "parent" } else { "column" },
   )
 }
 
 // A listing of code, with its caption when it has one.
-#let code-block(source, language: none, caption: none, captioned: false) = {
+#let code-block(source, language: none, caption: none, captioned: false, long: false) = {
   let made = raw(source, block: true, lang: language)
   // In a figure, things are centered: code keeps its left edge.
-  if captioned { figure(block(width: 100%, align(left, made)), caption: caption, kind: raw) } else { made }
+  if captioned { figure(whole-unless(long, block(width: 100%, align(left, made))), caption: caption, kind: raw) } else { made }
 }
 
 // A theorem, a lemma, a definition… or a proof. `title` is the word printed ("Theorem"),
@@ -351,7 +356,12 @@
   // What a list shows of a heading or a caption is a copy of it: it is marked as one,
   // so that a click on it is not taken for a click in the text copied.
   show outline.entry: it => [#block(it)<decker-copy>]
-  if kind == "contents" { outline(title: words.contents) }
+  if kind == "contents" {
+    // The chapters stand out in their contents.
+    let chapter(it) = it.level == 1 and setup.get().layout.headings.chapters
+    show outline.entry: it => if chapter(it) { block(above: 1.1em, strong(it)) } else { it }
+    outline(title: words.contents)
+  }
   else if kind == "figures" { outline(title: words.figures, target: figure.where(kind: image)) }
   else if kind == "tables" { outline(title: words.tables, target: figure.where(kind: table)) }
   else if kind == "listings" { outline(title: words.listings, target: figure.where(kind: raw)) }
@@ -461,11 +471,17 @@
   )
 }
 
+// Whether there is something to print as a title block.
+#let has-title-block(meta) = meta.title != none or meta.authors.len() > 0 or meta.abstract != none
+
 // The title block: title, authors with their institutions, date, abstract, keywords.
 #let title-block(meta, layout) = {
   let words = layout.words
   let has-title = meta.title != none
-  if not has-title and meta.authors.len() == 0 and meta.abstract == none { return }
+  if not has-title-block(meta) { return }
+  // Alone on its page, it is a third of the way down, as on the cover of a report.
+  let alone = layout.page.title-page and layout.page.columns == 1
+  if alone { v(1fr) }
   // In columns, the title block goes across all of them.
   let across(body) = if layout.page.columns > 1 { place(top + center, scope: "parent", float: true, body) } else { body }
   across(block(width: 100%, below: 2em, {
@@ -473,7 +489,7 @@
     set par(first-line-indent: 0pt, justify: false)
     if has-title {
       // A title is never cut at the end of a line.
-      block(below: 1.4em, text(size: 1.7em, weight: "bold", hyphenate: false, par(leading: 0.5em, meta.title)))
+      block(below: 1.4em, text(size: if alone { 2.2em } else { 1.7em }, weight: "bold", hyphenate: false, par(leading: 0.5em, meta.title)))
     }
     if meta.authors.len() > 0 {
       // Institutions are numbered only when there are several.
@@ -509,6 +525,7 @@
       })
     }
   }))
+  if alone { v(2fr) }
   if layout.page.title-page { pagebreak() }
 }
 
@@ -536,12 +553,16 @@
     ),
     columns: sheet.columns,
     numbering: if layout.numbering.roman-front-matter { "i" } else { "1" },
-    // The first page has no running head: the title is there.
-    header: context if counter(page).get().first() > 1 { running(layout.header, meta, words, mirrored: sheet.two-sided) },
-    footer: if sheet.two-sided {
-      context running(layout.footer, meta, words, mirrored: true)
-    } else {
-      running(layout.footer, meta, words)
+    // The first page has no running head, nor has the one a chapter starts on: the title is there.
+    header: context {
+      let opens(title) = title.location().page() == here().page()
+      if counter(page).get().first() > 1 and not (headings.chapters and query(heading.where(level: 1)).any(opens)) {
+        running(layout.header, meta, words, mirrored: sheet.two-sided)
+      }
+    },
+    // The page of the title alone has no number.
+    footer: context if not (sheet.title-page and not own-template and has-title-block(meta) and here().page() == 1) {
+      running(layout.footer, meta, words, mirrored: sheet.two-sided)
     },
     background: if sheet.watermark != "" {
       rotate(-45deg, text(size: 72pt, fill: luma(225), weight: "bold", sheet.watermark))
@@ -573,11 +594,12 @@
     let size = headings.sizes.at(calc.min(it.level, headings.sizes.len()) - 1)
     set text(size: size, weight: if headings.bold { "bold" } else { "regular" })
     set text(font: headings.fonts) if headings.fonts.len() > 0
-    set block(above: headings.above, below: headings.below)
+    // The title of a chapter is alone at the top of its page: the text starts further down.
+    set block(above: headings.above, below: headings.below * if headings.chapters and it.level == 1 { 3 } else { 1 })
     // The page a chapter starts on is asked for in the source, before the chapter
     // (`write/mod.rs`): Typst refuses a page that starts inside a box.
     if headings.chapters and it.level == 1 and it.numbering != none {
-      block(below: 0.6em, text(size: size * 0.7, [#words.chapter #heading-number(it)]))
+      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() { words.appendix } else { words.chapter } #heading-number(it)]))
       block(it.body)
     } else if it.numbering != none {
       // The number stands clear of the title, whose next lines start under its first.
@@ -638,6 +660,9 @@
   // (12 pt at 10 pt) sets it.
   show figure.where(kind: image): set block(spacing: 1.4em)
   show figure.where(kind: table): set block(spacing: 1.4em)
+  // Typst keeps a figure on one page, and prints what is too long for it over the foot.
+  show figure.where(kind: table): set block(breakable: true)
+  show figure.where(kind: raw): set block(breakable: true)
   // Theorems are figures of a kind of their own, printed as paragraphs.
   show figure: it => if type(it.kind) == str and it.kind.starts-with("decker-") and it.kind != "decker-panel" {
     theorem-shown(it)
@@ -645,7 +670,7 @@
 
   // A caption of one line is centered; a longer one is a paragraph, not a pile of centered lines.
   set figure(gap: 0.8em)
-  show figure.caption: it => std.layout(room => {
+  show figure.caption: it => block(sticky: it.position == top, std.layout(room => {
     // The journals that number their tables I, II, III write TABLE I over them.
     let shown = if numbers.roman-tables and it.kind == table {
       [#upper(it.supplement)~#context it.counter.display(it.numbering)#it.separator#it.body]
@@ -653,7 +678,7 @@
     if measure(shown).width <= room.width { shown } else {
       block(width: 100%, align(start, { set par(justify: true, first-line-indent: 0pt); shown }))
     }
-  })
+  }))
   // A quotation is seen to be one.
   show quote.where(block: true): set pad(x: 2em)
   show quote.where(block: true): set block(above: 1.2em, below: 1.2em)

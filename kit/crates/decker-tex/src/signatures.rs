@@ -381,6 +381,7 @@ pub const ENVIRONMENTS: &[(&str, &str)] = &[
     ("tabular", "om"),
     ("tabular*", "mom"),
     ("tabularx", "mm"),
+    ("longtable", "om"),
     ("array", "om"),
     // The alignments inside a formula: `[t]` places them, `{2}` counts their columns.
     ("aligned", "o"),

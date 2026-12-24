@@ -225,6 +225,45 @@ impl Importer<'_> {
         }
     }
 
+    /// A `longtable`: a table with its caption, its label and the rows repeated on each page inside.
+    /// The rows of the first page (`\endfirsthead`), or else of each (`\endhead`), are the header;
+    /// those of the foot say "continued" and are left out.
+    pub(super) fn long_table(&mut self, environment: &Environment, inside: &mut Inside) {
+        let ends = ["endfirsthead", "endhead", "endfoot", "endlastfoot"];
+        let mut parts: Vec<(&str, Vec<Node>)> = Vec::new();
+        let mut rows: Vec<Node> = Vec::new();
+        // A caption is written as a row: the `\\` after it ends nothing else.
+        let (mut caption, mut label, mut captioned) = (None, None, false);
+        for node in &environment.body {
+            let end = ends.into_iter().find(|name| node.is_command(name));
+            if let Some(end) = end {
+                parts.push((end, std::mem::take(&mut rows)));
+            } else if let Some(command) = node.as_command().filter(|command| command.name == "caption") {
+                let text = command.mandatory(0).unwrap_or_default();
+                label = label.or_else(|| text.iter().find_map(label_of));
+                // The next ones say "Table 1, continued".
+                if caption.is_none() {
+                    caption = Some(self.text(text));
+                }
+                captioned = true;
+            } else if let Some(name) = label_of(node) {
+                label = label.or(Some(name));
+            } else if captioned && node.is_command("\\") {
+                captioned = false;
+            } else {
+                rows.push(node.clone());
+            }
+        }
+        let header = parts.iter().find(|(end, _)| *end == "endfirsthead");
+        let header = header.or_else(|| parts.iter().find(|(end, _)| *end == "endhead"));
+        let mut body = header.map(|(_, rows)| rows.clone()).unwrap_or_default();
+        body.extend(rows);
+        self.tabular(&Environment { body, ..environment.clone() }, caption, inside);
+        if let Some((attrs, _)) = self.blocks.last_mut() {
+            attrs.label = label;
+        }
+    }
+
     /// A `tabular`: rows cut at `\\`, cells at `&`. The rules (`\hline`, `\toprule`)
     /// are not kept, but the first one inside the table tells where the header ends.
     pub(super) fn tabular(&mut self, tabular: &Environment, caption: Option<Text>, inside: &mut Inside) {
@@ -417,7 +456,7 @@ fn written(node: &Node) -> String {
 
 /// Whether a node draws a rule of a table (`\hline`, `\toprule`, `\cline{1-2}`).
 fn is_rule(node: &Node) -> bool {
-    let rules = ["hline", "toprule", "midrule", "bottomrule", "cline", "cmidrule", "hhline", "endhead", "endfirsthead"];
+    let rules = ["hline", "toprule", "midrule", "bottomrule", "cline", "cmidrule", "hhline"];
     node.as_command().is_some_and(|command| rules.contains(&command.name.as_str()))
 }
 

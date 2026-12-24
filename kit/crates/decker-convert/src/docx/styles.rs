@@ -220,6 +220,9 @@ impl Writer<'_> {
         // Chapters start a page, and so do the lists. Printed on both sides they start a section,
         // which says on which side (`sections.rs`).
         let new_page = if headings.chapters && !self.chapters_on_the_right() { "<w:pageBreakBefore/>" } else { "" };
+        // The title of a chapter is alone at the top of its page: the text starts further down, as
+        // on decker's pages (`decker.typ`).
+        let below = |level: usize| headings.below * if headings.chapters && level == 1 { 3.0 } else { 1.0 };
         for level in 1..=HEADING_LEVELS {
             let mut properties = String::from("<w:keepNext/><w:keepLines/>");
             if level == 1 {
@@ -236,7 +239,7 @@ impl Writer<'_> {
                 "<w:spacing w:before=\"{}\" w:after=\"{}\"/><w:ind w:left=\"0\" w:firstLine=\"0\"/>\
                  <w:jc w:val=\"left\"/><w:outlineLvl w:val=\"{}\"/>",
                 twips(headings.above),
-                twips(headings.below),
+                twips(below(level)),
                 level - 1
             ));
             let run = format!("{font}{bold}<w:sz w:val=\"{}\"/>", half_points(headings.sizes[level - 1]));
@@ -246,7 +249,7 @@ impl Writer<'_> {
         let spacing = format!(
             "<w:keepNext/>{new_page}<w:spacing w:before=\"{}\" w:after=\"{}\"/><w:ind w:firstLine=\"0\"/>",
             twips(headings.above),
-            twips(headings.below)
+            twips(below(1))
         );
         sheet.paragraph("TOCHeading", "TOC Heading", "Normal", &spacing, &run);
     }

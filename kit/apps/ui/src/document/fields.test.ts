@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { en } from "../words/en";
-import { LAYOUT, valueAt, withValue } from "./fields";
+import type { Layout } from "../wire/Layout";
+import { LAYOUT, valueAt, withChapterSize, withValue } from "./fields";
 
 test("a value is read and replaced at a path, and the object given is left as it was", () => {
   const layout = { text: { justify: true, size: "10pt" }, page: { columns: 1 } };
@@ -28,4 +29,15 @@ test("what a heading looks like is not among the numbers, and no option is offer
   expect(paths("layout.numbering")).not.toContain("headings.font");
   const all = LAYOUT.flatMap((group) => group.fields.map((field) => field.path));
   expect(new Set(all).size).toBe(all.length);
+});
+
+test("titles that become those of chapters grow, unless somebody chose their size", () => {
+  const layout = (chapters: boolean, size: string) => ({ headings: { chapters, sizes: [size, "12pt", "11pt"] } }) as unknown as Layout;
+  const size = (before: Layout, changed: Layout) => withChapterSize(before, changed).headings.sizes[0];
+  expect(size(layout(false, "14pt"), layout(true, "14pt"))).toBe("20pt");
+  expect(size(layout(false, "24pt"), layout(true, "24pt"))).toBe("24pt");
+  expect(size(layout(false, "5mm"), layout(true, "5mm"))).toBe("5mm");
+  // Made smaller afterwards, it stays so.
+  expect(size(layout(true, "20pt"), layout(true, "14pt"))).toBe("14pt");
+  expect(size(layout(false, "14pt"), layout(false, "14pt"))).toBe("14pt");
 });

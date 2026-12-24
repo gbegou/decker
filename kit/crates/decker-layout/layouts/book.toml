@@ -1,0 +1,29 @@
+# A book of 17 by 24 cm: indented paragraphs without a space between them, chapters on the right,
+# the title of the book and that of the chapter at the head of the pages.
+base = "Book"
+
+[page]
+width = "170mm"
+height = "240mm"
+margins = { top = "22mm", bottom = "24mm", left = "24mm", right = "20mm" }
+two_sided = true
+title_page = true
+
+[text]
+size = "10pt"
+indent = "5mm"
+
+[headings]
+chapters = true
+sizes = ["20pt", "12pt", "10pt"]
+above = "16pt"
+below = "8pt"
+
+[numbering]
+equations_by_section = true
+figures_by_section = true
+roman_front_matter = true
+
+[running]
+header = { left = "{title}", right = "{section}" }
+footer = { right = "{page}" }

@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { LAYOUT, PAPERS, paperOf } from "../document/fields";
+  import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
   import { institutionsOf, setInstitutions } from "../document/authors";
   import { COMMON, isTag, languageName } from "../document/languages";
   import type { OpenDocument } from "../document/open.svelte";
@@ -296,7 +296,7 @@
         {/if}
       </select>
     </label>
-    <Fields of={$state.snapshot(layout) as Layout} groups={LAYOUT} onchange={setLayout} />
+    <Fields of={$state.snapshot(layout) as Layout} groups={LAYOUT} onchange={(changed) => layout && setLayout(withChapterSize(layout, changed))} />
   {/if}
 </section>
 

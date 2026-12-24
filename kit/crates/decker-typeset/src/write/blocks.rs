@@ -277,11 +277,13 @@ impl Writer<'_> {
         let number = self.text_number(block.id, Part::Caption);
         let caption = self.text(&code.caption, number);
         let language = if code.language.is_empty() { Value::None } else { Value::string(&code.language) };
+        let height = code.source.lines().count() as f64 * 1.5 * self.layout.text.size;
         Call::new("decker.code-block")
             .arg(code.source.as_str())
             .named("language", language)
             .named("captioned", !caption.is_empty() || block.attrs.label.is_some())
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
+            .named("long", super::tables::is_much(height, &self.layout))
     }
 }
 

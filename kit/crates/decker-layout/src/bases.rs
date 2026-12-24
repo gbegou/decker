@@ -13,10 +13,12 @@ use std::sync::OnceLock;
 use crate::model::Layout;
 
 /// The files of the bases, in the order they are offered.
-const FILES: [&str; 19] = [
+const FILES: [&str; 21] = [
     include_str!("../layouts/us-letter-article.toml"),
     include_str!("../layouts/two-column-article.toml"),
     include_str!("../layouts/technical-report.toml"),
+    include_str!("../layouts/thesis.toml"),
+    include_str!("../layouts/book.toml"),
     include_str!("../layouts/jfm.toml"),
     include_str!("../layouts/elsevier-article.toml"),
     include_str!("../layouts/elsevier-1p.toml"),
@@ -80,6 +82,8 @@ mod tests {
                 "US Letter article",
                 "Two-column article",
                 "Technical report",
+                "Thesis",
+                "Book",
                 "JFM",
                 "Elsevier article",
                 "Elsevier 1p",

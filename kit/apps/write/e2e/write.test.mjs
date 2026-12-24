@@ -322,6 +322,22 @@ test("the start screen makes a new document, signed with the name given there", 
   await page.close();
 });
 
+test("the layout of a thesis is one choice, and chapters asked for in another have larger titles", async () => {
+  const { page, file } = await rig.open(`+++\ntitle = "Waves"\n+++\n\n${TEXT}`);
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  const size = panel.getByLabel("Heading 1 size", { exact: true });
+  await panel.getByLabel("Chapter headings", { exact: true }).check();
+  await until(async () => (await size.inputValue()) === "20pt", "the size of the titles of chapters");
+  await panel.getByLabel(/^Template/).selectOption("Thesis");
+  await until(async () => (await size.inputValue()) === "22pt", "the layout of a thesis");
+  // The title has a page, and so has the one behind it: the text is on the third.
+  await until(async () => (await page.locator(".sheet").count()) >= 3, "the pages of a thesis");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /base = "Thesis"/);
+  await page.close();
+});
+
 test("the title block and the layout are set in the panel of the document", async () => {
   const { page, file } = await rig.open(TEXT);
   await menu(page, "View", "toggleDocument");

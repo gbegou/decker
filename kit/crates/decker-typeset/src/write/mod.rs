@@ -23,6 +23,7 @@ mod lists;
 mod math;
 mod setup;
 mod tables;
+pub use tables::is_long;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;

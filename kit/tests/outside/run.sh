@@ -106,6 +106,8 @@ latex() {
 article:A4 article
 article:Two-column article
 report:Technical report
+report:Thesis
+report:Book
 jfm:JFM
 elsarticle:Elsevier article
 elsarticle:Elsevier 5p

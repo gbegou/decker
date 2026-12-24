@@ -20,6 +20,28 @@ A4 article, US Letter article, Two-column article, Technical report, AMS article
   listed: [1] D. Knuth, The Book. P, 1984.
   listed: [2] L. Lamport, Another. P, 1994.
 
+Thesis, Book
+  sec:a: Chapter 1
+  sec:b: 1.1 <- Section 1.1
+  sec:c: Chapter 2 <- Chapter 2
+  sec:d: Appendix A <- Appendix A
+  fig:a: Figure 1.1 <- Figure 1.1
+  fig:b: Figure 1.2 <- Figure 1.2
+  fig:c: Figure A.1 <- Figure A.1
+  tab:a: Table 1.1 <- Table 1.1
+  lst:a: Listing 1 <- Listing 1
+  lst:b: Listing 2 <- Listing 2
+  thm:a: Theorem 1 <- Theorem 1
+  thm:b: Theorem 2 <- Theorem 2
+  eq:a: (1.1) <- Equation (1.1)
+  eq:b: (1.2) <- Equation (1.2)
+  eq:c: (2.1) <- Equation (2.1)
+  eq:d: (2.2) <- Equation (2.2)
+  eq:e: (A.1) <- Equation (A.1)
+  cited: [1] and [2] and [1].
+  listed: [1] D. Knuth, The Book. P, 1984.
+  listed: [2] L. Lamport, Another. P, 1994.
+
 JFM
   sec:a: 1
   sec:b: 1.1 <- Section 1.1

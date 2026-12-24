@@ -35,6 +35,8 @@ columns.
 
 You can paste cells copied from a spreadsheet; the table grows if it must.
 
+A table shorter than half a page is never cut. A longer one goes on the next page, under its header rows again.
+
 ## A drawing
 
 **Insert, Drawing** opens a drawing area with the tools of decker Stage: boxes, arrows, text,

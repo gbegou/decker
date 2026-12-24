@@ -298,3 +298,42 @@ fn what_the_export_writes_the_importer_reads_back() {
     let sheet = |document: &decker_doc::Document| decker_layout::resolve(&document.layout, "en").page.width;
     assert!((sheet(&after.document) - sheet(&before)).abs() < 0.1);
 }
+
+/// A table of so many rows, in a document with this in its header.
+fn long(header: &str, rows: usize) -> String {
+    let rows: String = (0..rows).map(|row| format!("| {row} | deep |\n")).collect();
+    format!("+++\n{header}+++\n\n| Run | Depth |\n| --- | --- |\n{rows}\n: The runs. {{#tab:runs}}\n\nSee @tab:runs.\n")
+}
+
+#[test]
+fn a_table_longer_than_a_page_goes_on_the_next_one() {
+    for header in ["", "[layout.captions]\ntable_above = false\n", "[layout]\nbase = \"Thesis\"\nbase_version = 1\n"] {
+        let place = tempfile::tempdir().expect("a folder");
+        let document = read(&long(header, 90));
+        let (written, _) = export(&document, None, place.path(), &place.path().join("out")).expect("exported");
+        let tex = &written.tex;
+        assert!(tex.contains("\\begin{longtable}{ll}") && !tex.contains("\\begin{table}"), "{tex}");
+        assert_eq!(tex.matches("\\caption{The runs.}\\label{tab:runs} \\\\").count(), 1, "{tex}");
+        // What was exported is read as it was.
+        let back = crate::from_latex::read(tex, "main.tex");
+        let table = |document: &decker_doc::Document| document.blocks()[0].clone();
+        assert_eq!(table(&back.document).attrs.label, table(&document).attrs.label);
+        assert_eq!(table(&back.document).kind, table(&document).kind);
+        if Command::new("pdflatex").arg("--version").output().is_err() {
+            continue;
+        }
+        let out = place.path().join("out");
+        assert!((0..3).all(|_| run("pdflatex", "main.tex", &out)), "{tex}");
+        let log = std::fs::read_to_string(out.join("main.log")).unwrap_or_default();
+        assert!(!log.contains("Overfull \\vbox") && !log.contains("undefined"), "{log}");
+    }
+    // A short one floats, as before.
+    assert!(written(&long("", 4)).tex.contains("\\begin{table}[htbp]"));
+}
+
+#[test]
+fn a_long_table_in_two_columns_is_told_for_latex_cuts_none_there() {
+    let found = written(&long("[layout.page]\ncolumns = 2\n", 90));
+    assert!(found.tex.contains("\\begin{tabular}") && !found.tex.contains("longtable"));
+    assert_eq!(found.diagnostics.iter().map(|one| one.code).collect::<Vec<_>>(), ["latex.long-table"]);
+}

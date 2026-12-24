@@ -171,3 +171,23 @@ fn the_heads_and_the_feet_are_mirrored_on_the_pages_on_the_left() {
     assert_eq!((inner_first(true, 1), inner_first(true, 2)), ([false; 2], [true; 2]));
     assert_eq!((inner_first(false, 1), inner_first(false, 2)), ([true; 2], [true; 2]));
 }
+
+#[test]
+fn a_thesis_and_a_book_have_a_page_for_the_title_and_heads_only_where_no_chapter_starts() {
+    let words = "Long waves travel at a speed that depends on the depth alone. ".repeat(120);
+    let body = format!("::: {{.contents}}\n:::\n\n# One\n\n{words}\n\n# Two\n\n{words}\n");
+    for base in ["Thesis", "Book"] {
+        let mut document = read("", &body);
+        document.layout = decker_layout::newest_base(base).expect("decker has this layout").clone();
+        let done = made(&document);
+        let pages = pages(&done);
+        // The title alone, without a number; nothing on the page behind it.
+        assert_eq!((pages[0].trim(), pages[1].as_str()), ("T", ""), "{base}: {pages:#?}");
+        assert!(pages[2].contains("Contents") && pages[2].trim_end().ends_with("iii"), "{base}: {pages:#?}");
+        let first = pages.iter().position(|page| page.contains("Chapter 1")).expect("printed");
+        assert_eq!((first % 2, done.compiled.page_label(first).as_deref()), (0, Some("1")), "{base}");
+        // The title of the chapter is printed once on its page, and at the head of the next.
+        assert_eq!(pages[first].matches("One").count(), 1, "{base}: {}", pages[first]);
+        assert!(pages[first + 1].contains("One"), "{base}: {}", pages[first + 1]);
+    }
+}

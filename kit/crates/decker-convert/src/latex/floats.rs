@@ -125,6 +125,15 @@ impl Writer<'_> {
     /// A table, ruled as `booktabs` does: a line above, one under the header, one below.
     pub(super) fn table(&mut self, block: &Block, table: &Table) -> String {
         self.packages.insert("booktabs");
+        if decker_typeset::is_long(table, &self.layout) {
+            if self.layout.page.columns == 1 {
+                return self.long_table(block, table);
+            }
+            let message = "A table may be too long for a page: LaTeX does not continue it on the next one.";
+            let hint = "Read its last rows in the PDF. If some are missing, make two tables of it.";
+            let place = Place::Block(block.id);
+            self.diagnostics.push(Diagnostic::warning("latex.long-table", place, message).with_hint(hint));
+        }
         let environment = if block.attrs.wide { "table*" } else { "table" };
         let caption = self.caption(block, &table.caption);
         let above = self.layout.captions.table_above;
@@ -145,6 +154,36 @@ impl Writer<'_> {
             out.push_str(&caption);
         }
         out.push_str(&format!("\\end{{{environment}}}"));
+        self.turned(block, out)
+    }
+
+    /// A table that goes on the next page, under its header: a float (`table`) does not. The package
+    /// works in one column only.
+    fn long_table(&mut self, block: &Block, table: &Table) -> String {
+        self.packages.insert("longtable");
+        let caption = self.caption(block, &table.caption);
+        // In this environment, a caption is a row.
+        let caption = if caption.is_empty() { caption } else { format!("  {} \\\\\n", caption.trim()) };
+        let above = self.layout.captions.table_above;
+        let columns: Vec<String> = table.columns.iter().map(|column| self.column(column)).collect();
+        let rows: Vec<String> =
+            (0..table.rows.len()).map(|row| format!("  {} \\\\\n", self.row(block, table, row))).collect();
+        let (header, rest) = rows.split_at(table.header_rows.min(rows.len()));
+        let header = match header {
+            [] => String::from("  \\toprule\n"),
+            header => format!("  \\toprule\n{}  \\midrule\n", header.concat()),
+        };
+        let mut out = format!("\\begin{{longtable}}{{{}}}\n", columns.concat());
+        if above && !caption.is_empty() {
+            // The caption is over the first page of the table only.
+            out.push_str(&format!("{caption}{header}  \\endfirsthead\n"));
+        }
+        out.push_str(&format!("{header}  \\endhead\n  \\bottomrule\n  \\endfoot\n{}", rest.concat()));
+        if !above && !caption.is_empty() {
+            // Under the last page only, below its rule.
+            out = out.replacen("  \\endfoot\n", &format!("  \\endfoot\n  \\bottomrule\n{caption}  \\endlastfoot\n"), 1);
+        }
+        out.push_str("\\end{longtable}");
         self.turned(block, out)
     }
 

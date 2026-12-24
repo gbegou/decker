@@ -308,3 +308,14 @@ fn a_figure_drawn_in_latex_keeps_its_number_its_caption_and_its_source() {
     assert_eq!(name, "drawings/drawing-1.tex");
     assert!(drawing.contains("\\usepackage{tikz}") && drawing.contains("\\draw (0,0) -- (1,1);"), "{drawing}");
 }
+
+#[test]
+fn a_long_table_has_its_caption_its_label_and_its_header_once() {
+    let written = clean(
+        "\\begin{longtable}{lr}\n\\caption{The runs.}\\label{tab:runs}\\\\\n\\toprule\nRun & Depth \\\\\n\\midrule\n\\endfirsthead\n\
+         \\caption[]{Continued.}\\\\\n\\toprule\nRun & Depth \\\\\n\\midrule\n\\endhead\n\\multicolumn{2}{r}{Next page} \\\\\n\\endfoot\n\
+         \\bottomrule\n\\endlastfoot\n1 & 0.4 \\\\\n2 & 0.6 \\\\\n\\end{longtable}",
+    );
+    let table = "| Run | Depth |\n| --- | --: |\n| 1 | 0.4 |\n| 2 | 0.6 |\n\n: The runs. {#tab:runs}\n";
+    assert!(written.ends_with(table), "{written}");
+}

@@ -77,6 +77,8 @@ Overleaf.
   `date` becomes `year`). Your own file does not change.
 - **SVG pictures** are converted to PDF. In a Word file or a PowerPoint deck, an SVG goes with a PNG of it, for
   programs that do not draw SVG.
+- **Long tables** go on the next page in one column (`longtable`). LaTeX cannot do that in two columns: the export says
+  so, and you may have to make two tables.
 
 decker does not come with the journals' classes: to typeset the folder yourself, you need a LaTeX
 installation that has the class. Formulas are translated from Typst's math. Read the result once before you
