@@ -81,12 +81,12 @@ impl<R: Send + 'static> Typesetting<R> {
         Some(at.saturating_duration_since(Instant::now()))
     }
 
-    /// Runs a typesetting on a thread of its own. What came out is made into a request by
+    /// Runs a typesetting on a thread of its own. It can send requests before it is done. What came out is made into a request by
     /// `sent`, and sent back; it is `None` after a mistake of decker, which must not leave the
     /// document waiting for ever.
     pub(crate) fn start<W: 'static>(
         &mut self,
-        run: impl FnOnce(&Engine) -> W + Send + 'static,
+        run: impl FnOnce(&Engine, &Sender<R>) -> W + Send + 'static,
         sent: impl FnOnce(Option<W>) -> R + Send + 'static,
     ) {
         self.waiting = None;
@@ -94,7 +94,7 @@ impl<R: Send + 'static> Typesetting<R> {
         let (engine, done) = (Arc::clone(&self.engine), self.done.clone());
         crate::room::spawn(move || {
             let started = Instant::now();
-            let whole = catch_unwind(AssertUnwindSafe(|| run(&engine))).ok();
+            let whole = catch_unwind(AssertUnwindSafe(|| run(&engine, &done))).ok();
             log::debug!("typeset whole, apart: {:.1} ms", started.elapsed().as_secs_f64() * 1e3);
             // The document may have been closed meanwhile.
             let _ = done.send(sent(whole));

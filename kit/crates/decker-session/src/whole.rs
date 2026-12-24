@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use decker_doc::{Diagnostic, Document, Place};
-use decker_typeset::{typeset_after, Engine, Files, Ground, Options, Typeset};
+use decker_typeset::{typeset_showing, Engine, Files, Ground, Options, Typeset};
 
 use crate::view::{file_problem, looked, missing_font_diagnostics, Told};
 
@@ -84,12 +84,34 @@ pub(crate) struct Whole {
     pub(crate) said: Vec<Diagnostic>,
 }
 
+/// The pages of a run that is not done: what was edited is right on them, the numbers in the
+/// other chapters are still those of before.
+#[derive(Debug)]
+pub(crate) struct Early {
+    /// The number of the job.
+    pub(crate) number: u64,
+    /// The pages.
+    pub(crate) laid: Laid,
+}
+
 impl Job {
     /// Typesets the document.
     pub(crate) fn run(self, engine: &Engine) -> Whole {
+        self.run_showing(engine, None)
+    }
+
+    /// Typesets the document, and gives `early` its pages before they are all right, when there is
+    /// more to typeset than what was edited (see [`typeset_showing`]).
+    pub(crate) fn run_showing(self, engine: &Engine, early: Option<&(dyn Fn(Early) + Sync)>) -> Whole {
         let Job { number, state, document, files, options, before } = self;
         let last = before.ground.as_ref().map(|ground| ground.typeset());
-        let done = match typeset_after(engine, &document, &files, &options, last) {
+        let show = |done| {
+            if let Some(early) = early {
+                early(Early { number, laid: laid(done, document.clone(), &before) });
+            }
+        };
+        let show: Option<&(dyn Fn(Typeset) + Sync)> = early.map(|_| &show as _);
+        let done = match typeset_showing(engine, &document, &files, &options, last, show) {
             Ok(done) => done,
             Err(error) => {
                 let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
@@ -101,16 +123,20 @@ impl Job {
         };
         let mut said = said(&done);
         said.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, &files, &document)));
-        let compiled = &done.compiled;
-        let prints: Vec<u128> = (0..compiled.page_count()).filter_map(|page| compiled.page_fingerprint(page)).collect();
-        let known = |index: usize| before.told.get(index).is_some_and(|told| told.drawn && told.print == prints[index]);
-        let drawn = (0..prints.len())
-            .filter(|index| looked(before.look, *index) && !known(*index))
-            .filter_map(|index| Some((index, compiled.svg(index)?)))
-            .collect();
-        let laid = Laid { ground: Arc::new(Ground::new(done, document)), prints, drawn };
-        Whole { number, state, laid: Some(laid), said }
+        Whole { number, state, laid: Some(laid(done, document, &before)), said }
     }
+}
+
+/// What a view keeps of pages typeset: draws those the window looks at and does not have.
+fn laid(done: Typeset, document: Document, before: &Before) -> Laid {
+    let compiled = &done.compiled;
+    let prints: Vec<u128> = (0..compiled.page_count()).filter_map(|page| compiled.page_fingerprint(page)).collect();
+    let known = |index: usize| before.told.get(index).is_some_and(|told| told.drawn && told.print == prints[index]);
+    let drawn = (0..prints.len())
+        .filter(|index| looked(before.look, *index) && !known(*index))
+        .filter_map(|index| Some((index, compiled.svg(index)?)))
+        .collect();
+    Laid { ground: Arc::new(Ground::new(done, document)), prints, drawn }
 }
 
 /// What the typesetter has to say about a run: the blocks it set aside, the notations

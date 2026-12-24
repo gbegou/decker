@@ -109,6 +109,22 @@ fn differing(echo: &Geometry, whole: &Geometry) -> (Vec<String>, Vec<String>) {
     (elsewhere, wrong)
 }
 
+/// Whether nothing is further than half a point from its place. A formula typed in a paragraph
+/// over two pages can make its line a little taller. Where that line ends up is not known, and
+/// what it adds is put on the last page.
+fn nudged(echo: &Geometry, whole: &Geometry) -> bool {
+    let tops = |geometry: &Geometry| -> BTreeMap<String, f64> {
+        let spots = |text: &TextGeometry| {
+            let name = format!("{:?} {:?}", text.block, text.part);
+            let tops = text.spots.iter().enumerate();
+            tops.filter_map(|(at, spot)| Some((format!("{name} {at}"), spot.as_ref()?.top))).collect::<Vec<_>>()
+        };
+        geometry.texts().iter().flat_map(|text| spots(text)).collect()
+    };
+    let whole = tops(whole);
+    tops(echo).iter().all(|(place, top)| whole.get(place).is_some_and(|other| (top - other).abs() < 0.5))
+}
+
 /// Whether lines of a paragraph over two pages went from one to the other: there is then more
 /// on one and less on the other, where a word typed changes one of them.
 fn lines_crossed(before: &Geometry, after: &Geometry, block: BlockId) -> bool {
@@ -179,8 +195,9 @@ fn letters_lines_and_formulas_typed_anywhere_land_where_the_whole_puts_them() {
                 // paragraph itself is shown there, a little off when it is taller than the one
                 // that was first on that page.
                 let crossed = lines_crossed(desk.ground.geometry(), &whole, blocks[*at].id);
+                let nudged = echo.pages.len() > 1 && nudged(&echo.geometry, &whole);
                 assert!(
-                    crossed || !elsewhere.is_empty() || wrong.is_empty(),
+                    crossed || nudged || !elsewhere.is_empty() || wrong.is_empty(),
                     "{name}, block {at}: {:#?}",
                     &wrong[..wrong.len().min(4)]
                 );

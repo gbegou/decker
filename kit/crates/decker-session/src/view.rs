@@ -17,7 +17,7 @@ use decker_typeset::{Compiled, EchoPage, Engine, Files, Geometry, Ground, Option
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::whole::{Before, Laid, State, Whole};
+use crate::whole::{Before, Early, Laid, State, Whole};
 
 /// The most pages a document has to be typeset whole at every key.
 pub(crate) const SHORT: usize = 3;
@@ -116,6 +116,17 @@ impl View {
             self.put(laid);
         }
         true
+    }
+
+    /// Takes pages that are not all right yet, until those of the same run come. The document
+    /// does not count as typeset. Gives whether they were taken, as [`View::take`].
+    pub(crate) fn take_early(&mut self, early: Early) -> bool {
+        // A run that is done has the number `taken`.
+        let news = early.number > self.taken;
+        if news {
+            self.put(early.laid);
+        }
+        news
     }
 
     /// Puts new pages under everything.

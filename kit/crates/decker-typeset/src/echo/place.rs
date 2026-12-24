@@ -277,7 +277,11 @@ fn pick(frame: &Frame, at: Point, stretch: (f64, f64), out: &mut Vec<Picked>) {
         }
         let mut one = Frame::soft(frame.size());
         one.push(here, item.clone());
-        let nowhere = super::leaves::Origins { starts: &[], inside: 0..0, blocks: &std::collections::HashMap::new() };
+        let nowhere = super::leaves::Origins {
+            starts: &crate::geometry::Starts::Nowhere,
+            inside: 0..0,
+            blocks: &std::collections::HashMap::new(),
+        };
         let drawn = super::leaves::leaves(&one, &nowhere);
         let (Some(above), below) = (top(&drawn), lowest(&drawn)) else { continue };
         let middle = f64::midpoint(above, below);

@@ -153,6 +153,10 @@ impl Importer<'_> {
             self.bibliography_entry();
             return;
         }
+        // The title decker puts over the notes of the end is printed again from the layout.
+        if line.bookmarks.iter().any(|name| name == crate::docx::NOTES_BOOKMARK) {
+            return;
+        }
         let blank = text::is_blank(&line.text());
         if blank && line.display.is_empty() && line.drawings.is_empty() && line.bookmarks.is_empty() {
             return;

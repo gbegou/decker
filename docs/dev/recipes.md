@@ -567,13 +567,15 @@ fetched.
 ## Move to a new version of Typst
 
 Typst promises nothing about its Rust functions, and decker uses many. The files that do say so in their first lines
-(search `What to check at an upgrade` in `kit/crates/decker-typeset`). Two follow the inside of Typst closely and
+(search `What to check at an upgrade` in `kit/crates/decker-typeset`). Three follow the inside of Typst closely and
 must be read beside its source:
 
 1. `src/compile.rs`: the loop that lays a document out until its numbers hold. Compare with `compile_impl` in
    `typst/src/lib.rs`, line by line.
-2. `src/parts/table.rs`: a long document typeset by chapters. Its first lines list the seven facts it rests on, with
+2. `src/parts/table.rs`: a long document typeset by chapters. Its first lines list the eight facts it rests on, with
    where to look in `typst-layout` and `typst-library`. Compare `table::of` with `introspect_pages`.
+3. `src/parts/linked.rs`: the PDF of such a document. It goes through all that can hold the name of an element (tags,
+   links, the structure for screen readers): look for a new kind of `FrameItem`, `Destination` or tag.
 
 Then, from `kit/`:
 

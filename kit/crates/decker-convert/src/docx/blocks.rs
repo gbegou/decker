@@ -14,7 +14,7 @@
 //! printed at the end of the section before the list of entries, as on decker's own pages.
 
 use decker_doc::{Block, BlockKind, Heading, ListItem, Listing, Theorem};
-use decker_text::Revision;
+use decker_text::{InlineKind, Revision, Text};
 
 use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
 use super::numbering::{APPENDICES, BULLETS, LEVELS};
@@ -40,6 +40,9 @@ enum Container {
     /// A theorem, with the id of its paragraph style.
     Theorem(&'static str),
 }
+
+/// The name of the bookmark on the title of the notes kept for the end.
+pub(crate) const NOTES_BOOKMARK: &str = "_DeckerNotes";
 
 /// Where the writer is in the flow of the body.
 struct Flow {
@@ -109,6 +112,8 @@ impl Writer<'_> {
             out.push_str(&self.bibliography());
             flow.after_table = false;
         }
+        let title = self.notes_title(&mut flow);
+        out.push_str(&title);
         let open = self.marks.close_all();
         if flow.after_table || !open.is_empty() {
             // Word wants a paragraph after a table, and comments end in one.
@@ -142,13 +147,44 @@ impl Writer<'_> {
         // Word prints the notes of the whole document at the end of the first section that
         // does not hold them back.
         self.notes_due = self.layout.notes.endnotes;
-        let ended = if self.notes_due || start == Start::Right {
+        let mut ended = self.notes_title(flow);
+        ended.push_str(&if self.notes_due || start == Start::Right {
             self.end_section(flow, wanted, start)
         } else {
             self.turn(flow, wanted)
-        };
+        });
         self.notes_due = false;
         ended
+    }
+
+    /// The title over the notes kept for the end, once, when there are any: Word prints them
+    /// after the last paragraph of a section, without a word of its own.
+    fn notes_title(&mut self, flow: &mut Flow) -> String {
+        let has_note = |text: &Text| text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Note(_)));
+        let noted = |block: &Block| block.kind.parts().iter().filter_map(|part| block.kind.text(part)).any(has_note);
+        // Those of the title block are written already.
+        let kept = self.layout.notes.endnotes && self.document.blocks().iter().any(noted);
+        if !kept || std::mem::replace(&mut self.notes_titled, true) {
+            return String::new();
+        }
+        let wanted = Shape { landscape: false, columns: self.layout.page.columns };
+        let mut out = if self.chapters_on_the_right() {
+            // The section before does not print the notes: the one of the title does.
+            let due = std::mem::replace(&mut self.notes_due, false);
+            let ended = self.end_section(flow, wanted, Start::Right);
+            self.notes_due = due;
+            ended
+        } else {
+            String::new()
+        };
+        // A heading without a number, as on decker's own pages. The importer knows it by its
+        // bookmark, and makes no heading of it.
+        let properties = format!("{}<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>", style("Heading1"));
+        let words = plain_run("", &self.layout.words.notes);
+        let titled = self.bookmarked(NOTES_BOOKMARK, &words);
+        out.push_str(&paragraph(&properties, &titled));
+        flow.after_table = false;
+        out
     }
 
     /// The shape of the pages a block wants.

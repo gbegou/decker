@@ -24,7 +24,7 @@ use typst::{Library, LibraryExt, World};
 use crate::compile;
 use crate::drawing::{Kept, KeptDrawings};
 use crate::files::Files;
-use crate::geometry::span_starts;
+use crate::geometry::{span_starts, Starts};
 use crate::parts::{self, Cutting, Parts};
 use crate::timing;
 use crate::write::Written;
@@ -334,8 +334,8 @@ impl Engine {
     }
 
     /// Compiles a document by parts, a chapter at a time, starting from its pages of a moment ago
-    /// (see `parts/mod.rs`). `None` when it must be
-    /// compiled whole.
+    /// (see `parts/mod.rs`). `None` when it must be compiled whole. `early` is given the pages
+    /// once the chapters that were edited are laid out, when others remain to be.
     pub(crate) fn compile_by_parts(
         &self,
         written: &Written,
@@ -343,13 +343,14 @@ impl Engine {
         modules: &[(&str, &str)],
         cutting: Cutting,
         before: Option<&Compiled>,
+        early: Option<parts::Early<'_>>,
     ) -> Option<Result<Compiled, CompileError>> {
         let before = before.and_then(|before| match &before.origin {
             Origin::Whole { .. } => None,
             Origin::Parts(parts) => Some(parts.as_ref()),
         });
         let started = Instant::now();
-        let compiled = parts::compile(&self.desk(files, modules), written, cutting, before);
+        let compiled = parts::compile(&self.desk(files, modules), written, cutting, before, early);
         let (took, failed) = (started.elapsed(), !matches!(compiled, Some(Ok(_))));
         timing::note(took, failed);
         log::debug!("typst: by parts in {:.1} ms{}", took.as_secs_f64() * 1e3, if failed { ", refused" } else { "" });
@@ -524,17 +525,17 @@ impl Compiled {
         }
     }
 
-    /// Whether each chapter was compiled apart: the pages are the same, but no PDF can be made of
-    /// them (see [`crate::ByParts`]).
+    /// Whether each chapter was compiled apart (see [`crate::ByParts`]). The pages are the same, and
+    /// so is a PDF of them.
     pub fn is_by_parts(&self) -> bool {
         matches!(self.origin, Origin::Parts(_))
     }
 
-    /// Where each node of the source starts, by the number of its span, sorted.
-    pub(crate) fn starts(&self) -> Vec<(u64, usize)> {
+    /// Where each node of the source starts, by its span.
+    pub(crate) fn starts(&self) -> Starts {
         match &self.origin {
-            Origin::Whole { source, .. } => span_starts(source),
-            Origin::Parts(parts) => parts.starts(),
+            Origin::Whole { source, .. } => Starts::One(span_starts(source)),
+            Origin::Parts(parts) => Starts::Parts(Arc::clone(parts)),
         }
     }
 

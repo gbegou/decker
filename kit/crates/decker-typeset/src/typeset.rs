@@ -14,7 +14,7 @@ use decker_doc::{BlockId, Document};
 
 use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
-use crate::parts::{can_be_cut, Cutting};
+use crate::parts::{can_be_cut, Cutting, Early};
 use crate::source::Placed;
 use crate::write::{write, ByParts, Options, Written, DEFINITIONS_FILE};
 
@@ -96,6 +96,24 @@ pub fn typeset_after(
     options: &Options,
     before: Option<&Typeset>,
 ) -> Result<Typeset, CompileError> {
+    typeset_showing(engine, document, files, options, before, None)
+}
+
+/// Typesets a document as [`typeset_after()`] does. `early` is called at most once, when chapters
+/// are typeset apart ([`ByParts`]) and what was edited changes others: with pages where what was
+/// edited is right, while the numbers in the others are still those of before.
+///
+/// # Errors
+///
+/// As [`typeset()`].
+pub fn typeset_showing(
+    engine: &Engine,
+    document: &Document,
+    files: &Files,
+    options: &Options,
+    before: Option<&Typeset>,
+    early: Option<&(dyn Fn(Typeset) + Sync)>,
+) -> Result<Typeset, CompileError> {
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
     let mut notations_problem = None;
@@ -109,18 +127,23 @@ pub fn typeset_after(
         let written = write(document, &options);
         let modules = crate::write::modules(&options);
         let parted = !way.whole && by_parts(document, &options, &written, way.from);
-        let (compiled, parted) = way.compile(engine, &written, files, &modules, parted);
-        let errors = match compiled {
-            Ok(compiled) => {
-                return Ok(Typeset {
-                    compiled,
-                    written,
-                    failed: options.failed,
-                    notations_problem,
-                    file_problems,
-                    drawings,
-                });
+        let done = |compiled| Typeset {
+            compiled,
+            written: written.clone(),
+            failed: options.failed.clone(),
+            notations_problem: notations_problem.clone(),
+            file_problems: file_problems.clone(),
+            drawings: drawings.clone(),
+        };
+        let show = |compiled| {
+            if let Some(early) = early {
+                early(done(compiled));
             }
+        };
+        let show = early.map(|_| &show as Early<'_>);
+        let (compiled, parted) = way.compile(engine, &written, files, &modules, parted.then_some(show));
+        let errors = match compiled {
+            Ok(compiled) => return Ok(done(compiled)),
             Err(errors) => errors,
         };
         round += 1;
@@ -184,18 +207,18 @@ impl<'a> Way<'a> {
         Self { whole, cutting: Cutting { odd: chapters_on_the_right(document), shortest: shortest(options) }, from }
     }
 
-    /// Typesets the source, by parts when `parted` and when that can be done, else as one. Also
-    /// says whether it was by parts.
+    /// Typesets the source, by parts when `parted` says so and when that can be done, else as one.
+    /// Also says whether it was by parts. In `parted`, what is given the pages early.
     fn compile(
         &mut self,
         engine: &Engine,
         written: &Written,
         files: &Files,
         modules: &[(&str, &str)],
-        parted: bool,
+        parted: Option<Option<Early<'_>>>,
     ) -> (Result<Compiled, CompileError>, bool) {
-        if parted {
-            if let Some(done) = engine.compile_by_parts(written, files, modules, self.cutting, self.from) {
+        if let Some(early) = parted {
+            if let Some(done) = engine.compile_by_parts(written, files, modules, self.cutting, self.from, early) {
                 return (done, true);
             }
             self.whole = true;
@@ -208,9 +231,13 @@ impl<'a> Way<'a> {
     }
 }
 
-/// The length of the source from which a document is typeset by parts, in bytes: that of some 80
-/// pages. A shorter one takes no longer whole.
-const LONG: usize = 200_000;
+/// The length of the source from which a document is typeset by parts, in bytes: that of some 20
+/// pages. A shorter one gains nothing that can be felt (`docs/dev/speed.md` has the times).
+const LONG: usize = 50_000;
+
+/// The least length of the source of a part, in bytes: that of some 8 pages. Longer parts make a
+/// letter slower to settle; shorter ones make more of them ask the table, at every key.
+const PART: usize = 20_000;
 
 /// Whether to typeset a document by parts. `from` is what it was a moment ago: a document that
 /// grows or shrinks about the limit does not change ways at every key.
@@ -227,13 +254,12 @@ fn by_parts(document: &Document, options: &Options, written: &Written, from: Opt
     wanted && !written.chapters.is_empty() && can_be_cut(document, options)
 }
 
-/// The least length of the source of a part, in bytes: that of some 20 pages. For the tests, each
-/// chapter is a part.
+/// The least length of the source of a part ([`PART`]). For the tests, each chapter is a part.
 fn shortest(options: &Options) -> usize {
     if options.by_parts == ByParts::Always {
         0
     } else {
-        LONG / 4
+        PART
     }
 }
 

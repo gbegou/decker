@@ -423,15 +423,21 @@
   }
 }
 
-// A running head or foot: what is at the left, in the centre and at the right.
-#let running(heads, meta, words) = {
+// A running head or foot: what is at the left, in the centre and at the right. Printed on both
+// sides of the sheet (`mirrored`), left and right change over on even pages, which are on the
+// left of the open book: what is at the outer edge stays there.
+#let running(heads, meta, words, mirrored: false) = {
   let side(pieces) = pieces.map(piece => head-piece(piece, meta, words)).join()
   if heads.left.len() + heads.center.len() + heads.right.len() == 0 { return none }
   set text(size: 0.85em)
   grid(
     columns: (1fr, auto, 1fr),
     align: (left, center, right),
-    side(heads.left), side(heads.center), side(heads.right),
+    ..if mirrored and calc.even(here().page()) {
+      (side(heads.right), side(heads.center), side(heads.left))
+    } else {
+      (side(heads.left), side(heads.center), side(heads.right))
+    },
   )
 }
 
@@ -511,8 +517,12 @@
     columns: sheet.columns,
     numbering: if layout.numbering.roman-front-matter { "i" } else { "1" },
     // The first page has no running head: the title is there.
-    header: context if counter(page).get().first() > 1 { running(layout.header, meta, words) },
-    footer: running(layout.footer, meta, words),
+    header: context if counter(page).get().first() > 1 { running(layout.header, meta, words, mirrored: sheet.two-sided) },
+    footer: if sheet.two-sided {
+      context running(layout.footer, meta, words, mirrored: true)
+    } else {
+      running(layout.footer, meta, words)
+    },
     background: if sheet.watermark != "" {
       rotate(-45deg, text(size: 72pt, fill: luma(225), weight: "bold", sheet.watermark))
     },

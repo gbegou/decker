@@ -254,7 +254,40 @@ fn the_notes_of_the_end_are_printed_by_the_section_before_the_entries() {
     // Before the table turned, the table, the end of the text, the entries.
     assert_eq!(held, [true, true, false, false], "{document}");
     assert!(sections[2].contains(">References</w:t>"), "{document}");
+    // The title stands last before the notes.
+    assert!(sections[1].contains(">Notes</w:t>") && document.matches(">Notes</w:t>").count() == 1, "{document}");
     assert!(part(&parts, "word/settings.xml").contains("<w:endnotePr><w:pos w:val=\"sectEnd\"/>"));
+}
+
+#[test]
+fn notes_without_a_bibliography_have_their_title_at_the_end_and_come_back_without_it() {
+    let text = "+++\n[layout.notes]\nendnotes = true\n+++\n\nOne^[A note.].\n";
+    let (written, parts) = exported(text);
+    assert!(part(&parts, "word/document.xml").contains(">Notes</w:t>"));
+    let none = body(&text.replace("^[A note.]", ""));
+    assert!(!none.contains(">Notes</w:t>"), "{none}");
+    let back = crate::from_docx::read(&written.bytes).expect("read back").document;
+    assert!(back.blocks().iter().all(|block| !matches!(block.kind, decker_doc::BlockKind::Heading(_))));
+}
+
+#[test]
+fn the_heads_of_the_pages_on_the_left_are_mirrored() {
+    let heads = "[layout.running.header]\nleft = \"In\"\nright = \"Out\"\n";
+    let text = |sides: &str| format!("+++\ntitle = \"T\"\n{heads}{sides}+++\n\nText.\n");
+    let (_, both) = exported(&text("[layout.page]\ntwo_sided = true\n"));
+    let order = |name: &str| {
+        let head = part(&both, name);
+        head.find(">In<").expect("the left") < head.find(">Out<").expect("the right")
+    };
+    assert!(order("word/header1.xml") && !order("word/header2.xml"));
+    let document = part(&both, "word/document.xml");
+    for reference in ["w:type=\"even\" r:id=\"rIdHeaderEven\"", "w:type=\"even\" r:id=\"rIdFooterEven\""] {
+        assert!(document.contains(reference), "{document}");
+    }
+    assert!(part(&both, "word/settings.xml").contains("<w:evenAndOddHeaders/>"));
+    let (_, one) = exported(&text(""));
+    assert!(!one.iter().any(|(name, _)| name == "word/header2.xml"));
+    assert!(!part(&one, "word/document.xml").contains("w:type=\"even\""));
 }
 
 #[test]

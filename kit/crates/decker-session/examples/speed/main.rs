@@ -3,6 +3,7 @@
 //! ```text
 //! cargo run --release -p decker-session --example speed                       every document
 //! cargo run --release -p decker-session --example speed -- thesis 300         one of them
+//! cargo run --release -p decker-session --example speed -- places chapters 270   where the edit is
 //! cargo run --release -p decker-session --example speed -- talk 200           a talk of 200 slides
 //! cargo run --release -p decker-session --example speed -- write thesis 300 folder
 //! ```
@@ -25,6 +26,7 @@ use decker_session::{Event, Input, Request, Selection, Session};
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 use decker_typeset::Engine;
 
+mod places;
 mod slides;
 
 /// How many times each action is done.
@@ -37,7 +39,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let given: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     let long = |name: &str, pages: &str| -> Result<Long, Box<dyn Error>> {
-        let filling = Filling::named(name).ok_or("plain, formulas, figures, citations, notations, thesis or talk")?;
+        let filling =
+            Filling::named(name).ok_or("plain, formulas, figures, citations, notations, thesis, chapters or talk")?;
         Ok(Long { filling, pages: pages.parse()? })
     };
     if let ["write", "talk", slides, folder] = words[..] {
@@ -47,6 +50,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let ["write", name, pages, folder] = words[..] {
         std::fs::create_dir_all(folder)?;
         return Ok(long(name, pages)?.write_to(Path::new(folder))?);
+    }
+    if let ["places", name, pages] = words[..] {
+        return places::measure(name, &long(name, pages)?);
     }
     println!(
         "{:<11}{:>6}{:>8}{:>8}  {:<11}{:>9}{:>9}{:>9}{:>7}",
@@ -72,6 +78,8 @@ struct Watched {
     session: Session,
     /// Its events, each with the moment it came.
     events: Receiver<(Instant, Event)>,
+    /// Where the document is, until it is closed.
+    _folder: tempfile::TempDir,
 }
 
 /// What an action took, in milliseconds.
@@ -127,8 +135,9 @@ fn blocks(session: &Session, wanted: fn(&BlockKind) -> bool) -> Vec<BlockId> {
     found.unwrap_or_default()
 }
 
-/// Measures one document.
-fn measure(name: &str, long: Long) -> Result<(), Box<dyn Error>> {
+/// Opens a document as a window does. Gives it with the number of its pages, and the time until
+/// the first of them and until all, in milliseconds.
+fn open(long: &Long) -> Result<(Watched, usize, (f64, f64)), Box<dyn Error>> {
     let folder = tempfile::tempdir()?;
     long.write_to(folder.path())?;
     // The fonts are read before: an app does it once, while its window opens.
@@ -140,11 +149,16 @@ fn measure(name: &str, long: Long) -> Result<(), Box<dyn Error>> {
     })?;
     // A window shows two pages or so.
     session.send(Request::Look { first: 0, last: 2 });
-    let watched = Watched { session, events };
+    let watched = Watched { session, events, _folder: folder };
     let (at, _) = watched.events.recv_timeout(PATIENCE)?;
     let first = at.duration_since(start).as_secs_f64() * 1e3;
     let pages = watched.session.settle().ok_or("closed")?.page_count;
-    let all = since(start);
+    Ok((watched, pages, (first, since(start))))
+}
+
+/// Measures one document.
+fn measure(name: &str, long: Long) -> Result<(), Box<dyn Error>> {
+    let (watched, pages, (first, all)) = open(&long)?;
     print(&format!("{name:<11}{pages:>6}{first:>8.0}{all:>8.0}"), &actions(&watched, long.filling)?);
     watched.session.close();
     Ok(())
@@ -186,7 +200,7 @@ fn actions(watched: &Watched, filling: Filling) -> Result<Vec<Timed>, Box<dyn Er
     watched.go(middle, 4);
     let formula = |rank: usize| Text::from_inlines(vec![Inline::math(&format!("x_{rank}"))]);
     done.push(("formula", (0..TIMES).map(|rank| watched.time(Input::Put(formula(rank)))).collect::<Result<_, _>>()?));
-    if matches!(filling, Filling::Citations | Filling::Thesis) {
+    if matches!(filling, Filling::Citations | Filling::Thesis | Filling::Chapters) {
         let cite = |rank: usize| {
             let citation = cited(&format!("work{}", rank * 31 + 7));
             Text::from_inlines(vec![Inline::new(InlineKind::Citation(citation))])

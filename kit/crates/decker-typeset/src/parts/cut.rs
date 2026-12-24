@@ -25,7 +25,15 @@ const IN_FORCE: [(&str, &str); 2] =
 const TITLE_BLOCK: (&str, &str) = ("own-template: false", "own-template: true");
 
 /// What raw Typst may hold that acts on what comes after it, in other chapters too.
-const REACHES_FURTHER: [&str; 7] = ["#set", "#show", "#let", "#import", "#include", "counter(page)", "pagebreak"];
+const REACHES_FURTHER: [&str; 8] = ["#set", "#show", "#let", "#import", "#include", "counter(page)", "pagebreak", ASKS];
+
+/// The call that asks for whole elements: a part is told of those of the others without their
+/// words.
+const ASKS: &str = "query(";
+
+/// What the source says of a part that prints the titles of the others: a list of them, or the
+/// title of the section in a running head.
+const PRINTS_TITLES: [&str; 2] = ["decker.listing(", "(field: \"section\")"];
 
 /// A part of the source of a document.
 #[derive(Debug, Clone)]
@@ -36,6 +44,8 @@ pub(super) struct Cut {
     pub(super) text: String,
     /// Its first page is page 1 of the main matter.
     pub(super) restarts: bool,
+    /// It prints titles or captions of other parts.
+    pub(super) titles: bool,
     /// Its stretches that are in the source of the document, each with where it starts there.
     from: Vec<(Range<usize>, usize)>,
 }
@@ -45,6 +55,12 @@ impl Cut {
     /// the part.
     pub(super) fn whole(&self, at: usize) -> Option<usize> {
         self.from.iter().find(|(range, _)| range.contains(&at)).map(|(range, whole)| at - range.start + whole)
+    }
+
+    /// Its own stretch of the source of the document.
+    pub(super) fn own(&self) -> Range<usize> {
+        // It is the last thing a part holds.
+        self.from.last().map_or(0..0, |(range, whole)| *whole..whole + range.len())
     }
 
     /// What Typst says of the part, placed in the source of the document.
@@ -64,7 +80,8 @@ pub(crate) fn can_be_cut(document: &Document, options: &Options) -> bool {
     let raw = document.blocks().iter().any(|block| matches!(&block.kind, BlockKind::Raw(raw) if reaches(&raw.typst)));
     // What a function of a module does to the pages is done where it is called.
     let modules = [&options.definitions, &options.notations];
-    let counts = modules.into_iter().flatten().any(|text| text.contains("counter(page)"));
+    let counts =
+        modules.into_iter().flatten().any(|text| ["counter(page)", ASKS].iter().any(|word| text.contains(word)));
     options.template.is_none() && !raw && !counts
 }
 
@@ -109,7 +126,8 @@ pub(super) fn cut(written: &Written, shortest: usize, known: impl Fn(u64) -> boo
         let end = starts.get(rank + 1).map_or(source.len(), |(next, _)| *next);
         let own = &source[start..end];
         cuts.push(if rank == 0 {
-            Cut { key, text: own.to_string(), restarts: false, from: vec![(0..own.len(), 0)] }
+            let titles = prints_titles(own);
+            Cut { key, text: own.to_string(), restarts: false, titles, from: vec![(0..own.len(), 0)] }
         } else {
             // What is written before the first block acts on the first page.
             let first = written.blocks.partition_point(|(range, _)| range.start < start);
@@ -125,6 +143,11 @@ pub(super) fn cut(written: &Written, shortest: usize, known: impl Fn(u64) -> boo
         }
     }
     cuts
+}
+
+/// Whether the source of a part has something that prints titles of others.
+fn prints_titles(text: &str) -> bool {
+    PRINTS_TITLES.iter().any(|call| text.contains(call))
 }
 
 /// Whether a rule is written in a stretch of the source: at the start of a line, where no text of
@@ -151,7 +174,8 @@ fn part(key: u64, start: &str, force: &str, own: (&str, usize), restarts: bool) 
     }
     add(&mut text, force, None);
     add(&mut text, own.0, Some(own.1));
-    Cut { key, text, restarts, from }
+    let titles = prints_titles(&text);
+    Cut { key, text, restarts, titles, from }
 }
 
 #[cfg(test)]

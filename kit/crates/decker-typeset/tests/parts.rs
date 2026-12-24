@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use decker_corpus::long::{Filling, Long};
 use decker_doc::Document;
-use decker_typeset::{typeset, typeset_after, ByParts, Engine, Files, Geometry, Options, Typeset};
+use decker_typeset::{typeset, typeset_after, ByParts, Engine, Files, Geometry, Moment, Options, Typeset};
 
 /// Entries.
 const ENTRIES: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n\
@@ -72,6 +72,11 @@ fn assert_same(parts: &Typeset, whole: &Typeset, what: &str) {
     }
     let places = |done: &Typeset| Geometry::read(&done.compiled, &done.written);
     assert!(places(parts) == places(whole), "{what}: the places of the letters");
+    // The links, the outline, the numbers of the pages, the tags, the title: all of it.
+    for standard in ["", "a-2b"] {
+        let pdf = |done: &Typeset| done.compiled.pdf(standard, Moment::from_unix(0)).expect("a PDF");
+        assert!(pdf(parts) == pdf(whole), "{what}: the PDF {standard}");
+    }
 }
 
 /// A document from its text.

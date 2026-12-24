@@ -41,7 +41,7 @@ use typst::layout::{Frame, FrameItem};
 
 use crate::engine::Engine;
 use crate::files::Files;
-use crate::geometry::{read_pages, BlockGeometry, Geometry, Spot, TextGeometry, Traces};
+use crate::geometry::{read_pages, BlockGeometry, Geometry, Spot, Starts, TextGeometry, Traces};
 use crate::typeset::Typeset;
 use crate::write::{referable_labels, AllPrinted, Counted, Options, Printed, ATOM_LABEL};
 use apart::{typeset_apart, Apart, Asked};
@@ -112,7 +112,7 @@ pub struct Ground {
     /// Where everything is on them.
     geometry: Geometry,
     /// Where the nodes of the source start.
-    starts: Vec<(u64, usize)>,
+    starts: Starts,
     /// Where each block starts in the source.
     blocks: HashMap<BlockId, usize>,
     /// What each reference and citation printed.

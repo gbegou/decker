@@ -3,13 +3,14 @@
 //! *Written for Typst 0.14. What to check at an upgrade: `typst_svg::svg`, `typst_render::render`,
 //! `typst_pdf::{pdf, PdfOptions, PdfStandard}`, `typst::layout::PageRanges`.*
 
+use std::borrow::Cow;
 use std::num::NonZeroUsize;
 
 use typst::foundations::Datetime;
 use typst::layout::PageRanges;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
 
-use crate::engine::Compiled;
+use crate::engine::{Compiled, Origin};
 
 /// Why a PDF could not be written.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -20,6 +21,10 @@ pub enum PdfError {
     /// The document does not meet the standard asked for, or Typst failed.
     #[error("Could not write the PDF: {0}")]
     Typst(String),
+    /// The pages were typeset by parts, and a link leads out of them all: the document must be
+    /// typeset whole first ([`ByParts::Never`](crate::ByParts::Never)).
+    #[error("Could not write the PDF: a link leads nowhere.")]
+    Unlinked,
 }
 
 /// A date and a time, in UTC.
@@ -126,14 +131,18 @@ impl Compiled {
         let describe = |errors: &[typst::diag::SourceDiagnostic]| {
             errors.iter().map(|error| error.message.to_string()).collect::<Vec<_>>().join("; ")
         };
-        match typst_pdf::pdf(&self.document, &options) {
+        let document = match &self.origin {
+            Origin::Whole { .. } => Cow::Borrowed(&self.document),
+            Origin::Parts(parts) => Cow::Owned(parts.linked().ok_or(PdfError::Unlinked)?),
+        };
+        match typst_pdf::pdf(&document, &options) {
             Ok(pdf) => Ok(pdf),
             // Typst can fail on the tags of an accessible PDF where the document itself
             // is sound. Unless an accessible PDF (PDF/UA) was asked for, the PDF is then
             // written without its tags.
             Err(errors) if !standard.contains("ua") && describe(&errors).contains("internal error") => {
                 let untagged = PdfOptions { tagged: false, ..options };
-                typst_pdf::pdf(&self.document, &untagged).map_err(|errors| PdfError::Typst(describe(&errors)))
+                typst_pdf::pdf(&document, &untagged).map_err(|errors| PdfError::Typst(describe(&errors)))
             }
             Err(errors) => Err(PdfError::Typst(describe(&errors))),
         }

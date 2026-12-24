@@ -14,9 +14,11 @@
 //!
 //! Lengths are in points, from the top left corner of the page.
 
+mod by_part;
 mod read;
 
-pub(crate) use read::{read_pages, span_starts, Traces, COPY_LABEL, ELEMENT_LABEL};
+pub(crate) use by_part::{Kept, Piece};
+pub(crate) use read::{read_pages, span_starts, start_among, Starts, Traces, COPY_LABEL, ELEMENT_LABEL};
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -26,7 +28,7 @@ use ts_rs::TS;
 use decker_doc::{BlockId, Part, Position};
 
 use crate::echo::Landing;
-use crate::engine::Compiled;
+use crate::engine::{Compiled, Origin};
 use crate::write::Written;
 
 /// The box of something on a page.
@@ -104,7 +106,12 @@ impl Geometry {
     }
 
     /// Reads as [`Geometry::read`] does, given where the nodes of the source start.
-    pub(crate) fn read_with(compiled: &Compiled, written: &Written, starts: &[(u64, usize)]) -> Geometry {
+    pub(crate) fn read_with(compiled: &Compiled, written: &Written, starts: &Starts) -> Geometry {
+        if let Origin::Parts(parts) = &compiled.origin {
+            if let Some((texts, blocks)) = by_part::read(compiled, written, starts, &parts.pieces()) {
+                return Geometry::of(texts, blocks);
+            }
+        }
         let (texts, blocks) = read::read(compiled, written, starts);
         Geometry::of(texts.into_iter().map(Arc::new).collect(), blocks)
     }
