@@ -29,6 +29,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, Position, State, WebviewWindow};
 
+use crate::handed;
 use crate::identity;
 use crate::shell;
 use decker_mode::{App, Start};
@@ -287,6 +288,8 @@ pub fn run(asked: Start) {
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,
+            handed::take_handed,
+            handed::open_another,
             start_following,
             screens,
             open_audience,

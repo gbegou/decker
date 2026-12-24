@@ -37,7 +37,8 @@ Open the `.dmg` and drag the four apps to Applications. The others need decker W
 they share. The first time, right-click each app and
 choose **Open**: macOS refuses apps that are not signed when you double-click them.
 
-A double-click on a `.dkw` or `.dks` file does not open it yet on a Mac. Use **File, Open…** in the app.
+A double-click on a `.dkw` file opens Write, on a `.dks` file Stage. To present a `.dks` file, click it with the right
+button, then **Open With**, **decker Talk**.
 
 ## Is it all there?
 

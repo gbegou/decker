@@ -12,6 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { inPlace } from "$ui/backend/aside";
+import type { HandedFiles } from "$ui/backend/handed";
 import { Pushes } from "$ui/backend/pushes";
 import { DOCUMENT_FILE, exportFilter, fileFilter, folderFilter, withExtension } from "$ui/backend/files";
 import { say } from "$ui/words/words";
@@ -42,6 +43,13 @@ export class TauriBackend implements Backend {
   startDocument(): Promise<string | null> {
     return invoke<string | null>("start_document");
   }
+
+  /** What a Mac hands over while the app runs (kit/crates/decker/src/handed.rs). */
+  readonly handed: HandedFiles = {
+    listen: (told) => listen("handed", told),
+    take: () => invoke<string[]>("take_handed"),
+    openAnother: (path) => invoke("open_another", { path }),
+  };
 
   async chooseDocument(): Promise<string | null> {
     // A document is one `.dkw` file. The file of the text of a folder (`document.md`) opens

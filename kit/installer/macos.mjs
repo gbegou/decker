@@ -62,10 +62,8 @@ ${types}</dict>
  *  `NSHighResolutionCapable` is for sharp text on Retina screens. Document types: Write
  *  owns `.dkw`, Stage owns `.dks`, Talk opens `.dks` as a viewer, and all three accept
  *  folders. decker Library opens `.bib` and `.toml` files as an alternative: it is offered under
- *  "Open With" and takes no file over. macOS hands a document to an app by an Apple event rather than
- *  its command line, and the apps only read the command line, so a double-click opens the app
- *  but not the file until that is handled (see docs/dev/installer.md); decker Library does
- *  handle it. */
+ *  "Open With" and takes no file over. macOS hands a document to an app in a message, not on its
+ *  command line: see kit/crates/decker/src/handed.rs. */
 function infoPlist(app) {
   if (app.id === "library") return propertyList(app, LIBRARY_TYPES);
   const own = { write: ["dkw", "decker document", "org.decker.write-document", "Owner"], stage: ["dks", "decker presentation", "org.decker.stage-presentation", "Owner"], talk: ["dks", "decker presentation", "org.decker.stage-presentation", "Viewer"] }[app.id];

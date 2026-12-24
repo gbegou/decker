@@ -155,8 +155,8 @@ async function underEdgeDriver(program, args, environment) {
     throw new Error("msedgedriver is not installed: see docs/dev/building.md");
   });
   const pages = () => fetch(`http://127.0.0.1:${appPort}/json/list`).then((answer) => answer.json());
-  // On a machine where no app was started yet, Windows looks through the program and WebView2 makes
-  // its files: the first start took more than half a minute once in CI.
+  // The first window WebView2 makes on a machine takes 7 to 13 s, and once took more than half a
+  // minute in CI (measured: docs/dev/installer.md, "The first start on a new Windows machine").
   const began = Date.now();
   await until(async () => (await pages()).some((page) => page.type === "page"), "the app's web view", 90000);
   const took = Date.now() - began;

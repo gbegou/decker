@@ -22,6 +22,8 @@ mod apps;
 #[cfg(feature = "apps")]
 mod failure;
 #[cfg(feature = "apps")]
+mod handed;
+#[cfg(feature = "apps")]
 mod identity;
 #[cfg(feature = "apps")]
 mod shell;
