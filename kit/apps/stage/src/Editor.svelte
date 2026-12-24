@@ -408,7 +408,7 @@
         {:else}
           <Sorter
             {presentation}
-            onadd={() => commands.get("newSlide").run()}
+            onadd={() => commands.choose("newSlide")}
             {commands}
             menuItems={["duplicateSlide", "deleteSlide", "newSlide"]}
             visibilityItems={["visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft"]}

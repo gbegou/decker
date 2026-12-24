@@ -65,3 +65,13 @@ fn the_word_between_the_last_two_authors_is_the_documents_language() {
         Engine::new().compile(&written.source, &Files::none()).unwrap();
     }
 }
+
+#[test]
+fn an_author_without_a_name_yet_is_not_printed() {
+    use decker_doc::Author;
+    let mut document = Document::new();
+    document.meta.authors = vec![Author { name: "Ana Lopes".into(), ..Author::default() }];
+    let alone = write(&document, &Options::default()).source;
+    document.meta.authors.push(Author::default());
+    assert_eq!(write(&document, &Options::default()).source, alone, "no comma after Ana Lopes");
+}

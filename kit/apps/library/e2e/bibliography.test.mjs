@@ -111,6 +111,35 @@ test("an entry is edited, its summary written, and the rest of the file stays as
   await page.close();
 });
 
+test("Escape over a summary or a pasted text asks before what was typed goes", async () => {
+  const { page, file } = await rig.open(LIBRARY);
+  const question = page.locator(".unsaved");
+  await rows(page).filter({ hasText: "Channels of Made-Up" }).click();
+  await button(page, "Write summary").click();
+  await page.keyboard.type("Half a thought");
+  await page.keyboard.press("Escape");
+  await question.waitFor();
+  assert.match(await question.innerText(), /poe2002/);
+  // Enter goes on writing.
+  await page.keyboard.press("Enter");
+  await question.waitFor({ state: "detached" });
+  assert.equal(await page.getByRole("textbox", { name: "Summary" }).inputValue(), "Half a thought");
+  await button(page, "Save summary").click();
+  await until(async () => (await read(file)).includes("comment = {Half a thought}"), "the summary");
+  // Nothing typed: nothing asked.
+  await button(page, "Edit summary").click();
+  await page.keyboard.press("Escape");
+  await button(page, "Edit summary").waitFor();
+  assert.equal(await question.count(), 0);
+  await button(page, "Import…").click();
+  await page.locator("textarea.code").fill("@book{half");
+  await rows(page).first().click();
+  await question.waitFor();
+  await question.getByRole("button").last().click();
+  await page.locator("textarea.code").waitFor({ state: "detached" });
+  await page.close();
+});
+
 test("a new entry gets a key by the pattern; several are given a keyword, renamed, deleted", async () => {
   const { page, file } = await rig.open(LIBRARY);
   await page.keyboard.press("Control+n");

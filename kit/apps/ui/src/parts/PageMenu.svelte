@@ -70,7 +70,7 @@
     }
     const usual = (id: "cut" | "copy" | "paste", rule: boolean): Line => {
       const command = commands.get(id);
-      return { label: commands.name(id), name: id, rule, enabled: command.enabled?.() !== false, run: command.run };
+      return { label: commands.name(id), name: id, rule, enabled: command.enabled?.() !== false, run: () => commands.choose(id) };
     };
     list.push(usual("cut", list.length > 0), usual("copy", false), usual("paste", false));
     const language = commands.get("languageSelection");

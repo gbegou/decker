@@ -83,7 +83,7 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
     ...POLYGONS.map(([id, polygon]): Command => ({ id, enabled: onCanvas, run: insert({ type: "Polygon", value: polygon }) })),
     { id: "insertPicture", enabled: onCanvas, run: window.insertPicture },
     { id: "insertVideo", enabled: onCanvas, run: window.insertVideo },
-    { id: "insertSlideTable", enabled: onCanvas, run: insert({ type: "Table", value: { rows: 3, columns: 3 } }) },
+    { id: "insertSlideTable", enabled: onCanvas, before: window.typeNext, run: insert({ type: "Table", value: { rows: 3, columns: 3 } }) },
     {
       id: "insertFormulaBox",
       shortcut: "Mod+M",

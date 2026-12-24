@@ -54,3 +54,11 @@ test("a character typed with AltGr is no shortcut, though Windows reports Contro
   expect(registry.press({ ...altGr, getModifierState: () => false }, false)).toBe(true);
   expect(ran).toEqual(["source"]);
 });
+
+test("a command chosen in a menu first does what must be done at once, as its shortcut does", () => {
+  const ran: string[] = [];
+  const registry = new Registry();
+  registry.add({ id: "insertTextBox", shortcut: "Mod+Shift+T", before: () => ran.push("before"), run: () => ran.push("run") });
+  registry.choose("insertTextBox");
+  expect(ran).toEqual(["before", "run"]);
+});

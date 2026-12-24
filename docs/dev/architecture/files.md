@@ -99,8 +99,10 @@ is a bug, not a choice.
 **The file renamed or moved outside decker**
 
 - After a crash or a closing: a `.dkw` or `.dks` opened under its new name offers its unsaved work, as long as
-  its contents are those the work started from, and nothing with the same contents is left at the old
-  place (a copy does not take the work of its original). A folder carries its recovery copy with it.
+  its contents are those the work started from, and nothing is left at the old place. A copy does not take the
+  work of its original, also when a co-author changed the original since. When another file was put in the old
+  place, the renamed one is known by the moment it was made, which a rename keeps and a copy does not.
+  A folder carries its recovery copy with it.
 - While it is open: Save makes it again under the old name, and says so. decker does not guess where it went.
 
 **The file changed by someone else** (a synchroniser, another program)

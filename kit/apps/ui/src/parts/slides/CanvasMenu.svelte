@@ -27,7 +27,7 @@
       const command = commands.get(id);
       const note = command.shortcut ? shownShortcut(command.shortcut, onMac()) : undefined;
       const [enabled, ticked] = [command.enabled?.() !== false, command.active?.() ?? false];
-      return [{ label: commands.name(id), name: id, note, enabled, ticked, rule: items[rank - 1] === "|", run: command.run }];
+      return [{ label: commands.name(id), name: id, note, enabled, ticked, rule: items[rank - 1] === "|", run: () => commands.choose(id) }];
     }),
   );
 </script>

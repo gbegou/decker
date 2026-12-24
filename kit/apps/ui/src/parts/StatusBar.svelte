@@ -54,6 +54,13 @@
   });
 </script>
 
+{#if document.refused}
+  <!-- Whole, over the window: what to do is said last, and one line of the bar would cut it. -->
+  <div class="toast" role="alert" data-refused>
+    {document.refused}
+    <button type="button" onclick={() => (document.refused = null)}>{say("news.close")}</button>
+  </div>
+{/if}
 <div class="status">
   {#each counts as count}
     <span data-status={count.name}>{count.text}</span>
@@ -61,9 +68,6 @@
   <span data-status="saved" class:modified={document.modified}>
     {document.modified ? say("status.modified") : say("status.saved")}
   </span>
-  {#if document.refused}
-    <span class="refused" role="alert">{document.refused}</span>
-  {/if}
   {#if language?.notice}
     <span class="notice" role="status" data-status="spelling-notice">{language.notice}</span>
   {/if}
@@ -123,9 +127,6 @@
   .modified {
     color: var(--warning);
   }
-  .refused {
-    color: var(--error);
-  }
   .notice {
     color: var(--ink-soft);
   }
@@ -148,7 +149,6 @@
   .spring {
     flex: 1;
   }
-  .refused,
   .notice {
     overflow: hidden;
     text-overflow: ellipsis;

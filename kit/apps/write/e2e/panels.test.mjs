@@ -6,6 +6,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 import { atEndOfMethod, menu, savedMatching, selectLastWord, status, TEXT } from "./steps.mjs";
 
@@ -146,5 +147,41 @@ test("the words of the selection and of the section are counted, F1 lists the ke
       return false;
     }
   }, "the copy to be written");
+  await page.close();
+});
+
+test("the panel does not go on showing the heading the caret has left, however late it is told of it", async () => {
+  const { page } = await rig.open(TEXT, {}, { prepare: (made) => lateMessages(made, '"type":"Block"') });
+  const panel = page.getByRole("region", { name: "Properties" });
+  await atEndOfMethod(page);
+  await page.keyboard.press("F4");
+  await panel.getByRole("checkbox", { name: "Numbered" }).waitFor();
+  await page.keyboard.press("F4");
+  // Down in the paragraph, up in the heading, and down again before the heading is told.
+  await page.keyboard.press("ArrowDown");
+  await panel.getByRole("checkbox", { name: "Numbered" }).waitFor({ state: "detached" });
+  await page.keyboard.press("ArrowUp");
+  await until(async () => (await page.locator("select").first().inputValue()) !== "", "the heading");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(900);
+  assert.equal(await panel.getByRole("checkbox", { name: "Numbered" }).count(), 0);
+  await page.close();
+});
+
+test("a new author is typed at once, name after name, with spaces in them", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  const add = panel.getByRole("button", { name: "Add author" });
+  await add.click();
+  await page.keyboard.type("Ana Maria Lopes");
+  await add.click();
+  await page.keyboard.type("Ben Roe");
+  await page.keyboard.press("Tab");
+  // A third one, asked for twice, is still one: it has no name yet.
+  await add.click();
+  await add.click();
+  assert.equal(await panel.locator("[data-author-name]").count(), 3);
+  await savedMatching(page, file, /name = "Ana Maria Lopes"[\s\S]*name = "Ben Roe"/);
   await page.close();
 });

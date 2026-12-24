@@ -118,7 +118,8 @@ pub(crate) fn pack_through<W: Write + Seek>(
     done
 }
 
-/// The steps of [`pack_through`]: write the temporary file, flush it, put it in place.
+/// The steps of [`pack_through`]: write the temporary file, flush it, put it in place. What is
+/// refused is said of `target`: the person never heard of the temporary file.
 fn write_and_replace<W: Write + Seek>(
     entries: &[Entry],
     target: &Path,
@@ -137,16 +138,16 @@ fn write_and_replace<W: Write + Seek>(
         let why = std::io::Error::new(std::io::ErrorKind::InvalidInput, "its folders are too deep");
         return Err(ContainerError::io(&deep.path, why));
     }
-    let file = File::create(temporary).map_err(|source| ContainerError::io(temporary, source))?;
+    let file = File::create(temporary).map_err(|source| ContainerError::io(target, source))?;
     let of_target = |error| match error {
         ContainerError::Io { source, .. } => ContainerError::io(target, source),
         other => other,
     };
     write_archive(entries, kind, true, wrap(file)).map_err(of_target)?;
     // What is written must open again: data so regular that it packs like a trap is stored as it is.
-    let packed = std::fs::metadata(temporary).map_err(|source| ContainerError::io(temporary, source))?.len();
+    let packed = std::fs::metadata(temporary).map_err(|source| ContainerError::io(target, source))?.len();
     if entries.iter().map(Entry::size).sum::<u64>() > most_unpacked(packed) {
-        let file = File::create(temporary).map_err(|source| ContainerError::io(temporary, source))?;
+        let file = File::create(temporary).map_err(|source| ContainerError::io(target, source))?;
         write_archive(entries, kind, false, file).map_err(of_target)?;
     }
     // The bytes are on the disk, not only in the memory of the system, before the old file
@@ -155,7 +156,7 @@ fn write_and_replace<W: Write + Seek>(
         .write(true)
         .open(temporary)
         .and_then(|file| file.sync_all())
-        .map_err(|source| ContainerError::io(temporary, source))?;
+        .map_err(|source| ContainerError::io(target, source))?;
     if let Some(rights) = rights {
         // Who may read the file was decided on the file that goes: the new one keeps it. A disk
         // that knows no such rights is no reason not to save.

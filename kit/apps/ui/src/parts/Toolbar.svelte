@@ -43,7 +43,7 @@
         data-tip={commands.tip(item, mac)}
         disabled={command.enabled?.() === false}
         onmousedown={(event) => event.preventDefault()}
-        onclick={() => command.run()}
+        onclick={() => commands.choose(item)}
       >
         {#if icon}<Icon name={icon} />{/if}
         {#if worded}<span>{commands.name(item)}</span>{/if}

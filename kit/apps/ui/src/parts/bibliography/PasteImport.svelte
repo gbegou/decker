@@ -13,6 +13,11 @@
   let { onimport, oncancel }: Props = $props();
 
   let pasted = $state("");
+
+  /** Whether the box holds something that closing it would lose. */
+  export function changed(): boolean {
+    return pasted.trim() !== "";
+  }
 </script>
 
 <form

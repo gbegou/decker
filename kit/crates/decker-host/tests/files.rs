@@ -297,7 +297,8 @@ fn a_file_the_system_refuses_is_explained_without_the_words_of_the_system() {
     said.push(call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": inside("copy.dkw")}})));
     said.push(call(&host, json!({"type": "ExportPdf", "value": {"session": session, "path": inside("paper.pdf")}})));
     close(&host, session);
-    for (reply, name) in said.iter().zip(["“nothing.dkw”", "“not a folder”", "“paper.pdf”"]) {
+    for (reply, name) in said.iter().zip(["“nothing.dkw”", "“copy.dkw”: its folder was not found", "“paper.pdf”"])
+    {
         let why = reply["value"].as_str().unwrap_or_default();
         assert_eq!(reply["type"], "Failed", "{reply}");
         assert!(why.contains(name) && why.ends_with('.') && !why.contains("os error"), "{why}");

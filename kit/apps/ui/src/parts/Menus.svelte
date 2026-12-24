@@ -113,7 +113,7 @@
 
   function run(id: CommandId): void {
     close();
-    commands.get(id).run();
+    commands.choose(id);
   }
 </script>
 

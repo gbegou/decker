@@ -5,6 +5,21 @@ use std::path::Path;
 use crate::error::ContainerError;
 use crate::listing::{listing_with, MainText};
 
+/// Makes the folder a new file goes in, when it is not there yet.
+///
+/// # Errors
+///
+/// [`ContainerError::Io`] about the file, not about its folder: the file is what the person
+/// chose, and the name they know. A file that stands where the folder should be is said as a
+/// folder that is not there; "already there" would seem to be about the new file.
+pub fn make_folder_of(file: &Path) -> Result<(), ContainerError> {
+    let Some(folder) = file.parent().filter(|folder| !folder.as_os_str().is_empty()) else { return Ok(()) };
+    std::fs::create_dir_all(folder).map_err(|error| {
+        let taken = error.kind() == std::io::ErrorKind::AlreadyExists;
+        ContainerError::io(file, if taken { std::io::ErrorKind::NotFound.into() } else { error })
+    })
+}
+
 /// Copies the folder of a document, with everything a file would carry (the versions
 /// included; see `zipped.rs` for what stays out), to a place that does not exist yet or is
 /// an empty folder. Used by "Save as" when the copy is a folder; when it is a file, the

@@ -124,10 +124,11 @@ fn elements_are_inserted_where_they_suit_and_selected() {
     // (a little above the middle of the slide, where the shape there would touch it)
     let table = NewElement::Table { rows: 3, columns: 2 };
     let (after, change) = run(&presentation, Command::InsertElement { what: table, rect: None }, &shown);
-    let Selection::Elements { elements, .. } = &change.selection else { panic!("the table is selected") };
-    let ElementKind::Table(table) = &after.element(elements[0]).unwrap().kind else { panic!("a table") };
+    let Selection::Text { from, .. } = &change.selection else { panic!("a new table gets the caret") };
+    assert_eq!((&from.part, from.offset), (&Part::Cell { row: 0, column: 0 }, 0), "in its first cell");
+    let ElementKind::Table(table) = &after.element(from.element).unwrap().kind else { panic!("a table") };
     assert_eq!((table.table.rows.len(), table.table.header_rows), (3, 1));
-    assert_eq!(table.table.rows[0][1].to_plain(), "Column 2");
+    assert!(table.table.rows.iter().flatten().all(|cell| cell.is_empty()), "there is nothing to delete first");
     let line = Command::InsertElement { what: NewElement::Shape(ShapeKind::Line), rect: None };
     let (after, change) = run(&presentation, line, &shown);
     let id = change.selection.element_ids()[0];

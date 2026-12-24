@@ -89,7 +89,7 @@
       data-command={id}
       data-tip={commands.explanation(id)}
       disabled={!(command.enabled?.() ?? true)}
-      onclick={() => chose(command.run)}
+      onclick={() => chose(() => commands.choose(id))}
     >
       <span class="mark" aria-hidden="true">{#if command.active?.()}<Icon name="check" />{/if}</span>{commands.name(id)}
     </button>
@@ -105,7 +105,7 @@
         data-command={id}
         data-tip={commands.explanation(id)}
         disabled={!(command.enabled?.() ?? true)}
-        onclick={() => chose(command.run)}
+        onclick={() => chose(() => commands.choose(id))}
       >
         <span class="mark" aria-hidden="true">{#if command.active?.()}<Icon name="check" />{/if}</span>{commands.name(id)}
       </button>

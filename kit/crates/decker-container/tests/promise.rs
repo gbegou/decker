@@ -98,6 +98,40 @@ fn a_copy_of_a_file_does_not_take_the_unsaved_work_of_the_file() {
 }
 
 #[test]
+fn a_copy_does_not_take_the_unsaved_work_of_a_file_that_was_changed_since() {
+    for (name, kind, text) in
+        [("paper.dkw", Kind::Document, "document.md"), ("talk.dks", Kind::Presentation, "presentation.toml")]
+    {
+        let (home, area) = place();
+        let file = home.path().join(name);
+        let fill = |words: &'static str| {
+            move |folder: &Path| {
+                std::fs::write(folder.join(text), words).map_err(|error| ContainerError::io(folder, error))
+            }
+        };
+        Working::create(&area, &file, kind, fill("Saved.\n")).expect("made");
+        let copy = home.path().join("copy").with_extension(file.extension().expect("an ending"));
+        std::fs::copy(&file, &copy).expect("copied");
+        // Work that is in the folder and not in the file, then a co-author's version of the file.
+        let open = Working::open(&area, &file).expect("opened");
+        write(&open, text, "Not saved.\n");
+        drop(open);
+        let theirs = home.path().join("theirs").with_extension(file.extension().expect("an ending"));
+        Working::create(&area, &theirs, kind, fill("Written by someone else.\n")).expect("made");
+        std::fs::rename(&theirs, &file).expect("brought");
+
+        let open = Working::open(&area, &copy).expect("opened");
+        assert!(!open.has_earlier_work(), "the work is that of {name}, not of its copy");
+        assert_eq!(read(&open, text), "Saved.\n");
+        drop(open);
+        let open = Working::open(&area, &file).expect("opened");
+        assert!(open.has_earlier_work(), "{name} still has its work");
+        assert_eq!(read(&open, text), "Not saved.\n");
+        assert!(open.is_changed_outside(), "and the version of someone else is not forgotten");
+    }
+}
+
+#[test]
 fn a_crash_at_any_step_of_taking_the_work_over_does_not_lose_it() {
     // The steps, in their order, are: the new folder goes, its note is written, the old folder
     // takes its place, what is left of the old one goes. The states between them are made by hand.

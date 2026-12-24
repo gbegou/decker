@@ -57,14 +57,15 @@
   // Asked again when another block is selected, and after every change.
   $effect(() => {
     void document.revision;
-    const asked = changes;
-    if (blockId === null) block = null;
+    const [asked, id] = [changes, blockId];
+    if (id === null) block = null;
     else {
-      void document.block(blockId).then((found) => {
+      void document.block(id).then((found) => {
         // An answer asked for before the last change made here shows the block as it
         // was before it: it is dropped, and the answer that follows the change is
-        // awaited (see `changeBlock`).
-        if (asked === changes) block = found;
+        // awaited (see `changeBlock`). So is an answer about a block the caret left
+        // meanwhile: the panel would go on showing it.
+        if (asked === changes && id === blockId) block = found;
       });
     }
   });

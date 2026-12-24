@@ -10,7 +10,7 @@ there. On a full slide it lands on top; drag it where you want it.
 | **Text box** | Double-click to write in it. |
 | **Picture…** | Copied into the presentation. PNG, JPEG, SVG or PDF. |
 | **Video…** | MP4, WebM or an animated GIF. The panel says when it plays, whether it starts again, with or without sound. Give it a **poster frame** for the handout. |
-| **Table** | Double-click a cell to write; the panel adds rows and columns. |
+| **Table** | Type at once: the cursor is in the first cell, and **Tab** goes to the next. The panel adds rows and columns. |
 | **Formula** | Write it in the panel, in [Typst's math](../write/formulas.md). |
 | **Shapes** | Rectangle, ellipse, line, arrow, star… A shape can hold text. |
 | **Freehand** | Draw with the button held. |

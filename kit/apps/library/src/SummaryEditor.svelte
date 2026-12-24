@@ -26,6 +26,11 @@
     return () => clearTimeout(timer);
   });
 
+  /** Whether something was typed that closing the editor would lose. */
+  export function changed(): boolean {
+    return typed !== text;
+  }
+
   let field: HTMLTextAreaElement | undefined = $state();
   onMount(() => field?.focus());
 

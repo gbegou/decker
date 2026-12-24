@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use decker_container::{full_path, ContainerError, Home, Kind, MainText, Saved, Working};
+use decker_container::{full_path, make_folder_of, ContainerError, Home, Kind, MainText, Saved, Working};
 use decker_session::{
     Done, Event, Folder, FolderError, OpenPresentation, Request, SlideRequest, DOCUMENT_FILE, PRESENTATION_FILE,
 };
@@ -205,9 +205,7 @@ impl Host {
                 return Err(taken());
             }
         }
-        if let Some(parent) = target.parent().filter(|parent| !parent.as_os_str().is_empty()) {
-            std::fs::create_dir_all(parent).map_err(|error| ContainerError::io(parent, error))?;
-        }
+        make_folder_of(target)?;
         decker_container::pack_with(&work.folder, target, work.kind, &work.main)
     }
 

@@ -64,7 +64,8 @@ looked at, what was found, what was fixed, what was left and why).
    the running apps; the README.
 2. **Tests** (first done in [December 2026](audits/2026-12-tests.md)): what no test covers (by crate and by window), tests that pass
    for the wrong reason, slow or unsteady tests, the Windows and macOS jobs.
-3. **Ergonomics** (first done in [December 2026](audits/2026-12-ergonomics.md)): each task of a scientist writing a paper and giving a talk,
+3. **Ergonomics** (first done in [December 2026](audits/2026-12-ergonomics.md), with a
+   [second time](audits/2026-12-use-2.md) for whole pieces of work, whose corrections are under way): each task of a scientist writing a paper and giving a talk,
    done by keyboard and by mouse in the running apps: steps too many, words
    unclear, things hard to find, errors that do not say what to do.
 4. **Looks** (first done in [December 2026](audits/2026-12-looks.md)): each window, panel and menu seen in light and dark, small and

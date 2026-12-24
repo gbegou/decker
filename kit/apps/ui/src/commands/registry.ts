@@ -27,7 +27,7 @@ export interface Command {
   /** Does it. */
   run: () => void;
   /**
-   * What its shortcut does at once, before the command waits for what was typed before it:
+   * What it does at once, before a shortcut waits for what was typed before it:
    * a command that opens a text gives it the keyboard here, so that no letter is lost.
    */
   before?: () => void;
@@ -67,6 +67,13 @@ export class Registry {
     const command = this.commands.get(id);
     if (!command) throw new Error(`no command is called ${id}`);
     return command;
+  }
+
+  /** Runs a command chosen in a menu, on a button or in the palette. */
+  choose(id: CommandId): void {
+    const command = this.get(id);
+    command.before?.();
+    command.run();
   }
 
   /** Every command, in the order they were added. */

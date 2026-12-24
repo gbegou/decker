@@ -29,6 +29,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 
 use crate::area::{Area, LOCK_FILE};
+use crate::copy::make_folder_of;
 use crate::earlier::{start, Started, FRESH, OLD};
 use crate::error::ContainerError;
 use crate::full_path::existing_path;
@@ -57,6 +58,15 @@ impl Stamp {
     }
 }
 
+/// When a file was made, in nanoseconds since 1970; `None` when the system does not say. A file
+/// that is renamed keeps it and a copy has its own, on Windows, macOS and Linux: it tells a file
+/// that was moved from a copy of it. The date of the last change does not, since some file
+/// managers give a copy the date of the original.
+pub(crate) fn born(path: &Path) -> Option<u128> {
+    let made = std::fs::metadata(path).ok()?.created().ok()?;
+    Some(made.duration_since(UNIX_EPOCH).ok()?.as_nanos())
+}
+
 /// What is kept in `work.json`, beside the working folder: what it held when the file was
 /// last read or written.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,6 +77,10 @@ pub(crate) struct Note {
     pub tree: String,
     /// The stamp of the file when it was last read or written here.
     pub opened: Option<Stamp>,
+    /// When the file was made (see [`born`]), as it was when it was last read or written here.
+    /// Not in the notes of older versions of decker.
+    #[serde(default)]
+    pub born: Option<u128>,
     /// The quick stamp of the working folder then (see `zipped.rs`).
     pub quick: u64,
     /// The content stamp of the working folder then.
@@ -224,9 +238,7 @@ impl Working {
         let tree = root.join(tree_name(target));
         let made = std::fs::create_dir_all(&tree).map_err(|error| ContainerError::io(&tree, error).into());
         let packed = made.and_then(|()| make(&tree)).and_then(|()| {
-            if let Some(parent) = target.parent().filter(|parent| !parent.as_os_str().is_empty()) {
-                std::fs::create_dir_all(parent).map_err(|error| ContainerError::io(parent, error))?;
-            }
+            make_folder_of(target)?;
             Ok(pack(&tree, target, kind)?)
         });
         let _ = std::fs::remove_dir_all(&root);
@@ -370,7 +382,8 @@ impl Working {
             meanwhile();
             file
         })?;
-        self.note = Note { tree: self.note.tree.clone(), opened: Stamp::of(&self.source), ..before };
+        self.note =
+            Note { tree: self.note.tree.clone(), opened: Stamp::of(&self.source), born: born(&self.source), ..before };
         self.earlier = false;
         write_note(&self.root, &self.note)
     }
@@ -419,6 +432,7 @@ impl Note {
             source: source.display().to_string(),
             tree: String::new(),
             opened: Stamp::of(source),
+            born: born(source),
             quick: quick_stamp(tree)?,
             content: content_stamp(tree)?,
         })

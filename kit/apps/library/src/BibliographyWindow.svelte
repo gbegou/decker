@@ -62,7 +62,10 @@
   let exporting = $state(false);
   /** Whether files are held over the window. */
   let held = $state(false);
+  /** What the right side holds that something can be typed in: each says whether something was. */
   let form: BibEntryForm | undefined = $state();
+  let paste: PasteImport | undefined = $state();
+  let detail: EntryDetail | undefined = $state();
   let list: EntryList | undefined = $state();
   let search: HTMLInputElement | undefined = $state();
 
@@ -83,9 +86,22 @@
   /** The entries proposed that the library does not have. */
   const proposedNew = $derived(library.proposals.filter((proposal) => proposal.what.type === "Entry" && proposal.what.value.key === null));
 
+  /** Whether something was typed at the right that is not saved. */
+  function typedIn(): boolean {
+    if (side.type === "form") return form?.changed() ?? false;
+    if (side.type === "paste") return paste?.changed() ?? false;
+    return side.type === "summary" && (detail?.changed() ?? false);
+  }
+
+  /** What is typed at the right is about: the key of an entry; empty for something new. */
+  const about = $derived.by(() => {
+    if (side.type === "form") return side.old ?? "";
+    return side.type === "summary" ? (one?.key ?? "") : "";
+  });
+
   /** Does `next`, which takes the place of the right side: asks first when something was typed. */
   function leave(next: () => void): void {
-    if (side.type === "form" && form?.changed()) leaving = next;
+    if (typedIn()) leaving = next;
     else next();
   }
 
@@ -359,7 +375,7 @@
     <div class="side">
       {#if leaving}
         <UnsavedForm
-          name={side.type === "form" ? (side.old ?? "") : ""}
+          name={about}
           onstay={() => (leaving = null)}
           ondrop={() => {
             const next = leaving;
@@ -391,7 +407,7 @@
           <button type="button" class="main" onclick={() => void backend.choosePapers().then(takeFiles)}>{say("manager.importFiles")}</button>
           <span class="hint">{say("manager.importFilesHint")}</span>
         </div>
-        <PasteImport onimport={(text) => void importText(text)} oncancel={() => (side = { type: "entry" })} />
+        <PasteImport bind:this={paste} onimport={(text) => void importText(text)} oncancel={() => (side = { type: "entry" })} />
       {:else if side.type === "keywords"}
         <KeywordsView
           rows={entries.keywords}
@@ -424,6 +440,7 @@
       {:else if one}
         {@const entry = one}
         <EntryDetail
+          bind:this={detail}
           {library}
           {tools}
           {entry}

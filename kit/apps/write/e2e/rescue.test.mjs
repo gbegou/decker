@@ -4,7 +4,7 @@
 // What a person can lose here is their text: each test ends by reading the file on the disk.
 
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -221,6 +221,7 @@ test("a .dkw file another program replaced is not written over before the person
   await page.locator("[data-question=file-changed]").waitFor();
   assert.deepEqual(await readFile(mine), other, "the file of the co-author is still there");
   assert.equal(await status(page, "saved"), "Not saved", "the window does not say the work is in the file");
+  assert.equal(await page.locator("[data-refused]").count(), 0, "it is said once: by the question");
   await page.locator("[data-answer=replace]").click();
   await until(async () => (await status(page, "saved")) === "Saved", "the document to be saved over");
   assert.notDeepEqual(await readFile(mine), other);
@@ -228,4 +229,41 @@ test("a .dkw file another program replaced is not written over before the person
   const again = await rig.openAt(mine);
   assert.equal(await status(again, "words"), "6 words", "the file holds the work");
   await again.close();
+});
+
+test("a copy of a file does not open with what was typed in the file, even when that one was replaced since", async () => {
+  const [file, theirs] = [await paper("tides.dkw"), await paper("theirs.dkw")];
+  const copy = file.replace("tides.dkw", "copy.dkw");
+  await copyFile(file, copy);
+  const page = await rig.openAt(file);
+  await type(page, " Sand too.");
+  await page.close();
+  const kept = async () => (await readdir(join(rig.settingsFolder, "open"), { recursive: true })).some((name) => /tides.*\.recovery$/.test(name));
+  await until(kept, "the copy of the work");
+  await rig.crash();
+  await rename(theirs, file);
+  const other = await rig.openAt(copy);
+  assert.equal(await status(other, "words"), "4 words", "the copy holds what it held");
+  assert.equal(await other.locator("[data-answer=take]").count(), 0);
+  await other.close();
+  const again = await rig.openAt(file);
+  await again.locator("[data-answer=take]").waitFor();
+  await again.close();
+});
+
+test("a save that cannot be done says the whole of why, and names the file the person chose", async () => {
+  const { page } = await rig.open(TEXT);
+  await type(page, " Sand too.");
+  page.once("dialog", (dialog) => void dialog.accept("/proc/nowhere/tides.dkw"));
+  await page.keyboard.press("Control+Shift+s");
+  const said = page.locator("[data-refused]");
+  await said.waitFor();
+  assert.match(await said.innerText(), /“tides\.dkw”/);
+  assert.doesNotMatch(await said.innerText(), /decker-tmp/);
+  // All of it can be read: nothing is cut at the side, nor below the window.
+  const cut = await said.evaluate((box) => box.scrollWidth > box.clientWidth || box.getBoundingClientRect().bottom > innerHeight);
+  assert.equal(cut, false);
+  await said.getByRole("button").click();
+  await said.waitFor({ state: "detached" });
+  await page.close();
 });

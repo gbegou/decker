@@ -123,3 +123,19 @@ test("arranging: flip, lock against a drag, hide, the grid and the page of keys"
   await page.keyboard.press("F1");
   await page.getByRole("dialog", { name: "Keyboard shortcuts" }).waitFor();
 });
+
+test("what is typed right after Insert ▸ Table goes in its first cells", async () => {
+  const { page, file } = await rig.open();
+  await showSecond(page);
+  await menu(page, "Insert", "insertSlideTable");
+  await page.keyboard.type("Series");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Flux");
+  assert.match(await saved(page, file), /"Series",\s*"Flux"/);
+  // The same with the button of a text box.
+  await page.keyboard.press("Escape");
+  await page.locator("[data-command=insertTextBox]").click();
+  await page.keyboard.type("Straight away");
+  assert.match(await saved(page, file), /"Straight away"/);
+  await page.close();
+});

@@ -6,13 +6,13 @@
 //! gives its own rectangle.
 
 use decker_doc::{Picture, Table};
-use decker_text::{Color, Text};
+use decker_text::Color;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::room::room;
 use super::{transaction, Change, EditError, Editor, Position, Selection};
-use crate::element::{ElementAttrs, ElementKind};
+use crate::element::{ElementAttrs, ElementKind, Part};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{Formula, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
@@ -38,7 +38,7 @@ pub enum NewElement {
     /// A ready-made outline (a triangle, a star, a callout), as a closed path in the
     /// accent color.
     Polygon(Polygon),
-    /// A table, its first row a header row naming the columns.
+    /// A table of empty cells, its first row a header row; the caret is put in its first cell.
     Table {
         /// How many rows, from 1 to 30.
         rows: usize,
@@ -118,9 +118,6 @@ fn table(rows: usize, columns: usize, size: Size) -> (Rect, ElementKind) {
     let rows = rows.clamp(1, LARGEST_TABLE.0);
     let columns = columns.clamp(1, LARGEST_TABLE.1);
     let mut table = Table::new(rows, columns);
-    for (column, cell) in table.rows[0].iter_mut().enumerate() {
-        *cell = Text::plain(&format!("Column {}", column + 1));
-    }
     table.header_rows = 1;
     // 36 points a row, up to most of the slide.
     let height = (rows as f64 * 36.0).min(size.height * 0.7);
@@ -189,7 +186,7 @@ impl Editor<'_> {
     /// Adds an element in front of the others of the slide shown (or the layout, or the
     /// theme), at `rect` or where there is room for it near where its kind suits (see
     /// `room.rs`): a picture or a table takes the empty text place of the slide. The new element is selected after; a
-    /// new text box gets the caret.
+    /// new text box gets the caret, and a new table in its first cell.
     ///
     /// # Errors
     ///
@@ -201,7 +198,11 @@ impl Editor<'_> {
         rect: Option<Rect>,
     ) -> Result<Change, EditError> {
         let container = selection.container(self.presentation).ok_or(EditError::Unfit("Open a slide first."))?;
-        let is_text = what == NewElement::Text;
+        let typed_in = match &what {
+            NewElement::Text => Some(Part::Paragraph(0)),
+            NewElement::Table { .. } => Some(Part::Cell { row: 0, column: 0 }),
+            _ => None,
+        };
         let color = accent(self.presentation, &container);
         let (suited, kind) = made(what, self.presentation.settings.size, color);
         // A person or a program that chose a place gets it; else the new element looks for one.
@@ -211,10 +212,9 @@ impl Editor<'_> {
         let element = self.presentation.new_element(attrs, kind);
         let id = element.id;
         let name = format!("Insert {}", element.kind.word().to_lowercase());
-        let after = if is_text {
-            Selection::caret(Position::paragraph(id, 0, 0))
-        } else {
-            Selection::elements(container.clone(), vec![id])
+        let after = match typed_in {
+            Some(part) => Selection::caret(Position { element: id, part, offset: 0 }),
+            None => Selection::elements(container.clone(), vec![id]),
         };
         let mut operations: Vec<Operation> =
             taken.into_iter().map(|element| Operation::RemoveElement { element }).collect();

@@ -1,7 +1,7 @@
 //! The layout and the title block as Typst values: what the template's `document`
 //! function is called with.
 
-use decker_doc::Part;
+use decker_doc::{Author, Metadata, Part};
 use decker_layout::{HeadPiece, ResolvedHeads, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
@@ -16,12 +16,17 @@ pub(super) fn document_call(writer: &mut Writer) -> Call {
         .named("own-template", writer.options.template.is_some())
 }
 
+/// The authors that have a name: one being added has none yet, and would print as a lone comma.
+fn named_authors(meta: &Metadata) -> impl Iterator<Item = &Author> {
+    meta.authors.iter().filter(|author| !author.name.trim().is_empty())
+}
+
 /// The call that applies the document's own template, when the layout names one that is
 /// there: it is given the title block as plain values.
 pub(super) fn template_call(writer: &Writer) -> Option<Call> {
     writer.options.template.as_ref()?;
     let meta = &writer.document.meta;
-    let authors = meta.authors.iter().map(|author| {
+    let authors = named_authors(meta).map(|author| {
         let affiliations = author.affiliations.iter().map(|rank| Value::from(rank + 1)).collect();
         Value::dict([
             ("name", Value::string(&author.name)),
@@ -235,7 +240,7 @@ fn meta(writer: &mut Writer) -> Value {
         let number = writer.text_number(TITLE_BLOCK, Part::Caption);
         Value::Content(writer.text(&meta.summary, number))
     });
-    let authors = meta.authors.iter().map(|author| {
+    let authors = named_authors(meta).map(|author| {
         // Institutions count from 1 on the page.
         let affiliations = author.affiliations.iter().map(|rank| Value::from(rank + 1)).collect();
         Value::dict([

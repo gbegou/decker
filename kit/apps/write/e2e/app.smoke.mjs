@@ -42,7 +42,7 @@ const shots = process.env.DECKER_SHOTS;
 /** The script that reads the number of words in the status bar, as a number. */
 const WORDS = "return Number.parseInt(document.querySelector('[data-status=words]')?.innerText ?? 'NaN', 10)";
 /** The script that reads what the status bar says was refused (an error), `null` when nothing. */
-const REFUSED = "return document.querySelector('.status .refused')?.innerText ?? null";
+const REFUSED = "return document.querySelector('[data-refused]')?.innerText ?? null";
 
 /**
  * The longest the first word typed may take to show, in milliseconds. Generous, since the

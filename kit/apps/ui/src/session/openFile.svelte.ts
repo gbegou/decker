@@ -177,7 +177,10 @@ export abstract class OpenFile {
     this.flush();
     // Said to be saved only once the file is: it can be full, held by another program, or changed by someone.
     this.unwritten = this.modified || this.fileChanged;
-    this.ask({ type: "Save", value: { session: this.session } }, () => (this.unwritten = false));
+    this.ask({ type: "Save", value: { session: this.session } }, () => (this.unwritten = false), () => {
+      // The question about the version of someone else says it already, and what to do.
+      if (this.fileChanged) this.refused = null;
+    });
   }
 
   /**
@@ -342,6 +345,8 @@ export abstract class OpenFile {
       case "FileChanged":
         this.fileChanged = true;
         this.unwritten = true;
+        // What a save just said of it: the question says it, and what to do.
+        this.refused = null;
         break;
       default:
         // The pages and the caret that follow say all there is to say of the others.

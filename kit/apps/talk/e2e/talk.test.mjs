@@ -166,3 +166,21 @@ test("the presenter's window shows all its buttons on a small screen, and does n
   assert.deepEqual([tall, wide], [700, 1024]);
   await page.close();
 });
+
+test("Escape closes the times of a rehearsal, and the talk goes on where it was", async () => {
+  const { page } = await rig.open();
+  await placeIs(page, "Slide 1 of 3");
+  await page.locator("[data-command=talkRehearse]").click();
+  await press(page, "ArrowRight");
+  const place = await placeOf(page);
+  await page.locator("[data-command=talkRehearse]").click();
+  const times = page.locator("[data-rehearsal]");
+  await times.waitFor();
+  await page.keyboard.press("Escape");
+  await times.waitFor({ state: "detached" });
+  assert.equal(await placeOf(page), place);
+  // With nothing open, Escape still ends it.
+  await page.keyboard.press("Escape");
+  await page.locator("[data-place]").waitFor({ state: "detached" });
+  await page.close();
+});

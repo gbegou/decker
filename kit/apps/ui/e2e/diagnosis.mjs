@@ -102,7 +102,7 @@ export function diagnosisTests(app) {
   test("a call the program refuses is said in the window and is in the log", async () => {
     const page = await app.open();
     const call = await app.fail(page);
-    const said = page.locator(".refused[role=alert]");
+    const said = page.locator("[data-refused], .refused[role=alert]");
     await said.waitFor();
     assert.notEqual((await said.innerText()).trim(), "");
     const line = new RegExp(`WARN .*(call ${call}\\b.* refused|refused: )`);

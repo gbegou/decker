@@ -40,7 +40,7 @@
     // The command runs once the palette is gone and the document has the keyboard
     // again: `tick` waits for the window to be drawn anew.
     await tick();
-    command.run();
+    commands.choose(command.id);
   }
 
   function keyDown(event: KeyboardEvent): void {

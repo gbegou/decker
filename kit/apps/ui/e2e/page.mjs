@@ -120,18 +120,20 @@ export async function firstSheet(where) {
  * Has what the session draws (the "deltas") reach the page half a second late, as on a slow
  * machine: what the window shows until then is seen. Called before the page loads.
  */
-export async function latePages(page) {
-  await page.addInitScript(() => {
+export const latePages = (page) => lateMessages(page, '"type":"(Slide)?Delta"');
+
+/** Has the messages of the session that match a pattern reach the page half a second late. */
+export async function lateMessages(page, pattern) {
+  await page.addInitScript((late) => {
     const own = Object.getOwnPropertyDescriptor(WebSocket.prototype, "onmessage");
     Object.defineProperty(WebSocket.prototype, "onmessage", {
       ...own,
       set(hear) {
         own.set.call(this, (message) => {
-          const drawn = /"type":"(Slide)?Delta"/.test(message.data);
-          if (drawn) setTimeout(() => hear.call(this, message), 500);
+          if (new RegExp(late).test(message.data)) setTimeout(() => hear.call(this, message), 500);
           else hear.call(this, message);
         });
       },
     });
-  });
+  }, pattern);
 }

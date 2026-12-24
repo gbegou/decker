@@ -9,7 +9,7 @@ import { ICONS } from "./icons/icons";
 import written from "./theme.css?raw";
 
 /** Every component of the apps, by its path, with its text. */
-const COMPONENTS: Record<string, string> = import.meta.glob("../../{ui,write,stage,talk}/src/**/*.svelte", {
+const COMPONENTS: Record<string, string> = import.meta.glob("../../{ui,write,stage,talk,library}/src/**/*.svelte", {
   query: "?raw",
   import: "default",
   eager: true,

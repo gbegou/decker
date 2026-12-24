@@ -59,7 +59,7 @@ mod zipped;
 mod tests_faults;
 
 pub use area::Area;
-pub use copy::copy_folder;
+pub use copy::{copy_folder, make_folder_of};
 pub use error::ContainerError;
 pub use full_path::{existing_path, full_path};
 pub use home::Home;

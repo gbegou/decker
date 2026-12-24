@@ -134,7 +134,7 @@ if (!onAScreen()) {
     const before = windows();
     await app.press(KEYS.f5);
     await until(async () => windows() > before, "the window of decker Talk").catch(async (error) => {
-      const refused = await app.run("return document.querySelector('.status .refused')?.innerText ?? null");
+      const refused = await app.run("return document.querySelector('[data-refused]')?.innerText ?? null");
       throw new Error(`${error.message} (refused: ${refused})`);
     });
     // Joined: Talk shows the slide of Stage's session a moment later.

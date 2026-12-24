@@ -8,6 +8,7 @@
   the source.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { LAYOUT, PAPERS, paperOf } from "../document/fields";
   import { institutionsOf, setInstitutions } from "../document/authors";
   import { COMMON, isTag, languageName } from "../document/languages";
@@ -91,6 +92,20 @@
     document.run({ type: "SetLayout", value: changed });
   }
 
+  let panel: HTMLElement | undefined = $state();
+
+  /** Adds an author and gives the keyboard to the field of the name: that is what comes next. */
+  async function addAuthor(): Promise<void> {
+    const names = () => [...(panel?.querySelectorAll<HTMLInputElement>("[data-author-name]") ?? [])];
+    // An author without a name yet is the one to fill in: another would print as a lone comma.
+    const nameless = meta?.authors.findIndex((author) => author.name === "") ?? -1;
+    if (nameless < 0) {
+      changeMeta((copy) => copy.authors.push({ name: "", affiliations: [], email: "", orcid: "", corresponding: false }));
+      await tick();
+    }
+    names().at(nameless)?.focus();
+  }
+
   /** A list written in a field, one item after each comma. */
   const listOf = (typed: string): string[] =>
     typed
@@ -99,7 +114,7 @@
       .filter((item) => item !== "");
 </script>
 
-<section class="pane whole" aria-label={say("whole.title")}>
+<section bind:this={panel} class="pane whole" aria-label={say("whole.title")}>
   <h2>{say("whole.title")}</h2>
   {#if meta && layout}
     {@const title = plainOf(meta.title)}
@@ -118,6 +133,7 @@
       {#each meta.authors as author, rank}
         <div class="author">
           <input
+            data-author-name
             value={author.name}
             aria-label={say("whole.authorName")}
             placeholder={say("whole.authorName")}
@@ -160,10 +176,7 @@
       <button
         type="button"
         class="add"
-        onclick={() =>
-          changeMeta((copy) =>
-            copy.authors.push({ name: "", affiliations: [], email: "", orcid: "", corresponding: false }),
-          )}
+        onclick={() => void addAuthor()}
       >
         {say("whole.addAuthor")}
       </button>

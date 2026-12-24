@@ -60,7 +60,7 @@
   {#if commands}
     <div class="buttons">
       {#each buttons as id (id)}
-        <button type="button" class="add" data-command={id} data-tip={commands.explanation(id)} onclick={() => commands.get(id).run()}><Icon name="plus" size={14} />{commands.name(id)}</button>
+        <button type="button" class="add" data-command={id} data-tip={commands.explanation(id)} onclick={() => commands.choose(id)}><Icon name="plus" size={14} />{commands.name(id)}</button>
       {/each}
     </div>
   {/if}

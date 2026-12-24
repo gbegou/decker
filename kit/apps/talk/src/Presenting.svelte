@@ -13,6 +13,7 @@
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import InkInput from "$ui/parts/talk/InkInput.svelte";
   import TalkScreen from "$ui/parts/talk/TalkScreen.svelte";
+  import { dialog } from "$ui/parts/dialog";
   import Presenter from "$ui/parts/slides/Presenter.svelte";
   import { elapsed, lengthText } from "$ui/slides/timer";
   import { Talk } from "$ui/slides/talk.svelte";
@@ -164,7 +165,8 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
-    if (help) return;
+    // A box over the window has the keyboard: Escape closes it and does not end the talk.
+    if (help || rehearsed) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.key === "F1") {
       if (commands.press(event, onMac())) event.preventDefault();
       return;
@@ -258,7 +260,7 @@
 {/if}
 
 {#if rehearsed}
-  <div class="veil always-dark" role="dialog" aria-label={say("talk.rehearsal.title")} data-rehearsal>
+  <div class="veil always-dark" role="dialog" aria-label={say("talk.rehearsal.title")} data-rehearsal use:dialog={() => (rehearsed = null)}>
     <div class="dialog page">
       <h2>{say("talk.rehearsal.title")}</h2>
       <p>{say("talk.rehearsal.total", { time: lengthText(rehearsed.reduce((sum, time) => sum + time, 0)) })}</p>

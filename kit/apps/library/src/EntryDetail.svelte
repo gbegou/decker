@@ -63,6 +63,12 @@
     localStorage.setItem("decker.style", next);
   }
 
+  let editor: SummaryEditor | undefined = $state();
+  /** Whether the summary being written holds something that leaving it would lose. */
+  export function changed(): boolean {
+    return editor?.changed() ?? false;
+  }
+
   async function saveSummary(text: string): Promise<void> {
     const done = await tools.run(async () => {
       await library.changeBibEntries({ type: "SetSummary", value: { key: entry.key, text } });
@@ -106,7 +112,7 @@
     </h3>
     {#if writing}
       {#key entry.key}
-        <SummaryEditor text={entry.summary} draw={(symbols) => library.drawSymbols(symbols)} onsave={(text) => void saveSummary(text)} oncancel={() => onwriting(false)} />
+        <SummaryEditor bind:this={editor} text={entry.summary} draw={(symbols) => library.drawSymbols(symbols)} onsave={(text) => void saveSummary(text)} oncancel={() => onwriting(false)} />
       {/key}
     {:else if entry.summary}
       <SummaryText text={entry.summary} draw={(symbols) => library.drawSymbols(symbols)} oncite={ongo} />

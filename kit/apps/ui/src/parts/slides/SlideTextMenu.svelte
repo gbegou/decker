@@ -69,7 +69,7 @@
     if (!usual) return list;
     const common = (id: "cut" | "copy" | "paste", rule: boolean): Line => {
       const command = commands.get(id);
-      return { label: commands.name(id), name: id, rule, enabled: command.enabled?.() !== false, run: command.run };
+      return { label: commands.name(id), name: id, rule, enabled: command.enabled?.() !== false, run: () => commands.choose(id) };
     };
     list.push(common("cut", list.length > 0), common("copy", false), common("paste", false));
     const language = commands.get("languageSelection");
@@ -79,7 +79,7 @@
         if (id === "|") return;
         const command = commands.get(id);
         const rule = rank === 0 || cellItems[rank - 1] === "|";
-        list.push({ label: commands.name(id), name: id, rule, enabled: command.enabled?.() !== false, run: command.run });
+        list.push({ label: commands.name(id), name: id, rule, enabled: command.enabled?.() !== false, run: () => commands.choose(id) });
       });
     }
     return list;
