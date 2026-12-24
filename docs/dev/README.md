@@ -7,23 +7,31 @@ Rust. It covers the **Kit**: the code under `kit/`. (The first version of decker
 
 ## Start here
 
-An afternoon, in this order:
+Ten steps, from no Rust at all to a first change. Each one uses those before it.
 
-1. **Use it.** Read the [manual](../manual/src/index.md) as far as the first document and the first talk.
-2. **Build it.** [Building and testing](building.md), as far as "Running decker Write while working on it".
-3. **See the whole.** [Architecture](architecture.md): the four layers and the table of crates.
-4. **Follow one letter.** [From a key to the page](architecture/typing.md), with the files open beside it.
-5. **Change something.** The recipe [a new command, from the menu to the file](recipes.md#a-new-command-from-the-menu-to-the-file)
-   goes through every layer. Do it, look at the result, throw it away.
+| | Do | You then know |
+|---|---|---|
+| 1 | **Use it.** The manual: [your first document](../manual/src/first-document.md), [your first talk](../manual/src/first-talk.md) | what the program does |
+| 2 | **Build it.** [Building and testing](building.md), as far as "Running decker Write while working on it". On Windows, [step by step](building.md#windows-step-by-step) | how to make it run |
+| 3 | **See the whole.** [Architecture](architecture.md): the four layers, the table of crates | what each folder is for |
+| 4 | **Learn to read it.** [Rust for Python people](rust.md) | the idioms of this code, and where each one is |
+| 5 | **Read one crate whole.** [`decker-corpus`](../../kit/crates/decker-corpus/src/lib.rs), the smallest that has a bit of everything | how every crate is laid out and commented |
+| 6 | **Follow one letter.** [From a key to the page](architecture/typing.md), with the files open beside it | the road that every feature takes |
+| 7 | **Find what is kept.** [Where things live](architecture/state.md) | who holds the document, how it is saved, how an app starts |
+| 8 | **Change something.** The recipe [a new command, from the menu to the file](recipes.md#a-new-command-from-the-menu-to-the-file) goes through every layer. Do it, look at the result, throw it away | that you can |
+| 9 | **Be sure of it.** [Which test for which change](building.md#which-test-for-which-change) | what to run, and when |
+| 10 | **When it goes wrong.** [Finding a problem from afar](diagnosing.md) | how to read what decker says of itself |
 
-A word you do not know is probably in the [glossary](glossary.md). A small crate to read first, as an example of the
-style: `kit/crates/decker-corpus`.
+A word you do not know is probably in the [glossary](glossary.md).
 
 ## I want to…
 
 | | Read |
 |---|---|
+| read Rust, coming from Python; understand what the compiler says | [Rust for Python people](rust.md) |
 | build, run the checks, read a failing test | [Building and testing](building.md) |
+| know which test to run | [Which test for which change](building.md#which-test-for-which-change) |
+| know who holds something, or where it is on the disk | [Where things live](architecture/state.md) |
 | measure how fast a key is shown, or find what is slow | [Speed](speed.md): the benchmarks, the budgets |
 | find the cause of a problem | [Finding a problem from afar](diagnosing.md): the logs, the debug mode, how to read them |
 | know where something is and why | [Architecture](architecture.md) and its pages |
@@ -35,6 +43,7 @@ style: `kit/crates/decker-corpus`.
 | write or review code | [Rules of the code](style.md) |
 | know what works, what does not, what comes next | [Progress](progress.md), [Roadmap](roadmap.md) |
 | make or test the installers | [The installer](installer.md) |
+| make a release | [How a release is made](installer.md#how-a-release-is-made) |
 | change the manual or its pictures | [The pictures of the manual](../../kit/apps/manual/README.md) |
 
 ## For reference

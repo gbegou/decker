@@ -88,6 +88,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | Page | What it explains |
 |---|---|
 | [From a key to the page](architecture/typing.md) | the road of an edit, the messages, the session, the typesetting |
+| [Where things live](architecture/state.md) | who holds the document, the selection, the settings; saving in short; how each app starts |
 | [The apps and their windows](architecture/apps.md) | the folders of the front end, several windows on one document, the managers of entries and notations |
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, visibility, layouts |
 | [decker Talk](architecture/talk.md) | the speaker's window and the audience's, the pen, PDF |
@@ -105,6 +106,7 @@ decide nothing about a document: they send what the person did and draw the answ
 |---|---|
 | What a crate is for | The top of its `src/lib.rs` |
 | A type or a function | Its doc comment, or `cargo doc --open` |
+| The Rust it is written in | [Rust for Python people](rust.md) |
 | Why something is designed so | [The design](../design/design.md) |
 | How to add something | [Recipes](recipes.md) |
 | What works and what does not yet | [Progress](progress.md) |

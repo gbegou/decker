@@ -178,6 +178,40 @@ quarantine mark that a browser or AirDrop adds. Right-click the app, Open, Open;
 terminal `xattr -dr com.apple.quarantine "/Applications/decker Write.app"` (and the other
 three). Apple silicon needs a signature of some kind: the script gives each app an "ad hoc" one.
 
+## How a release is made
+
+**There has been none yet.** The version is 0.1.0 and the installers are taken from CI by whoever has access to the repository. This is
+what a release would be with what exists today, then what is missing for one that anybody can download.
+
+1. **The version**:
+   - `version` under `[workspace.package]` in `kit/Cargo.toml`: the program, the installers and the four apps take it from there;
+     `kit/Cargo.lock` follows by itself at the next `cargo build`;
+   - `version` in `kit/python/pyproject.toml` and `__version__` in `kit/python/decker/_version.py`, for the Python package. Keep them equal
+     to the first: the package tells people to install the version of their program;
+   - the names of files in this page and in the manual ([Install](../manual/src/install.md)).
+
+   The `version` of the `package.json` files is read by nothing.
+2. **The check**, on your computer: `node kit/check.mjs`. Then commit and push to `rebuild`.
+3. **CI, started by hand**, so that it also checks with Microsoft's toolchain: `gh workflow run kit.yml --ref rebuild`
+   ([Builds by a machine](building.md#builds-by-a-machine-ci)). Every job must be green: they check, build the three installers,
+   start the apps from them and, on Windows and Linux, drive them.
+4. **The installers** are kept by that run for 90 days: `decker-installer-windows`, `-linux` and `-macos`. Download the three from the
+   *same* run, so that they are the same code: `gh run download <run id> -R gbegou/decker -n decker-installer-windows`...
+5. **A person tries them**, on Windows at least: install, open a document made by the version before, type, save, export a PDF, present a
+   talk with a second screen. CI does not see an ugly page, and on macOS nobody has done it at all.
+6. **A tag** on that commit, `git tag v0.2.0` then `git push origin v0.2.0`, to find it again. Keep a set of files of this version for the tests
+   of later ones (`old_files.rs`, in [the kinds of test](building.md#what-the-tests-cover)) if a format changed.
+7. **The files**, given to people as you like: a page of GitHub's Releases takes them by hand.
+
+**What does not exist**, and is in the [roadmap](roadmap.md):
+
+- **Signing.** Without it, Windows and macOS warn whoever downloads the installer ([below](#what-is-installed-and-where), "Not signed").
+  It needs a certificate for Windows and an Apple developer account, both paid and in a person's name.
+- **A job of CI for releases** that starts from a tag, writes checksums and publishes the page.
+- **The Python package on PyPI**, and decker in winget, Homebrew, Flathub or conda-forge.
+- **A list of changes** for the people who use it.
+- **Telling the person that a new version exists**: decker asks nothing of the network.
+
 ## Linux (built and checked here)
 
 Needs `dpkg-deb` (any Debian-family system) and what [What you need](building.md#what-you-need) lists.

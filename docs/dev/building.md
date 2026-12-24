@@ -235,6 +235,37 @@ The Python package starts `decker host` with the first `decker` it finds (`DECKE
    "opened" is only noted in `globalThis.deckerAddresses` (`addressOpener` in
    `ui/src/backend/socket.ts`), and no tab or network is involved.
 
+## Which test for which change
+
+`check.sh` runs nearly everything and takes long: it is for before a commit. While you work, run the few tests that look at what you
+change. Rust commands are typed in `kit/`, `npm` ones in `kit/apps/`.
+
+| You changed | Run | Then, if it passes |
+|---|---|---|
+| Rust in one crate | `cargo test -p decker-doc` (that crate) | the crates that use it, below |
+| Text, blocks, an editing command (`decker-text`, `decker-doc`) | the same | `cargo test -p decker-session` |
+| Slides, an element, a build (`decker-slides`) | `cargo test -p decker-slides` | `cargo test -p decker-session --test slides --test slide_session --test slide_typing`; `npm run e2e:stage` |
+| The look of the pages (`decker-typeset`, `decker-layout`) | `cargo test -p decker-typeset` | look at a page: `cargo run -p decker -- typeset report.dkw -o out.pdf` |
+| An importer or an exporter (`decker-convert`, `decker-tex`) | `cargo test -p decker-convert` | convert a real file, and open the result in Word or LaTeX |
+| The format of `document.md` or `presentation.toml` | `cargo test -p decker-doc --test format_round_trip` (or `-p decker-slides`) | `cargo test -p decker-host --test old_files`: files of earlier months still open |
+| Saving, the lock, the recovery copy | `cargo test -p decker-container`, `cargo test -p decker-session` | `cargo test -p decker-host --test promise` |
+| A message between the window and the host | [write the types again](recipes.md#change-a-type-that-travels-to-a-window), `cargo test -p decker-host` | `npm run check`; the tests of Python |
+| The command line, `decker mcp` | `cargo test -p decker --no-default-features`, `cargo test -p decker-cli -p decker-mcp` | the command itself, in a terminal |
+| TypeScript or Svelte | `npm run check`, `npm test` | the browser tests of that app: `npm run e2e:write`, `e2e:stage`, `e2e:talk`, `e2e:library` |
+| `kit/apps/ui`, which the four apps share | the same | the browser tests of the four: `npm run e2e` |
+| The window itself: how an app starts, menus of the system, opening a file | the app, by hand: `npm run tauri dev` in its folder | [`npm run smoke`](#running-decker-write-while-working-on-it), then CI for the two other systems |
+| A label, a message | `npm run words:check` | `npm run manual:keys` if a command or a shortcut changed |
+| Something that could be slower | the budgets in [Speed](speed.md) | |
+| The Python package | `python3 -m pytest -q` in `kit/python/` | |
+| The documentation | `node check-docs.mjs` | `cargo doc -p decker-doc --no-deps` for the comments of a crate |
+| The installer | `npm run installer`, then its script `verify-…` in `kit/installer/` | CI |
+
+The browser tests drive the program that is there: after a change in Rust, `cargo build -p decker` first, and after a change of a
+page, `npm run build -w write`. Those of Python need the program too.
+
+Before a commit: `node check.mjs`. **It does not run the browser tests, nor the smoke tests**: run those of the app you touched. CI
+runs all of them on each push to `rebuild`.
+
 ## What the tests cover
 
 - **Rust, by crate and by file**: `cargo llvm-cov --workspace --html` in `kit/`

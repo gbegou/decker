@@ -18,8 +18,8 @@ pub struct Arguments {
 ///
 /// # Errors
 ///
-/// A sentence when there is no such file, or when this program was built without its windows. That
-/// is said here: decker Library is left to itself once it is started, and what it would say is lost.
+/// A sentence when there is no such file, when this program was built without its windows, or when
+/// decker Library fails as it starts.
 pub fn run(kind: LibraryKind, arguments: &Arguments, has_apps: bool) -> Result<(), String> {
     if !has_apps {
         return Err(App::Library.not_in_this_version());
@@ -28,5 +28,5 @@ pub fn run(kind: LibraryKind, arguments: &Arguments, has_apps: bool) -> Result<(
         Some(file) => Some(decker_session::existing_path(file).map_err(|error| decker_disk::not_opened(file, &error))?),
         None => None,
     };
-    neighbors::start(&Shown { kind, path, from: None })
+    neighbors::start_from_terminal(&Shown { kind, path, from: None })
 }
