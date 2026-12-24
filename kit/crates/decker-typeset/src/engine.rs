@@ -312,7 +312,9 @@ impl Engine {
 
 /// How many runs Typst keeps a result it has not used again. Several documents open at
 /// once share the memory, and each of their runs counts: the number leaves room for a
-/// few of them.
+/// few of them. Four would halve the memory of a thesis, but six runs in another window would
+/// then make its next letter cost as much as opening it (measured:
+/// `docs/dev/audits/2026-12-long-documents.md`).
 const RUNS_REMEMBERED: usize = 10;
 
 /// A diagnostic of Typst as decker gives it.

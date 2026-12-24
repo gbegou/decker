@@ -14,7 +14,8 @@
 //! some 225), the second the length asked of its chapters; 0 for the sections of a paper. With
 //! `by-chapter` after them, formulas, figures and tables are numbered within each chapter;
 //! `with=two-sided` and the like (see `edits.rs`) add what a thesis may have besides;
-//! `remember=2` has Typst forget sooner; names of ways (`whole`, `held`, `counted`, `chapter`,
+//! `remember=2` has Typst forget sooner, `beside=6` has six runs in another document between two
+//! edits, `place=middle` tries one place; names of ways (`whole`, `held`, `counted`, `chapter`,
 //! `chapter-text`, `parts`: see [`Way`]) try only these.
 //! What was found: `docs/dev/audits/2026-12-long-documents.md`.
 
