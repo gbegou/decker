@@ -209,9 +209,9 @@ impl OpenPresentation {
 
     /// Takes another settings folder for `words.txt` and the person's dictionaries, and
     /// stops reading the computer's own dictionaries. For tests.
-    pub fn use_config_folder(&mut self, folder: Option<std::path::PathBuf>) {
+    pub fn use_settings_folder(&mut self, folder: Option<std::path::PathBuf>) {
         self.library = crate::library::Library::new(crate::settings::Settings::at(folder.clone()));
-        self.spelling.use_config_folder(folder);
+        self.spelling.use_settings_folder(folder);
     }
 
     /// Turns spell checking on or off for this session. The default is on.

@@ -28,13 +28,13 @@ const sample = join(app, "../../crates/decker-typeset/tests/samples/talk");
 export async function start() {
   const servePort = await freePort();
   // The person's settings and macros are kept in a folder made for the run.
-  const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
+  const settingsFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
   let serve;
   /** Starts the program that holds the documents. */
   const startServe = async () => {
     serve = spawn(decker, ["serve", "--assistants", "--port", String(servePort)], {
       stdio: ["ignore", "pipe", "inherit"],
-      env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+      env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder },
     });
     // `decker serve` prints one line once it listens.
     await new Promise((resolve, reject) => {
@@ -50,7 +50,7 @@ export async function start() {
 
   return {
     /** The folder the host keeps the person's settings and macros in during this run. */
-    configFolder,
+    settingsFolder,
     /**
      * Opens a fresh copy of the sample presentation in a new page of the browser. Gives
      * the page, the path of its presentation.toml and its folder. `scale` is the
@@ -103,7 +103,7 @@ export async function start() {
       await browser.close();
       await site.stop();
       serve.kill();
-      await rm(configFolder, { recursive: true, force: true });
+      await rm(settingsFolder, { recursive: true, force: true });
     },
   };
 }

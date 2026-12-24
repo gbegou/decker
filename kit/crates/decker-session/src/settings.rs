@@ -1,5 +1,5 @@
 //! The settings of the person, kept in one small file: `settings.toml` in the settings folder
-//! of decker (see [`decker_spell::config_folder`]).
+//! of decker (see [`decker_spell::settings_folder`]).
 //!
 //! It holds the paths of the person's two library files, from which documents take what they
 //! need: the library `.bib` file (entries to cite) and the library `notations.toml` (notations,
@@ -16,7 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_spell::config_folder;
+use decker_spell::settings_folder;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -92,7 +92,7 @@ pub struct Settings {
 impl Settings {
     /// The settings of this computer's person.
     pub fn standard() -> Settings {
-        Settings { folder: config_folder() }
+        Settings { folder: settings_folder() }
     }
 
     /// Settings kept in another folder: for tests, and for apps that keep them elsewhere.

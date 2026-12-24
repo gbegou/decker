@@ -130,7 +130,7 @@ test("an entry is cited from the library: the entry is copied as written, in one
   await menu(page, "View", "toggleBibliography");
   await panel.getByRole("button", { name: "Library", exact: true }).click();
   await chooseLibrary(page, panel, library);
-  assert.match(await read(rig.configFolder, "settings.toml"), /library\.bib/);
+  assert.match(await read(rig.settingsFolder, "settings.toml"), /library\.bib/);
   const entry = panel.getByRole("article", { name: "knuth1984" });
   await entry.waitFor();
   await panel.getByLabel("Search…").fill("typesetting");

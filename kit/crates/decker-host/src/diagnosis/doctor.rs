@@ -65,7 +65,7 @@ impl Check {
 /// Looks at the installation. It takes a second or two: Python and small programs of the
 /// system are started.
 pub fn doctor() -> Vec<Check> {
-    vec![programs(), web_view(), config_folder(), working_folders(), dictionaries(), fonts(), file_kinds(), macros()]
+    vec![programs(), web_view(), settings_folder(), working_folders(), dictionaries(), fonts(), file_kinds(), macros()]
 }
 
 /// The program of decker, and on Windows the small one beside it that a terminal starts
@@ -119,10 +119,10 @@ fn writable(folder: &Path) -> Result<(), String> {
 }
 
 /// The folder of the settings, the logs and the dictionaries of the person.
-fn config_folder() -> Check {
+fn settings_folder() -> Check {
     /// What is looked at.
     const WHAT: &str = "settings folder";
-    let Some(folder) = decker_spell::config_folder() else {
+    let Some(folder) = decker_spell::settings_folder() else {
         return Check::broken(WHAT, "no home folder: decker keeps no settings and no logs");
     };
     match writable(&folder) {

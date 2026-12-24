@@ -1,7 +1,7 @@
 //! The place where the working folders of open files are kept, and the care of the old ones.
 //!
 //! A person's working folders live in one folder of their own (`open/` in the data folder of
-//! decker; `DECKER_CONFIG_FOLDER/open` when that variable is set, which is how the tests keep
+//! decker; `DECKER_SETTINGS_FOLDER/open` when that variable is set, which is how the tests keep
 //! away from the person's real ones). Each file that is open has a folder there named after
 //! a number made of the full path of the file, so that the same file is always found in the
 //! same place, and two files of the same name in different places do not meet:
@@ -36,10 +36,10 @@ impl Area {
     /// (`~/.local/share/decker` on Linux, `~/Library/Application Support/decker` on macOS,
     /// `%LOCALAPPDATA%\decker` on Windows: a folder that is not copied from one computer to
     /// another, since working folders belong to the computer they were made on). The
-    /// variable `DECKER_CONFIG_FOLDER`, when set and not empty, names the folder `open/` is
+    /// variable `DECKER_SETTINGS_FOLDER`, when set and not empty, names the folder `open/` is
     /// in instead.
     pub fn standard() -> Area {
-        if let Some(folder) = std::env::var_os("DECKER_CONFIG_FOLDER").filter(|folder| !folder.is_empty()) {
+        if let Some(folder) = std::env::var_os("DECKER_SETTINGS_FOLDER").filter(|folder| !folder.is_empty()) {
             return Area::at(&PathBuf::from(folder).join(FOLDER));
         }
         let home = std::env::var_os("HOME").map(PathBuf::from);

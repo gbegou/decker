@@ -148,13 +148,13 @@ and an entry keeps its own separator (one with fewer than two keywords takes the
 
 **The library.** The same mechanism serves the bibliography and the notations
 (`decker-session/src/library_file.rs`: `LibraryFile<T>`, `LibraryKind`, `Presence`). The person names each library
-file in `settings.toml` of the config folder (`bibliography_library`, `notations_library`),
+file in `settings.toml` of the settings folder (`bibliography_library`, `notations_library`),
 the file is read once and again on Reload, a write is atomic and rewrites only what changed,
 and an entry of the document is compared with its twin of the file (`Presence`: in the
 document, differs). In the panels `parts/library/` holds the shared parts: the source switch
 "This document / Library", the bar (choose, reload) and the clash notice. The rest of this
-paragraph is about the bibliography; the notations follow below. The person's `.bib` is named in `settings.toml` of the config folder
-(`decker_spell::config_folder`, or `DECKER_CONFIG_FOLDER`); `decker-session/src/settings.rs` reads and
+paragraph is about the bibliography; the notations follow below. The person's `.bib` is named in `settings.toml` of the settings folder
+(`decker_spell::settings_folder`, or `DECKER_SETTINGS_FOLDER`); `decker-session/src/settings.rs` reads and
 writes it keeping unknown keys. `decker-session/src/library.rs` (`Library`) parses the file once into a
 `BibSource`; the panel gets `LibraryView`, summaries and not entries (key, authors, year, title,
 keywords, whether the document has the key, whether that work differs). The file is read when

@@ -65,9 +65,9 @@ impl OpenDocument {
     /// Takes another settings folder for `words.txt` and the person's dictionaries, and
     /// stops reading the computer's own dictionaries. For tests and for apps that keep
     /// their settings elsewhere.
-    pub fn use_config_folder(&mut self, folder: Option<PathBuf>) {
-        self.use_settings_folder(folder.clone());
-        self.spelling.use_config_folder(folder);
+    pub fn use_settings_folder(&mut self, folder: Option<PathBuf>) {
+        self.use_library_settings(folder.clone());
+        self.spelling.use_settings_folder(folder);
     }
 
     /// Has the dictionaries read on a thread of their own from now on, so that no page waits

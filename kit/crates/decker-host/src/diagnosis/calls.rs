@@ -109,7 +109,7 @@ pub struct DiagnosisState {
     pub debug: bool,
     /// Whether the text of the document may be logged (`DECKER_DEBUG=text`).
     pub text: bool,
-    /// The log file that says the most now; `None` without a config folder.
+    /// The log file that says the most now; `None` without a settings folder.
     pub log_file: Option<String>,
     /// Whether a problem is being recorded.
     pub recording: bool,

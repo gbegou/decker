@@ -286,7 +286,7 @@ fn an_entry_of_the_library_is_cited_on_a_slide_and_copied_beside_it() {
         .unwrap();
     Settings::at(Some(config.path().to_path_buf())).set_library(LibraryKind::Bibliography, Some(&library)).unwrap();
     let mut open = open(place.path());
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     let (_, id) = title(&open);
     open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
     open.input(SlideInput::Type("@knu".into())).unwrap();

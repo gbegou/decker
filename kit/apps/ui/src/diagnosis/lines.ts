@@ -2,7 +2,7 @@
 //
 // A window that fails without a word cannot be helped from afar. So all that goes wrong in a
 // window, and in debug mode all that it does, is a line of the log of decker (the folder `logs`
-// of its config folder; decker-host's `diagnosis/journal.rs` writes it). This file is the
+// of its settings folder; decker-host's `diagnosis/journal.rs` writes it). This file is the
 // window's end of it: `note` adds a line, `report` adds one about something that went wrong.
 //
 // The lines are sent together a few times a second, by a call that waits for no other; a

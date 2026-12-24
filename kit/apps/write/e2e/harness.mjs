@@ -6,7 +6,7 @@
 //
 // Run them with `npm run e2e` in kit/apps (after `cargo build -p decker`).
 // The host is told to keep the person's settings (their word list, their dictionaries) in a
-// folder made for the run (DECKER_CONFIG_FOLDER), so that no test touches the real ones.
+// folder made for the run (DECKER_SETTINGS_FOLDER), so that no test touches the real ones.
 // Links are never opened: the page is told `addresses=keep`, and notes in
 // `globalThis.deckerAddresses` what it would have opened (see `addressOpener`).
 // Two environment variables can help:
@@ -27,13 +27,13 @@ const decker = process.env.DECKER ?? join(app, "../../target/debug/decker");
 /** Starts everything. Returns what the tests need, and `stop` to end it all. */
 export async function start() {
   const servePort = await freePort();
-  const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
+  const settingsFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
   let serve;
   /** Starts the program that holds the documents. */
   const startServe = async () => {
     serve = spawn(decker, ["serve", "--assistants", "--port", String(servePort)], {
       stdio: ["ignore", "pipe", "inherit"],
-      env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+      env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder },
     });
     // `decker serve` prints one line once it listens.
     await new Promise((resolve, reject) => {
@@ -49,7 +49,7 @@ export async function start() {
 
   return {
     /** The folder the host keeps the person's settings in during this run. */
-    configFolder,
+    settingsFolder,
     /**
      * Opens a document with this text in a new page of the browser. `others` are the
      * other files of its folder, by name. Gives the page, the path of the document's
@@ -108,7 +108,7 @@ export async function start() {
       await browser.close();
       await site.stop();
       serve.kill();
-      await rm(configFolder, { recursive: true, force: true });
+      await rm(settingsFolder, { recursive: true, force: true });
     },
   };
 }

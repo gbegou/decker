@@ -29,7 +29,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::hash::Hash;
 use std::path::{Path, PathBuf};
 
-use decker_spell::{append_word, config_folder, read_words, words, Folders, SpellError, Speller};
+use decker_spell::{append_word, read_words, settings_folder, words, Folders, SpellError, Speller};
 use decker_text::Text;
 use serde::Serialize;
 use ts_rs::TS;
@@ -193,7 +193,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
             on: true,
             speller: Speller::new(Folders::standard()),
             folder: folder.to_path_buf(),
-            person: config_folder(),
+            person: settings_folder(),
             document_words: Vec::new(),
             person_words: Vec::new(),
             ignored: Vec::new(),
@@ -216,7 +216,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
     /// Takes another settings folder (`None` for none): where `words.txt` and the person's
     /// dictionaries are. The computer's own dictionaries are no longer read: this is for
     /// tests, and for an app that keeps its settings elsewhere.
-    pub fn use_config_folder(&mut self, person: Option<PathBuf>) {
+    pub fn use_settings_folder(&mut self, person: Option<PathBuf>) {
         let dictionaries = person.as_ref().map(|folder| folder.join("dictionaries"));
         self.speller = Speller::new(Folders { person: dictionaries, system: Vec::new() });
         self.person = person;

@@ -33,7 +33,7 @@ fn rig(text: &str, bib: &str) -> Rig {
     std::fs::write(place.path().join("r.bib"), bib).expect("written");
     std::fs::write(shelf.path().join("library.bib"), LIBRARY).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     let path = shelf.path().join("library.bib").to_string_lossy().into_owned();
     open.choose_library(LibraryKind::Bibliography, Some(&path)).expect("chosen");
     open.library_view(false);

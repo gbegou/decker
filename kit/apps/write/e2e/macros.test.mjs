@@ -30,7 +30,7 @@ async function run(page, name) {
 
 test("a macro changes the document and one undo takes it back", async () => {
   await put(
-    join(rig.configFolder, "macros"),
+    join(rig.settingsFolder, "macros"),
     "add_line.py",
     '"""Add a line\n\nAppends a paragraph.\n"""\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Added by the macro.")\nprint("done printing")\n',
   );
@@ -48,7 +48,7 @@ test("a macro changes the document and one undo takes it back", async () => {
 
 test("a failing macro leaves the document as it was and shows the error", async () => {
   await put(
-    join(rig.configFolder, "macros"),
+    join(rig.settingsFolder, "macros"),
     "breaks.py",
     '"""Break halfway"""\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Never kept.")\nraise ValueError("the figure is missing")\n',
   );
@@ -88,7 +88,7 @@ test("a macro is made from the menu, listed and run; a name that is taken is sai
   await box.waitFor({ state: "detached" });
   const listed = page.locator('[data-macro="count_the_tides.py"]');
   await listed.waitFor();
-  assert.match(await readFile(join(rig.configFolder, "macros", "count_the_tides.py"), "utf8"), /import decker/);
+  assert.match(await readFile(join(rig.settingsFolder, "macros", "count_the_tides.py"), "utf8"), /import decker/);
   await listed.getByRole("button", { name: "Run" }).click();
   await page.locator("[data-outcome=Done]").waitFor();
 
@@ -103,7 +103,7 @@ test("a macro is made from the menu, listed and run; a name that is taken is sai
 
 test("a macro that does not end is stopped from the menu, and what it did is undone", async () => {
   await put(
-    join(rig.configFolder, "macros"),
+    join(rig.settingsFolder, "macros"),
     "endless.py",
     '"""Never ends"""\nimport time\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Half done.")\ndoc.flush()\nprint("started", flush=True)\nwhile True:\n    time.sleep(0.1)\n',
   );

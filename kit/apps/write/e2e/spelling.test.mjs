@@ -112,7 +112,7 @@ test("adding a word to the dictionary writes the person's word list, not the rea
   await rightClickWord(page);
   await page.locator("[data-line=add]").click();
   await until(async () => (await squiggles(page)) === 0, "the red line to go");
-  assert.match(await readFile(join(rig.configFolder, "words.txt"), "utf8"), /^teh$/m);
+  assert.match(await readFile(join(rig.settingsFolder, "words.txt"), "utf8"), /^teh$/m);
   await page.close();
 });
 

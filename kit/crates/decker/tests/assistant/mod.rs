@@ -34,7 +34,7 @@ impl Server {
             .args(arguments)
             .current_dir(folder)
             // Away from the apps the person may have running, and from their files.
-            .env("DECKER_CONFIG_FOLDER", folder.join("decker"))
+            .env("DECKER_SETTINGS_FOLDER", folder.join("decker"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

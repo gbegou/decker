@@ -46,4 +46,4 @@ but not their geometry: a moment after the pages change it asks `Squiggles` for 
 misspelt words on the pages it shows (the same `Geometry::stretch` as a selection), and draws them
 in `Pages.svelte`, leaving out the word the caret touches. Right click and the menu key open
 `PageMenu.svelte`; the languages are chosen in `LanguageMenu.svelte`. The environment variable
-`DECKER_CONFIG_FOLDER` replaces the person's settings folder (word list, dictionaries), for tests.
+`DECKER_SETTINGS_FOLDER` replaces the person's settings folder (word list, dictionaries), for tests.

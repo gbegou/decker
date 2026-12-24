@@ -16,7 +16,7 @@ fn run(part: &str, home: &Path) {
     let program = std::env::current_exe().expect("this program");
     let output = Command::new(program)
         .args([part, "--exact", "--ignored"])
-        .env("DECKER_CONFIG_FOLDER", home)
+        .env("DECKER_SETTINGS_FOLDER", home)
         .env_remove("DECKER_DEBUG")
         .output()
         .expect("it runs");

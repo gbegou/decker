@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 fn decker(home: &Path, arguments: &[&std::ffi::OsStr]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_decker"))
         .args(arguments)
-        .env("DECKER_CONFIG_FOLDER", home.join("config"))
+        .env("DECKER_SETTINGS_FOLDER", home.join("config"))
         .output()
         .expect("the program runs")
 }

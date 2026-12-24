@@ -27,7 +27,7 @@ fn setup() -> Setup {
     create_presentation(folder.path(), "Tides", "Ocean").expect("made");
     let config = tempfile::tempdir().expect("a settings folder");
     let (mut open, _) = OpenPresentation::open(folder.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     Setup { folder, config, open, engine: Engine::new() }
 }
 

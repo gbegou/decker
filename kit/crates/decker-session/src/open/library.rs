@@ -34,8 +34,8 @@ impl OpenDocument {
     }
 
     /// Takes the settings folder the library path is kept in, with the one for spelling
-    /// (see [`OpenDocument::use_config_folder`]).
-    pub(super) fn use_settings_folder(&mut self, folder: Option<std::path::PathBuf>) {
+    /// (see [`OpenDocument::use_settings_folder`]).
+    pub(super) fn use_library_settings(&mut self, folder: Option<std::path::PathBuf>) {
         self.library = Library::new(Settings::at(folder.clone()));
         self.notation_library = NotationLibrary::new(Settings::at(folder));
     }

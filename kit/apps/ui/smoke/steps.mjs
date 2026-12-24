@@ -52,7 +52,7 @@ const plain = (text) => text.replaceAll("\r\n", "\n").trim();
 export async function assistantSees(app, root) {
   const helper = spawn(decker, ["mcp", "--root", root], {
     stdio: ["pipe", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: app.configFolder },
+    env: { ...process.env, DECKER_SETTINGS_FOLDER: app.settingsFolder },
   });
   try {
     /** What the last answer said, once it came. */

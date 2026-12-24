@@ -28,7 +28,7 @@ fn five_thousand_entries_are_listed_summarised_and_changed_within_the_budget() {
     let library = place.path().join("library.bib");
     std::fs::write(&library, big_library(5000)).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     let path = library.to_string_lossy().into_owned();
     open.choose_library(LibraryKind::Bibliography, Some(&path)).expect("chosen");
 
@@ -108,7 +108,7 @@ fn two_thousand_notations_are_listed_summarised_and_copied_within_the_budget() {
     let library = place.path().join("library.toml");
     std::fs::write(&library, big_notations(2000)).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     let path = library.to_string_lossy().into_owned();
     open.choose_library(LibraryKind::Notations, Some(&path)).expect("chosen");
 

@@ -41,7 +41,7 @@ export async function start({ records = {} } = {}) {
   const dois = await registry(records);
   const serve = spawn(decker, ["serve", "--port", String(port)], {
     stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, DECKER_CONFIG_FOLDER: settings, DECKER_DOI_REGISTRY: dois.address },
+    env: { ...process.env, DECKER_SETTINGS_FOLDER: settings, DECKER_DOI_REGISTRY: dois.address },
   });
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
@@ -96,7 +96,7 @@ export async function start({ records = {} } = {}) {
     },
     /** An assistant's program on the person's library: `ask(tool, arguments)` gives what it is answered. */
     assistant() {
-      const program = spawn(decker, ["mcp"], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, DECKER_CONFIG_FOLDER: settings } });
+      const program = spawn(decker, ["mcp"], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, DECKER_SETTINGS_FOLDER: settings } });
       const lines = createInterface({ input: program.stdout })[Symbol.asyncIterator]();
       let last = 0;
       const send = async (method, params) => {

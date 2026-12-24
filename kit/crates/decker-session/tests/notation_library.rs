@@ -38,7 +38,7 @@ fn rig(own: &str) -> Rig {
     std::fs::write(place.path().join("notations.toml"), own).expect("written");
     std::fs::write(shelf.path().join("notations.toml"), LIBRARY).expect("written");
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    open.use_config_folder(Some(config.path().to_path_buf()));
+    open.use_settings_folder(Some(config.path().to_path_buf()));
     let path = shelf.path().join("notations.toml").to_string_lossy().into_owned();
     open.choose_library(LibraryKind::Notations, Some(&path)).expect("chosen");
     open.notation_library_view(false);

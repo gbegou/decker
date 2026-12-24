@@ -153,7 +153,7 @@ test("a .dkw file renamed after the program died has its unsaved work offered", 
   await type(page, " Sand too.");
   // The window goes, and the program keeps the work aside; then it dies.
   await page.close();
-  const kept = async () => (await readdir(join(rig.configFolder, "open"), { recursive: true })).some((name) => name.endsWith(".recovery"));
+  const kept = async () => (await readdir(join(rig.settingsFolder, "open"), { recursive: true })).some((name) => name.endsWith(".recovery"));
   await until(kept, "the copy of the work");
   await rig.crash();
   const renamed = file.replace("paper", "submitted");

@@ -54,7 +54,7 @@ decker sends nothing by itself: there is no network access in any of this.
 
 ## The logs
 
-In the folder `logs` of decker's config folder (`%APPDATA%\decker\logs` on Windows,
+In the folder `logs` of decker's settings folder (`%APPDATA%\decker\logs` on Windows,
 `~/.config/decker/logs` on Linux, `~/Library/Application Support/decker/logs` on macOS):
 
 | File | What | At most |

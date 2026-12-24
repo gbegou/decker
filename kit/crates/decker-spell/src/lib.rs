@@ -42,7 +42,7 @@ mod words;
 pub use builtin::BuiltIn;
 pub use dictionary::Dictionary;
 pub use error::SpellError;
-pub use folders::{config_folder, split_tag, Folders, Source};
+pub use folders::{settings_folder, split_tag, Folders, Source};
 pub use speller::Speller;
 pub use wordlist::{append_word, read_words};
 pub use words::words;
