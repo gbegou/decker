@@ -1,4 +1,4 @@
-//! `decker mcp`: every edit of slides it offers, and what a text refers to (works, notations,
+//! `decker mcp`: every edit of slides it offers, and what a text refers to (entries, notations,
 //! labels, pictures, layouts, macros), listed and changed through the real command.
 
 mod assistant;
@@ -126,7 +126,7 @@ fn what_a_document_can_refer_to_is_listed_and_a_notation_set_by_name_is_printed_
     let mut server = Server::start(home.path(), &["--allow", "export"]);
     let list =
         |server: &mut Server, what: &str| server.text("list_references", json!({"document": "paper", "what": what}));
-    assert!(list(&mut server, "works").contains("@lamb — Lamb, Hydrodynamics 1932"));
+    assert!(list(&mut server, "entries").contains("@lamb — Lamb, Hydrodynamics 1932"));
     let labels = list(&mut server, "labels");
     assert!(labels.contains("@sec:one") && labels.contains("@fig:tank"), "{labels}");
     assert_eq!(list(&mut server, "pictures"), "tank.png");
@@ -169,28 +169,28 @@ fn what_a_document_can_refer_to_is_listed_and_a_notation_set_by_name_is_printed_
 
     change(&mut server, json!({"op": "remove_notation", "name": "vel"}));
     assert!(!list(&mut server, "notations").contains("#vel"));
-    change(&mut server, json!({"op": "remove_work", "key": "lamb"}));
-    assert!(list(&mut server, "works").contains("none"));
-    let why = server
-        .refusal("edit_references", json!({"document": "paper", "change": {"op": "add_works", "bibtex": "Lamb 1932"}}));
+    change(&mut server, json!({"op": "remove_entry", "key": "lamb"}));
+    assert!(list(&mut server, "entries").contains("none"));
+    let not_bibtex = json!({"op": "add_entries", "bibtex": "Lamb 1932"});
+    let why = server.refusal("edit_references", json!({"document": "paper", "change": not_bibtex}));
     assert!(why.contains("BibTeX"), "{why}");
     server.end();
 }
 
 #[test]
-fn a_talk_gets_its_works_its_pictures_and_lists_its_layouts() {
+fn a_talk_gets_its_entries_its_pictures_and_lists_its_layouts() {
     let home = tempfile::tempdir().expect("a folder");
     sample_talk(&home.path().join("talk"));
     let mut server = Server::start(home.path(), &[]);
     let list =
         |server: &mut Server, what: &str| server.text("list_references", json!({"document": "talk", "what": what}));
-    let works = "@book{lamb, title = {Hydrodynamics}, author = {Lamb}, year = 1932}";
+    let entries = "@book{lamb, title = {Hydrodynamics}, author = {Lamb}, year = 1932}";
     let said =
-        server.text("edit_references", json!({"document": "talk", "change": {"op": "add_works", "bibtex": works}}));
+        server.text("edit_references", json!({"document": "talk", "change": {"op": "add_entries", "bibtex": entries}}));
     assert!(said.contains("[@lamb]"), "{said}");
-    assert!(list(&mut server, "works").contains("@lamb"));
+    assert!(list(&mut server, "entries").contains("@lamb"));
     let why =
-        server.refusal("edit_references", json!({"document": "talk", "change": {"op": "remove_work", "key": "lamb"}}));
+        server.refusal("edit_references", json!({"document": "talk", "change": {"op": "remove_entry", "key": "lamb"}}));
     assert!(why.contains("in the app"), "{why}");
     assert!(list(&mut server, "layouts").contains("\"Title and content\""));
     assert!(!list(&mut server, "notations").is_empty());

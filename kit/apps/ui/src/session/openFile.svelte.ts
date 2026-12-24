@@ -230,7 +230,7 @@ export abstract class OpenFile {
   }
 
   /**
-   * What can complete a name being typed after `@` (labels, works, acronyms), or in
+   * What can complete a name being typed after `@` (labels, entries, acronyms), or in
    * a formula (notations).
    */
   async complete(typed: string, formula = false): Promise<Offer[]> {

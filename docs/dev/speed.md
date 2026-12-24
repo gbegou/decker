@@ -24,7 +24,7 @@ In `kit/`, always in a release build (without optimisation, the typesetter is so
 
 The documents are made up, always the same (`decker-corpus/src/long.rs`, `talk.rs`): `plain` (text),
 `formulas` (five numbered equations a page, and references to them), `figures` (figures and tables), `citations`
-(a bibliography of 500 works), `notations`, and `thesis` (all of that).
+(a bibliography of 500 entries), `notations`, and `thesis` (all of that).
 
 **Compare two versions back to back, several times, by turns**: another program at work changes the times
 by half. To see where the time of one key goes, read the log of [the debug mode](diagnosing.md), or look

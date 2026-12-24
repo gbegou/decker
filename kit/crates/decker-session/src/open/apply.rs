@@ -1,8 +1,8 @@
-//! Making a change of the works in the text of a `.bib` file.
+//! Making a change of the entries in the text of a `.bib` file.
 //!
 //! [`apply`] takes the file as a [`BibSource`] and a [`BibChange`], changes the source, and
 //! says in [`Applied`] what else the session must do for the same step of undo: rename
-//! citations, put a citation of copied works at the caret. Nothing here touches the disk or
+//! citations, put a citation of copied entries at the caret. Nothing here touches the disk or
 //! the document; that is `bibliography.rs`.
 
 use std::collections::BTreeSet;
@@ -16,7 +16,7 @@ use super::bibliography::BibChange;
 pub(crate) struct Applied {
     /// The undo menu's name for the step.
     pub name: &'static str,
-    /// The key of the work concerned.
+    /// The key of the entry concerned.
     pub key: Option<String>,
     /// The keys that were renamed, and what each became: the citations follow.
     pub renamed: Vec<(String, String)>,
@@ -26,7 +26,7 @@ pub(crate) struct Applied {
     pub copied: Vec<String>,
     /// The keys the library has differently, left as they were.
     pub clashes: Vec<String>,
-    /// How many works a keyword change or a removal concerned.
+    /// How many entries a keyword change or a removal concerned.
     pub count: usize,
     /// The keys to put a citation of at the caret.
     pub cite: Vec<String>,
@@ -53,8 +53,8 @@ pub(crate) fn apply(source: &mut BibSource, change: BibChange, context: &Context
         cite: Vec::new(),
     };
     match change {
-        BibChange::Put { old, work } => {
-            let entry = work.entry();
+        BibChange::Put { old, entry } => {
+            let entry = entry.entry();
             applied.key = Some(entry.key.trim().to_string());
             applied.name = if old.is_some() { "Change entry" } else { "Add entry" };
             let mut old = old;
@@ -95,7 +95,7 @@ pub(crate) fn apply(source: &mut BibSource, change: BibChange, context: &Context
     Ok(applied)
 }
 
-/// The changes that concern many works at once: keywords, copies from the library, the
+/// The changes that concern many entries at once: keywords, copies from the library, the
 /// removal of what is not cited.
 fn apply_bulk(
     source: &mut BibSource,
@@ -146,7 +146,7 @@ fn apply_bulk(
 /// making the keys alike, giving a keyword to several.
 fn apply_care(source: &mut BibSource, change: BibChange, applied: &mut Applied) -> Result<(), BibError> {
     match change {
-        BibChange::Merge { into, from, work } => {
+        BibChange::Merge { into, from, entry } => {
             applied.name = "Merge entries";
             for key in from.iter().filter(|key| **key != into) {
                 if !source.remove(key) {
@@ -155,7 +155,7 @@ fn apply_care(source: &mut BibSource, change: BibChange, applied: &mut Applied) 
                 applied.renamed.push((key.clone(), into.clone()));
                 applied.count += 1;
             }
-            let mut entry = work.entry();
+            let mut entry = entry.entry();
             entry.key.clone_from(&into);
             source.put(Some(&into), entry)?;
             applied.key = Some(into);
@@ -245,8 +245,8 @@ fn take(source: &mut BibSource, text: &str, replace: bool, applied: &mut Applied
     }
 }
 
-/// Copies the works of `keys` from the library into the file, as the text they were written
-/// in. A work the file has the same is left; one that differs is replaced when `replace`,
+/// Copies the entries of `keys` from the library into the file, as the text they were written
+/// in. An entry the file has the same is left; one that differs is replaced when `replace`,
 /// else left and reported.
 fn copy_from_library(
     source: &mut BibSource,

@@ -3,7 +3,7 @@
 //!
 //! The master files (the `.bib` library and the notations file) are the person's, not the
 //! document's: a change to one is one atomic write of the file and is not a step of undo.
-//! What copies works from the first into the document is
+//! What copies entries from the first into the document is
 //! [`OpenDocument::change_bibliography`](super::OpenDocument::change_bibliography), and
 //! entries from the second [`OpenDocument::change_notations`](super::OpenDocument::change_notations).
 
@@ -96,7 +96,7 @@ impl OpenDocument {
         self.library.change(change, &texts)
     }
 
-    /// The text, as written, of the works of these keys in the bibliography files of the
+    /// The text, as written, of the entries of these keys in the bibliography files of the
     /// document.
     fn entry_texts(&self, keys: &[String]) -> Vec<String> {
         let files: Vec<BibSource> = self

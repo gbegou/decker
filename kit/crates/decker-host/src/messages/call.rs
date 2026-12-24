@@ -163,7 +163,7 @@ pub enum Call {
         /// What was typed so far.
         typed: String,
         /// Whether the name is typed in a formula (notations are offered) or after
-        /// `@` (labels, acronyms, works).
+        /// `@` (labels, acronyms, entries).
         formula: bool,
     },
     /// What the person wrote about entries that are cited, in a document or on a slide. Answered
@@ -516,7 +516,7 @@ pub enum Call {
         later: Option<VersionId>,
     },
     /// Bring slides of another presentation after those selected, with their pictures,
-    /// notations and works. Answered by [`Reply::SlidesBrought`].
+    /// notations and entries. Answered by [`Reply::SlidesBrought`].
     SlidesBring {
         /// The session.
         session: SessionId,
@@ -588,15 +588,15 @@ pub enum Call {
         request: WindowRequest,
     },
     // The bibliography manager (see `bibliography.rs`).
-    /// The works of the document's bibliography files, with where each is cited and what
-    /// it lacks. Answered by [`Reply::Works`].
-    Works {
+    /// The entries of the document's bibliography files, with where each is cited and what
+    /// it lacks. Answered by [`Reply::BibEntries`].
+    BibEntries {
         /// The session.
         session: SessionId,
     },
-    /// Adds, changes, deletes, duplicates, renames or imports works. One step of undo.
-    /// Answered by [`Reply::WorksChanged`]; the pages follow as pushes.
-    ChangeWorks {
+    /// Adds, changes, deletes, duplicates, renames or imports entries. One step of undo.
+    /// Answered by [`Reply::BibEntriesChanged`]; the pages follow as pushes.
+    ChangeBibEntries {
         /// The session.
         session: SessionId,
         /// The bibliography file; `None` for the file the work is in, or the first, or a
@@ -605,7 +605,7 @@ pub enum Call {
         /// What to do. Boxed because it is large.
         change: Box<BibChange>,
     },
-    /// The person's master library, for the panel: summaries of its works. `reload` reads
+    /// The person's master library, for the panel: summaries of its entries. `reload` reads
     /// the file again. Answered by [`Reply::Library`].
     Library {
         /// The session.
@@ -640,7 +640,7 @@ pub enum Call {
         /// What to do.
         change: Box<NotationLibraryChange>,
     },
-    /// Changes the library of works: its keywords, and the works sent to it. Not a step
+    /// Changes the library of entries: its keywords, and the entries sent to it. Not a step
     /// of undo. Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
     ChangeLibrary {
         /// The session.

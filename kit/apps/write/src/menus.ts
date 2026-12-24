@@ -23,11 +23,11 @@ export function documentMenus(macros: Macros): Menu[] {
     {
       title: "menu.insert",
       items: [
-        "insertFormula", "insertEquation", "insertCitation", "addWorks", "openBibliography", "openNotations", "insertNote", "|",
+        "insertFormula", "insertEquation", "insertCitation", "addBibEntries", "openBibliography", "openNotations", "insertNote", "|",
         "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
         "insertPageBreak", "insertAppendix", "|",
         "insertContents", "insertFigureList", "insertTableList", "insertIndex", "insertIndexEntry",
-        "insertSymbolList", "insertAcronymList", "|", "newWork", "newNotation",
+        "insertSymbolList", "insertAcronymList", "|", "newBibEntry", "newNotation",
       ],
     },
     {

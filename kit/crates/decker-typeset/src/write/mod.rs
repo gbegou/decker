@@ -66,8 +66,8 @@ pub enum Changes {
 pub struct Options {
     /// How tracked changes are shown.
     pub changes: Changes,
-    /// The keys of the works that can be cited: those of the bibliography.
-    pub works: BTreeSet<String>,
+    /// The keys of the entries that can be cited: those of the bibliography.
+    pub entries: BTreeSet<String>,
     /// The acronyms that can be used, by key.
     pub acronyms: BTreeMap<String, AcronymForms>,
     /// The Typst module of the document's notations (what
@@ -144,10 +144,10 @@ impl Options {
         self
     }
 
-    /// Adds the works of a bibliography file, given as its text: they can be cited.
+    /// Adds the entries of a bibliography file, given as its text: they can be cited.
     #[must_use]
     pub fn with_bibliography(mut self, bib: &str) -> Options {
-        self.works.extend(decker_science::bib::bib_keys(bib));
+        self.entries.extend(decker_science::bib::bib_keys(bib));
         self
     }
 }
@@ -224,9 +224,9 @@ struct Writer<'a> {
     named: HashMap<BlockId, usize>,
     /// The blocks written so far: the tag of a region is a rank in this list.
     blocks: Vec<BlockId>,
-    /// Whether a work of the bibliography was cited.
+    /// Whether an entry of the bibliography was cited.
     cited: bool,
-    /// Whether the list of works cited was written: Typst allows one.
+    /// Whether the list of entries cited was written: Typst allows one.
     listed: bool,
     /// The numbers of the notes when the caller counts them (a presentation); `None` when
     /// Typst does.
@@ -292,7 +292,7 @@ pub fn write(document: &Document, options: &Options) -> Written {
         content.rule(call);
     }
     writer.write_blocks(document.blocks(), &mut content);
-    // Works are cited and the document does not say where to list them: at the end.
+    // Entries are cited and the document does not say where to list them: at the end.
     if writer.cited && !writer.listed {
         content.value(writer.bibliography());
     }
@@ -406,13 +406,13 @@ impl<'a> TextWriter<'a> {
         std::mem::replace(&mut notes.printed, printed)
     }
 
-    /// The call that lists the works cited, when a text cited one: Typst refuses a
+    /// The call that lists the entries cited, when a text cited one: Typst refuses a
     /// citation without a bibliography somewhere. `None` when nothing was cited.
     pub(crate) fn bibliography(&mut self) -> Option<Call> {
         (self.writer.cited && !self.writer.listed).then(|| self.writer.bibliography())
     }
 
-    /// The call that lists the works cited without a title of its own, for a list placed
+    /// The call that lists the entries cited without a title of its own, for a list placed
     /// where the person wants it (a "References" slide): `None` when the document names no
     /// bibliography file, or the list was given already (Typst prints it once).
     pub(crate) fn references(&mut self) -> Option<Call> {

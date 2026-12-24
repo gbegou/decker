@@ -2,7 +2,7 @@
 //! of decker (see [`decker_spell::config_folder`]).
 //!
 //! It holds the paths of the person's two master files, from which documents take what they
-//! need: the master `.bib` file (works to cite) and the master `notations.toml` (notations,
+//! need: the master `.bib` file (entries to cite) and the master `notations.toml` (notations,
 //! styles, groups and acronyms to use). The file is a plain TOML table. A key this program
 //! does not know is kept when the file is written again (another version of decker, or the
 //! person, may have put it there); comments are not kept, since the table is read as data.

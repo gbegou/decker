@@ -34,7 +34,7 @@
   ];
   // The box is made for the entries as they are now.
   // svelte-ignore state_referenced_locally
-  const works = library.state.kind === "Bibliography";
+  const entries = library.state.kind === "Bibliography";
   // svelte-ignore state_referenced_locally
   let which: "chosen" | "shown" | "all" = $state(chosen.length > 1 ? "chosen" : shown.length < all.length ? "shown" : "all");
   let personal = $state(false);
@@ -46,12 +46,12 @@
     { id: "shown" as const, names: shown },
     { id: "all" as const, names: all },
   ].filter((part) => part.id === "all" || part.names.length > 0));
-  const names = $derived(works || group === "" ? (parts.find((part) => part.id === which)?.names ?? all) : (groups.find(([title]) => title === group)?.[1] ?? []));
-  const written: ExportForm = $derived(works ? (personal ? "BibtexWhole" : "Bibtex") : form);
+  const names = $derived(entries || group === "" ? (parts.find((part) => part.id === which)?.names ?? all) : (groups.find(([title]) => title === group)?.[1] ?? []));
+  const written: ExportForm = $derived(entries ? (personal ? "BibtexWhole" : "Bibtex") : form);
 
   async function save(): Promise<void> {
-    const ending = works ? "bib" : (FORMS.find(([name]) => name === form)?.[1] ?? "txt");
-    const path = await backend.chooseTarget(`${works ? "references" : "notations"}.${ending}`);
+    const ending = entries ? "bib" : (FORMS.find(([name]) => name === form)?.[1] ?? "txt");
+    const path = await backend.chooseTarget(`${entries ? "references" : "notations"}.${ending}`);
     if (!path) return;
     const done = await tools.run(async () => {
       await library.export($state.snapshot(names), written, path);
@@ -73,7 +73,7 @@
   <div role="dialog" tabindex="-1" aria-label={say("manager.export.save")} use:dialog={onclose}>
   <form class="dialog box" onsubmit={(event) => (event.preventDefault(), void save())}>
     <h2>{say("manager.export.save")}</h2>
-    {#if !works}
+    {#if !entries}
       <label class="field">
         <span>{say("manager.export.form")}</span>
         <select bind:value={form}>
@@ -90,7 +90,7 @@
         </label>
       {/if}
     {/if}
-    {#if works || group === ""}
+    {#if entries || group === ""}
       <fieldset>
         <legend>{say("manager.exportWhat")}</legend>
         {#each parts as part (part.id)}
@@ -98,7 +98,7 @@
         {/each}
       </fieldset>
     {/if}
-    {#if works}
+    {#if entries}
       <div>
         <label class="check"><input type="checkbox" bind:checked={personal} />{say("manager.export.personal")}</label>
         <p class="hint">{say("manager.export.personalHint")}</p>

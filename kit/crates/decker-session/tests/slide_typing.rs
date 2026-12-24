@@ -278,7 +278,7 @@ fn a_formula_is_typed_between_dollars_and_edited_in_its_panel() {
 }
 
 #[test]
-fn a_work_of_the_library_is_cited_on_a_slide_and_copied_beside_it() {
+fn an_entry_of_the_library_is_cited_on_a_slide_and_copied_beside_it() {
     let place = folder();
     let config = tempfile::tempdir().unwrap();
     let master = config.path().join("master.bib");
@@ -290,14 +290,14 @@ fn a_work_of_the_library_is_cited_on_a_slide_and_copied_beside_it() {
     open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
     open.input(SlideInput::Type("@knu".into())).unwrap();
     let offer = open.names().after_at("knu", 5).remove(0);
-    assert_eq!(offer.kind, Offered::LibraryWork);
+    assert_eq!(offer.kind, Offered::LibraryEntry);
     assert!(open.input(SlideInput::Complete { back: 4, offer }).unwrap());
     assert_eq!(open.presentation().meta.bibliography, ["references.bib"]);
     let copied = std::fs::read_to_string(place.path().join("references.bib")).unwrap();
     assert!(copied.contains("The TeXbook"), "{copied}");
     let said = open.refresh(&Engine::new()).diagnostics;
     assert!(said.is_empty(), "{said:?}");
-    assert_eq!(open.names().after_at("knu", 5)[0].kind, Offered::Work, "it is now one of its own");
+    assert_eq!(open.names().after_at("knu", 5)[0].kind, Offered::Entry, "it is now one of its own");
     open.undo().unwrap();
     assert_eq!(paragraphs(&open), ["Tides@knu"]);
 }

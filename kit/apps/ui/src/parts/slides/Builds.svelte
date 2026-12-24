@@ -1,7 +1,7 @@
 <!--
   The builds of the element selected: its steps, one line each ("Click 2 · moves"),
   opened to change when it happens, how, and what it changes; and buttons that add one
-  at the click after the last of the slide: appear, disappear, a colour of its text,
+  at the click after the last of the slide: appear, disappear, a color of its text,
   a move, a quarter turn. A list, a table or a Typst drawing can come part by part
   (Reveal.svelte). Each change is one command (`AppearNext`, `AddStep`, `ChangeStep`, `RemoveStep`,
   `SetReveal`), so one step of undo.
@@ -28,7 +28,7 @@
 
   /** The rank of the step opened, if one is. */
   let open = $state<number | null>(null);
-  /** The colour the emphasis button gives. */
+  /** The color the emphasis button gives. */
   let emphasis = $state<Rgb>({ red: 0xd0, green: 0x30, blue: 0x30 });
 
   /** Adds a step at the click after the last of the slide. */
@@ -36,7 +36,7 @@
     run({ type: "AddStep", value: step });
   }
 
-  /** The hex of a colour, for the colour field. */
+  /** The hex of a color, for the color field. */
   const hex = (color: Rgb) => `#${[color.red, color.green, color.blue].map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 </script>
 

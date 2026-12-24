@@ -17,7 +17,7 @@ to: string, } } | { "type": "DeleteKeyword", "value": {
  */
 keyword: string, } } | { "type": "SetKeywords", "value": { 
 /**
- * The key of the work.
+ * The key of the entry.
  */
 key: string, 
 /**
@@ -25,6 +25,6 @@ key: string,
  */
 keywords: Array<string>, } } | { "type": "Send", "value": { 
 /**
- * The keys of the works of the document.
+ * The keys of the entries of the document.
  */
 keys: Array<string>, } };

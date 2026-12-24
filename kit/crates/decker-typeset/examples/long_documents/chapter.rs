@@ -5,7 +5,7 @@
 //! looking through the pages. [`Rest`] keeps the part of that table that the other chapters
 //! made at the last whole build; [`Rest::with`] puts a chapter's new pages between them. A
 //! chapter laid out against the table so made finds the number of a formula of another
-//! chapter, the rank of a cited work or its own page numbers by the usual way.
+//! chapter, the rank of a cited entry or its own page numbers by the usual way.
 
 use std::num::NonZeroUsize;
 use std::ops::Range;

@@ -285,7 +285,7 @@ fn edited_session(call: &Call) -> Option<SessionId> {
         | Call::Receive { session, .. }
         | Call::MergeWord { session, .. }
         | Call::ReplaceWord { session, .. }
-        | Call::ChangeWorks { session, .. }
+        | Call::ChangeBibEntries { session, .. }
         | Call::ChangeNotations { session, .. }
         | Call::PasteHtml { session, .. }
         | Call::AddPicture { session, .. }

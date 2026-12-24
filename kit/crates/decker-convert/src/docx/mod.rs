@@ -49,8 +49,8 @@
 //! - Figures, tables, equations, listings and theorems are numbered with `SEQ` fields, and
 //!   a cross-reference is a `REF` field to a bookmark, so that Word renumbers them. The
 //!   text they show is worked out by `numbers.rs`, the way the Typst output numbers them.
-//! - Citations and the list of works are written as text, by number or by author and
-//!   year (`works`): Word has no citation styles to hand them to.
+//! - Citations and the list of entries are written as text, by number or by author and
+//!   year (`bibliography`): Word has no citation styles to hand them to.
 //! - The page, its margins and columns, the fonts and sizes come from the resolved
 //!   layout, as for the other outputs.
 //!
@@ -65,7 +65,7 @@
 //! | `markup.rs` | small pieces of XML and Word's units |
 //! | `inline.rs` | a text as runs: styles, tracked changes, notes, fields |
 //! | `references.rs` | cross-references, acronyms, index marks |
-//! | `works.rs` | citations and the list of works |
+//! | `bibliography.rs` | citations and the list of entries |
 //! | `formula.rs` | formulas as Office Math |
 //! | `blocks.rs` | the body: paragraphs, headings, lists, theorems |
 //! | `title.rs` | the title block: title, authors, abstract, keywords |
@@ -79,6 +79,7 @@
 //! | `comments.rs` | the passages of comments and `word/comments.xml` |
 //! | `package.rs` | the other parts, and the zip |
 
+mod bibliography;
 mod blocks;
 mod comments;
 mod floats;
@@ -96,7 +97,6 @@ mod sections;
 mod styles;
 mod tables;
 mod title;
-mod works;
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -138,7 +138,7 @@ struct Writer<'a> {
     /// The name of the bookmark of each label.
     bookmarks: HashMap<String, String>,
     /// The bibliography and how citations are printed.
-    works: works::Works,
+    bibliography: bibliography::Bibliography,
     /// The styles of the document's own, by name.
     own: styles::OwnStyles,
     /// The notes written so far, as the content of their paragraph.
@@ -236,7 +236,8 @@ impl<'a> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         let numbers = numbers::number(document, &layout);
         let mut diagnostics = Vec::new();
-        let works = works::Works::read(document, &layout, folder, &numbers.cited, &mut diagnostics);
+        let bibliography =
+            bibliography::Bibliography::read(document, &layout, folder, &numbers.cited, &mut diagnostics);
         // Bookmarks are named in the order of the labels, so that a document gives the
         // same file every time.
         let mut labels: Vec<&String> = numbers.labels.keys().collect();
@@ -257,7 +258,7 @@ impl<'a> Writer<'a> {
             atom_language: None,
             numbers,
             bookmarks,
-            works,
+            bibliography,
             notes: Vec::new(),
             media: Vec::new(),
             lists: Vec::new(),

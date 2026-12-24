@@ -132,7 +132,7 @@ impl Writer<'_> {
         };
         let plain = citation.items.iter().all(|item| item.prefix.is_empty() && item.locator.is_empty());
         if plain {
-            // Works cited together with nothing said of each: one command.
+            // Entries cited together with nothing said of each: one command.
             let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
             return format!("\\{command}{{{}}}", keys.join(","));
         }
@@ -194,7 +194,7 @@ fn index_entry(levels: &[String]) -> String {
     levels.iter().map(quoted).collect::<Vec<String>>().join("!")
 }
 
-/// A colour as `xcolor` reads it with `[HTML]`: `1A2B3C`.
+/// A color as `xcolor` reads it with `[HTML]`: `1A2B3C`.
 fn hex(color: decker_text::Color) -> String {
     color.to_hex().trim_start_matches('#').to_uppercase()
 }

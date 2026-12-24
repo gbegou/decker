@@ -1,5 +1,5 @@
 //! The body of the document: the title block, then each block as Word paragraphs and
-//! tables, then the list of works when the document does not say where it goes, and the
+//! tables, then the list of entries when the document does not say where it goes, and the
 //! properties of the last section of pages.
 //!
 //! The document is a flat list of blocks; a block that continues another (the second
@@ -92,7 +92,7 @@ impl Writer<'_> {
             out.push_str(&written);
         }
         self.block = decker_doc::BlockId(0);
-        if self.works.any() && !self.works.listed {
+        if self.bibliography.any() && !self.bibliography.listed {
             out.push_str(&self.bibliography());
             flow.after_table = false;
         }

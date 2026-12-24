@@ -50,7 +50,7 @@ pub struct PathNode {
 pub struct Shape {
     /// What it is.
     pub kind: ShapeKind,
-    /// The colour inside it; `None` for none.
+    /// The color inside it; `None` for none.
     pub fill: Option<Color>,
     /// Its outline; `None` for none.
     pub stroke: Option<Stroke>,

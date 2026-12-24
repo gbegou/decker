@@ -1,7 +1,7 @@
-//! The works of a `.bbl` file made by biblatex, written back as a `.bib` file.
+//! The entries of a `.bbl` file made by biblatex, written back as a `.bib` file.
 //!
-//! BibTeX writes its `.bbl` as LaTeX (`\bibitem{key} text`, read in `works.rs`);
-//! biblatex writes data instead, one `\entry` for each work, with its fields:
+//! BibTeX writes its `.bbl` as LaTeX (`\bibitem{key} text`, read in `listed.rs`);
+//! biblatex writes data instead, one `\entry` for each entry, with its fields:
 //!
 //! ```text
 //! \entry{stokes1847}{article}{}
@@ -17,10 +17,10 @@
 //!
 //! The data is not LaTeX to typeset (`\verb` lines do not even close), so it is read
 //! here as text, and each entry becomes an entry of a `.bib` file with the same
-//! fields: the works are then cited as the paper cites them, with their authors and
+//! fields: the entries are then cited as the paper cites them, with their authors and
 //! titles, not as a note.
 
-/// The fields of biblatex's own bookkeeping, which are not part of the work.
+/// The fields of biblatex's own bookkeeping, which are not part of the entry.
 const BOOKKEEPING: &[&str] = &[
     "labelnamesource",
     "labeltitlesource",

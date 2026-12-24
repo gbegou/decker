@@ -9,7 +9,7 @@
 // step no longer works, the script stops with the name of the picture: the manual then says
 // something the app no longer does, and both are to be looked at.
 //
-// Pictures are taken at two pixels a point and written with a palette of 256 colours, which
+// Pictures are taken at two pixels a point and written with a palette of 256 colors, which
 // makes them about three times smaller and shows no difference on screens of the apps.
 
 import { execFileSync, spawn } from "node:child_process";

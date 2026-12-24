@@ -95,7 +95,7 @@ pub(crate) fn described(profile: &Profile, library: Option<&OpenLibrary>) -> Str
     for focus in &profile.focus {
         text.push_str(&format!("\n\nFor papers about \"{}\": {}", focus.keyword, focus.text));
     }
-    let Some(source) = library.and_then(OpenLibrary::works) else { return text };
+    let Some(source) = library.and_then(OpenLibrary::bibliography) else { return text };
     let counts = count_keywords(source.entries());
     let listed: Vec<String> =
         counts.iter().take(KEYWORDS).map(|(keyword, count)| format!("{keyword} ({count})")).collect();

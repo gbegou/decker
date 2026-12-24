@@ -5,7 +5,7 @@ dialog or a button. You need no CSS beyond what is here for an ordinary panel.
 
 | File (in `kit/apps/ui/src`) | Holds |
 |---|---|
-| `theme.css` | the colours, distances, sizes: one name for each ("design tokens") |
+| `theme.css` | the colors, distances, sizes: one name for each ("design tokens") |
 | `controls.css` | how buttons, fields, menus, cards and dialogs look |
 | `icons/icons.ts` | the drawings of the icons |
 | `icons/commands.ts` | which icon a command has |
@@ -13,12 +13,12 @@ dialog or a button. You need no CSS beyond what is here for an ordinary panel.
 
 ## The one rule
 
-**A component never has a colour of its own.** It writes `var(--panel)`, not `#f6f7f9`. The
+**A component never has a color of its own.** It writes `var(--panel)`, not `#f6f7f9`. The
 dark theme then works by itself. `theme.test.ts` fails if a component names a token that does
-not exist or writes a colour, and if a text would be too pale on its background (WCAG AA:
+not exist or writes a color, and if a text would be too pale on its background (WCAG AA:
 4.5 to 1 for text, 3 to 1 for the edge of a field) in either theme.
 
-## Colours
+## Colors
 
 | Use | Name |
 |---|---|
@@ -86,7 +86,7 @@ Then look at it in both themes and in a small window: add a step to the walk (be
 ## Icons
 
 They are drawn in this repository, not taken from a set: lines 1.35 px wide on a square of 16,
-with room of at least 1 px at the edges, and the colour of the text around them. To add one,
+with room of at least 1 px at the edges, and the color of the text around them. To add one,
 write its path in `icons.ts` (copy a close one), and for a command name it in `commands.ts`.
 A command that no drawing would make clear keeps its words. No letters, emoji or arrows from
 the font as icons: they change from one computer to the next.
@@ -105,7 +105,7 @@ icon still needs its `aria-label`.
 
 ## Movement
 
-`--quick` for a colour that changes, `--slow` for something that appears. Nothing else moves.
+`--quick` for a color that changes, `--slow` for something that appears. Nothing else moves.
 Who asked the system for less movement gets none.
 
 ## Looking at everything

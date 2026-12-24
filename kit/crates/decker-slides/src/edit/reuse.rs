@@ -158,7 +158,7 @@ fn main_theme(presentation: &Presentation) -> Option<String> {
 }
 
 impl Editor<'_> {
-    /// What adds a file of works to those the presentation names, unless it does already.
+    /// What adds a file of entries to those the presentation names, unless it does already.
     fn naming(&self, file: Option<String>) -> Option<Operation> {
         let mut meta = self.presentation.meta.clone();
         let new = file.filter(|file| !meta.bibliography.contains(file))?;

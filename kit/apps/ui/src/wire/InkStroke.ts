@@ -11,7 +11,7 @@ export type InkStroke = {
  */
 tool: InkTool, 
 /**
- * Its colour, as CSS writes it (`#d81b60`).
+ * Its color, as CSS writes it (`#d81b60`).
  */
 color: string, 
 /**

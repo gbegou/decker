@@ -400,7 +400,7 @@ The owner accepted the five recommended answers:
 
 - Macros (stage 2, 15 December): `decker.current()` attaches the script to the document or
   presentation open in the launching window. Macros menu, panel, consent, Stop, and the
-  interpreter setting in Write and Stage; slide editing; read-only works and notations; three
+  interpreter setting in Write and Stage; slide editing; read-only entries and notations; three
   examples in `kit/python/examples/macros/` (offered by "New macro…").
 
 ### How macros run (decisions)
@@ -443,7 +443,7 @@ The owner accepted the five recommended answers:
 
 - Macros: "Run file…" (a macro from anywhere), nested undo steps inside a macro, macros in the
   command palette (they are in the Macros menu and the panel), Windows stop (a hard kill only).
-- Adding works to the bibliography; `Element.style(...)`. (Slide shapes, tables, videos, Typst
+- Adding entries to the bibliography; `Element.style(...)`. (Slide shapes, tables, videos, Typst
   figures, the plan, the references and the builds `appear`, `disappear`, `move_to`, `color_at`
   are done: `decker/_builds.py`, `tests/test_builds.py`, the macro `curves_one_per_click.py`.)
 - PyPI publishing, and whether the name `decker` is free.

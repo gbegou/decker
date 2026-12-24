@@ -1,6 +1,6 @@
 <!--
   The small toolbar of the pointer and the ink, over the slide of the presenter's view: the
-  laser, the pen, the highlighter, the eraser, then the colours and widths of the tool in
+  laser, the pen, the highlighter, the eraser, then the colors and widths of the tool in
   hand, taking back the last stroke and clearing the slide. Its buttons are commands of the
   app (with their keys: L, P, H, E, Ctrl+Z, C).
 

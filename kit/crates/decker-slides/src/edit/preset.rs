@@ -26,7 +26,7 @@ pub enum NewSlide {
     /// The first slide of a section of this name: the slide starts the section, and its
     /// title says it.
     Section(String),
-    /// The list of the works the presentation cites, titled "References" in the language of the presentation.
+    /// The list of the entries the presentation cites, titled "References" in the language of the presentation.
     References,
 }
 

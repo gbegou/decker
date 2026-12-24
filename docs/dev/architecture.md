@@ -88,7 +88,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | Page | What it explains |
 |---|---|
 | [From a key to the page](architecture/typing.md) | the road of an edit, the messages, the session, the typesetting |
-| [The apps and their windows](architecture/apps.md) | the folders of the front end, several windows on one document, the managers of works and notations |
+| [The apps and their windows](architecture/apps.md) | the folders of the front end, several windows on one document, the managers of entries and notations |
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, visibility, layouts |
 | [decker Talk](architecture/talk.md) | the speaker's window and the audience's, the pen, PDF |
 | [The managers and decker Library](architecture/managers.md) | a library by itself, one window for a file, DOI lookup and privacy, summaries, proposals of an assistant |

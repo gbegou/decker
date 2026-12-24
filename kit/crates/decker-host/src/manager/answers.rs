@@ -7,7 +7,7 @@ use decker_papers::identifier;
 use decker_papers::lookup::{self, Registry};
 use decker_science::bib::{BibSource, KEY_PARTS};
 use decker_science::csl::STYLES;
-use decker_session::{ExportForm, MasterKind, OpenLibrary, WorkEdit};
+use decker_session::{BibEntryEdit, ExportForm, MasterKind, OpenLibrary};
 
 use super::errands::{Done, Errand, Gift, Shown};
 use super::messages::{ManagerCall, ManagerOptions, ManagerReply};
@@ -41,11 +41,11 @@ fn registry() -> &'static Registry {
 }
 
 /// A record of the registry as an entry.
-fn record(text: &str) -> Result<WorkEdit, String> {
+fn record(text: &str) -> Result<BibEntryEdit, String> {
     let mut source = BibSource::default();
     source.import(text).map_err(|error| format!("doi.org did not send a valid record: {error}. Try again later."))?;
     let entry = source.entries().next().ok_or("No record found for this identifier.")?;
-    Ok(WorkEdit::of(entry))
+    Ok(BibEntryEdit::of(entry))
 }
 
 impl Host {
@@ -270,7 +270,7 @@ impl Host {
 /// The entries of these keys as BibTeX that stands alone.
 fn texts_of(library: &Shared, keys: &[String]) -> String {
     let open = locked(library);
-    let source = open.works();
+    let source = open.bibliography();
     keys.iter().filter_map(|key| source?.public_text(key)).collect::<Vec<_>>().join("\n")
 }
 

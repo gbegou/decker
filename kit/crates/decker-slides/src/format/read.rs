@@ -37,10 +37,10 @@ pub(super) struct Reader<'a> {
     pub presentation: Presentation,
 }
 
-/// A colour from `#rrggbb`.
+/// A color from `#rrggbb`.
 fn color(text: Option<String>) -> Result<Option<Color>, FormatError> {
     // `transpose` turns an `Option` of a `Result` into a `Result` of an `Option`, so that
-    // `?` can stop at a colour that cannot be read.
+    // `?` can stop at a color that cannot be read.
     text.map(|text| Color::from_hex(&text).ok_or(FormatError::Color(text))).transpose()
 }
 
@@ -74,10 +74,10 @@ fn author(record: AuthorRecord) -> Author {
     }
 }
 
-/// Fonts and colours from what is written.
+/// Fonts and colors from what is written.
 fn style(record: StyleRecord) -> Result<Style, FormatError> {
     let palette = record.palette.into_iter().map(|own| color(Some(own)));
-    // Collecting into a `Result` stops at the first colour that cannot be read.
+    // Collecting into a `Result` stops at the first color that cannot be read.
     let palette: Vec<Option<Color>> = palette.collect::<Result<_, _>>()?;
     Ok(Style {
         font: record.font,

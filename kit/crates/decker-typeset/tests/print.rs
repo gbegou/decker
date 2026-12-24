@@ -105,18 +105,18 @@ const PRINTED: &[(&str, &str)] = &[
     ("eq:e", "𝑝 = 𝑞"),
 ];
 
-/// The two works cited.
-const WORKS: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n\
+/// The two entries cited.
+const ENTRIES: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n\
                      @book{lamport1994, author = {Lamport, Leslie}, title = {Another}, publisher = {P}, year = 1994}\n";
 
 /// The paper typeset in a layout, as the words of its pages.
 fn printed(engine: &Engine, layout: &Layout) -> String {
     let files = Files::none()
-        .with("refs.bib", WORKS.as_bytes().to_vec())
+        .with("refs.bib", ENTRIES.as_bytes().to_vec())
         .with("p.png", include_bytes!("samples/tank.png").to_vec());
     let mut document = decker_doc::format::read(PAPER, &BTreeSet::new()).expect("a document");
     document.layout = layout.clone();
-    let options = Options::default().with_bibliography(WORKS);
+    let options = Options::default().with_bibliography(ENTRIES);
     let done = decker_typeset::typeset(engine, &document, &files, &options).expect("typeset");
     assert!(done.compiled.page_text(done.compiled.page_count()).is_none(), "there is no page after the last");
     let pages = (0..done.compiled.page_count()).map(|page| done.compiled.page_text(page).expect("a page"));

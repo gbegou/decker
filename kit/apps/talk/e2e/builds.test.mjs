@@ -20,7 +20,7 @@ const shots = process.env.DECKER_SHOTS;
 
 /**
  * Two slides. On the first, a box behind the title moves, turns and grows at click 1 over
- * two seconds and changes colour at click 2; a list of three points comes from click 1, a
+ * two seconds and changes color at click 2; a list of three points comes from click 1, a
  * table of two rows under its header from click 2, a Typst drawing adds a bar a click.
  */
 const PRESENTATION = `
@@ -229,7 +229,7 @@ test("ink stays above what moves", async () => {
 
 test("parts come one a click, and notes keep their numbers", async () => {
   const { page, audience } = await present();
-  // How many pictures each layer has: the box is redrawn when it grows and when its colour
+  // How many pictures each layer has: the box is redrawn when it grows and when its color
   // changes, the list, the table and the drawing for each part, the notes when one comes.
   const pictures = await audience.evaluate(() => [...document.querySelectorAll("[data-layer-element]")].map((layer) => layer.children.length));
   assert.deepEqual(pictures, [1, 3, 1, 4, 3, 4, 2]);

@@ -2,7 +2,7 @@
 import type { DuplicateReason } from "./DuplicateReason";
 
 /**
- * A work that was not added because it is already there.
+ * An entry that was not added because it is already there.
  */
 export type Duplicate = { 
 /**
@@ -10,7 +10,7 @@ export type Duplicate = {
  */
 key: string, 
 /**
- * The key of the work it duplicates.
+ * The key of the entry it duplicates.
  */
 of: string, 
 /**

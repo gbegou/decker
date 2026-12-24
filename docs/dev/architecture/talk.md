@@ -83,7 +83,7 @@ the same (`parts/talk/InkLayer.svelte`). Points are in ten-thousandths of the sl
 and height with the pressure, sent once a frame while a stroke is drawn. Ink is never
 saved: it belongs to the talk, as in the old decker, and goes with the session. A small
 toolbar of the tools shows over the slide while the mouse moves, and hides when it rests.
-Colours and widths: six pens, four highlighters, three widths.
+Colors and widths: six pens, four highlighters, three widths.
 
 The notes are shown with their styles; a formula in them is shown as written, not typeset
 (typesetting notes would need a page of their own from the session for each slide).

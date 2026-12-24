@@ -6,7 +6,7 @@
 //! its own as a file for others ([`OpenPresentation::save_layouts`], from which
 //! [`create_with_layouts`] starts a new presentation). A file of layouts is a presentation
 //! without slides, so everything here goes from one folder to another in the same way
-//! ([`carry`], in `carry.rs`): the pictures, the notations, the works, the definitions.
+//! ([`carry`], in `carry.rs`): the pictures, the notations, the entries, the definitions.
 //!
 //! The commands themselves are in `decker_slides::edit` and are undone as any other. The
 //! files copied and the entries added stay after an undo, as a picture taken into the

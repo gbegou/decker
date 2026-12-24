@@ -45,7 +45,7 @@ pub fn number() -> impl Strategy<Value = f64> {
     (-40i32..4000).prop_map(|quarters| f64::from(quarters) / 4.0)
 }
 
-/// A colour, or none.
+/// A color, or none.
 pub fn color() -> impl Strategy<Value = Option<Color>> {
     proptest::option::of(any::<(u8, u8, u8)>().prop_map(|(red, green, blue)| Color { red, green, blue }))
 }

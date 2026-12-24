@@ -1,15 +1,15 @@
 //! Reading PowerPoint's XML: its namespaces, small helpers to find nodes, its units, and
-//! its colours.
+//! its colors.
 //!
 //! PowerPoint's parts mix PresentationML (`p:`, slides and placeholders) and DrawingML
-//! (`a:`, shapes, text and colours). A node is tested with [`is`] and found with
+//! (`a:`, shapes, text and colors). A node is tested with [`is`] and found with
 //! [`child`]; markup that offers a choice to the programs that know an extension
 //! (`mc:AlternateContent`) is read through [`chosen`].
 //!
-//! Colours are written as they are (`a:srgbClr`), as one of the theme's twelve
-//! (`a:schemeClr val="accent1"`), or as a colour of the system (`a:sysClr`), and may be
+//! Colors are written as they are (`a:srgbClr`), as one of the theme's twelve
+//! (`a:schemeClr val="accent1"`), or as a color of the system (`a:sysClr`), and may be
 //! changed by children: lighter or darker (`a:lumMod`, `a:lumOff`, `a:tint`, `a:shade`).
-//! [`Scheme`] holds the theme's twelve and works out the colour meant.
+//! [`Scheme`] holds the theme's twelve and works out the color meant.
 
 use std::collections::HashMap;
 
@@ -19,7 +19,7 @@ use roxmltree::Node;
 /// PresentationML, PowerPoint's own namespace (`p:`).
 pub(super) const P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 
-/// DrawingML, the namespace of shapes, text and colours (`a:`).
+/// DrawingML, the namespace of shapes, text and colors (`a:`).
 pub(super) const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
 /// The namespace of relationships (`r:`), whose ids name pictures, links and parts.
@@ -115,16 +115,16 @@ pub(super) fn chosen<'a, 'input>(node: Node<'a, 'input>) -> Option<Node<'a, 'inp
     children(node, MC, "Choice").find(known).or_else(|| child(node, MC, "Fallback"))
 }
 
-/// The twelve colours of a theme, by their names (`dk1`, `accent1`, `hlink`), with the
+/// The twelve colors of a theme, by their names (`dk1`, `accent1`, `hlink`), with the
 /// names text and backgrounds use for them (`tx1` is `dk1`, `bg1` is `lt1`).
 #[derive(Debug, Clone, Default)]
 pub(super) struct Scheme {
-    /// The colours, by name.
+    /// The colors, by name.
     colors: HashMap<String, Color>,
 }
 
 impl Scheme {
-    /// The colours of a theme's `a:clrScheme`.
+    /// The colors of a theme's `a:clrScheme`.
     pub(super) fn read(scheme: Node<'_, '_>) -> Scheme {
         let mut colors = HashMap::new();
         let empty = Scheme::default();
@@ -142,18 +142,18 @@ impl Scheme {
         Scheme { colors }
     }
 
-    /// A colour of the scheme by its name.
+    /// A color of the scheme by its name.
     pub(super) fn named(&self, name: &str) -> Option<Color> {
         self.colors.get(name).copied()
     }
 
-    /// The colour inside a node that holds one (`a:solidFill`, `a:accent1`, `a:to`): its
-    /// first child that is a colour, changed by that child's own children.
+    /// The color inside a node that holds one (`a:solidFill`, `a:accent1`, `a:to`): its
+    /// first child that is a color, changed by that child's own children.
     pub(super) fn color_in(&self, holder: Node<'_, '_>) -> Option<Color> {
         holder.children().filter(Node::is_element).find_map(|node| self.color(node))
     }
 
-    /// A colour node (`a:srgbClr`, `a:schemeClr`…) as the colour it means.
+    /// A color node (`a:srgbClr`, `a:schemeClr`…) as the color it means.
     pub(super) fn color(&self, node: Node<'_, '_>) -> Option<Color> {
         if node.tag_name().namespace() != Some(A) {
             return None;
@@ -173,7 +173,7 @@ impl Scheme {
     }
 }
 
-/// Six hexadecimal digits as a colour.
+/// Six hexadecimal digits as a color.
 pub(super) fn hex(value: &str) -> Option<Color> {
     let value = value.trim().trim_start_matches('#');
     if value.len() != 6 {
@@ -183,7 +183,7 @@ pub(super) fn hex(value: &str) -> Option<Color> {
     Some(Color { red: part(0)?, green: part(2)?, blue: part(4)? })
 }
 
-/// The few named colours of DrawingML (`a:prstClr`) that files use.
+/// The few named colors of DrawingML (`a:prstClr`) that files use.
 fn preset(name: &str) -> Option<Color> {
     let (red, green, blue) = match name {
         "black" => (0, 0, 0),
@@ -198,7 +198,7 @@ fn preset(name: &str) -> Option<Color> {
     Some(Color { red, green, blue })
 }
 
-/// A colour changed by the children of its node: brightness scaled and moved (`lumMod`,
+/// A color changed by the children of its node: brightness scaled and moved (`lumMod`,
 /// `lumOff`), mixed with white (`tint`) or black (`shade`). Transparency is not kept.
 fn changed(color: Color, node: Node<'_, '_>) -> Color {
     let mut channels = [f64::from(color.red), f64::from(color.green), f64::from(color.blue)].map(|c| c / 255.0);
@@ -261,7 +261,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colours_are_read_with_their_changes() {
+    fn colors_are_read_with_their_changes() {
         let text = format!(
             "<a:x xmlns:a=\"{A}\"><a:srgbClr val=\"FF0000\"/><a:schemeClr val=\"accent1\"><a:lumMod val=\"50000\"/>\
              </a:schemeClr><a:srgbClr val=\"000000\"><a:tint val=\"50000\"/></a:srgbClr></a:x>"

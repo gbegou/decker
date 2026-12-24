@@ -14,7 +14,7 @@ test("every field of the panels of slides has its words", () => {
   }
 });
 
-test("a colour goes to the form of a colour field and back", () => {
+test("a color goes to the form of a color field and back", () => {
   expect(hexOf({ red: 11, green: 110, blue: 153 })).toBe("#0b6e99");
   expect(colorOf("#0B6E99")).toEqual({ red: 11, green: 110, blue: 153 });
   expect(colorOf("blue")).toBeNull();

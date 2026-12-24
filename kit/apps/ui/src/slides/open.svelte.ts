@@ -20,7 +20,7 @@ import type { Backend } from "../backend/backend";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { readLatex } from "../document/latex";
-import { looksLikeWorks, textOf } from "../document/plain";
+import { looksLikeBibliography, textOf } from "../document/plain";
 import type { Call } from "../wire/Call";
 import type { Clipboard } from "../wire/Clipboard";
 import type { Container } from "../wire/Container";
@@ -351,8 +351,8 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     const text = await this.backend.pasted();
     // A clipboard with no text may hold a picture: it goes in the middle of the slide.
     const picture = text === "" ? await this.backend.pastedPicture?.() : null;
-    if (looksLikeWorks(text)) {
-      await this.importWorks(text);
+    if (looksLikeBibliography(text)) {
+      await this.importBibEntries(text);
     } else if (picture) {
       // A refusal is kept in `refused` by `addPictureData`.
       await placePicture(this, picture, "", null).catch(() => {});
@@ -369,15 +369,15 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   }
 
   /**
-   * Adds the works of a text (BibTeX or CSL-JSON) to the presentation: they can then be
+   * Adds the entries of a text (BibTeX or CSL-JSON) to the presentation: they can then be
    * cited after `@`. Says what was done in `told`, or why not in `refused`.
    */
-  async importWorks(text: string): Promise<void> {
-    const reply = await this.backend.call({ type: "ChangeWorks", value: { session: this.session, file: null, change: { type: "Import", value: { text } } } });
+  async importBibEntries(text: string): Promise<void> {
+    const reply = await this.backend.call({ type: "ChangeBibEntries", value: { session: this.session, file: null, change: { type: "Import", value: { text } } } });
     if (reply.type === "Failed") this.refused = reply.value;
-    else if (reply.type === "WorksChanged") {
+    else if (reply.type === "BibEntriesChanged") {
       const { added = [], duplicates = [] } = reply.value.import ?? {};
-      this.told = say("works.imported", { added: added.length, there: duplicates.length });
+      this.told = say("entries.imported", { added: added.length, there: duplicates.length });
     }
   }
 

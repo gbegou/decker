@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use decker_session::{works, BibChange, BibliographyError, OpenDocument, WorkEdit, WorkField, DOCUMENT_FILE};
+use decker_session::{
+    bib_entries, BibChange, BibEntryEdit, BibEntryField, BibliographyError, OpenDocument, DOCUMENT_FILE,
+};
 use decker_typeset::Engine;
 
 /// A folder with a document in it, removed when the value is dropped.
@@ -24,9 +26,9 @@ fn on_disk(place: &Path, name: &str) -> String {
 }
 
 /// A book, as a window sends it.
-fn book(key: &str, title: &str) -> WorkEdit {
-    let field = |name: &str, value: &str| WorkField { name: name.into(), value: value.into(), raw: false };
-    WorkEdit {
+fn book(key: &str, title: &str) -> BibEntryEdit {
+    let field = |name: &str, value: &str| BibEntryField { name: name.into(), value: value.into(), raw: false };
+    BibEntryEdit {
         kind: "book".into(),
         key: key.into(),
         fields: vec![field("author", "Knuth, Donald"), field("title", title), field("year", "1984")],
@@ -39,14 +41,14 @@ fn cited(open: &OpenDocument) -> Vec<String> {
 }
 
 #[test]
-fn the_first_work_makes_the_file_and_names_it_and_one_undo_takes_both_back() {
+fn the_first_entry_makes_the_file_and_names_it_and_one_undo_takes_both_back() {
     let place = folder("Deep water.\n");
     let mut open = open(place.path());
-    let changed = open.change_bibliography(None, BibChange::Put { old: None, work: book("knuth1984", "The book") });
+    let changed = open.change_bibliography(None, BibChange::Put { old: None, entry: book("knuth1984", "The book") });
     assert_eq!(changed.expect("the work is added").file, "references.bib");
     assert!(on_disk(place.path(), "references.bib").contains("@book{knuth1984,"));
     assert_eq!(open.document().meta.bibliography, ["references.bib"]);
-    assert_eq!(works(open.document(), open.companions()).works.len(), 1);
+    assert_eq!(bib_entries(open.document(), open.companions()).entries.len(), 1);
 
     open.undo(None).expect("undone").expect("a step");
     assert!(!place.path().join("references.bib").exists(), "the file made for the work is gone");
@@ -74,17 +76,17 @@ fn renaming_a_key_changes_the_file_and_every_citation_in_one_step() {
     open.undo(None).expect("undone");
     assert_eq!(cited(&open), ["old", "old", "other"]);
     assert_eq!(on_disk(place.path(), "r.bib"), original);
-    assert_eq!(works(open.document(), open.companions()).uncited, Vec::<String>::new());
+    assert_eq!(bib_entries(open.document(), open.companions()).uncited, Vec::<String>::new());
 }
 
 #[test]
-fn changing_a_work_deleting_and_duplicating_leave_the_rest_of_the_file_alone() {
+fn changing_an_entry_deleting_and_duplicating_leave_the_rest_of_the_file_alone() {
     let place = folder("+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@a].\n");
     let original = "% top\n@string{x = \"y\"}\n@book{a, title = {A}}\n\n@book{b, title = {B}}\n";
     std::fs::write(place.path().join("r.bib"), original).expect("written");
     let mut open = open(place.path());
 
-    let edit = BibChange::Put { old: Some("b".into()), work: book("b", "Bee") };
+    let edit = BibChange::Put { old: Some("b".into()), entry: book("b", "Bee") };
     open.change_bibliography(None, edit).expect("changed");
     let text = on_disk(place.path(), "r.bib");
     assert!(text.starts_with("% top\n@string{x = \"y\"}\n@book{a, title = {A}}\n\n@book{b,"), "{text}");
@@ -106,14 +108,14 @@ fn the_list_says_what_is_missing_what_is_never_cited_and_what_is_cited_but_unkno
     std::fs::write(place.path().join("r.bib"), "@book{a, title = {A}}\n@article{b, title = {B}, author = {X}}\n")
         .expect("written");
     let open = open(place.path());
-    let listed = works(open.document(), open.companions());
+    let listed = bib_entries(open.document(), open.companions());
     assert_eq!(
         (listed.uncited.as_slice(), listed.unknown.as_slice()),
         (["b".to_string()].as_slice(), ["lost".to_string()].as_slice())
     );
-    assert_eq!(listed.works[0].missing, ["author", "publisher", "year"]);
-    assert_eq!(listed.works[0].uses.len(), 1);
-    assert_eq!(listed.works[0].uses[0].context, "See @a and ·.");
+    assert_eq!(listed.entries[0].missing, ["author", "publisher", "year"]);
+    assert_eq!(listed.entries[0].uses.len(), 1);
+    assert_eq!(listed.entries[0].uses[0].context, "See @a and ·.");
 }
 
 #[test]
@@ -125,11 +127,11 @@ fn importing_reports_duplicates_and_a_bad_key_changes_nothing() {
     let report = changed.import.expect("a report");
     assert_eq!((report.added.len(), report.duplicates.len()), (1, 1));
 
-    let bad = BibChange::Put { old: None, work: book("a b", "T") };
+    let bad = BibChange::Put { old: None, entry: book("a b", "T") };
     assert!(matches!(open.change_bibliography(None, bad), Err(BibliographyError::Bib(_))));
     let again = open.change_bibliography(None, BibChange::Import { text: text.into() }).expect("imports");
     assert_eq!(again.import.expect("a report").added.len(), 0);
-    assert_eq!(works(open.document(), open.companions()).works.len(), 1);
+    assert_eq!(bib_entries(open.document(), open.companions()).entries.len(), 1);
     open.refresh(&Engine::new());
 }
 
@@ -138,7 +140,7 @@ fn a_hayagriva_file_is_left_alone() {
     let place = folder("+++\nbibliography = [\"r.yml\"]\n+++\n\nSee [@a].\n");
     std::fs::write(place.path().join("r.yml"), "a:\n  type: book\n").expect("written");
     let mut open = open(place.path());
-    let add = BibChange::Put { old: None, work: book("b", "B") };
+    let add = BibChange::Put { old: None, entry: book("b", "B") };
     let changed = open.change_bibliography(Some("r.yml"), add);
     assert!(matches!(changed, Err(BibliographyError::NotBibtex(_))));
     assert_eq!(on_disk(place.path(), "r.yml"), "a:\n  type: book\n");

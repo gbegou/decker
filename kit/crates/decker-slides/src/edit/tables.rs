@@ -1,9 +1,9 @@
-//! Commands on tables: rows, columns, merged cells, colours of cells.
+//! Commands on tables: rows, columns, merged cells, colors of cells.
 //!
 //! The table is the one selected, or the one the caret is in. Each command copies it,
 //! changes the copy with the functions of a document's table (`decker_doc::Table`), and
 //! puts it back with one operation; undoing puts the old table back. What a slide adds
-//! around the table follows: the colours of cells move with their cells, and a row added
+//! around the table follows: the colors of cells move with their cells, and a row added
 //! or removed makes the table taller or shorter, so that rows keep their height.
 
 use decker_doc::{Column, Merge};
@@ -15,7 +15,7 @@ use crate::kinds::{CellFill, TableBox};
 use crate::operation::Operation;
 use crate::Part;
 
-/// Which way the lines of a table change, for the colours of the cells to follow.
+/// Which way the lines of a table change, for the colors of the cells to follow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Line {
     /// A row added before this rank.
@@ -28,7 +28,7 @@ enum Line {
     ColumnRemoved(usize),
 }
 
-/// The colours of cells after a row or a column is added or removed: those of a removed
+/// The colors of cells after a row or a column is added or removed: those of a removed
 /// line go, those after it move along.
 fn shift(fills: &[CellFill], line: Line) -> Vec<CellFill> {
     let mut shifted = Vec::new();
@@ -205,7 +205,7 @@ impl Editor<'_> {
         })
     }
 
-    /// Gives a cell a colour of its own, or takes it away with `None`.
+    /// Gives a cell a color of its own, or takes it away with `None`.
     ///
     /// # Errors
     ///
@@ -225,7 +225,7 @@ impl Editor<'_> {
             table.fills.retain(|fill| (fill.row, fill.column) != (row, column));
             if let Some(color) = color {
                 table.fills.push(CellFill { row, column, color });
-                // Kept in the order of the cells, so that the same colours compare equal.
+                // Kept in the order of the cells, so that the same colors compare equal.
                 table.fills.sort_by_key(|fill| (fill.row, fill.column));
             }
             true

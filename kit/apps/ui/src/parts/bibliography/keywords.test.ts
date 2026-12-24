@@ -49,11 +49,11 @@ describe("the field and the filter", () => {
     expect(joinKeywords(["a", "b"], "; ")).toBe("a; b");
   });
 
-  it("keeps the works that have every keyword chosen", () => {
-    const works = [{ keywords: ["Flow", "heat"] }, { keywords: ["flow"] }, { keywords: [] }];
-    expect(byKeywords(works, [])).toBe(works);
-    expect(byKeywords(works, ["flow"]).length).toBe(2);
-    expect(byKeywords(works, ["flow", "Heat"]).length).toBe(1);
+  it("keeps the entries that have every keyword chosen", () => {
+    const entries = [{ keywords: ["Flow", "heat"] }, { keywords: ["flow"] }, { keywords: [] }];
+    expect(byKeywords(entries, [])).toBe(entries);
+    expect(byKeywords(entries, ["flow"]).length).toBe(2);
+    expect(byKeywords(entries, ["flow", "Heat"]).length).toBe(1);
     expect(toggled(["a"], "b")).toEqual(["a", "b"]);
     expect(toggled(["a", "b"], "a")).toEqual(["b"]);
   });

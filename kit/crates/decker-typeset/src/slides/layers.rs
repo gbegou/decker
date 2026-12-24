@@ -10,7 +10,7 @@
 //! - each element that changes, alone, unturned, on a page of its own size with
 //!   [`LAYER_MARGIN`] around it (what an element draws may go beyond its frame). It has
 //!   one picture for each of its *states*: what it draws besides where it is (its size,
-//!   its colours, the parts that have come);
+//!   its colors, the parts that have come);
 //! - the notes at the foot of the slide, last, when it has any: one picture for each
 //!   click that shows others. The elements only mark them.
 //!
@@ -18,7 +18,7 @@
 //! (`lookAt` and `timelineOf` in the front end), from the same steps as
 //! [`decker_slides::Look::at`].
 //!
-//! Before its layers, the slide is written whole, on a page that is not shown: the works
+//! Before its layers, the slide is written whole, on a page that is not shown: the entries
 //! cited are numbered in the order of the text, and that page keeps the order of the
 //! editor's pages whatever the order of the layers.
 

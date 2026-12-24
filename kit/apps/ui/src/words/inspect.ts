@@ -84,7 +84,7 @@ export const inspect = {
   "builds.disappears": status("Disappear"),
   "builds.moves": status("Move"),
   "builds.turns": status("Rotate"),
-  "builds.colours": status("Change color"),
+  "builds.colors": status("Change color"),
   "builds.changes": status("Change"),
   "builds.disappearNext": command("Disappear"),
   "builds.moveNext": command("Move"),

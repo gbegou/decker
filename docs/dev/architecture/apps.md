@@ -44,13 +44,13 @@ Inside `ui/src/`:
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
 | `words/` | Every word the person reads, one file for each part of the apps; each text says what it is ([the rules](../wording.md)) |
 | `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), remarks, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode; for Talk the screen of a moment (`Screen`), the presenter's view (`Presenter`), the strip of slides, the notes to read |
-| `panels/` | Which panels have a window of their own (the managers of works and notations), and where they are now |
+| `panels/` | Which panels have a window of their own (the managers of entries and notations), and where they are now |
 | `spelling/` | What a window knows of spelling that is the same for a document and slides: the switch, the calls about one word |
 | `macros/` | The list of macros, the one that runs, what it printed; the commands of the Macros menu |
 | `assistants/` | The assistants that work on what is open: the line under the menus, its questions |
 | `talk/` | decker Talk without its windows: what is presented (`deck.ts`: a presentation or a PDF), the ink, the keys, the rehearsal, the screens |
 | `settings/` | What the app remembers from one run to the next: the name of the person, the documents opened lately |
-| `theme.css` | Every colour and size, as named variables |
+| `theme.css` | Every color and size, as named variables |
 
 The front end decides nothing about the document. A key press is sent as it is; the
 session answers with pages and a caret; the components draw them. Logic that needs no
@@ -126,25 +126,25 @@ A person's `.bib` file is precious, so it is never rewritten whole. `decker-scie
 between entries (comments, `@string`, `@preamble`, blank lines) as written. An edit
 replaces the pieces it concerns and nothing else; the text of the fields of a changed
 entry that did not change is reused, and a new entry copies the line ending, the
-indentation and the quotes or braces of the file. `bib/import.rs` adds the works of
+indentation and the quotes or braces of the file. `bib/import.rs` adds the entries of
 BibTeX or CSL-JSON text and reports those already there (same DOI, same title, same key).
 
-The session changes works with `OpenDocument::change_bibliography`
+The session changes entries with `OpenDocument::change_bibliography`
 (`decker-session/src/open/bibliography.rs`): the file is written at once (atomically, by
 `Folder::write_beside`), and the step of undo remembers what the file held before and
 after (`FileEdit` in `history.rs`), so undo and redo write it back. A change that also
 concerns the text is part of the same step: renaming a key runs
 `Command::RenameCitations` (every citation of it, notes included), and a first work in a
 document that names no bibliography makes `references.bib` and names it in the title
-block. `works()` (`works.rs`) is the question the window asks: each work with its fields,
+block. `bib_entries()` (`bib_entries.rs`) is the question the window asks: each entry with its fields,
 what it lacks for its type, and where it is cited (`Document::citation_uses`).
 
 **Keywords.** `bib/keywords.rs` reads the `keywords` field (commas or semicolons, braces
 protect a comma), folds a keyword for matching (`fold`: case and accents) and for
 near-duplicates (`normal_form`: also hyphen/space and a plural `s`), counts them, and renames,
 merges (a rename to a keyword that exists) or deletes one over a whole `BibSource`. Only
-the works that have the keyword go through `BibSource::put`, so the others are not rewritten,
-and a work keeps its own separator (a work with fewer than two keywords takes the file's).
+the entries that have the keyword go through `BibSource::put`, so the others are not rewritten,
+and an entry keeps its own separator (one with fewer than two keywords takes the file's).
 
 **The master library.** The same mechanism serves the bibliography and the notations
 (`decker-session/src/master.rs`: `Master<T>`, `MasterKind`, `Presence`). The person names each master
@@ -159,8 +159,8 @@ writes it keeping unknown keys. `decker-session/src/library.rs` (`Library`) pars
 `BibSource`; the panel gets `LibraryView`, summaries and not entries (key, authors, year, title,
 keywords, whether the document has the key, whether that work differs). The file is read when
 the panel opens and on Reload, never watched. A change of the library (`LibraryChange`: rename
-or delete a keyword, set the keywords of one work, send works of the document, choose the
-file) reads the file again, changes the works concerned, and writes it beside itself and
+or delete a keyword, set the keywords of one entry, send entries of the document, choose the
+file) reads the file again, changes the entries concerned, and writes it beside itself and
 renames it: one atomic write, outside every document's undo. Copying from the library into
 the document is a `BibChange` (`FromLibrary`, `RemoveUncited`, `RenameKeyword`,
 `DeleteKeyword`; `open/apply.rs`): the entry travels as its own text
@@ -168,10 +168,10 @@ the document is a `BibChange` (`FromLibrary`, `RemoveUncited`, `RenameKeyword`,
 content it is a clash that is reported and left unless the library's is taken, and the citation
 of what was copied is put at the caret in the same step of undo.
 
-The host has four calls for this, `Works`, `ChangeWorks`, `Library` and `ChangeLibrary`
+The host has four calls for this, `BibEntries`, `ChangeBibEntries`, `Library` and `ChangeLibrary`
 (`decker-host/src/bibliography.rs`).
 The panel is `apps/ui/src/parts/bibliography/`; its logic (search, sort, keys, forms by
-entry type) is in `works.ts` and the typing-time logic of keywords (suggestions, filter) in
+entry type) is in `bibEntries.ts` and the typing-time logic of keywords (suggestions, filter) in
 `keywords.ts`, with tests; the components only draw it. A long list is drawn in pages of
 100 rows. Hayagriva `.yml`
 files are listed by key for completion but not edited. A library by itself, in the windows
@@ -192,7 +192,7 @@ not read back as the set asked for, the whole file is written (never a wrong fil
 Moving an entry moves its text with its comments.
 
 The session changes notations with `OpenDocument::change_notations`
-(`decker-session/src/open/notations.rs`), the same way as works: the file is written at
+(`decker-session/src/open/notations.rs`), the same way as entries: the file is written at
 once, the step of undo remembers the file before and after (`after_step` reads the notations
 again), and a rename also runs `Command::RenameNotation` in the same step. That command
 (`decker-doc/src/edit/notations.rs`) writes the new name in every displayed formula, every

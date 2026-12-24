@@ -144,14 +144,14 @@ fn run_html(text: &str, style: &CharStyle) -> String {
         Script::Subscript => wrap("<sub>".to_string(), "</sub>"),
         Script::Normal => {}
     }
-    if let Some(css) = colours(style) {
+    if let Some(css) = colors(style) {
         wrap(format!("<span style=\"{css}\">"), "</span>");
     }
     format!("{open}{}{close}", escape(text))
 }
 
-/// The CSS for the colour, highlight and small capitals of a style; `None` for none.
-fn colours(style: &CharStyle) -> Option<String> {
+/// The CSS for the color, highlight and small capitals of a style; `None` for none.
+fn colors(style: &CharStyle) -> Option<String> {
     let hex = |color: Color| color.to_hex();
     let mut css = Vec::new();
     if let Some(color) = style.color {

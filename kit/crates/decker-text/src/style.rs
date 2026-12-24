@@ -1,9 +1,9 @@
-//! The look of characters: bold, italic, colour and the rest.
+//! The look of characters: bold, italic, color and the rest.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// A colour, as its red, green and blue parts, each from 0 to 255.
+/// A color, as its red, green and blue parts, each from 0 to 255.
 ///
 /// ```
 /// use decker_text::Color;
@@ -23,7 +23,7 @@ pub struct Color {
 }
 
 impl Color {
-    /// Reads a colour written as `#rrggbb` (six hexadecimal digits). Gives `None` for
+    /// Reads a color written as `#rrggbb` (six hexadecimal digits). Gives `None` for
     /// anything else.
     pub fn from_hex(text: &str) -> Option<Color> {
         let digits = text.strip_prefix('#')?;
@@ -36,7 +36,7 @@ impl Color {
         Some(Color { red: part(0)?, green: part(2)?, blue: part(4)? })
     }
 
-    /// Writes the colour as `#rrggbb`, in lower case.
+    /// Writes the color as `#rrggbb`, in lower case.
     pub fn to_hex(self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.red, self.green, self.blue)
     }
@@ -56,7 +56,7 @@ pub enum Script {
 
 /// The look of the characters of a run of text.
 ///
-/// The default value is plain text: every switch off, no colour, no style, no link. A style
+/// The default value is plain text: every switch off, no color, no style, no link. A style
 /// is built from it by setting what differs; `..CharStyle::default()` means "and the rest
 /// as in the default":
 ///
@@ -83,9 +83,9 @@ pub struct CharStyle {
     pub code: bool,
     /// On the line, raised or lowered.
     pub script: Script,
-    /// The colour of the characters; `None` is the colour of the text around.
+    /// The color of the characters; `None` is the color of the text around.
     pub color: Option<Color>,
-    /// The colour behind the characters, as a highlighter's; `None` is no highlight.
+    /// The color behind the characters, as a highlighter's; `None` is no highlight.
     pub highlight: Option<Color>,
     /// The name of a character style of the document ("Keyword", "Species"), whose look is
     /// defined once in the layout; `None` is no named style.
@@ -152,7 +152,7 @@ pub enum StyleChange {
     Code(bool),
     /// Puts the characters on the line, above or below.
     Script(Script),
-    /// Sets the colour, or removes it with `None`.
+    /// Sets the color, or removes it with `None`.
     Color(Option<Color>),
     /// Sets the highlight, or removes it with `None`.
     Highlight(Option<Color>),
@@ -171,7 +171,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_colour_is_read_from_six_hexadecimal_digits_only() {
+    fn a_color_is_read_from_six_hexadecimal_digits_only() {
         assert_eq!(Color::from_hex("#0a1B2c"), Some(Color { red: 10, green: 27, blue: 44 }));
         for wrong in ["0a1b2c", "#abc", "#0a1b2g", "#0a1b2c0", "#é1b2c", ""] {
             assert_eq!(Color::from_hex(wrong), None, "{wrong}");

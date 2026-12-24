@@ -154,7 +154,7 @@
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: textWith(NEW_FORMULA) }, true),
     insertCitation: () => pages?.name(),
-    addWorks: () => worksField?.click(),
+    addBibEntries: () => bibFileField?.click(),
     insertEquation: () =>
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
     language: null,
@@ -215,15 +215,15 @@
   const commands = commandsOf(document, view);
 
   /** The file input that asks for a `.bib` file; the command clicks it. */
-  let worksField: HTMLInputElement | undefined = $state();
+  let bibFileField: HTMLInputElement | undefined = $state();
 
-  /** Adds the works of the file chosen to the bibliography. */
-  async function worksChosen(): Promise<void> {
-    const file = worksField?.files?.[0];
-    if (!worksField || !file) return;
-    await document.importWorks(await file.text());
+  /** Adds the entries of the file chosen to the bibliography. */
+  async function bibFileChosen(): Promise<void> {
+    const file = bibFileField?.files?.[0];
+    if (!bibFileField || !file) return;
+    await document.importBibEntries(await file.text());
     // The same file can be chosen again.
-    worksField.value = "";
+    bibFileField.value = "";
     pages?.focus();
   }
 
@@ -410,7 +410,7 @@
     />
   {/if}
 
-  <input bind:this={worksField} type="file" accept=".bib,.json" hidden data-works-file onchange={() => void worksChosen()} />
+  <input bind:this={bibFileField} type="file" accept=".bib,.json" hidden data-bib-file onchange={() => void bibFileChosen()} />
   {#if merged}
     <Told
       text={[say("merge.done", { name: merged.from }), merged.conflicts > 0 ? say("sharing.conflicts", { count: merged.conflicts }) : ""].join(" ").trim()}

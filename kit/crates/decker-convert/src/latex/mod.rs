@@ -2,7 +2,7 @@
 //!
 //! The export writes what the document *is* (sections, formulas, figures, citations),
 //! and leaves to LaTeX what LaTeX does itself: numbering, cross-references, the list of
-//! works cited. The result is meant to be read and edited by a person:
+//! entries cited. The result is meant to be read and edited by a person:
 //!
 //! ```text
 //! exported/
@@ -76,9 +76,9 @@ struct Writer<'a> {
     appendix: bool,
     /// Whether the document has an index: marks in its text, or the list itself.
     indexed: bool,
-    /// Whether a work is cited somewhere.
+    /// Whether an entry is cited somewhere.
     cited: bool,
-    /// Whether the list of the works cited is written.
+    /// Whether the list of the entries cited is written.
     listed: bool,
     /// The `babel` names of the languages the text uses besides the document's.
     languages: BTreeSet<&'static str>,

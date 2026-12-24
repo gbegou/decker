@@ -114,8 +114,8 @@ impl Host {
                 self.watch_libraries();
                 return Err(call);
             }
-            Call::Works { session }
-            | Call::ChangeWorks { session, .. }
+            Call::BibEntries { session }
+            | Call::ChangeBibEntries { session, .. }
             | Call::Notations { session }
             | Call::ChangeNotations { session, .. }
             | Call::ReadPreamble { session, .. }
@@ -124,11 +124,11 @@ impl Host {
         };
         let Some(library) = self.library_of(session) else { return Err(call) };
         Ok(match call {
-            Call::Works { .. } => Reply::Works(Box::new(locked(&library).works_view())),
+            Call::BibEntries { .. } => Reply::BibEntries(Box::new(locked(&library).bib_entries_view())),
             Call::Notations { .. } => Reply::Notations(Box::new(locked(&library).notations_view())),
-            Call::ChangeWorks { change, .. } => {
-                self.change_library_of(session, |open| match open.change_works(*change) {
-                    Ok(done) => Reply::WorksChanged(Box::new(done)),
+            Call::ChangeBibEntries { change, .. } => {
+                self.change_library_of(session, |open| match open.change_bib_entries(*change) {
+                    Ok(done) => Reply::BibEntriesChanged(Box::new(done)),
                     Err(why) => Reply::Failed(why),
                 })
             }

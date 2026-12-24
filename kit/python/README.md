@@ -160,7 +160,7 @@ the panel. It needs Python 3.10 or newer; the `decker` package comes with the ap
 Slides and looks go from one presentation to another:
 
 ```python
-pres.insert_from("old-talk.dks", [2, 5], after=pres.slides[0])  # with their pictures, notations and works
+pres.insert_from("old-talk.dks", [2, 5], after=pres.slides[0])  # with their pictures, notations and entries
 pres.insert_from("their-talk.pptx", look="theirs")              # all of them, with their layouts and themes
 pres.not_brought                                                # what could not come along, by kind
 pres.save_layouts("lab.dkl")                                    # the layouts and themes, as a file
@@ -178,7 +178,7 @@ Builds, click by click:
 ```python
 formula.appear(1)                          # hidden as the slide comes in, fades in at click 1
 formula.move_to(2, x=300, turn=90, seconds=1, easing="linear")
-formula.color_at(3, "#d03030", back_at=4)  # the emphasis of a term, then its own colour again
+formula.color_at(3, "#d03030", back_at=4)  # the emphasis of a term, then its own color again
 formula.disappear(5, after=True)           # after the build before it ends
 formula.steps                              # what it has, as the program holds it
 bullets.reveal("paragraphs")               # one paragraph a click, the first at click 1
@@ -187,7 +187,7 @@ figure.reveal("steps", steps=3)            # a Typst figure reads its step in th
 table.reveal(None)                         # whole again
 ```
 
-Each call checks what it is given before anything is sent (a click from 1, a colour `#rrggbb`, a pace among
+Each call checks what it is given before anything is sent (a click from 1, a color `#rrggbb`, a pace among
 `ease`, `linear`, `ease in`, `ease out`) and is one step of undo; inside `pres.step(...)`, a failure undoes the
 whole block. The macro `examples/macros/curves_one_per_click.py` makes a cetz-plot plot
 draw one curve more at each click (`if step >= 2 { plot.add(…) }`), in one element.
@@ -197,7 +197,7 @@ draw one curve more at each click (`if step >= 2 { plot.add(…) }`), in one ele
 - One `decker host` process per Python process, started with the first document, ended with
   the last. Starting it takes well under a second.
 - A document is read as a whole (one call), and kept until you change it.
-- Not yet: adding works to the bibliography files (`[@key]` in Markdown works; `doc.works()` and
+- Not yet: adding entries to the bibliography files (`[@key]` in Markdown works; `doc.entries()` and
   `doc.notations()` read them).
 
 ## Development

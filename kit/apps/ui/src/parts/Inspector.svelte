@@ -13,7 +13,7 @@
   import type { Block } from "../wire/Block";
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
-  import type { Work } from "../wire/Work";
+  import type { BibEntryRow } from "../wire/BibEntryRow";
   import AtomPanel from "./inspect/AtomPanel.svelte";
   import FigurePanel from "./inspect/FigurePanel.svelte";
   import Formula from "./inspect/Formula.svelte";

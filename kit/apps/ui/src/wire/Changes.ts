@@ -19,10 +19,10 @@ rotation: number | null,
  */
 opacity: number | null, 
 /**
- * The colour inside it (a shape, a text box).
+ * The color inside it (a shape, a text box).
  */
 fill: Color | null, 
 /**
- * The colour of all its text (PowerPoint's "font colour" emphasis).
+ * The color of all its text (PowerPoint's "font color" emphasis).
  */
 color: Color | null, };

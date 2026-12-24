@@ -1,6 +1,6 @@
 //! The tool that takes slides, or the look, of another presentation.
 //!
-//! The other presentation is only read, and the pictures, the notations and the works its
+//! The other presentation is only read, and the pictures, the notations and the entries its
 //! slides use come along (see `decker-session`, `slides/reuse.rs`). It takes files from another
 //! place, so the path is asked about like any other outside the folders given.
 

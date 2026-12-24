@@ -29,7 +29,7 @@
 //! | `typing.rs` | typing and deleting in a text, paragraphs split and joined, character styles |
 //! | `find.rs` | words found in the slides and the notes, and replaced |
 //! | `paragraphs.rs` | the alignment, bullet, size and font of paragraphs |
-//! | `tables.rs` | rows, columns, merged cells, colours of cells |
+//! | `tables.rs` | rows, columns, merged cells, colors of cells |
 //! | `builds.rs` | the build steps of an element |
 //! | `sorter.rs` | adding, removing, moving and changing slides; their layout; their notes |
 //! | `design.rs` | layouts, themes, the settings, the title block |

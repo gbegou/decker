@@ -1,9 +1,9 @@
-//! The master library: the person's own `.bib` file, from which works are cited into
+//! The master library: the person's own `.bib` file, from which entries are cited into
 //! documents, and where the single set of keywords is kept.
 //!
 //! How the file is named, read, kept parsed and changed is shared with the master
-//! notations file (`master.rs`). What is here is what is about works: the summaries a
-//! window lists, and the changes to keywords and the works sent back.
+//! notations file (`master.rs`). What is here is what is about entries: the summaries a
+//! window lists, and the changes to keywords and the entries sent back.
 
 use std::collections::HashMap;
 
@@ -15,18 +15,18 @@ use crate::companions::Companions;
 use crate::master::{Master, Presence};
 use crate::settings::{MasterKind, Settings};
 
-/// A keyword and how many works have it.
+/// A keyword and how many entries have it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct KeywordCount {
     /// The keyword, spelled as written.
     pub keyword: String,
-    /// How many works have it.
+    /// How many entries have it.
     pub count: usize,
 }
 
-/// One work of the library, as a window lists it: a summary, not the entry.
+/// One entry of the library, as a window lists it: a summary, not the entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
-pub struct LibraryWork {
+pub struct LibraryEntry {
     /// The key it is cited by.
     pub key: String,
     /// The entry type.
@@ -41,7 +41,7 @@ pub struct LibraryWork {
     pub keywords: Vec<String>,
     /// The person's summary, in Markdown; empty for none.
     pub summary: String,
-    /// Whether the document has this work, and whether its twin differs.
+    /// Whether the document has this entry, and whether its twin differs.
     #[serde(flatten)]
     #[ts(flatten)]
     pub presence: Presence,
@@ -54,9 +54,9 @@ pub struct LibraryView {
     pub path: Option<String>,
     /// Why it cannot be listed (no such file, not readable), when that is so.
     pub error: Option<String>,
-    /// Its works, in file order.
-    pub works: Vec<LibraryWork>,
-    /// Its keywords, each with how many works have it.
+    /// Its entries, in file order.
+    pub entries: Vec<LibraryEntry>,
+    /// Its keywords, each with how many entries have it.
     pub keywords: Vec<KeywordCount>,
     /// Groups of keywords that differ only by case, accents, plural or hyphen.
     pub similar: Vec<Vec<String>>,
@@ -66,7 +66,7 @@ pub struct LibraryView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum LibraryChange {
-    /// Renames a keyword in every work of the library; a merge is a rename to a keyword
+    /// Renames a keyword in every entry of the library; a merge is a rename to a keyword
     /// that exists.
     RenameKeyword {
         /// The keyword as written now.
@@ -74,21 +74,21 @@ pub enum LibraryChange {
         /// What it becomes.
         to: String,
     },
-    /// Takes a keyword out of every work of the library.
+    /// Takes a keyword out of every entry of the library.
     DeleteKeyword {
         /// The keyword.
         keyword: String,
     },
-    /// Sets the keywords of one work.
+    /// Sets the keywords of one entry.
     SetKeywords {
-        /// The key of the work.
+        /// The key of the entry.
         key: String,
         /// Its keywords.
         keywords: Vec<String>,
     },
-    /// Copies works of the document into the library, replacing those of the same key.
+    /// Copies entries of the document into the library, replacing those of the same key.
     Send {
-        /// The keys of the works of the document.
+        /// The keys of the entries of the document.
         keys: Vec<String>,
     },
 }
@@ -96,11 +96,11 @@ pub enum LibraryChange {
 /// What a change of the library did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct LibraryChanged {
-    /// How many works of the file were written again.
+    /// How many entries of the file were written again.
     pub count: usize,
 }
 
-/// The master library of works of an open document's person.
+/// The master library of entries of an open document's person.
 #[derive(Debug, Clone)]
 pub struct Library {
     /// The file, shared with the master notations (see `master.rs`).
@@ -113,7 +113,7 @@ impl Library {
         Library { master: Master::new(settings, MasterKind::Bibliography) }
     }
 
-    /// The work of key `key` in the library as last read.
+    /// The entry of key `key` in the library as last read.
     pub fn entry(&self, key: &str) -> Option<&BibEntry> {
         self.master.parsed().and_then(|source| source.entry(key))
     }
@@ -145,7 +145,7 @@ impl Library {
     }
 
     /// The library for the panel, read again when `reload` is asked. `companions` tells which
-    /// works the document already has.
+    /// entries the document already has.
     pub fn view(&mut self, reload: bool, companions: &Companions) -> LibraryView {
         self.load(reload);
         let path = self.master.path_text();
@@ -158,12 +158,12 @@ impl Library {
                 mine.entry(entry.key.as_str()).or_insert(entry);
             }
         }
-        let works = source
+        let entries = source
             .entries()
             .map(|entry| {
                 let same = |mine: &BibEntry, theirs: &BibEntry| self.is_same(theirs, mine);
                 let presence = Presence::of(mine.get(entry.key.as_str()).copied(), entry, same);
-                LibraryWork {
+                LibraryEntry {
                     key: entry.key.clone(),
                     kind: entry.kind.clone(),
                     authors: entry.authors().iter().map(|name| plain(name)).collect(),
@@ -178,7 +178,7 @@ impl Library {
         let counts = count_keywords(source.entries());
         let similar = near_duplicates(&counts);
         let keywords = counts.into_iter().map(|(keyword, count)| KeywordCount { keyword, count }).collect();
-        LibraryView { path, error: None, works, keywords, similar }
+        LibraryView { path, error: None, entries, keywords, similar }
     }
 
     /// Makes a change. `texts` are the entries of the document a `Send` is about, as written.
@@ -194,7 +194,7 @@ impl Library {
     }
 }
 
-/// Makes `change` in the text of the library. Returns how many works were written again.
+/// Makes `change` in the text of the library. Returns how many entries were written again.
 fn apply(source: &mut BibSource, change: LibraryChange, texts: &[String]) -> Result<usize, String> {
     match change {
         LibraryChange::RenameKeyword { from, to } => Ok(source.change_keyword(&from, Some(&to))),

@@ -1,4 +1,4 @@
-// What a window asks about an open document, and what it has done to its files, its works, its
+// What a window asks about an open document, and what it has done to its files, its entries, its
 // notations and its versions: one call to the session each, with its answer.
 //
 // What it has in common with a presentation is in `OpenFile` (`session/openFile.svelte.ts`), which
@@ -21,8 +21,8 @@ import type { MacroReview } from "../wire/MacroReview";
 import type { NotationChange } from "../wire/NotationChange";
 import type { Notations } from "../wire/Notations";
 import type { NotationsChanged } from "../wire/NotationsChanged";
-import type { WorkChanged } from "../wire/WorkChanged";
-import type { Works } from "../wire/Works";
+import type { BibEntriesChanged } from "../wire/BibEntriesChanged";
+import type { BibEntries } from "../wire/BibEntries";
 import type { Access } from "../wire/Access";
 import type { Received } from "../wire/Received";
 import type { VersionList } from "../wire/VersionList";
@@ -77,24 +77,24 @@ export abstract class DocumentCalls extends OpenFile {
     return reply.type === "Review" ? reply.value : null;
   }
 
-  /** The works of the bibliography, with where each is cited. */
-  async works(): Promise<Works | null> {
-    const reply = await this.backend.call({ type: "Works", value: { session: this.session } });
-    return reply.type === "Works" ? reply.value : null;
+  /** The entries of the bibliography, with where each is cited. */
+  async entries(): Promise<BibEntries | null> {
+    const reply = await this.backend.call({ type: "BibEntries", value: { session: this.session } });
+    return reply.type === "BibEntries" ? reply.value : null;
   }
 
   /**
-   * Adds, changes, deletes, duplicates, renames or imports works (one step of undo). `file`
+   * Adds, changes, deletes, duplicates, renames or imports entries (one step of undo). `file`
    * is the bibliography file; leave it out for the file the work is in, or the first.
    * Throws `CallFailed` with the reason when it cannot be done.
    */
-  async changeWorks(change: BibChange, file: string | null = null): Promise<WorkChanged> {
+  async changeBibEntries(change: BibChange, file: string | null = null): Promise<BibEntriesChanged> {
     this.flush();
     const reply = await this.backend.call({
-      type: "ChangeWorks",
+      type: "ChangeBibEntries",
       value: { session: this.session, file, change },
     });
-    if (reply.type === "WorksChanged") return reply.value;
+    if (reply.type === "BibEntriesChanged") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 

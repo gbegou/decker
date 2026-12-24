@@ -15,7 +15,7 @@ kind: Offered,
  */
 candidate: Candidate, 
 /**
- * For a work, the person's summary, in Markdown: it helps to choose what to cite. Empty for
+ * For an entry, the person's summary, in Markdown: it helps to choose what to cite. Empty for
  * none.
  */
 summary: string, };

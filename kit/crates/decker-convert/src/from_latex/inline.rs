@@ -216,7 +216,7 @@ impl Importer<'_> {
         };
         let keys = trimmed(command.mandatory(0).unwrap_or_default());
         // `\cite{a,*b}` (the mcite package of revtex) prints `b` in the same entry of
-        // the list as `a`: decker cites `b` as a work of its own.
+        // the list as `a`: decker cites `b` as an entry of its own.
         let keys: Vec<&str> = keys
             .split(',')
             .map(|key| key.trim().trim_start_matches('*').trim())
@@ -225,7 +225,7 @@ impl Importer<'_> {
         let last = keys.len().saturating_sub(1);
         let mut items = Vec::new();
         for (rank, key) in keys.iter().enumerate() {
-            // The words before go with the first work, the place with the last.
+            // The words before go with the first entry, the place with the last.
             items.push(CitationItem {
                 key: (*key).to_string(),
                 prefix: if rank == 0 { prefix.clone() } else { String::new() },
@@ -331,7 +331,7 @@ const SILENT: &[&str] = &[
     "qed",
     "qedhere",
     "and",
-    // The words between the parts of a work in a list BibTeX made.
+    // The words between the parts of an entry in a list BibTeX made.
     "newblock",
     // Groups and spacing written as commands.
     "begingroup",
@@ -413,7 +413,7 @@ fn reference_form(name: &str) -> Option<ReferenceForm> {
     }
 }
 
-/// The colour of a name LaTeX knows (`red`); `None` for another name.
+/// The color of a name LaTeX knows (`red`); `None` for another name.
 fn named_color(name: &str) -> Option<Color> {
     let hex = match name {
         "red" => "#ff0000",

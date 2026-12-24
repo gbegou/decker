@@ -22,7 +22,7 @@ use roxmltree::Node;
 
 use super::inline::{link_target, Line};
 use super::package::{attr, child};
-use super::{works, Importer};
+use super::{bibliography, Importer};
 
 /// What starts the label of a reference whose target is not known yet.
 pub(super) const PENDING: char = '\u{1}';
@@ -68,7 +68,7 @@ impl Importer<'_> {
     pub(super) fn field_character(&mut self, node: Node<'_, '_>, line: &mut Line) {
         match attr(node, "fldCharType") {
             Some("begin") => {
-                let data = child(node, "fldData").and_then(|data| data.text()).and_then(works::base64);
+                let data = child(node, "fldData").and_then(|data| data.text()).and_then(bibliography::base64);
                 let data = data.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default();
                 self.fields.push(Field { data, ..Field::default() });
             }
@@ -152,7 +152,7 @@ impl Importer<'_> {
             "INDEX" => line.listing = Some(Listing::Index),
             "BIBLIOGRAPHY" => line.listing = Some(Listing::Bibliography),
             "CITATION" => {
-                let items = self.works.cite_tags(&instruction);
+                let items = self.bibliography.cite_tags(&instruction);
                 self.citation(line, field, items, "Some Word citations have no source in the file");
             }
             "ADDIN" => self.add_in(line, field, &instruction),
@@ -165,10 +165,12 @@ impl Importer<'_> {
         }
     }
 
-    /// The fields of add-ins: the citations and lists of works of reference managers.
+    /// The fields of add-ins: the citations and lists of entries of reference managers.
     fn add_in(&mut self, line: &mut Line, field: Field, instruction: &str) {
         if instruction.contains("CSL_CITATION") {
-            let items = works::csl_citation(instruction).map(|works| self.works.cite(works)).unwrap_or_default();
+            let items = bibliography::csl_citation(instruction)
+                .map(|entries| self.bibliography.cite(entries))
+                .unwrap_or_default();
             self.citation(line, field, items, "Some citations of Zotero or Mendeley hold no entries");
         } else if instruction.contains("EN.CITE.DATA") {
             // EndNote's data of a citation, stored apart: it belongs to the citation
@@ -178,7 +180,8 @@ impl Importer<'_> {
             }
         } else if instruction.contains("EN.CITE") {
             let whole = format!("{instruction}{}", field.data);
-            let items = works::endnote(&whole).map(|works| self.works.cite(works)).unwrap_or_default();
+            let items =
+                bibliography::endnote(&whole).map(|entries| self.bibliography.cite(entries)).unwrap_or_default();
             self.citation(
                 line,
                 field,

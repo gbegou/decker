@@ -254,7 +254,7 @@ fn looking_is_not_work() {
     let (host, _received) = place.host();
     let path = made(&place, &host, "notes.dkw", "Create");
     let session = open(&host, &path);
-    for look in ["Versions", "Outline", "Works", "Notations", "Languages", "Settle"] {
+    for look in ["Versions", "Outline", "BibEntries", "Notations", "Languages", "Settle"] {
         // What each answers does not matter here: only that it leaves nothing in the folder.
         call(&host, json!({"type": look, "value": {"session": session}}));
     }

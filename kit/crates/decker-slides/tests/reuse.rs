@@ -1,5 +1,5 @@
 //! Tests of what goes from one presentation to another: slides with their layouts, themes,
-//! files and works, and a whole design. Each is one step that undo takes back exactly.
+//! files and entries, and a whole design. Each is one step that undo takes back exactly.
 #![allow(missing_docs, clippy::missing_docs_in_private_items)]
 
 use std::collections::BTreeMap;
@@ -157,11 +157,11 @@ fn what_slides_need_is_found_and_files_are_renamed() {
     let needs = brought.needs();
     assert_eq!(needs.files.iter().collect::<Vec<_>>(), ["figures/tank.png"]);
     assert_eq!(needs.quoted.iter().collect::<Vec<_>>(), ["Tank", "figures/tank.png"]);
-    assert_eq!(needs.works.iter().collect::<Vec<_>>(), ["gill1982"]);
+    assert_eq!(needs.entries.iter().collect::<Vec<_>>(), ["gill1982"]);
     assert!(needs.sources.contains(&"speed^2".to_string()));
 
-    brought.rename_works(&BTreeMap::from([("gill1982".into(), "gill1982a".into())]));
-    assert_eq!(brought.needs().works.iter().collect::<Vec<_>>(), ["gill1982a"]);
+    brought.rename_entries(&BTreeMap::from([("gill1982".into(), "gill1982a".into())]));
+    assert_eq!(brought.needs().entries.iter().collect::<Vec<_>>(), ["gill1982a"]);
 
     brought.rename_files(&BTreeMap::from([("figures/tank.png".into(), "figures/tank-2.png".into())]));
     assert_eq!(brought.needs().files.iter().collect::<Vec<_>>(), ["figures/tank-2.png"]);

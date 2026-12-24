@@ -33,7 +33,7 @@ fn revtex_follows_each_author_with_their_address_and_institutions() {
     // The abstract and the keywords come before `\maketitle`.
     let end = "\\begin{abstract}\nWe measure waves.\n\\end{abstract}\n\\keywords{waves, tanks}\n\\maketitle\n";
     assert!(tex.contains(end), "{tex}");
-    // The class loads natbib and chooses the style of the works itself.
+    // The class loads natbib and chooses the style of the entries itself.
     assert!(!tex.contains("{natbib}") && !tex.contains("\\bibliographystyle"), "{tex}");
 }
 
@@ -119,7 +119,7 @@ fn typesets(class: &str, options: &[&str]) {
     let passed = run("pdflatex", "main.tex", &to);
     let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
     assert!(passed, "{class}:\n{}\n{log}", written.tex);
-    // The works are listed with the journal's style: BibTeX must find it.
+    // The entries are listed with the journal's style: BibTeX must find it.
     let bibtex = Command::new("bibtex").arg("main").current_dir(&to).output().expect("bibtex runs");
     assert!(bibtex.status.success(), "{class}: {}", String::from_utf8_lossy(&bibtex.stdout));
     assert!(run("pdflatex", "main.tex", &to), "{class}: the second run fails");

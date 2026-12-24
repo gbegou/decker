@@ -18,7 +18,7 @@ placeholder: string | null,
  */
 body: TextBody, 
 /**
- * The colour inside the box; `None` for none.
+ * The color inside the box; `None` for none.
  */
 fill: Color | null, 
 /**

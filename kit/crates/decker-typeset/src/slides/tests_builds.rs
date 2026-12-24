@@ -100,7 +100,7 @@ fn a_slide_with_builds_is_typeset_in_layers_from_back_to_front() {
     assert_eq!(done.written.pages[0].layer, None);
     let layers: Vec<_> = done.written.pages.iter().filter_map(|page| page.layer).collect();
     let found: Vec<_> = layers.iter().map(|layer| (layer.rank, layer.element, layer.from)).collect();
-    // A turn is not a picture of its own (the window turns it); a colour and a size are.
+    // A turn is not a picture of its own (the window turns it); a color and a size are.
     let (shape, over) = (Some(ids[1]), Some(ids[2]));
     assert_eq!(found, [(0, None, 0), (1, shape, 0), (1, shape, 2), (1, shape, 3), (2, over, 2), (3, None, 0)]);
     assert_eq!(layers[3].size, Size { width: 200.0, height: 100.0 });

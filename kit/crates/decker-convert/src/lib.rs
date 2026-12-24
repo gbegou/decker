@@ -56,7 +56,7 @@ pub struct Imported {
     /// written in the document (relative to its folder).
     pub files: Vec<String>,
     /// The files the import makes, with the text of each: the bibliography, when a LaTeX
-    /// source lists its works itself and has no `.bib` file.
+    /// source lists its entries itself and has no `.bib` file.
     pub made: Vec<(String, String)>,
     /// What was not understood, and what was done instead.
     pub diagnostics: Vec<decker_doc::Diagnostic>,

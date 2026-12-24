@@ -1,6 +1,6 @@
 //! Completion: what the editor offers while a name is being typed.
 //!
-//! After `@`, a person is naming something: a figure or a section by its label, a work
+//! After `@`, a person is naming something: a figure or a section by its label, an entry
 //! of the bibliography by its key, an acronym. In a formula, a name may be one of the
 //! notations. Each offer says which it is ([`Offered`]), since choosing it does not
 //! insert the same element.
@@ -30,15 +30,15 @@ pub enum Offered {
     /// Something of the document that could have a label and has none: choosing it gives
     /// it the label offered, then inserts the cross-reference.
     Unlabelled,
-    /// A work of the bibliography: a citation.
-    Work,
+    /// An entry of the bibliography: a citation.
+    Entry,
     /// An acronym of the notations.
     Acronym,
     /// A notation: its name, in a formula.
     Notation,
-    /// A work that is only in the person's master library: choosing it copies the work
+    /// An entry that is only in the person's master library: choosing it copies the entry
     /// into the bibliography, then cites it.
-    LibraryWork,
+    LibraryEntry,
 }
 
 /// One thing the editor offers.
@@ -48,7 +48,7 @@ pub struct Offer {
     pub kind: Offered,
     /// What to show and what to insert.
     pub candidate: Candidate,
-    /// For a work, the person's summary, in Markdown: it helps to choose what to cite. Empty for
+    /// For an entry, the person's summary, in Markdown: it helps to choose what to cite. Empty for
     /// none.
     #[serde(default)]
     pub summary: String,
@@ -74,7 +74,7 @@ impl Offer {
             Offered::Label | Offered::Unlabelled => {
                 Inline::new(InlineKind::Reference(Reference { label: name, form: ReferenceForm::default() }))
             }
-            Offered::Work | Offered::LibraryWork => {
+            Offered::Entry | Offered::LibraryEntry => {
                 let items = vec![CitationItem { key: name, ..CitationItem::default() }];
                 Inline::new(InlineKind::Citation(Citation { items, form: CitationForm::default() }))
             }
@@ -94,13 +94,13 @@ pub struct Names<'a> {
     pub language: &'a str,
     /// The notations and the bibliography.
     pub companions: &'a Companions,
-    /// The person's master library of works, when there is one.
+    /// The person's master library of entries, when there is one.
     pub library: Option<&'a BibSource>,
 }
 
 impl Names<'_> {
     /// What can follow `@` when `typed` has been typed after it: the labels of the
-    /// document, what could have one, the acronyms, the works, then the works that are only in the person's
+    /// document, what could have one, the acronyms, the entries, then the entries that are only in the person's
     /// library, `limit` of each at most.
     ///
     /// Labels come first: a document has few of them, and the person who types `@fig`
@@ -115,14 +115,14 @@ impl Names<'_> {
         }
         let own = &self.companions.bibliography;
         for bibliography in own {
-            offers.extend(offers_of(Offered::Work, complete::references(&bibliography.file, typed, limit)));
+            offers.extend(offers_of(Offered::Entry, complete::references(&bibliography.file, typed, limit)));
         }
-        // With nothing typed, a library of thousands of works says nothing useful.
+        // With nothing typed, a library of thousands of entries says nothing useful.
         if let Some(library) = self.library.filter(|_| !typed.is_empty()) {
             let others = library.entries().filter(|entry| own.iter().all(|file| file.file.entry(&entry.key).is_none()));
-            offers.extend(offers_of(Offered::LibraryWork, complete::works(others, typed, limit)));
+            offers.extend(offers_of(Offered::LibraryEntry, complete::entries(others, typed, limit)));
         }
-        for offer in offers.iter_mut().filter(|offer| matches!(offer.kind, Offered::Work | Offered::LibraryWork)) {
+        for offer in offers.iter_mut().filter(|offer| matches!(offer.kind, Offered::Entry | Offered::LibraryEntry)) {
             offer.summary =
                 self.summarized(&offer.candidate.insert).map(|(_, summary)| summary.to_string()).unwrap_or_default();
         }
@@ -186,7 +186,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     /// What is offered after `@` and what was typed, in a document with a labelled
-    /// section and figure, an acronym and a work.
+    /// section and figure, an acronym and an entry.
     fn offered(typed: &str) -> Vec<(Offered, String, String)> {
         let place = tempfile::tempdir().expect("a folder to write in");
         let write = |name: &str, text: &str| std::fs::write(place.path().join(name), text).expect("written");
@@ -206,11 +206,11 @@ mod tests {
     }
 
     #[test]
-    fn labels_acronyms_works_and_notations_are_offered_each_as_what_it_is() {
+    fn labels_acronyms_entries_and_notations_are_offered_each_as_what_it_is() {
         let found = offered("w");
         let kinds: Vec<Offered> = found.iter().map(|(kind, ..)| *kind).collect();
-        assert_eq!(kinds, [Offered::Label, Offered::Acronym, Offered::Work, Offered::LibraryWork, Offered::Notation]);
-        assert_eq!(found[3].1, "wake2001", "a work the document has is not offered again");
+        assert_eq!(kinds, [Offered::Label, Offered::Acronym, Offered::Entry, Offered::LibraryEntry, Offered::Notation]);
+        assert_eq!(found[3].1, "wake2001", "an entry the document has is not offered again");
         assert_eq!(found[0].1, "sec:waves");
         assert_eq!(found[0].2, "Section: Waves in deep water");
         assert_eq!(found[2].2, "Waterhouse, 1900, On tanks");
@@ -232,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn a_work_is_offered_with_its_summary_or_the_one_the_library_has() {
+    fn an_entry_is_offered_with_its_summary_or_the_one_the_library_has() {
         let place = tempfile::tempdir().expect("a folder to write in");
         let bib =
             "@book{wave1, title = {A}, comment = {Mine.}}\n@book{wave2, title = {{B} c}}\n@book{wave3, title = {C}}";

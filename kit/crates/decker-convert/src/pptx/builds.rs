@@ -13,7 +13,7 @@
 //! | the opacity to something between | transparency (`emph`, `style.opacity` set) |
 //! | the rectangle | a motion path of its centre (`path`) and a scale about it (`emph`) |
 //! | the rotation | a spin (`emph`, `animRot`) |
-//! | the fill, the colour of the text | a fill colour, a font colour (`emph`, `animClr`) |
+//! | the fill, the color of the text | a fill color, a font color (`emph`, `animClr`) |
 //!
 //! An element hidden at click 0 and never shown is hidden in the file (`hidden="1"`); one
 //! hidden at 0 and shown later is hidden by its fade in, as PowerPoint does. Other
@@ -377,9 +377,9 @@ fn motion(clock: &mut Clock, before: Rect, after: Rect, duration: i64, target: &
     behaviours
 }
 
-/// A change of colour: of the fill (`fillcolor`) or of the text (`style.color`).
+/// A change of color: of the fill (`fillcolor`) or of the text (`style.color`).
 fn color_change(clock: &mut Clock, attribute: &str, color: Color, duration: i64, target: &str) -> String {
-    // The colour of text is that of the runs inside the shape.
+    // The color of text is that of the runs inside the shape.
     let children = if attribute == "style.color" { " override=\"childStyle\"" } else { "" };
     format!(
         "<p:animClr clrSpc=\"rgb\" dir=\"cw\"><p:cBhvr{children}><p:cTn id=\"{}\" dur=\"{duration}\" fill=\"hold\"/>\

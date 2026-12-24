@@ -1,5 +1,5 @@
 //! The blocks of a document as LaTeX: paragraphs, headings, lists, formulas, theorems,
-//! and the lists a document prints (contents, works cited…). Figures, tables and code
+//! and the lists a document prints (contents, entries cited…). Figures, tables and code
 //! are in `floats`.
 
 use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Equation, Heading, ListItem, Listing, Place, Theorem};
@@ -9,7 +9,7 @@ use super::formula::formula;
 use super::{escape, Writer};
 
 impl Writer<'_> {
-    /// The body of the document: every block, then the works cited when the document
+    /// The body of the document: every block, then the entries cited when the document
     /// cites some and does not say where to list them.
     pub(super) fn body(&mut self) -> String {
         let document = self.document;
@@ -173,7 +173,7 @@ impl Writer<'_> {
         }
     }
 
-    /// The command that prints the works cited, from the files the document names.
+    /// The command that prints the entries cited, from the files the document names.
     fn bibliography(&mut self) -> String {
         self.listed = true;
         let files = &self.document.meta.bibliography;

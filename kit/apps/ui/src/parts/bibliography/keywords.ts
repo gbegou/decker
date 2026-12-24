@@ -54,15 +54,15 @@ export function joinKeywords(items: string[], separator: string): string {
   return items.join(separator);
 }
 
-/** Whether a work has every one of the keywords chosen as a filter (case and accents do not count). */
-export function hasKeywords(work: { keywords: string[] }, chosen: string[]): boolean {
-  const own = new Set(work.keywords.map(fold));
+/** Whether an entry has every one of the keywords chosen as a filter (case and accents do not count). */
+export function hasKeywords(entry: { keywords: string[] }, chosen: string[]): boolean {
+  const own = new Set(entry.keywords.map(fold));
   return chosen.every((word) => own.has(fold(word)));
 }
 
-/** The works that have all the keywords chosen; all of them when none is. */
-export function byKeywords<T extends { keywords: string[] }>(works: T[], chosen: string[]): T[] {
-  return chosen.length === 0 ? works : works.filter((work) => hasKeywords(work, chosen));
+/** The entries that have all the keywords chosen; all of them when none is. */
+export function byKeywords<T extends { keywords: string[] }>(entries: T[], chosen: string[]): T[] {
+  return chosen.length === 0 ? entries : entries.filter((entry) => hasKeywords(entry, chosen));
 }
 
 /** The keywords toggled in a filter: added when absent, removed when present. */

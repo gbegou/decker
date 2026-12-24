@@ -1,5 +1,5 @@
 //! The managers of decker Write and the spelling of both apps, through the host in JSON, as a
-//! window calls them: the notations, the person's library of works and of notations, the words
+//! window calls them: the notations, the person's library of entries and of notations, the words
 //! of a document and of a presentation.
 //!
 //! `decker-session` tests what each of them does; here is what would leave a window's button
@@ -140,7 +140,7 @@ fn the_macros_of_a_latex_preamble_are_offered_and_the_chosen_ones_are_notations(
 }
 
 #[test]
-fn a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document() {
+fn an_entry_and_a_notation_go_to_the_persons_library_and_come_to_another_document() {
     at_home("a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document", |host, home| {
         let session = document(host, home, "+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@a] and $speed$.\n");
         std::fs::write(home.join("paper/r.bib"), "@book{a, title = {A}, keywords = {waves}}\n").expect("written");
@@ -148,8 +148,8 @@ fn a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document(
         let put = json!({"type": "Put", "value": {"old": null, "entry": notation("speed", "", "v")}});
         asked(host, "ChangeNotations", json!({"session": session, "change": put}));
 
-        let (works, notations) = (home.join("all.bib"), home.join("all.toml"));
-        for (kind, path) in [("Bibliography", &works), ("Notations", &notations)] {
+        let (entries, notations) = (home.join("all.bib"), home.join("all.toml"));
+        for (kind, path) in [("Bibliography", &entries), ("Notations", &notations)] {
             std::fs::write(path, "").expect("written");
             asked(host, "ChooseLibrary", json!({"session": session, "kind": kind, "path": path}));
         }
@@ -165,10 +165,14 @@ fn a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document(
             json!({"session": session, "change": {"type": "Send", "value": {"names": ["speed"]}}}),
         );
         assert_eq!(sent["count"], 1, "{sent}");
-        assert!(std::fs::read_to_string(&works).expect("there").contains("@book{a,"));
+        assert!(std::fs::read_to_string(&entries).expect("there").contains("@book{a,"));
 
         let view = asked(host, "Library", json!({"session": session, "reload": true}));
-        assert_eq!((&view["works"][0]["key"], &view["works"][0]["in_document"]), (&json!("a"), &json!(true)), "{view}");
+        assert_eq!(
+            (&view["entries"][0]["key"], &view["entries"][0]["in_document"]),
+            (&json!("a"), &json!(true)),
+            "{view}"
+        );
         assert_eq!(view["keywords"][0]["keyword"], "waves", "{view}");
         let view = asked(host, "NotationLibrary", json!({"session": session, "reload": true}));
         assert_eq!(view["entries"].as_array().map(Vec::len), Some(1), "{view}");
@@ -176,7 +180,7 @@ fn a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document(
         let missing = home.join("nowhere/lost.bib");
         asked(host, "ChooseLibrary", json!({"session": session, "kind": "Bibliography", "path": missing}));
         let view = asked(host, "Library", json!({"session": session, "reload": true}));
-        assert_eq!(view["works"].as_array().map(Vec::len), Some(0), "{view}");
+        assert_eq!(view["entries"].as_array().map(Vec::len), Some(0), "{view}");
     });
 }
 

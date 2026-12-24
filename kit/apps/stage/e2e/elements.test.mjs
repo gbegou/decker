@@ -81,7 +81,7 @@ test("the right button opens the menu of what is under it, or of the slide", asy
   await page.close();
 });
 
-test("cells of a table are coloured, widened, merged and split", async () => {
+test("cells of a table are colored, widened, merged and split", async () => {
   const { page, file } = await rig.open();
   const all = await showThird(page);
   const box = await boxOf(page, all[2]);

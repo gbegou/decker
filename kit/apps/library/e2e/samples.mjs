@@ -1,4 +1,4 @@
-// The library the tests start from: made-up works, written the way several programs write them.
+// The library the tests start from: made-up entries, written the way several programs write them.
 
 /** Entries with a comment, an abbreviation, an unknown field, a missing one, and a copy. */
 export const LIBRARY = `% My library since 2001

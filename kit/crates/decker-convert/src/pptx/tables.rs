@@ -3,9 +3,9 @@
 //! A table has a grid of columns with their widths (`a:tblGrid`), then rows (`a:tr`) of
 //! cells (`a:tc`). A merged cell spans columns (`gridSpan`) and rows (`rowSpan`); the
 //! cells it covers stay in the grid, marked `hMerge` or `vMerge`, as decker keeps them.
-//! A cell's properties (`a:tcPr`) hold its borders and its colour.
+//! A cell's properties (`a:tcPr`) hold its borders and its color.
 //!
-//! No table style is named, so that PowerPoint adds no colours of its own: the header row
+//! No table style is named, so that PowerPoint adds no colors of its own: the header row
 //! is only marked (`firstRow`), and the rules are the borders of the cells.
 
 use decker_doc::Align;
@@ -53,7 +53,7 @@ impl Writer<'_> {
         )
     }
 
-    /// One cell: its text, aligned as its column, then its borders and colour.
+    /// One cell: its text, aligned as its column, then its borders and color.
     fn cell(&mut self, part: &mut Part, table: &TableBox, row: usize, column: usize) -> String {
         let grid = &table.table;
         let mut attributes = String::new();

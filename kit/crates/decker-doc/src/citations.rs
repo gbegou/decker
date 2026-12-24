@@ -1,4 +1,4 @@
-//! Where the works of a bibliography are cited in a document.
+//! Where the entries of a bibliography are cited in a document.
 
 use decker_text::{Inline, InlineKind, Text};
 use serde::{Deserialize, Serialize};
@@ -7,10 +7,10 @@ use ts_rs::TS;
 use crate::block::{BlockId, Part};
 use crate::document::{Document, Position};
 
-/// One citation of a work.
+/// One citation of an entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct CitationUse {
-    /// The key of the work cited.
+    /// The key of the entry cited.
     pub key: String,
     /// Where the citation stands: a place a caret can be put at.
     pub at: Position,
@@ -96,8 +96,8 @@ impl Document {
         found
     }
 
-    /// Every use of a work: one for each work of each citation, in reading order. A
-    /// citation of several works is listed once for each.
+    /// Every use of an entry: one for each entry of each citation, in reading order. A
+    /// citation of several entries is listed once for each.
     ///
     /// ```
     /// use decker_doc::{BlockKind, Document, Paragraph};

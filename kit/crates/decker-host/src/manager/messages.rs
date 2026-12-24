@@ -2,11 +2,11 @@
 //! on a file of the person's, with or without a document.
 //!
 //! They are one call among the others, [`crate::Call::Manager`], as those of the diagnosis are.
-//! The entries themselves travel in the calls a document's manager makes (`Works`,
-//! `ChangeWorks`, `Notations`, `ChangeNotations`), with the number of the library.
+//! The entries themselves travel in the calls a document's manager makes (`BibEntries`,
+//! `ChangeBibEntries`, `Notations`, `ChangeNotations`), with the number of the library.
 
 use decker_session::{
-    ExportForm, LibraryProposal, LibraryState, MasterKind, Profile, ProposalAnswer, WorkEdit, WorkField,
+    BibEntryEdit, BibEntryField, ExportForm, LibraryProposal, LibraryState, MasterKind, Profile, ProposalAnswer,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -147,7 +147,7 @@ pub enum ManagerCall {
         /// The key, when it is taken.
         key: Option<String>,
         /// The fields that are taken.
-        fields: Vec<WorkField>,
+        fields: Vec<BibEntryField>,
     },
     /// What assistants propose for the library. Answered by [`ManagerReply::Proposals`].
     Proposals {
@@ -250,8 +250,8 @@ pub enum ManagerReply {
         /// Whether the entry is new; else the file was attached to one there was.
         new: bool,
     },
-    /// The record of a work.
-    Found(WorkEdit),
+    /// The record of an entry.
+    Found(BibEntryEdit),
     /// The person has not allowed looking up DOIs. The window asks them.
     MayNotLookUp,
     /// The entry that was written; `None` when nothing was taken.

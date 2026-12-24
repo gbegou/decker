@@ -1,8 +1,8 @@
 <!--
   A bar above the pages for a character format that needs a value: the address of a
-  link, the colour of the characters, the name of a character style of one's own.
+  link, the color of the characters, the name of a character style of one's own.
 
-  It shows the value at the selection (the link the caret is in, the colour of the
+  It shows the value at the selection (the link the caret is in, the color of the
   first character) and applies what the person gives to the selected text; for a link,
   a bare caret inside it is enough (the session takes the whole link).
 -->
@@ -57,7 +57,7 @@
     onclose();
   }
 
-  /** Takes the format away: the link, the colour, the style of one's own. */
+  /** Takes the format away: the link, the color, the style of one's own. */
   function remove(): void {
     const removed: StyleChange =
       mode === "link" ? { type: "Link", value: null } : mode === "color" ? { type: "Color", value: null } : { type: "Named", value: null };

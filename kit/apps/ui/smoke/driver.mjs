@@ -69,7 +69,7 @@ function freePort() {
 export function onAScreen() {
   // Only Linux may be without a screen (a server, CI).
   if (process.platform !== "linux" || process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return false;
-  // The screen is large enough for the windows of the apps, in full colour.
+  // The screen is large enough for the windows of the apps, in full color.
   const run = spawnSync("xvfb-run", ["-a", "-s", "-screen 0 1600x1000x24", process.execPath, ...process.argv.slice(1)], {
     stdio: "inherit",
   });

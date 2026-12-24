@@ -5,8 +5,8 @@
 //! 1. the paragraph itself (its size, its font, an alignment other than the usual left);
 //! 2. the placeholder the box fills, by name, in the slide's layout (else the theme's
 //!    placeholder of that name or kind, see [`decker_slides::Theme::placeholder_for`]):
-//!    its size, font, colour, boldness, alignment and where the text sits;
-//! 3. the fonts and colours of the layout, put together with its theme
+//!    its size, font, color, boldness, alignment and where the text sits;
+//! 3. the fonts and colors of the layout, put together with its theme
 //!    ([`decker_slides::Presentation::layout_of`]);
 //! 4. the template (`slides.typ`): 20 points, black.
 //!
@@ -19,7 +19,7 @@ use decker_text::Color;
 
 use super::elements::Shown;
 use super::page::Scene;
-use super::{maybe_colour, stroke, Writer};
+use super::{maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Value};
 
 /// The look of the text of a box, from its placeholder and its layout.
@@ -29,8 +29,8 @@ pub(super) struct TextLook {
     pub(super) size: Option<f64>,
     /// The font; `None` for the template's.
     pub(super) font: Option<String>,
-    /// The colour; `None` for black.
-    pub(super) colour: Option<Color>,
+    /// The color; `None` for black.
+    pub(super) color: Option<Color>,
     /// Whether the text is bold.
     pub(super) bold: bool,
     /// How paragraphs that keep the usual alignment are aligned.
@@ -54,7 +54,7 @@ pub(super) fn text_look(scene: &Scene, placeholder: Option<&str>) -> TextLook {
     TextLook {
         size: own.size.or(style.size),
         font: own.font.or_else(|| style.font.clone()),
-        colour: own.color.or(style.color),
+        color: own.color.or(style.color),
         bold: own.bold.unwrap_or(false),
         align: own.align,
         vertical: own.vertical,
@@ -86,7 +86,7 @@ impl Writer<'_> {
         let text_look = text_look(scene, text_box.placeholder.as_deref());
         let call = self
             .text_call(scene, id, &text_box.body, &text_look, shown)
-            .named("fill", maybe_colour(shown.look.fill.or(text_box.fill)))
+            .named("fill", maybe_color(shown.look.fill.or(text_box.fill)))
             .named("stroke", stroke(text_box.stroke));
         let mut out = Content::new();
         out.value(call);
@@ -94,7 +94,7 @@ impl Writer<'_> {
     }
 
     /// The call that prints the text of a box, without its fill and line. A build that
-    /// sets a colour of text (`shown.look.color`) wins over every other.
+    /// sets a color of text (`shown.look.color`) wins over every other.
     pub(super) fn text_call(
         &mut self,
         scene: &Scene,
@@ -145,8 +145,8 @@ impl Writer<'_> {
         if let Some(font) = &text_look.font {
             call = call.named("font", font.as_str());
         }
-        if let Some(colour) = shown.look.color.or(text_look.colour) {
-            call = call.named("colour", super::colour(colour));
+        if let Some(color) = shown.look.color.or(text_look.color) {
+            call = call.named("color", super::color(color));
         }
         call
     }

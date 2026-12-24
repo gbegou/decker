@@ -120,7 +120,7 @@ fn formulas_become_typst_math() {
 }
 
 #[test]
-fn the_works_the_source_lists_itself_become_a_bibliography_file() {
+fn the_entries_the_source_lists_itself_become_a_bibliography_file() {
     let source = "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n\\begin{thebibliography}{9}\n\
                   \\bibitem{stokes} G. G. Stokes, \\emph{On waves}, 1847.\n\\bibitem[Airy(1845)]{airy} G. B. Airy, Tides.\n\
                   \\end{thebibliography}\n\\end{document}\n";
@@ -232,13 +232,13 @@ fn a_picture_named_with_other_capitals_is_found() {
 }
 
 #[test]
-fn the_macros_of_the_kernel_that_lists_of_works_use_are_known() {
+fn the_macros_of_the_kernel_that_lists_of_entries_use_are_known() {
     let written = clean("\\providecommand\\bibinfo[0]{\\@secondoftwo}\nBy \\bibinfo{author}{Ann}\\@gobble{x}.");
     assert!(written.contains("By Ann."), "{written}");
 }
 
 #[test]
-fn a_list_of_works_inside_a_group_is_read() {
+fn a_list_of_entries_inside_a_group_is_read() {
     let source =
         "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n{\\small\n\\begin{thebibliography}{9}\n\
                   \\bibitem{stokes} G. Stokes, $x$ \\& 50\\%, 1847.\n\\end{thebibliography}\n}\n\\end{document}\n";
@@ -250,15 +250,15 @@ fn a_list_of_works_inside_a_group_is_read() {
 }
 
 #[test]
-fn a_work_that_no_bibliography_holds_is_said_once() {
+fn an_entry_that_no_bibliography_holds_is_said_once() {
     let bib = "@article{known, title = {Known}}";
     let body = "See \\cite{known,lost} and \\citep{lost}.\n\\bibliography{refs}";
     let (_, codes, messages) = imported_beside(body, &[("refs.bib", bib)]);
-    assert_eq!(codes, ["latex.unknown-work"]);
+    assert_eq!(codes, ["latex.unknown-entry"]);
     assert!(messages[0].contains("\"lost\""), "{messages:?}");
     // The `*` of mcite is not part of the key.
     let (_, codes, _) = imported_beside("See \\cite{lost,*known}.\n\\bibliography{refs}", &[("refs.bib", bib)]);
-    assert_eq!(codes, ["latex.unknown-work"]);
+    assert_eq!(codes, ["latex.unknown-entry"]);
     let (_, codes, _) = imported_beside("See \\cite{known}.", &[]);
     assert_eq!(codes, ["latex.no-bibliography"]);
 }

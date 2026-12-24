@@ -1,7 +1,7 @@
 // Where the detachable panels of the main window are: beside the pages, or in a window of their own.
 //
 // One `Panels` belongs to one open document in the main window. It answers the commands
-// ("View > Notations", "Insert > New work") and the buttons of the panels ("Open in its own
+// ("View > Notations", "Insert > New entry") and the buttons of the panels ("Open in its own
 // window"), and hears what the panels' windows ask of the main window ("Dock"). It knows
 // nothing of any one panel: they are declared in `panels.ts`.
 //
@@ -46,7 +46,7 @@ export class Panels {
     else this.docked[id] = !this.isDocked(id);
   }
 
-  /** What "Insert > New work" does: shows the panel, on the form of a new entry. */
+  /** What "Insert > New entry" does: shows the panel, on the form of a new entry. */
   create(id: string): void {
     if (placementOf(this.storage, id) === "window") {
       this.open(id, true);

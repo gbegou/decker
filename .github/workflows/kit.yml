@@ -387,7 +387,7 @@ jobs:
           npx playwright install --with-deps chromium
           DECKER=$PWD/../target/release/decker npm run e2e
       # What only a release build can be held to: a key in a paper of a hundred pages, a talk of
-      # two hundred slides, a library of thousands of works, the spelling of a book.
+      # two hundred slides, a library of thousands of entries, the spelling of a book.
       - name: Speed (budgets of a release build)
         if: success() || failure()
         working-directory: kit

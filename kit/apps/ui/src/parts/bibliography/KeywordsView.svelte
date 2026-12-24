@@ -1,7 +1,7 @@
 <!--
-  The keywords of a set of works (the document's or the library's), each with how many works
-  have it: rename one (every work follows), merge one into another, delete one from all the
-  works, and a hint where two spellings look like one keyword.
+  The keywords of a set of entries (the document's or the library's), each with how many entries
+  have it: rename one (every entry follows), merge one into another, delete one from all the
+  entries, and a hint where two spellings look like one keyword.
 
   The parent does the changing (the Rust side writes the file); this only asks for it.
 -->
@@ -15,7 +15,7 @@
     similar: string[][];
     onrename: (from: string, to: string) => void;
     ondelete: (keyword: string) => void;
-    /** Shows the works that have the keyword. */
+    /** Shows the entries that have the keyword. */
     onshow: (keyword: string) => void;
   }
   let { rows, similar, onrename, ondelete, onshow }: Props = $props();
@@ -53,7 +53,7 @@
   {#each rows as row (row.keyword)}
     <div class="card row" role="group" aria-label={row.keyword}>
       <strong>{row.keyword}</strong>
-      <span class="count">{say("keywords.works", { count: row.count })}</span>
+      <span class="count">{say("keywords.entries", { count: row.count })}</span>
       {#if doing?.keyword === row.keyword}
         {#if doing.what === "delete"}
           <span>{say("keywords.deleteSure", { keyword: row.keyword, count: countOf(row.keyword) })}</span>

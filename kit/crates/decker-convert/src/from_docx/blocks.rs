@@ -112,7 +112,7 @@ impl Importer<'_> {
     }
 
     /// A list the document makes: a table of contents, a list of figures, the index, a
-    /// list of works.
+    /// list of entries.
     fn listing(&mut self, listing: Listing) {
         if listing == Listing::Bibliography {
             self.bibliography_entry();
@@ -124,7 +124,7 @@ impl Importer<'_> {
         }
     }
 
-    /// An entry of a list of works, which decker makes again from the works: the list
+    /// An entry of a printed bibliography, which decker makes again from the bibliography: the list
     /// is noted where it is, without its title.
     fn bibliography_entry(&mut self) {
         if self.bibliography_at.is_some() {
@@ -140,7 +140,7 @@ impl Importer<'_> {
         self.bibliography_at = Some(self.blocks.len());
     }
 
-    /// Whether a title is that of a list of works.
+    /// Whether a title is that of a list of entries.
     pub(super) fn is_references_title(&self, title: &str) -> bool {
         let title = title.trim().to_lowercase();
         let own = decker_layout::words(&self.document.meta.language).references.to_lowercase();

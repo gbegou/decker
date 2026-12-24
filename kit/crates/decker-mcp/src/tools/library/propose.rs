@@ -193,7 +193,7 @@ fn new_keywords(asked: &Entry, source: &BibSource) -> String {
     }
 }
 
-/// Refuses a new entry for a work the library has.
+/// Refuses a new entry for an entry the library has.
 fn refuse_known(source: &BibSource, fields: &[FieldProposal]) -> Result<(), Stop> {
     let field = |one: &FieldProposal| BibField { name: one.name.clone(), value: one.value.clone(), raw: false };
     let entry = decker_science::bib::BibEntry { fields: fields.iter().map(field).collect(), ..Default::default() };

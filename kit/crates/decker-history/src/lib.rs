@@ -54,7 +54,9 @@
 //! conflict marker ever reaches `document.md`.
 
 mod share;
+mod trouble;
 mod versions;
 
 pub use share::{Access, Incoming};
+pub use trouble::Doing;
 pub use versions::{kept_elsewhere, HistoryError, Signer, Version, VersionId, Versions};

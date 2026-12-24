@@ -72,10 +72,10 @@ fn said(host: &Host, file: &Path) -> String {
         let whole = asked(host, "Whole", json!({"session": session}));
         line("header", &json!([whole["meta"], whole["layout"]]));
         line("review", &asked(host, "Review", json!({"session": session})));
-        for part in ["Works", "Notations"] {
-            // The works and the notations beside the text, found and read.
+        for part in ["BibEntries", "Notations"] {
+            // The entries and the notations beside the text, found and read.
             let listed = asked(host, part, json!({"session": session}));
-            line(part, if part == "Works" { &listed["works"] } else { &listed["rows"] });
+            line(part, if part == "BibEntries" { &listed["entries"] } else { &listed["rows"] });
         }
     }
     asked(host, "Close", json!({"session": session}));
@@ -85,7 +85,7 @@ fn said(host: &Host, file: &Path) -> String {
 /// What decker made wrongly of a file that month, and what it makes of it now. The files are read
 /// as they were; only what is worked out from them is mended, so the record is read so.
 const MENDED: &[(&str, &str)] = &[
-    // The title of a work as it prints: `\TeX` and `\LaTeX` were left out of it.
+    // The title of an entry as it prints: `\TeX` and `\LaTeX` were left out of it.
     (" book The book ", " book The TeXbook "),
     (" book : A Document ", " book LaTeX: A Document "),
 ];

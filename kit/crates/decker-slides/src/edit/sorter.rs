@@ -27,7 +27,7 @@ pub enum SlideChange {
     Section(Option<String>),
     /// The subsection it starts, or none.
     Subsection(Option<String>),
-    /// Its background colour; `None` for its layout's.
+    /// Its background color; `None` for its layout's.
     Background(Option<Color>),
     /// How it comes in.
     Transition(Transition),

@@ -165,11 +165,11 @@ impl Writer<'_> {
         self.texts[origin.text].wrong.push(WrongFormula { source: source.to_string(), message });
     }
 
-    /// Writes a citation: each work it cites, one after the other. Typst prints works
+    /// Writes a citation: each entry it cites, one after the other. Typst prints entries
     /// cited side by side as one citation.
     fn citation(&mut self, citation: &Citation, out: &mut Content) {
         for item in &citation.items {
-            if !self.options.works.contains(&item.key) || self.document.meta.bibliography.is_empty() {
+            if !self.options.entries.contains(&item.key) || self.document.meta.bibliography.is_empty() {
                 out.value(Call::new("decker.missing").arg(item.key.as_str()));
                 continue;
             }
@@ -243,7 +243,7 @@ fn acronym_call(acronym: &Acronym) -> Call {
 
 /// Characters in their style: each trait of the style is a function around them.
 fn styled(mut content: Content, style: &CharStyle, defined: bool) -> Content {
-    let colour = |colour: decker_text::Color| Call::new("rgb").arg(colour.to_hex());
+    let color = |color: decker_text::Color| Call::new("rgb").arg(color.to_hex());
     if style.code {
         content = content.inside("decker.code");
     }
@@ -264,16 +264,16 @@ fn styled(mut content: Content, style: &CharStyle, defined: bool) -> Content {
         }
     }
     if let Some(fill) = style.color {
-        content = wrap(Call::new("text").named("fill", colour(fill)), content);
+        content = wrap(Call::new("text").named("fill", color(fill)), content);
     }
-    // Lines over the text come after its colour, so that they take it.
+    // Lines over the text come after its color, so that they take it.
     for (wanted, function) in [(style.underline, "underline"), (style.strike, "strike")] {
         if wanted {
             content = content.inside(function);
         }
     }
     if let Some(fill) = style.highlight {
-        content = wrap(Call::new("highlight").named("fill", colour(fill)), content);
+        content = wrap(Call::new("highlight").named("fill", color(fill)), content);
     }
     if let Some(address) = &style.link {
         content = wrap(Call::new("link").arg(address.as_str()), content);

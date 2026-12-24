@@ -47,7 +47,7 @@ impl Host {
         })
     }
 
-    /// Changes the library of works (outside undo): the answer says how many works were
+    /// Changes the library of entries (outside undo): the answer says how many entries were
     /// written.
     fn change_library(&self, session: SessionId, change: LibraryChange) -> Reply {
         self.in_library(session, move |open| match open.change_library(change) {

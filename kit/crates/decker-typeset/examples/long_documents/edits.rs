@@ -22,7 +22,7 @@ pub enum Edit {
     Heading,
     /// A numbered formula more.
     Formula,
-    /// A work cited for the first time.
+    /// An entry cited for the first time.
     Citation,
     /// A figure more.
     Figure,
@@ -66,7 +66,7 @@ pub enum Extra {
     Appendix,
     /// Two columns.
     Columns,
-    /// Works cited by author and year.
+    /// Entries cited by author and year.
     AuthorYear,
 }
 
@@ -168,7 +168,7 @@ pub fn document(long: Long, chapter: usize, by_chapter: bool) -> Result<Document
     Ok(document)
 }
 
-/// The blocks of each chapter, from its title to the next; the list of works is in none.
+/// The blocks of each chapter, from its title to the next; the list of entries is in none.
 pub fn chapters(document: &Document) -> Vec<Range<usize>> {
     let blocks = document.blocks();
     let title = |block: &Block| matches!(&block.kind, BlockKind::Heading(heading) if heading.level == 1);
@@ -223,7 +223,7 @@ pub fn edited(document: &Document, at: BlockId, edit: Edit, rank: usize) -> Docu
     document.excerpt(&blocks)
 }
 
-/// A citation of a work the document does not cite yet.
+/// A citation of an entry the document does not cite yet.
 fn citation(document: &Document) -> Text {
     let known: HashSet<String> = cited(document.blocks()).0.into_iter().collect();
     let key = (0..).map(|rank| format!("work{rank}")).find(|key| !known.contains(key)).unwrap_or_default();

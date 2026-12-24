@@ -8,7 +8,7 @@
 import type { ClipboardContents } from "../backend/backend";
 import type { Input } from "../wire/Input";
 import { isLatexFormula } from "./latex";
-import { looksLikeWorks } from "./plain";
+import { looksLikeBibliography } from "./plain";
 
 /** How a paste reads the clipboard: as it comes, as plain text, or as Markdown source. */
 export type PasteMode = "auto" | "plain" | "source";
@@ -22,8 +22,8 @@ export type Paste =
   | { type: "html"; html: string }
   /** A picture, to be made part of the document and put in a figure. */
   | { type: "picture"; picture: Blob }
-  /** Works in BibTeX, for the bibliography. */
-  | { type: "works"; text: string }
+  /** Entries in BibTeX, for the bibliography. */
+  | { type: "entries"; text: string }
   /** A formula of LaTeX. */
   | { type: "latex"; text: string };
 
@@ -61,8 +61,8 @@ export function planPaste(clip: ClipboardContents, copied: string | null, mode: 
   if (mode === "plain") return text === "" ? { type: "nothing" } : input(false);
   if (text !== "" && text === copied) return input(true);
   if (picture && text === "") return { type: "picture", picture };
-  // Before the HTML: a journal's page or an article gives these with their colours around them.
-  if (looksLikeWorks(text)) return { type: "works", text };
+  // Before the HTML: a journal's page or an article gives these with their colors around them.
+  if (looksLikeBibliography(text)) return { type: "entries", text };
   if (isLatexFormula(text)) return { type: "latex", text };
   if (hasContent(html)) return { type: "html", html };
   const table = inCell ? null : tableOf(text);

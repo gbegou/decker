@@ -14,6 +14,6 @@ source: string,
  */
 size: number | null, 
 /**
- * Its colour; `None` for the theme's colour of text.
+ * Its color; `None` for the theme's color of text.
  */
 color: Color | null, };

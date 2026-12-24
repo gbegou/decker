@@ -180,7 +180,7 @@ impl Writer<'_> {
             out.push_str("<w:u w:val=\"single\"/>");
         }
         if let Some(value) = style.highlight {
-            // `w:highlight` knows sixteen colours only; a shading takes any.
+            // `w:highlight` knows sixteen colors only; a shading takes any.
             out.push_str(&format!("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{}\"/>", color(value)));
         }
         match style.script {

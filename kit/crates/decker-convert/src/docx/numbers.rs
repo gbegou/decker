@@ -1,5 +1,5 @@
 //! The numbers of a document, worked out once: sections, figures and their panels, tables,
-//! equations, listings of code and theorems; what each label stands for; the works cited,
+//! equations, listings of code and theorems; what each label stands for; the entries cited,
 //! in the order of their first citation.
 //!
 //! Word cannot count everything by itself, and what it counts it counts only once the
@@ -79,7 +79,7 @@ pub(crate) struct Numbers {
     pub blocks: HashMap<BlockId, Number>,
     /// What each label stands for.
     pub labels: HashMap<String, Target>,
-    /// The keys of the works cited, each once, in the order of their first citation
+    /// The keys of the entries cited, each once, in the order of their first citation
     /// (notes included): what a numbered style numbers them by.
     pub cited: Vec<String>,
 }
@@ -310,7 +310,7 @@ mod tests {
     }
 
     #[test]
-    fn works_are_cited_in_the_order_they_first_appear_notes_included() {
+    fn entries_are_cited_in_the_order_they_first_appear_notes_included() {
         let numbers = numbers_of("See [@b; @a].^[As in @c.]\n\nAgain @a.\n");
         assert_eq!(numbers.cited, ["b", "a", "c"]);
     }

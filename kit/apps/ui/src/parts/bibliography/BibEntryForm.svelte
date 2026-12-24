@@ -1,14 +1,14 @@
 <!--
-  The form of one work: its kind, its key and its fields, as BibTeX has them.
+  The form of one entry: its kind, its key and its fields, as BibTeX has them.
 
   The fields shown are those the kind usually has (required ones marked); a field the
-  work has that the kind does not list is shown below them, and a field can be added by
-  name. Changing the key renames the work: the citations of the old key follow.
+  entry has that the kind does not list is shown below them, and a field can be added by
+  name. Changing the key renames the entry: the citations of the old key follow.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import type { KeywordCount } from "../../wire/KeywordCount";
-  import type { WorkEdit } from "../../wire/WorkEdit";
+  import type { BibEntryEdit } from "../../wire/BibEntryEdit";
   import { say } from "../../words/words";
   import KeywordChips from "./KeywordChips.svelte";
   import { joinKeywords, separatorOf } from "./keywords";
@@ -23,43 +23,43 @@
     valueOf,
     withField,
     withKind,
-  } from "./works";
+  } from "./bibEntries";
 
   interface Props {
-    /** The work being edited; the form works on a copy and gives it back on save. */
-    work: WorkEdit;
-    /** The key the work has in the file; `null` for a new work. */
+    /** The entry being edited; the form works on a copy and gives it back on save. */
+    entry: BibEntryEdit;
+    /** The key the entry has in the file; `null` for a new entry. */
     old: string | null;
-    /** The keys of the other works, so that a suggested key is a free one. */
+    /** The keys of the other entries, so that a suggested key is a free one. */
     taken: string[];
-    /** The keywords the work has now, as the Rust side read them. */
+    /** The keywords the entry has now, as the Rust side read them. */
     keywords?: string[];
     /** Every keyword in use in the document and the library, for suggestions. */
     known?: KeywordCount[];
-    /** What the file puts between keywords, for a work that has fewer than two. */
+    /** What the file puts between keywords, for an entry that has fewer than two. */
     separator?: string;
     /** Whether the key may be left empty: whoever saves makes one. */
     makesKey?: boolean;
     /** The fields that are edited elsewhere (the summary, in decker Library). */
     hidden?: string[];
-    onsave: (work: WorkEdit) => void;
+    onsave: (entry: BibEntryEdit) => void;
     oncancel: () => void;
   }
-  let { work, old, taken, keywords = [], known = [], separator = ", ", makesKey = false, hidden = [], onsave, oncancel }: Props = $props();
+  let { entry, old, taken, keywords = [], known = [], separator = ", ", makesKey = false, hidden = [], onsave, oncancel }: Props = $props();
 
   /** The keywords being edited as chips. */
   // The form starts from the keywords it is given and is then its own, like `edit`.
   // svelte-ignore state_referenced_locally
   let chips = $state([...keywords]);
 
-  /** What is being typed: a copy of the work. */
-  // The form starts from the work it is given and is then its own: that is the point.
+  /** What is being typed: a copy of the entry. */
+  // The form starts from the entry it is given and is then its own: that is the point.
   // svelte-ignore state_referenced_locally
-  let edit = $state(structuredClone($state.snapshot(work)));
+  let edit = $state(structuredClone($state.snapshot(entry)));
   /** The name of a field being added. */
   let extra = $state("");
 
-  /** The fields of the kind, then the others the work has. */
+  /** The fields of the kind, then the others the entry has. */
   const names = $derived(
     [
       ...formFields(edit.kind),
@@ -71,7 +71,7 @@
   );
 
   /** Whether a field needs several lines: a line would lose the ends of those it has. */
-  const isLong = (name: string): boolean => ["abstract", "comment", "annotation", "annote", "review"].includes(name) || valueOf(work, name).includes("\n");
+  const isLong = (name: string): boolean => ["abstract", "comment", "annotation", "annote", "review"].includes(name) || valueOf(entry, name).includes("\n");
 
   /** What is in the form now, as one text: to tell whether anything was typed in it. */
   const written = (): string => JSON.stringify([$state.snapshot(edit), $state.snapshot(chips)]);
@@ -99,15 +99,15 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     if (!usable) return;
-    // The keywords are written with the separator the work (or else the file) uses.
-    const joiner = separatorOf(valueOf(work, "keywords")) ?? separator;
+    // The keywords are written with the separator the entry (or else the file) uses.
+    const joiner = separatorOf(valueOf(entry, "keywords")) ?? separator;
     const unchanged = chips.join("\u0000") === keywords.join("\u0000");
     const done = unchanged ? edit : withField(edit, "keywords", joinKeywords(chips, joiner));
     onsave({ ...done, key: edit.key.trim() });
   }
 </script>
 
-<form class="card work-form" onsubmit={submit} aria-label={say(old === null ? "bibliography.new" : "bibliography.edit")}>
+<form class="card bib-entry-form" onsubmit={submit} aria-label={say(old === null ? "bibliography.new" : "bibliography.edit")}>
   <label>
     <span>{say("bibliography.kind")}</span>
     <select value={edit.kind} onchange={(event) => (edit = withKind(edit, event.currentTarget.value))}>
@@ -150,7 +150,7 @@
 </form>
 
 <style>
-  .work-form {
+  .bib-entry-form {
     gap: 10px;
     padding: 12px;
   }

@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use decker_session::{
-    BibChange, ExportForm, FieldProposal, MasterKind, NotationChange, OpenLibrary, ProposalAnswer, ProposalKind,
-    Proposals, Settings, WorkEdit, WorkField,
+    BibChange, BibEntryEdit, BibEntryField, ExportForm, FieldProposal, MasterKind, NotationChange, OpenLibrary,
+    ProposalAnswer, ProposalKind, Proposals, Settings,
 };
 
 /// A library as another program left it.
@@ -60,7 +60,7 @@ fn pdf(title: &str, author: &str, lines: &[&str]) -> Vec<u8> {
 #[test]
 fn a_change_is_saved_at_once_and_undone_and_the_rest_stays() {
     let (mut open, _place, path) = library(TEXT);
-    open.change_works(summary("roe", "Better *now*, é.")).expect("changed");
+    open.change_bib_entries(summary("roe", "Better *now*, é.")).expect("changed");
     assert!(read(&path).contains("comment = {Better *now*, é.}"));
     assert_eq!(open.state().undo.as_deref(), Some("Change summary"));
     assert!(open.step(true).expect("undone"));
@@ -78,7 +78,7 @@ fn what_another_program_writes_is_kept_and_noticed() {
     let theirs = format!("{TEXT}\n@misc{{new, title = {{From elsewhere}}}}\n");
     std::fs::write(&path, &theirs).expect("written");
     // No look before: the change itself reads the file again.
-    open.change_works(BibChange::Remove { key: "poe".into() }).expect("changed");
+    open.change_bib_entries(BibChange::Remove { key: "poe".into() }).expect("changed");
     assert!(read(&path).contains("From elsewhere") && !read(&path).contains("Waves"));
     std::fs::write(&path, &theirs).expect("written");
     assert!(open.look());
@@ -86,7 +86,7 @@ fn what_another_program_writes_is_kept_and_noticed() {
     std::fs::remove_file(&path).expect("removed");
     assert!(open.look());
     assert!(open.state().error.is_some());
-    assert!(open.change_works(summary("roe", "x")).is_err(), "a file that is gone is not made again");
+    assert!(open.change_bib_entries(summary("roe", "x")).is_err(), "a file that is gone is not made again");
     std::fs::write(&path, &theirs).expect("written");
     assert!(open.look());
     assert_eq!(open.state().error, None);
@@ -95,15 +95,15 @@ fn what_another_program_writes_is_kept_and_noticed() {
 #[test]
 fn an_old_file_stays_in_its_encoding() {
     let (mut open, _place, path) = library(b"@misc{a, title = {Caf\xe9}, note = {x}}\r\n");
-    assert_eq!(open.works_view().works[0].title, "Café");
+    assert_eq!(open.bib_entries_view().entries[0].title, "Café");
     assert!(open.state().old_encoding);
-    open.change_works(summary("a", "Très bien")).expect("changed");
+    open.change_bib_entries(summary("a", "Très bien")).expect("changed");
     let bytes = std::fs::read(&path).expect("read");
     assert!(bytes.windows(4).any(|part| part == b"Tr\xe8s") && bytes.windows(4).any(|part| part == b"Caf\xe9"));
     let before = bytes;
-    assert!(open.change_works(summary("a", "γ")).is_err());
+    assert!(open.change_bib_entries(summary("a", "γ")).is_err());
     assert_eq!(std::fs::read(&path).expect("read"), before);
-    assert_eq!(open.works_view().works[0].summary, "Très bien", "what is shown is what the file holds");
+    assert_eq!(open.bib_entries_view().entries[0].summary, "Très bien", "what is shown is what the file holds");
 }
 
 #[test]
@@ -112,15 +112,15 @@ fn records_of_one_work_are_merged_and_keys_made_alike() {
         "@article{a, title = {Tides}, author = {Roe, A}, year = 2001}\n@misc{b, title = {tides}, doi = {10.1/x}}\n\
          @misc{c, title = {Other}, crossref = {b}}\n",
     );
-    assert_eq!(open.works_view().duplicates, [["a", "b"]]);
-    let field = |name: &str, value: &str| WorkField { name: name.into(), value: value.into(), raw: false };
+    assert_eq!(open.bib_entries_view().duplicates, [["a", "b"]]);
+    let field = |name: &str, value: &str| BibEntryField { name: name.into(), value: value.into(), raw: false };
     let fields =
         vec![field("title", "Tides"), field("author", "Roe, A"), field("year", "2001"), field("doi", "10.1/x")];
-    let work = WorkEdit { kind: "article".into(), key: "a".into(), fields };
-    open.change_works(BibChange::Merge { into: "a".into(), from: vec!["b".into()], work }).expect("merged");
-    assert_eq!(open.works_view().works.len(), 2);
+    let entry = BibEntryEdit { kind: "article".into(), key: "a".into(), fields };
+    open.change_bib_entries(BibChange::Merge { into: "a".into(), from: vec!["b".into()], entry }).expect("merged");
+    assert_eq!(open.bib_entries_view().entries.len(), 2);
     let change = BibChange::MakeKeys { keys: vec!["a".into(), "c".into()], pattern: "[auth:lower][year]".into() };
-    let done = open.change_works(change).expect("renamed");
+    let done = open.change_bib_entries(change).expect("renamed");
     assert_eq!((done.count, done.key.as_deref()), (2, Some("roe2001")));
 }
 
@@ -146,15 +146,15 @@ fn a_pdf_becomes_an_entry_to_complete_or_joins_the_one_there_is() {
     std::fs::write(&paper, pdf("Tides over a ridge", "Anna Roe; Bo Poe", &lines)).expect("written");
     let (key, new) = open.take_pdf(&paper).expect("taken");
     assert!(new);
-    let view = open.works_view();
-    let work = &view.works[0];
-    assert_eq!((work.key.as_str(), work.title.as_str()), (key.as_str(), "Tides over a ridge"));
-    assert_eq!(work.attached, ["papers/a paper.pdf"]);
-    assert!(work.missing.contains(&"journal".to_string()), "it is to complete: {:?}", work.missing);
-    assert!(work.fields.iter().any(|field| field.value == "10.5555/made.up.1"), "{:?}", work.fields);
+    let view = open.bib_entries_view();
+    let entry = &view.entries[0];
+    assert_eq!((entry.key.as_str(), entry.title.as_str()), (key.as_str(), "Tides over a ridge"));
+    assert_eq!(entry.attached, ["papers/a paper.pdf"]);
+    assert!(entry.missing.contains(&"journal".to_string()), "it is to complete: {:?}", entry.missing);
+    assert!(entry.fields.iter().any(|field| field.value == "10.5555/made.up.1"), "{:?}", entry.fields);
     assert_eq!(open.pdf_of(&key).expect("there").file_name(), paper.file_name());
     assert_eq!(open.take_pdf(&paper).expect("known"), (key.clone(), false));
-    assert_eq!(open.works_view().works[0].attached.len(), 1);
+    assert_eq!(open.bib_entries_view().entries[0].attached.len(), 1);
     let text = decker_session::read_paper(&paper, 1, 5).expect("read");
     assert_eq!((text.pages, text.text.len()), (1, 1));
     assert!(text.text[0].contains("We measure."), "{text:?}");
@@ -189,7 +189,7 @@ fn proposals_wait_until_the_person_answers_each() {
     let ProposalKind::Entry { fields, .. } = &waiting[0].what else { panic!("an entry") };
     assert_eq!(fields.iter().map(|field| field.now.as_str()).collect::<Vec<_>>(), ["Tides", "Good.", ""]);
     // The person takes the summary, changed, and leaves the title.
-    let fields = vec![WorkField { name: "comment".into(), value: "My words. [@poe]".into(), raw: false }];
+    let fields = vec![BibEntryField { name: "comment".into(), value: "My words. [@poe]".into(), raw: false }];
     open.answer(&settings, first, ProposalAnswer::Fields { kind: None, key: None, fields }).expect("taken");
     let text = read(&path);
     assert!(text.contains("My words. [@poe]") && text.contains("title = {Tides}"), "{text}");
@@ -225,16 +225,19 @@ fn a_notation_file_is_changed_undone_and_exported() {
 #[test]
 fn several_entries_are_changed_in_one_step() {
     let (mut open, place, path) = library(TEXT);
-    let keys: Vec<String> = open.works_view().works.iter().map(|work| work.key.clone()).collect();
+    let keys: Vec<String> = open.bib_entries_view().entries.iter().map(|entry| entry.key.clone()).collect();
     let change = BibChange::AddKeyword { keys: keys.clone(), keyword: "To Read".into() };
-    assert_eq!(open.change_works(change.clone()).expect("added").count, keys.len());
-    assert!(open.works_view().works.iter().all(|work| work.keywords.contains(&"To Read".to_string())));
-    assert_eq!(open.change_works(change).expect("added").count, 0, "a keyword is not added twice");
-    assert_eq!(open.change_works(BibChange::RemoveMany { keys: keys.clone() }).expect("deleted").count, keys.len());
-    assert!(open.works_view().works.is_empty());
+    assert_eq!(open.change_bib_entries(change.clone()).expect("added").count, keys.len());
+    assert!(open.bib_entries_view().entries.iter().all(|entry| entry.keywords.contains(&"To Read".to_string())));
+    assert_eq!(open.change_bib_entries(change).expect("added").count, 0, "a keyword is not added twice");
+    assert_eq!(
+        open.change_bib_entries(BibChange::RemoveMany { keys: keys.clone() }).expect("deleted").count,
+        keys.len()
+    );
+    assert!(open.bib_entries_view().entries.is_empty());
     assert!(open.step(true).expect("undone"));
-    assert_eq!(open.works_view().works.len(), keys.len());
-    assert!(open.change_works(BibChange::RemoveMany { keys: vec!["none".into()] }).is_err());
+    assert_eq!(open.bib_entries_view().entries.len(), keys.len());
+    assert!(open.change_bib_entries(BibChange::RemoveMany { keys: vec!["none".into()] }).is_err());
 
     assert!(decker_session::read_references(&path).expect("read").contains("@"));
     let other = place.path().join("a.toml");

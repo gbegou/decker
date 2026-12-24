@@ -286,7 +286,7 @@ pub enum BibError {
     /// No entry has the key.
     #[error("there is no entry with the key {0}")]
     NoSuchKey(String),
-    /// A CSL-JSON text that is not valid JSON, or not a list of works.
+    /// A CSL-JSON text that is not valid JSON, or not a list of entries.
     #[error("this is not CSL-JSON: {0}")]
     NotCsl(String),
 }

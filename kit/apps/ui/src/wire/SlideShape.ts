@@ -14,7 +14,7 @@ export type SlideShape = {
  */
 kind: ShapeKind, 
 /**
- * The colour inside it; `None` for none.
+ * The color inside it; `None` for none.
  */
 fill: Color | null, 
 /**

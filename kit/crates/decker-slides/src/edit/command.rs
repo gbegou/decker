@@ -150,7 +150,7 @@ pub enum Command {
         row: usize,
         /// The column.
         column: usize,
-        /// The colour; `None` for none.
+        /// The color; `None` for none.
         color: Option<Color>,
     },
     /// [`Editor::crop_picture`].

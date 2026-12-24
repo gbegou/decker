@@ -210,7 +210,7 @@ impl Reader<'_> {
     }
 
     /// A text box of one formula of Office math, displayed alone, as decker's export
-    /// writes a formula: the formula, with the size and colour of its characters.
+    /// writes a formula: the formula, with the size and color of its characters.
     fn lone_formula(&mut self, sheet: &Sheet, body: Node<'_, '_>) -> Option<Formula> {
         let mut paragraphs = children(body, A, "p");
         let paragraph = paragraphs.next()?;
@@ -312,8 +312,8 @@ impl Reader<'_> {
         None
     }
 
-    /// The colour inside a shape (`a:solidFill` in its properties, else the theme's fill
-    /// its style names); `None` for none. A gradient is its first colour.
+    /// The color inside a shape (`a:solidFill` in its properties, else the theme's fill
+    /// its style names); `None` for none. A gradient is its first color.
     pub(super) fn fill(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> Option<Color> {
         let properties = node.children().find(|candidate| is(*candidate, P, "spPr") || is(*candidate, P, "grpSpPr"));
         if let Some(properties) = properties {

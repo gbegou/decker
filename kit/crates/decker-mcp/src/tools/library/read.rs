@@ -195,7 +195,7 @@ fn search(desk: &Desk, caller: &Caller, asked: Search) -> Answer {
             Some(keyword) => keywords_of(entry).items.iter().any(|one| fold(one) == *keyword),
             None => true,
         };
-        let entries = library.works().into_iter().flat_map(BibSource::entries);
+        let entries = library.bibliography().into_iter().flat_map(BibSource::entries);
         let found = entries.filter(|entry| tagged(entry) && has(&searched(entry)));
         found.filter(|entry| !asked.to_complete || !lacks(entry).is_empty()).map(line).collect()
     };
@@ -212,7 +212,7 @@ fn search(desk: &Desk, caller: &Caller, asked: Search) -> Answer {
 
 /// The entries of a library.
 pub(super) fn entries(library: &OpenLibrary) -> Result<&BibSource, Stop> {
-    library.works().ok_or_else(|| refuse("This library holds notations, not entries."))
+    library.bibliography().ok_or_else(|| refuse("This library holds notations, not entries."))
 }
 
 /// The entry of a key.

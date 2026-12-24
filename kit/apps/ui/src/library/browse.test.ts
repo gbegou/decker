@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { Work } from "../wire/Work";
-import type { Works } from "../wire/Works";
+import type { BibEntryRow } from "../wire/BibEntryRow";
+import type { BibEntries } from "../wire/BibEntries";
 import { clicked, compared, drawn, identifierIn, isSame, kindsOf, mergedFields, moved, NOTHING, only, reduced, takenOf } from "./browse";
 
 /** An entry with what a test needs of it. */
-function work(key: string, more: Partial<Work> = {}): Work {
+function entry(key: string, more: Partial<BibEntryRow> = {}): BibEntryRow {
   const none = { file: "a.bib", kind: "article", authors: [], year: "", title: "", container: "", keywords: [], in_library: null, differs: false };
   return { ...none, key, fields: [], missing: [], uses: [], summary: "", attached: [], ...more };
 }
 
 describe("the filters", () => {
-  const works: Works = {
+  const entries: BibEntries = {
     files: [],
-    works: [work("a", { missing: ["year"] }), work("b", { kind: "book", attached: ["b.pdf"] }), work("c", { attached: ["c.pdf"], summary: "S", keywords: ["tides"] })],
+    entries: [entry("a", { missing: ["year"] }), entry("b", { kind: "book", attached: ["b.pdf"] }), entry("c", { attached: ["c.pdf"], summary: "S", keywords: ["tides"] })],
     uncited: [],
     unknown: [],
     keywords: [],
@@ -22,7 +22,7 @@ describe("the filters", () => {
     unread: [],
   };
   it("reduce the list", () => {
-    const keys = (filter: Parameters<typeof reduced>[1]): string[] => reduced(works, filter).map((one) => one.key);
+    const keys = (filter: Parameters<typeof reduced>[1]): string[] => reduced(entries, filter).map((one) => one.key);
     expect(keys({ type: "all" })).toEqual(["a", "b", "c"]);
     expect(keys({ type: "incomplete" })).toEqual(["a"]);
     expect(keys({ type: "unread" })).toEqual(["b"]);
@@ -34,7 +34,7 @@ describe("the filters", () => {
   it("are told apart, and the types counted", () => {
     expect(isSame({ type: "kind", value: "a" }, { type: "keyword", value: "a" })).toBe(false);
     expect(isSame({ type: "all" }, { type: "all" })).toBe(true);
-    expect(kindsOf(works.works)).toEqual([["article", 2], ["book", 1]]);
+    expect(kindsOf(entries.entries)).toEqual([["article", 2], ["book", 1]]);
   });
 });
 
@@ -72,8 +72,8 @@ describe("comparing fields", () => {
   });
   it("merges records, whose files add up", () => {
     const field = (name: string, value: string) => ({ name, value, raw: false });
-    const into = work("a", { fields: [field("title", "T"), field("file", "a.pdf")] });
-    const other = work("b", { fields: [field("title", "U"), field("doi", "10.1/x"), field("file", "b.pdf")] });
+    const into = entry("a", { fields: [field("title", "T"), field("file", "a.pdf")] });
+    const other = entry("b", { fields: [field("title", "U"), field("doi", "10.1/x"), field("file", "b.pdf")] });
     expect(mergedFields(into, [other])).toEqual([
       { name: "title", value: "U" },
       { name: "doi", value: "10.1/x" },

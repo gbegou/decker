@@ -2,7 +2,7 @@
   Working with others on the document: where it is shared, "Send" and "Receive
   changes". Shown at the foot of the Versions panel.
 
-  Work goes by turns. A person receives what the others sent (it shows as tracked
+  BibEntryRow goes by turns. A person receives what the others sent (it shows as tracked
   changes under their names), accepts or rejects, and sends the result. The shared
   place is a repository on a git host or a folder everyone reaches; the work is done
   on the Rust side (decker-host, sharing.rs).

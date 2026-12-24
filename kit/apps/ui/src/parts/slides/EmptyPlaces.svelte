@@ -47,7 +47,7 @@
 {/each}
 
 <style>
-  /* The mouse goes through it to the slide. The colour is a middle grey, which reads on a
+  /* The mouse goes through it to the slide. The color is a middle grey, which reads on a
      light slide and on a dark one: this is over the slide, not part of the window. */
   .empty {
     position: absolute;

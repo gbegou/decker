@@ -1,4 +1,4 @@
-//! The tools for what the text refers to: works, labels, notations, layouts, pictures,
+//! The tools for what the text refers to: entries, labels, notations, layouts, pictures,
 //! macros.
 
 use std::path::Path;
@@ -22,7 +22,7 @@ use crate::consent::Caller;
 use crate::desk::Desk;
 use crate::outcome::{refuse, Answer, Outcome, Stop};
 
-/// The file the works of a presentation without a bibliography go to.
+/// The file the entries of a presentation without a bibliography go to.
 const NEW_BIBLIOGRAPHY: &str = "references.bib";
 
 /// The largest picture taken as text: far more than a drawing by hand needs.
@@ -33,7 +33,7 @@ const LONGEST_SVG: usize = 500_000;
 #[serde(rename_all = "snake_case")]
 enum What {
     /// The entries of the bibliography, with the key to cite each: `[@key]`.
-    Works,
+    Entries,
     /// The labels a cross-reference can point to: `@label`.
     Labels,
     /// The notations and acronyms, with how each is written.
@@ -72,18 +72,18 @@ struct Editing {
     change: Change,
 }
 
-/// A change of the works or the notations.
+/// A change of the entries or the notations.
 #[derive(Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Change {
     /// Adds entries to the bibliography. Those that are there already are skipped. Never invent
     /// an entry: use what the person gave or what you looked up.
-    AddWorks {
+    AddEntries {
         /// The entries, as BibTeX.
         bibtex: String,
     },
     /// Removes an entry from the bibliography.
-    RemoveWork {
+    RemoveEntry {
         /// Its key.
         key: String,
     },
@@ -198,8 +198,8 @@ fn list(desk: &Desk, caller: &Caller, asked: Listing) -> Answer {
     Ok(Outcome::text(lines.join("\n")))
 }
 
-/// The works of the bibliography files, a line each.
-fn works(companions: &decker_session::Companions) -> Vec<String> {
+/// The entries of the bibliography files, a line each.
+fn entries(companions: &decker_session::Companions) -> Vec<String> {
     let entries = companions.bibliography.iter().flat_map(|one| one.file.entries());
     let line = |entry: &BibEntry| {
         let field = |name: &str| {
@@ -215,7 +215,7 @@ fn works(companions: &decker_session::Companions) -> Vec<String> {
 fn of_document(open: &OpenDocument, what: What) -> Result<Vec<String>, String> {
     let document = open.document();
     Ok(match what {
-        What::Works => works(open.companions()),
+        What::Entries => entries(open.companions()),
         What::Labels => {
             let mut lines = Vec::new();
             for block in document.blocks() {
@@ -259,7 +259,7 @@ pub(super) fn notation_line(entry: &EntryEdit) -> String {
 fn of_presentation(open: &OpenPresentation, what: What) -> Result<Vec<String>, String> {
     let presentation = open.presentation();
     match what {
-        What::Works => Ok(works(open.companions())),
+        What::Entries => Ok(entries(open.companions())),
         What::Notations => {
             let set = open.companions().notations.clone().unwrap_or_default();
             let mut lines: Vec<String> = set.notations.iter().map(|one| format!("#{}", one.name)).collect();
@@ -328,7 +328,7 @@ fn macros(desk: &Desk, opened: &OpenedPlace) -> Result<Vec<String>, Stop> {
     Ok(list.macros.iter().map(line).collect())
 }
 
-/// Changes the works or the notations.
+/// Changes the entries or the notations.
 fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
     let opened = desk.find(caller, &asked.document)?;
     if caller.propose {
@@ -340,7 +340,7 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
     }
     let step = |what: &str| step_name(caller, what);
     match asked.change {
-        Change::AddWorks { bibtex } => {
+        Change::AddEntries { bibtex } => {
             let step = step("add entries");
             let report = if opened.kind == OpenedKind::Presentation {
                 let author = caller.name.clone();
@@ -356,9 +356,9 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
             Ok(Outcome::text(imported(report.as_ref())?))
         }
         _ if opened.kind == OpenedKind::Presentation => {
-            Err(refuse("For a presentation this is done in the app; here only `add_works` works."))
+            Err(refuse("For a presentation this is done in the app; here only `add_entries` works."))
         }
-        Change::RemoveWork { key } => {
+        Change::RemoveEntry { key } => {
             let step = step("remove an entry");
             desk.change_document(opened.session, move |open| {
                 let change = BibChange::Remove { key };
@@ -445,7 +445,7 @@ fn put(open: &OpenDocument, given: Notation) -> NotationChange {
     NotationChange::Put { old: old.map(|old| old.name), entry: Box::new(entry), was: None }
 }
 
-/// Adds works to the bibliography of a presentation: the file beside it, then its name in the
+/// Adds entries to the bibliography of a presentation: the file beside it, then its name in the
 /// title block when it is new there.
 fn import_for_slides(
     open: &mut OpenPresentation,

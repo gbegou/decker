@@ -91,7 +91,7 @@ pub(super) fn style_id(name: &str) -> String {
     }
 }
 
-/// A colour as Word writes it: six hexadecimal digits in capitals, without `#`.
+/// A color as Word writes it: six hexadecimal digits in capitals, without `#`.
 pub(crate) fn color(color: decker_text::Color) -> String {
     color.to_hex().trim_start_matches('#').to_uppercase()
 }

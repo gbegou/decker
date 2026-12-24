@@ -20,7 +20,7 @@
   /** What the list of fonts is called, for the fields that offer it: several panels can be shown. */
   const unique = $props.id();
 
-  /** A line as a stroke field shows it: a colour and a width. */
+  /** A line as a stroke field shows it: a color and a width. */
   type Line = { color: Rgb; width: number };
 </script>
 
@@ -198,7 +198,7 @@
     color: var(--ink-soft);
     font-size: var(--text-small);
   }
-  /* A colour: its box to tick and its colour on one line. */
+  /* A color: its box to tick and its color on one line. */
   .color {
     display: flex;
     align-items: center;

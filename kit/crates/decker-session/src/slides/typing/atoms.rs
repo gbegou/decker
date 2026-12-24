@@ -7,11 +7,11 @@ use decker_slides::edit::{Command, EditError, Position, Selection};
 use decker_text::{Inline, InlineKind, Text};
 
 use crate::complete::{formula_closed, Names, Offer, Offered};
-use crate::open::{Done, WorkChanged};
+use crate::open::{BibEntriesChanged, Done};
 use crate::slides::OpenPresentation;
 
-/// The file works are put in when the presentation names no `.bib` file.
-const NEW_WORKS: &str = "references.bib";
+/// The file entries are put in when the presentation names no `.bib` file.
+const NEW_BIBLIOGRAPHY: &str = "references.bib";
 
 impl OpenPresentation {
     /// The names that can be offered while one is typed: those of the notations, of the
@@ -54,7 +54,7 @@ impl OpenPresentation {
         }
         self.typing = None;
         let depth = self.history.depth();
-        if offer.kind == Offered::LibraryWork {
+        if offer.kind == Offered::LibraryEntry {
             self.copy_from_library(&offer.candidate.insert)?;
         }
         self.run(Command::Insert(Text::from_inlines(vec![offer.inline()])))?;
@@ -62,50 +62,50 @@ impl OpenPresentation {
         Ok(true)
     }
 
-    /// Copies a work of the person's library into the presentation's `.bib` file, which is
+    /// Copies an entry of the person's library into the presentation's `.bib` file, which is
     /// named in its settings when it is new. The file keeps the work when the citation is
-    /// undone: a work nobody cites is not printed.
+    /// undone: an entry nobody cites is not printed.
     fn copy_from_library(&mut self, key: &str) -> Result<(), EditError> {
         let said = |error: &dyn std::fmt::Display| EditError::File(error.to_string());
         let Some(work) = self.library.source().and_then(|library| library.public_text(key)) else {
             return Ok(());
         };
-        self.add_works(|source| source.put_text(&work).map(|_| true).map_err(|error| said(&error)))
+        self.add_entries(|source| source.put_text(&work).map(|_| true).map_err(|error| said(&error)))
     }
 
-    /// Adds the works of a text (BibTeX, CSL-JSON or RIS) to the presentation's `.bib` file:
-    /// they can then be cited on its slides. Works that are there already are left. Gives
+    /// Adds the entries of a text (BibTeX, CSL-JSON or RIS) to the presentation's `.bib` file:
+    /// they can then be cited on its slides. Entries that are there already are left. Gives
     /// what a document's bibliography manager is told of the same change.
     ///
     /// # Errors
     ///
     /// A sentence: the text holds no work that can be read, or the file cannot be written.
-    pub fn import_works(&mut self, text: &str) -> Result<WorkChanged, String> {
+    pub fn import_bib_entries(&mut self, text: &str) -> Result<BibEntriesChanged, String> {
         let mut report = ImportReport::default();
         let read = &mut report;
         let import = |source: &mut BibSource| {
             *read = source.import(text).map_err(|error| EditError::File(error.to_string()))?;
             Ok(!read.added.is_empty())
         };
-        self.add_works(import).map_err(|error| error.to_string())?;
+        self.add_entries(import).map_err(|error| error.to_string())?;
         // The pages are typeset again: a citation of one of them may be waiting for it.
         self.revision += 1;
         let file = self.presentation.meta.bibliography.first().cloned().unwrap_or_default();
         let done = Done { revision: self.revision, caret: None };
         let (key, copied, clashes) = (report.added.first().cloned(), Vec::new(), Vec::new());
-        Ok(WorkChanged { done, file, key, import: Some(report), copied, clashes, count: 0 })
+        Ok(BibEntriesChanged { done, file, key, import: Some(report), copied, clashes, count: 0 })
     }
 
     /// Changes the presentation's `.bib` file (the first it names, else a new one, which
     /// it then names) with `change`, which says whether it changed anything.
-    pub(in crate::slides) fn add_works(
+    pub(in crate::slides) fn add_entries(
         &mut self,
         change: impl FnOnce(&mut BibSource) -> Result<bool, EditError>,
     ) -> Result<(), EditError> {
         let said = |error: crate::folder::FolderError| EditError::File(error.to_string());
-        // A CSL or YAML file of works cannot take a BibTeX entry.
+        // A CSL or YAML file of entries cannot take a BibTeX entry.
         let named = self.presentation.meta.bibliography.iter().find(|name| name.to_lowercase().ends_with(".bib"));
-        let (name, is_new) = named.map_or((NEW_WORKS.to_string(), true), |name| (name.clone(), false));
+        let (name, is_new) = named.map_or((NEW_BIBLIOGRAPHY.to_string(), true), |name| (name.clone(), false));
         let mut source = BibSource::parse(&self.folder.read_beside(&name).map_err(said)?.unwrap_or_default());
         if !change(&mut source)? {
             return Ok(());

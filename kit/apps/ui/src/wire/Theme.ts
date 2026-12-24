@@ -13,11 +13,11 @@ export type Theme = {
  */
 name: string, 
 /**
- * The fonts and colours.
+ * The fonts and colors.
  */
 style: Style, 
 /**
- * The background colour; `None` for white.
+ * The background color; `None` for white.
  */
 background: Color | null, 
 /**

@@ -336,9 +336,9 @@ mod tests {
         let mut presentation = Presentation::new();
         let slide = presentation.push_slide(SlideAttrs::default());
         assert!(presentation.elements(&Container::Slide(slide)).is_some());
-        let refused = new_element(&mut presentation, json!({"type": "text", "colour": "red"}), &BTreeSet::new());
+        let refused = new_element(&mut presentation, json!({"type": "text", "tint": "red"}), &BTreeSet::new());
         let said = refused.unwrap_err().to_string();
-        assert!(said.contains("colour"), "{said}");
+        assert!(said.contains("tint"), "{said}");
         // The presentation lent to the reader came back.
         assert_eq!(presentation.slides().len(), 1);
     }

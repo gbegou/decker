@@ -26,7 +26,7 @@ section: string | null,
  */
 subsection: string | null, 
 /**
- * Its background colour; `None` for its layout's.
+ * Its background color; `None` for its layout's.
  */
 background: Color | null, 
 /**

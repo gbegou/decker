@@ -13,7 +13,7 @@
 //! ppt/presentation.xml                      the list of slides, their size, the sections
 //! ppt/slideMasters/slideMaster1.xml         the slide master: decker's theme
 //! ppt/slideLayouts/slideLayout1.xml …       the layouts, with their placeholders
-//! ppt/theme/theme1.xml                      the theme's colours and fonts
+//! ppt/theme/theme1.xml                      the theme's colors and fonts
 //! ppt/slides/slide1.xml …                   the slides
 //! ppt/notesSlides/notesSlide1.xml …         the speaker notes
 //! ppt/media/image1.png …                    the pictures
@@ -39,7 +39,7 @@
 //!
 //! # What is written
 //!
-//! - The size of the slides; the first theme as the slide master, with its colours and
+//! - The size of the slides; the first theme as the slide master, with its colors and
 //!   fonts (`theme1.xml`), its background, its elements and its placeholders; every
 //!   layout, with its background, elements and placeholders and the look of their text;
 //!   the themes slides use as layouts.
@@ -51,7 +51,7 @@
 //! - Formulas as Office math (the Word export's [`crate::math::omml`]), in the text and
 //!   as elements of their own; speaker notes; the slide number as PowerPoint's field
 //!   (`{{number}}` in a text); transitions; builds as PowerPoint's animations (fades in
-//!   and out, motion, growing, turning, colours).
+//!   and out, motion, growing, turning, colors).
 //!
 //! What PowerPoint cannot be given is not dropped silently: each such place is a
 //! [`Diagnostic`] naming its slide in what [`write()`] gives. Typst elements are not

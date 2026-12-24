@@ -55,7 +55,7 @@ fn a_plan_slide_has_its_title_and_the_plan_where_the_body_was() {
 }
 
 #[test]
-fn a_section_slide_starts_its_section_and_a_references_slide_lists_the_works() {
+fn a_section_slide_starts_its_section_and_a_references_slide_lists_the_entries() {
     let (presentation, slide) = sample();
     let on = Selection::Slides(vec![slide]);
     let what = NewSlide::Section("Results".into());

@@ -2,7 +2,7 @@
 //!
 //! It has, for most slides: the numbers of the slides, the sections and the numbers of the
 //! notes are worked out here and written as they are, not counted by Typst. What Typst itself
-//! counts from slide to slide is left: the works cited (the first is \[1\]), the acronyms
+//! counts from slide to slide is left: the entries cited (the first is \[1\]), the acronyms
 //! (written in full the first time), and what a person's own markup may count.
 
 use decker_slides::{Element, ElementKind, Presentation, SlideId};
@@ -46,7 +46,7 @@ fn looks_around(markup: &str) -> bool {
 fn element_stands_alone(element: &Element) -> bool {
     let own = match &element.kind {
         ElementKind::References(_) => false,
-        // An `@` cites a work or names something that has a label.
+        // An `@` cites an entry or names something that has a label.
         ElementKind::Typst(typst) => !looks_around(&typst.source) && !typst.source.contains('@'),
         kind => kind.parts().iter().filter_map(|part| kind.text(part)).all(text_stands_alone),
     };

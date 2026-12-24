@@ -36,7 +36,7 @@ pub(super) const SIGNATURES: [(&str, &str); 19] = [
     ("acl", "sm"),
 ];
 
-/// The colour behind words that `\hl` marks: the yellow of `soul`.
+/// The color behind words that `\hl` marks: the yellow of `soul`.
 const HIGHLIGHT: Color = Color { red: 255, green: 255, blue: 0 };
 
 impl Importer<'_> {

@@ -216,7 +216,7 @@ impl Trial {
     }
 
     /// The page after the last chapter, which starts on page `last`: that of the first list after
-    /// it (works, index), whose title is of level 1 too.
+    /// it (entries, index), whose title is of level 1 too.
     fn lists_page(&self, last: usize) -> usize {
         let table = &self.whole.document.introspector;
         let mut titles = table.all().filter_map(|element| {
@@ -344,7 +344,7 @@ fn whole_source(document: &Document, options: &Options, way: Way, numbers: &Numb
 
 /// A source whose lists stand by themselves, not in a box. Their title is a title of level 1:
 /// in a document with chapters it starts a page, which Typst refuses in a box (decker then shows
-/// the table of contents and the list of works as blocks that cannot be typeset).
+/// the table of contents and the list of entries as blocks that cannot be typeset).
 pub fn unwrapped(source: &str) -> String {
     let out = source.replace("#block(decker.listing(", "#decker.bare(decker.listing(");
     out.replacen("#block(bibliography(", "#decker.bare(bibliography(", 1)

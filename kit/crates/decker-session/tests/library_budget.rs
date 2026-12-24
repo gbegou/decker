@@ -1,12 +1,12 @@
 //! How fast a big master library is listed and searched. The numbers only count in release
-//! mode, as for the spelling budget (works, then notations):
+//! mode, as for the spelling budget (entries, then notations):
 //! `cargo test --release -p decker-session --test library_budget -- --nocapture`.
 
 use std::time::Instant;
 
 use decker_session::{BibChange, LibraryChange, MasterKind, NotationChange, OpenDocument, DOCUMENT_FILE};
 
-/// A library of `count` works, each with authors, a title and three keywords.
+/// A library of `count` entries, each with authors, a title and three keywords.
 fn big_library(count: usize) -> String {
     let mut text = String::new();
     for n in 0..count {
@@ -21,7 +21,7 @@ fn big_library(count: usize) -> String {
 }
 
 #[test]
-fn five_thousand_works_are_listed_summarised_and_changed_within_the_budget() {
+fn five_thousand_entries_are_listed_summarised_and_changed_within_the_budget() {
     let place = tempfile::tempdir().expect("a folder");
     let config = tempfile::tempdir().expect("a folder");
     std::fs::write(place.path().join(DOCUMENT_FILE), "Hello.\n").expect("written");
@@ -35,11 +35,11 @@ fn five_thousand_works_are_listed_summarised_and_changed_within_the_budget() {
     let started = Instant::now();
     let view = open.library_view(true);
     let reading = started.elapsed();
-    assert_eq!(view.works.len(), 5000);
+    assert_eq!(view.entries.len(), 5000);
     let started = Instant::now();
     let again = open.library_view(false);
     let listing = started.elapsed();
-    assert_eq!(again.works.len(), 5000);
+    assert_eq!(again.entries.len(), 5000);
     let started = Instant::now();
     let changed =
         open.change_library(LibraryChange::RenameKeyword { from: "Flow".into(), to: "flow".into() }).expect("renamed");
@@ -53,10 +53,10 @@ fn five_thousand_works_are_listed_summarised_and_changed_within_the_budget() {
     .expect("copied");
     let copying = started.elapsed();
 
-    println!("reading and summarising 5,000 works: {reading:?}");
+    println!("reading and summarising 5,000 entries: {reading:?}");
     println!("listing them again: {listing:?}");
     println!("renaming a keyword in all of them, writing the file: {renaming:?}");
-    println!("copying one work into the document: {copying:?}");
+    println!("copying one entry into the document: {copying:?}");
     if !cfg!(debug_assertions) {
         assert!(reading.as_millis() < 300, "reading took {reading:?}");
         assert!(listing.as_millis() < 100, "listing took {listing:?}");

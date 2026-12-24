@@ -1,5 +1,5 @@
 <!--
-  The cell of a table the caret is in: its colour, the width and the alignment of its
+  The cell of a table the caret is in: its color, the width and the alignment of its
   column, and the buttons that join it to its neighbours. With no caret in the table, it
   says how to get there.
 -->

@@ -99,7 +99,7 @@
     canvas?.strayKey(event);
   }
 
-  /** Starts naming a work or an acronym in the text being typed, as `@` does. */
+  /** Starts naming an entry or an acronym in the text being typed, as `@` does. */
   export function name(): void {
     canvas?.name();
   }

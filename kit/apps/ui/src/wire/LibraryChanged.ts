@@ -5,6 +5,6 @@
  */
 export type LibraryChanged = { 
 /**
- * How many works of the file were written again.
+ * How many entries of the file were written again.
  */
 count: number, };

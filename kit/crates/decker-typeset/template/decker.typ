@@ -15,16 +15,16 @@
 // Written for Typst 0.14.
 
 // ---------------------------------------------------------------------------------------
-// Colours and small things
+// Colors and small things
 // ---------------------------------------------------------------------------------------
 
 // What was added and what was removed, while changes are tracked.
-#let inserted-colour = rgb("#1a7f37")
-#let deleted-colour = rgb("#cf222e")
+#let inserted-color = rgb("#1a7f37")
+#let deleted-color = rgb("#cf222e")
 // A passage someone commented.
-#let comment-colour = rgb("#fff3b0")
+#let comment-color = rgb("#fff3b0")
 // Something decker could not print: a name it does not know, a formula with a mistake.
-#let problem-colour = rgb("#cf222e")
+#let problem-color = rgb("#cf222e")
 
 // The font of code.
 #let mono = ("DejaVu Sans Mono",)
@@ -60,21 +60,21 @@
 }
 
 // Text someone added, and text someone removed, still to accept or reject.
-#let inserted(body) = text(fill: inserted-colour, underline(body))
-#let deleted(body) = text(fill: deleted-colour, strike(body))
+#let inserted(body) = text(fill: inserted-color, underline(body))
+#let deleted(body) = text(fill: deleted-color, strike(body))
 
 // A passage someone commented.
-#let commented(body) = highlight(fill: comment-colour, body)
+#let commented(body) = highlight(fill: comment-color, body)
 
 // Where an empty text is: a box without width, as tall as a letter, in which the caret
 // can be put.
 #let anchor() = box(width: 0pt, hide[I])
 
-// A name decker does not know: a label, a work of the bibliography, an acronym.
-#let missing(name) = text(fill: problem-colour, "[" + name + "?]")
+// A name decker does not know: a label, an entry of the bibliography, an acronym.
+#let missing(name) = text(fill: problem-color, "[" + name + "?]")
 
 // A formula Typst cannot read, shown as it was written.
-#let broken-math(source) = text(fill: problem-colour, font: mono, size: 0.9em, source)
+#let broken-math(source) = text(fill: problem-color, font: mono, size: 0.9em, source)
 
 // The page a label is on.
 #let page-of(target) = context {
@@ -141,22 +141,22 @@
 // ---------------------------------------------------------------------------------------
 
 // A block someone added or removed, while changes are tracked: a bar in the margin.
-#let changed-block(colour, body) = block(
+#let changed-block(color, body) = block(
   width: 100%,
-  stroke: (left: 1.5pt + colour),
+  stroke: (left: 1.5pt + color),
   inset: (left: 6pt),
   outset: (left: 0pt),
   body,
 )
-#let inserted-block(body) = changed-block(inserted-colour, body)
-#let deleted-block(body) = changed-block(deleted-colour, text(fill: deleted-colour, strike(body)))
+#let inserted-block(body) = changed-block(inserted-color, body)
+#let deleted-block(body) = changed-block(deleted-color, text(fill: deleted-color, strike(body)))
 
 // A block Typst could not typeset, with what it said.
 #let broken-block(message) = block(
   width: 100%,
-  stroke: 0.5pt + problem-colour,
+  stroke: 0.5pt + problem-color,
   inset: 6pt,
-  text(fill: problem-colour, size: 0.9em, message),
+  text(fill: problem-color, size: 0.9em, message),
 )
 
 // A displayed formula.

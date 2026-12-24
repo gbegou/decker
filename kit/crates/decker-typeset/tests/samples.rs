@@ -101,7 +101,7 @@ fn notations_acronyms_and_the_bibliography_are_typeset() {
     assert!(source.contains("#decker.acronym(\"cfd\", form: \"auto\")"), "{source}");
     assert!(source.contains("#cite(<knuth1984>, form: \"prose\")"), "{source}");
     assert!(source.contains("#cite(<lamport1994>, supplement: [p. 3])"), "{source}");
-    assert!(source.contains("decker.missing(\"nobody2000\")"), "a work that is not in the file");
+    assert!(source.contains("decker.missing(\"nobody2000\")"), "an entry that is not in the file");
     assert!(source.contains("bibliography((\"references.bib\",), title: [References], style: \"apa\")"), "{source}");
     let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/samples");
     std::fs::create_dir_all(&out).expect("the build folder can be written");

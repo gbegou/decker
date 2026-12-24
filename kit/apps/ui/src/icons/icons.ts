@@ -1,7 +1,7 @@
 // The icons of the three apps, drawn for them: nothing is taken from an icon set.
 //
 // Each is drawn by lines on a square of 16 × 16, as the `d` of an SVG path, and shown by
-// `Icon.svelte` in the colour of the text around it. To add one: keep 2 units free at the
+// `Icon.svelte` in the color of the text around it. To add one: keep 2 units free at the
 // edges, round ends, few lines; look at it at 16 pixels beside the others.
 
 /** One icon: what is drawn by lines, and what is filled. */

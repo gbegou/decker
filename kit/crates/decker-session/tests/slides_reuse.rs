@@ -12,7 +12,7 @@ fn picture(color: &str) -> String {
     format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><rect width=\"9\" height=\"9\" fill=\"{color}\"/></svg>")
 }
 
-/// A slide that needs a picture, a drawing, a work, a notation, a definition and a missing
+/// A slide that needs a picture, a drawing, an entry, a notation, a definition and a missing
 /// video.
 const RICH: &str = r##"
 [[slides]]
@@ -105,7 +105,7 @@ fn slides_bring_all_they_need() {
     assert_eq!(ours.presentation().meta.bibliography, ["references.bib"]);
     assert!(ours.companions().bibliography[0].file.entry("gill1982").is_some());
     assert!(ours.companions().notations.as_ref().is_some_and(|set| set.has("speed")));
-    // One step of undo takes the slide and the name of the file of works away.
+    // One step of undo takes the slide and the name of the file of entries away.
     assert!(ours.undo().expect("undone"));
     assert_eq!(ours.presentation().slides().len(), 1);
     assert!(ours.presentation().meta.bibliography.is_empty());
@@ -134,10 +134,10 @@ fn what_has_the_same_name_here_is_never_replaced() {
     let source = ours.source().expect("written");
     assert!(source.contains("source = \"figures/tank-2.svg\""), "{source}");
     assert!(source.contains("#image(\"figures/tank-2.svg\")"), "{source}");
-    // The key was another work's: the citation brought follows the new one.
+    // The key was another entry's: the citation brought follows the new one.
     assert!(source.contains("[@gill1982a]"), "{source}");
-    let works = &ours.companions().bibliography[0].file;
-    assert_eq!(works.entry("gill1982a").and_then(|entry| entry.get("title")), Some("Ocean dynamics"));
+    let entries = &ours.companions().bibliography[0].file;
+    assert_eq!(entries.entry("gill1982a").and_then(|entry| entry.get("title")), Some("Ocean dynamics"));
     // A second time, nothing is copied again.
     ours.bring_slides(&from, &[1], BroughtLook::Ours).expect("brought again");
     assert!(!path.join("figures/tank-3.svg").exists());

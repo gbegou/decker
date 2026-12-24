@@ -1,5 +1,5 @@
 // What the character formats of decker Write need besides the session: the address a
-// link takes from what was typed, the colour of a highlight, the switches of the
+// link takes from what was typed, the color of a highlight, the switches of the
 // script (raised, lowered).
 
 import type { CharStyle } from "../wire/CharStyle";
@@ -7,13 +7,13 @@ import type { Color } from "../wire/Color";
 import type { Script } from "../wire/Script";
 import type { StyleChange } from "../wire/StyleChange";
 
-/** Which value the bar of a format asks for: an address, a colour, a style's name. */
+/** Which value the bar of a format asks for: an address, a color, a style's name. */
 export type FormatMode = "link" | "color" | "named";
 
-/** The colour of a highlight, as a marker pen's. */
+/** The color of a highlight, as a marker pen's. */
 export const HIGHLIGHT: Color = { red: 255, green: 255, blue: 0 };
 
-/** The colour a text colour starts with: a dark red, which reads well on white. */
+/** The color a text color starts with: a dark red, which reads well on white. */
 export const RED: Color = { red: 192, green: 0, blue: 0 };
 
 /**

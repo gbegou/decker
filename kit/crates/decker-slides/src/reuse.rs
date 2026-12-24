@@ -1,6 +1,6 @@
 //! What slides and layouts need when they go from one presentation to another.
 //!
-//! Slides do not stand alone: they name pictures and videos of their folder, works of its
+//! Slides do not stand alone: they name pictures and videos of their folder, entries of its
 //! bibliography, notations; their layouts and themes; and they are drawn for one size of
 //! slide. This module says what a set of elements needs ([`Needs`]) and adapts it: other
 //! names for its files ([`rename_files`]), another size (`fit`). Which layouts and themes
@@ -43,8 +43,8 @@ pub struct Brought {
     pub themes: Vec<Theme>,
     /// The size of slide all of it was drawn for.
     pub size: Size,
-    /// A file of works to add to the bibliography of the presentation they go to, when it
-    /// has none to put the works they cite in.
+    /// A file of entries to add to the bibliography of the presentation they go to, when it
+    /// has none to put the entries they cite in.
     pub bibliography: Option<String>,
 }
 
@@ -116,13 +116,13 @@ impl Brought {
         self.elements_mut().for_each(|elements| rename_files(elements, names));
     }
 
-    /// Gives works other keys, wherever they are cited (see [`Needs::works`]).
-    pub fn rename_works(&mut self, keys: &BTreeMap<String, String>) {
+    /// Gives entries other keys, wherever they are cited (see [`Needs::entries`]).
+    pub fn rename_entries(&mut self, keys: &BTreeMap<String, String>) {
         if keys.is_empty() {
             return;
         }
-        self.slides.iter_mut().for_each(|slide| rename_works(&mut slide.notes, keys));
-        self.elements_mut().for_each(|elements| rename_works_in(elements, keys));
+        self.slides.iter_mut().for_each(|slide| rename_entries(&mut slide.notes, keys));
+        self.elements_mut().for_each(|elements| rename_entries_in(elements, keys));
     }
 
     /// Fits all of it to slides of another size: made larger or smaller as one, its
@@ -153,8 +153,8 @@ pub struct Needs {
     /// The words between double quotes in their Typst markup, among which are the files
     /// it reads (`image("tank.png")`).
     pub quoted: BTreeSet<String>,
-    /// The works they cite, by key.
-    pub works: BTreeSet<String>,
+    /// The entries they cite, by key.
+    pub entries: BTreeSet<String>,
     /// The acronyms they use, by name.
     pub acronyms: BTreeSet<String>,
     /// The sources of their formulas and of their Typst markup, where notations and
@@ -194,7 +194,9 @@ impl Needs {
             match &inline.kind {
                 InlineKind::Math(math) => self.sources.push(math.source.clone()),
                 InlineKind::Note(note) => self.of_text(&note.content),
-                InlineKind::Citation(citation) => self.works.extend(citation.items.iter().map(|item| item.key.clone())),
+                InlineKind::Citation(citation) => {
+                    self.entries.extend(citation.items.iter().map(|item| item.key.clone()))
+                }
                 InlineKind::Acronym(acronym) => drop(self.acronyms.insert(acronym.key.clone())),
                 _ => {}
             }
@@ -239,22 +241,22 @@ fn rename_files(elements: &mut [Element], names: &BTreeMap<String, String>) {
     }
 }
 
-/// Gives the works cited in elements other keys.
-fn rename_works_in(elements: &mut [Element], keys: &BTreeMap<String, String>) {
+/// Gives the entries cited in elements other keys.
+fn rename_entries_in(elements: &mut [Element], keys: &BTreeMap<String, String>) {
     for element in elements {
         for part in element.kind.parts() {
             if let Some(text) = element.kind.text_mut(&part) {
-                rename_works(text, keys);
+                rename_entries(text, keys);
             }
         }
         if let ElementKind::Group(group) = &mut element.kind {
-            rename_works_in(&mut group.elements, keys);
+            rename_entries_in(&mut group.elements, keys);
         }
     }
 }
 
-/// Gives the works cited in a text, and in its notes, other keys.
-fn rename_works(text: &mut Text, keys: &BTreeMap<String, String>) {
+/// Gives the entries cited in a text, and in its notes, other keys.
+fn rename_entries(text: &mut Text, keys: &BTreeMap<String, String>) {
     for place in 0..text.len() {
         match text.atom_at_mut(place) {
             Some(InlineKind::Citation(citation)) => {
@@ -264,7 +266,7 @@ fn rename_works(text: &mut Text, keys: &BTreeMap<String, String>) {
                     }
                 }
             }
-            Some(InlineKind::Note(note)) => rename_works(&mut note.content, keys),
+            Some(InlineKind::Note(note)) => rename_entries(&mut note.content, keys),
             _ => {}
         }
     }

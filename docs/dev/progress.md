@@ -29,12 +29,12 @@ Decided or accepted, so that nobody hunts them as bugs. The bugs found by the au
 - `definitions.typ` is edited in another program. The export as a Typst project leaves out `fonts/` and the
   template of the layout.
 - From a web page, pictures are dropped. Word's equations on the clipboard are not read (in a file they are).
-- Works are not fetched by DOI: decker makes no connection.
+- Entries are not fetched by DOI: decker makes no connection.
 
 **Stage and Talk**
 
 - Slides have no labels and nothing numbered, so nothing on a slide can be referred to by `@`.
-- Stage has no manager of works or notations: they come from the files of the presentation.
+- Stage has no manager of entries or notations: they come from the files of the presentation.
 - A video in a PDF is not played.
 - A build cannot be dragged in its timeline.
 - A selection of text stays in one text: it cannot cross the cells of a table.

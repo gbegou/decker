@@ -1,5 +1,5 @@
 // The builds of a slide as the builds panel shows and makes them: the steps a button
-// adds (appear, disappear, a colour, a move), the word that names a step, and the
+// adds (appear, disappear, a color, a move), the word that names a step, and the
 // timeline of the slide: one row a click, each listing what changes then; and the ways an
 // element can come part by part.
 
@@ -31,7 +31,7 @@ export function stepAt(at: number, changes: Partial<Step["changes"]>): Step {
 export const made = {
   /** Fades out. */
   disappear: (at: number): Step => stepAt(at, { opacity: 0 }),
-  /** Its text takes a colour: the emphasis of a scientist's slide (`color_at`). */
+  /** Its text takes a color: the emphasis of a scientist's slide (`color_at`). */
   emphasis: (at: number, color: Color): Step => stepAt(at, { color }),
   /** Goes to a place: its own, moved right by a fifth of it, to be changed in the step's fields. */
   move: (at: number, rect: Rect): Step => stepAt(at, { rect: { ...rect, x: rect.x + Math.max(rect.width / 5, 20) } }),
@@ -39,14 +39,14 @@ export const made = {
   spin: (at: number, rotation: number): Step => stepAt(at, { rotation: rotation + 90 }),
 };
 
-/** The word of what a step does, for a list: appears, disappears, moves, changes colour. */
+/** The word of what a step does, for a list: appears, disappears, moves, changes color. */
 export function stepWord(step: Step): keyof Words {
   const changes = step.changes;
   if (changes.opacity === 1 && !changes.rect && changes.rotation === null) return "builds.appears";
   if (changes.opacity === 0) return "builds.disappears";
   if (changes.rect) return "builds.moves";
   if (changes.rotation !== null) return "builds.turns";
-  if (changes.fill || changes.color) return "builds.colours";
+  if (changes.fill || changes.color) return "builds.colors";
   return "builds.changes";
 }
 

@@ -90,7 +90,7 @@ row: number,
  */
 column: number, 
 /**
- * The colour; `None` for none.
+ * The color; `None` for none.
  */
 color: Color | null, } } | { "type": "CropPicture", "value": { 
 /**

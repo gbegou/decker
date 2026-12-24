@@ -3,7 +3,7 @@
 //! The grid gives the columns and their widths; each row (`a:tr`) has a cell (`a:tc`) per
 //! column, the cells a merged cell covers marked `hMerge` or `vMerge`, as decker keeps
 //! them. A cell's properties (`a:tcPr`) give its borders, read as the rules of the table,
-//! and its colour. The header is the first row when the table says so (`firstRow`).
+//! and its color. The header is the first row when the table says so (`firstRow`).
 
 use decker_doc::{Align, Merge, Table};
 use decker_slides::{CellFill, ElementKind, PlaceholderStyle, Stroke, TableBox};
@@ -21,7 +21,7 @@ struct Cells {
     rows: Vec<Vec<Text>>,
     /// The merged cells, in reading order.
     merges: Vec<Merge>,
-    /// The coloured cells.
+    /// The colored cells.
     fills: Vec<CellFill>,
     /// The alignment of each cell, row by row.
     aligns: Vec<Vec<Align>>,

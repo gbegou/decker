@@ -19,7 +19,7 @@
 //! HTML from elsewhere gives formulas only where it says its LaTeX (`annotation` of MathML,
 //! as KaTeX and MathJax write it).
 //!
-//! **What is dropped.** Colours, fonts, sizes, margins, classes: only what the model has
+//! **What is dropped.** Colors, fonts, sizes, margins, classes: only what the model has
 //! (headings, bold, italic, underline, strike, code, sub and superscripts, links, lists,
 //! tables, quotes, code blocks) is kept. Scripts, styles, comments, pictures, and Word's
 //! `mso-` markup never reach the document.

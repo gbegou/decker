@@ -10,11 +10,11 @@ export type ImportReport = {
  */
 added: Array<string>, 
 /**
- * The works added under another key than they had, because that key was taken: the
+ * The entries added under another key than they had, because that key was taken: the
  * key they had, and the key they have.
  */
 renamed: Array<[string, string]>, 
 /**
- * The works not added.
+ * The entries not added.
  */
 duplicates: Array<Duplicate>, };

@@ -82,7 +82,7 @@ pub struct Journal {
     pub title_block: TitleBlock,
     /// What the importer reads in the title block.
     pub reading: Reading,
-    /// How the works cited are listed.
+    /// How the entries cited are listed.
     pub bibliography: Bibliography,
 }
 
@@ -271,7 +271,7 @@ impl Default for Reading {
     }
 }
 
-/// How the works cited are listed.
+/// How the entries cited are listed.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Bibliography {

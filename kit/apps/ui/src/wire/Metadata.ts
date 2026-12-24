@@ -36,7 +36,7 @@ date: string,
  */
 language: string, 
 /**
- * The files of the works that can be cited (`references.bib`), in the document's
+ * The files of the entries that can be cited (`references.bib`), in the document's
  * folder.
  */
 bibliography: Array<string>, 

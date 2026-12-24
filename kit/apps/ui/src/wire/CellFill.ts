@@ -2,7 +2,7 @@
 import type { Color } from "./Color";
 
 /**
- * The colour of the cells of a table that have one.
+ * The color of the cells of a table that have one.
  */
 export type CellFill = { 
 /**
@@ -14,6 +14,6 @@ row: number,
  */
 column: number, 
 /**
- * The colour inside the cell.
+ * The color inside the cell.
  */
 color: Color, };

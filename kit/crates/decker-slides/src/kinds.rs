@@ -21,7 +21,7 @@ pub struct TextBox {
     pub placeholder: Option<String>,
     /// The text.
     pub body: TextBody,
-    /// The colour inside the box; `None` for none.
+    /// The color inside the box; `None` for none.
     pub fill: Option<Color>,
     /// The line around the box; `None` for none.
     pub stroke: Option<Stroke>,
@@ -83,14 +83,14 @@ pub struct Video {
     pub sound: bool,
 }
 
-/// The colour of the cells of a table that have one.
+/// The color of the cells of a table that have one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct CellFill {
     /// The row, from 0.
     pub row: usize,
     /// The column, from 0.
     pub column: usize,
-    /// The colour inside the cell.
+    /// The color inside the cell.
     pub color: Color,
 }
 
@@ -100,7 +100,7 @@ pub struct TableBox {
     /// The table, as in a document: its grid of texts, its columns, its header rows, its
     /// merged cells. The table fills the element's rectangle.
     pub table: Table,
-    /// The cells that have a colour of their own.
+    /// The cells that have a color of their own.
     pub fills: Vec<CellFill>,
     /// The lines between the cells; `None` for a table without rules.
     pub stroke: Option<Stroke>,
@@ -109,7 +109,7 @@ pub struct TableBox {
 }
 
 impl TableBox {
-    /// The colour of a cell, if it has one.
+    /// The color of a cell, if it has one.
     pub fn fill(&self, row: usize, column: usize) -> Option<Color> {
         let fill = self.fills.iter().find(|fill| fill.row == row && fill.column == column)?;
         Some(fill.color)
@@ -123,7 +123,7 @@ pub struct Formula {
     pub source: String,
     /// Its size, in points; `None` for the theme's size of text.
     pub size: Option<f64>,
-    /// Its colour; `None` for the theme's colour of text.
+    /// Its color; `None` for the theme's color of text.
     pub color: Option<Color>,
 }
 
@@ -141,9 +141,9 @@ pub struct TypstBox {
 pub struct Outline {
     /// The size of its text, in points; `None` for the theme's.
     pub size: Option<f64>,
-    /// The colour of the other sections; `None` for grey.
+    /// The color of the other sections; `None` for grey.
     pub color: Option<Color>,
-    /// The colour of the current section; `None` for the theme's accent.
+    /// The color of the current section; `None` for the theme's accent.
     pub highlight: Option<Color>,
     /// Whether the subsections of the current section are listed under it.
     pub subsections: bool,
@@ -156,9 +156,9 @@ impl Default for Outline {
     }
 }
 
-/// The list of the works the presentation cites, in its citation style: the
+/// The list of the entries the presentation cites, in its citation style: the
 /// "References" slide. Typst prints the list once, so only the first such element of the
-/// presentation shows it; the list holds only the works cited somewhere.
+/// presentation shows it; the list holds only the entries cited somewhere.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct References {
     /// The size of its text, in points; `None` for a size that suits a slide (18).

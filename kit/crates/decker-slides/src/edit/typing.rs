@@ -244,7 +244,7 @@ impl Editor<'_> {
         self.commit(transaction("Delete", vec![operation]), Selection::caret(from))
     }
 
-    /// Changes the character style of the text selected: bold, a colour, a link… With
+    /// Changes the character style of the text selected: bold, a color, a link… With
     /// elements selected, of all their text. The selection stays.
     ///
     /// # Errors

@@ -57,7 +57,7 @@ test("an equation is added on its own line, with its number and a label", async 
   await page.close();
 });
 
-test("an at sign offers the labels and the works, and the chosen one is put in the line", async () => {
+test("an at sign offers the labels and the entries, and the chosen one is put in the line", async () => {
   const { page, file, folder } = await rig.open(
     `+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nSee .\n\n$$ x $$ {#eq:wave}\n`,
     { "works.bib": "@book{knuth1984, title = {The TeXbook}, author = {Donald E. Knuth}, year = 1984}\n" },
@@ -76,9 +76,9 @@ test("an at sign offers the labels and the works, and the chosen one is put in t
   await page.keyboard.press("Enter");
   await until(async () => (await offers.count()) === 0, "the offers to close");
 
-  // A work of the bibliography, taken with a click.
+  // An entry of the bibliography, taken with a click.
   await page.keyboard.type(" and @kn");
-  await until(async () => (await offers.count()) === 1, "the work to be offered");
+  await until(async () => (await offers.count()) === 1, "the entry to be offered");
   assert.match(await offers.first().innerText(), /knuth1984[\s\S]*Knuth, 1984/);
   await offers.first().click();
 

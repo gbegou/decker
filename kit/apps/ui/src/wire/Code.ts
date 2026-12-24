@@ -10,7 +10,7 @@ export type Code = {
  */
 source: string, 
 /**
- * Its language (`python`, `rust`…), for the colours of its syntax; empty for plain
+ * Its language (`python`, `rust`…), for the colors of its syntax; empty for plain
  * text.
  */
 language: string, 

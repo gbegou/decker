@@ -1,7 +1,7 @@
 //! The look a new presentation starts with: a theme and the seven usual layouts.
 //!
 //! The arrangement follows what good slide classes agree on: titles at the left, one
-//! accent colour, a short rule under the title, a quiet foot with the name of the
+//! accent color, a short rule under the title, a quiet foot with the name of the
 //! presentation, its section and the number of the slide; a title slide and section slides
 //! that are seen to be something else. Everything is an ordinary theme, which the person
 //! changes in the view "Layouts and themes".
@@ -22,7 +22,7 @@ pub(super) const TITLE_LAYOUT: &str = "Title slide";
 /// The layout that opens a section.
 const SECTION_LAYOUT: &str = "Section";
 
-/// The colour of the text.
+/// The color of the text.
 const INK: Color = Color { red: 28, green: 33, blue: 48 };
 /// The accent, a deep blue: titles of tables, rules, the slides that open a section.
 const ACCENT: Color = Color { red: 31, green: 78, blue: 140 };
@@ -59,7 +59,7 @@ pub(super) fn dress(presentation: &mut Presentation, name: &str) {
     presentation.push_element(&on, at(rule), filled());
 }
 
-/// The theme: its colours and the look of each kind of placeholder.
+/// The theme: its colors and the look of each kind of placeholder.
 fn theme(name: &str, size: Size) -> Theme {
     let palette = vec![
         ACCENT,
@@ -157,7 +157,7 @@ fn at(rect: Rect) -> ElementAttrs {
     ElementAttrs { rect, ..ElementAttrs::default() }
 }
 
-/// A rectangle of the accent colour, without a line.
+/// A rectangle of the accent color, without a line.
 fn filled() -> ElementKind {
     ElementKind::Shape(Shape { kind: ShapeKind::Rectangle, fill: Some(ACCENT), stroke: None, ..Shape::default() })
 }

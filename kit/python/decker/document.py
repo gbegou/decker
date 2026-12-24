@@ -25,7 +25,7 @@ from ._text import places, plain, runs
 from ._transport import Link, shared
 from .blocks import Block, Figure, Table, make_block, mentions, new_picture, table_kind
 from .errors import BlockGone, DeckerError, Refused, StaleMatch
-from .records import Citation, Diagnostic, Measures, Reference, Selection, Work
+from .records import Citation, Diagnostic, Measures, Reference, Selection, Entry
 
 #: The formats a document can be written in besides PDF, as the program names them.
 _FORMATS = {"typst": "TypstProject", "latex": "Latex", "word": "Word", "pandoc": "Pandoc"}
@@ -303,13 +303,13 @@ class Document:
             matches.append(Match(self, span, self._words_at(span) or words))
         return matches
 
-    def works(self) -> list[Work]:
-        """The works of the bibliography files of the document (read only), in the order of
+    def entries(self) -> list[Entry]:
+        """The entries of the bibliography files of the document (read only), in the order of
         the files."""
         self._flush()
-        found = self._call("Works")["value"]["works"]
+        found = self._call("BibEntries")["value"]["entries"]
         return [
-            Work(one["key"], one["kind"], one["title"], list(one["authors"]), one["year"], bool(one["uses"]))
+            Entry(one["key"], one["kind"], one["title"], list(one["authors"]), one["year"], bool(one["uses"]))
             for one in found
         ]
 
@@ -640,4 +640,4 @@ def _grid(rows: Any) -> list[list[str]]:
     return [[str(cell) for cell in row] for row in rows]
 
 
-__all__ = ["Document", "Work", "Match", "Measures", "Diagnostic", "Reference", "Citation", "Selection", "default_author"]
+__all__ = ["Document", "Entry", "Match", "Measures", "Diagnostic", "Reference", "Citation", "Selection", "default_author"]

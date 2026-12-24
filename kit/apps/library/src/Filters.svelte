@@ -4,13 +4,13 @@
 -->
 <script lang="ts">
   import { isSame, isToRead, kindsOf, type Filter } from "$ui/library/browse";
-  import { kindLabel } from "$ui/parts/bibliography/works";
+  import { kindLabel } from "$ui/parts/bibliography/bibEntries";
   import type { OpenPlace } from "$ui/wire/OpenPlace";
-  import type { Works } from "$ui/wire/Works";
+  import type { BibEntries } from "$ui/wire/BibEntries";
   import { say } from "$ui/words/words";
 
   interface Props {
-    works: Works;
+    entries: BibEntries;
     filter: Filter;
     places: OpenPlace[];
     onfilter: (filter: Filter) => void;
@@ -21,16 +21,16 @@
     /** Shows the keywords, to rename and merge them. */
     onkeywords: () => void;
   }
-  let { works, filter, places, onfilter, oncited, onother, onkeywords }: Props = $props();
+  let { entries, filter, places, onfilter, oncited, onother, onkeywords }: Props = $props();
 
   /** How many keywords show at first: a library may have hundreds. */
   let most = $state(12);
 
   const count = $derived({
-    all: works.works.length,
-    incomplete: works.works.filter((work) => work.missing.length > 0).length,
-    unread: works.works.filter(isToRead).length,
-    duplicates: works.duplicates.flat().length,
+    all: entries.entries.length,
+    incomplete: entries.entries.filter((entry) => entry.missing.length > 0).length,
+    unread: entries.entries.filter(isToRead).length,
+    duplicates: entries.duplicates.flat().length,
   });
   const WORDS = { all: "manager.all", incomplete: "manager.incomplete", unread: "manager.toRead", duplicates: "manager.duplicates" } as const;
   const simple = $derived((["all", "incomplete", "unread", "duplicates"] as const).filter((type) => type === "all" || count[type] > 0 || filter.type === type));
@@ -54,21 +54,21 @@
   {/each}
   {#if other}{@render choice(other, other.name, other.keys.length)}{/if}
   <button type="button" class="row-button" onclick={onother}><span class="name">{say("manager.otherDocument")}</span></button>
-  {#if works.keywords.length > 0}
+  {#if entries.keywords.length > 0}
     <h3>
       {say("manager.keywords")}
       <button type="button" class="link" onclick={onkeywords}>{say("manager.editKeywords")}</button>
     </h3>
-    {#each works.keywords.slice(0, most) as word (word.keyword)}
+    {#each entries.keywords.slice(0, most) as word (word.keyword)}
       {@render choice({ type: "keyword", value: word.keyword }, word.keyword, word.count)}
     {/each}
-    {#if works.keywords.length > most}
-      <button type="button" class="link more" onclick={() => (most = works.keywords.length)}>{say("library.showMore", { count: works.keywords.length - most })}</button>
+    {#if entries.keywords.length > most}
+      <button type="button" class="link more" onclick={() => (most = entries.keywords.length)}>{say("library.showMore", { count: entries.keywords.length - most })}</button>
     {/if}
   {/if}
-  {#if works.works.length > 0}
+  {#if entries.entries.length > 0}
     <h3>{say("manager.types")}</h3>
-    {#each kindsOf(works.works) as [kind, number] (kind)}{@render choice({ type: "kind", value: kind }, kindLabel(kind), number)}{/each}
+    {#each kindsOf(entries.entries) as [kind, number] (kind)}{@render choice({ type: "kind", value: kind }, kindLabel(kind), number)}{/each}
   {/if}
 </nav>
 

@@ -218,18 +218,18 @@
             },
             "value": {
               "properties": {
+                "entry": {
+                  "$ref": "#/$defs/BibEntryEdit"
+                },
                 "old": {
                   "type": [
                     "string",
                     "null"
                   ]
-                },
-                "work": {
-                  "$ref": "#/$defs/WorkEdit"
                 }
               },
               "required": [
-                "work"
+                "entry"
               ],
               "type": "object"
             }
@@ -537,6 +537,9 @@
             },
             "value": {
               "properties": {
+                "entry": {
+                  "$ref": "#/$defs/BibEntryEdit"
+                },
                 "from": {
                   "items": {
                     "type": "string"
@@ -545,15 +548,12 @@
                 },
                 "into": {
                   "type": "string"
-                },
-                "work": {
-                  "$ref": "#/$defs/WorkEdit"
                 }
               },
               "required": [
                 "into",
                 "from",
-                "work"
+                "entry"
               ],
               "type": "object"
             }
@@ -652,6 +652,258 @@
           "type": "object"
         }
       ]
+    },
+    "BibEntries": {
+      "properties": {
+        "duplicates": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/BibEntryRow"
+          },
+          "type": "array"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "keywords": {
+          "items": {
+            "$ref": "#/$defs/KeywordCount"
+          },
+          "type": "array"
+        },
+        "separator": {
+          "type": "string"
+        },
+        "similar": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "uncited": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unknown": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unread": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "files",
+        "entries",
+        "uncited",
+        "unknown",
+        "keywords",
+        "similar",
+        "separator",
+        "duplicates",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "BibEntriesChanged": {
+      "properties": {
+        "clashes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "copied": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "done": {
+          "$ref": "#/$defs/Done"
+        },
+        "file": {
+          "type": "string"
+        },
+        "import": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "done",
+        "file",
+        "copied",
+        "clashes",
+        "count"
+      ],
+      "type": "object"
+    },
+    "BibEntryEdit": {
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/BibEntryField"
+          },
+          "type": "array"
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "key",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "BibEntryField": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "raw": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "raw"
+      ],
+      "type": "object"
+    },
+    "BibEntryRow": {
+      "properties": {
+        "attached": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "authors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "container": {
+          "type": "string"
+        },
+        "differs": {
+          "type": "boolean"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/BibEntryField"
+          },
+          "type": "array"
+        },
+        "file": {
+          "type": "string"
+        },
+        "in_library": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "uses": {
+          "items": {
+            "$ref": "#/$defs/CitationUse"
+          },
+          "type": "array"
+        },
+        "year": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "key",
+        "kind",
+        "authors",
+        "year",
+        "title",
+        "container",
+        "keywords",
+        "differs",
+        "fields",
+        "missing",
+        "uses",
+        "summary",
+        "attached"
+      ],
+      "type": "object"
     },
     "BlankPage": {
       "properties": {
@@ -2870,7 +3122,7 @@
         {
           "properties": {
             "type": {
-              "const": "Works",
+              "const": "BibEntries",
               "type": "string"
             },
             "value": {
@@ -2894,7 +3146,7 @@
         {
           "properties": {
             "type": {
-              "const": "ChangeWorks",
+              "const": "ChangeBibEntries",
               "type": "string"
             },
             "value": {
@@ -8883,6 +9135,55 @@
       ],
       "type": "object"
     },
+    "LibraryEntry": {
+      "properties": {
+        "authors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "differs": {
+          "type": "boolean"
+        },
+        "in_document": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "year": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "kind",
+        "authors",
+        "year",
+        "title",
+        "keywords",
+        "summary",
+        "in_document",
+        "differs"
+      ],
+      "type": "object"
+    },
     "LibraryNotation": {
       "properties": {
         "description": {
@@ -8995,6 +9296,12 @@
     },
     "LibraryView": {
       "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/LibraryEntry"
+          },
+          "type": "array"
+        },
         "error": {
           "type": [
             "string",
@@ -9021,67 +9328,12 @@
             "type": "array"
           },
           "type": "array"
-        },
-        "works": {
-          "items": {
-            "$ref": "#/$defs/LibraryWork"
-          },
-          "type": "array"
         }
       },
       "required": [
-        "works",
+        "entries",
         "keywords",
         "similar"
-      ],
-      "type": "object"
-    },
-    "LibraryWork": {
-      "properties": {
-        "authors": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "differs": {
-          "type": "boolean"
-        },
-        "in_document": {
-          "type": "boolean"
-        },
-        "key": {
-          "type": "string"
-        },
-        "keywords": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "summary": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "year": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "key",
-        "kind",
-        "authors",
-        "year",
-        "title",
-        "keywords",
-        "summary",
-        "in_document",
-        "differs"
       ],
       "type": "object"
     },
@@ -9967,7 +10219,7 @@
               "properties": {
                 "fields": {
                   "items": {
-                    "$ref": "#/$defs/WorkField"
+                    "$ref": "#/$defs/BibEntryField"
                   },
                   "type": "array"
                 },
@@ -10426,7 +10678,7 @@
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/WorkEdit"
+              "$ref": "#/$defs/BibEntryEdit"
             }
           },
           "required": [
@@ -11919,7 +12171,7 @@
           "type": "string"
         },
         {
-          "const": "Work",
+          "const": "Entry",
           "type": "string"
         },
         {
@@ -11931,7 +12183,7 @@
           "type": "string"
         },
         {
-          "const": "LibraryWork",
+          "const": "LibraryEntry",
           "type": "string"
         }
       ]
@@ -13231,7 +13483,7 @@
               "properties": {
                 "fields": {
                   "items": {
-                    "$ref": "#/$defs/WorkField"
+                    "$ref": "#/$defs/BibEntryField"
                   },
                   "type": "array"
                 },
@@ -14312,11 +14564,11 @@
         {
           "properties": {
             "type": {
-              "const": "Works",
+              "const": "BibEntries",
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/Works"
+              "$ref": "#/$defs/BibEntries"
             }
           },
           "required": [
@@ -14328,11 +14580,11 @@
         {
           "properties": {
             "type": {
-              "const": "WorksChanged",
+              "const": "BibEntriesChanged",
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/WorkChanged"
+              "$ref": "#/$defs/BibEntriesChanged"
             }
           },
           "required": [
@@ -19542,258 +19794,6 @@
       "required": [
         "language",
         "text"
-      ],
-      "type": "object"
-    },
-    "Work": {
-      "properties": {
-        "attached": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "authors": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "container": {
-          "type": "string"
-        },
-        "differs": {
-          "type": "boolean"
-        },
-        "fields": {
-          "items": {
-            "$ref": "#/$defs/WorkField"
-          },
-          "type": "array"
-        },
-        "file": {
-          "type": "string"
-        },
-        "in_library": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "key": {
-          "type": "string"
-        },
-        "keywords": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "missing": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "summary": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "uses": {
-          "items": {
-            "$ref": "#/$defs/CitationUse"
-          },
-          "type": "array"
-        },
-        "year": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "file",
-        "key",
-        "kind",
-        "authors",
-        "year",
-        "title",
-        "container",
-        "keywords",
-        "differs",
-        "fields",
-        "missing",
-        "uses",
-        "summary",
-        "attached"
-      ],
-      "type": "object"
-    },
-    "WorkChanged": {
-      "properties": {
-        "clashes": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "copied": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "count": {
-          "format": "uint",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "done": {
-          "$ref": "#/$defs/Done"
-        },
-        "file": {
-          "type": "string"
-        },
-        "import": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ImportReport"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "key": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "done",
-        "file",
-        "copied",
-        "clashes",
-        "count"
-      ],
-      "type": "object"
-    },
-    "WorkEdit": {
-      "properties": {
-        "fields": {
-          "items": {
-            "$ref": "#/$defs/WorkField"
-          },
-          "type": "array"
-        },
-        "key": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "key",
-        "fields"
-      ],
-      "type": "object"
-    },
-    "WorkField": {
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "raw": {
-          "type": "boolean"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "value",
-        "raw"
-      ],
-      "type": "object"
-    },
-    "Works": {
-      "properties": {
-        "duplicates": {
-          "items": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "array"
-        },
-        "files": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "keywords": {
-          "items": {
-            "$ref": "#/$defs/KeywordCount"
-          },
-          "type": "array"
-        },
-        "separator": {
-          "type": "string"
-        },
-        "similar": {
-          "items": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "array"
-        },
-        "uncited": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "unknown": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "unread": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "works": {
-          "items": {
-            "$ref": "#/$defs/Work"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "files",
-        "works",
-        "uncited",
-        "unknown",
-        "keywords",
-        "similar",
-        "separator",
-        "duplicates",
-        "unread"
       ],
       "type": "object"
     }

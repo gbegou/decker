@@ -2,7 +2,7 @@
 // calls.
 //
 // As for documents (`decker.typ`), decker writes a presentation as calls of these
-// functions with plain values: lengths in points, colours, strings, content. How a slide
+// functions with plain values: lengths in points, colors, strings, content. How a slide
 // looks is decided here. The source of a presentation starts with
 //
 //   #import "decker.typ"
@@ -19,7 +19,7 @@
 #import "decker.typ"
 
 // ---------------------------------------------------------------------------------------
-// Colours and sizes
+// Colors and sizes
 // ---------------------------------------------------------------------------------------
 
 // The size of text where neither the paragraph, the placeholder nor the theme gives one.
@@ -27,7 +27,7 @@
 // What stands out where the theme has no accent: the header of a table, the current
 // section of a plan.
 #let default-accent = rgb("#1f4e8c")
-// The sections of a plan that are not the current one, where the plan sets no colour.
+// The sections of a plan that are not the current one, where the plan sets no color.
 #let default-other = luma(140)
 // The space between the edge of a text box and its text: what PowerPoint leaves.
 #let text-inset = (x: 7.2pt, y: 3.6pt)
@@ -155,17 +155,17 @@
 // and the places of its letters are read as if the element were not turned.
 #let own(body) = box(width: 100%, height: 100%, body)
 
-// Something on a page that is not seen and takes no room: the list of works, which
-// Typst wants somewhere when a work is cited.
+// Something on a page that is not seen and takes no room: the list of entries, which
+// Typst wants somewhere when an entry is cited.
 #let unseen(body) = place(hide(box(height: 0pt, clip: true, body)))
 
 // An element Typst refused, with what it said, in its place.
 #let broken(message) = block(
   width: 100%,
   height: 100%,
-  stroke: 0.5pt + decker.problem-colour,
+  stroke: 0.5pt + decker.problem-color,
   inset: 6pt,
-  text(fill: decker.problem-colour, size: 12pt, message),
+  text(fill: decker.problem-color, size: 12pt, message),
 )
 
 // ---------------------------------------------------------------------------------------
@@ -205,7 +205,7 @@
 }
 
 // A box of text. `paragraphs` are contents (see `paragraph`); `vertical` is where they sit
-// (`top`, `horizon`, `bottom`); `size`, `font`, `colour` and `bold` are what the
+// (`top`, `horizon`, `bottom`); `size`, `font`, `color` and `bold` are what the
 // placeholder and the theme give the text.
 #let text-box(
   paragraphs,
@@ -215,12 +215,12 @@
   shrink: false,
   size: text-size,
   font: none,
-  colour: black,
+  color: black,
   bold: false,
 ) = block(width: 100%, height: 100%, fill: fill, stroke: stroke, inset: text-inset, {
   // The bold of Fira Sans is very black in the size of a title: its semibold is enough.
   let heavy = if font != none and is-fira(font) { "semibold" } else { "bold" }
-  set text(size: size, fill: colour, weight: if bold { heavy } else { "regular" })
+  set text(size: size, fill: color, weight: if bold { heavy } else { "regular" })
   let body = in-font(font, paragraphs.join(parbreak()))
   align(vertical, if shrink { shrunk(body) } else { body })
 })
@@ -351,7 +351,7 @@
 
 // A table filling its box. `cells` are in reading order, each `(row:, colspan:, rowspan:,
 // fill:, body:, there:)` (a cell not `there` keeps its room, unseen); `widths` and `aligns` are per column; the first `header` rows take the
-// accent and bold white text, unless a cell has a colour of its own.
+// accent and bold white text, unless a cell has a color of its own.
 #let table-box(
   cells,
   columns: 1,
@@ -361,19 +361,19 @@
   header: 0,
   stroke: none,
   size: none,
-  colour: none,
+  color: none,
   accent: none,
   caption: none,
 ) = {
   set text(size: size) if size != none
-  set text(fill: colour) if colour != none
+  set text(fill: color) if color != none
   let accent = if accent == none { default-accent } else { accent }
   let cell-of(cell) = {
     let head = cell.row < header
     let fill = if cell.fill != none { cell.fill } else if head { accent } else { none }
     let body = if head { text(fill: white, weight: "bold", cell.body) } else { cell.body }
     // Between two filled cells that touch, screens show a pale hair: a line of the same
-    // colour covers it, where the table has no lines of its own.
+    // color covers it, where the table has no lines of its own.
     let edge = if stroke == none and fill != none { (stroke: 0.5pt + fill) } else { (:) }
     if cell.there { table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: fill, ..edge, body) } else {
       table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: none, stroke: none, hide(body))
@@ -391,25 +391,25 @@
 }
 
 // A displayed formula, centred in its box and made smaller if it does not fit.
-#let formula(size: none, colour: none, body) = {
+#let formula(size: none, color: none, body) = {
   set text(size: size) if size != none
-  set text(fill: colour) if colour != none
+  set text(fill: color) if color != none
   align(center + horizon, fitted(body))
 }
 
 // Typst markup written by the person, in its box from the top left, made smaller if it
 // does not fit.
-#let typst-box(colour: none, body) = {
-  set text(fill: colour) if colour != none
+#let typst-box(color: none, body) = {
+  set text(fill: color) if color != none
   fitted(body)
 }
 
-// The list of the works cited, in its box, smaller if it does not fit. `list` is the
+// The list of the entries cited, in its box, smaller if it does not fit. `list` is the
 // call of Typst's `bibliography`, or none when another element shows it already or the
 // presentation has no bibliography.
-#let references(size: 18pt, colour: none, list) = {
+#let references(size: 18pt, color: none, list) = {
   set text(size: size)
-  set text(fill: colour) if colour != none
+  set text(fill: color) if color != none
   if list == none {
     text(fill: default-other, style: "italic", [The list of references is shown once, where the presentation's bibliography is.])
   } else {
@@ -419,9 +419,9 @@
 
 // The sections of the presentation, the current one stressed. `entries` are `(level:,
 // title:, current:)`; subsections are indented under their section.
-#let plan(entries, size: none, colour: none, highlight: none, accent: none) = {
+#let plan(entries, size: none, color: none, highlight: none, accent: none) = {
   set text(size: size) if size != none
-  let other = if colour == none { default-other } else { colour }
+  let other = if color == none { default-other } else { color }
   let stressed = if highlight != none { highlight } else if accent != none { accent } else { default-accent }
   block(width: 100%, height: 100%, inset: text-inset, {
     // Before the first section is named, the slide says what fills it rather than stay blank.

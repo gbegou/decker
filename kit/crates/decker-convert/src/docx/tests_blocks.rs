@@ -156,13 +156,13 @@ fn references_show_the_numbers_worked_out() {
 fn a_reference_to_nothing_is_reported() {
     let (written, parts) = exported("+++\n+++\n\nSee @fig:none.\n");
     let codes: Vec<&str> = written.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
-    // `@fig:none` names no label: it is read as a citation of a work not in a bibliography.
+    // `@fig:none` names no label: it is read as a citation of an entry not in a bibliography.
     assert!(codes.contains(&"docx.citation"), "{codes:?}");
     assert!(part(&parts, "word/document.xml").contains("?fig:none"));
 }
 
 #[test]
-fn citations_are_numbers_linked_to_the_list_of_works() {
+fn citations_are_numbers_linked_to_the_list_of_entries() {
     let document = body(PAPER);
     assert!(document.contains("w:anchor=\"_Cite1_stokes1847\""), "{document}");
     assert!(document.contains(">[</w:t>"), "{document}");

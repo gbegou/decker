@@ -150,7 +150,7 @@
     insertVideo: () => void insertVideo(),
     insertFormula,
     insertCitation: () => canvas?.name(),
-    addWorks: () => worksField?.click(),
+    addBibEntries: () => bibFileField?.click(),
     createWithLayouts: () => onlayouts(),
     saveLayouts: () => void saveLayouts(),
     presentWithTalk: (fromHere) => void present(fromHere),
@@ -286,15 +286,15 @@
   }
 
   /** The file input that asks for a `.bib` file; the command clicks it. */
-  let worksField: HTMLInputElement | undefined = $state();
+  let bibFileField: HTMLInputElement | undefined = $state();
 
-  /** Adds the works of the file chosen to the presentation. */
-  async function worksChosen(): Promise<void> {
-    const file = worksField?.files?.[0];
-    if (!worksField || !file) return;
-    await presentation.importWorks(await file.text());
+  /** Adds the entries of the file chosen to the presentation. */
+  async function bibFileChosen(): Promise<void> {
+    const file = bibFileField?.files?.[0];
+    if (!bibFileField || !file) return;
+    await presentation.importBibEntries(await file.text());
     // The same file can be chosen again.
-    worksField.value = "";
+    bibFileField.value = "";
     canvas?.focus();
   }
 
@@ -396,7 +396,7 @@
     />
   {/if}
 
-  <input bind:this={worksField} type="file" accept=".bib,.json" hidden data-works-file onchange={() => void worksChosen()} />
+  <input bind:this={bibFileField} type="file" accept=".bib,.json" hidden data-bib-file onchange={() => void bibFileChosen()} />
   <FileNews file={presentation} {work} />
 
   <div class="middle">

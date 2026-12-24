@@ -127,7 +127,7 @@ pub struct OpenPresentation {
     /// The step a script has open: the depth of the history when it began, and its name
     /// (see `script.rs`).
     step: Option<(usize, String)>,
-    /// The person's master library of works, read when a work is first looked for.
+    /// The person's master library of entries, read when an entry is first looked for.
     library: Library,
     /// The spell checking: what was found in each text, and what the window was told.
     spelling: SlideSpelling,

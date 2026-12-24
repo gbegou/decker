@@ -65,7 +65,7 @@ running: Running,
  */
 notes: Notes, 
 /**
- * Citations and the list of works cited.
+ * Citations and the list of entries cited.
  */
 citations: Citations, 
 /**

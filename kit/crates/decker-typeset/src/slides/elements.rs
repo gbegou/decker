@@ -34,7 +34,7 @@ fn labelled(body: Content, element: ElementId) -> Content {
 /// How an element is shown on a page: its look, and how many of its parts have come.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Shown {
-    /// Its place, turn and colours.
+    /// Its place, turn and colors.
     pub(super) look: Look,
     /// How many of its parts show, when it comes part by part and not all are there by
     /// themselves; `None` for all of it.

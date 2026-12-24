@@ -110,7 +110,7 @@ Each crate has a small public face; the rest is private.
 
 A paragraph is a list of **inline elements**, not a string with marks in it:
 
-- `Run`: characters with their style (bold, italic, a named style, colour, a link…);
+- `Run`: characters with their style (bold, italic, a named style, color, a link…);
 - `Math` (a formula in Typst math);
 - `Note` (a footnote or endnote, itself inline elements);
 - `Citation` (keys, locator, form), `Reference` (to a label, with its wording),
@@ -293,7 +293,7 @@ line and any git host work on it too.
 A document can be edited **visually** (the page) or **as source** (its Markdown with Typst
 formulas), switching at any time. Both are views of one session.
 
-- The source pane is a code editor (CodeMirror): colouring for Markdown, the TOML header
+- The source pane is a code editor (CodeMirror): coloring for Markdown, the TOML header
   and Typst math; completion from the session's queries (labels, citations, acronyms,
   notations, Typst symbols); diagnostics underlined where they are.
 - The typeset pages stand beside it, live. A click on the page goes to its source and back

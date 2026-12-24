@@ -25,35 +25,35 @@ pub struct Numbers {
     blocks: HashMap<BlockId, String>,
     /// What a reference to a label prints: `Section 3.2`.
     references: HashMap<String, String>,
-    /// The rank of a cited work in the list of works.
-    works: HashMap<String, usize>,
-    /// The works cited, in the order of the list.
+    /// The rank of a cited work in the list of entries.
+    entries: HashMap<String, usize>,
+    /// The entries cited, in the order of the list.
     cited: Vec<String>,
 }
 
-/// The works a text cites and how many notes it has, those inside its notes included.
-fn cited_in(text: &Text, works: &mut Vec<String>, notes: &mut usize) {
+/// The entries a text cites and how many notes it has, those inside its notes included.
+fn cited_in(text: &Text, entries: &mut Vec<String>, notes: &mut usize) {
     for inline in text.inlines() {
         match &inline.kind {
-            InlineKind::Citation(citation) => works.extend(citation.items.iter().map(|item| item.key.clone())),
+            InlineKind::Citation(citation) => entries.extend(citation.items.iter().map(|item| item.key.clone())),
             InlineKind::Note(note) => {
                 *notes += 1;
-                cited_in(&note.content, works, notes);
+                cited_in(&note.content, entries, notes);
             }
             _ => {}
         }
     }
 }
 
-/// The works some blocks cite, in order, and how many notes they have.
+/// The entries some blocks cite, in order, and how many notes they have.
 pub fn cited(blocks: &[Block]) -> (Vec<String>, usize) {
-    let (mut works, mut notes) = (Vec::new(), 0);
+    let (mut entries, mut notes) = (Vec::new(), 0);
     for block in blocks {
         for text in block.kind.parts().iter().filter_map(|part| block.kind.text(part)) {
-            cited_in(text, &mut works, &mut notes);
+            cited_in(text, &mut entries, &mut notes);
         }
     }
-    (works, notes)
+    (entries, notes)
 }
 
 impl Numbers {
@@ -103,12 +103,12 @@ impl Numbers {
         numbers
     }
 
-    /// Adds works to the end of the list, each once.
-    fn list(&mut self, works: &[String]) {
-        for work in works {
-            if !self.works.contains_key(work) {
-                self.cited.push(work.clone());
-                self.works.insert(work.clone(), self.cited.len());
+    /// Adds entries to the end of the list, each once.
+    fn list(&mut self, entries: &[String]) {
+        for entry in entries {
+            if !self.entries.contains_key(entry) {
+                self.cited.push(entry.clone());
+                self.entries.insert(entry.clone(), self.cited.len());
             }
         }
     }
@@ -193,7 +193,7 @@ fn references(source: &str, numbers: &Numbers, own: &HashSet<&str>) -> String {
         let end = call.find(">);").map_or(call.len(), |end| end + 3);
         let name = call[..end].split_once('<').and_then(|(_, name)| name.strip_suffix(">);")).unwrap_or_default();
         if call.starts_with("#cite") {
-            let rank = numbers.works.get(name).map_or_else(|| PROVISIONAL.to_string(), usize::to_string);
+            let rank = numbers.entries.get(name).map_or_else(|| PROVISIONAL.to_string(), usize::to_string);
             let _ = write!(out, "\\[{rank}\\]");
         } else if own.contains(name) {
             out.push_str(&call[..end]);
@@ -227,8 +227,8 @@ fn numbered(source: &str, block: &Block, numbers: &Numbers) -> String {
 /// text prints their numbers without them.
 pub fn unseen_citations(numbers: &Numbers) -> String {
     let mut out = String::from("#place(hide[");
-    for work in &numbers.cited {
-        let _ = write!(out, "#cite(<{work}>) ");
+    for entry in &numbers.cited {
+        let _ = write!(out, "#cite(<{entry}>) ");
     }
     out.push_str("])\n\n");
     out

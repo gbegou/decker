@@ -163,7 +163,7 @@ test("the look of a box is given to another; the boxes of one kind are selected 
   await run(page, "Edit", "copyStyle");
   await pick(page, 1);
   await run(page, "Edit", "pasteStyle");
-  await settled(page, file, (all) => /#aa0000/.test(all[1].text), "the second box in the colour of the first");
+  await settled(page, file, (all) => /#aa0000/.test(all[1].text), "the second box in the color of the first");
 
   await run(page, "Edit", "selectSameKind");
   await run(page, "Arrange", "alignLeft");
@@ -293,9 +293,13 @@ test("each panel of the View menu opens and closes, and the zoom comes back", as
 
 test("the last command is done again, and the fields of the footer and the references have their commands", async () => {
   const { page, file } = await rig.open();
+  const frames = page.locator("rect.frame[data-element]");
+  const count = () => frames.count();
+  // The canvas keeps the elements of the first slide for a moment after the click: counted
+  // then, they are not those of the second.
+  const first = await frames.first().getAttribute("data-element");
   await page.locator("[data-slide-item]").nth(1).click();
-  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 0, "the elements of the slide");
-  const count = () => page.locator("rect.frame[data-element]").count();
+  await until(async () => (await count()) > 0 && (await frames.first().getAttribute("data-element")) !== first, "the elements of the slide");
   const before = await count();
   await run(page, "Insert", "insertEllipse");
   await until(async () => (await count()) === before + 1, "the ellipse");

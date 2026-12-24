@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { libraryOptions, type OpenLibrary } from "$ui/library/open.svelte";
-  import type { WorkEdit } from "$ui/wire/WorkEdit";
+  import type { BibEntryEdit } from "$ui/wire/BibEntryEdit";
   import { say } from "$ui/words/words";
   import type { LibraryBackend } from "./backend";
   import type { Tools } from "./tools";
@@ -16,7 +16,7 @@
     tools: Tools;
     /** What to look up at once; empty to have it typed. */
     text: string;
-    onfound: (record: WorkEdit) => void;
+    onfound: (record: BibEntryEdit) => void;
     oncancel: () => void;
   }
   let { backend, library, tools, text, onfound, oncancel }: Props = $props();

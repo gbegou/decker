@@ -1,5 +1,5 @@
 """Slides from Python beyond text: shapes, videos, Typst figures, tables, the plan and the
-references; and builds (appear, disappear, move, colour), checked before anything is sent,
+references; and builds (appear, disappear, move, color), checked before anything is sent,
 each one step of undo, undone whole when the program refuses a part."""
 
 from __future__ import annotations

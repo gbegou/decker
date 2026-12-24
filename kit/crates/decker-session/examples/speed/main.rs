@@ -212,7 +212,7 @@ fn memory() -> u64 {
     line.and_then(|line| line.split_whitespace().next()?.parse::<u64>().ok()).map_or(0, |kilobytes| kilobytes / 1024)
 }
 
-/// A citation of one work.
+/// A citation of one entry.
 fn cited(key: &str) -> Citation {
     let item = CitationItem { key: key.to_string(), ..CitationItem::default() };
     Citation { items: vec![item], form: CitationForm::Parenthetical }

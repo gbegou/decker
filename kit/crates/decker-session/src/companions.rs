@@ -2,7 +2,7 @@
 //! bibliography files.
 //!
 //! They are read once when the document is opened and again when they change, and kept
-//! here in the forms their users need: the typesetter wants the works that can be cited
+//! here in the forms their users need: the typesetter wants the entries that can be cited
 //! and the notations as a Typst module ([`Companions::options`]), completion wants the
 //! entries ([`Bibliography::file`]).
 //!
@@ -248,11 +248,11 @@ mod tests {
     }
 
     #[test]
-    fn the_works_of_a_bibliography_can_be_cited_and_a_missing_file_is_said() {
+    fn the_entries_of_a_bibliography_can_be_cited_and_a_missing_file_is_said() {
         let (_place, folder) = folder(&[("references.bib", "@book{knuth1984, title = {The TeXbook}, year = 1984}")]);
         let mut companions = Companions::of(&folder);
         companions.read_bibliography(&folder, &["references.bib".into(), "lost.bib".into()]);
-        assert!(companions.options("en").works.contains("knuth1984"));
+        assert!(companions.options("en").entries.contains("knuth1984"));
         assert_eq!(companions.bibliography[0].file.entries().count(), 1);
         let codes: Vec<&str> = companions.diagnostics().map(|one| one.code).collect();
         assert_eq!(codes, ["bibliography.unreadable"]);

@@ -169,7 +169,7 @@ are in `kit/apps/ui/src/words/`. The last column says what the word replaces, or
 
 | Word | What it is | Not |
 |---|---|---|
-| **Entry** | an item of the bibliography, as in BibTeX | work, reference; `Work` in the code |
+| **Entry** | an item of the bibliography, as in BibTeX | reference; "work" is the publication itself, of which several entries can be records |
 | **Citation** | the mark in the text that points to an entry | reference |
 | **Citation key** | the name an entry is cited by (`smith2020`) | key alone, where another key is near |
 | **Cross-reference** | a pointer to a figure, a table, an equation or a section of the document | reference |

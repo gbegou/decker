@@ -1,6 +1,6 @@
 //! The file as written: one structure per table of the TOML.
 //!
-//! These mirror the model with what the file wants different: texts as Markdown, colours
+//! These mirror the model with what the file wants different: texts as Markdown, colors
 //! as `#rrggbb`, rectangles as `[x, y, width, height]`, nothing written for what is empty,
 //! no ids. `serde` turns them into TOML and back; the `#[serde(...)]` lines say how:
 //! `default` lets a field be absent from the file, `skip_serializing_if` leaves out what
@@ -109,7 +109,7 @@ pub(super) struct AuthorRecord {
     pub corresponding: bool,
 }
 
-/// The fonts and colours of a theme or a layout, as written.
+/// The fonts and colors of a theme or a layout, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct StyleRecord {
@@ -119,7 +119,7 @@ pub(super) struct StyleRecord {
     /// The size, in points.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,
-    /// The colour of text.
+    /// The color of text.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
     /// The accent.
@@ -145,7 +145,7 @@ pub(super) struct PlaceholderRecord {
     /// Whether its text is bold.
     #[serde(skip_serializing_if = "is_default")]
     pub bold: Option<bool>,
-    /// The colour of its text.
+    /// The color of its text.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
     /// The font of its text.
@@ -174,7 +174,7 @@ pub(super) struct ThemeRecord {
     /// Its background.
     #[serde(skip_serializing_if = "is_default")]
     pub background: Option<String>,
-    /// Its fonts and colours.
+    /// Its fonts and colors.
     #[serde(skip_serializing_if = "is_default")]
     pub style: StyleRecord,
     /// Its placeholders.
@@ -200,7 +200,7 @@ pub(super) struct LayoutRecord {
     /// Whether the theme's elements are hidden.
     #[serde(skip_serializing_if = "is_default")]
     pub hide_theme_elements: bool,
-    /// What it changes of the theme's fonts and colours.
+    /// What it changes of the theme's fonts and colors.
     #[serde(skip_serializing_if = "is_default")]
     pub style: StyleRecord,
     /// Its placeholders.
@@ -314,7 +314,7 @@ pub(super) struct ParagraphRecord {
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct StrokeRecord {
-    /// Its colour.
+    /// Its color.
     pub color: String,
     /// Its width.
     pub width: f64,
@@ -338,7 +338,7 @@ pub(super) struct StepRecord {
     /// The fill it takes.
     #[serde(skip_serializing_if = "is_default")]
     pub fill: Option<String>,
-    /// The colour of text it takes.
+    /// The color of text it takes.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
     /// How long it takes.
@@ -436,7 +436,7 @@ pub(super) struct ColumnRecord {
     pub width: Option<f64>,
 }
 
-/// The colour of a cell, as written.
+/// The color of a cell, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct FillRecord {
@@ -444,7 +444,7 @@ pub(super) struct FillRecord {
     pub row: usize,
     /// The column.
     pub column: usize,
-    /// The colour.
+    /// The color.
     pub color: String,
 }
 
@@ -487,7 +487,7 @@ pub(super) struct ElementRecord {
     /// Text box, shape: whether the text shrinks to fit.
     #[serde(skip_serializing_if = "is_default")]
     pub shrink: bool,
-    /// Text box, shape: the colour inside.
+    /// Text box, shape: the color inside.
     #[serde(skip_serializing_if = "is_default")]
     pub fill: Option<String>,
     /// Text box, shape, table: the line around, or between the cells.
@@ -544,10 +544,10 @@ pub(super) struct ElementRecord {
     /// Table, formula, plan: the size of the text.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,
-    /// Formula, plan: the colour of the text.
+    /// Formula, plan: the color of the text.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
-    /// Plan: the colour of the current section.
+    /// Plan: the color of the current section.
     #[serde(skip_serializing_if = "is_default")]
     pub highlight: Option<String>,
     /// Plan: `false` when the subsections are not listed.
@@ -565,7 +565,7 @@ pub(super) struct ElementRecord {
     /// Table: the columns.
     #[serde(skip_serializing_if = "is_default")]
     pub columns: Vec<ColumnRecord>,
-    /// Table: the cells with a colour.
+    /// Table: the cells with a color.
     #[serde(skip_serializing_if = "is_default")]
     pub fills: Vec<FillRecord>,
     /// Text box, shape: the paragraphs.

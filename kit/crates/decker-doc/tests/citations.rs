@@ -1,11 +1,11 @@
-//! Renaming the key of a work changes every citation of it, in texts and in notes, as one
+//! Renaming the key of an entry changes every citation of it, in texts and in notes, as one
 //! step that one undo takes back.
 
 use decker_doc::edit::{Command, Editor, Stamp};
 use decker_doc::{BlockKind, Document, Paragraph};
 use decker_text::{CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 
-/// A citation of the works `keys`, the first with a locator.
+/// A citation of the entries `keys`, the first with a locator.
 fn cite(keys: &[&str]) -> Inline {
     let items = keys
         .iter()

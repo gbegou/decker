@@ -79,7 +79,7 @@ impl OpenDocument {
         }
         let start = focus.offset.saturating_sub(back);
         let span = Span { block: focus.block, part: focus.part.clone(), start, end: focus.offset };
-        if offer.kind == Offered::LibraryWork {
+        if offer.kind == Offered::LibraryEntry {
             return self.cite_from_library(span, &offer.candidate.insert);
         }
         if offer.kind == Offered::Unlabelled {
@@ -88,7 +88,7 @@ impl OpenDocument {
         self.command(Command::Replace { span, text: Text::from_inlines(vec![offer.inline()]) })
     }
 
-    /// Copies a work of the person's library into the bibliography and cites it in the
+    /// Copies an entry of the person's library into the bibliography and cites it in the
     /// place of what was typed (`span`), as one step of undo.
     fn cite_from_library(&mut self, span: Span, key: &str) -> Result<bool, EditError> {
         self.typing = None;

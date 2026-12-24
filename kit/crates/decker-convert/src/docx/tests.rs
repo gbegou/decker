@@ -95,7 +95,7 @@ The end, where $E = m c^2$.
 $$ integral_0^oo e^(-x) dif x = 1 $$ {#eq:one}
 "#;
 
-/// The works `PAPER` cites.
+/// The entries `PAPER` cites.
 pub(super) const REFERENCES: &str =
     "@article{stokes1847, author={Stokes, G. G.}, title={On the theory of oscillatory waves}, \
      journal={Trans. Camb. Phil. Soc.}, year={1847}}\n\

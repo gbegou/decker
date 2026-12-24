@@ -6,7 +6,7 @@
 //!
 //! The file is TOML, which a person can read and which compares line by line between two
 //! versions. Texts are inline Markdown, as in `document.md` (see
-//! [`decker_text::markdown`]); colours are `#rrggbb`; rectangles are
+//! [`decker_text::markdown`]); colors are `#rrggbb`; rectangles are
 //! `[x, y, width, height]` in points (in fractions of the group, inside a group). What is
 //! empty, false or usual is not written.
 //!
@@ -109,8 +109,8 @@ pub enum FormatError {
     /// The file could not be written.
     #[error("the presentation cannot be written: {0}")]
     Write(#[from] toml::ser::Error),
-    /// A colour is not written `#rrggbb`.
-    #[error("the colour {0:?} cannot be read: it is written #rrggbb")]
+    /// A color is not written `#rrggbb`.
+    #[error("the color {0:?} cannot be read: it is written #rrggbb")]
     Color(String),
     /// An element has a `type` decker does not know.
     #[error("an element has the type {0:?}, which decker does not know")]
@@ -162,7 +162,7 @@ pub(crate) fn same_review(one: &Presentation, other: &Presentation) -> bool {
 /// # Errors
 ///
 /// A [`FormatError`] when the file is not valid TOML, has a field decker does not know,
-/// or a value that cannot be read (a colour, the type of an element).
+/// or a value that cannot be read (a color, the type of an element).
 pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Presentation, FormatError> {
     let record = toml::from_str(source)?;
     // Slides have no labels to refer to: `@name` is an acronym or a citation.

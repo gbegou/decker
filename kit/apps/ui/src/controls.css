@@ -4,7 +4,7 @@
  *
  * A plain `<button>`, `<input>` or `<select>` already looks right: a component adds a
  * class only for another kind (`class="main"`). A component's own `<style>` holds the
- * places of things (rows, columns, widths), not colours of buttons.
+ * places of things (rows, columns, widths), not colors of buttons.
  *
  * Nearly every selector is written `:where(…)`, which gives it no weight: whatever a
  * component says in its own `<style>` wins, without `!important`.

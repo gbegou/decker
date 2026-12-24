@@ -1,9 +1,9 @@
-//! Changing the bibliography of the open document: the works of a `.bib` file.
+//! Changing the bibliography of the open document: the entries of a `.bib` file.
 //!
 //! A change to a `.bib` file is a step of undo like any other. The file is written at
 //! once (a reference manager open beside decker would show it), and the step remembers
 //! what the file held before and after, so that undo and redo write it back. A change that
-//! also concerns the text (the key of a work renamed, a first file added to the title
+//! also concerns the text (the key of an entry renamed, a first file added to the title
 //! block) is part of the same step.
 
 use serde::{Deserialize, Serialize};
@@ -17,26 +17,26 @@ use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text
 
 use super::apply::{apply, Applied, Context};
 use super::{Done, Input, OpenDocument};
+use crate::bib_entries::BibEntryEdit;
 use crate::folder::FolderError;
 use crate::history::{FileEdit, Stepped};
-use crate::works::WorkEdit;
 
-/// The file a first work goes to when the document names no bibliography.
+/// The file a first entry goes to when the document names no bibliography.
 const NEW_FILE: &str = "references.bib";
 
-/// What a window asks to be done to the works.
+/// What a window asks to be done to the entries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum BibChange {
-    /// Adds a work (`old` is `None`), or replaces the work of key `old`. A new key in
-    /// `work` renames it, and the citations follow.
+    /// Adds an entry (`old` is `None`), or replaces the work of key `old`. A new key in
+    /// `entry` renames it, and the citations follow.
     Put {
-        /// The key the work has now, when it is changed.
+        /// The key the entry has now, when it is changed.
         old: Option<String>,
         /// What it becomes.
-        work: WorkEdit,
+        entry: BibEntryEdit,
     },
-    /// Deletes a work. Citations of it stay and are reported as unknown.
+    /// Deletes an entry. Citations of it stay and are reported as unknown.
     Remove {
         /// Its key.
         key: String,
@@ -53,24 +53,24 @@ pub enum BibChange {
         /// The keyword.
         keyword: String,
     },
-    /// Adds a copy of a work under a free key.
+    /// Adds a copy of an entry under a free key.
     Duplicate {
-        /// The key of the work to copy.
+        /// The key of the entry to copy.
         key: String,
     },
-    /// Gives a work another key; every citation of it, and every `crossref` to it, follows.
+    /// Gives an entry another key; every citation of it, and every `crossref` to it, follows.
     Rename {
         /// The key it has.
         key: String,
         /// The key it takes.
         new_key: String,
     },
-    /// Adds the works of a text, BibTeX, CSL-JSON or RIS, skipping those already there.
+    /// Adds the entries of a text, BibTeX, CSL-JSON or RIS, skipping those already there.
     Import {
         /// The text of the file, or what was pasted.
         text: String,
     },
-    /// Renames a keyword in every work of the file; a merge is a rename to a keyword that
+    /// Renames a keyword in every entry of the file; a merge is a rename to a keyword that
     /// exists.
     RenameKeyword {
         /// The keyword as written now.
@@ -78,23 +78,23 @@ pub enum BibChange {
         /// What it becomes.
         to: String,
     },
-    /// Takes a keyword out of every work of the file.
+    /// Takes a keyword out of every entry of the file.
     DeleteKeyword {
         /// The keyword.
         keyword: String,
     },
-    /// Copies works of the person's library into the file, as the text they were written in.
-    /// A work already there and the same is left; one that differs is replaced when `replace`
+    /// Copies entries of the person's library into the file, as the text they were written in.
+    /// An entry already there and the same is left; one that differs is replaced when `replace`
     /// is set, else reported as a clash and left.
     FromLibrary {
-        /// The keys of the works to copy.
+        /// The keys of the entries to copy.
         keys: Vec<String>,
-        /// Whether the library's work takes the place of the document's one of the same key.
+        /// Whether the library's entry takes the place of the document's one of the same key.
         replace: bool,
         /// Whether to put a citation of them at the caret, in the same step of undo.
         cite: bool,
     },
-    /// Removes the works of the file that the document never cites.
+    /// Removes the entries of the file that the document never cites.
     RemoveUncited,
     /// Puts entries given as BibTeX in the file, under the keys they have: what the library
     /// program sends for "Cite" and "Add to document". One already there and different is
@@ -114,7 +114,7 @@ pub enum BibChange {
         /// The keys that go.
         from: Vec<String>,
         /// What the entry becomes.
-        work: WorkEdit,
+        entry: BibEntryEdit,
     },
     /// Gives entries the keys a pattern makes (`[auth:lower][year]`), citations following.
     MakeKeys {
@@ -139,14 +139,14 @@ pub enum BibChange {
     },
 }
 
-/// What a change of the works did.
+/// What a change of the entries did.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
-pub struct WorkChanged {
+pub struct BibEntriesChanged {
     /// The revision of the document after it, as for a command.
     pub done: Done,
     /// The file that was changed.
     pub file: String,
-    /// The key of the work added or changed, when the change was about one.
+    /// The key of the entry added or changed, when the change was about one.
     pub key: Option<String>,
     /// What an import did.
     pub import: Option<ImportReport>,
@@ -154,14 +154,14 @@ pub struct WorkChanged {
     pub copied: Vec<String>,
     /// The keys the library has differently and that were left as they were.
     pub clashes: Vec<String>,
-    /// How many works a keyword change or a removal wrote again or took out.
+    /// How many entries a keyword change or a removal wrote again or took out.
     pub count: usize,
 }
 
-/// Why the works could not be changed. Nothing is changed then.
+/// Why the entries could not be changed. Nothing is changed then.
 #[derive(Debug, thiserror::Error)]
 pub enum BibliographyError {
-    /// The work or the key is not acceptable.
+    /// The entry or the key is not acceptable.
     #[error(transparent)]
     Bib(#[from] BibError),
     /// The file cannot be read or written.
@@ -188,7 +188,7 @@ impl OpenDocument {
                 false => Err(BibliographyError::NotListed(name.to_string())),
             };
         }
-        // The file that holds the work a change is about.
+        // The file that holds the entry a change is about.
         let key = match change {
             BibChange::Put { old, .. } => old.as_deref(),
             BibChange::Remove { key }
@@ -226,7 +226,7 @@ impl OpenDocument {
         Ok((name.to_string(), false))
     }
 
-    /// Changes the works of a bibliography file (`file`, or the one the change is about,
+    /// Changes the entries of a bibliography file (`file`, or the one the change is about,
     /// or the first, or a new `references.bib`). The file is written, the citations are
     /// renamed when a key is, and all of it is one step of undo.
     ///
@@ -238,7 +238,7 @@ impl OpenDocument {
         &mut self,
         file: Option<&str>,
         change: BibChange,
-    ) -> Result<WorkChanged, BibliographyError> {
+    ) -> Result<BibEntriesChanged, BibliographyError> {
         let (name, naming) = self.bibliography_target(file, &change)?;
         if matches!(change, BibChange::FromLibrary { .. }) {
             self.library.load(false);
@@ -276,7 +276,7 @@ impl OpenDocument {
     }
 
     /// The changes of the text that go with the file: the file named in the title block,
-    /// the citations of a renamed key, the citation of works copied from the library.
+    /// the citations of a renamed key, the citation of entries copied from the library.
     fn commands_for(&mut self, name: &str, naming: bool, applied: &Applied) -> Result<(), EditError> {
         if naming {
             let mut meta = self.document.meta.clone();
@@ -311,9 +311,9 @@ impl OpenDocument {
 }
 
 impl Applied {
-    /// What a change of the works did, as the window is told.
-    pub(crate) fn told(self, done: Done, file: String) -> WorkChanged {
-        WorkChanged {
+    /// What a change of the entries did, as the window is told.
+    pub(crate) fn told(self, done: Done, file: String) -> BibEntriesChanged {
+        BibEntriesChanged {
             done,
             file,
             key: self.key,
@@ -325,7 +325,7 @@ impl Applied {
     }
 }
 
-/// A citation of these works, as one piece of text to put at the caret.
+/// A citation of these entries, as one piece of text to put at the caret.
 fn citation_of(keys: &[String]) -> Text {
     let items = keys.iter().map(|key| CitationItem { key: key.clone(), prefix: String::new(), locator: String::new() });
     let citation = Citation { items: items.collect(), form: CitationForm::Parenthetical };

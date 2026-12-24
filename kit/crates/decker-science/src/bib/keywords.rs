@@ -1,12 +1,12 @@
-//! The keywords of works: reading the `keywords` field, comparing two spellings, and
-//! changing a keyword in every work of a file.
+//! The keywords of entries: reading the `keywords` field, comparing two spellings, and
+//! changing a keyword in every entry of a file.
 //!
 //! A BibTeX `keywords` field is one text, `turbulence, boundary layer`, with commas or
 //! semicolons between the words. The owner keeps one master file and wants one set of
-//! keywords, so this module answers three questions: what are the keywords of a work
+//! keywords, so this module answers three questions: what are the keywords of an entry
 //! ([`Keywords`]), are two spellings the same word ([`fold`] for suggestions, [`normal_form`]
 //! for near-duplicates), and how is a keyword renamed, merged or deleted over a whole file
-//! ([`BibSource::change_keyword`]). Only the works that have the keyword are written again,
+//! ([`BibSource::change_keyword`]). Only the entries that have the keyword are written again,
 //! and they keep the separator their file uses.
 //!
 //! ```
@@ -30,7 +30,7 @@ use super::{BibEntry, BibError};
 /// The separator used when nothing in a file shows which one it prefers.
 const DEFAULT_SEPARATOR: &str = ", ";
 
-/// The keywords of one work, and how the file separates them.
+/// The keywords of one entry, and how the file separates them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Keywords {
     /// The keywords, trimmed, in the order written, empty ones left out.
@@ -97,7 +97,7 @@ pub fn normal_form(text: &str) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
-/// The keywords of `entries`, each with how many works have it, spelled as written (so
+/// The keywords of `entries`, each with how many entries have it, spelled as written (so
 /// `Flow` and `flow` are two rows). Ordered by folded text, then by spelling.
 pub fn count_keywords<'a>(entries: impl Iterator<Item = &'a BibEntry>) -> Vec<(String, usize)> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -140,7 +140,7 @@ pub fn keywords_of(entry: &BibEntry) -> Keywords {
 }
 
 impl BibSource {
-    /// The separator the file uses between keywords: that of the first work that has two
+    /// The separator the file uses between keywords: that of the first entry that has two
     /// or more, or `, `.
     pub fn keyword_separator(&self) -> String {
         for entry in self.entries() {
@@ -152,8 +152,8 @@ impl BibSource {
         DEFAULT_SEPARATOR.to_string()
     }
 
-    /// Renames the keyword `from` to `to` in every work that has it (`to` of `None`
-    /// deletes it). A work that already has `to` just loses `from`. Returns how many works
+    /// Renames the keyword `from` to `to` in every entry that has it (`to` of `None`
+    /// deletes it). An entry that already has `to` just loses `from`. Returns how many entries
     /// were written again; the others are not touched, nor is the text of their fields.
     pub fn change_keyword(&mut self, from: &str, to: Option<&str>) -> usize {
         let from = from.trim();
@@ -180,7 +180,7 @@ impl BibSource {
         changed
     }
 
-    /// Sets the keywords of the work `key`; none removes the field. The work is not written
+    /// Sets the keywords of the entry `key`; none removes the field. The entry is not written
     /// again when they are already those.
     ///
     /// # Errors

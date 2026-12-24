@@ -95,7 +95,7 @@ pub enum ElementKind {
     Typst(TypstBox),
     /// The sections of the presentation, the current one stressed: a "plan".
     Outline(Outline),
-    /// The list of the works cited.
+    /// The list of the entries cited.
     References(References),
     /// Elements moved, resized and built together.
     Group(Group),

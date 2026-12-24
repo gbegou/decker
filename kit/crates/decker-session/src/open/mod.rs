@@ -40,7 +40,7 @@ mod source;
 mod spell;
 
 pub(crate) use apply::{apply, Applied, Context as BibContext};
-pub use bibliography::{BibChange, BibliographyError, WorkChanged};
+pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError};
 pub use input::{Copied, Input, Key, Selection, Shown};
 pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};
 pub use notations::{NotationsChanged, NotationsError};
@@ -115,7 +115,7 @@ pub struct OpenDocument {
     seen: Vec<Option<SystemTime>>,
     /// The spell checking: what was found, and what the window was told.
     spelling: Spelling,
-    /// The person's master library of works, as last read.
+    /// The person's master library of entries, as last read.
     library: Library,
     /// The step a script has open: the depth of the history when it began, and its name
     /// (see `script.rs`).

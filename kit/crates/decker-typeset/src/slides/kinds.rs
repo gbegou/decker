@@ -10,7 +10,7 @@ use decker_slides::{
 use super::elements::Shown;
 use super::page::Scene;
 use super::text::{align_value, text_look, TextLook};
-use super::{colour, maybe_colour, stroke, Writer};
+use super::{color, maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Piece, Value};
 use crate::write::is_sound;
 
@@ -62,7 +62,7 @@ impl Writer<'_> {
             .arg(kind)
             .named("width", Value::Pt(size.width))
             .named("height", Value::Pt(size.height))
-            .named("fill", maybe_colour(shown.look.fill.or(shape.fill)))
+            .named("fill", maybe_color(shown.look.fill.or(shape.fill)))
             .named("stroke", stroke(shape.stroke));
         call = match shape.kind {
             ShapeKind::Line | ShapeKind::Arrow => call.named("flip", shape.flip).named("reverse", shape.reverse),
@@ -140,7 +140,7 @@ impl Writer<'_> {
                     ("row", row.into()),
                     ("colspan", columns.into()),
                     ("rowspan", rows.into()),
-                    ("fill", maybe_colour(table_box.fill(row, column))),
+                    ("fill", maybe_color(table_box.fill(row, column))),
                     ("body", Value::Content(body)),
                     ("there", there.into()),
                 ]));
@@ -157,9 +157,9 @@ impl Writer<'_> {
             .named("aligns", Value::Array(aligns.collect()))
             .named("header", table.header_rows)
             .named("stroke", stroke(table_box.stroke))
-            .named("accent", maybe_colour(scene.layout.style.accent));
+            .named("accent", maybe_color(scene.layout.style.accent));
         if let Some(chosen) = scene.layout.style.color {
-            call = call.named("colour", colour(chosen));
+            call = call.named("color", color(chosen));
         }
         if let Some(size) = table_box.size.or(scene.layout.style.size) {
             call = call.named("size", Value::Pt(size));
@@ -198,9 +198,9 @@ impl Writer<'_> {
         }
         let mut call = Call::new("slides.plan")
             .arg(entries)
-            .named("colour", maybe_colour(outline.color))
-            .named("highlight", maybe_colour(outline.highlight))
-            .named("accent", maybe_colour(scene.layout.style.accent));
+            .named("color", maybe_color(outline.color))
+            .named("highlight", maybe_color(outline.highlight))
+            .named("accent", maybe_color(scene.layout.style.accent));
         if let Some(size) = outline.size.or(scene.layout.style.size) {
             call = call.named("size", Value::Pt(size));
         }
@@ -209,7 +209,7 @@ impl Writer<'_> {
 }
 
 impl Writer<'_> {
-    /// Writes the list of the works cited, at the first such element of the presentation;
+    /// Writes the list of the entries cited, at the first such element of the presentation;
     /// the others, and a presentation without a bibliography, show a line that says why
     /// the list is not there.
     ///
@@ -227,7 +227,7 @@ impl Writer<'_> {
         content_of(
             Call::new("slides.references")
                 .named("size", size)
-                .named("colour", maybe_colour(scene.layout.style.color))
+                .named("color", maybe_color(scene.layout.style.color))
                 .arg(list),
         )
     }
@@ -254,7 +254,7 @@ pub(super) fn formula(scene: &Scene, formula: &Formula, look: &Look) -> Content 
         call = call.named("size", Value::Pt(size));
     }
     if let Some(chosen) = look.color.or(formula.color).or(scene.layout.style.color) {
-        call = call.named("colour", colour(chosen));
+        call = call.named("color", color(chosen));
     }
     content_of(call.arg(math))
 }
@@ -278,11 +278,11 @@ impl Writer<'_> {
             markup.pieces.push(Piece::Markup(format!("#let step = {}\n", shown.revealed.unwrap_or(all))));
         }
         markup.pieces.push(Piece::Markup(typst.source.clone()));
-        // Its words are in the font and colour of the slide's text, until it says otherwise: black
+        // Its words are in the font and color of the slide's text, until it says otherwise: black
         // letters would not be seen on a dark layout.
         let mut call = Call::new("slides.typst-box");
         if let Some(chosen) = scene.layout.style.color {
-            call = call.named("colour", colour(chosen));
+            call = call.named("color", color(chosen));
         }
         content_of(call.arg(markup))
     }

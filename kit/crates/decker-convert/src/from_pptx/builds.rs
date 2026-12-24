@@ -12,7 +12,7 @@
 //! | transparency (`style.opacity` set) | the opacity |
 //! | a motion path (`animMotion`), a scale (`animScale`) | the rectangle |
 //! | a spin (`animRot`) | the rotation |
-//! | a colour of fill or of text (`animClr`) | the fill, the colour of the text |
+//! | a color of fill or of text (`animClr`) | the fill, the color of the text |
 //!
 //! Entrances of the paragraphs of a text, one a click in their order, are the text
 //! revealed paragraph by paragraph; in any other order, the text comes whole at the first.
@@ -51,9 +51,9 @@ enum Change {
     Scale(f64, f64),
     /// The rotation, by this many degrees.
     Turn(f64),
-    /// The fill, to this colour.
+    /// The fill, to this color.
     Fill(Color),
-    /// The colour of the text, to this colour.
+    /// The color of the text, to this color.
     Color(Color),
 }
 

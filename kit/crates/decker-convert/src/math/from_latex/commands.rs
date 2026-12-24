@@ -12,7 +12,7 @@ use super::{Problem, APPROXIMATED, REFERENCE, UNKNOWN_COMMAND};
 use crate::math::symbols::resolve;
 
 /// The commands that change nothing Typst shows, or nothing it can show, and are left
-/// out with their arguments: sizes, styles of display, breaks, colours, struts.
+/// out with their arguments: sizes, styles of display, breaks, colors, struts.
 const DROPPED: &[&str] = &[
     "displaystyle",
     "textstyle",

@@ -1,9 +1,9 @@
 //! Carrying what slides and layouts need from the folder of one presentation to the folder
-//! of another: the pictures and videos they name, the notations and works they use, the
+//! of another: the pictures and videos they name, the notations and entries they use, the
 //! Typst definitions they call.
 //!
 //! Nothing there already is replaced. A file whose name is taken by another gets a number,
-//! and the slides brought name the copy; a work whose key is taken by another work gets a
+//! and the slides brought name the copy; an entry whose key is taken by another entry gets a
 //! new key, and the citations brought follow. A notation, though, is one name for one
 //! meaning in a whole talk: when both have one, the talk's own stays, and the person is
 //! told ([`Carried::notations`]).
@@ -22,8 +22,8 @@ use super::reuse::ReuseError;
 use super::OpenPresentation;
 use crate::folder::{Folder, FolderError, PICTURES_FOLDER};
 
-/// The file of works made in a presentation that has none.
-const NEW_WORKS: &str = "references.bib";
+/// The file of entries made in a presentation that has none.
+const NEW_BIBLIOGRAPHY: &str = "references.bib";
 
 /// What a person should know once slides or layouts were brought. All empty when
 /// everything came along.
@@ -54,10 +54,10 @@ pub(super) fn carry(
     let mut carried = Carried::default();
     let renamed = carry_files(from.folder(), to, needs, &mut carried.missing)?;
     carried.notations = carry_notations(from, to, needs)?;
-    let (file, keys) = carry_works(from, to, target, needs)?;
+    let (file, keys) = carry_entries(from, to, target, needs)?;
     carried.definitions = carry_definitions(from, to, target, needs)?;
     brought.rename_files(&renamed);
-    brought.rename_works(&keys);
+    brought.rename_entries(&keys);
     brought.bibliography = file;
     Ok(carried)
 }
@@ -150,7 +150,7 @@ fn carry_notations(from: &OpenPresentation, to: &Folder, needs: &Needs) -> Resul
 }
 
 /// Whether two entries are the same work: the same DOI, or the same title.
-fn same_work(one: &BibEntry, other: &BibEntry) -> bool {
+fn same_bib_entry(one: &BibEntry, other: &BibEntry) -> bool {
     let plain = |entry: &BibEntry, field: &str| {
         let value = entry.get(field).unwrap_or_default().to_lowercase();
         value.chars().filter(|letter| letter.is_alphanumeric()).collect::<String>()
@@ -159,33 +159,33 @@ fn same_work(one: &BibEntry, other: &BibEntry) -> bool {
     same("doi") || same("title") || one == other
 }
 
-/// Adds the works that are cited and that the folder lacks to the first file of works of
-/// `target`, or to a new one, whose name is given. Also gives the new keys of the works whose
+/// Adds the entries that are cited and that the folder lacks to the first file of entries of
+/// `target`, or to a new one, whose name is given. Also gives the new keys of the entries whose
 /// key is another work's there.
-fn carry_works(
+fn carry_entries(
     from: &OpenPresentation,
     to: &Folder,
     target: &Presentation,
     needs: &Needs,
 ) -> Result<(Option<String>, BTreeMap<String, String>), ReuseError> {
     let mut keys = BTreeMap::new();
-    let work = |key: &str| from.companions().bibliography.iter().find_map(|file| file.file.entry(key));
+    let entry_of = |key: &str| from.companions().bibliography.iter().find_map(|file| file.file.entry(key));
     let mut own = Vec::new();
     for name in &target.meta.bibliography {
         own.push(BibSource::parse(&to.read_beside(name)?.unwrap_or_default()));
     }
-    // A CSL or YAML file of works cannot take a BibTeX entry.
+    // A CSL or YAML file of entries cannot take a BibTeX entry.
     let place = target.meta.bibliography.iter().position(|name| name.to_lowercase().ends_with(".bib"));
-    let file = place.map_or(NEW_WORKS.to_string(), |place| target.meta.bibliography[place].clone());
+    let file = place.map_or(NEW_BIBLIOGRAPHY.to_string(), |place| target.meta.bibliography[place].clone());
     let mut source = BibSource::parse(&to.read_beside(&file)?.unwrap_or_default());
-    let mut wanted: Vec<&BibEntry> = needs.works.iter().filter_map(|key| work(key)).collect();
+    let mut wanted: Vec<&BibEntry> = needs.entries.iter().filter_map(|key| entry_of(key)).collect();
     // An entry may take fields from another (`crossref`), which then comes too.
-    let parents: Vec<&BibEntry> = wanted.iter().filter_map(|entry| work(entry.get("crossref")?)).collect();
-    wanted.extend(parents.into_iter().filter(|parent| !needs.works.contains(&parent.key)));
+    let parents: Vec<&BibEntry> = wanted.iter().filter_map(|entry| entry_of(entry.get("crossref")?)).collect();
+    wanted.extend(parents.into_iter().filter(|parent| !needs.entries.contains(&parent.key)));
     let mut added = false;
     for entry in wanted {
         let there = own.iter().chain([&source]).find_map(|file| file.entry(&entry.key));
-        if there.is_some_and(|there| same_work(there, entry)) {
+        if there.is_some_and(|there| same_bib_entry(there, entry)) {
             continue;
         }
         let mut entry = entry.clone();

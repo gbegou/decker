@@ -73,8 +73,8 @@ impl Program {
 
     /// The keys of a library or a document.
     fn keys(&self, session: SessionId) -> Vec<String> {
-        match self.host.call(Call::Works { session }) {
-            Reply::Works(works) => works.works.into_iter().map(|work| work.key).collect(),
+        match self.host.call(Call::BibEntries { session }) {
+            Reply::BibEntries(entries) => entries.entries.into_iter().map(|entry| entry.key).collect(),
             other => panic!("{other:?}"),
         }
     }
@@ -119,7 +119,10 @@ fn a_library_is_chosen_opened_changed_and_exported_without_a_document() {
     let session = one.opens(None, kind);
     assert_eq!(one.keys(session), ["roe", "poe"]);
     let change = Box::new(BibChange::Remove { key: "poe".into() });
-    assert!(matches!(one.host.call(Call::ChangeWorks { session, file: None, change }), Reply::WorksChanged(_)));
+    assert!(matches!(
+        one.host.call(Call::ChangeBibEntries { session, file: None, change }),
+        Reply::BibEntriesChanged(_)
+    ));
     one.hears(session);
     let ManagerReply::State(state) = one.asks(ManagerCall::Step { session, back: true }) else { panic!("a state") };
     assert_eq!((state.undo, state.redo.as_deref()), (None, Some("Delete entry")));
@@ -130,7 +133,7 @@ fn a_library_is_chosen_opened_changed_and_exported_without_a_document() {
     let ManagerReply::Formatted(shown) = one.asks(formatted) else { panic!("entries") };
     assert!(shown[0].1.contains("(2001)"), "{shown:?}");
     assert_eq!(one.host.call(Call::Close { session }), Reply::Done);
-    assert!(matches!(one.host.call(Call::Works { session }), Reply::Failed(_)));
+    assert!(matches!(one.host.call(Call::BibEntries { session }), Reply::Failed(_)));
 }
 
 #[test]
@@ -195,8 +198,8 @@ fn an_entry_goes_to_the_document_another_program_has_open() {
 
     // The library changes: the document has another version, which is left until asked.
     let change = Box::new(BibChange::Remove { key: "poe".into() });
-    managers.host.call(Call::ChangeWorks { session, file: None, change });
-    let fields = vec![decker_session::WorkField { name: "title".into(), value: "Tides at sea".into(), raw: false }];
+    managers.host.call(Call::ChangeBibEntries { session, file: None, change });
+    let fields = vec![decker_session::BibEntryField { name: "title".into(), value: "Tides at sea".into(), raw: false }];
     managers.asks(ManagerCall::TakeFields { session, old: Some("roe".into()), kind: None, key: None, fields });
     assert_eq!(give(&["roe"], false), ManagerReply::Clashes(vec!["roe".into()]));
     assert_eq!(give(&["roe"], true), ManagerReply::Clashes(vec![]));

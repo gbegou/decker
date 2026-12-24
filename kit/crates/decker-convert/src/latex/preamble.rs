@@ -112,11 +112,11 @@ impl Writer<'_> {
         out
     }
 
-    /// The lines that load `natbib` and choose how the works are listed, for a
+    /// The lines that load `natbib` and choose how the entries are listed, for a
     /// document that names no class.
     fn natbib(&self) -> String {
         // The layout names a CSL style; LaTeX has its own. What matters most is kept:
-        // whether works are cited by number or by author and year.
+        // whether entries are cited by number or by author and year.
         let style = self.layout.citation_style.to_lowercase();
         let numbered =
             ["ieee", "numeric", "vancouver", "nature", "science", "ama"].iter().any(|name| style.contains(name));
@@ -159,7 +159,7 @@ fn class_line(name: &str, options: &[String]) -> String {
 }
 
 /// The line that loads `natbib` for a journal's class, with the options of its
-/// record; empty when the class loads it itself. (The style of the works is named
+/// record; empty when the class loads it itself. (The style of the entries is named
 /// with their list, in the body: `blocks.rs`.)
 fn journal_natbib(journal: &Journal) -> String {
     if journal.latex.not_loaded.iter().any(|name| name == "natbib") {

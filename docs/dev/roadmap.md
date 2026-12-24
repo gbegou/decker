@@ -78,7 +78,7 @@ looked at, what was found, what was fixed, what was left and why).
    done by keyboard and by mouse in the running apps: steps too many, words
    unclear, things hard to find, errors that do not say what to do.
 4. **Looks** (first done in [December 2026](audits/2026-12-looks.md)): each window, panel and menu seen in light and dark, small and
-   large: alignment, spacing, type, colour, icons; the typeset defaults of
+   large: alignment, spacing, type, color, icons; the typeset defaults of
    documents and slides.
 
 ## The switch (stage 9, only on the owner's word)

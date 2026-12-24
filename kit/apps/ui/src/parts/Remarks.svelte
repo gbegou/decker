@@ -1,5 +1,5 @@
 <!--
-  What decker has to say about a document or a presentation: works that are not
+  What decker has to say about a document or a presentation: entries that are not
   found, pictures that are missing, what the typesetter refuses. A click on a remark
   about a place goes there.
 -->

@@ -195,7 +195,7 @@ export function notices() {
     "Third-party notices of decker",
     "",
     "decker is under the MIT licence or the Apache licence 2.0, at your option (LICENSE-MIT,",
-    "LICENSE-APACHE). It carries the works below, each under its own licence, whose texts follow.",
+    "LICENSE-APACHE). It carries the entries below, each under its own licence, whose texts follow.",
     "The fonts carried by the typst-assets crate are under the licences in its NOTICE file below;",
     "those decker adds for slides are in part 4.",
     "",

@@ -1,4 +1,4 @@
-// decker Write from end to end: the bibliography manager. A work is pasted as BibTeX and
+// decker Write from end to end: the bibliography manager. An entry is pasted as BibTeX and
 // cited, the reference list shows on the page, the `.bib` on the disk holds it; its key is
 // renamed and the citation in `document.md` follows; one undo takes the rename back.
 
@@ -24,7 +24,7 @@ const glyphs = async (page) => ((await firstSheet(page)).match(/<use /g) ?? []).
 /** The text of a file of the folder, or nothing when it is not there. */
 const read = (folder, name) => readFile(join(folder, name), "utf8").catch(() => "");
 
-test("a work pasted as BibTeX is cited, listed on the page, renamed everywhere, and the rename is undone", async () => {
+test("an entry pasted as BibTeX is cited, listed on the page, renamed everywhere, and the rename is undone", async () => {
   const { page, file, folder } = await rig.open(TEXT);
   const panel = page.getByRole("region", { name: "Bibliography" });
   const before = await glyphs(page);
@@ -34,15 +34,15 @@ test("a work pasted as BibTeX is cited, listed on the page, renamed everywhere, 
   await panel.getByRole("button", { name: "Paste BibTeX" }).click();
   await panel.getByLabel("BibTeX or CSL-JSON").fill(BOOK);
   await panel.getByRole("button", { name: "Add entries" }).click();
-  const work = panel.getByRole("article", { name: "knuth1984" });
-  await work.waitFor();
+  const entry = panel.getByRole("article", { name: "knuth1984" });
+  await entry.waitFor();
   await until(async () => (await read(folder, "references.bib")).includes("@book{knuth1984,"), "the work in the file");
-  assert.match(await work.innerText(), /Not cited/);
+  assert.match(await entry.innerText(), /Not cited/);
 
   // Cite it at the caret: the reference list appears on the page.
   await atEndOfSecondParagraph(page);
-  await work.getByRole("button", { name: "Cite", exact: true }).click();
-  await until(async () => (await work.innerText()).includes("1 citation"), "the use to be counted");
+  await entry.getByRole("button", { name: "Cite", exact: true }).click();
+  await until(async () => (await entry.innerText()).includes("1 citation"), "the use to be counted");
   await until(async () => (await glyphs(page)) > before + 20, "the reference list on the page");
   await save(page);
   const cited = await readFile(file, "utf8");
@@ -50,7 +50,7 @@ test("a work pasted as BibTeX is cited, listed on the page, renamed everywhere, 
   assert.match(cited, /@knuth1984/);
 
   // Rename the key: the file and the citation follow.
-  await work.getByRole("button", { name: "Edit" }).click();
+  await entry.getByRole("button", { name: "Edit" }).click();
   const form = panel.getByRole("form", { name: "Edit" });
   await form.getByLabel("Citation key").fill("knuth84");
   await form.getByRole("button", { name: "Save" }).click();
@@ -76,7 +76,7 @@ test("an entry the file did not have is added without touching what the file hel
   const panel = page.getByRole("region", { name: "Bibliography" });
   await menu(page, "View", "toggleBibliography");
   await panel.getByRole("article", { name: "lamport1986" }).waitFor();
-  await menu(page, "Insert", "newWork");
+  await menu(page, "Insert", "newBibEntry");
   const form = panel.getByRole("form", { name: "New entry" });
   await form.getByLabel("Citation key").fill("knuth1984");
   await form.getByLabel("Title *").fill("The TeXbook");
@@ -88,7 +88,7 @@ test("an entry the file did not have is added without touching what the file hel
   await page.close();
 });
 
-/** A master library of two works, one with keywords written two ways. */
+/** A master library of two entries, one with keywords written two ways. */
 const LIBRARY = "% master\n@book{knuth1984,\n\tauthor = {Knuth, Donald E.},\n\ttitle = {The TeXbook},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
 
 /** Chooses the library file: the page asks for its path in a prompt. */
@@ -111,18 +111,18 @@ test("keywords are renamed in every work in one undo step, and merged", async ()
   await panel.getByLabel("New name (heat)").fill("thermal");
   await panel.getByRole("group", { name: "heat", exact: true }).getByRole("button", { name: "Rename" }).click();
   await until(async () => (await read(folder, "works.bib")).includes("{Flow, thermal}"), "the keyword renamed");
-  // Merge flow into Flow with the hint's button: both works follow, the other entry is untouched.
+  // Merge flow into Flow with the hint's button: both entries follow, the other entry is untouched.
   await panel.getByRole("button", { name: /Merge flow into Flow/ }).click();
   await until(async () => (await read(folder, "works.bib")).includes("keywords = {Flow; x}"), "the merge, with its own separator");
   const merged = await read(folder, "works.bib");
-  assert.ok(merged.endsWith("@book{c, title = {C}}\n"), "a work without keywords is not rewritten");
+  assert.ok(merged.endsWith("@book{c, title = {C}}\n"), "an entry without keywords is not rewritten");
   // One undo takes the merge back.
   await page.keyboard.press("Control+z");
   await until(async () => (await read(folder, "works.bib")).includes("keywords = {flow; x}"), "the merge undone");
   await page.close();
 });
 
-test("a work is cited from the library: the entry is copied as written, in one undo step", async () => {
+test("an entry is cited from the library: the entry is copied as written, in one undo step", async () => {
   const { page, file, folder } = await rig.open(`+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nText here.\n`, { "works.bib": "% mine\n" });
   const library = join(folder, "master.bib");
   await (await import("node:fs/promises")).writeFile(library, LIBRARY);
@@ -131,14 +131,14 @@ test("a work is cited from the library: the entry is copied as written, in one u
   await panel.getByRole("button", { name: "Library", exact: true }).click();
   await chooseLibrary(page, panel, library);
   assert.match(await read(rig.configFolder, "settings.toml"), /master\.bib/);
-  const work = panel.getByRole("article", { name: "knuth1984" });
-  await work.waitFor();
+  const entry = panel.getByRole("article", { name: "knuth1984" });
+  await entry.waitFor();
   await panel.getByLabel("Search…").fill("typesetting");
   await panel.getByRole("article", { name: "lamport1986" }).waitFor({ state: "detached" });
   await atEndOfSecondParagraph(page);
-  await work.getByRole("button", { name: "Cite", exact: true }).click();
-  const entry = "@book{knuth1984,\n\tauthor = {Knuth, Donald E.},\n\ttitle = {The TeXbook},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n";
-  await until(async () => (await read(folder, "works.bib")).includes(entry), "the entry copied as written");
+  await entry.getByRole("button", { name: "Cite", exact: true }).click();
+  const written = "@book{knuth1984,\n\tauthor = {Knuth, Donald E.},\n\ttitle = {The TeXbook},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n";
+  await until(async () => (await read(folder, "works.bib")).includes(written), "the entry copied as written");
   await save(page);
   assert.match(await readFile(file, "utf8"), /@knuth1984/);
   await panel.getByText("In document").waitFor();
@@ -166,7 +166,7 @@ test("a keyword is renamed in the library file, outside the undo history", async
   await until(async () => (await read(folder, "master.bib")).includes("keywords = {typesetting; flow}"), "the library file changed");
   const text = await read(folder, "master.bib");
   assert.ok(text.startsWith("% master\n@book{knuth1984,\n\tauthor"), "the rest of the file is as it was");
-  assert.ok(text.endsWith("keywords = {flow}}\n"), "the other work is not rewritten");
+  assert.ok(text.endsWith("keywords = {flow}}\n"), "the other entry is not rewritten");
   await page.close();
 });
 
@@ -184,38 +184,38 @@ test("the form suggests the keywords in use and writes the chosen one with the f
   await form.getByLabel("Add keyword").press("Enter");
   await form.getByRole("button", { name: "Save" }).click();
   await until(async () => (await read(folder, "works.bib")).includes("keywords = {Écoulement; heat}}"), "the keywords in the file");
-  // Filtering by a keyword hides the works without it.
+  // Filtering by a keyword hides the entries without it.
   await panel.getByRole("article", { name: "b" }).getByRole("button", { name: "heat" }).click();
   await panel.getByRole("article", { name: "c" }).waitFor({ state: "detached" });
   await panel.getByRole("article", { name: "a" }).waitFor();
   await page.close();
 });
 
-test("the form follows the work chosen, and asks before it drops what was typed", async () => {
+test("the form follows the entry chosen, and asks before it drops what was typed", async () => {
   const bib = BOOK + "@article{airy1841,\n  author = {Airy, George},\n  title = {Tides and waves},\n  journal = {Encyclopaedia Metropolitana},\n  year = 1841\n}\n";
   const { page, folder } = await rig.open(`+++\nbibliography = ["references.bib"]\n+++\n\n${TEXT}`, { "references.bib": bib });
   const panel = page.getByRole("region", { name: "Bibliography" });
   await menu(page, "View", "toggleBibliography");
-  const work = (key) => panel.getByRole("article", { name: key });
+  const entry = (key) => panel.getByRole("article", { name: key });
   const form = panel.getByRole("form");
   const title = form.getByLabel("Title *");
-  await work("airy1841").getByRole("button", { name: "Edit" }).click();
-  await until(async () => (await title.inputValue()) === "Tides and waves", "the fields of the first work");
-  // Nothing was typed: the other work takes its place at once.
-  await work("knuth1984").getByRole("button", { name: "Edit" }).click();
-  await until(async () => (await title.inputValue()).startsWith("The {TeX}book"), "the fields of the second work");
+  await entry("airy1841").getByRole("button", { name: "Edit" }).click();
+  await until(async () => (await title.inputValue()) === "Tides and waves", "the fields of the first entry");
+  // Nothing was typed: the other entry takes its place at once.
+  await entry("knuth1984").getByRole("button", { name: "Edit" }).click();
+  await until(async () => (await title.inputValue()).startsWith("The {TeX}book"), "the fields of the second entry");
   await panel.getByRole("button", { name: "New entry" }).click();
-  await until(async () => (await title.inputValue()) === "", "an empty form for a new work");
+  await until(async () => (await title.inputValue()) === "", "an empty form for a new entry");
 
   // With something typed, the form stays until the person says so.
   await title.fill("Half a title");
-  await work("airy1841").getByRole("button", { name: "Edit" }).click();
+  await entry("airy1841").getByRole("button", { name: "Edit" }).click();
   await panel.getByRole("button", { name: "Continue editing" }).click();
   assert.equal(await title.inputValue(), "Half a title");
-  await work("airy1841").getByRole("button", { name: "Edit" }).click();
+  await entry("airy1841").getByRole("button", { name: "Edit" }).click();
   await panel.getByRole("button", { name: "Discard" }).click();
-  await until(async () => (await title.inputValue()) === "Tides and waves", "the work asked for");
-  // What is saved is the work shown.
+  await until(async () => (await title.inputValue()) === "Tides and waves", "the entry asked for");
+  // What is saved is the entry shown.
   await title.fill("Tides");
   await form.getByRole("button", { name: "Save" }).click();
   await until(async () => (await read(folder, "references.bib")).includes("title = {Tides}"), "the change in the file");

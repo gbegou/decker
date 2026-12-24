@@ -9,7 +9,7 @@
 // elements, back to front); the first starts on the click; a step "with" the one before
 // starts with it, a step "after" it starts when it ends; each then waits its own delay.
 //
-// An element is drawn as pictures, one for each of its *states* (its size, its colours,
+// An element is drawn as pictures, one for each of its *states* (its size, its colors,
 // the parts revealed: see layers.rs in decker-typeset). Its place, turn and opacity are
 // worked out here for the picture to be put at; when the state changes too, the new
 // picture comes in over the old one (`mixed`).
@@ -163,7 +163,7 @@ export function eased(easing: Easing, share: number): number {
 
 /** An element at an instant of a click. */
 export interface Frame {
-  /** Where it is, how turned and how visible. (Its colours are those of its pictures.) */
+  /** Where it is, how turned and how visible. (Its colors are those of its pictures.) */
   look: Look;
   /** How much of the picture of the click is there over the picture of the click before, from 0 to 1. */
   mixed: number;

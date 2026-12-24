@@ -2,16 +2,16 @@
 <script lang="ts">
   import type { OpenLibrary } from "$ui/library/open.svelte";
   import { spellingFor } from "$ui/parts/bibliography/keywords";
-  import { authorsLine } from "$ui/parts/bibliography/works";
+  import { authorsLine } from "$ui/parts/bibliography/bibEntries";
   import type { KeywordCount } from "$ui/wire/KeywordCount";
-  import type { Work } from "$ui/wire/Work";
+  import type { BibEntryRow } from "$ui/wire/BibEntryRow";
   import { say } from "$ui/words/words";
   import type { Tools } from "./tools";
 
   interface Props {
     library: OpenLibrary;
     tools: Tools;
-    works: Work[];
+    entries: BibEntryRow[];
     /** The keywords in use, so that no other spelling is made. */
     known: KeywordCount[];
     onmerge: () => void;
@@ -20,16 +20,16 @@
     onexport: () => void;
     ondelete: () => void;
   }
-  let { library, tools, works, known, onmerge, onkeys, onexport, ondelete }: Props = $props();
+  let { library, tools, entries, known, onmerge, onkeys, onexport, ondelete }: Props = $props();
 
-  const keys = $derived(works.map((work) => work.key));
+  const keys = $derived(entries.map((entry) => entry.key));
   let word = $state("");
 
   async function addKeyword(): Promise<void> {
     const keyword = spellingFor(word, known);
     if (keyword.trim() === "") return;
     const done = await tools.run(async () => {
-      const done = await library.changeWorks({ type: "AddKeyword", value: { keys, keyword } });
+      const done = await library.changeBibEntries({ type: "AddKeyword", value: { keys, keyword } });
       return say("keywords.changed", { count: done.count });
     });
     if (done) word = "";
@@ -37,7 +37,7 @@
 </script>
 
 <div class="several">
-  <h2>{say("manager.chosen", { count: works.length })}</h2>
+  <h2>{say("manager.chosen", { count: entries.length })}</h2>
   <div class="tools">
     <button type="button" class="main" disabled={!tools.target} onclick={() => void tools.use(keys, true)}>{say("manager.cite")}</button>
     <button type="button" disabled={!tools.target} onclick={() => void tools.use(keys, false)}>{say("manager.add")}</button>
@@ -52,8 +52,8 @@
     <button type="submit" disabled={word.trim() === ""}>{say("manager.addKeyword")}</button>
   </form>
   <ul>
-    {#each works.slice(0, 50) as work (work.key)}
-      <li><strong>{authorsLine(work) || work.key}</strong> {work.year} · {work.title}</li>
+    {#each entries.slice(0, 50) as entry (entry.key)}
+      <li><strong>{authorsLine(entry) || entry.key}</strong> {entry.year} · {entry.title}</li>
     {/each}
   </ul>
 </div>
