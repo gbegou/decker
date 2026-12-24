@@ -18,7 +18,7 @@ name: string,
  */
 rect: Rect, 
 /**
- * How far it is turned clockwise about its centre, in degrees.
+ * How far it is rotated clockwise about its centre, in degrees.
  */
 rotation: number, 
 /**
@@ -38,7 +38,7 @@ reveal: Reveal | null,
  */
 language: string | null, 
 /**
- * Kept where it is: the canvas does not move, resize or turn it; it is still
+ * Kept where it is: the canvas does not move, resize or rotate it; it is still
  * selected and changed in its panel. (`serde(default)`: a window or a script that
  * does not know the field sends none, which is "not locked".)
  */

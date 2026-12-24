@@ -3,7 +3,7 @@ import type { Color } from "./Color";
 import type { Rect } from "./Rect";
 
 /**
- * What a step changes. What is left `None` keeps the look it had.
+ * What a step changes. What is left `None` keeps the appearance it had.
  */
 export type Changes = { 
 /**
@@ -11,7 +11,7 @@ export type Changes = {
  */
 rect: Rect | null, 
 /**
- * How far it is turned clockwise about its centre, in degrees.
+ * How far it is rotated clockwise about its centre, in degrees.
  */
 rotation: number | null, 
 /**

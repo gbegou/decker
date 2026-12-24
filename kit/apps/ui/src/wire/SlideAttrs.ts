@@ -18,7 +18,7 @@ name: string,
 layout: string | null, 
 /**
  * The slide starts a section of this name: PDF bookmarks, PowerPoint's sections, the
- * plan, the presenter's view.
+ * outline, the presenter's view.
  */
 section: string | null, 
 /**

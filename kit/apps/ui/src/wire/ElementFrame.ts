@@ -19,10 +19,10 @@ element: ElementId,
 group: ElementId | null, 
 /**
  * Its rectangle on the page, in points from the top left corner, before it is
- * turned.
+ * rotated.
  */
 rect: Rect, 
 /**
- * How far it is turned clockwise about the centre of `rect`, in degrees.
+ * How far it is rotated clockwise about the centre of `rect`, in degrees.
  */
 rotation: number, };

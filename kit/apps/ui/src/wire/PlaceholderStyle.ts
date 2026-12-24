@@ -4,7 +4,7 @@ import type { Color } from "./Color";
 import type { VerticalAlign } from "./VerticalAlign";
 
 /**
- * The look of the text of a placeholder. What is `None` comes from the theme's
+ * The style of the text of a placeholder. What is `None` comes from the theme's
  * placeholder of the same kind (see [`PlaceholderStyle::over`]).
  */
 export type PlaceholderStyle = { 

@@ -3,7 +3,7 @@ import type { GroupRow } from "./GroupRow";
 import type { LibraryNotation } from "./LibraryNotation";
 
 /**
- * The master notations file as the panel shows it.
+ * The notation library as the panel shows it.
  */
 export type NotationLibraryView = { 
 /**

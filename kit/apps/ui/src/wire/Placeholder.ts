@@ -3,7 +3,7 @@ import type { PlaceholderStyle } from "./PlaceholderStyle";
 import type { Rect } from "./Rect";
 
 /**
- * A named place of a layout, `title` or `body2`, with the look its text starts with.
+ * A named placeholder of a layout, `title` or `body2`, with the style its text starts with.
  */
 export type Placeholder = { 
 /**
@@ -11,12 +11,12 @@ export type Placeholder = {
  */
 name: string, 
 /**
- * Where it stands on the slide. `None` in a theme: the placeholder only gives the look
+ * Where it stands on the slide. `None` in a theme: the placeholder only gives the style
  * of its kind. `None` in a layout: it stands where the theme's of its kind does.
  */
 rect: Rect | null, 
 /**
- * The look of its text.
+ * The style of its text.
  */
 style: PlaceholderStyle, 
 /**

@@ -4,8 +4,8 @@ import type { Delta } from "./Delta";
 import type { Done } from "./Done";
 import type { EchoDelta } from "./EchoDelta";
 import type { InkChange } from "./InkChange";
+import type { LibraryKind } from "./LibraryKind";
 import type { MacroEvent } from "./MacroEvent";
-import type { MasterKind } from "./MasterKind";
 import type { Outside } from "./Outside";
 import type { PageView } from "./PageView";
 import type { Presenting } from "./Presenting";
@@ -17,4 +17,4 @@ import type { WindowRequest } from "./WindowRequest";
 /**
  * What an open document, project or presentation tells the app.
  */
-export type Event = { "type": "Done", "value": Done } | { "type": "Refused", "value": string } | { "type": "Delta", "value": Delta } | { "type": "Echo", "value": EchoDelta } | { "type": "Pages", "value": Array<PageView> } | { "type": "Shown", "value": Shown } | { "type": "Saved" } | { "type": "Outside", "value": Outside } | { "type": "SlideDelta", "value": SlideDelta } | { "type": "SlideShown", "value": SlideShown } | { "type": "Presenting", "value": Presenting } | { "type": "Ink", "value": InkChange } | { "type": "Library", "value": MasterKind } | { "type": "Macro", "value": MacroEvent } | { "type": "Assistant", "value": AssistantState } | { "type": "Window", "value": WindowRequest } | { "type": "Closed" } | { "type": "FileChanged" } | { "type": "MadeAgain", "value": string };
+export type Event = { "type": "Done", "value": Done } | { "type": "Refused", "value": string } | { "type": "Delta", "value": Delta } | { "type": "Echo", "value": EchoDelta } | { "type": "Pages", "value": Array<PageView> } | { "type": "Shown", "value": Shown } | { "type": "Saved" } | { "type": "Outside", "value": Outside } | { "type": "SlideDelta", "value": SlideDelta } | { "type": "SlideShown", "value": SlideShown } | { "type": "Presenting", "value": Presenting } | { "type": "Ink", "value": InkChange } | { "type": "Library", "value": LibraryKind } | { "type": "Macro", "value": MacroEvent } | { "type": "Assistant", "value": AssistantState } | { "type": "Window", "value": WindowRequest } | { "type": "Closed" } | { "type": "FileChanged" } | { "type": "MadeAgain", "value": string };

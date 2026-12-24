@@ -10,7 +10,7 @@ import type { Spot } from "./Spot";
  * behind the selected letters, the style typing takes.
  *
  * The caret and the boxes are in points of the page **as if the element were not
- * turned**: a window draws them turned with the element, by the rotation of its frame
+ * rotated**: a window draws them rotated with the element, by the rotation of its frame
  * about the centre of the frame (see [`ElementFrame`]).
  */
 export type TextShown = { 

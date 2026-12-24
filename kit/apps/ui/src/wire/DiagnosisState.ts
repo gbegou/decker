@@ -14,7 +14,7 @@ debug: boolean,
  */
 text: boolean, 
 /**
- * The log file that says the most now; `None` without a config folder.
+ * The log file that says the most now; `None` without a settings folder.
  */
 log_file: string | null, 
 /**

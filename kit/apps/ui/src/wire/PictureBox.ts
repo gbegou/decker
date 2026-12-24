@@ -16,10 +16,10 @@ picture: Picture,
  */
 mask: Mask, 
 /**
- * Drawn mirrored, left to right.
+ * Drawn flipped, left to right.
  */
 flip_horizontal: boolean, 
 /**
- * Drawn mirrored, top to bottom.
+ * Drawn flipped, top to bottom.
  */
 flip_vertical: boolean, };

@@ -26,7 +26,7 @@ background: Color | null,
  */
 elements: Array<Element>, 
 /**
- * The look of each kind of placeholder (`title`, `subtitle`, `body`). Those with a
+ * The style of each kind of placeholder (`title`, `subtitle`, `body`). Those with a
  * rectangle are also the placeholders of the theme used as a layout.
  */
 placeholders: Array<Placeholder>, };
