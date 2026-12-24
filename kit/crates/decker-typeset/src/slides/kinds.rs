@@ -1,5 +1,5 @@
 //! The kinds of elements but text boxes and groups: shapes, pictures, videos, tables,
-//! formulas, Typst markup and plans. One function each, writing a call of the template.
+//! formulas, Typst markup and outlines. One function each, writing a call of the template.
 
 use decker_doc::Align;
 use decker_slides::{
@@ -170,9 +170,9 @@ impl Writer<'_> {
         content_of(call)
     }
 
-    /// Writes a plan: the sections of the presentation, the slide's own stressed, and
-    /// the subsections of that one under it when the plan asks for them.
-    pub(super) fn plan(&mut self, scene: &Scene, outline: &Outline) -> Content {
+    /// Writes an outline: the sections of the presentation, the slide's own stressed, and
+    /// the subsections of that one under it when the outline asks for them.
+    pub(super) fn outline(&mut self, scene: &Scene, outline: &Outline) -> Content {
         let sections = self.presentation.outline();
         // The section and the subsection the slide is in: the last of each that starts
         // at or before it (a subsection only if it comes after that section).
@@ -196,7 +196,7 @@ impl Writer<'_> {
                 ("current", stressed.into()),
             ]));
         }
-        let mut call = Call::new("slides.plan")
+        let mut call = Call::new("slides.outline")
             .arg(entries)
             .named("color", maybe_color(outline.color))
             .named("highlight", maybe_color(outline.highlight))

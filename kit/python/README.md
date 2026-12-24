@@ -171,7 +171,7 @@ decker.create_presentation("new.dks", title="Tides", layouts="lab.dkl")
 Every kind of element can be added: `slide.add_text`, `add_math` (or `add_formula`), `add_shape("star")`
 (rectangle, ellipse, line, arrow, triangle, diamond, pentagon, hexagon, star, callout, block arrow),
 `add_image` (or `add_picture`), `add_video(path)`, `add_figure(typst_markup)`, `add_table([["Run", "Height"], ["1", "2.5 m"]])`,
-`add_outline()` (the plan) and `add_references()`. Without a place, an element goes where Stage puts one.
+`add_outline()` (the sections) and `add_references()`. Without a place, an element goes where Stage puts one.
 
 Builds, click by click:
 

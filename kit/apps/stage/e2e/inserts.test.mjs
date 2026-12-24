@@ -74,19 +74,19 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   assert.equal(await page.locator("aside.right button.error").count(), 0);
 });
 
-test("a plan slide, a section and the slide number on the layout", async () => {
+test("an outline slide, a section and the slide number on the layout", async () => {
   const { page, file } = await rig.open();
   await showSecond(page);
   const count = (await slides(page)).length;
-  await menu(page, "Slide", "newPlanSlide");
-  await until(async () => (await slides(page)).length === count + 1, "the plan slide");
+  await menu(page, "Slide", "newOutlineSlide");
+  await until(async () => (await slides(page)).length === count + 1, "the outline slide");
   await menu(page, "Slide", "newSectionSlide");
   await until(async () => (await slides(page)).length === count + 2, "the section slide");
   // Its title is selected: what is typed names the section too.
   await page.keyboard.type("Results");
   await menu(page, "Insert", "insertSlideNumber");
   const toml = await saved(page, file);
-  assert.match(toml, /type = "plan"/);
+  assert.match(toml, /type = "outline"/);
   assert.match(toml, /section = "Results"/);
   assert.match(toml, /\{\{slide\}\} \/ \{\{slides\}\}/);
 });

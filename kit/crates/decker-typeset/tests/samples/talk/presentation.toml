@@ -90,7 +90,7 @@ placeholder = "subtitle"
 [[slides.elements.paragraphs]]
 text = "Ana Lopes, with @cfd"
 
-# Slide 2: a plan, then text with bullets that appear one click after the other, a
+# Slide 2: an outline, then text with bullets that appear one click after the other, a
 # formula with the notations, a citation.
 [[slides]]
 layout = "Title and content"
@@ -127,7 +127,7 @@ opacity = 1.0
 duration = 0.3
 
 [[slides.elements]]
-type = "plan"
+type = "outline"
 rect = [660.0, 129.6, 260.0, 200.0]
 
 [[slides.elements]]

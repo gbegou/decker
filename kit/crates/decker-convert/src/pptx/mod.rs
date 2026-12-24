@@ -149,7 +149,7 @@ struct Part {
     shape_id: u32,
     /// Where it is, in words, for the diagnostics: "Slide 3", "The layout “Title”".
     place: String,
-    /// The rank of the slide, from 0, for a slide: what its plan and its fields show.
+    /// The rank of the slide, from 0, for a slide: what its outline and its fields show.
     slide: Option<usize>,
 }
 

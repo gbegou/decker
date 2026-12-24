@@ -20,7 +20,7 @@ use crate::write::NumberedNotes;
 pub(super) struct Scene<'s> {
     /// The slide.
     pub(super) slide: SlideId,
-    /// The rank of the slide, from 0: where a plan is.
+    /// The rank of the slide, from 0: where an outline is.
     pub(super) index: usize,
     /// The click the page shows; `None` for the slide with no build played.
     pub(super) click: Option<u32>,

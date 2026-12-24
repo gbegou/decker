@@ -262,7 +262,7 @@ fn references_print_the_bibliography_once_without_a_title() {
 }
 
 #[test]
-fn a_plan_stresses_the_section_of_its_slide() {
+fn an_outline_stresses_the_section_of_its_slide() {
     let mut presentation = Presentation::new();
     let section = |title: &str| SlideAttrs { section: Some(title.into()), ..SlideAttrs::default() };
     presentation.push_slide(section("Tides"));

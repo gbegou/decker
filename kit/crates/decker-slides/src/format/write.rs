@@ -310,10 +310,10 @@ fn table_record(table_box: &TableBox, common: ElementRecord) -> ElementRecord {
     }
 }
 
-/// A plan as written.
+/// An outline as written.
 fn outline_record(outline: &Outline, common: ElementRecord) -> ElementRecord {
     ElementRecord {
-        kind: "plan".into(),
+        kind: "outline".into(),
         size: outline.size,
         color: color(outline.color),
         highlight: color(outline.highlight),

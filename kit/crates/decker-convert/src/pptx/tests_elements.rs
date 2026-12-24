@@ -212,10 +212,10 @@ fn typst_markup_is_a_placeholder_and_reported() {
 }
 
 #[test]
-fn a_plan_is_its_text_and_reported_once() {
+fn an_outline_is_its_text_and_reported_once() {
     let outline = Outline { size: None, color: None, highlight: None, subsections: false };
     let (_, diagnostics) = alone(at(0.0, 0.0, 100.0, 100.0), ElementKind::Outline(outline));
-    assert_eq!(codes(&diagnostics), ["pptx.plan"]);
+    assert_eq!(codes(&diagnostics), ["pptx.outline"]);
 }
 
 #[test]

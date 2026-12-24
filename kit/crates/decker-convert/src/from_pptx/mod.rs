@@ -32,7 +32,7 @@
 //! presentation, with these differences, which the format does not carry:
 //!
 //! - pictures come back under the names of the file (`media/image1.png`); a picture
-//!   PowerPoint does not take (SVG, PDF), a video, a plan and a Typst element that could
+//!   PowerPoint does not take (SVG, PDF), a video, an outline and a Typst element that could
 //!   not be shown come back as what stood in their place (a still picture, a text box);
 //!   a Typst element comes back whole, from the description of its placeholder;
 //! - every layout belongs to the first theme (the file has one master), and those of

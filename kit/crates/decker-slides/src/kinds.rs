@@ -136,7 +136,7 @@ pub struct TypstBox {
 }
 
 /// The sections of the presentation as a list, the one the slide belongs to stressed and
-/// its subsections under it: a "plan" slide that comes back at each section.
+/// its subsections under it: an "outline" slide that comes back at each section.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Outline {
     /// The size of its text, in points; `None` for the theme's.
@@ -150,7 +150,7 @@ pub struct Outline {
 }
 
 impl Default for Outline {
-    /// A plan with the subsections of the current section.
+    /// An outline with the subsections of the current section.
     fn default() -> Outline {
         Outline { size: None, color: None, highlight: None, subsections: true }
     }

@@ -26,7 +26,7 @@
 //! | `layers.rs` | the layers of a slide with builds, for the windows that play it |
 //! | `elements.rs` | one element: its place, its look at a click, groups |
 //! | `text.rs` | text boxes, with the style of their placeholder and theme |
-//! | `kinds.rs` | the other kinds: shapes, pictures, videos, tables, formulas, Typst, plans |
+//! | `kinds.rs` | the other kinds: shapes, pictures, videos, tables, formulas, Typst, outlines |
 //! | `notes_page.rs` | a slide with the speaker's notes under it |
 //! | `variables.rs` | `{{slide}}`, `{{section}}`… in the texts of themes and layouts |
 //! | `typeset.rs` | compiling, and setting aside what Typst refuses |

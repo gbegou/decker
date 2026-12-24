@@ -1,7 +1,7 @@
 """What a script adds to slides beyond text and pictures, and the builds of an element.
 
 The kinds of element a slide takes (shapes, ready-made outlines, videos, Typst figures,
-tables, the plan and the references) are asked of the program as Stage asks them
+tables, the outline and the references) are asked of the program as Stage asks them
 (``InsertElement``), so that a script's element is placed and drawn as one made by hand.
 
 A build is a step of an element at a click (``AddStep``): it sets some of how the element

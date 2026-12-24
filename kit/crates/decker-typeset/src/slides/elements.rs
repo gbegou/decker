@@ -152,7 +152,7 @@ impl Writer<'_> {
             ElementKind::Table(table) => self.table(scene, id, table, shown),
             ElementKind::Formula(formula) => super::kinds::formula(scene, formula, &shown.appearance),
             ElementKind::Typst(typst) => self.typst(scene, typst, shown),
-            ElementKind::Outline(outline) => self.plan(scene, outline),
+            ElementKind::Outline(outline) => self.outline(scene, outline),
             ElementKind::References(references) => self.references(scene, references),
             ElementKind::Group(group) => {
                 // The elements of a group are placed in the group's box, which is rotated

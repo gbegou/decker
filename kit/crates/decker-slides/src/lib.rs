@@ -3,7 +3,7 @@
 //! A [`Presentation`] is a list of [`Slide`]s, its [`Layout`]s and [`Theme`]s, its title
 //! block (a [`decker_doc::Metadata`], as a document's) and its [`Settings`] (the size of
 //! the slides…). A slide holds [`Element`]s: text boxes, pictures, videos, shapes, tables,
-//! formulas, Typst drawings, plans and groups. An element is `Element { id, attrs, kind }`,
+//! formulas, Typst drawings, outlines and groups. An element is `Element { id, attrs, kind }`,
 //! as a block of a document is: [`ElementAttrs`] holds what any element has (its
 //! rectangle, its rotation, its builds), [`ElementKind`] what it is.
 //!

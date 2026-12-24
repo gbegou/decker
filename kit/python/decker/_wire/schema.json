@@ -11367,7 +11367,7 @@
         {
           "properties": {
             "type": {
-              "const": "Plan",
+              "const": "Outline",
               "type": "string"
             }
           },

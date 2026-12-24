@@ -93,7 +93,7 @@ pub enum ElementKind {
     Formula(Formula),
     /// Typst markup: a drawing or a plot made with Typst's packages.
     Typst(TypstBox),
-    /// The sections of the presentation, the current one stressed: a "plan".
+    /// The sections of the presentation, the current one stressed.
     Outline(Outline),
     /// The list of the entries cited.
     References(References),

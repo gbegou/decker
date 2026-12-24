@@ -3,7 +3,7 @@ import type { Color } from "./Color";
 
 /**
  * The sections of the presentation as a list, the one the slide belongs to stressed and
- * its subsections under it: a "plan" slide that comes back at each section.
+ * its subsections under it: an "outline" slide that comes back at each section.
  */
 export type Outline = { 
 /**

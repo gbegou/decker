@@ -41,7 +41,7 @@ command for every kind of element, each sent as `InsertElement` with a `NewEleme
 what the element holds and where it goes is decided once, in
 `decker-slides/src/edit/insert.rs`, so a script inserts the same. The kinds are those of
 `ElementKind`: text box, picture, video (or animated GIF), shape, table, displayed
-formula, Typst element, plan, **references** (the list of the entries cited, printed
+formula, Typst element, outline, **references** (the list of the entries cited, printed
 where the element is: the first one of the presentation takes Typst's one
 `bibliography`, title left out; `slides.references` in the template), and group.
 Ready-made outlines (triangle, diamond, pentagon, hexagon, star, callout, block arrow)
@@ -49,8 +49,8 @@ are `NewElement::Polygon`: a closed `ShapeKind::Path` from `Polygon::path`, edit
 path. The Typst element starts from a short working example (`ui/src/slides/starters.ts`:
 a CeTZ drawing, a cetz-plot plot, a listing of code), and its panel shows the markup in a
 box of code (the field kind `code`). Slides made for a purpose (`AddPresetSlide` with a
-`NewSlide`: a plan, a section, the references; `edit/preset.rs`) are ordinary slides of
-a layout whose title says their purpose and whose body is the plan or the references.
+`NewSlide`: an outline, a section, the references; `edit/preset.rs`) are ordinary slides of
+a layout whose title says their purpose and whose body is the outline or the references.
 The slide number, the date and a footer (`AddField`, `edit/fields.rs`) are text boxes
 of the slide's **layout** holding `{{slide}} / {{slides}}`, `{{date}}`,
 `{{presentation}}`: variables are filled in the texts of layouts and themes only (a

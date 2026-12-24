@@ -46,7 +46,7 @@ pub enum Container {
     Theme(String),
 }
 
-/// A section or a subsection of the presentation, as the plan and the presenter list them.
+/// A section or a subsection of the presentation, as the outline and the presenter list them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Section {
     /// 1 for a section, 2 for a subsection.

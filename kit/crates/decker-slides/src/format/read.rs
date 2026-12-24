@@ -235,7 +235,7 @@ impl Reader<'_> {
                 ElementKind::Formula(Formula { source: record.source, size: record.size, color: color(record.color)? })
             }
             "typst" => ElementKind::Typst(TypstBox { source: record.source }),
-            "plan" => ElementKind::Outline(Outline {
+            "outline" => ElementKind::Outline(Outline {
                 size: record.size,
                 color: color(record.color)?,
                 highlight: color(record.highlight)?,

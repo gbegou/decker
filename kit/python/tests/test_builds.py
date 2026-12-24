@@ -1,4 +1,4 @@
-"""Slides from Python beyond text: shapes, videos, Typst figures, tables, the plan and the
+"""Slides from Python beyond text: shapes, videos, Typst figures, tables, the outline and the
 references; and builds (appear, disappear, move, color), checked before anything is sent,
 each one step of undo, undone whole when the program refuses a part."""
 
@@ -40,13 +40,13 @@ def test_every_kind_of_element_is_added(pres: decker.Presentation, tmp_path: Pat
     box = slide.add_shape("rectangle", 10, 10, 100, 50)
     figure = slide.add_figure(PLOT)
     table = slide.add_table([["Run", "Height"], ["1", "2.5 m"]])
-    plan = slide.add_outline()
+    outline = slide.add_outline()
     cited = slide.add_references()
     formula = slide.add_math("E = m c^2")
     clip = tmp_path / "wave.gif"
     clip.write_bytes(b"GIF89a\x01\x00\x01\x00\x00\x00\x00;")
     video = slide.add_video(clip)
-    assert [one.kind for one in (star, box, figure, table, plan, cited, formula, video)] == [
+    assert [one.kind for one in (star, box, figure, table, outline, cited, formula, video)] == [
         "shape", "shape", "typst", "table", "outline", "references", "formula", "video",
     ]
     assert box.rect == decker.Rect(10, 10, 100, 50)

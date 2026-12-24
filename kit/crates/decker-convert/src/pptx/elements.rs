@@ -2,7 +2,7 @@
 //!
 //! Every element is one shape of the part's list (`p:spTree`), with an id unique in the
 //! part, a name (the element's, or its kind and id as PowerPoint names its own), and a
-//! frame. Text boxes, shapes, formulas, Typst elements and plans are `p:sp`, pictures
+//! frame. Text boxes, shapes, formulas, Typst elements and outlines are `p:sp`, pictures
 //! `p:pic` (`pictures.rs`), tables `p:graphicFrame` (`tables.rs`), groups `p:grpSp`.
 //!
 //! The elements of a group are placed in fractions of the group; PowerPoint places them
@@ -111,7 +111,7 @@ impl Writer<'_> {
             ElementKind::Table(table) => self.twice(part, |writer, part| writer.table(part, placed, table)),
             ElementKind::Formula(formula) => self.formula(part, placed, formula),
             ElementKind::Typst(typst) => self.typst(part, placed, typst),
-            ElementKind::Outline(plan) => self.outline(part, placed, plan),
+            ElementKind::Outline(outline) => self.outline(part, placed, outline),
             ElementKind::References(_) => self.references(part, placed),
             ElementKind::Group(group) => self.group(part, placed, group),
         }
@@ -315,9 +315,9 @@ impl Writer<'_> {
         )
     }
 
-    /// A plan: the sections of the presentation as text, as they read on its slide.
-    fn outline(&mut self, part: &mut Part, placed: &Placed<'_>, plan: &Outline) -> String {
-        self.once("pptx.plan", "The outline was converted to text: PowerPoint does not update it.");
+    /// An outline: the sections of the presentation as text, as they read on its slide.
+    fn outline(&mut self, part: &mut Part, placed: &Placed<'_>, outline: &Outline) -> String {
+        self.once("pptx.outline", "The outline was converted to text: PowerPoint does not update it.");
         let (current, _) = part.slide.map_or((None, None), |rank| self.presentation.section_of(rank));
         let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
         let mut paragraphs = Vec::new();
@@ -325,15 +325,15 @@ impl Writer<'_> {
         for section in self.presentation.outline() {
             if section.level == 1 {
                 in_current = Some(section.title.as_str()) == current;
-            } else if !(in_current && plan.subsections) {
+            } else if !(in_current && outline.subsections) {
                 continue;
             }
             let color =
-                if in_current && section.level == 1 { plan.highlight } else { Some(plan.color.unwrap_or(grey)) };
+                if in_current && section.level == 1 { outline.highlight } else { Some(outline.color.unwrap_or(grey)) };
             let style = CharStyle { bold: in_current && section.level == 1, color, ..CharStyle::default() };
             let bullet = (section.level == 2).then_some(1);
             let text = Text::styled(&section.title, style);
-            paragraphs.push(Paragraph { text, bullet, size: plan.size, ..Paragraph::default() });
+            paragraphs.push(Paragraph { text, bullet, size: outline.size, ..Paragraph::default() });
         }
         let body = TextBody { paragraphs, align: VerticalAlign::Middle, shrink: false };
         let text = self.body(part, "p:txBody", &body);

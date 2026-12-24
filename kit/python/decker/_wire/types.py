@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "1ef6305852e45a2c"
+SCHEMA_FINGERPRINT = "40f66cc7339813c5"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -3666,8 +3666,8 @@ class NewElement_Kind(t.TypedDict):
 NewElement = t.Union["NewElement_Text", "NewElement_Shape", "NewElement_Polygon", "NewElement_Table", "NewElement_Picture", "NewElement_Video", "NewElement_Formula", "NewElement_Typst", "NewElement_Outline", "NewElement_References", "NewElement_Kind"]
 
 
-class NewSlide_Plan(t.TypedDict):
-    type: t.Literal["Plan"]
+class NewSlide_Outline(t.TypedDict):
+    type: t.Literal["Outline"]
 
 
 class NewSlide_Section(t.TypedDict):
@@ -3679,7 +3679,7 @@ class NewSlide_References(t.TypedDict):
     type: t.Literal["References"]
 
 
-NewSlide = t.Union["NewSlide_Plan", "NewSlide_Section", "NewSlide_References"]
+NewSlide = t.Union["NewSlide_Outline", "NewSlide_Section", "NewSlide_References"]
 
 
 class _NotationChange_Put_Value_Optional(t.TypedDict, total=False):

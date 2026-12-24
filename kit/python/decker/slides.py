@@ -416,7 +416,7 @@ class Slide:
         return made
 
     def add_outline(self, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts the plan of the presentation (its sections, the current one marked) on the slide."""
+        """Puts the outline of the presentation (its sections, the current one marked) on the slide."""
         return self._insert({"type": "Outline"}, _place(x, y, width, height))
 
     def add_references(self, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:

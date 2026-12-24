@@ -191,7 +191,7 @@ const INSERTED = {
   insertSlideTable: /type = "table"/,
   insertTypstFigure: /type = "typst"/,
   insertCodeListing: /type = "typst"/,
-  insertPlan: /type = "plan"/,
+  insertOutline: /type = "outline"/,
 };
 
 test("each thing of the Insert menu is put on the slide, typeset without an error, and undone", async () => {

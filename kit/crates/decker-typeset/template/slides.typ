@@ -25,9 +25,9 @@
 // The size of text where neither the paragraph, the placeholder nor the theme gives one.
 #let text-size = 20pt
 // What stands out where the theme has no accent: the header of a table, the current
-// section of a plan.
+// section of an outline.
 #let default-accent = rgb("#1f4e8c")
-// The sections of a plan that are not the current one, where the plan sets no color.
+// The sections of an outline that are not the current one, where the outline sets no color.
 #let default-other = luma(140)
 // The space between the edge of a text box and its text: what PowerPoint leaves.
 #let text-inset = (x: 7.2pt, y: 3.6pt)
@@ -86,7 +86,7 @@
 
 // One page: a slide, or a slide at one click. `marks` are the headings that give the PDF
 // its bookmarks: `(level:, title:)`, the section, the subsection, the title of the slide.
-// `font` is the font of its layout: what tables, formulas, plans and captions are set in,
+// `font` is the font of its layout: what tables, formulas, outlines and captions are set in,
 // and texts that choose none.
 #let slide(background: none, font: none, marks: (), body) = page(fill: background, in-font(font, {
   for mark in marks { heading(level: mark.level, mark.title) }
@@ -346,7 +346,7 @@
 }
 
 // ---------------------------------------------------------------------------------------
-// Tables, formulas, Typst, plans
+// Tables, formulas, Typst, outlines
 // ---------------------------------------------------------------------------------------
 
 // A table filling its box. `cells` are in reading order, each `(row:, colspan:, rowspan:,
@@ -419,7 +419,7 @@
 
 // The sections of the presentation, the current one stressed. `entries` are `(level:,
 // title:, current:)`; subsections are indented under their section.
-#let plan(entries, size: none, color: none, highlight: none, accent: none) = {
+#let outline(entries, size: none, color: none, highlight: none, accent: none) = {
   set text(size: size) if size != none
   let other = if color == none { default-other } else { color }
   let stressed = if highlight != none { highlight } else if accent != none { accent } else { default-accent }

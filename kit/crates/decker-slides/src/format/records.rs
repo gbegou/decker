@@ -454,7 +454,7 @@ pub(super) struct FillRecord {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ElementRecord {
     /// The kind: `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`,
-    /// `plan`, `group`.
+    /// `outline`, `group`.
     #[serde(rename = "type")]
     pub kind: String,
     /// Its name.
@@ -541,16 +541,16 @@ pub(super) struct ElementRecord {
     /// Video: whether its sound is heard.
     #[serde(skip_serializing_if = "is_default")]
     pub sound: bool,
-    /// Table, formula, plan: the size of the text.
+    /// Table, formula, outline: the size of the text.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,
-    /// Formula, plan: the color of the text.
+    /// Formula, outline: the color of the text.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
-    /// Plan: the color of the current section.
+    /// Outline: the color of the current section.
     #[serde(skip_serializing_if = "is_default")]
     pub highlight: Option<String>,
-    /// Plan: `false` when the subsections are not listed.
+    /// Outline: `false` when the subsections are not listed.
     #[serde(skip_serializing_if = "is_default")]
     pub subsections: Option<bool>,
     /// Table: the number of header rows.

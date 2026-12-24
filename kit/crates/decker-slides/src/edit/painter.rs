@@ -20,9 +20,9 @@ struct CopiedStyle {
     stroke: Option<Option<crate::style::Stroke>>,
     /// Its text: where it sits, and its first paragraph for the alignment, size and font.
     body: Option<TextBody>,
-    /// The size of its text, for formulas, tables and plans.
+    /// The size of its text, for formulas, tables and outlines.
     size: Option<Option<f64>>,
-    /// The color of a formula or a plan.
+    /// The color of a formula or an outline.
     color: Option<Option<decker_text::Color>>,
 }
 

@@ -139,15 +139,15 @@ export const VIDEO: Group[] = [
   },
 ];
 
-/** A plan of the sections: fields of `Outline`. */
+/** An outline of the sections: fields of `Outline`. */
 export const OUTLINE: Group[] = [
   {
-    title: "inspect.plan",
+    title: "inspect.outline",
     fields: [
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
-      { kind: "color", path: "color", words: "inspect.planColor" },
-      { kind: "color", path: "highlight", words: "inspect.planHighlight" },
-      { kind: "check", path: "subsections", words: "inspect.planSubsections" },
+      { kind: "color", path: "color", words: "inspect.outlineColor" },
+      { kind: "color", path: "highlight", words: "inspect.outlineHighlight" },
+      { kind: "check", path: "subsections", words: "inspect.outlineSubsections" },
     ],
   },
 ];

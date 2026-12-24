@@ -216,7 +216,7 @@ pub enum Command {
         /// The layout or theme it uses, by name; `None` for none.
         layout: Option<String>,
     },
-    /// [`Editor::add_preset_slide`]: a plan, the start of a section, the references.
+    /// [`Editor::add_preset_slide`]: an outline, the start of a section, the references.
     AddPresetSlide {
         /// The layout or theme it uses, by name; `None` for none.
         layout: Option<String>,
