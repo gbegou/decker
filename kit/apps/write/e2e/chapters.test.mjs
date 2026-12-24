@@ -15,8 +15,8 @@ before(async () => {
 });
 after(() => rig.stop());
 
-/** The chapters: some 30 pages in all, more than it takes to be typeset by parts. */
-const CHAPTERS = 9;
+/** The chapters: 25 pages in all, a little more than it takes to be typeset by parts. */
+const CHAPTERS = 12;
 
 /** A chapter ends far from the foot of its last page: what is added in one makes no page more. */
 function thesis() {

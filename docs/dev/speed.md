@@ -61,9 +61,9 @@ In the browser, the whole way: a letter 58 in the middle of `plain` 100, 64 in `
 ### A thesis with chapters
 
 `chapters` as a window has it, [typeset by parts](architecture/typing.md#a-long-document-by-parts) and as one source,
-24 December 2026. Each figure is the median of six: two turns, each a program of its own, at three places (start,
-middle, end), each the median of seven edits in a row. Other programs were at work (a load of 1 to 10); differences
-under a fifth mean nothing. **The last two columns of a cell include the 250 ms the session waits after a key.**
+24 December 2026. Each figure is the median over the turns (two; four in 226 pages) and three places (start, middle,
+end) of the median of seven edits in a row; a turn is a program of its own. Other programs were at work (a load of 1
+to 11); differences under a fifth mean nothing. **The last two columns of a cell include the 250 ms the session waits after a key.**
 
 *Until it is shown / until its chapter is right / until all is right*, in milliseconds. As one source, the last two are
 one step.
@@ -76,23 +76,24 @@ one step.
 | | by parts | 16 / 332 / 333 | 12 / 422 / 592 | 10 / 406 / 590 | 18 / 450 / 681 | 207 / 1062 | 427 |
 | 86 | as one source | 16 / 463 | 12 / 831 | 10 / 772 | 16 / 868 | 176 / 1282 | 1162 |
 | | by parts | 14 / 351 / 352 | 11 / 410 / 626 | 10 / 408 / 703 | 14 / 430 / 754 | 188 / 1450 | 762 |
-| 226 | as one source | 18 / 770 | 18 / 2390 | 18 / 2276 | 22 / 2245 | 205 / 2748 | 3152 |
-| | by parts | 20 / 600 / 600 | 20 / 756 / 1680 | 16 / 676 / 1773 | 19 / 794 / 2021 | 245 / 4838 | 1810 |
+| 226 | as one source | 20 / 788 | 18 / 2390 | 17 / 2276 | 22 / 2019 | 286 / 3984 | 3063 |
+| | by parts | 19 / 542 / 548 | 20 / 756 / 1680 | 16 / 716 / 1946 | 20 / 864 / 2154 | 200 / 4196 | 1790 |
 
 What it says:
 
 - What is shown first does not depend on the way, nor on the length.
-- The chapter in hand is right after some 0.4 s up to 86 pages and 0.7 s in 226, the wait included: a third of the time
-  of the whole.
-- All is right sooner by parts at every length tried. In 24 pages the gain is under 50 ms: `LONG` in `typeset.rs`, 50 000
+- The chapter in hand is right after some 0.4 s up to 86 pages and 0.7 to 0.9 s in 226, the wait included, where one
+  source takes 2 to 2.4 s.
+- All is right sooner by parts at every length tried, but for a citation, which comes to the same in 24, 45 and 226
+  pages: every chapter that cites is laid out again. The formula in 226 pages went from 1.2 to 2.8 s by parts and from
+  1.5 to 2.6 s as one source: its gain is not sure. In 24 pages the gain is under 50 ms: `LONG` in `typeset.rs`, 50 000
   bytes of source, some 20 pages, is where it starts. The smallest document tried has 24 pages.
 - The memory is a quarter less at 24 pages, and 40 % less at 226.
-- The opening of 226 pages: 2346 and 3149 ms as one source, 2848 and 6827 by parts. The last was made under the
-  heaviest load. Nothing is gained there.
+- The opening of 226 pages went from 2.3 to 5.7 s as one source and from 2.8 to 6.8 s by parts. Nothing is gained there.
 - A part has 15 000 bytes at least, and there are some twelve at most (`PART`, `PARTS`). With parts of 20 000 bytes in 226 pages
   (some 23) the chapter in hand came 0.1 s sooner, a citation later, and the memory was 2250 MB.
 
-A PDF of 226 pages takes 570 ms, once, from the pages of the window (`budgets.rs`). It took 2.0 to 3.6 s when the whole
+A PDF of 226 pages takes 380 to 570 ms (two runs) from the pages of the window (`budgets.rs`). It took 2.0 to 3.6 s when the whole
 was typeset again for it, and takes about 0.3 s from one source: what is left is giving each element its own name.
 
 ## The budgets
