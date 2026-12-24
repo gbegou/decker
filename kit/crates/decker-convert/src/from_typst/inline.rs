@@ -59,7 +59,9 @@ pub(super) fn is_inline(expr: ast::Expr) -> bool {
         ast::Expr::Equation(equation) => !equation.block(),
         ast::Expr::FuncCall(call) => {
             let name = callee(call);
-            INLINE_CALLS.contains(&name.as_str()) || (name == "quote" && !is_block_quote(call))
+            INLINE_CALLS.contains(&name.as_str())
+                || super::exported::is_inline(&name)
+                || (name == "quote" && !is_block_quote(call))
         }
         _ => false,
     }
@@ -199,7 +201,10 @@ impl Importer<'_> {
             "sub" => wrapped(&self.content(&positional), "~", "~"),
             "underline" => format!("[{}]{{.underline}}", self.content(&positional).trim()),
             "smallcaps" => format!("[{}]{{.smallcaps}}", self.content(&positional).trim()),
-            "highlight" => format!("[{}]{{.mark}}", self.content(&positional).trim()),
+            "highlight" => match color(&args) {
+                Some(color) => format!("[{}]{{highlight=\"{color}\"}}", self.content(&positional)),
+                None => format!("[{}]{{.mark}}", self.content(&positional).trim()),
+            },
             "footnote" => format!("^[{}]", self.content(&positional).trim()),
             "quote" => format!("“{}”", self.content(&positional).trim()),
             "linebreak" => "<br>".to_string(),
@@ -212,16 +217,27 @@ impl Importer<'_> {
             }
             "cite" => cite(&positional, &args),
             "ref" => match positional.first() {
+                Some(ast::Expr::Label(label)) if matches!(named(&args, "supplement"), Some(ast::Expr::None(_))) => {
+                    format!("-@{}", label.get())
+                }
                 Some(ast::Expr::Label(label)) => format!("@{}", label.get()),
                 _ => return self.as_text(call.to_untyped(), out),
             },
             "text" => self.text_call(call, &positional, &args),
+            // decker's own boxes hold a citation, a page, an acronym: a style is not lost.
+            "box" if args.is_empty() && self.exported => match citations(&positional) {
+                Some(cited) => cited,
+                None => self.inside(&positional),
+            },
             "box" | "lower" => {
                 let message = format!("The styles of #{name} were left out: the text is kept.");
                 self.mention(&format!("call {name}"), "typst.styles", self.line(call.span()), message);
                 self.content(&positional)
             }
-            _ => return self.as_text(call.to_untyped(), out),
+            _ => match self.decker_inline(&name, call) {
+                Some(markdown) => markdown,
+                None => return self.as_text(call.to_untyped(), out),
+            },
         };
         out.push_str(&markdown);
     }
@@ -230,6 +246,11 @@ impl Importer<'_> {
     /// other arguments of `text` (size, color) are styles decker's text does not take from
     /// here: they are left out, and noted.
     fn text_call(&mut self, call: ast::FuncCall, positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> String {
+        if let ([(name, _)], Some(color)) = (args, color(args)) {
+            if name == "fill" {
+                return format!("[{}]{{color=\"{color}\"}}", self.content(positional));
+            }
+        }
         if args.iter().any(|(name, _)| name != "lang" && name != "region") {
             let message = "The styles of #text were left out: the text is kept.".to_string();
             self.mention("call text", "typst.styles", self.line(call.span()), message);
@@ -251,6 +272,26 @@ impl Importer<'_> {
         self.report("typst.kept-as-text", self.line(node.span()), message);
         out.push_str(&escaped(&source));
     }
+}
+
+/// Several citations side by side, `[#cite(<a>)#cite(<b>)]`, as one: `[@a; @b]`.
+fn citations(positional: &[ast::Expr]) -> Option<String> {
+    let [ast::Expr::ContentBlock(block)] = positional else { return None };
+    let mut cited = Vec::new();
+    for expr in block.body().exprs() {
+        let ast::Expr::FuncCall(call) = expr else { return None };
+        let (positional, args) = arguments(call);
+        let one = (callee(call) == "cite").then(|| cite(&positional, &args))?;
+        cited.push(one.strip_prefix('[')?.strip_suffix(']')?.to_string());
+    }
+    (cited.len() > 1).then(|| format!("[{}]", cited.join("; ")))
+}
+
+/// The color given as `fill: rgb("#c00000")` among the arguments of a call.
+fn color(args: &[(String, ast::Expr)]) -> Option<String> {
+    let Some(ast::Expr::FuncCall(call)) = named(args, "fill") else { return None };
+    let value = arguments(call).0.first().copied().and_then(string)?;
+    (callee(call) == "rgb" && value.starts_with('#')).then_some(value)
 }
 
 /// `#cite(<key>, supplement: [p. 3], form: "prose")` as a citation.
@@ -275,7 +316,11 @@ fn cite(positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> String {
 
 /// Code in a line, between enough backticks.
 fn code_span(raw: ast::Raw) -> String {
-    let text = raw.lines().map(|line| line.get().to_string()).collect::<Vec<_>>().join(" ");
+    code_words(&raw.lines().map(|line| line.get().to_string()).collect::<Vec<_>>().join(" "))
+}
+
+/// Characters as code, between enough backticks.
+pub(super) fn code_words(text: &str) -> String {
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
     let ticks = "`".repeat(longest + 1);
     let pad = if text.starts_with('`') || text.ends_with('`') { " " } else { "" };

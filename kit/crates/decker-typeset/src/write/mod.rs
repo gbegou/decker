@@ -309,6 +309,41 @@ fn starts_main_matter(block: &Block) -> bool {
 /// # Ok::<(), decker_typeset::CompileError>(())
 /// ```
 pub fn write(document: &Document, options: &Options) -> Written {
+    let (content, writer) = content(document, options);
+    let rendered = content.render();
+    let mut marks = rendered.marks.into_iter();
+    Written {
+        start: marks.next().unwrap_or(0),
+        chapters: marks.collect(),
+        source: rendered.text,
+        blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
+        texts: writer.texts,
+        placed: rendered.placed,
+    }
+}
+
+/// Writes a document as Typst source for a person to go on with: what is exported. The pages are
+/// those of [`write()`], but nothing in the source leads back to the document.
+///
+/// ```
+/// use decker_doc::format::read;
+/// use decker_typeset::{write_readable, Options};
+///
+/// let text = "# Waves {#sec:waves}\n\nWaves are **steep**, see @sec:waves.\n";
+/// let document = read(text, &Default::default())?;
+/// let source = write_readable(&document, &Options::default());
+/// assert!(source.ends_with("= Waves <sec:waves>\n\nWaves are *steep*, see @sec:waves.\n"), "{source}");
+/// # Ok::<(), decker_doc::format::FormatError>(())
+/// ```
+pub fn write_readable(document: &Document, options: &Options) -> String {
+    let mut source = content(document, options).0.readable();
+    source.truncate(source.trim_end().len());
+    source.push('\n');
+    source
+}
+
+/// A document as a tree of Typst, and the writer that made it.
+fn content<'a>(document: &'a Document, options: &'a Options) -> (Content, Writer<'a>) {
     let mut writer = Writer::new(document, options);
     // Without a numbered section there is no main matter to tell the front matter from.
     writer.front = writer.layout.numbering.roman_front_matter && document.blocks().iter().any(starts_main_matter);
@@ -333,16 +368,7 @@ pub fn write(document: &Document, options: &Options) -> Written {
         content.paragraph_break();
     }
     writer.write_endnotes(&mut content);
-    let rendered = content.render();
-    let mut marks = rendered.marks.into_iter();
-    Written {
-        start: marks.next().unwrap_or(0),
-        chapters: marks.collect(),
-        source: rendered.text,
-        blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
-        texts: writer.texts,
-        placed: rendered.placed,
-    }
+    (content, writer)
 }
 
 /// The Typst files made for a compilation, each as its path and its text: the notations,

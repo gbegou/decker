@@ -20,9 +20,15 @@
 //! ([`Placed`]). Typst says for every glyph on a page which place in the source it came
 //! from; with these notes, a glyph leads back to a character of a block, which is how a
 //! click finds the caret.
+//!
+//! That is what decker typesets. An export is written from the same tree by
+//! [`Content::readable`], for a person to go on with: `*bold*`, `@fig:tank`, and nothing that is
+//! only there for decker.
 
 mod content;
 mod escape;
+mod plain;
+mod readable;
 mod value;
 
 pub use content::{Content, Origin, Piece, Placed, Rendered};

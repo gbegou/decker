@@ -22,6 +22,7 @@
 //! A drawing in a document (a figure whose picture is a presentation of one slide) is
 //! typeset as a presentation and put on the page as an SVG picture (`drawing.rs`).
 
+mod alike;
 mod borrowed;
 mod bundled;
 mod compile;
@@ -29,6 +30,7 @@ mod damaged;
 mod drawing;
 mod echo;
 mod engine;
+mod exported;
 mod files;
 mod fonts;
 mod formatted;
@@ -56,6 +58,7 @@ pub use echo::{Echo, EchoPage, Ground, PagePiece, PageStrip};
 pub use engine::{
     slides_template, template, CompileError, Compiled, Diagnostic, Engine, FileProblem, MAIN_FILE, TEMPLATE_FILE,
 };
+pub use exported::{slides_for_export, typeset_for_export, Exported};
 pub use files::{Files, FONTS_FOLDER};
 pub use fonts::{families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, MissingFont};
 pub use formatted::{cites_by_author, formatted};
@@ -69,6 +72,6 @@ pub use spoken::say_formula;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{
-    write, AcronymForms, ByParts, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
-    TITLE_BLOCK,
+    write, write_readable, AcronymForms, ByParts, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula,
+    DEFINITIONS_FILE, TITLE_BLOCK,
 };

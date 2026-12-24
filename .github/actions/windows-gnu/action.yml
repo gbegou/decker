@@ -17,11 +17,11 @@ runs:
   steps:
     # Miniconda, then `conda env create -f conda/environment-windows.yml`, activated in
     # every PowerShell step that follows (through PowerShell's profile).
-    - uses: conda-incubator/setup-miniconda@v3
+    - uses: conda-incubator/setup-miniconda@v4
       with:
         environment-file: conda/environment-windows.yml
         activate-environment: decker
-        auto-activate-base: false
+        auto-activate: false
         conda-remove-defaults: "true"
 
     # The runner's Rust is the Microsoft (MSVC) one: install the GNU one beside it and make

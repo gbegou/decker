@@ -1,8 +1,9 @@
 //! A document or a presentation as a Typst project: a folder that Typst alone can typeset.
 //!
 //! decker typesets a document by writing it as Typst source and giving that to Typst
-//! (see `decker-typeset`). The export writes the same source in a folder, with
-//! everything it reads beside it:
+//! (see `decker-typeset`). The export writes a source that gives the same pages, and that a
+//! person can read and go on with (`*bold*`, `See @eq:energy`), in a folder with everything it
+//! reads beside it:
 //!
 //! ```text
 //! exported/
@@ -24,8 +25,8 @@ use decker_doc::Document;
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_slides::Presentation;
 use decker_typeset::{
-    slide_font_files, slides, slides_template, template, typeset, Engine, FileProblem, Files, Options,
-    DEFINITIONS_FILE, FONTS_FOLDER, MAIN_FILE, SLIDE_FONT, TEMPLATE_FILE,
+    slide_font_files, slides, slides_for_export, slides_template, template, typeset_for_export, Engine, Exported,
+    Files, Options, DEFINITIONS_FILE, FONTS_FOLDER, MAIN_FILE, SLIDE_FONT, TEMPLATE_FILE,
 };
 
 use crate::ConvertError;
@@ -53,10 +54,8 @@ pub fn export(
     to: &Path,
 ) -> Result<Vec<String>, ConvertError> {
     log::info!("writing a Typst project in {}", to.display());
-    let done = typeset(engine, document, files, options)?;
-    let templates = [(TEMPLATE_FILE, template())];
-    let refused = (done.notations_problem.is_some(), done.file_problems);
-    write(done.written.source, &templates, options, &refused, files, to)
+    let exported = typeset_for_export(engine, document, files, options)?;
+    write(exported, &[(TEMPLATE_FILE, template())], options, files, to)
 }
 
 /// Writes `presentation` as a Typst project in the folder `to`, as [`export`] does a
@@ -73,31 +72,29 @@ pub fn export_presentation(
     options: &slides::Options,
     to: &Path,
 ) -> Result<Vec<String>, ConvertError> {
-    let done = slides::typeset(engine, presentation, files, options)?;
+    let exported = slides_for_export(engine, presentation, files, options)?;
     let templates = [(TEMPLATE_FILE, template()), (SLIDES_TEMPLATE_FILE, slides_template())];
-    let refused = (done.notations_problem.is_some(), done.file_problems);
-    write(done.written.source, &templates, &options.texts, &refused, files, to)
+    write(exported, &templates, &options.texts, files, to)
 }
 
 /// Writes the files of a project: the source, decker's templates, the person's own Typst
-/// files, and what Typst read of the folder. `refused` says whether Typst could not read the
-/// notations, and which of the person's files it refused: the source then does not import
-/// them, and they are left out.
+/// files, and what Typst read of the folder. The notations and the files of the person's that
+/// Typst refused are left out: the source does not import them.
 fn write(
-    source: String,
+    exported: Exported,
     templates: &[(&str, &str)],
     options: &Options,
-    refused: &(bool, Vec<FileProblem>),
     files: &Files,
     to: &Path,
 ) -> Result<Vec<String>, ConvertError> {
+    let Exported { source, without_notations, file_problems, .. } = exported;
     let source_names_slide_font = source.contains(&format!("\"{SLIDE_FONT}\""));
     let mut written = vec![(MAIN_FILE.to_string(), source.into_bytes())];
     written.extend(templates.iter().map(|(name, text)| ((*name).to_string(), text.as_bytes().to_vec())));
-    if let (Some(notations), false) = (&options.notations, refused.0) {
+    if let (Some(notations), false) = (&options.notations, without_notations) {
         written.push((NOTATIONS_MODULE.to_string(), notations.clone().into_bytes()));
     }
-    let refused = |name: &str| refused.1.iter().any(|problem| problem.file == name);
+    let refused = |name: &str| file_problems.iter().any(|problem| problem.file == name);
     if let Some(definitions) = options.definitions.as_ref().filter(|_| !refused(DEFINITIONS_FILE)) {
         written.push((DEFINITIONS_FILE.to_string(), definitions.clone().into_bytes()));
     }

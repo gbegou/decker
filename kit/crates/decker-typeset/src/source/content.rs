@@ -197,6 +197,19 @@ impl Content {
         outer
     }
 
+    /// Shows each piece to `look`, those inside the others too.
+    pub(crate) fn visit(&self, look: &mut dyn FnMut(&Piece)) {
+        for piece in &self.pieces {
+            look(piece);
+            match piece {
+                Piece::Atom { content, .. } | Piece::Region { content, .. } => content.visit(look),
+                Piece::Value(value) => value.visit(look),
+                Piece::Rule(call) => call.args.iter().for_each(|arg| arg.value.visit(look)),
+                _ => {}
+            }
+        }
+    }
+
     /// Writes the content as Typst source.
     pub fn render(&self) -> Rendered {
         let mut text = String::new();
@@ -263,7 +276,7 @@ impl Content {
 
 /// Writes a formula between its dollars. Spaces inside the dollars are what makes Typst
 /// set it on a line of its own.
-fn write_math(source: &str, display: bool, out: &mut String) {
+pub(super) fn write_math(source: &str, display: bool, out: &mut String) {
     let source = source.trim();
     out.push('$');
     if display {

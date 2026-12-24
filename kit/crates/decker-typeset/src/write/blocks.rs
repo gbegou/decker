@@ -202,6 +202,10 @@ impl Writer<'_> {
         if !inside.is_empty() {
             first.paragraph_break();
             self.write_inside(&without_continues(inside), &mut first);
+            // A paragraph ended here would put the sign at the end of a proof on a line of its own.
+            if first.pieces.last() == Some(&Piece::Break) {
+                first.pieces.pop();
+            }
         }
         first
     }

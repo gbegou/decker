@@ -8,7 +8,7 @@ Everything about other formats is in `decker-convert`, one module a direction:
 
 | Format | Out | In |
 |---|---|---|
-| Typst | `typst_project` (a folder Typst alone can typeset) | `from_typst` (Typst written by hand) |
+| Typst | `typst_project` (a folder Typst alone can typeset) | `from_typst` (Typst written by hand, or by `typst_project`) |
 | LaTeX | `latex` | `from_latex`, on the reader `decker-tex` |
 | Word | `docx` | `from_docx` |
 | pandoc Markdown | `pandoc` | `from_pandoc` |
@@ -35,6 +35,25 @@ Formulas have their own modules under `math`: `latex` and `omml` write a formula
 math) as LaTeX and as Word's math, `from_latex` and `from_omml` read them. Typst's own
 parser reads the formula, and Typst's own table of symbols (`math/symbols.rs`) names
 them, so that nothing about Typst math is written twice.
+
+### The Typst that is exported
+
+decker typesets its own pages from a Typst source full of marks: they tell which letter was clicked. The Typst
+project is for people, so it is written a second time from the same tree (`decker-typeset/src/source`):
+
+| Step | Where | What it does |
+|---|---|---|
+| The tree | `write`, `slides` | the same for both, so nothing is said twice |
+| Taking out | `source/plain.rs` | the marks and the settings the template has by itself |
+| Writing | `source/readable.rs` | `*bold*`, `@fig:tank`, `= Title <sec:x>`, one argument to a line |
+| Checking | `alike.rs`, `exported.rs` | the two are typeset, and every letter, line and picture must be at the same place |
+
+When the pages differ, the exact source is exported instead, and the log says so: an ugly file is better than a wrong
+one. `tests/readable.rs` fails when this happens for a sample. `tests/outside/run.sh typst` compares the pages drawn
+by Typst's own command with decker's.
+
+What decker exports, `from_typst/exported.rs` reads back: a function added to the template needs a line there, and
+`from_typst/tests.rs` exports a whole document and imports it again.
 
 What all of them share:
 

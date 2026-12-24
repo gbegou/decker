@@ -30,7 +30,7 @@ test("a label is suggested in gray, typed after the formula, and changed with it
   const { page, file } = await rig.open(TEXT);
   const label = page.getByLabel("Label", { exact: true });
   await addFormula(page, "E = m c^2");
-  await until(async () => (await label.getAttribute("placeholder")) === "eq:method", "the suggestion");
+  await until(async () => (await label.getAttribute("placeholder")) === "eq:E", "the suggestion");
   // Nothing is written for a suggestion.
   await page.keyboard.press("Tab");
   assert.equal(await focused(page), "Label");

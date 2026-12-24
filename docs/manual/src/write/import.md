@@ -5,7 +5,7 @@ On the start screen, or in the File menu, **Import…** reads:
 - **LaTeX** (`.tex`): give the main file. The files it includes, the bibliography and the pictures come too.
 - **Word** (`.docx`), with tracked changes, comments and equations.
 - **Markdown** (`.md`), as pandoc writes it.
-- **Typst** (`.typ`).
+- **Typst** (`.typ`), written by hand or [exported by decker](export.md#typst-projects).
 
 You choose the main file, then where to keep the new document. The first file is not changed.
 

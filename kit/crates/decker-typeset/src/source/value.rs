@@ -5,7 +5,7 @@
 //! written and what must be escaped in it; `content.rs` is the markup side. Each may hold the
 //! other.
 
-use super::content::{Content, Sink};
+use super::content::{Content, Piece, Sink};
 use super::escape;
 
 /// A value in Typst code.
@@ -105,6 +105,25 @@ impl Value {
     /// `IntoIterator` is anything that can be gone through: an array of pairs, a `Vec`.
     pub fn dict<'a>(pairs: impl IntoIterator<Item = (&'a str, Value)>) -> Value {
         Value::Dict(pairs.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
+    }
+
+    /// Shows the pieces of the contents in the value to `look` ([`Content::visit`]). A label given
+    /// as a value (that of a panel of a figure) is shown as a piece.
+    pub(super) fn visit(&self, look: &mut dyn FnMut(&Piece)) {
+        match self {
+            Value::Array(values) => values.iter().for_each(|value| value.visit(look)),
+            Value::Dict(pairs) => {
+                for (_, value) in pairs {
+                    if matches!(value, Value::Label(_)) {
+                        look(&Piece::Value(value.clone()));
+                    }
+                    value.visit(look);
+                }
+            }
+            Value::Call(call) => call.args.iter().for_each(|arg| arg.value.visit(look)),
+            Value::Content(content) => content.visit(look),
+            _ => {}
+        }
     }
 
     /// Writes the value as code. Texts inside it note their place with `sink`.

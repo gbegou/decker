@@ -1,0 +1,125 @@
+//! The source that is exported: written for a person to read, and sure to give decker's pages.
+//!
+//! An export is written another way than what decker typesets ([`write_readable`]). Rather than
+//! trust the two ways to agree on every document there can be, the source is typeset and its
+//! pages compared with decker's. If one differs, what decker typesets is exported instead: it
+//! reads worse, and it is right.
+
+use decker_doc::Document;
+use decker_slides::Presentation;
+
+use crate::write::{modules, write_readable, WrittenText};
+use crate::{slides, CompileError, Compiled, Engine, FileProblem, Files, Options, DEFINITIONS_FILE};
+
+/// What is exported of a document or a presentation.
+#[derive(Debug, Clone)]
+pub struct Exported {
+    /// The Typst source.
+    pub source: String,
+    /// Whether it is the one for a person to read; `false` when its pages were not decker's.
+    pub readable: bool,
+    /// Whether Typst refused the notations: the source does not use them.
+    pub without_notations: bool,
+    /// The person's own Typst files that Typst refused: the source does not use them.
+    pub file_problems: Vec<FileProblem>,
+}
+
+/// Typesets a document and gives the source to export. What it reads of the folder is then in
+/// [`Files::used`].
+///
+/// # Errors
+///
+/// As [`crate::typeset()`].
+///
+/// ```
+/// use decker_doc::{BlockKind, Document, Paragraph};
+/// use decker_text::Text;
+/// use decker_typeset::{typeset_for_export, Engine, Files, Options};
+///
+/// let mut document = Document::new();
+/// document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("Deep water.") }));
+/// let exported = typeset_for_export(&Engine::new(), &document, &Files::none(), &Options::default())?;
+/// assert!(exported.readable);
+/// assert_eq!(exported.source.trim_end().lines().last(), Some("Deep water."));
+/// # Ok::<(), decker_typeset::CompileError>(())
+/// ```
+pub fn typeset_for_export(
+    engine: &Engine,
+    document: &Document,
+    files: &Files,
+    options: &Options,
+) -> Result<Exported, CompileError> {
+    let done = crate::typeset(engine, document, files, options)?;
+    let mut options = options.clone();
+    options.failed.clone_from(&done.failed);
+    settle(&mut options, &done.written.texts, done.notations_problem.is_some(), &done.file_problems);
+    let source = write_readable(document, &options);
+    let readable = same_pages(engine, &source, files, &options, &done.compiled);
+    Ok(Exported {
+        source: if readable { source } else { done.written.source },
+        readable,
+        without_notations: done.notations_problem.is_some(),
+        file_problems: done.file_problems,
+    })
+}
+
+/// Typesets a presentation and gives the source to export, as [`typeset_for_export`] does a
+/// document.
+///
+/// # Errors
+///
+/// As [`slides::typeset()`].
+pub fn slides_for_export(
+    engine: &Engine,
+    presentation: &Presentation,
+    files: &Files,
+    options: &slides::Options,
+) -> Result<Exported, CompileError> {
+    let done = slides::typeset(engine, presentation, files, options)?;
+    let mut options = options.clone();
+    options.failed.clone_from(&done.failed);
+    options.without_preamble |= done.preamble_problem.is_some();
+    let wrong = done.written.texts.iter().flat_map(|text| &text.wrong);
+    options.texts.refused.extend(wrong.map(|wrong| (wrong.source.trim().to_string(), wrong.message.clone())));
+    settle(&mut options.texts, &[], done.notations_problem.is_some(), &done.file_problems);
+    let source = slides::write_readable(presentation, &options);
+    let readable = same_pages(engine, &source, files, &options.texts, &done.compiled);
+    Ok(Exported {
+        source: if readable { source } else { done.written.source },
+        readable,
+        without_notations: done.notations_problem.is_some(),
+        file_problems: done.file_problems,
+    })
+}
+
+/// Puts in the options what had to be set aside for the document to be typeset.
+fn settle(options: &mut Options, texts: &[WrittenText], without_notations: bool, problems: &[FileProblem]) {
+    let wrong = texts.iter().flat_map(|text| &text.wrong);
+    options.refused.extend(wrong.map(|wrong| (wrong.source.trim().to_string(), wrong.message.clone())));
+    if without_notations {
+        options.notations = None;
+    }
+    for problem in problems {
+        if problem.file == DEFINITIONS_FILE {
+            options.definitions = None;
+        } else {
+            options.template = None;
+        }
+    }
+}
+
+/// Whether a source gives the pages wanted, as they are seen.
+fn same_pages(engine: &Engine, source: &str, files: &Files, options: &Options, wanted: &Compiled) -> bool {
+    let compiled = match engine.compile_after(source, files, &modules(options), None) {
+        Ok(compiled) => compiled,
+        Err(errors) => {
+            log::warn!("Typst refuses the readable source, decker's own is exported: {errors}");
+            return false;
+        }
+    };
+    let difference = compiled.first_difference(wanted);
+    if let Some(page) = difference {
+        log::warn!("page {} of the readable source is not the same, decker's own is exported", page + 1);
+    }
+    difference.is_none()
+}

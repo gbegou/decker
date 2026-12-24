@@ -266,7 +266,48 @@ fn lender(presentation: &Presentation) -> Document {
 /// ```
 pub fn write(presentation: &Presentation, options: &Options) -> Written {
     let document = lender(presentation);
-    let texts = TextWriter::new(&document, &options.texts);
+    let (content, writer) = content(presentation, &document, options);
+    let rendered = content.render();
+    let mut elements = Vec::new();
+    let mut preamble = None;
+    for (range, tag) in rendered.regions {
+        match writer.regions.get(tag) {
+            Some(written) => elements.push((range, *written)),
+            None => preamble = Some(range),
+        }
+    }
+    let parts = writer.parts;
+    let texts = writer.texts.into_texts().into_iter().enumerate().map(|(number, text)| SlideText {
+        element: ElementId(text.block.0),
+        part: parts.get(&number).cloned(),
+        name: text.name,
+        len: text.len,
+        wrong: text.wrong,
+    });
+    Written {
+        source: rendered.text,
+        pages: writer.pages,
+        elements,
+        preamble,
+        texts: texts.collect(),
+        placed: rendered.placed,
+    }
+}
+
+/// Writes a presentation as Typst source for a person to go on with, as
+/// [`crate::write_readable`] does a document.
+pub fn write_readable(presentation: &Presentation, options: &Options) -> String {
+    let document = lender(presentation);
+    let mut source = content(presentation, &document, options).0.readable();
+    source.truncate(source.trim_end().len());
+    source.push('\n');
+    source
+}
+
+/// A presentation as a tree of Typst, and the writer that made it. `document` is its
+/// [`lender`].
+fn content<'a>(presentation: &'a Presentation, document: &'a Document, options: &'a Options) -> (Content, Writer<'a>) {
+    let texts = TextWriter::new(document, &options.texts);
     let mut writer = Writer {
         presentation,
         options,
@@ -295,31 +336,7 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
     if let Some(bibliography) = writer.texts.bibliography() {
         on_last_page(&mut content, Call::new("slides.unseen").arg(bibliography));
     }
-    let rendered = content.render();
-    let mut elements = Vec::new();
-    let mut preamble = None;
-    for (range, tag) in rendered.regions {
-        match writer.regions.get(tag) {
-            Some(written) => elements.push((range, *written)),
-            None => preamble = Some(range),
-        }
-    }
-    let parts = writer.parts;
-    let texts = writer.texts.into_texts().into_iter().enumerate().map(|(number, text)| SlideText {
-        element: ElementId(text.block.0),
-        part: parts.get(&number).cloned(),
-        name: text.name,
-        len: text.len,
-        wrong: text.wrong,
-    });
-    Written {
-        source: rendered.text,
-        pages: writer.pages,
-        elements,
-        preamble,
-        texts: texts.collect(),
-        placed: rendered.placed,
-    }
+    (content, writer)
 }
 
 /// Adds something to the last page: the list of entries, which Typst wants somewhere when

@@ -10,7 +10,7 @@ All in the File menu.
 | **LaTeX** | a folder with `main.tex`, the bibliography, the pictures, the notations | a journal, a co-author who uses LaTeX |
 | **Word file** | a `.docx` with tracked changes and comments as Word's own | co-authors who use Word |
 | **pandoc Markdown** | a folder with `main.md`, the bibliography, the pictures | [pandoc](https://pandoc.org), for a web page or an EPUB |
-| **Typst project** | a folder that Typst alone can typeset | Typst's web app |
+| **Typst project** | a folder that Typst alone can typeset, with the same pages | Typst's web app, a co-author who uses Typst |
 
 After an export a line under the toolbar says where the file is, and lists what could not be written as it
 was.
@@ -47,6 +47,14 @@ The document keeps these choices, except the pages and the tags. Undo takes them
    are yours to change.
 
 A file for a blind review can be PDF/A (its date is then 1 January 2000), but not PDF/UA, which needs a title.
+
+## Typst projects
+
+`main.typ` is made to be read and changed: `See @eq:energy`, `*bold*`, one setting to a line. `decker.typ`, beside
+it, holds the layout.
+
+decker can [import](import.md) the project again. The text, the labels, the figures and the tables come back. The
+layout, the comments and who made which change do not: choose the layout again.
 
 ## Sending to a journal
 

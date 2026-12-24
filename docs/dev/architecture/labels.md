@@ -49,8 +49,9 @@ written in the file until a label is typed or referred to.
 | | From | Example |
 |---|---|---|
 | Section, figure, table, listing, theorem | the title, the caption or the name, as today | `fig:wave-tank` |
-| Equation whose left side is one of the notations | the description of the notation | `eq:energy` for `E = m c^2` |
-| Any other equation | the section it is in | `eq:method`, then `eq:method-2` |
+| Equation whose left side is one of the notations | the name of the notation | `eq:energy` for `E = m c^2` |
+| Equation whose left side is one symbol | the symbol | `eq:E`, `eq:E_k` |
+| Any other equation | the label of its section, or its title | `eq:method`, then `eq:method-2` |
 
 **What is accepted.** Letters, digits and `: . _ -`, with a letter or a digit at both ends: what Typst, LaTeX and
 Pandoc all read as it is. Accents are accepted when typed, and not made by decker, for old LaTeX. A label must be
@@ -96,6 +97,7 @@ One panel and one switch, and no new window.
 
 For this to be worth reading, the **Typst export is cleaned**: `See @eq:energy`, no marks, the settings of the layout
 one to a line. Everybody who exports gains by it. The pages must stay the same as decker's, and a test compares them.
+(Done: [Other formats](formats.md#the-typst-that-is-exported).)
 
 **Show labels** (View) writes the label of each numbered thing in the margin of the page, as LaTeX's `showkeys`. It is
 drawn by the window: never printed, never in a PDF. A click on a label opens its field. What has no label shows

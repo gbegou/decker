@@ -5,7 +5,7 @@
 #
 #   openxml   Word and PowerPoint files, by the validator of the Open XML SDK (needs `dotnet`)
 #   pandoc    the Markdown for pandoc, with pandoc-crossref
-#   typst     the Typst project, by Typst's own command
+#   typst     the Typst projects, by Typst's own command: the pages must be decker's (needs `pdftoppm`)
 #   latex     the LaTeX folder in the layout of each journal whose class is installed (latexmk)
 #   mcp       the MCP server, by the official Python SDK (needs `pip install mcp jsonschema`)
 #
@@ -50,9 +50,21 @@ pandoc() {
   for output in paper.html paper.docx; do try "pandoc makes $output" pandoc_reads "$output"; done
 }
 
+# Draws the pages of two PDFs and compares them, dot by dot.
+same_pages() {
+  mkdir -p "$1-pages" "$2-pages"
+  pdftoppm -r 80 "$1.pdf" "$1-pages/p" && pdftoppm -r 80 "$2.pdf" "$2-pages/p" && diff -rq "$1-pages" "$2-pages"
+}
+
 typst() {
-  try "decker writes a Typst project" "$decker" export "$here/paper" --to typst -o "$work/typst"
-  try "typst compiles it" command typst compile "$work/typst/main.typ" "$work/typst.pdf"
+  # With the fonts Typst and decker both carry: a letter that has none is an empty box in both.
+  local what
+  for what in paper talk; do
+    try "decker writes the $what as a Typst project" "$decker" export "$here/$what" --to typst -o "$work/typst-$what"
+    try "typst compiles the $what" command typst compile --ignore-system-fonts "$work/typst-$what/main.typ" "$work/typst-$what.pdf"
+    try "decker typesets the $what" "$decker" typeset "$here/$what" -o "$work/decker-$what.pdf"
+    try "the pages of the $what are the same" same_pages "$work/typst-$what" "$work/decker-$what"
+  done
 }
 
 # latexmk gives an error when a citation or a reference is not found, too.

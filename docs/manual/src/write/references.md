@@ -21,8 +21,9 @@ would give. Nothing is written until you type a label or refer to the thing.
 | | The label decker gives | |
 |---|---|---|
 | **Section**, **figure**, **table**, **code**, **theorem** | from its title, caption or name | `fig:wave-tank` |
-| **Equation** of one of your [notations](notations.md) | from the description of the notation | `eq:kinetic-energy` |
-| **Anything else** | from the title of its section | `eq:method`, `eq:method-2` |
+| **Equation** of one of your [notations](notations.md) | the name of the notation | `eq:energy` |
+| **Equation** of one symbol, as `E = m c^2` | the symbol | `eq:E` |
+| **Anything else** | from its section | `eq:method`, `eq:method-2` |
 
 A label is made of letters, digits and `: . _ -`, and starts and ends with a letter or a digit. It cannot be the
 label of something else, a citation key or an acronym. The habit of LaTeX helps to find them: `eq:energy`,

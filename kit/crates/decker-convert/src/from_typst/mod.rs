@@ -16,6 +16,7 @@
 //! | `@x`, `@key[p. 3]`, `#cite(<key>)` | a cross-reference when `x` labels something, a citation otherwise |
 //! | `#bibliography("refs.bib")`, `#outline()` | the bibliography and its place; the table of contents |
 //! | `#set document(title: …, author: …)`, `#set text(lang: …)` | the title block |
+//! | what decker exports: `#decker.table-block(…)`, `#decker.acronym("dns")` | what it was written from |
 //! | `#quote(block: true)[…]`, `#theorem[…]`, `#proof[…]`, `#pagebreak()` | a quotation, a theorem, a page break |
 //!
 //! **Nothing is lost.** Anything else at the level of the blocks (a `#let`, a `#show`
@@ -25,11 +26,12 @@
 //!
 //! The modules are read in this order: this file (the interface and what the others
 //! share), `blocks.rs` (the markup, block by block), `calls.rs` (the functions that make
-//! blocks: figures, tables…), `inline.rs` (the texts, written as decker's Markdown and
+//! blocks: figures, tables…), `exported.rs` (the functions of decker's own template), `inline.rs` (the texts, written as decker's Markdown and
 //! read by [`decker_text::markdown`]).
 
 mod blocks;
 mod calls;
+mod exported;
 mod inline;
 mod languages;
 
@@ -40,8 +42,10 @@ use typst_syntax::ast::{self, AstNode};
 use typst_syntax::{Source, SyntaxKind, SyntaxNode};
 
 use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
+use decker_science::notations::NOTATIONS_MODULE;
 use decker_text::markdown::Names;
 use decker_text::Text;
+use decker_typeset::DEFINITIONS_FILE;
 
 use crate::{ConvertError, Imported};
 
@@ -69,6 +73,12 @@ struct Importer<'a> {
     /// The language a `#set text` gave inside the content block being read, and the rank of
     /// the first block it holds for.
     scope_language: Option<(usize, String)>,
+    /// The rank of the block a label after it is for, when the last ones only continue it.
+    owner: Option<usize>,
+    /// Whether decker exported the source: it starts by calling decker's template.
+    exported: bool,
+    /// Whether the rule that starts the appendices came: the next heading is the first.
+    appendix_next: bool,
     /// What was already reported, so that each thing is said once.
     reported: BTreeSet<String>,
     /// What was not understood, and what was done instead.
@@ -156,6 +166,9 @@ fn read_within(source: &str, file: &str) -> Imported {
         block_language: None,
         scope: 0,
         scope_language: None,
+        owner: None,
+        exported: false,
+        appendix_next: false,
         reported: BTreeSet::new(),
         diagnostics: Vec::new(),
     };
@@ -167,11 +180,17 @@ fn read_within(source: &str, file: &str) -> Imported {
         importer.numbered_equations = numbers_equations(markup);
         importer.markup(markup);
     }
+    let exported = importer.exported;
     let mut document = std::mem::take(&mut importer.document);
     for (attrs, kind) in std::mem::take(&mut importer.blocks) {
         document.insert(usize::MAX, attrs, kind);
     }
-    let files = crate::files::companions(&document);
+    let mut files = crate::files::companions(&document);
+    // A file of the same name in the document's folder is brought into it without an import.
+    let imports = |name: &str| source.text().contains(&format!("#import \"{name}\""));
+    files.extend(
+        [NOTATIONS_MODULE, DEFINITIONS_FILE].into_iter().filter(|name| exported && imports(name)).map(String::from),
+    );
     Imported { document, files, made: Vec::new(), diagnostics: importer.diagnostics }
 }
 
@@ -220,6 +239,7 @@ impl Importer<'_> {
     /// Adds a block.
     fn push(&mut self, kind: BlockKind) {
         self.after_raw = false;
+        self.owner = None;
         self.blocks.push((BlockAttrs::default(), kind));
     }
 
@@ -246,8 +266,20 @@ fn source_of(node: &SyntaxNode) -> String {
     node.clone().into_text().to_string()
 }
 
-/// The labels of a tree, `<x>` wherever it is.
+/// The labels of a tree, `<x>` wherever it is, except where it only names something: in
+/// `#cite(<x>)`, `x` is an entry.
 fn labels(node: &SyntaxNode) -> BTreeSet<String> {
+    if let Some(call) = node.cast::<ast::FuncCall>() {
+        if matches!(callee(call).as_str(), "cite" | "ref" | "link" | "decker.page-of") {
+            return call.args().items().filter(|arg| !matches!(arg, ast::Arg::Pos(ast::Expr::Label(_)))).fold(
+                BTreeSet::new(),
+                |mut found, arg| {
+                    found.extend(labels(arg.to_untyped()));
+                    found
+                },
+            );
+        }
+    }
     let mut found = BTreeSet::new();
     if let Some(label) = node.cast::<ast::Label>() {
         found.insert(label.get().to_string());

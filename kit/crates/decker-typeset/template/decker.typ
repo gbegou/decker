@@ -220,6 +220,15 @@
   )
 }
 
+// The cells of a table, each with its row: decker gives them so. An export gives them row by
+// row, each cell a content or, merged, `(colspan: 2, body: [text])`.
+#let cells-of(cells) = {
+  if cells.all(cell => type(cell) == dictionary) { return cells }
+  cells.enumerate().map(((row, line)) => line.map(cell => {
+    (row: row, colspan: 1, rowspan: 1) + if type(cell) == dictionary { cell } else { (body: cell) }
+  })).flatten()
+}
+
 // A table. `cells` are the cells in reading order, each `(body:, colspan:, rowspan:)`;
 // `aligns` and `widths` are per column (a width is a share of the text's width, or
 // `auto`); the first `header` rows are repeated when the table breaks.
@@ -234,6 +243,7 @@
   captioned: true,
   grid-lines: false,
 ) = {
+  let cells = cells-of(cells)
   let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
   let head = cells.filter(cell => cell.row < header).map(cell-of)
   let rest = cells.filter(cell => cell.row >= header).map(cell-of)
@@ -275,7 +285,9 @@
       [ ]
       body
       h(1fr)
-      sym.qed
+      // Few fonts of text have this sign: the one of formulas is named, or the sign would be of
+      // whatever font each machine finds first.
+      text(font: "New Computer Modern Math", sym.qed)
     })
   }
   let numbered = kind not in ("remark", "example")

@@ -1,6 +1,6 @@
 //! Tests of the Typst importer, on documents as people write them.
 
-use decker_doc::{BlockKind, Listing};
+use decker_doc::{BlockKind, Document, Listing};
 
 use super::{import, read};
 
@@ -164,6 +164,78 @@ fn import_writes_the_document_and_copies_its_files() {
     assert_eq!(imported.files, ["tank.png"]);
     assert!(to.join("tank.png").exists() && to.join("document.md").exists());
     assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+}
+
+/// A document that says all that decker's own source can.
+const EXPORTED: &str = include_str!("../../../../tests/outside/paper/document.md");
+
+/// Exports a document and imports it back.
+fn there_and_back(text: &str) -> (Document, crate::Imported) {
+    let paper = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/outside/paper");
+    let notations = std::fs::read_to_string(paper.join("notations.toml")).expect("the notations");
+    let notations = decker_science::NotationSet::from_toml(&notations).expect("read");
+    let bib = std::fs::read_to_string(paper.join("references.bib")).expect("the entries");
+    let acronyms = notations.acronyms.iter().map(|acronym| acronym.name.clone()).collect();
+    let document = decker_doc::format::read(text, &acronyms).expect("a document");
+    let options =
+        decker_typeset::Options::default().with_notations(&notations, &document.meta.language).with_bibliography(&bib);
+    let place = tempfile::tempdir().expect("a folder");
+    let files = decker_typeset::Files::folder(&paper);
+    crate::typst_project::export(&decker_typeset::Engine::new(), &document, &files, &options, place.path())
+        .expect("exported");
+    let source = std::fs::read_to_string(place.path().join("main.typ")).expect("the source");
+    (document, read(&source, "main.typ"))
+}
+
+/// The blocks of a document as they are written in its file, after its title block, without what
+/// no Typst source says: who changed what and when, the comments, and the words before a citation,
+/// which decker's pages do not print.
+fn blocks(document: &Document) -> Vec<String> {
+    let written = decker_doc::format::write(document).expect("written");
+    let (_, body) = written.split_once("\n+++\n").expect("the title block ends");
+    let mut body = body.replace(" author=\"Ana & Co\" date=\"2026-12-07T10:00:00Z\"", "").replace("[see @", "[@");
+    while let Some(end) = body.find("]{.comment id=") {
+        let start = body[..end].rfind('[').expect("the passage starts");
+        let after = end + body[end..].find('}').expect("the comment ends");
+        body = format!("{}{}{}", &body[..start], &body[start + 1..end], &body[after + 1..]);
+    }
+    body.split("\n\n").map(|block| block.trim().to_string()).collect()
+}
+
+#[test]
+fn a_document_that_was_exported_comes_back_with_its_blocks_its_labels_and_its_title() {
+    let (there, back) = there_and_back(EXPORTED);
+    let codes: Vec<&str> = back.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
+    // The module of the notations, the layout, the comments.
+    assert_eq!(codes, ["typst.raw", "typst.decker-layout", "typst.decker-comments"]);
+    let (wanted, mut found) = (blocks(&there), blocks(&back.document));
+    assert!(found.remove(0).contains("notations.typ"));
+    assert_eq!(found, wanted);
+    assert_eq!(back.document.labels(), there.labels());
+    let (one, two) = (&there.meta, &back.document.meta);
+    let words = |text: &decker_text::Text| text.to_plain().split_whitespace().collect::<Vec<_>>().join(" ");
+    assert_eq!((words(&one.title), words(&one.summary)), (words(&two.title), words(&two.summary)));
+    assert_eq!((&one.authors, &one.affiliations), (&two.authors, &two.affiliations));
+    assert_eq!((&one.keywords, &one.date, &one.language), (&two.keywords, &two.date, &two.language));
+    assert_eq!(one.bibliography, two.bibliography);
+    assert!(back.files.contains(&"notations.typ".to_string()), "{:?}", back.files);
+}
+
+#[test]
+fn what_is_inside_a_theorem_or_an_item_comes_back_in_it() {
+    let text = "::: {#thm:a .theorem}\nA wave:\n\n$$ x $$ {#eq:in}\n\n1. One\n2. Two\n\nLast.\n:::\n\n\
+                - An item:\n\n  $$ y $$ {#eq:item alt=\"y\"}\n\n  Its end.\n- Another\n\n\
+                ![Wide.](tank.png){#fig:wide .wide}\n\n::: {.quote}\nSaid.\n:::\n";
+    let (there, back) = there_and_back(text);
+    let written = |document| decker_doc::format::write(document).expect("written");
+    let (one, two) = (written(&there), written(&back.document));
+    let body = |text: &str| text[text.find("::: {").expect("the theorem")..].to_string();
+    assert_eq!(body(&two), body(&one));
+}
+
+#[test]
+fn an_entry_cited_by_a_call_is_an_entry_wherever_it_is_cited() {
+    assert!(clean("Said @doe and #cite(<doe>).\n").contains("Said [@doe] and [@doe]."));
 }
 
 #[test]

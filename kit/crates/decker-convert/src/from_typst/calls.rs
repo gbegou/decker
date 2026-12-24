@@ -70,7 +70,7 @@ impl Importer<'_> {
     pub(super) fn call(&mut self, call: ast::FuncCall) {
         let name = callee(call);
         let (positional, args) = arguments(call);
-        if self.theorem(&name, &positional, &args) {
+        if self.theorem(&name, &positional, &args) || self.decker_block(call) {
             return;
         }
         let made = match name.as_str() {
@@ -123,7 +123,8 @@ impl Importer<'_> {
         };
         let numbered = !matches!(named(args, "numbering"), Some(ast::Expr::None(_)));
         let exprs: Vec<ast::Expr> = markup.exprs().collect();
-        Some(BlockKind::Heading(Heading { level, text: self.text_of(&exprs), numbered, appendix: false }))
+        let appendix = std::mem::take(&mut self.appendix_next);
+        Some(BlockKind::Heading(Heading { level, text: self.text_of(&exprs), numbered, appendix }))
     }
 
     /// A figure: of a picture, of pictures in a grid, of a table, of code. `None` for a
@@ -344,7 +345,7 @@ fn columns(value: Option<ast::Expr>) -> Vec<Column> {
 }
 
 /// Sets the alignment of the columns from `align`: one for all, or one for each.
-fn aligns(value: Option<ast::Expr>, columns: &mut [Column]) {
+pub(super) fn aligns(value: Option<ast::Expr>, columns: &mut [Column]) {
     let of = |expr: ast::Expr| {
         let text = source_of(expr.to_untyped());
         if text.contains("center") {

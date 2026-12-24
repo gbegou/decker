@@ -7,11 +7,12 @@
 //! | | Its words come from | |
 //! |---|---|---|
 //! | a section, a figure, a table, a listing, a theorem | the title, the caption, the name | `fig:wave-tank` |
-//! | an equation whose left side is a notation | the description of the notation | `eq:kinetic-energy` |
-//! | anything else | the section it is in | `eq:method`, `eq:method-2` |
+//! | an equation whose left side is a notation | the name of the notation | `eq:energy` |
+//! | an equation whose left side is one symbol | the symbol | `eq:E` |
+//! | anything else | the label of the section it is in, or its title | `eq:method`, `eq:method-2` |
 //!
-//! A number would make a bad name (`eq:1` stays when the equation becomes the fourth), and
-//! so would the letters of a formula.
+//! A number alone would make a bad name: `eq:1` stays when the equation becomes the fourth. One is
+//! added only when the name is taken.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -81,30 +82,41 @@ fn prefix_and_words(kind: &BlockKind) -> Option<(&'static str, String)> {
     }
 }
 
-/// The words for a formula that defines a notation: `E = m c^2` gives those of the
-/// description of `E`. Empty when its left side is not a notation.
+/// The words for a formula that defines something: `E = m c^2` gives the name of the notation
+/// `E` is the symbol of, or else `E`. Empty when its left side is more than a symbol.
 fn of_formula(source: &str, companions: &Companions, language: &str) -> String {
-    let Some(notations) = &companions.notations else { return String::new() };
     let Some((left, _)) = source.split_once('=') else { return String::new() };
     // `:=` defines too; `<=`, `>=` and `!=` do not.
     let left = left.trim_end_matches(':').replace('&', "");
     let left = left.trim();
     // `f(x, t)` is about `f`.
     let before = left.split_once('(').map_or(left, |(name, _)| name).trim_end();
-    let fallback = notations.default_language();
-    let named = |wanted: &str| {
-        notations.notations.iter().find(|notation| {
-            let symbol = notation.symbol.resolve(language, fallback).map(|symbol| symbol.typst.as_str());
-            notation.name == wanted || symbol == Some(wanted)
-        })
-    };
-    let Some(notation) = named(left).or_else(|| named(before)) else { return String::new() };
-    let words = notation.description.resolve(language, fallback).map(|words| slug(&words.typst)).unwrap_or_default();
-    if words.is_empty() {
-        slug(&notation.name)
-    } else {
-        words
+    if let Some(notations) = &companions.notations {
+        let fallback = notations.default_language();
+        let named = |wanted: &str| {
+            notations.notations.iter().find(|notation| {
+                let symbol = notation.symbol.resolve(language, fallback).map(|symbol| symbol.typst.as_str());
+                notation.name == wanted || symbol == Some(wanted)
+            })
+        };
+        if let Some(notation) = named(left).or_else(|| named(before)) {
+            return notation.name.replace('.', "-");
+        }
     }
+    // Before a bracket, a longer name is a function of Typst: `hat(x)` is not about `hat`.
+    let one = before == left || before.chars().count() == 1;
+    if one && is_symbol(before) {
+        before.to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// Whether a part of a formula is one symbol, maybe with an index: `E`, `phi`, `E_k`.
+fn is_symbol(source: &str) -> bool {
+    let (symbol, index) = source.split_once('_').map_or((source, None), |(symbol, index)| (symbol, Some(index)));
+    let plain = |part: &str| !part.is_empty() && part.chars().all(char::is_alphanumeric);
+    symbol.starts_with(char::is_alphabetic) && plain(symbol) && index.is_none_or(plain)
 }
 
 /// The first words of a text as they are written in a label: `the-wave-tank`.
@@ -181,19 +193,22 @@ mod tests {
     }
 
     #[test]
-    fn an_equation_takes_the_words_of_the_notation_it_defines_or_those_of_its_section() {
+    fn an_equation_takes_the_notation_it_defines_its_symbol_or_its_section() {
         let notations =
             "[notations.energy]\nsymbol = 'E'\ndescription = 'Kinetic énergie'\n\n[notations.speed]\nsymbol = 'c'\n";
         let text =
             "$$ a $$\n\n# Method {#sec:how}\n\n$$ energy = m c^2 $$\n\n$$ E &= m c^2 $$\n\n$$ speed(x) := 2 $$\n\n\
-                    $$ a <= b $$\n\n$$ b $$\n\n# Results\n\n$$ c + d = 1 $$\n\n![](t.png)\n";
+                    $$ a <= b $$\n\n$$ b $$\n\n$$ E_k = 1 $$\n\n$$ f(x) = x $$\n\n$$ hat(x) = 2 $$\n\n# Results\n\n$$ c + d = 1 $$\n\n![](t.png)\n";
         let expected = [
             "eq:main",
-            "eq:kinetic-energie",
-            "eq:kinetic-energie-2",
+            "eq:energy",
+            "eq:energy-2",
             "eq:speed",
             "eq:how",
             "eq:how-2",
+            "eq:E_k",
+            "eq:f",
+            "eq:how-3",
             "sec:results",
             "eq:results",
             "fig:results",
