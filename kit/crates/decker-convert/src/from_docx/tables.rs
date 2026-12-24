@@ -277,7 +277,7 @@ fn common_mark(rows: &[Row]) -> Option<decker_text::Revision> {
 /// The width of a panel as a share of its room; `None` when its file gives no size.
 fn panel_width(drawing: &Drawing, natural: f64, room: f64) -> Option<f64> {
     let shown = drawing.width?;
-    (natural > 0.0 && room > 0.0).then(|| shown / room)
+    (natural > 0.0 && room > 0.0).then_some(shown / room)
 }
 
 /// The number of characters of a panel's letter, "(a)", at the start of its caption.
