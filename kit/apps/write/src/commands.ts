@@ -261,6 +261,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       },
       active: () => window.tracking,
     },
+    { id: "updateNumbers", shortcut: "F9", enabled: () => document.numbersOnDemand, run: () => document.updateNumbers(), everywhere: true },
+    {
+      id: "numbersOnDemand",
+      run: () => document.run({ type: "SetNumbersOnDemand", value: !document.numbersOnDemand }),
+      active: () => document.numbersOnDemand,
+    },
     {
       id: "acceptAll",
       run: () => document.run({ type: "Decide", value: { scope: { type: "All" }, decision: "Accept" } }),

@@ -47,6 +47,10 @@ pub struct Delta {
     pub counts: Counts,
     /// Whether the document has changes that are not saved.
     pub modified: bool,
+    /// Whether the numbers of the document wait to be updated (`Metadata::numbers_on_demand`).
+    pub numbers_on_demand: bool,
+    /// Whether they do, and the pages print some that are no longer right.
+    pub old_numbers: bool,
     /// The name of the command the Edit menu offers to undo, if any.
     pub undo: Option<String>,
     /// The name of the command it offers to redo, if any.
@@ -73,6 +77,10 @@ pub struct EchoDelta {
     pub patches: Vec<EchoPage>,
     /// Whether the document has changes that are not saved.
     pub modified: bool,
+    /// Whether the numbers of the document wait to be updated (`Metadata::numbers_on_demand`).
+    pub numbers_on_demand: bool,
+    /// Whether they do, and the pages print some that are no longer right.
+    pub old_numbers: bool,
     /// The name of the command the Edit menu offers to undo, if any.
     pub undo: Option<String>,
     /// The name of the command it offers to redo, if any.
@@ -84,8 +92,11 @@ impl OpenDocument {
     /// needs to show it. It is for what runs once, an export or a check: a document someone
     /// writes in is brought up to date chapter by chapter ([`Session`](crate::Session)).
     pub fn refresh(&mut self, engine: &Engine) -> Delta {
+        self.update_numbers();
         let mut job = self.job();
         job.options.by_parts = ByParts::Never;
+        // All is up to date: Typst counts.
+        job.options.held = None;
         let whole = job.run(engine);
         self.take(whole);
         self.delta()
@@ -104,7 +115,12 @@ impl OpenDocument {
     /// Takes the pages of a job done, unless newer ones came before. Gives whether they were
     /// taken.
     pub(crate) fn take(&mut self, whole: Whole) -> bool {
-        self.view.take(whole)
+        let (asked, laid) = (whole.state.numbers, whole.laid.is_some());
+        let taken = self.view.take(whole);
+        if taken && laid {
+            self.numbers_came(asked);
+        }
+        taken
     }
 
     /// Takes the first pages of a job that is not done (see [`Early`]). Gives whether they were
@@ -126,7 +142,8 @@ impl OpenDocument {
 
     /// The state of the document and of its files.
     fn state(&self) -> State {
-        State { revision: self.revision, files: (self.refreshed, self.companions.reads()) }
+        let files = (self.refreshed, self.companions.reads());
+        State { revision: self.revision, files, numbers: self.updates_asked() }
     }
 
     /// The files of the document, and what the typesetter is told besides its text.
@@ -135,6 +152,7 @@ impl OpenDocument {
         let mut options = self.companions.options(&self.document.meta.language);
         let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;
         options.template = self.companions.template(&self.folder, &named);
+        options.held = self.held_numbers();
         (files, options)
     }
 
@@ -156,6 +174,8 @@ impl OpenDocument {
             diagnostics,
             counts: count(&self.document),
             modified: self.is_modified(),
+            numbers_on_demand: self.document.meta.numbers_on_demand,
+            old_numbers: self.has_old_numbers(),
             undo: self.history.undo_name().map(str::to_string),
             redo: self.history.redo_name().map(str::to_string),
             misspelt: self.spelling.report(&self.document, &self.companions),
@@ -209,6 +229,8 @@ impl OpenDocument {
             blank,
             patches: self.view.patches(),
             modified: self.is_modified(),
+            numbers_on_demand: self.document.meta.numbers_on_demand,
+            old_numbers: self.has_old_numbers(),
             undo: self.history.undo_name().map(str::to_string),
             redo: self.history.redo_name().map(str::to_string),
         }

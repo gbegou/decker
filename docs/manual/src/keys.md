@@ -43,6 +43,8 @@ Ctrl and **⌥** for Alt.
 | Paste as Markdown |  | Insert text written in Markdown, with its formulas, styles and headings. |
 | Find and replace… | `Ctrl+F` | Find text in the document and replace it. |
 | Select all | `Ctrl+A` | Select the whole document. |
+| Update numbers | `F9` | Update the numbers of sections, equations, figures and tables, and the references to them. |
+| Number on demand |  | Keep the numbers as they are while you type, until you update them. Exported files always have the right numbers. |
 | All commands… | `Ctrl+Shift+P` | Find a command by its name. |
 
 ### Insert

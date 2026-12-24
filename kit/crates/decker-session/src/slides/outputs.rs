@@ -103,7 +103,8 @@ impl OpenPresentation {
 
     /// Writes a picture of each page of an output in the folder `to`, made if it is not
     /// there: `slide-02.svg`, or `slide-02-1.svg` for the first click of slide 2 in the
-    /// talk. Gives the names of the files.
+    /// talk. `file` is given the name and the content of each, and gives what to write: an
+    /// anonymous presentation has its drawings cleaned there. Gives the names of the files.
     ///
     /// # Errors
     ///
@@ -114,6 +115,7 @@ impl OpenPresentation {
         of: SlidesPdf,
         format: PictureFormat,
         to: &Path,
+        file: &mut dyn FnMut(&str, Vec<u8>) -> Vec<u8>,
     ) -> Result<Vec<String>, String> {
         let done = self.output(engine, of)?;
         std::fs::create_dir_all(to).map_err(|error| decker_disk::not_saved(to, &error))?;
@@ -132,7 +134,8 @@ impl OpenPresentation {
                 PictureFormat::Png => done.compiled.png(index, PIXELS),
             };
             let picture = picture.ok_or_else(|| format!("Could not draw {name}."))?;
-            std::fs::write(to.join(&name), picture).map_err(|error| decker_disk::not_saved(&name, &error))?;
+            std::fs::write(to.join(&name), file(&name, picture))
+                .map_err(|error| decker_disk::not_saved(&name, &error))?;
             names.push(name);
         }
         Ok(names)

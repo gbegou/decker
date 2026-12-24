@@ -99,7 +99,7 @@ impl Session {
         let (requests, received) = channel();
         // The thread also sends to itself, what is typeset on another.
         let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());
-        let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new() };
+        let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new(), old_numbers: false };
         // The first page does not wait for the spell checking.
         open.read_dictionaries_aside();
         let worker = Worker {
@@ -301,6 +301,13 @@ impl Worker {
                 self.open.files_changed();
                 self.stale = true;
             }
+            Request::UpdateNumbers => {
+                if self.open.update_numbers() {
+                    // Nobody is typing: it is not made to wait.
+                    self.typesetting.changed(true);
+                    self.stale = true;
+                }
+            }
             Request::Look { first, last } => self.look(first, last),
             Request::Typeset(typeset) => self.typeset(typeset),
             Request::Begun(begun) => self.begun(*begun),
@@ -498,8 +505,12 @@ impl Worker {
         self.stale = false;
         self.typesetting.settled();
         log::debug!("document shown: revision {}, {:.1} ms", delta.revision, started.elapsed().as_secs_f64() * 1e3);
-        self.settled =
-            Settled { revision: delta.revision, page_count: delta.page_count, diagnostics: delta.diagnostics.clone() };
+        self.settled = Settled {
+            revision: delta.revision,
+            page_count: delta.page_count,
+            diagnostics: delta.diagnostics.clone(),
+            old_numbers: delta.old_numbers,
+        };
         self.emit(Event::Delta(delta));
         self.emit_shown();
     }

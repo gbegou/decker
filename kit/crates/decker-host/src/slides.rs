@@ -342,8 +342,8 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
             decker_convert::pptx::export(open.presentation(), notations, open.folder().path(), to)
                 .map_err(|error| error.to_string())
         }
-        ExportFormat::Svg => open.pictures(engine, SlidesPdf::Handout, PictureFormat::Svg, to).map(|_| Vec::new()),
-        ExportFormat::Png => open.pictures(engine, SlidesPdf::Handout, PictureFormat::Png, to).map(|_| Vec::new()),
+        ExportFormat::Svg => pictures(open, engine, PictureFormat::Svg, to),
+        ExportFormat::Png => pictures(open, engine, PictureFormat::Png, to),
         ExportFormat::TypstProject => {
             let (files, options) = open.typesetting_of(SlidesPdf::Handout);
             decker_convert::typst_project::export_presentation(engine, open.presentation(), &files, &options, to)
@@ -358,6 +358,18 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
         Ok(problems) => Reply::Exported(problems),
         Err(why) => Reply::Failed(why),
     }
+}
+
+/// Writes a picture of each slide in a folder, cleaned when the presentation is to name nobody.
+fn pictures(
+    open: &mut OpenPresentation,
+    engine: &Engine,
+    format: PictureFormat,
+    to: &Path,
+) -> Result<Vec<decker_doc::Diagnostic>, String> {
+    let mut cleaner = decker_convert::Cleaner::new(&open.presentation().meta);
+    open.pictures(engine, SlidesPdf::Handout, format, to, &mut |name, content| cleaner.file(name, content))?;
+    Ok(cleaner.finish())
 }
 
 /// Copies a picture into the folder of a presentation, and gives its name there.

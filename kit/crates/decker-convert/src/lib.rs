@@ -52,6 +52,8 @@ pub mod pptx;
 pub mod typst_project;
 mod words;
 
+pub use anonymous::Cleaner;
+
 /// A document read from another format, by one of the importers ([`from_latex`],
 /// [`from_pandoc`], [`from_typst`]).
 #[derive(Debug, Clone, PartialEq)]

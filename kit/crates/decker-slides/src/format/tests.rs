@@ -96,6 +96,7 @@ fn the_title_block_and_settings_come_back() {
         language: "fr".into(),
         bibliography: vec!["references.bib".into()],
         track_changes: true,
+        numbers_on_demand: false,
         hide_authors: true,
         file: FileMetadata {
             title: Some("The sea".into()),

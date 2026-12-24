@@ -249,6 +249,10 @@ author: string, } } | { "type": "Refresh", "value": {
 /**
  * The session of the document.
  */
+session: SessionId, } } | { "type": "UpdateNumbers", "value": { 
+/**
+ * The session of the document.
+ */
 session: SessionId, } } | { "type": "AddPictureData", "value": { 
 /**
  * The session.

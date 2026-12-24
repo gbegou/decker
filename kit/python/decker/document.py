@@ -264,7 +264,8 @@ class Document:
 
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields of the title block: ``title`` and ``summary`` are given as plain
-        words; ``date``, ``language``, ``keywords`` (a list of words), ``hide_authors`` as they are.
+        words; ``date``, ``language``, ``keywords`` (a list of words), ``hide_authors``,
+        ``numbers_on_demand`` (see :meth:`update_numbers`) as they are.
 
         ``file`` holds the metadata of the PDFs, when it is not that of the title block: a dict with
         some of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords``, ``date``
@@ -336,6 +337,13 @@ class Document:
         :meth:`diagnostics` gives them as objects)."""
         self._flush()
         return dict(self._call("Settle")["value"])
+
+    def update_numbers(self) -> None:
+        """Brings the numbers of sections, equations, figures and tables up to date, in a document
+        where they wait for that (``doc.set_metadata(numbers_on_demand=True)``). In another they
+        always are. An exported file has the right ones either way."""
+        self._flush()
+        self._call("UpdateNumbers")
 
     # --- editing ----------------------------------------------------------------------
 

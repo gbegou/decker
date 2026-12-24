@@ -1,0 +1,124 @@
+//! Numbers that wait: those of a document as they were when somebody last asked for them.
+//!
+//! A document can ask for its numbers on demand (`Metadata::numbers_on_demand`). Typst then has
+//! nothing to count: each number is written in the source as text, with what it was at the last
+//! update, and a thing that came since shows [`NEW`]. After a formula is added near the start of a
+//! long paper, only what was edited has to be laid out again, not every paragraph that names a
+//! formula.
+//!
+//! This is for documents that cannot be typeset by parts (`parts/`). With chapters, the numbers
+//! wait in another way: the other chapters are simply not laid out again.
+
+use std::sync::Arc;
+
+use decker_doc::{numbers, BlockId, Counted, Document, Numbers};
+use decker_text::ReferenceForm;
+
+use super::Writer;
+use crate::source::{Call, Value};
+
+/// What stands for the number of a thing that had none at the last update.
+pub(super) const NEW: &str = "•";
+
+/// The numbers to print in the place of those the document has now.
+#[derive(Debug, Clone)]
+pub struct Held {
+    /// Those of the last update, which are printed.
+    was: Arc<Numbers>,
+    /// Those of the document as it is: which things have a number, and what each is called.
+    now: Arc<Numbers>,
+    /// Whether an update is asked: with chapters typeset apart, all of them are then brought up to
+    /// date.
+    update: bool,
+}
+
+impl Held {
+    /// The numbers of a document as it is now, which are right: an update.
+    pub fn updated(document: &Document) -> Held {
+        let now = Arc::new(numbers_of(document));
+        Held { was: Arc::clone(&now), now, update: true }
+    }
+
+    /// The same numbers for the document as it has become.
+    #[must_use]
+    pub fn on(&self, document: &Document) -> Held {
+        Held { was: Arc::clone(&self.was), now: Arc::new(numbers_of(document)), update: false }
+    }
+
+    /// Whether an update is asked.
+    pub(crate) fn is_update(&self) -> bool {
+        self.update
+    }
+
+    /// Whether something of the document has another number than the one printed.
+    pub fn is_due(&self) -> bool {
+        self.now.blocks.iter().any(|(id, now)| self.was.blocks.get(id).is_none_or(|was| was.text != now.text))
+    }
+
+    /// The number printed for a block that has one now; `None` for a block without.
+    fn number(&self, block: BlockId) -> Option<Printed<'_>> {
+        self.now.blocks.get(&block).filter(|now| !now.text.is_empty())?;
+        let was = self.was.blocks.get(&block).filter(|was| !was.text.is_empty());
+        Some(was.map_or(Printed { text: NEW, over: NEW, listed: NEW }, |was| Printed {
+            text: &was.text,
+            over: &was.over,
+            listed: &was.listed,
+        }))
+    }
+}
+
+/// A number as it is printed (see `decker_doc::Number`).
+struct Printed<'a> {
+    /// In a reference.
+    text: &'a str,
+    /// Over the thing itself.
+    over: &'a str,
+    /// In a table of contents.
+    listed: &'a str,
+}
+
+/// The numbers of a document in its own layout.
+fn numbers_of(document: &Document) -> Numbers {
+    numbers(document, &decker_layout::resolve(&document.layout, &document.meta.language))
+}
+
+impl Writer<'_> {
+    /// The number to write for a block; `None` when Typst counts it.
+    pub(super) fn held_number(&self, block: BlockId) -> Option<Value> {
+        let printed = self.options.held.as_ref()?.number(block)?;
+        Some(Value::string(printed.text))
+    }
+
+    /// Adds to the call that prints a block the number to print; nothing when Typst counts it.
+    pub(super) fn with_held_number(&self, call: Call, block: BlockId) -> Call {
+        match self.held_number(block) {
+            Some(number) => call.named("number", number),
+            None => call,
+        }
+    }
+
+    /// The same for a heading, whose number is not printed alike in a table of contents.
+    pub(super) fn with_held_heading(&self, call: Call, block: BlockId) -> Call {
+        match self.options.held.as_ref().and_then(|held| held.number(block)) {
+            Some(number) => {
+                call.named("numbering", Call::new("decker.held").arg(number.listed).named("over", number.over))
+            }
+            None => call,
+        }
+    }
+
+    /// The words of a reference to a label; `None` when Typst is to find them, or for a page,
+    /// which is right as soon as the pages are.
+    pub(super) fn held_reference(&self, label: &str, form: ReferenceForm) -> Option<String> {
+        let held = self.options.held.as_ref().filter(|_| form != ReferenceForm::Page)?;
+        let target = held.now.labels.get(label)?;
+        let number = held.number(target.block)?;
+        let letter = target.panel.map(decker_doc::panel_letter).unwrap_or_default();
+        Some(match (form, target.number.kind) {
+            // The number alone has no brackets, as in the template.
+            (ReferenceForm::Number, _) => format!("{}{letter}", number.text),
+            (_, Counted::Equation) => format!("{}\u{a0}({})", target.number.word, number.text),
+            _ => format!("{}\u{a0}{}{letter}", target.number.word, number.text),
+        })
+    }
+}

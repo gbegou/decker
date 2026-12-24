@@ -85,6 +85,12 @@ with decker.open("pendulum") as doc:
     doc.save()
 ```
 
+## Numbers that wait
+
+In a document whose [numbers wait](write/references.md#numbers-that-wait), `doc.update_numbers()` does what **F9** does.
+`doc.set_metadata(numbers_on_demand=True)` makes the choice, and `doc.settle()["old_numbers"]` says whether some are out
+of date. `doc.export_pdf` and `doc.export` update them first.
+
 ## PDF options
 
 `export_pdf` takes the [options of the box](write/export.md#pdf-options), for that file only. What you leave out is

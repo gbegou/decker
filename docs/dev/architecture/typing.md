@@ -135,6 +135,33 @@ There is no setting: `ByParts` in `Options` is chosen by the session.
 All that depends on how Typst works inside is in `parts/table.rs` and `parts/linked.rs`, whose first lines list it:
 [what to check at an upgrade](../recipes.md#move-to-a-new-version-of-typst).
 
+## Numbers that wait
+
+A document can say that its numbers are updated when somebody asks (`Metadata::numbers_on_demand`, in the header of the
+file). Typst counts sections, formulas, figures, tables, code and theorems itself, and every page that prints a number
+depends on the count. When they wait, they are not counted: the writer gives each as text.
+
+| Who | What it does |
+|---|---|
+| `decker-doc/src/numbers.rs` | counts, as Typst does: the same walker gives the numbers to the Word export and the list after **@** |
+| `decker-session/src/open/numbers.rs` | keeps the numbers of the last update, with each job; knows when an update is asked and when its pages came |
+| `decker-typeset/src/write/held.rs` | writes them: the number of the last update for a block that was there, `•` for a new one, the same in the references |
+| `template/decker.typ` | takes a number where it would count (`held`, `number:`) |
+
+- They go by the id of the block, so what moves or is undone keeps its number.
+- They are not saved. A document that is opened has the right ones.
+- **An update** (`Request::UpdateNumbers`, **F9**) typesets at once with the numbers of the document as it is. The
+  file still has them as text: `tests/held.rs` compares with what Typst counts, in every layout of the kit, letter by
+  letter.
+- **An export** never has old ones: the host asks for an update first, and `OpenDocument::pdf` typesets anew when
+  numbers still wait.
+- **With parts** nothing is written as text. The parts that were edited are laid out until the table suits them, the
+  others are left as they are (`Cutting::hold`), and the update is the step that was put off. A document whose chapters
+  are short is cut from the first chapter on, which it is not otherwise.
+- Footnotes, pages and citations are still counted by Typst.
+
+What it saves: [speed](../speed.md#numbers-that-wait).
+
 ## Between a window and a session
 
 A window is written in TypeScript, a session in Rust. They exchange messages, defined

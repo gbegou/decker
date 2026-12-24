@@ -216,13 +216,13 @@ fn metadata() -> impl Strategy<Value = Metadata> {
     (
         (text(), text(), proptest::collection::vec(author, 0..3)),
         (proptest::collection::vec(words(), 0..3), proptest::collection::vec(words(), 0..3)),
-        ((words(), words()), any::<(bool, bool)>(), proptest::collection::vec(words(), 0..2), file_metadata()),
+        ((words(), words()), any::<(bool, bool, bool)>(), proptest::collection::vec(words(), 0..2), file_metadata()),
     )
         .prop_map(
             |(
                 (title, summary, authors),
                 (affiliations, keywords),
-                ((date, language), (track_changes, hide_authors), bibliography, file),
+                ((date, language), (track_changes, numbers_on_demand, hide_authors), bibliography, file),
             )| {
                 Metadata {
                     title,
@@ -234,6 +234,7 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                     language,
                     bibliography,
                     track_changes,
+                    numbers_on_demand,
                     hide_authors,
                     file,
                 }

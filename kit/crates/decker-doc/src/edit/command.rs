@@ -238,6 +238,8 @@ pub enum Command {
     SetLayout(Box<Layout>),
     /// [`Editor::set_tracking`]: whether edits are recorded as tracked changes.
     SetTracking(bool),
+    /// [`Editor::set_numbers_on_demand`]: whether the numbers wait to be updated until asked.
+    SetNumbersOnDemand(bool),
     /// [`Editor::replace_found`]: other words in the place of a find.
     ReplaceFound {
         /// The find.
@@ -349,6 +351,7 @@ impl Editor<'_> {
             Command::SetMetadata(meta) => self.set_metadata(*meta),
             Command::SetLayout(layout) => self.set_layout(*layout),
             Command::SetTracking(on) => self.set_tracking(on),
+            Command::SetNumbersOnDemand(on) => self.set_numbers_on_demand(on),
             Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
             Command::ReplaceAll { query, with } => self.replace_all(&query, &with),
             Command::ReplaceInTitleBlock { query, with } => self.replace_in_title_block(&query, &with),

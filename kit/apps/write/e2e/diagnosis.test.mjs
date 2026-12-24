@@ -24,7 +24,7 @@ diagnosisTests({
     return opened.page;
   },
   type: (page, text) => page.keyboard.type(text),
-  idleKey: "F9",
+  idleKey: "F3",
   async fail(page) {
     // A file in the place of the document's folder: nothing can be written there.
     await page.keyboard.type("x");

@@ -71,6 +71,8 @@ pub(crate) struct Parts {
     first: Vec<usize>,
     /// Which part the source of a file is.
     files: HashMap<FileId, usize>,
+    /// Some parts still print numbers of before: they wait to be updated.
+    pub(crate) due: bool,
 }
 
 /// The parts being laid out.
@@ -87,6 +89,8 @@ struct Rounds<'a> {
     layouts: usize,
     /// The source of the whole.
     text: &'a str,
+    /// See [`Parts::due`].
+    due: bool,
 }
 
 /// Compiles a document by parts, starting from its parts of a moment ago. `None` when the parts
@@ -103,7 +107,17 @@ pub(crate) fn compile(
         before.iter().flat_map(|before| &before.parts).map(|(cut, laid)| (cut.key, laid)).collect();
     let cuts = cut(written, cutting.shortest, |key| kept.contains_key(&key));
     let laid = cuts.iter().map(|cut| kept.get(&cut.key).map(|laid| Arc::clone(laid))).collect();
-    let mut rounds = Rounds { desk, cuts, laid, odd: cutting.odd, layouts: 0, text: &written.source };
+    let mut rounds = Rounds { desk, cuts, laid, odd: cutting.odd, layouts: 0, text: &written.source, due: false };
+    // With no part of before to leave as it is, all are made.
+    if cutting.hold && rounds.laid.iter().any(Option::is_some) {
+        let held = roomy(|| rounds.settle_edited());
+        log::debug!("typst: {} parts, laid out {} times, numbers held", rounds.cuts.len(), rounds.layouts);
+        // What is wrong may only be so until the other parts follow.
+        if let Some(Ok(joined)) = held.ok().and_then(|_| rounds.joined()) {
+            return Some(Ok(joined));
+        }
+        rounds.due = false;
+    }
     let settled = roomy(|| rounds.settle(early));
     log::debug!("typst: {} parts, laid out {} times", rounds.cuts.len(), rounds.layouts);
     match settled {
@@ -119,15 +133,9 @@ impl Rounds<'_> {
     fn settle(&mut self, early: Option<Early<'_>>) -> Result<bool, CompileError> {
         // Those that were edited first, alone: it is after them that the numbers of the others
         // are right or wrong.
-        let mut wrong = self.edited();
         let first = self.laid.iter().any(Option::is_none);
-        for _ in 0..MOST_ROUNDS {
-            if wrong.is_empty() {
-                break;
-            }
-            self.lay(&wrong)?;
-            wrong = self.unsuited(&wrong);
-        }
+        self.lay_edited()?;
+        let mut wrong;
         let all: Vec<usize> = (0..self.cuts.len()).collect();
         let mut early = early.filter(|_| !first);
         for _ in 0..MOST_ROUNDS {
@@ -141,6 +149,28 @@ impl Rounds<'_> {
             rayon::join(|| self.lay(&wrong), show).0?;
         }
         Ok(self.unsuited(&all).is_empty())
+    }
+
+    /// Lays out the parts that were edited, until the table suits them.
+    fn lay_edited(&mut self) -> Result<(), CompileError> {
+        let mut wrong = self.edited();
+        for _ in 0..MOST_ROUNDS {
+            if wrong.is_empty() {
+                break;
+            }
+            self.lay(&wrong)?;
+            wrong = self.unsuited(&wrong);
+        }
+        Ok(())
+    }
+
+    /// Lays out the parts that were edited and no other, and notes whether others would have to
+    /// follow.
+    fn settle_edited(&mut self) -> Result<(), CompileError> {
+        self.lay_edited()?;
+        let all: Vec<usize> = (0..self.cuts.len()).collect();
+        self.due = !self.unsuited(&all).is_empty();
+        Ok(())
     }
 
     /// The parts that have no layout yet, or whose layout is of another text or other files.
@@ -219,7 +249,7 @@ impl Rounds<'_> {
         let info = parts.first().map(|(_, laid)| laid.info.clone()).unwrap_or_default();
         let document = PagedDocument { pages, info, introspector: Introspector::default() };
         let files = parts.iter().enumerate().map(|(rank, (_, laid))| (laid.source.id(), rank)).collect();
-        let parts = Parts { text: self.text.to_string(), parts, odd: self.odd, first, files };
+        let parts = Parts { text: self.text.to_string(), parts, odd: self.odd, first, files, due: self.due };
         Some(Ok(Compiled { document, origin: Origin::Parts(Arc::new(parts)), warnings }))
     }
 }

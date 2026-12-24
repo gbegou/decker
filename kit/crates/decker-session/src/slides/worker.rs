@@ -114,7 +114,7 @@ impl SlideSession {
     ) -> Result<(SlideSession, Option<String>), FolderError> {
         let (mut open, recovery) = OpenPresentation::open(path, author)?;
         let (requests, received) = channel();
-        let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new() };
+        let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new(), old_numbers: false };
         // The first page does not wait for the spell checking.
         open.read_dictionaries_aside();
         let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());
@@ -385,6 +385,7 @@ impl Worker {
             revision: delta.revision,
             page_count: delta.slides.len(),
             diagnostics: delta.diagnostics.clone(),
+            old_numbers: false,
         };
         self.emit(Event::SlideDelta(Box::new(delta)));
     }

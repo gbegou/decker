@@ -524,13 +524,16 @@ impl Host {
             }
             Call::PdfCheck { session, choices } => (session, Box::new(move |open| pdf_check(open, &choices))),
             Call::ExportPdf { session, path, choices } => {
-                // The pages shown may be an echo: what is exported is typeset whole.
+                // The pages shown may be an echo, or have old numbers: what is exported is right.
+                self.send(session, Request::UpdateNumbers);
                 self.settle_for(session);
                 let engine = Arc::clone(&self.engine);
                 (session, Box::new(move |open| export_pdf(open, &engine, &choices, &path)))
             }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {
+                // The file has the right numbers: so have the pages, or they would not agree.
+                self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
                 (session, Box::new(move |open| export(open, &engine, format, &path)))
             }

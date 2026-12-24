@@ -93,6 +93,8 @@ pub(crate) struct Cutting {
     /// The least length of the source of a part, in bytes: shorter chapters go together. Each part
     /// has a table of its own to make, and is asked whether the table still suits it.
     pub(crate) shortest: usize,
+    /// The numbers wait to be updated: the parts that were not edited are left as they are.
+    pub(crate) hold: bool,
 }
 
 /// Where the parts of a document start, with the number each is known by. `known` says whether a

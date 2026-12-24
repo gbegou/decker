@@ -424,6 +424,12 @@ impl Compiled {
         matches!(self.origin, Origin::Parts(_))
     }
 
+    /// Whether some chapters still print numbers of before, which wait to be updated. The numbers
+    /// written in the source ([`crate::Held`]) say so themselves.
+    pub fn has_old_numbers(&self) -> bool {
+        matches!(&self.origin, Origin::Parts(parts) if parts.due)
+    }
+
     /// Where each node of the source starts, by its span.
     pub(crate) fn starts(&self) -> Starts {
         match &self.origin {

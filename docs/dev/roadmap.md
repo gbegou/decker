@@ -5,12 +5,8 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 ## In progress
 
-- **PDF options and metadata** (asked by the owner on 24 Dec 2026): options of the
-  PDF export that say what they do, metadata edited in one place and kept in the
-  document, and an anonymous file without any, for a review or a blind submission;
-  the same for the other exports, the command line, Python and assistants.
-- **Chapters in files of their own, and numbering on demand** (agreed by the owner
-  on 24 Dec 2026, as proposed below): built after the PDF options.
+- **Chapters in files of their own** (agreed by the owner on 24 Dec 2026, as
+  proposed below).
 - **The second round of audits**: [documentation](audits/2026-12-docs-2.md),
   use and looks, and the tests by outside programs; findings being corrected.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
@@ -22,21 +18,14 @@ it when its work is merged. [Progress](progress.md) says what works today.
 ### Long documents: what settles after a key
 
 A key shows at once ([speed](speed.md)), but the whole document is typeset again
-behind it. Two levers, asked for by the owner and
-[tried first](audits/2026-12-long-documents.md). One document with chapters is now
-[typeset by parts](architecture/typing.md#a-long-document-by-parts), by itself. Left:
+behind it. One document with chapters is [typeset by parts](architecture/typing.md#a-long-document-by-parts),
+by itself, and the numbers can [wait until they are asked](architecture/typing.md#numbers-that-wait). Left, asked for by
+the owner and [tried first](audits/2026-12-long-documents.md):
 
-- **Chapters in files of their own**: by choice, a main document that includes chapter
+- **Chapters in files of their own** ([the design](architecture/chapters.md)): by choice, a main document that includes chapter
   files, each of which opens and builds alone (also where a LaTeX thesis using
   `\include` should land on import). Numbers from the other chapters are then those of
   the last build of the main document.
-- **Numbering on demand.** A setting: numbers and references are updated by
-  themselves (the default) or when asked, as Word updates a table of contents.
-  When asked: existing numbers are held, a new item gets a provisional mark, the
-  status bar says the numbers are out of date, and Update (F9) or any export
-  renumbers. The pages must still follow the typing, so the numbers are given to
-  Typst as fixed text; skipping the run would freeze the pages too. To verify:
-  that a structural change then costs about what a letter does.
 
 ### Working with an AI agent: what is left
 

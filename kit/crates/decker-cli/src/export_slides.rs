@@ -59,7 +59,10 @@ fn pictures(open: &mut OpenPresentation, of: SlidesPdf, format: PictureFormat, t
     // The pages of every slide are the editor's: typeset first. It also says what is wrong.
     let delta = open.refresh(&engine);
     report::print_presentation(open.presentation(), &delta.diagnostics);
-    said(to, open.pictures(&engine, of, format, to)?.len());
+    let mut cleaner = decker_convert::Cleaner::new(&open.presentation().meta);
+    let files = open.pictures(&engine, of, format, to, &mut |name, content| cleaner.file(name, content))?;
+    report::print_presentation(open.presentation(), &cleaner.finish());
+    said(to, files.len());
     Ok(())
 }
 

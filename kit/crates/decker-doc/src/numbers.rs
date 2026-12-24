@@ -56,11 +56,23 @@ pub struct Number {
     /// The number as it is printed: `2`, `2.1`, `B.1`, `IV`, `2b`. Empty for a heading
     /// that has no number.
     pub text: String,
+    /// The number as it is printed over the thing itself: `2.` or, in a layout whose headings
+    /// print their own level only, `B.`; as `text` for all but headings.
+    pub over: String,
+    /// The number as a table of contents prints it: `2.1.`; as `text` for all but headings.
+    pub listed: String,
     /// The plain count in its sequence through the document (the 4th table is 4, even
     /// when it is printed IV or 2.1): what a counting field of Word starts from.
     pub count: usize,
     /// The word printed before the number: "Figure", "Section", "Lemma".
     pub word: String,
+}
+
+impl Number {
+    /// A number printed in the same way everywhere.
+    fn new(kind: Counted, text: String, count: usize, word: String) -> Number {
+        Number { kind, over: text.clone(), listed: text.clone(), text, count, word }
+    }
 }
 
 /// What a label of the document stands for.
@@ -131,12 +143,8 @@ pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
                 let number = counters.figure(layout);
                 for (rank, picture) in figure.pictures.iter().enumerate().filter(|_| figure.pictures.len() > 1) {
                     if let Some(label) = &picture.label {
-                        let panel = Number {
-                            kind: Counted::Panel,
-                            text: format!("{}{}", number.text, Numeral::LowerLetter.write(rank + 1)),
-                            count: number.count,
-                            word: number.word.clone(),
-                        };
+                        let text = format!("{}{}", number.text, panel_letter(rank));
+                        let panel = Number::new(Counted::Panel, text, number.count, number.word.clone());
                         let target = Target { block: block.id, panel: Some(rank), number: panel };
                         numbers.labels.entry(label.clone()).or_insert(target);
                     }
@@ -150,14 +158,14 @@ pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
             BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => {
                 counters.codes += 1;
                 let count = counters.codes;
-                Some(Number { kind: Counted::Code, text: count.to_string(), count, word: layout.words.listing.clone() })
+                Some(Number::new(Counted::Code, count.to_string(), count, layout.words.listing.clone()))
             }
             BlockKind::Theorem(theorem) if theorem.is_numbered() => {
                 // `entry` gives the count of the kind, made at 0 the first time.
                 let count = counters.theorems.entry(theorem.kind.clone()).or_default();
                 *count += 1;
                 let word = layout.words.theorem(&theorem.kind);
-                Some(Number { kind: Counted::Theorem, text: count.to_string(), count: *count, word })
+                Some(Number::new(Counted::Theorem, count.to_string(), *count, word))
             }
             _ => None,
         };
@@ -200,7 +208,7 @@ fn heading_number(
         (false, false) => (Counted::Section, words.section.clone()),
     };
     let Some(pattern) = layout.headings.numbering.as_ref().filter(|_| numbered) else {
-        return Number { kind, text: String::new(), count: 0, word };
+        return Number::new(kind, String::new(), 0, word);
     };
     counters.sections[depth - 1] += 1;
     counters.sections[depth..].fill(0);
@@ -213,11 +221,14 @@ fn heading_number(
         }
     }
     let pattern = if counters.appendix { Pattern::of_appendices() } else { pattern.clone() };
-    let text = pattern.format(&counters.sections[..depth]);
+    let own = counters.sections[depth - 1];
+    let listed = pattern.format(&counters.sections[..depth]);
+    let alone = layout.headings.own_number_only && !counters.appendix;
+    let over = if alone { pattern.own(depth - 1).format(&[own]) } else { listed.clone() };
     // "Section 2" and not "Section 2.": what the pattern prints after the last number is
     // for the heading, not for a reference to it.
-    let text = text.trim_end_matches(['.', ' ', ':', ')']).to_string();
-    Number { kind, text, count: counters.sections[depth - 1], word }
+    let text = listed.trim_end_matches(['.', ' ', ':', ')']).to_string();
+    Number { kind, text, over, listed, count: own, word }
 }
 
 impl Counters {
@@ -242,7 +253,7 @@ impl Counters {
         self.equations += 1;
         self.totals[0] += 1;
         let text = self.within(layout.numbering.equations_by_section, &self.equations.to_string());
-        Number { kind: Counted::Equation, text, count: self.totals[0], word: layout.words.equation.clone() }
+        Number::new(Counted::Equation, text, self.totals[0], layout.words.equation.clone())
     }
 
     /// The number of the next figure.
@@ -250,7 +261,7 @@ impl Counters {
         self.figures += 1;
         self.totals[1] += 1;
         let text = self.within(layout.numbering.figures_by_section, &self.figures.to_string());
-        Number { kind: Counted::Figure, text, count: self.totals[1], word: layout.captions.figure.clone() }
+        Number::new(Counted::Figure, text, self.totals[1], layout.captions.figure.clone())
     }
 
     /// The number of the next table.
@@ -259,8 +270,13 @@ impl Counters {
         self.totals[2] += 1;
         let count = if layout.numbering.roman_tables { roman(self.tables) } else { self.tables.to_string() };
         let text = self.within(layout.numbering.figures_by_section, &count);
-        Number { kind: Counted::Table, text, count: self.totals[2], word: layout.captions.table.clone() }
+        Number::new(Counted::Table, text, self.totals[2], layout.captions.table.clone())
     }
+}
+
+/// The letter of a panel, from its rank in the figure: `a`, `b`.
+pub fn panel_letter(rank: usize) -> String {
+    Numeral::LowerLetter.write(rank + 1)
 }
 
 /// Adds the keys a text cites, notes included, to `cited`, each once. The slides, which are not

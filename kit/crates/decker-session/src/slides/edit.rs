@@ -232,7 +232,7 @@ impl OpenPresentation {
 
     /// The state of the presentation and of its files.
     pub(super) fn state(&self) -> State {
-        State { revision: self.revision, files: (self.refreshed, self.companions.reads()) }
+        State { revision: self.revision, files: (self.refreshed, self.companions.reads()), numbers: 0 }
     }
 
     /// What is needed to typeset the presentation whole, on this thread or on another.

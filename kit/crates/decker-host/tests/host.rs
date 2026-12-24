@@ -293,3 +293,28 @@ fn a_second_window_follows_a_document_and_hears_what_the_first_asks_of_it() {
     call(&host, json!({"type": "Close", "value": {"session": 1}}));
     next(&received, "Closed");
 }
+
+#[test]
+fn numbers_that_wait_are_brought_up_to_date_when_asked_and_before_a_file_is_written() {
+    let place = folder("+++\nnumbers_on_demand = true\n+++\n\n# One {#sec:one}\n\nSee @sec:one.\n");
+    let (host, received) = host();
+    call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": ""}}));
+    assert_eq!(next(&received, "Delta")["old_numbers"], false);
+
+    let begin = || {
+        let heading = json!({"level": 1, "text": [], "numbered": true, "appendix": false});
+        let insert = json!({"after": null, "kind": {"type": "Heading", "value": heading}, "continues": false});
+        let command = json!({"type": "InsertBlock", "value": insert});
+        let run = json!({"type": "Run", "value": {"session": 1, "command": command, "before": null}});
+        assert_eq!(call(&host, run), json!({"type": "Done"}));
+        assert_eq!(next(&received, "Delta")["old_numbers"], true);
+    };
+    begin();
+    assert_eq!(call(&host, json!({"type": "UpdateNumbers", "value": {"session": 1}})), json!({"type": "Done"}));
+    assert_eq!(next(&received, "Delta")["old_numbers"], false);
+
+    begin();
+    let path = place.path().join("out.pdf");
+    call(&host, json!({"type": "ExportPdf", "value": {"session": 1, "path": path}}));
+    assert_eq!(next(&received, "Delta")["old_numbers"], false, "the pages agree with the file");
+}

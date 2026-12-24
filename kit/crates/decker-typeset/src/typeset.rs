@@ -16,7 +16,7 @@ use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
 use crate::parts::{can_be_cut, Cutting, Early};
 use crate::source::Placed;
-use crate::write::{write, ByParts, Options, Written, DEFINITIONS_FILE};
+use crate::write::{write, ByParts, Held, Options, Written, DEFINITIONS_FILE};
 
 /// How many times a document is written again with the blocks Typst refused set aside.
 /// Each round sets aside at least one more block, so this many blocks can be wrong.
@@ -41,6 +41,9 @@ pub struct Typeset {
     /// What Typst refused inside the drawings of the document, each placed at its
     /// figure (see `drawing.rs`). A drawing that cannot be shown at all is in `failed`.
     pub drawings: Vec<decker_doc::Diagnostic>,
+    /// Whether the numbers printed are those given ([`Options::held`]), not those Typst counts:
+    /// nothing links to what they name.
+    pub held: bool,
 }
 
 /// Typesets a document.
@@ -121,12 +124,12 @@ pub fn typeset_showing(
     // The drawings are typeset first, in the fonts of the text, and given to the files.
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
+    let held = options.held.take();
     let mut way = Way::new(document, before);
     let mut round = 0;
     loop {
-        let written = write(document, &options);
+        let (written, parted) = source_of(document, &mut options, held.as_ref(), &way);
         let modules = crate::write::modules(&options);
-        let parted = !way.whole && by_parts(document, &options, &written, way.from);
         let done = |compiled| Typeset {
             compiled,
             written: written.clone(),
@@ -134,6 +137,7 @@ pub fn typeset_showing(
             notations_problem: notations_problem.clone(),
             file_problems: file_problems.clone(),
             drawings: drawings.clone(),
+            held: options.held.is_some(),
         };
         let show = |compiled| {
             if let Some(early) = early {
@@ -141,7 +145,8 @@ pub fn typeset_showing(
             }
         };
         let show = early.map(|_| &show as Early<'_>);
-        let cut = parted.then(|| Parted { shortest: shortest(&options, &written), early: show });
+        let hold = held.as_ref().is_some_and(|held| !held.is_update());
+        let cut = parted.then(|| Parted { shortest: shortest(&options, &written), hold, early: show });
         let (compiled, parted) = way.compile(engine, &written, files, &modules, cut);
         let errors = match compiled {
             Ok(compiled) => return Ok(done(compiled)),
@@ -180,6 +185,21 @@ pub fn typeset_showing(
     }
 }
 
+/// The source of a document, and whether it is to be typeset by parts. By parts, it is Typst that
+/// counts, and numbers that wait are those of the parts left alone; otherwise `held` is written.
+fn source_of(document: &Document, options: &mut Options, held: Option<&Held>, way: &Way) -> (Written, bool) {
+    options.held = None;
+    let written = write(document, options);
+    if !way.whole && by_parts(document, options, held.is_some(), &written, way.from) {
+        return (written, true);
+    }
+    if held.is_none() {
+        return (written, false);
+    }
+    options.held = held.cloned();
+    (write(document, options), false)
+}
+
 /// After a mistake in the definitions or the template, takes the file out of the options: the
 /// document is typeset without it, once. Gives what is wrong with it.
 fn without_wrong_file(errors: &CompileError, written: &Written, options: &mut Options) -> Option<FileProblem> {
@@ -208,6 +228,8 @@ struct Way<'a> {
 struct Parted<'a> {
     /// The least length of a part, in bytes.
     shortest: usize,
+    /// Whether the numbers wait to be updated.
+    hold: bool,
     /// What is given the pages early.
     early: Option<Early<'a>>,
 }
@@ -230,8 +252,8 @@ impl<'a> Way<'a> {
         modules: &[(&str, &str)],
         parted: Option<Parted<'_>>,
     ) -> (Result<Compiled, CompileError>, bool) {
-        if let Some(Parted { shortest, early }) = parted {
-            let cutting = Cutting { odd: self.odd, shortest };
+        if let Some(Parted { shortest, hold, early }) = parted {
+            let cutting = Cutting { odd: self.odd, shortest, hold };
             if let Some(done) = engine.compile_by_parts(written, files, modules, cutting, self.from, early) {
                 return (done, true);
             }
@@ -258,23 +280,25 @@ const PARTS: usize = 12;
 const PART: usize = 15_000;
 
 /// Whether to typeset a document by parts. `from` is what it was a moment ago: a document that
-/// grows or shrinks about the limit does not change ways at every key.
-fn by_parts(document: &Document, options: &Options, written: &Written, from: Option<&Compiled>) -> bool {
+/// grows or shrinks about the limit does not change ways at every key. When its numbers wait
+/// (`held`), it is by parts whatever its length: it is how the other chapters keep theirs.
+fn by_parts(document: &Document, options: &Options, held: bool, written: &Written, from: Option<&Compiled>) -> bool {
     let long = || {
         let already = from.is_some_and(Compiled::is_by_parts);
         written.source.len() > if already { LONG / 4 * 3 } else { LONG }
     };
     let wanted = match options.by_parts {
         ByParts::Never => false,
-        ByParts::WhenLong => long(),
+        ByParts::WhenLong => held || long(),
         ByParts::Always => true,
     };
     wanted && !written.chapters.is_empty() && can_be_cut(document, options)
 }
 
-/// The least length of a part of a source. For the tests, each chapter is a part.
+/// The least length of a part of a source. For the tests, and in a document that is by parts
+/// though it is short, each chapter is a part.
 fn shortest(options: &Options, written: &Written) -> usize {
-    if options.by_parts == ByParts::Always {
+    if options.by_parts == ByParts::Always || written.source.len() < LONG / 4 * 3 {
         0
     } else {
         PART.max(written.source.len() / PARTS)

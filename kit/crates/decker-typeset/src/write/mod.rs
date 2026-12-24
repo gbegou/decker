@@ -18,6 +18,7 @@
 mod alone;
 mod blocks;
 mod citations;
+mod held;
 mod inline;
 mod lists;
 mod math;
@@ -40,6 +41,7 @@ use crate::source::{Call, Content, Piece, Placed, Value};
 
 pub(crate) use alone::{write_alone, AllPrinted, Counted, Neighbour, Printed, WrittenAlone};
 pub(crate) use blocks::{referable_labels, BLOCK_LABEL};
+pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
 pub(crate) use setup::{language, language_call, region};
@@ -112,6 +114,9 @@ pub struct Options {
     pub refused: BTreeMap<String, String>,
     /// Whether each chapter is typeset apart.
     pub by_parts: ByParts,
+    /// The numbers to print, in a document whose numbers wait to be updated; `None` for those the
+    /// document has, which Typst counts.
+    pub held: Option<Held>,
 }
 
 /// The forms of an acronym: its short and long form in the document's language, and in

@@ -38,6 +38,8 @@ pub struct Settled {
     pub page_count: usize,
     /// Everything there is to say about the document, the most serious first.
     pub diagnostics: Vec<Diagnostic>,
+    /// Whether the pages print numbers that wait to be updated (see [`Request::UpdateNumbers`]).
+    pub old_numbers: bool,
 }
 
 /// What an app asks of an open document.
@@ -87,6 +89,9 @@ pub enum Request {
     /// Typeset again: a file the document shows changed (a drawing of it was saved).
     /// The pages that changed are sent.
     Refresh,
+    /// Bring the numbers up to date, in a document where they wait for that. Nothing happens in
+    /// another: they are right.
+    UpdateNumbers,
     /// Send every page again: a window opened on the document.
     ShowAll,
     /// The window shows these pages, first and last (from 0): only their pictures are sent from

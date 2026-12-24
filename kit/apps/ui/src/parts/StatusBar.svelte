@@ -20,6 +20,8 @@
      */
     counts: { name: string; text: string }[];
     zoom: number;
+    /** What a click does on the sign that the numbers are out of date; `null` while they are right. */
+    numbers?: (() => void) | null;
     /**
      * Spelling and language, for a text document; a presentation has none. The language
      * at the caret (its name), what a click on it does, whether spelling is on and what
@@ -42,7 +44,7 @@
       notice?: string | null;
     };
   }
-  let { document, counts, zoom, language, properties = null }: Props = $props();
+  let { document, counts, zoom, language, numbers = null, properties = null }: Props = $props();
 
   /** The debug mode of this window, whose mark is in this bar while it shows. */
   const wrong = diagnosis();
@@ -68,6 +70,11 @@
   <span data-status="saved" class:modified={document.modified}>
     {document.modified ? say("status.modified") : say("status.saved")}
   </span>
+  {#if numbers}
+    <button type="button" class="plain" data-status="old-numbers" data-tip={say("status.oldNumbers.help")} onclick={numbers}>
+      {say("status.oldNumbers")}
+    </button>
+  {/if}
   {#if language?.notice}
     <span class="notice" role="status" data-status="spelling-notice">{language.notice}</span>
   {/if}

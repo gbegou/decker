@@ -28,6 +28,7 @@ use crate::saving::Saving;
 use crate::settings::Settings;
 use crate::spelling_document::Spelling;
 use crate::view::View;
+use numbers::Waiting;
 
 mod apply;
 mod assistant;
@@ -36,6 +37,7 @@ mod input;
 mod labels;
 mod library;
 mod notations;
+mod numbers;
 mod pages;
 mod script;
 mod source;
@@ -132,6 +134,8 @@ pub struct OpenDocument {
     refreshed: u64,
     /// How many whole typesettings were started.
     runs: u64,
+    /// The numbers of the last update, when they wait for one (see `numbers.rs`).
+    numbers: Waiting,
 }
 
 impl OpenDocument {
@@ -178,6 +182,7 @@ impl OpenDocument {
             notation_library: NotationLibrary::new(Settings::standard()),
             refreshed: 0,
             runs: 0,
+            numbers: Waiting::default(),
         };
         open.seen = open.stamps();
         Ok((open, recovery))
@@ -324,7 +329,8 @@ impl OpenDocument {
             let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now };
             Ok(compiled.pdf_as(&asked))
         };
-        if same_pages {
+        // Numbers that wait are not exported.
+        if same_pages && !self.view.has_waiting_numbers() {
             match write(compiled) {
                 Ok(Err(PdfError::Unlinked)) => {}
                 done => return Some(done.and_then(|pdf| pdf.map_err(|error| error.to_string()))),
@@ -488,6 +494,7 @@ impl OpenDocument {
     /// the old one and is dropped.
     fn replace(&mut self, document: Document) {
         self.document = document;
+        self.forget_numbers();
         self.history = History::default();
         self.typing = None;
         self.revision += 1;

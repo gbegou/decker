@@ -19,6 +19,7 @@ In `kit/`, always in a release build (without optimisation, the typesetter is so
 | `cargo run --release -p decker-session --example speed` | Every kind of document at 10 and 100 pages, then the talk: opening, a letter at the start, in the middle and at the end, in a heading, a formula, a citation, a paragraph more; the memory. No window |
 | `… --example speed -- thesis 300` | One document |
 | `… --example speed -- places chapters 270` | A letter, a new section, a numbered formula, a citation, each at the start, in the middle and at the end of a thesis: until it is shown, until its chapter is right, until all is |
+| `… --example speed -- places chapters 270 on-demand` | The same where the numbers wait, and what the update takes after seven edits |
 | `… --example speed -- talk 200` | A talk: a letter, an element moved, another slide, a slide added, starting to present |
 | `… --example speed -- write thesis 300 folder` | Nothing: writes that document, to open it in the app |
 | `node e2e/speed.mjs` in `apps/write/` | A letter in the browser, from the key to the frame painted with it |
@@ -92,6 +93,25 @@ What it says:
 - The opening of 226 pages went from 2.3 to 5.7 s as one source and from 2.8 to 6.8 s by parts. Nothing is gained there.
 - A part has 15 000 bytes at least, and there are some twelve at most (`PART`, `PARTS`). With parts of 20 000 bytes in 226 pages
   (some 23) the chapter in hand came 0.1 s sooner, a citation later, and the memory was 2250 MB.
+
+### Numbers that wait
+
+What a document gains when its numbers [wait until they are asked](architecture/typing.md#numbers-that-wait), measured
+as above on 24 December 2026 (mean of two or three turns; a load of 4 to 9). In milliseconds until all that does not wait is right,
+**the 250 ms of the wait after a key included**.
+
+| | | Letter | New section | Numbered formula | Citation | Update |
+|---|---|---|---|---|---|---|
+| `thesis`, 175 pages, no chapters | numbers follow | 840 | 2500 | 2270 | 2380 | – |
+| | numbers wait | 880 | 1350 | 1350 | 2060 | 400 to 3800 |
+| `chapters`, 195 pages | numbers follow | 550 | 1480 | 1560 | 2120 | – |
+| | numbers wait | 530 | 690 | 710 | 880 | 150 to 2600 |
+
+- With chapters, a new section or formula costs little more than a letter: the other chapters are left alone.
+- Without chapters it costs some 40 % less, and still half more than a letter: Typst places every page after it again.
+- **A citation gains only with chapters.** Typst counts the cited works itself, and lays out all that cites when one is
+  added.
+- An update takes what the numbers would have taken at each edit; the most is for formulas without chapters.
 
 A PDF of 226 pages takes 380 to 570 ms (two runs) from the pages of the window (`budgets.rs`). It took 2.0 to 3.6 s when the whole
 was typeset again for it, and takes about 0.3 s from one source: what is left is giving each element its own name.

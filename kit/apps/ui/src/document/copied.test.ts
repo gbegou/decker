@@ -31,6 +31,8 @@ function program() {
       diagnostics: [],
       counts: { words, characters: 0 },
       modified: false,
+      numbers_on_demand: false,
+      old_numbers: false,
       undo: null,
       redo: null,
       misspelt: null,

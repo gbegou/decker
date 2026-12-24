@@ -64,6 +64,10 @@ export class OpenDocument extends DocumentCalls {
   shown = $state.raw<Shown | null>(null);
   /** How long the document is; `null` until it is known, which is not the same as empty. */
   counts = $state.raw<Counts | null>(null);
+  /** Whether the numbers of sections, formulas and figures wait until they are updated. */
+  numbersOnDemand = $state(false);
+  /** Whether they do, and the pages print some that are no longer right. */
+  oldNumbers = $state(false);
   /** Grows when the person's library changed elsewhere: a manager that shows it asks again. */
   libraryRevision = $state(0);
   /**
@@ -278,6 +282,11 @@ export class OpenDocument extends DocumentCalls {
     this.ask({ type: "Refresh", value: { session: this.session } });
   }
 
+  /** Brings the numbers of sections, formulas and figures up to date, where they wait for that. */
+  updateNumbers(): void {
+    this.order.send(() => this.ask({ type: "UpdateNumbers", value: { session: this.session } }));
+  }
+
   /**
    * What to do to show the place of a problem (its block, or its stretch of text);
    * `null` when it has no place in the document.
@@ -323,6 +332,8 @@ export class OpenDocument extends DocumentCalls {
       this.patches = new Map(patches.map((patch) => [patch.index, patch]));
     }
     this.modified = delta.modified;
+    this.numbersOnDemand = delta.numbers_on_demand;
+    this.oldNumbers = delta.old_numbers;
     this.undoName = delta.undo;
     this.redoName = delta.redo;
     this.revision = delta.revision;

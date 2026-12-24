@@ -159,6 +159,15 @@ def test_the_title_and_the_metadata(doc: decker.Document):
         doc.set_metadata(nonsense=1)
 
 
+def test_numbers_that_wait_are_updated_when_asked(doc: decker.Document):
+    doc.set_metadata(numbers_on_demand=True)
+    assert not doc.settle()["old_numbers"]
+    doc.append_heading("Last")
+    assert doc.settle()["old_numbers"]
+    doc.update_numbers()
+    assert not doc.settle()["old_numbers"]
+
+
 def test_the_page_is_measured_and_typeset_and_exported(doc: decker.Document, tmp_path: Path):
     measures = doc.measures()
     assert 400 < measures.text_width < measures.page_width and measures.size > 6

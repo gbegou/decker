@@ -4,6 +4,7 @@
 //! cargo run --release -p decker-session --example speed                       every document
 //! cargo run --release -p decker-session --example speed -- thesis 300         one of them
 //! cargo run --release -p decker-session --example speed -- places chapters 270   where the edit is
+//! cargo run --release -p decker-session --example speed -- places chapters 270 on-demand   its numbers wait
 //! cargo run --release -p decker-session --example speed -- talk 200           a talk of 200 slides
 //! cargo run --release -p decker-session --example speed -- write thesis 300 folder
 //! ```
@@ -52,7 +53,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Ok(long(name, pages)?.write_to(Path::new(folder))?);
     }
     if let ["places", name, pages] = words[..] {
-        return places::measure(name, &long(name, pages)?);
+        return places::measure(name, &long(name, pages)?, false);
+    }
+    if let ["places", name, pages, "on-demand"] = words[..] {
+        return places::measure(name, &long(name, pages)?, true);
     }
     println!(
         "{:<11}{:>6}{:>8}{:>8}  {:<11}{:>9}{:>9}{:>9}{:>7}",

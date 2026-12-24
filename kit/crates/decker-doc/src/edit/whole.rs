@@ -42,6 +42,19 @@ impl Editor<'_> {
         self.commit(name, vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
     }
 
+    /// Has the numbers wait until somebody asks for them, or follow each edit again (see
+    /// [`Metadata::numbers_on_demand`]). A change of the document like another, as
+    /// [`Editor::set_tracking`].
+    ///
+    /// # Errors
+    ///
+    /// None today; the `Result` is that of every command.
+    pub fn set_numbers_on_demand(&mut self, on: bool) -> Result<Change, EditError> {
+        let meta = Metadata { numbers_on_demand: on, ..self.document.meta.clone() };
+        let name = if on { "Number on demand" } else { "Number while typing" };
+        self.commit(name, vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
+    }
+
     /// Replaces the layout. To change one option, copy the layout of the document, change
     /// the option, and give the copy:
     ///

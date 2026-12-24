@@ -2077,6 +2077,30 @@
         {
           "properties": {
             "type": {
+              "const": "UpdateNumbers",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddPictureData",
               "type": "string"
             },
@@ -6053,6 +6077,22 @@
         {
           "properties": {
             "type": {
+              "const": "SetNumbersOnDemand",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "ReplaceFound",
               "type": "string"
             },
@@ -6447,6 +6487,12 @@
         "modified": {
           "type": "boolean"
         },
+        "numbers_on_demand": {
+          "type": "boolean"
+        },
+        "old_numbers": {
+          "type": "boolean"
+        },
         "page_count": {
           "format": "uint",
           "minimum": 0,
@@ -6483,7 +6529,9 @@
         "blank",
         "diagnostics",
         "counts",
-        "modified"
+        "modified",
+        "numbers_on_demand",
+        "old_numbers"
       ],
       "type": "object"
     },
@@ -6881,6 +6929,12 @@
         "modified": {
           "type": "boolean"
         },
+        "numbers_on_demand": {
+          "type": "boolean"
+        },
+        "old_numbers": {
+          "type": "boolean"
+        },
         "page_count": {
           "format": "uint",
           "minimum": 0,
@@ -6922,7 +6976,9 @@
         "pages",
         "blank",
         "patches",
-        "modified"
+        "modified",
+        "numbers_on_demand",
+        "old_numbers"
       ],
       "type": "object"
     },
@@ -11268,6 +11324,10 @@
         },
         "language": {
           "type": "string"
+        },
+        "numbers_on_demand": {
+          "default": false,
+          "type": "boolean"
         },
         "summary": {
           "$ref": "#/$defs/Text"
@@ -15980,6 +16040,9 @@
           },
           "type": "array"
         },
+        "old_numbers": {
+          "type": "boolean"
+        },
         "page_count": {
           "format": "uint",
           "minimum": 0,
@@ -15994,7 +16057,8 @@
       "required": [
         "revision",
         "page_count",
-        "diagnostics"
+        "diagnostics",
+        "old_numbers"
       ],
       "type": "object"
     },

@@ -254,6 +254,13 @@ impl View {
         self.echo.as_ref().map(|echo| &echo.geometry).or_else(whole)
     }
 
+    /// Whether the compiled pages are made for a window only: numbers that wait to be updated are
+    /// written in them, or chapters still have old ones.
+    pub(crate) fn has_waiting_numbers(&self) -> bool {
+        let typeset = self.ground.as_ref().map(|ground| ground.typeset());
+        typeset.is_some_and(|typeset| typeset.held || typeset.compiled.has_old_numbers())
+    }
+
     /// The document the compiled pages show; `None` before the first run.
     pub(crate) fn document(&self) -> Option<&Document> {
         self.ground.as_ref().map(|ground| ground.document())

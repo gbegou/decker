@@ -4,6 +4,8 @@
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use decker_host::{Call, Host, Push, SessionId};
 use decker_slides::Presentation;
 use decker_text::Text;
@@ -217,6 +219,38 @@ fn a_presentation_is_exported_as_powerpoint_and_imported_back_as_a_new_one() {
     assert_eq!(call(&host, import)["type"], "Imported");
     let opened = call(&host, json!({"type": "Open", "value": {"path": back, "author": "Ana"}}));
     assert_eq!(opened["value"]["kind"], "Presentation");
+}
+
+#[test]
+fn slides_saved_as_drawings_hold_no_word_of_the_camera_when_they_are_anonymous() {
+    const CAMERA: &str = "Owner Barnabe Kerleo";
+    // Three times the letters, for the three ways they can be cut in base64.
+    let coded = [&CAMERA[..18], &CAMERA[1..19], &CAMERA[2..20]].map(|part| STANDARD.encode(part));
+    for anonymous in [false, true] {
+        let place = tempfile::tempdir().expect("a folder");
+        let folder = place.path().join("talk");
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let file = if anonymous { "[file]\nanonymous = true\n" } else { "" };
+        let slide = "[[slides]]\n[[slides.elements]]\ntype = \"picture\"\nsource = \"wave.jpg\"\nrect = [0, 0, 4, 3]\n";
+        std::fs::write(folder.join("presentation.toml"), format!("title = \"T\"\n{file}{slide}")).expect("written");
+        let mut jpeg = include_bytes!("../../decker-typeset/tests/damaged/wave.jpg").to_vec();
+        jpeg.splice(2..2, [&[0xFF, 0xFE, 0, 22], CAMERA.as_bytes()].concat());
+        std::fs::write(folder.join("wave.jpg"), jpeg).expect("written");
+
+        let (host, received) = host();
+        let opened = call(&host, json!({"type": "Open", "value": {"path": folder, "author": "Ana"}}));
+        next(&received, "SlideDelta");
+        let to = place.path().join("drawings");
+        let export = json!({"type": "Export", "value":
+            {"session": opened["value"]["session"], "format": "Svg", "path": to}});
+        let said = call(&host, export);
+        let drawing = std::fs::read_to_string(to.join("slide-01.svg")).expect("a drawing");
+        assert!(drawing.contains("data:image/jpeg"), "the photograph is on the slide");
+        assert_eq!(coded.iter().any(|part| drawing.contains(part)), !anonymous);
+        let codes: Vec<&str> =
+            said["value"].as_array().expect("a list").iter().filter_map(|one| one["code"].as_str()).collect();
+        assert_eq!(codes, if anonymous { vec!["export.anonymous"] } else { Vec::new() }, "{said}");
+    }
 }
 
 #[test]

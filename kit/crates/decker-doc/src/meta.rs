@@ -30,6 +30,11 @@ pub struct Metadata {
     /// Whether edits are recorded as tracked changes. Kept in the document, as Word does,
     /// so that whoever opens it next keeps tracking.
     pub track_changes: bool,
+    /// Whether the numbers of sections, formulas, figures and tables, and the references to them,
+    /// wait to be updated until somebody asks, rather than following each edit: in a long
+    /// document the pages then settle sooner after a change. Exports are always up to date.
+    #[serde(default)]
+    pub numbers_on_demand: bool,
     /// Whether the authors are left out of the pages, for a blind review: their names, their
     /// institutions and their addresses, in the title block and the running heads. They stay
     /// in the document. Text that names them is not looked for.

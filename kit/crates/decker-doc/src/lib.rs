@@ -54,7 +54,7 @@ pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Pictur
 pub use label::{label_fault, usable_label};
 pub use meta::{Author, Metadata};
 pub use notation_uses::{NotationUse, UseKind};
-pub use numbers::{cite, numbers, Counted, Number, Numbers, Target};
+pub use numbers::{cite, numbers, panel_letter, Counted, Number, Numbers, Target};
 pub use operation::{Operation, OperationError, Transaction};
 pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};
 pub use review::{review, PlacedComment, Review, TrackedChange};

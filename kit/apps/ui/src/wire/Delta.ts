@@ -40,6 +40,14 @@ counts: Counts,
  */
 modified: boolean, 
 /**
+ * Whether the numbers of the document wait to be updated (`Metadata::numbers_on_demand`).
+ */
+numbers_on_demand: boolean, 
+/**
+ * Whether they do, and the pages print some that are no longer right.
+ */
+old_numbers: boolean, 
+/**
  * The name of the command the Edit menu offers to undo, if any.
  */
 undo: string | null, 

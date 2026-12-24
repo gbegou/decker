@@ -117,9 +117,10 @@ fn unsigned(text: &Text) -> Text {
 }
 
 /// What takes out of the files copied beside an export what they say of who made them. It
-/// leaves them alone when the file is not to be anonymous.
+/// leaves them alone when the file is not to be anonymous. The exporters of this crate use it
+/// themselves; it is for what writes files elsewhere, such as slides saved as pictures.
 #[derive(Default)]
-pub(crate) struct Cleaner {
+pub struct Cleaner {
     /// Whether the export is anonymous.
     anonymous: bool,
     /// What writes the PDF drawings anew, made for the first of them.
@@ -130,12 +131,13 @@ pub(crate) struct Cleaner {
 
 impl Cleaner {
     /// A cleaner for a document or a presentation with this title block.
-    pub(crate) fn new(meta: &Metadata) -> Cleaner {
+    #[must_use]
+    pub fn new(meta: &Metadata) -> Cleaner {
         Cleaner { anonymous: meta.file.anonymous, ..Cleaner::default() }
     }
 
     /// A file as it is to be exported. `name` tells its kind by its ending.
-    pub(crate) fn file(&mut self, name: &str, content: Vec<u8>) -> Vec<u8> {
+    pub fn file(&mut self, name: &str, content: Vec<u8>) -> Vec<u8> {
         if !self.anonymous {
             return content;
         }
@@ -178,7 +180,8 @@ impl Cleaner {
 
     /// What is to be told of the export: that it is anonymous, since the choice was made in the
     /// document and perhaps long ago, and what could not be cleaned.
-    pub(crate) fn finish(self) -> Vec<Diagnostic> {
+    #[must_use]
+    pub fn finish(self) -> Vec<Diagnostic> {
         if !self.anonymous {
             return Vec::new();
         }

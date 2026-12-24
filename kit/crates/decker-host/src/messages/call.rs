@@ -267,6 +267,12 @@ pub enum Call {
         /// The session of the document.
         session: SessionId,
     },
+    /// Bring the numbers of sections, formulas, figures and tables up to date, in a document where
+    /// they wait for that (`Metadata::numbers_on_demand`). Nothing happens in another.
+    UpdateNumbers {
+        /// The session of the document.
+        session: SessionId,
+    },
     /// Make a picture part of the document or presentation from its bytes: one dropped
     /// in a browser or pasted from the clipboard, which has no file of its own. It is
     /// written into the folder's `figures/`. Answered by [`Reply::Path`].

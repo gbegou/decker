@@ -48,6 +48,22 @@ Some numbered styles (APS, Nature, Elsevier) have no room for a place in the pap
 number, "[1] (p. 3)". Words before a citation go where the
 style puts them: "(see Smith, 2022)" in most, "see [1]" in that of the IEEE.
 
+## Numbers that wait
+
+decker numbers sections, equations, figures and tables as you type, and you have nothing to do. In a document of
+some hundred pages, an equation added at the start then takes a second or two to change all the numbers after it. To
+do that only when you ask, choose **Edit, Number on demand**. The choice is kept in the document.
+
+- What has a number keeps it. What you add shows **•** in its place, and so does a cross-reference to it.
+- The status bar says **Numbers out of date** as long as some are.
+- **F9** brings them all up to date, and so does a click on those words.
+- An exported file always has the right numbers: the pages are updated first.
+
+In a document [with chapters](layout.md#changing-the-layout), the chapter you write in stays right by itself. The
+other chapters wait.
+
+Page numbers, footnotes and the numbers of cited works are always up to date.
+
 ## When it leads nowhere
 
 When nothing has the name you type after **@**, the list says so: an entry must be in the

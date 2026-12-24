@@ -255,7 +255,7 @@ id: CommentId,
 /**
  * Resolved, or open again.
  */
-resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean } | { "type": "ReplaceFound", "value": { 
+resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean } | { "type": "SetNumbersOnDemand", "value": boolean } | { "type": "ReplaceFound", "value": { 
 /**
  * The find.
  */

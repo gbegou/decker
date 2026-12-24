@@ -23,6 +23,8 @@ pub(crate) struct State {
     pub(crate) revision: u64,
     /// The state of its files (see [`State::same_files`]).
     pub(crate) files: (u64, u64),
+    /// How many times its numbers were asked to be updated.
+    pub(crate) numbers: u64,
 }
 
 impl State {

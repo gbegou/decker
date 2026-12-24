@@ -94,6 +94,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, visibility, layouts |
 | [decker Talk](architecture/talk.md) | the speaker's window and the audience's, the pen, PDF |
 | [The managers and decker Library](architecture/managers.md) | a library by itself, one window for a file, DOI lookup and privacy, summaries, proposals of an assistant |
+| [Chapters in files](architecture/chapters.md) | a proposal: a main document and one file per chapter, a chapter alone, versions, sharing |
 | [Files](architecture/files.md) | one file or a folder, what is in it, drawings, Typst projects |
 | [Other formats](architecture/formats.md) | how the importers and exporters are made |
 | [PDF](architecture/pdf.md) | the options of an export, the metadata of the file, the anonymous file |

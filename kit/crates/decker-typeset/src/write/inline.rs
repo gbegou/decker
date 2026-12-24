@@ -200,6 +200,10 @@ impl Writer<'_> {
             out.value(Call::new("decker.missing").arg(reference.label.as_str()));
             return;
         }
+        if let Some(words) = self.held_reference(&reference.label, reference.form) {
+            out.text(&words);
+            return;
+        }
         let label = Value::Label(reference.label.clone());
         out.value(match reference.form {
             ReferenceForm::Full => Call::new("ref").arg(label),

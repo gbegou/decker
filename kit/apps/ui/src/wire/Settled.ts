@@ -17,4 +17,8 @@ page_count: number,
 /**
  * Everything there is to say about the document, the most serious first.
  */
-diagnostics: Array<Diagnostic>, };
+diagnostics: Array<Diagnostic>, 
+/**
+ * Whether the pages print numbers that wait to be updated (see [`Request::UpdateNumbers`]).
+ */
+old_numbers: boolean, };

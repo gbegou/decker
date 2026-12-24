@@ -120,6 +120,8 @@ export const write = {
   "status.section": status("{count} in this section"),
   "status.modified": status("Not saved"),
   "status.saved": status("Saved"),
+  "status.oldNumbers": status("Numbers out of date"),
+  "status.oldNumbers.help": hint("Click to update the numbers (F9)."),
   "status.zoom": status("{percent} %"),
   // Panels.
   "outline.title": heading("Outline"),

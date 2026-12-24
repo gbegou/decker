@@ -23,11 +23,15 @@ use super::{blocks, cited, median, memory, since, Opened, Watched, PATIENCE, TIM
 /// What one edit took, in milliseconds: the echo, the chapter, all.
 type Steps = [f64; 3];
 
-/// Measures one document, given with its name.
-pub(super) fn measure(name: &str, long: &Long) -> Result<(), Box<dyn Error>> {
+/// Measures one document, given with its name. `on_demand`: its numbers wait to be updated, and the
+/// update that follows the edits of a place is measured too.
+pub(super) fn measure(name: &str, long: &Long, on_demand: bool) -> Result<(), Box<dyn Error>> {
     let Opened { watched, pages, first, all } = super::open(long)?;
     println!("{name}: {pages} pages, first pages after {first:.0} ms, all after {all:.0} ms");
-    println!("{:<10}{:<8}{:>8}{:>9}{:>8}{:>9}", "edit", "where", "echo", "chapter", "all", "longest");
+    if on_demand {
+        watched.session.send(Request::Run { command: Command::SetNumbersOnDemand(true), before: None });
+    }
+    println!("{:<10}{:<8}{:>8}{:>9}{:>8}{:>9}{:>8}", "edit", "where", "echo", "chapter", "all", "longest", "update");
     let paragraphs = blocks(&watched.session, |kind| matches!(kind, BlockKind::Paragraph(_)));
     let last = paragraphs.len() - 1;
     let places = [("start", paragraphs[last / 20]), ("middle", paragraphs[last / 2]), ("end", paragraphs[last])];
@@ -39,7 +43,9 @@ pub(super) fn measure(name: &str, long: &Long) -> Result<(), Box<dyn Error>> {
             let took: Vec<Steps> = (0..TIMES).map(steps).collect::<Result<_, _>>()?;
             let of = |step: usize| median(took.iter().map(|steps| steps[step]));
             let longest = took.iter().map(|steps| steps[2]).fold(0.0, f64::max);
-            println!("{edit:<10}{place:<8}{:>8.0}{:>9.0}{:>8.0}{longest:>9.0}", of(0), of(1), of(2));
+            print!("{edit:<10}{place:<8}{:>8.0}{:>9.0}{:>8.0}{longest:>9.0}", of(0), of(1), of(2));
+            // In a document whose numbers follow, there is nothing to update.
+            println!("{:>8.0}", if on_demand { self::steps(&watched, Request::UpdateNumbers)?[2] } else { 0.0 });
         }
     }
     println!("memory: {} MB", memory());

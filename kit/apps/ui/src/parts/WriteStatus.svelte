@@ -59,6 +59,7 @@
 <StatusBar
   {properties}
   {document}
+  numbers={document.oldNumbers ? () => document.updateNumbers() : null}
   {counts}
   {zoom}
   language={{

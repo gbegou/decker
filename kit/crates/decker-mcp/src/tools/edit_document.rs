@@ -135,6 +135,9 @@ struct Head {
     /// Whether every edit from now on, the person's too, shows as a change to accept.
     #[serde(default)]
     track_changes: Option<bool>,
+    /// Whether printed numbers wait for the person to update them (F9).
+    #[serde(default)]
+    numbers_on_demand: Option<bool>,
     /// Whether the pages leave the authors out.
     #[serde(default)]
     hide_authors: Option<bool>,
@@ -440,6 +443,7 @@ impl Drafting {
         meta.date = head.date.unwrap_or(meta.date);
         meta.language = head.language.unwrap_or(meta.language);
         meta.track_changes = head.track_changes.unwrap_or(meta.track_changes);
+        meta.numbers_on_demand = head.numbers_on_demand.unwrap_or(meta.numbers_on_demand);
         meta.hide_authors = head.hide_authors.unwrap_or(meta.hide_authors);
         meta.file = head.file.map_or(meta.file, FileMetadata::from);
         self.apply(Operation::SetMetadata { meta: Box::new(meta) })

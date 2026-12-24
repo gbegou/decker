@@ -22,8 +22,8 @@ The presentation keeps your choice for the next time. The standard, the tags and
 Write: see
 [PDF options](../write/export.md#pdf-options).
 
-**Anonymous file** in the PDF box also holds for PowerPoint: no title, author or date, and the pictures and videos without
-what the camera wrote.
+**Anonymous file** in the PDF box also holds for PowerPoint and for slides saved as pictures: no title, author or date, and
+the pictures and videos without what the camera wrote.
 
 A PDF carries its fonts and looks the same everywhere. A PowerPoint file only names them: on a computer without
 Fira Sans, PowerPoint shows another font (usually Calibri or Arial), and lines may break elsewhere. Fira Sans is free, at

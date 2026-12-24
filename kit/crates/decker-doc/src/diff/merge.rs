@@ -115,6 +115,7 @@ fn title_block(base: &Metadata, ours: &Metadata, theirs: &Metadata) -> Metadata 
         language,
         bibliography,
         track_changes,
+        numbers_on_demand,
         hide_authors,
         file
     );

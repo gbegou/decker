@@ -140,6 +140,8 @@ impl Reader<'_> {
             language: record.language,
             bibliography: record.bibliography,
             track_changes: record.track_changes,
+            // Nothing of a slide is numbered but its notes.
+            numbers_on_demand: false,
             hide_authors: record.hide_authors,
             file: record.file.into(),
         };

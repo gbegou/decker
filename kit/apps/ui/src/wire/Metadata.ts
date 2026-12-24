@@ -47,6 +47,12 @@ bibliography: Array<string>,
  */
 track_changes: boolean, 
 /**
+ * Whether the numbers of sections, formulas, figures and tables, and the references to them,
+ * wait to be updated until somebody asks, rather than following each edit: in a long
+ * document the pages then settle sooner after a change. Exports are always up to date.
+ */
+numbers_on_demand: boolean, 
+/**
  * Whether the authors are left out of the pages, for a blind review: their names, their
  * institutions and their addresses, in the title block and the running heads. They stay
  * in the document. Text that names them is not looked for.

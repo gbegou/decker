@@ -13,6 +13,8 @@ const delta = (page_count: number, pages: PageView[]): Delta => ({
   diagnostics: [],
   counts: { words: 0, characters: 0 },
   modified: false,
+  numbers_on_demand: false,
+  old_numbers: false,
   undo: null,
   redo: null,
   misspelt: null,

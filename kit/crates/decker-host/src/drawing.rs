@@ -28,6 +28,7 @@ impl Host {
             ),
             Call::OpenDrawing { session, source, author } => self.open_drawing(session, &source, &author),
             Call::Refresh { session } => self.send(session, Request::Refresh),
+            Call::UpdateNumbers { session } => self.send(session, Request::UpdateNumbers),
             other => return Err(other),
         };
         Ok(reply)

@@ -153,6 +153,8 @@ impl OpenProject {
             // The words of the source, markup included: a rough length.
             counts: Counts { words: self.text.split_whitespace().count(), characters: self.text.chars().count() },
             modified: self.is_modified(),
+            numbers_on_demand: false,
+            old_numbers: false,
             undo: None,
             redo: None,
             misspelt: None,

@@ -166,8 +166,17 @@
   text(fill: problem-color, size: 0.9em, message),
 )
 
-// A displayed formula. `alt` says it in words, for a screen reader.
-#let equation(numbered: true, alt: none, body) = {
+// A number that is written, not counted: the numbers of the document wait to be updated
+// (`write/held.rs`). `over` is what is printed over a heading, where it differs.
+#let held(number, over: auto) = (..count) => if over != auto and count.pos().len() == 0 { over } else { number }
+
+// The argument that gives a figure such a number; nothing when Typst counts.
+#let held-number(number) = if number == none { (:) } else { (numbering: held(number)) }
+
+// A displayed formula. `alt` says it in words, for a screen reader; `number` is its number
+// when it is not counted.
+#let equation(numbered: true, alt: none, number: none, body) = {
+  set math.equation(numbering: held("(" + number + ")")) if number != none
   set math.equation(alt: alt) if alt != none
   set math.equation(numbering: none) if not numbered
   body
@@ -196,9 +205,16 @@
   })
 }
 
+// The number of a panel in a reference: that of its figure, and its letter (`2b`).
+#let panel-number(index) = {
+  let figures = figure.where(kind: image)
+  let whole = query(figures.before(here())).last()
+  numbering(whole.numbering, ..counter(figures).get()) + numbering("a", index + 1)
+}
+
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
 // panels (a), (b)… with their own captions and labels.
-#let figure-block(pictures, caption: none, width: auto, panels: (), wide: false) = {
+#let figure-block(pictures, caption: none, width: auto, panels: (), wide: false, number: none) = {
   let body = if pictures.len() == 1 { block(width: width, pictures.first()) } else {
     block(width: width, grid(
       columns: pictures.len(),
@@ -217,8 +233,8 @@
           let words = mark + " " + panel.at("words", default: "")
           [#figure(
             kind: "decker-panel",
-            supplement: none,
-            numbering: _ => mark,
+            supplement: context setup.get().layout.captions.figure,
+            numbering: _ => panel-number(index),
             outlined: false,
             alt: words,
             captioned,
@@ -233,6 +249,7 @@
     kind: image,
     placement: if wide { top } else { none },
     scope: if wide { "parent" } else { "column" },
+    ..held-number(number),
   )
 }
 
@@ -262,6 +279,7 @@
   captioned: true,
   grid-lines: false,
   long: false,
+  number: none,
 ) = {
   let cells = cells-of(cells)
   let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
@@ -287,19 +305,22 @@
     kind: table,
     placement: if wide and not long { top } else { none },
     scope: if wide { "parent" } else { "column" },
+    ..held-number(number),
   )
 }
 
 // A listing of code, with its caption when it has one.
-#let code-block(source, language: none, caption: none, captioned: false, long: false) = {
+#let code-block(source, language: none, caption: none, captioned: false, long: false, number: none) = {
   let made = raw(source, block: true, lang: language)
+  if not captioned { return made }
   // In a figure, things are centered: code keeps its left edge.
-  if captioned { figure(whole-unless(long, block(width: 100%, align(left, made))), caption: caption, kind: raw) } else { made }
+  let made = whole-unless(long, block(width: 100%, align(left, made)))
+  figure(made, caption: caption, kind: raw, ..held-number(number))
 }
 
 // A theorem, a lemma, a definition… or a proof. `title` is the word printed ("Theorem"),
 // `name` what follows its number in brackets.
-#let theorem-block(kind: "theorem", title: "Theorem", name: none, body) = {
+#let theorem-block(kind: "theorem", title: "Theorem", name: none, number: none, body) = {
   if kind == "proof" {
     return block(width: 100%, {
       emph(title + ".")
@@ -315,7 +336,7 @@
   figure(
     kind: "decker-" + kind,
     supplement: title,
-    numbering: if numbered { "1" } else { none },
+    numbering: if number != none { held(number) } else if numbered { "1" } else { none },
     outlined: false,
     // The name travels as the caption; the rule in `document` lays all of it out.
     caption: name,
@@ -594,7 +615,7 @@
     supplement: it => if headings.chapters and it.at("level", default: auto) == 1 { words.chapter } else { words.section },
   )
   // The number over a heading: all its levels, or its own only (`A.` in section II).
-  let heading-number(it) = if headings.own-numbers.len() > 0 and not in-appendix.get() {
+  let heading-number(it) = if type(it.numbering) == function { (it.numbering)() } else if headings.own-numbers.len() > 0 and not in-appendix.get() {
     numbering(headings.own-numbers.at(it.level - 1, default: headings.own-numbers.last()), counter(heading).get().last())
   } else { counter(heading).display(it.numbering) }
   show heading: it => {

@@ -118,18 +118,27 @@ impl Writer<'_> {
             BlockKind::Paragraph(paragraph) => out = body(self, &paragraph.text),
             BlockKind::Heading(heading) => {
                 let title = body(self, &heading.text);
-                out.value(heading_call(heading).arg(title));
+                out.value(self.with_held_heading(heading_call(heading), block.id).arg(title));
             }
             // The items of a list are written together (`lists.rs`); one alone is a list.
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
-            BlockKind::Equation(equation) => equation_content(equation, &mut out),
-            BlockKind::Figure(figure) => out.value(self.figure(block, figure)),
-            BlockKind::Table(table) => out.value(self.table(block, table)),
-            BlockKind::Code(code) => out.value(self.code(block, code)),
+            BlockKind::Equation(equation) => equation_content(equation, self.held_number(block.id), &mut out),
+            BlockKind::Figure(figure) => {
+                let call = self.figure(block, figure);
+                out.value(self.with_held_number(call, block.id));
+            }
+            BlockKind::Table(table) => {
+                let call = self.table(block, table);
+                out.value(self.with_held_number(call, block.id));
+            }
+            BlockKind::Code(code) => {
+                let call = self.code(block, code);
+                out.value(self.with_held_number(call, block.id));
+            }
             BlockKind::Theorem(theorem) => {
                 let text = body(self, &theorem.text);
                 let whole = self.with_inside(text, inside);
-                out.value(self.theorem_call(theorem).arg(whole));
+                out.value(self.with_held_number(self.theorem_call(theorem), block.id).arg(whole));
             }
             BlockKind::Quote(quote) => {
                 let text = body(self, &quote.text);
@@ -327,13 +336,14 @@ fn heading_call(heading: &Heading) -> Call {
     }
 }
 
-/// A displayed formula; one Typst cannot read is shown as its source.
-fn equation_content(equation: &Equation, out: &mut Content) {
+/// A displayed formula; one Typst cannot read is shown as its source. `held` is its number, when it
+/// is not for Typst to count.
+fn equation_content(equation: &Equation, held: Option<Value>, out: &mut Content) {
     if !math::is_sound(&equation.source) {
         out.value(Call::new("decker.broken-math").arg(equation.source.as_str()));
         return;
     }
-    if equation.numbered && equation.alt.is_empty() {
+    if equation.numbered && equation.alt.is_empty() && held.is_none() {
         out.math(&equation.source, true);
         return;
     }
@@ -342,6 +352,9 @@ fn equation_content(equation: &Equation, out: &mut Content) {
     let mut call = Call::new("decker.equation");
     if !equation.numbered {
         call = call.named("numbered", false);
+    }
+    if let Some(number) = held {
+        call = call.named("number", number);
     }
     if !equation.alt.is_empty() {
         call = call.named("alt", equation.alt.as_str());

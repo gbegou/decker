@@ -80,6 +80,9 @@ struct Header {
     /// Whether edits are tracked.
     #[serde(skip_serializing_if = "is_default")]
     track_changes: bool,
+    /// Whether the numbers wait to be updated until somebody asks.
+    #[serde(skip_serializing_if = "is_default")]
+    numbers_on_demand: bool,
     /// Whether the pages leave the authors out.
     #[serde(skip_serializing_if = "is_default")]
     hide_authors: bool,
@@ -172,6 +175,7 @@ pub(super) fn write(document: &Document) -> Result<String, FormatError> {
         keywords: meta.keywords.clone(),
         bibliography: meta.bibliography.clone(),
         track_changes: meta.track_changes,
+        numbers_on_demand: meta.numbers_on_demand,
         hide_authors: meta.hide_authors,
         affiliations: meta.affiliations.clone(),
         summary: markdown::write(&meta.summary),
@@ -232,6 +236,7 @@ pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Layout, Vec
         language: header.language,
         bibliography: header.bibliography,
         track_changes: header.track_changes,
+        numbers_on_demand: header.numbers_on_demand,
         hide_authors: header.hide_authors,
         file: header.file.into(),
     };

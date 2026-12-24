@@ -208,7 +208,8 @@ It cannot do more than for a PDF ([above](#what-it-cannot-do)), and three things
 - the Typst code of the person (`definitions.typ`, a template of their own) and the class files of `latex/` are copied as they are;
 - a class such as `acmart` writes the authors it prints in the PDF it makes: hide them too.
 
-Slides exported as SVG pictures are not cleaned (as PNG, there is nothing to clean).
+Slides saved as SVG pictures hold the photographs they show: those are cleaned in the same way
+(`decker_convert::Cleaner`). Saved as PNG, they hold nothing but the picture.
 
 **The words of a formula** go in a PowerPoint file as the description of its shape. Word has no place for them: Office
 math has no description, and only a picture or a table has one. They stay in the copy kept for the way back. LaTeX has none

@@ -208,6 +208,14 @@ impl Ground {
     /// # Ok::<(), decker_typeset::CompileError>(())
     /// ```
     pub fn echo(&self, engine: &Engine, now: &Document, files: &Files, options: &Options) -> Option<Echo> {
+        // Chapters typeset apart have numbers that Typst counts.
+        let counted;
+        let options = if options.held.is_some() && self.typeset.compiled.is_by_parts() {
+            counted = Options { held: None, ..options.clone() };
+            &counted
+        } else {
+            options
+        };
         // A template of the document's own may do anything with its body.
         let layout = resolve(&now.layout, &now.meta.language);
         if options.template.is_some() || !layout_allows(&layout) {
