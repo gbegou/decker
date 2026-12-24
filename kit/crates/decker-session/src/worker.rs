@@ -39,6 +39,7 @@ use decker_typeset::Engine;
 
 use crate::folder::FolderError;
 use crate::open::{Done, OpenDocument, Outside};
+use crate::requests::Begun;
 use crate::requests::{Change, Event, Question, Request, Settled, Typeset};
 use crate::typesetting::Typesetting;
 
@@ -302,6 +303,7 @@ impl Worker {
             }
             Request::Look { first, last } => self.look(first, last),
             Request::Typeset(typeset) => self.typeset(typeset),
+            Request::Begun(begun) => self.begun(*begun),
             Request::ShowAll => {
                 self.open.forget_reported();
                 self.stale = true;
@@ -457,7 +459,20 @@ impl Worker {
     fn typeset_apart(&mut self) {
         let job = self.open.job();
         let sent = |whole: Option<_>| Request::Typeset(whole.map(|whole| Box::new(Typeset(whole))));
-        self.typesetting.start(move |engine| job.run(engine), sent);
+        let run = move |engine: &Engine, session: &Sender<Request>| {
+            // The document may have been closed meanwhile: nobody receives.
+            let early = |early| drop(session.send(Request::Begun(Box::new(Begun(early)))));
+            job.run_showing(engine, Some(&early))
+        };
+        self.typesetting.start(run, sent);
+    }
+
+    /// Shows what the other thread has typeset so far: the chapter that was edited. The others
+    /// come when it is done.
+    fn begun(&mut self, begun: Begun) {
+        if self.open.take_early(begun.0) {
+            self.show();
+        }
     }
 
     /// Takes the pages typeset on the other thread.

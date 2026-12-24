@@ -87,7 +87,7 @@ How long all this takes, and how to measure it: [speed](../speed.md).
 
 ## A long document, by parts
 
-A chapter starts a page, so its pages depend on the other chapters by numbers and places only. From some 80
+A chapter starts a page, so its pages depend on the other chapters by numbers and places only. From some 20
 pages, the whole is typeset by **parts** (`decker-typeset/src/parts/`): a part is a chapter, or a few when they are
 short, and is a source of its own for Typst.
 
@@ -98,23 +98,41 @@ short, and is a source of its own for Typst.
    calls its introspector. Typst notes what each layout read in it.
 3. After a key, the part it is in is laid out until the table suits it. The others are only asked whether what
    they read still holds. Those for which it does not are laid out again, all at once, on all the processors.
-4. When the table suits every part, it is the table the whole document has, and the pages are the same:
-   `tests/parts.rs` compares them, drawing by drawing, and the place of every letter.
+4. Meanwhile the pages are sent as they are (`Early`): the chapter in hand is right, page breaks included, and
+   the others still have their old numbers. The window gets them as an echo, and the document does not count as
+   typeset: an export waits for the last step.
+5. When the table suits every part, it is the table the whole document has, and the pages are the same:
+   `tests/parts.rs` compares them, drawing by drawing, the place of every letter, and the PDF byte for byte.
+
+**The table says no more than is asked.** A query gives whole elements, so a letter typed in a title would have every
+chapter that counts the titles laid out again. The table has the elements of the other parts without their words, and
+without the formulas in a sentence, which are not counted (`bare` in `table.rs`). The words of titles and captions are
+there only for the parts that print them: a table of contents, the title of the section in a running head. Citations
+are left whole: each depends on all the others, so a new one has every chapter that cites laid out again.
+
+**The places are read by part too** (`geometry/by_part.rs`): what was read of a part is kept with it, and serves until
+its pages or its texts change.
 
 What comes after sees one document. A place in a part leads back to the one source (`Cut::whole`), so
-`geometry`, `echo` and the setting aside of a block Typst refuses do not know about parts.
+`echo` and the setting aside of a block Typst refuses do not know about parts.
 
 | Typeset as one source | Why |
 |---|---|
 | a document without chapters, or shorter | nothing to cut, or nothing to gain |
 | a document with a template of its own, or raw Typst with `#set`, `#show`, `#let`, a page break, the page counter | it may act on the chapters after it |
 | a document whose parts do not settle in five rounds, or have an error that is in no block | it is not tried by parts again until it is opened again |
-| every export, `decker typeset`, `decker check` | the links of a PDF go from page to page by names only one run gives; and a run by Typst alone is the reference |
+| `decker typeset`, `decker check` | they typeset once: nothing to gain, and a run by Typst alone is the reference |
 
-So an export to PDF of a long document takes a whole typesetting (`OpenDocument::pdf`), some seconds. There is no
-setting: `ByParts` in `Options` is chosen by the session.
+**A PDF is made of the parts** (`parts/linked.rs`): nothing is typeset again. Typst names each element after what it
+is and how many like it come before, in one source; two parts can give the same name to two things, and a link from
+one to the other leads to a name of the table. So each element is given a name of its own on a copy of the pages, and
+the links the same names; then Typst writes the file from them as from its own. The file is the one a whole run gives,
+byte for byte: links, outline, page labels, tags, title. If a link led nowhere, the document would be typeset whole
+instead (`PdfError::Unlinked`).
 
-All that depends on how Typst works inside is in `parts/table.rs`, whose first lines list it:
+There is no setting: `ByParts` in `Options` is chosen by the session.
+
+All that depends on how Typst works inside is in `parts/table.rs` and `parts/linked.rs`, whose first lines list it:
 [what to check at an upgrade](../recipes.md#move-to-a-new-version-of-typst).
 
 ## Between a window and a session

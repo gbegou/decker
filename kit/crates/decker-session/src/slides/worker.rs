@@ -393,7 +393,7 @@ impl Worker {
     fn typeset_apart(&mut self) {
         let job = self.open.job();
         let sent = |whole: Option<_>| SlideRequest::Typeset(whole.map(|whole| Box::new(TypesetSlides(whole))));
-        self.typesetting.start(move |engine| job.run(engine), sent);
+        self.typesetting.start(move |engine, _| job.run(engine), sent);
     }
 
     /// Takes the pages typeset on the other thread. When the presentation changed meanwhile,

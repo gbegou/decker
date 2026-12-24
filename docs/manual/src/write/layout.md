@@ -28,6 +28,8 @@ Useful ones:
 - **Chapter headings**, **Separate title page**.
 - **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
   chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
+  The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,
+  so a page number is always on the outer edge. The same in the Word file.
 
 ## Authors and institutions
 

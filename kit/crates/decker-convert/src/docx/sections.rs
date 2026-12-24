@@ -10,7 +10,8 @@
 //! The running head and foot are parts of their own (`word/header1.xml`,
 //! `word/footer1.xml`), each one paragraph with a centered and a right tab stop: the left,
 //! center and right places of the layout are set apart by tabs. Their fields (the page,
-//! the number of pages, the current section) are Word fields.
+//! the number of pages, the current section) are Word fields. Printed on both sides, the pages
+//! on the left have parts of their own (`word/header2.xml`), with left and right changed over.
 
 use decker_layout::{HeadPiece, ResolvedHeads};
 
@@ -43,6 +44,34 @@ impl Writer<'_> {
         self.layout.headings.chapters && self.layout.page.two_sided
     }
 
+    /// The heads and the feet of a section: for every page or, printed on both sides, one for the
+    /// pages on the right and one for those on the left.
+    fn references(&self, first: bool) -> String {
+        let mut out = String::new();
+        let mut refer = |tag: &str, kind: &str, id: &str| {
+            out.push_str(&format!("<w:{tag}Reference w:type=\"{kind}\" r:id=\"{id}\"/>"));
+        };
+        let both = self.layout.page.two_sided;
+        let header = !self.layout.header.is_empty();
+        if header {
+            refer("header", "default", "rIdHeader");
+            if both {
+                refer("header", "even", "rIdHeaderEven");
+            }
+        }
+        if !self.layout.footer.is_empty() {
+            refer("footer", "default", "rIdFooter");
+            if both {
+                refer("footer", "even", "rIdFooterEven");
+            }
+            if first && header {
+                // The first page has the foot but not the head.
+                refer("footer", "first", "rIdFooter");
+            }
+        }
+        out
+    }
+
     /// The properties of a section of pages of a shape, in the order of Word's schema.
     /// `start` is where it starts. `first`: it is the first section, whose first page has no
     /// running head.
@@ -50,17 +79,7 @@ impl Writer<'_> {
         let page = &self.layout.page;
         let mut out = String::from("<w:sectPr>");
         let header = !self.layout.header.is_empty();
-        let footer = !self.layout.footer.is_empty();
-        if header {
-            out.push_str("<w:headerReference w:type=\"default\" r:id=\"rIdHeader\"/>");
-        }
-        if footer {
-            out.push_str("<w:footerReference w:type=\"default\" r:id=\"rIdFooter\"/>");
-            if first && header {
-                // The first page has the foot but not the head.
-                out.push_str("<w:footerReference w:type=\"first\" r:id=\"rIdFooter\"/>");
-            }
-        }
+        out.push_str(&self.references(first));
         out.push_str(&self.note_numbering());
         match start {
             Start::Here => out.push_str("<w:type w:val=\"continuous\"/>"),
@@ -120,11 +139,13 @@ impl Writer<'_> {
         }
     }
 
-    /// The part of a running head (`hdr`) or foot (`ftr`).
-    pub(super) fn running(&mut self, tag: &str, heads: &ResolvedHeads) -> String {
-        let left = self.pieces(&heads.left);
+    /// The part of a running head (`hdr`) or foot (`ftr`). `mirrored`: for a page on the left,
+    /// what is at the left goes to the right, and the other way round.
+    pub(super) fn running(&mut self, tag: &str, heads: &ResolvedHeads, mirrored: bool) -> String {
+        let (at_left, at_right) = if mirrored { (&heads.right, &heads.left) } else { (&heads.left, &heads.right) };
+        let left = self.pieces(at_left);
         let center = self.pieces(&heads.center);
-        let right = self.pieces(&heads.right);
+        let right = self.pieces(at_right);
         let tab = "<w:r><w:tab/></w:r>";
         let name = if tag == "hdr" { "Header" } else { "Footer" };
         let content = format!("<w:p><w:pPr>{}</w:pPr>{left}{tab}{center}{tab}{right}</w:p>", style(name));

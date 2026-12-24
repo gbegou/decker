@@ -18,26 +18,32 @@
 //!    change sides with the number of the page, are right when it is laid out from page 1.
 //! 6. A page carries its number (`Page::number`), which Typst counts from the first page of the
 //!    run: [`joined`] counts again.
-//! 7. A span says which file it is of: those of two parts are never the same.
+//! 7. A query gives whole elements, but what counts, refers and links asks only whether they are
+//!    numbered, their label and their place; only outlines and `decker.typ` read titles and
+//!    captions ([`bare`]). `Count` and `Refable` of formulas, notes, headings and figures say so.
+//! 8. A span says which file it is of: those of two parts are never the same.
 //!
 //! `tests/parts.rs` fails when one of them is no longer true: it compares the pages with those
 //! of the whole build, drawing by drawing.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, OnceLock};
 
 use comemo::Track;
 use typst::engine::Sink;
-use typst::foundations::Content;
-use typst::introspection::{Introspector, IntrospectorBuilder, Location};
-use typst::layout::{Frame, Page, PagedDocument, Position, Transform};
+use typst::foundations::{Content, Label, NativeElement, Packed};
+use typst::introspection::{Count, Introspector, IntrospectorBuilder, Location};
+use typst::layout::{Frame, Page, Position, Transform};
+use typst::math::EquationElem;
+use typst::model::{CiteElem, CiteGroup, DocumentInfo, FigureElem, FootnoteBody, FootnoteElem, HeadingElem};
 use typst::syntax::Source;
 use typst::World;
 
 use crate::compile;
 use crate::engine::{CompileError, Desk, Diagnostic};
-use crate::geometry::span_starts;
+use crate::geometry::{span_starts, Kept};
 
 /// An element and its place, its page counted from the first of its part.
 type Placed = (Content, Position);
@@ -45,12 +51,16 @@ type Placed = (Content, Position);
 /// A part laid out.
 #[derive(Debug)]
 pub(super) struct Laid {
+    /// The number it is known by.
+    key: u64,
     /// Its source.
     pub(super) source: Source,
     /// Its pages.
-    pages: Vec<Page>,
-    /// Its elements, under names no other part uses.
-    named: Vec<Placed>,
+    pub(super) pages: Vec<Page>,
+    /// The title, the authors and the language the document says it has.
+    pub(super) info: DocumentInfo,
+    /// Its elements as the other parts are told of them, under names no other part uses.
+    named: Named,
     /// What it was made from besides its source.
     pub(super) reads: Reads,
     /// What Typst warned about.
@@ -59,9 +69,29 @@ pub(super) struct Laid {
     pub(super) errors: Vec<Diagnostic>,
     /// Where the nodes of its source start, once asked.
     starts: OnceLock<Vec<(u64, usize)>>,
+    /// Where everything is on its pages, once read.
+    pub(super) places: Kept,
+}
+
+/// The elements of a part as the others are told of them.
+#[derive(Debug)]
+struct Named {
+    /// The name of each in the other parts, by the one its part gave it.
+    names: HashMap<Location, Location>,
+    /// Without their words: what a count, a reference or a link asks for.
+    bare: Vec<Placed>,
+    /// With the words of the titles and of the captions, which a table of contents prints.
+    titled: Vec<Placed>,
 }
 
 impl Laid {
+    /// The name an element has in the other parts and in the whole document.
+    pub(super) fn name(&self, place: Location) -> Location {
+        // One that is in no table is asked of by nobody: any name of its own will do.
+        let other = || Location::new(typst::utils::hash128(&(self.key, place.hash())));
+        self.named.names.get(&place).copied().unwrap_or_else(other)
+    }
+
     /// Where the nodes of its source start (see [`span_starts`]).
     pub(super) fn starts(&self) -> &[(u64, usize)] {
         self.starts.get_or_init(|| span_starts(&self.source))
@@ -108,18 +138,34 @@ pub(super) fn lay(desk: &Desk<'_>, source: Source, key: u64, known: &Introspecto
             .and_then(|content| compile::lay_out(world, &content, known.track_with(&reads.table), &mut said))
     };
     let told = |found: &[typst::diag::SourceDiagnostic]| found.iter().map(|one| world.told(one)).collect::<Vec<_>>();
-    let pages = match done {
-        Ok(document) => document.pages,
+    let (pages, info) = match done {
+        Ok(document) => (document.pages, document.info),
         Err(errors) => return Err(CompileError(told(&errors))),
     };
     let errors = told(&said.delayed());
     let warnings = told(&said.warnings());
     let named = named(&pages, key);
-    Ok(Laid { source, pages, named, reads, warnings, errors, starts: OnceLock::new() })
+    Ok(Laid {
+        key,
+        source,
+        pages,
+        info,
+        named,
+        reads,
+        warnings,
+        errors,
+        starts: OnceLock::new(),
+        places: Kept::default(),
+    })
 }
 
-/// The elements of the pages of a part, in order, under names made from the number of the part.
-fn named(pages: &[Page], key: u64) -> Vec<Placed> {
+/// The elements of the pages of a part, in order, as the other parts are told of them. `key` is
+/// the number of the part.
+///
+/// The name of each is made from what it is, its label, and how many of the same come before it.
+/// The one Typst gives is made from all that is in the element: with it, a letter typed in a note
+/// would have every part that counts the notes laid out again.
+fn named(pages: &[Page], key: u64) -> Named {
     let mut builder = IntrospectorBuilder::new();
     let mut found = Vec::new();
     for (rank, page) in pages.iter().enumerate() {
@@ -128,18 +174,79 @@ fn named(pages: &[Page], key: u64) -> Vec<Placed> {
     // It is the table that puts what is out of the flow (a note, a figure at the top of a page)
     // where it is in the text.
     let table = builder.finalize(found);
-    let renamed = table.all().filter_map(|element| {
-        let place = element.location()?;
-        let mut element = element.clone();
-        element.set_location(Location::new(typst::utils::hash128(&(key, place.hash()))));
-        Some((element, table.position(place)))
-    });
-    renamed.collect()
+    let mut named = Named { names: HashMap::new(), bare: Vec::new(), titled: Vec::new() };
+    let mut ranks: HashMap<(&str, Option<Label>), usize> = HashMap::new();
+    for element in table.all() {
+        let Some(place) = element.location() else { continue };
+        // A formula in a sentence is not counted here either: another would rename all after it.
+        let Some(bare) = bare(element, false) else { continue };
+        let what = (element.elem().name(), element.label());
+        let rank = ranks.entry(what).or_default();
+        *rank += 1;
+        let name = Location::new(typst::utils::hash128(&(key, what, *rank)));
+        named.names.insert(place, name);
+        let at = table.position(place);
+        named.bare.push((bare.located(name), at));
+        named.titled.extend(self::bare(element, true).map(|titled| (titled.located(name), at)));
+    }
+    named
+}
+
+/// An element without what nobody asks for from another part, so that typing there changes nothing
+/// here: the words of a formula, of a note, of a title and of a caption (these two kept with
+/// `titles`), and where it is in the source, which a mistake alone would tell. What is left is what
+/// it is counted, referred to and linked by. `None` for a formula in a sentence, which is not
+/// counted. (A document whose own Typst may ask for more is not cut: `cut.rs`.)
+fn bare(element: &Content, titles: bool) -> Option<Content> {
+    Some(if let Some(formula) = element.to_packed::<EquationElem>() {
+        if formula.update().is_none() && formula.label().is_none() {
+            return None;
+        }
+        afresh(formula, |formula| formula.body = Content::empty())
+    } else if let Some(note) = element.to_packed::<FootnoteElem>() {
+        afresh(note, |note| {
+            if matches!(note.body, FootnoteBody::Content(_)) {
+                note.body = FootnoteBody::Content(Content::empty());
+            }
+        })
+    } else if let Some(heading) = element.to_packed::<HeadingElem>() {
+        afresh(heading, |heading| {
+            if !titles {
+                heading.body = Content::empty();
+            }
+        })
+    } else if let Some(figure) = element.to_packed::<FigureElem>() {
+        afresh(figure, |figure| {
+            figure.body = Content::empty();
+            if !titles {
+                figure.caption.set(None);
+            }
+        })
+    } else if let Some(citations) = element.to_packed::<CiteGroup>() {
+        afresh(citations, |group| {
+            let of_one = |one: &Packed<CiteElem>| Packed::new(CiteElem::clone(one));
+            group.children = group.children.iter().map(of_one).collect();
+        })
+    } else {
+        element.clone()
+    })
+}
+
+/// A copy of an element, changed, that does not say where it is in the source.
+fn afresh<T: NativeElement + Clone>(element: &Packed<T>, change: impl FnOnce(&mut T)) -> Content {
+    let mut inside = T::clone(element);
+    change(&mut inside);
+    let copy = Content::new(inside);
+    match element.label() {
+        Some(label) => copy.labelled(label),
+        None => copy,
+    }
 }
 
 /// The table for the part of rank `own`: its own elements under the names its layout gives them,
-/// those of the others under their other names.
-pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, odd: bool) -> Introspector {
+/// those of the others under their other names. `titles`: with the words of their titles, for a
+/// part that prints them.
+pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, titles: bool, odd: bool) -> Introspector {
     let mut builder = IntrospectorBuilder::new();
     let mut all: Vec<Placed> = Vec::new();
     let mut last: Option<&Page> = None;
@@ -159,7 +266,8 @@ pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, odd: bool) -> Introspe
             }
         }
         if rank != own {
-            all.extend(part.named.iter().map(|(element, place)| {
+            let told = if titles { &part.named.titled } else { &part.named.bare };
+            all.extend(told.iter().map(|(element, place)| {
                 (element.clone(), Position { page: number(first + place.page.get() - 1), point: place.point })
             }));
         }
@@ -170,9 +278,9 @@ pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, odd: bool) -> Introspe
 }
 
 /// The pages of the parts, one after the other, each with its number, and the blank ones that
-/// bring a chapter to a page on the right. `true` beside a part: its first page is page 1.
-pub(super) fn joined<'a>(parts: impl Iterator<Item = (&'a Laid, bool)>, odd: bool) -> Vec<Page> {
-    let mut pages: Vec<Page> = Vec::new();
+/// bring a chapter to a page on the right; and the rank of the first page of each part. `true` beside a part: its first page is page 1.
+pub(super) fn joined<'a>(parts: impl Iterator<Item = (&'a [Page], bool)>, odd: bool) -> (Vec<Page>, Vec<usize>) {
+    let (mut pages, mut first): (Vec<Page>, Vec<usize>) = (Vec::new(), Vec::new());
     let mut count = 0;
     for (part, restarts) in parts {
         if let Some(blank) = pages.last().filter(|_| odd && pages.len() % 2 == 1).map(blank_after) {
@@ -182,16 +290,17 @@ pub(super) fn joined<'a>(parts: impl Iterator<Item = (&'a Laid, bool)>, odd: boo
         if restarts {
             count = 0;
         }
-        for (rank, page) in part.pages.iter().enumerate() {
+        first.push(pages.len());
+        for (rank, page) in part.iter().enumerate() {
             count += 1;
             // Typst counted from 1 in the part: a jump is where the main matter starts.
-            if rank > 0 && page.number != part.pages[rank - 1].number + 1 {
+            if rank > 0 && page.number != part[rank - 1].number + 1 {
                 count = page.number;
             }
             pages.push(Page { number: count, ..page.clone() });
         }
     }
-    pages
+    (pages, first)
 }
 
 /// The page with nothing on it after a page.
@@ -206,16 +315,7 @@ fn blank_after(page: &Page) -> Page {
     }
 }
 
-/// A document without pages.
-pub(super) fn nothing() -> PagedDocument {
-    PagedDocument {
-        pages: Vec::new(),
-        info: typst::model::DocumentInfo::default(),
-        introspector: Introspector::default(),
-    }
-}
-
 /// A page number of Typst, from 1, for a rank from 0.
-fn number(rank: usize) -> NonZeroUsize {
+pub(super) fn number(rank: usize) -> NonZeroUsize {
     NonZeroUsize::MIN.saturating_add(rank)
 }

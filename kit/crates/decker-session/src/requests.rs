@@ -12,7 +12,7 @@ use crate::macros::MacroEvent;
 use crate::open::{Delta, Done, EchoDelta, Input, OpenDocument, Outside, Shown};
 use crate::slides::{InkChange, Presenting, SlideDelta, SlideShown};
 use crate::view::PageView;
-use crate::whole::Whole;
+use crate::whole::{Early, Whole};
 use crate::window::WindowRequest;
 #[cfg(doc)]
 use crate::Session;
@@ -101,6 +101,9 @@ pub enum Request {
     /// itself. `None` when typesetting met a mistake of decker.
     #[doc(hidden)]
     Typeset(Option<Box<Typeset>>),
+    /// Part of the document was typeset, on that thread too, which goes on with the rest.
+    #[doc(hidden)]
+    Begun(Box<Begun>),
     /// Run a function on the document: made by [`Session::ask`].
     Ask(Question),
     /// Run a function that changes the document: made by [`Session::change`].
@@ -118,6 +121,9 @@ pub enum Request {
 
 /// Pages typeset, on their way back to the thread of their document.
 pub struct Typeset(pub(crate) Whole);
+
+/// Pages of a typesetting that goes on, on their way to the same thread.
+pub struct Begun(pub(crate) Early);
 
 /// What an open document, project or presentation tells the app.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]

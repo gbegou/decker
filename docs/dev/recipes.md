@@ -588,12 +588,14 @@ what to look at: search these words in `kit/crates`, and write the new version w
 own list of changes for the templates (`template/decker.typ`, `template/slides.typ`). The bundled packages may need a newer
 version too ([a bundled package](#add-a-bundled-typst-package)), and `third-party.md` names the versions.
 
-Two files follow the inside of Typst closely and must be read beside its source:
+Three files follow the inside of Typst closely and must be read beside its source:
 
 1. `src/compile.rs`: the loop that lays a document out until its numbers hold. Compare with `compile_impl` in
    `typst/src/lib.rs`, line by line.
-2. `src/parts/table.rs`: a long document typeset by chapters. Its first lines list the seven facts it rests on, with
+2. `src/parts/table.rs`: a long document typeset by chapters. Its first lines list the eight facts it rests on, with
    where to look in `typst-layout` and `typst-library`. Compare `table::of` with `introspect_pages`.
+3. `src/parts/linked.rs`: the PDF of such a document. It goes through all that can hold the name of an element (tags,
+   links, the structure for screen readers): look for a new kind of `FrameItem`, `Destination` or tag.
 
 Then, from `kit/`:
 

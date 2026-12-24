@@ -4,12 +4,13 @@
 //! added near the start nearly every page has to be made again: in a thesis that takes more than
 //! a second. But a chapter starts a page, so its pages depend on the other chapters by numbers
 //! and places only: what a reference prints, how many pages come before. So each chapter (or a few
-//! short ones together) is compiled as a source of its own, against one **table** of the numbers and places of all the
-//! parts, and three things follow:
+//! short ones together) is compiled as a source of its own, against one **table** of the numbers
+//! and places of all the parts, and four things follow:
 //!
 //! - after a key, the chapter it is in is laid out, and the others are only asked whether what
 //!   they read in the table still holds (Typst notes what a layout reads);
 //! - those for which it does not are laid out again at the same time, on all the processors;
+//! - meanwhile the chapter that was edited can be shown ([`Early`]);
 //! - it ends when the table suits every part. That is the condition the loop of Typst over the
 //!   whole document ends on, so the pages are the same: `tests/parts.rs` compares them.
 //!
@@ -20,22 +21,24 @@
 //! |---|---|
 //! | `cut.rs` | cuts the source where the chapters start, or says that it cannot be |
 //! | `table.rs` | all that depends on how Typst works inside: **read it at an upgrade** |
+//! | `linked.rs` | makes one document of the parts, for a PDF: at an upgrade too |
 //! | this one | the rounds, and what is kept from one key to the next |
 //!
-//! What the pages are not good for is a PDF: the links in it go from a page to another by the
-//! names Typst gives to places, which only a whole run makes. An export makes one
-//! ([`Compiled::is_by_parts`]). A document that cannot be cut, or whose parts do not settle, is
+//! A PDF is made of the same pages, once each element has a name of its own (`linked.rs`): it is
+//! the file a whole run gives. A document that cannot be cut, or whose parts do not settle, is
 //! typeset whole too.
 
 mod cut;
+mod linked;
 mod table;
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use rayon::prelude::*;
+use typst::introspection::Introspector;
 use typst::layout::PagedDocument;
-use typst::syntax::{FileId, Source, VirtualPath};
+use typst::syntax::{FileId, Source, Span, VirtualPath};
 
 pub(crate) use cut::can_be_cut;
 pub(crate) use cut::Cutting;
@@ -43,10 +46,16 @@ use cut::{cut, Cut};
 use table::Laid;
 
 use crate::engine::{CompileError, Compiled, Desk, Origin};
+use crate::geometry::{start_among, Piece};
 use crate::write::Written;
 
 /// The most times the parts are gone through, as [`crate::compile`] does for a whole document.
 const MOST_ROUNDS: usize = 5;
+
+/// What is given the pages early: once the parts that were edited are laid out, while others are
+/// laid out again because of them. Those others are as they were a moment ago, with their old
+/// numbers; what was typed is right.
+pub(crate) type Early<'a> = &'a (dyn Fn(Compiled) + Sync);
 
 /// The parts of a document, as last laid out: what the pages lead back through, and what the
 /// next key starts from.
@@ -56,6 +65,12 @@ pub(crate) struct Parts {
     pub(crate) text: String,
     /// The parts, in order, each with its place in that source.
     parts: Vec<(Cut, Arc<Laid>)>,
+    /// Whether each starts on a page on the right.
+    odd: bool,
+    /// The rank of the first page of each.
+    first: Vec<usize>,
+    /// Which part the source of a file is.
+    files: HashMap<FileId, usize>,
 }
 
 /// The parts being laid out.
@@ -70,6 +85,8 @@ struct Rounds<'a> {
     odd: bool,
     /// How many layouts there were.
     layouts: usize,
+    /// The source of the whole.
+    text: &'a str,
 }
 
 /// Compiles a document by parts, starting from its parts of a moment ago. `None` when the parts
@@ -79,17 +96,18 @@ pub(crate) fn compile(
     written: &Written,
     cutting: Cutting,
     before: Option<&Parts>,
+    early: Option<Early<'_>>,
 ) -> Option<Result<Compiled, CompileError>> {
     // A part is known by its first block, whatever is added or taken out before it.
     let kept: HashMap<u64, &Arc<Laid>> =
         before.iter().flat_map(|before| &before.parts).map(|(cut, laid)| (cut.key, laid)).collect();
     let cuts = cut(written, cutting.shortest, |key| kept.contains_key(&key));
     let laid = cuts.iter().map(|cut| kept.get(&cut.key).map(|laid| Arc::clone(laid))).collect();
-    let mut rounds = Rounds { desk, cuts, laid, odd: cutting.odd, layouts: 0 };
-    let settled = roomy(|| rounds.settle());
+    let mut rounds = Rounds { desk, cuts, laid, odd: cutting.odd, layouts: 0, text: &written.source };
+    let settled = roomy(|| rounds.settle(early));
     log::debug!("typst: {} parts, laid out {} times", rounds.cuts.len(), rounds.layouts);
     match settled {
-        Ok(true) => rounds.joined(written),
+        Ok(true) => rounds.joined(),
         Ok(false) => None,
         Err(error) => Some(Err(error)),
     }
@@ -97,10 +115,12 @@ pub(crate) fn compile(
 
 impl Rounds<'_> {
     /// Lays the parts out until the table suits them all; gives whether it does in the end.
-    fn settle(&mut self) -> Result<bool, CompileError> {
+    /// `early` is given the pages when that takes more than those that were edited.
+    fn settle(&mut self, early: Option<Early<'_>>) -> Result<bool, CompileError> {
         // Those that were edited first, alone: it is after them that the numbers of the others
         // are right or wrong.
         let mut wrong = self.edited();
+        let first = self.laid.iter().any(Option::is_none);
         for _ in 0..MOST_ROUNDS {
             if wrong.is_empty() {
                 break;
@@ -109,12 +129,16 @@ impl Rounds<'_> {
             wrong = self.unsuited(&wrong);
         }
         let all: Vec<usize> = (0..self.cuts.len()).collect();
+        let mut early = early.filter(|_| !first);
         for _ in 0..MOST_ROUNDS {
             wrong = self.unsuited(&all);
             if wrong.is_empty() {
                 return Ok(true);
             }
-            self.lay(&wrong)?;
+            let soon = early.take().and_then(|early| Some((early, self.joined()?.ok()?)));
+            // Shown and drawn beside the work that is left.
+            let show = || soon.into_iter().for_each(|(early, pages)| early(pages));
+            rayon::join(|| self.lay(&wrong), show).0?;
         }
         Ok(self.unsuited(&all).is_empty())
     }
@@ -130,10 +154,13 @@ impl Rounds<'_> {
 
     /// Those of some parts that read in the table something that is no longer there.
     fn unsuited(&self, among: &[usize]) -> Vec<usize> {
-        let suits = |rank: usize| {
-            self.laid[rank].as_ref().is_some_and(|laid| laid.reads.hold(&table::of(&self.laid, rank, self.odd)))
-        };
+        let suits = |rank: usize| self.laid[rank].as_ref().is_some_and(|laid| laid.reads.hold(&self.table(rank)));
         among.par_iter().copied().filter(|rank| !suits(*rank)).collect()
+    }
+
+    /// The table for a part.
+    fn table(&self, rank: usize) -> Introspector {
+        table::of(&self.laid, rank, self.cuts[rank].titles, self.odd)
     }
 
     /// Lays some parts out, at the same time.
@@ -170,14 +197,14 @@ impl Rounds<'_> {
                 Source::new(FileId::new(None, VirtualPath::new(format!("/part-{}.typ", cut.key))), cut.text.clone())
             }
         };
-        table::lay(self.desk, source, cut.key, &table::of(&self.laid, rank, self.odd))
+        table::lay(self.desk, source, cut.key, &self.table(rank))
     }
 
     /// The pages of all the parts, one after the other. `None` when one was not laid out, which
     /// cannot be.
-    fn joined(self, written: &Written) -> Option<Result<Compiled, CompileError>> {
-        let laid: Vec<Arc<Laid>> = self.laid.into_iter().collect::<Option<_>>()?;
-        let parts: Vec<(Cut, Arc<Laid>)> = self.cuts.into_iter().zip(laid).collect();
+    fn joined(&self) -> Option<Result<Compiled, CompileError>> {
+        let laid: Vec<Arc<Laid>> = self.laid.iter().cloned().collect::<Option<_>>()?;
+        let parts: Vec<(Cut, Arc<Laid>)> = self.cuts.iter().cloned().zip(laid).collect();
         // What cannot be known while the numbers are not right (a label that is nowhere).
         let said = |what: fn(&Laid) -> &Vec<_>| -> Vec<_> {
             parts.iter().flat_map(|(cut, laid)| what(laid).iter().cloned().map(|one| cut.in_whole(one))).collect()
@@ -187,31 +214,53 @@ impl Rounds<'_> {
             return Some(Err(CompileError(errors)));
         }
         let warnings = said(|laid| &laid.warnings);
-        let pages = table::joined(parts.iter().map(|(cut, laid)| (laid.as_ref(), cut.restarts)), self.odd);
-        let document = PagedDocument { pages, ..table::nothing() };
-        let parts = Parts { text: written.source.clone(), parts };
+        let (pages, first) =
+            table::joined(parts.iter().map(|(cut, laid)| (laid.pages.as_slice(), cut.restarts)), self.odd);
+        let info = parts.first().map(|(_, laid)| laid.info.clone()).unwrap_or_default();
+        let document = PagedDocument { pages, info, introspector: Introspector::default() };
+        let files = parts.iter().enumerate().map(|(rank, (_, laid))| (laid.source.id(), rank)).collect();
+        let parts = Parts { text: self.text.to_string(), parts, odd: self.odd, first, files };
         Some(Ok(Compiled { document, origin: Origin::Parts(Arc::new(parts)), warnings }))
     }
 }
 
 impl Parts {
-    /// Where each node of the parts starts in the source of the whole document, by the number of
-    /// its span, sorted (see [`crate::geometry::span_starts`]). The numbers of two parts are never
-    /// the same: a span says which file it is of.
-    pub(crate) fn starts(&self) -> Vec<(u64, usize)> {
-        let mut all: Vec<(u64, usize)> = Vec::new();
-        for (cut, laid) in &self.parts {
-            all.extend(laid.starts().iter().filter_map(|(span, at)| Some((*span, cut.whole(*at)?))));
-        }
-        all.sort_unstable();
-        all
+    /// The document as a whole run would give it, for a PDF (see `linked.rs`). `None` when a link
+    /// leads to something that is in no part.
+    pub(crate) fn linked(&self) -> Option<PagedDocument> {
+        let laid: Vec<&Laid> = self.parts.iter().map(|(_, laid)| laid.as_ref()).collect();
+        let renamed = roomy(|| linked::renamed(&laid))?;
+        let restarts = self.parts.iter().map(|(cut, _)| cut.restarts);
+        let (pages, _) = table::joined(renamed.iter().map(Vec::as_slice).zip(restarts), self.odd);
+        let info = self.parts.first().map(|(_, laid)| laid.info.clone()).unwrap_or_default();
+        let introspector = linked::table(&pages);
+        Some(PagedDocument { pages, info, introspector })
+    }
+
+    /// Where the node of a span starts in the source of the whole document.
+    pub(crate) fn start(&self, span: Span) -> Option<usize> {
+        // A span says which file it is of, and each part is one.
+        let (cut, laid) = &self.parts[*self.files.get(&span.id()?)?];
+        cut.whole(start_among(laid.starts(), span)?)
+    }
+
+    /// The parts, for the reading of their places.
+    pub(crate) fn pieces(&self) -> Vec<Piece<'_>> {
+        let parts = self.parts.iter().zip(&self.first);
+        parts
+            .map(|((cut, laid), first)| Piece {
+                source: cut.own(),
+                pages: *first..*first + laid.pages.len(),
+                kept: &laid.places,
+            })
+            .collect()
     }
 }
 
 /// Does the work on threads kept for that, which have the room that deep nesting takes (see
 /// `room.rs` of `decker-session`): the threads Typst shares its work among have the usual 2 MB,
 /// and here a whole chapter is read on one of them.
-fn roomy<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+pub(crate) fn roomy<T: Send>(work: impl FnOnce() -> T + Send) -> T {
     /// The stack of a thread, in bytes. The system takes only what is used.
     const ROOM: usize = 32 * 1024 * 1024;
     static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();

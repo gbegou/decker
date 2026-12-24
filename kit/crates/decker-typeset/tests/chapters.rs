@@ -155,3 +155,19 @@ fn a_thesis_with_chapters_is_typeset_whole() {
     assert!(pages(&done).iter().any(|page| page.starts_with("Contents")));
     assert!(!done.compiled.pdf("", None).expect("a PDF").is_empty());
 }
+
+#[test]
+fn the_heads_and_the_feet_are_mirrored_on_the_pages_on_the_left() {
+    let heads = "[layout.running.header]\nleft = \"Head in\"\nright = \"Head out\"\n\
+                 [layout.running.footer]\nleft = \"Foot in\"\nright = \"Foot out\"\n";
+    let body = "One.\n\n\\newpage\n\nTwo.\n\n\\newpage\n\nThree.\n";
+    // Whether what is for the inner edge is the first thing from the left.
+    let inner_first = |sides: bool, page: usize| {
+        let done = made(&read(&format!("{heads}[layout.page]\ntwo_sided = {sides}\n"), body));
+        let text = done.compiled.page_text(page).expect("a page");
+        ["Head", "Foot"].map(|what| text.find(&format!("{what} in")) < text.find(&format!("{what} out")))
+    };
+    // The second page is on the left of the open book, the third on the right.
+    assert_eq!((inner_first(true, 1), inner_first(true, 2)), ([false; 2], [true; 2]));
+    assert_eq!((inner_first(false, 1), inner_first(false, 2)), ([true; 2], [true; 2]));
+}

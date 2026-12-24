@@ -11,7 +11,7 @@ use super::leaves::{leaves, From, Leaf, Origins};
 use super::Ground;
 use crate::engine::{Compiled, Engine};
 use crate::files::Files;
-use crate::geometry::Spot;
+use crate::geometry::{Spot, Starts};
 use crate::typeset::set_aside;
 use crate::write::{modules, write_alone, Counted, Neighbour, Options, Printed, Written, WrittenAlone, ATOM_LABEL};
 
@@ -26,7 +26,7 @@ pub(super) struct Apart {
     /// The way back from it.
     pub(super) written: Written,
     /// Where the nodes of the source start.
-    pub(super) starts: Vec<(u64, usize)>,
+    pub(super) starts: Starts,
     /// What is drawn, with what the references printed put back in their boxes.
     pub(super) frame: Frame,
     /// What was put back in the boxes, by their labels.
@@ -46,7 +46,7 @@ impl Apart {
     pub(super) fn widen(&self, text: &str, at: usize, spot: &mut Spot) {
         let printed = self.boxes.get(&format!("{ATOM_LABEL}{text}-{at}"));
         let Some(Printed { frame, .. }) = printed.filter(|one| one.traced) else { return };
-        let nowhere = Origins { starts: &[], inside: 0..0, blocks: &HashMap::new() };
+        let nowhere = Origins { starts: &Starts::Nowhere, inside: 0..0, blocks: &HashMap::new() };
         let (left, top) = (spot.left, spot.top);
         for leaf in leaves(frame, &nowhere) {
             spot.left = spot.left.min(left + leaf.left);

@@ -18,7 +18,7 @@
 //! word/settings.xml             options of the whole file (tracked changes, notes)
 //! word/footnotes.xml            the notes, and word/endnotes.xml
 //! word/comments.xml             the comments, when there are some
-//! word/header1.xml …            the running head and foot
+//! word/header1.xml …            the running head and foot (header2.xml: on the left)
 //! word/media/image1.png …       the pictures
 //! ```
 //!
@@ -107,6 +107,7 @@ use decker_science::notations::NotationSet;
 use decker_text::Revision;
 
 use crate::ConvertError;
+pub(crate) use blocks::NOTES_BOOKMARK;
 use numbers::Numbers;
 
 /// A document written as a Word file.
@@ -145,6 +146,8 @@ struct Writer<'a> {
     notes: Vec<String>,
     /// The section being ended prints the notes kept for the end; the others hold them back.
     notes_due: bool,
+    /// The title over these notes is written.
+    notes_titled: bool,
     /// The pictures put in the package so far.
     media: Vec<pictures::Media>,
     /// For each numbered list, the number each of its levels starts at: one instance of
@@ -263,6 +266,7 @@ impl<'a> Writer<'a> {
             bibliography,
             notes: Vec::new(),
             notes_due: false,
+            notes_titled: false,
             media: Vec::new(),
             lists: Vec::new(),
             ids: marks.count(),

@@ -63,11 +63,11 @@ pub enum Changes {
 }
 
 /// Whether each chapter of a document is typeset apart, which makes a long one much quicker to
-/// bring up to date after a key. The pages are the same; no PDF can be made of them
+/// bring up to date after a key. The pages are the same, and so is a PDF of them
 /// ([`crate::Compiled::is_by_parts`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ByParts {
-    /// Never: for an export.
+    /// Never: for what is typeset once.
     #[default]
     Never,
     /// When the document is long enough to gain by it: for a window.
@@ -511,9 +511,10 @@ impl Writer<'_> {
 
     /// Starts a page for a chapter, or for a list whose title is one, when the layout has
     /// chapters. It is written before the block: Typst refuses the whole document for a page
-    /// that starts inside a box, and a list or a tracked change is one.
+    /// that starts inside a box, and a list or a tracked change is one. Blocks written alone are
+    /// already at the start of a page: another would leave them without one.
     fn start_page(&self, out: &mut Content) {
-        if self.layout.headings.chapters && !self.nested {
+        if self.layout.headings.chapters && !self.nested && self.alone.is_none() {
             let odd = self.layout.page.two_sided;
             let call = Call::new("decker.chapter-page");
             out.value(if odd { call.named("odd", true) } else { call });

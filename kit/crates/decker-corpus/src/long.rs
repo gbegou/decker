@@ -26,17 +26,20 @@ pub enum Filling {
     Notations,
     /// A bit of each, with footnotes, a table of contents and a list of entries: a thesis.
     Thesis,
+    /// The same thesis, each section of level 1 a chapter that starts a page.
+    Chapters,
 }
 
 impl Filling {
     /// Every filling, with the name it has on a command line.
-    pub const ALL: [(&'static str, Filling); 6] = [
+    pub const ALL: [(&'static str, Filling); 7] = [
         ("plain", Filling::Plain),
         ("formulas", Filling::Formulas),
         ("figures", Filling::Figures),
         ("citations", Filling::Citations),
         ("notations", Filling::Notations),
         ("thesis", Filling::Thesis),
+        ("chapters", Filling::Chapters),
     ];
 
     /// The filling of a name.
@@ -90,15 +93,24 @@ impl Dice {
 }
 
 impl Long {
+    /// Whether it is a thesis, with chapters or without.
+    fn is_thesis(&self) -> bool {
+        matches!(self.filling, Filling::Thesis | Filling::Chapters)
+    }
+
     /// The text of the document (`document.md`).
     pub fn document(&self) -> String {
         let mut dice = Dice(7);
         let mut text = String::from("+++\ntitle = \"Waves in a tank\"\n");
-        if matches!(self.filling, Filling::Citations | Filling::Thesis) {
+        if self.filling == Filling::Citations || self.is_thesis() {
             text.push_str("bibliography = [\"works.bib\"]\n");
         }
-        text.push_str("\n[[authors]]\nname = \"Ana Le Gall\"\n+++\n\n");
-        if self.filling == Filling::Thesis {
+        text.push_str("\n[[authors]]\nname = \"Ana Le Gall\"\n");
+        if self.filling == Filling::Chapters {
+            text.push_str("\n[layout.headings]\nchapters = true\n");
+        }
+        text.push_str("+++\n\n");
+        if self.is_thesis() {
             text.push_str("::: {.contents}\n:::\n\n");
         }
         for page in 0..self.pages {
@@ -109,7 +121,7 @@ impl Long {
             }
             self.page(page, &mut dice, &mut text);
         }
-        if matches!(self.filling, Filling::Citations | Filling::Thesis) {
+        if self.filling == Filling::Citations || self.is_thesis() {
             text.push_str("::: {.bibliography}\n:::\n");
         }
         text
@@ -141,7 +153,7 @@ impl Long {
                 0 => "in @cfd".to_string(),
                 _ => format!("$velocity_{} = norm(position) / time$", dice.roll(9)),
             }),
-            Filling::Thesis => {
+            Filling::Thesis | Filling::Chapters => {
                 paragraphs(2, 7, dice, text, |dice| match dice.roll(5) {
                     0 => format!("[@work{}]", dice.roll(ENTRIES)),
                     1 => section(page, dice),
@@ -167,7 +179,7 @@ impl Long {
             Filling::Figures => vec![("tank.svg", tank())],
             Filling::Citations => vec![("works.bib", entries())],
             Filling::Notations => vec![("notations.toml", NOTATIONS.to_string())],
-            Filling::Thesis => vec![("tank.svg", tank()), ("works.bib", entries())],
+            Filling::Thesis | Filling::Chapters => vec![("tank.svg", tank()), ("works.bib", entries())],
         }
     }
 

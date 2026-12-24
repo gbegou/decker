@@ -157,13 +157,13 @@ fn letter(host: &Host, received: &Receiver<Value>, revision: u64) -> Duration {
 fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     let _alone = alone();
     let place = tempfile::tempdir().expect("a folder");
-    let long = Long { filling: Filling::Thesis, pages: size(270, 12) };
+    let long = Long { filling: Filling::Chapters, pages: size(270, 12) };
     long.write_to(place.path()).expect("written");
-    let text = long.document().replacen("\n+++\n\n", "\n[layout.headings]\nchapters = true\n+++\n\n", 1);
-    std::fs::write(place.path().join("document.md"), text).expect("written");
     let (host, received) = host();
     let started = Instant::now();
     call(&host, "Open", json!({"path": place.path(), "author": "Ana"}));
+    // As a window does: the pictures of the other pages are made when they are looked at.
+    call(&host, "Look", json!({"session": 1, "first": 0, "last": 2}));
     let whole = settled(&received, 0);
     let opening = started.elapsed();
     let count = whole["page_count"].as_u64().unwrap_or_default();
@@ -176,6 +176,7 @@ fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     let caret = json!({"block": block, "part": {"type": "Body"}, "offset": 4});
     let select = json!({"type": "Select", "value": {"type": "Text", "value": {"anchor": caret, "focus": caret}}});
     call(&host, "Input", json!({"session": 1, "input": select}));
+    call(&host, "Look", json!({"session": 1, "first": count / 2 - 1, "last": count / 2 + 1}));
     let mut letters: Vec<Duration> = (1..=5).map(|revision| letter(&host, &received, revision)).collect();
     letters.sort();
 
@@ -188,7 +189,7 @@ fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     settled(&received, 6);
     let formula = started.elapsed();
 
-    // The PDF is made of the document typeset as one, however the pages of the window are.
+    // The PDF is made of the pages of the window: nothing is typeset again.
     let started = Instant::now();
     let pdf = place.path().join("thesis.pdf");
     call(&host, "ExportPdf", json!({"session": 1, "path": pdf}));
@@ -202,9 +203,9 @@ fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     );
     assert!(opening < budget(20_000, 90_000), "opening took {opening:?}");
     // The pause that waits for the next key is counted (`typesetting.rs`): a quarter of a second.
-    assert!(letters[2] < budget(2_000, 15_000), "a letter took {:?} to settle", letters[2]);
-    assert!(formula < budget(5_000, 30_000), "a formula took {formula:?} to settle");
-    assert!(export < budget(30_000, 90_000), "the PDF took {export:?}");
+    assert!(letters[2] < budget(1_500, 15_000), "a letter took {:?} to settle", letters[2]);
+    assert!(formula < budget(4_000, 30_000), "a formula took {formula:?} to settle");
+    assert!(export < budget(5_000, 90_000), "the PDF took {export:?}");
 }
 
 #[test]

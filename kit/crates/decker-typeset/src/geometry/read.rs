@@ -18,6 +18,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use decker_doc::BlockId;
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
@@ -25,6 +26,7 @@ use typst::syntax::{LinkedNode, Source, Span};
 
 use super::{BlockGeometry, Spot, TextGeometry};
 use crate::engine::Compiled;
+use crate::parts::Parts;
 use crate::source::Placed;
 use crate::write::{Written, ATOM_LABEL, BLOCK_LABEL, TEXT_LABEL};
 
@@ -73,8 +75,42 @@ pub(crate) struct Found {
     pub(crate) boxes: Vec<Vec<Spot>>,
 }
 
-/// What is known while the pages are read.
-struct Reader<'a> {
+/// Where the nodes of what was compiled start in the source of the document, by their span.
+pub(crate) enum Starts {
+    /// Nowhere: for what is compared with nothing.
+    Nowhere,
+    /// Those of one source ([`span_starts`]).
+    One(Vec<(u64, usize)>),
+    /// Those of the source of each part.
+    Parts(Arc<Parts>),
+}
+
+impl std::fmt::Debug for Starts {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("Starts")
+    }
+}
+
+impl Starts {
+    /// Where the node of a span starts; `None` for a span of another file or of nothing.
+    pub(crate) fn of(&self, span: Span) -> Option<usize> {
+        match self {
+            Starts::Nowhere => None,
+            Starts::One(starts) => start_among(starts, span),
+            Starts::Parts(parts) => parts.start(span),
+        }
+    }
+}
+
+/// Where the node of a span starts, from what [`span_starts`] gave.
+pub(crate) fn start_among(starts: &[(u64, usize)], span: Span) -> Option<usize> {
+    let number = span.into_raw().get();
+    let found = starts.binary_search_by_key(&number, |(number, _)| *number).ok()?;
+    Some(starts[found].1)
+}
+
+/// What is known before the pages are read: what each place of the source is.
+pub(super) struct Index<'a> {
     /// The source the pages were compiled from.
     source: &'a str,
     /// What the pages were written from.
@@ -86,28 +122,63 @@ struct Reader<'a> {
     atoms: Vec<&'a Placed>,
     /// For each of `atoms`, the rank of the one it is directly inside, if any.
     around: Vec<Option<usize>>,
-    /// The spots found so far, for each text.
-    spots: Vec<Vec<Option<Spot>>>,
-    /// The anchors found so far, for each text.
-    anchors: Vec<Option<Spot>>,
-    /// The boxes found so far, for each block of `written.blocks`.
-    boxes: Vec<Vec<Spot>>,
     /// The rank in `written.blocks` of each block.
     by_id: HashMap<BlockId, usize>,
     /// For each block of `written.blocks`, the rank of the block it is directly inside
     /// (a paragraph in a theorem), if any.
     outer: Vec<Option<usize>>,
-    /// Where each node of the source starts, by the number of its span, sorted: see
-    /// [`span_starts`].
-    starts: &'a [(u64, usize)],
+    /// Where each node of the source starts.
+    starts: &'a Starts,
+}
+
+/// What was seen on some pages. A text nothing was seen of has an empty list of spots.
+pub(super) struct Seen {
+    /// For each text, the box of each of its places.
+    pub(super) spots: Vec<Vec<Option<Spot>>>,
+    /// For each text, its anchor.
+    pub(super) anchors: Vec<Option<Spot>>,
+    /// For each block, its boxes.
+    pub(super) boxes: Vec<Vec<Spot>>,
+}
+
+/// Pages being read.
+struct Reader<'a> {
+    /// What each place of the source is.
+    index: &'a Index<'a>,
+    /// What was seen so far.
+    seen: Seen,
+}
+
+impl<'a> Index<'a> {
+    /// Gathers what the reading needs.
+    pub(super) fn new(compiled: &'a Compiled, written: &'a Traces<'a>, starts: &'a Starts) -> Index<'a> {
+        let atoms: Vec<&Placed> = written.placed.iter().filter(|placed| placed.atom).collect();
+        Index {
+            source: compiled.source(),
+            written,
+            leaves: written.placed.iter().filter(|placed| !placed.atom).collect(),
+            around: outer(atoms.iter().map(|atom| &atom.source)),
+            atoms,
+            by_id: written.blocks.iter().enumerate().map(|(rank, (_, id))| (*id, rank)).collect(),
+            outer: outer(written.blocks.iter().map(|(range, _)| range)),
+            starts,
+        }
+    }
+
+    /// Reads some pages, by rank.
+    pub(super) fn pages(&self, compiled: &Compiled, pages: Range<usize>) -> Seen {
+        let (texts, blocks) = (self.written.texts.len(), self.written.blocks.len());
+        let seen = Seen { spots: vec![Vec::new(); texts], anchors: vec![None; texts], boxes: vec![Vec::new(); blocks] };
+        let mut reader = Reader { index: self, seen };
+        for (page, sheet) in compiled.document.pages.iter().enumerate().filter(|(page, _)| pages.contains(page)) {
+            reader.frame(&sheet.frame, Transform::identity(), page);
+        }
+        reader.seen
+    }
 }
 
 /// Reads the pages of a document.
-pub(super) fn read(
-    compiled: &Compiled,
-    written: &Written,
-    starts: &[(u64, usize)],
-) -> (Vec<TextGeometry>, Vec<BlockGeometry>) {
+pub(super) fn read(compiled: &Compiled, written: &Written, starts: &Starts) -> (Vec<TextGeometry>, Vec<BlockGeometry>) {
     let traces = Traces::of(written);
     let found = read_pages(compiled, &traces, 0..compiled.document.pages.len(), starts);
     let texts = written.texts.iter().zip(found.spots).zip(found.anchors);
@@ -121,31 +192,13 @@ pub(super) fn read(
 /// Reads some pages (`pages`, by rank): where the places of the texts are on them.
 /// What is on other pages is not looked at.
 ///
-/// `starts` are the starts of the nodes of the source ([`span_starts`]).
-pub(crate) fn read_pages(
-    compiled: &Compiled,
-    written: &Traces<'_>,
-    pages: Range<usize>,
-    starts: &[(u64, usize)],
-) -> Found {
-    let atoms: Vec<&Placed> = written.placed.iter().filter(|placed| placed.atom).collect();
-    let mut reader = Reader {
-        source: compiled.source(),
-        written,
-        leaves: written.placed.iter().filter(|placed| !placed.atom).collect(),
-        around: outer(atoms.iter().map(|atom| &atom.source)),
-        atoms,
-        spots: written.texts.iter().map(|(len, _)| vec![None; *len]).collect(),
-        anchors: vec![None; written.texts.len()],
-        boxes: vec![Vec::new(); written.blocks.len()],
-        by_id: written.blocks.iter().enumerate().map(|(rank, (_, id))| (*id, rank)).collect(),
-        outer: outer(written.blocks.iter().map(|(range, _)| range)),
-        starts,
-    };
-    for (page, sheet) in compiled.document.pages.iter().enumerate().filter(|(page, _)| pages.contains(page)) {
-        reader.frame(&sheet.frame, Transform::identity(), page);
+/// `starts` are the starts of the nodes of the source.
+pub(crate) fn read_pages(compiled: &Compiled, written: &Traces<'_>, pages: Range<usize>, starts: &Starts) -> Found {
+    let mut seen = Index::new(compiled, written, starts).pages(compiled, pages);
+    for (spots, (len, _)) in seen.spots.iter_mut().zip(&written.texts) {
+        spots.resize(*len, None);
     }
-    Found { spots: reader.spots, anchors: reader.anchors, boxes: reader.boxes }
+    Found { spots: seen.spots, anchors: seen.anchors, boxes: seen.boxes }
 }
 
 /// Where the inside of a frame is on its page once its rotation is taken away: moved so
@@ -213,73 +266,75 @@ impl Reader<'_> {
     /// A box the writer labelled: that of an atom or of a part of a block.
     fn labelled(&mut self, label: &str, found: Spot) {
         if let Some(id) = label.strip_prefix(BLOCK_LABEL).and_then(|id| id.parse().ok()) {
-            if let Some(rank) = self.by_id.get(&BlockId(id)).copied() {
-                extend(&mut self.boxes[rank], found);
+            if let Some(rank) = self.index.by_id.get(&BlockId(id)).copied() {
+                extend(&mut self.seen.boxes[rank], found);
             }
-        } else if let Some(text) = label.strip_prefix(TEXT_LABEL).and_then(|name| self.written.names.get(name).copied())
+        } else if let Some(text) =
+            label.strip_prefix(TEXT_LABEL).and_then(|name| self.index.written.names.get(name).copied())
         {
-            if let Some(slot) = self.anchors.get_mut(text) {
+            if let Some(slot) = self.seen.anchors.get_mut(text) {
                 *slot = Some(found);
             }
             self.in_block_of_text(text, found);
         } else if let Some((text, place)) = label.strip_prefix(ATOM_LABEL).and_then(|rest| rest.rsplit_once('-')) {
-            let (Some(text), Ok(place)) = (self.written.names.get(text).copied(), place.parse::<usize>()) else {
+            let (Some(text), Ok(place)) = (self.index.written.names.get(text).copied(), place.parse::<usize>()) else {
                 return;
             };
-            if let Some(slot) = self.spots.get_mut(text).and_then(|spots| spots.get_mut(place)) {
+            if let Some(slot) = self.spots(text).get_mut(place) {
                 *slot = Some(found);
             }
             self.in_block_of_text(text, found);
         }
     }
 
-    /// Where the node of a span starts in the source; `None` for a span of another file
-    /// or of nothing.
-    fn start(&self, span: Span) -> Option<usize> {
-        let number = span.into_raw().get();
-        let found = self.starts.binary_search_by_key(&number, |(number, _)| *number).ok()?;
-        Some(self.starts[found].1)
+    /// The spots of a text.
+    fn spots(&mut self, text: usize) -> &mut Vec<Option<Spot>> {
+        let spots = &mut self.seen.spots[text];
+        if spots.is_empty() {
+            spots.resize(self.index.written.texts[text].0, None);
+        }
+        spots
     }
 
     /// Something drawn from a span: it widens the boxes of the blocks it is in.
     fn drawn(&mut self, span: Span, found: Spot) {
-        if let Some(at) = self.start(span) {
+        if let Some(at) = self.index.starts.of(span) {
             self.in_blocks_at(at, found);
         }
     }
 
     /// Widens the boxes of the blocks whose source holds a place of the source.
     fn in_blocks_at(&mut self, at: usize, found: Spot) {
-        let blocks = self.written.blocks;
+        let blocks = self.index.written.blocks;
         let last = blocks.partition_point(|(range, _)| range.start <= at).checked_sub(1);
-        for rank in holding(at, last, &self.outer, |rank| &blocks[rank].0) {
-            extend(&mut self.boxes[rank], found);
+        for rank in holding(at, last, &self.index.outer, |rank| &blocks[rank].0) {
+            extend(&mut self.seen.boxes[rank], found);
         }
     }
 
     /// Widens the boxes of the block a text is in.
     fn in_block_of_text(&mut self, text: usize, found: Spot) {
-        let block = self.written.texts.get(text).and_then(|(_, block)| *block);
-        if let Some(rank) = block.and_then(|block| self.by_id.get(&block)).copied() {
-            extend(&mut self.boxes[rank], found);
+        let block = self.index.written.texts.get(text).and_then(|(_, block)| *block);
+        if let Some(rank) = block.and_then(|block| self.index.by_id.get(&block)).copied() {
+            extend(&mut self.seen.boxes[rank], found);
         }
     }
 
     /// A glyph drawn from a span, that shows `shown` characters.
     fn glyph(&mut self, span: (Span, u16), shown: usize, found: Spot) {
-        let Some(at) = self.start(span.0).map(|start| start + usize::from(span.1)) else { return };
+        let Some(at) = self.index.starts.of(span.0).map(|start| start + usize::from(span.1)) else { return };
         self.in_blocks_at(at, found);
         // A character of a text, if the glyph is one.
-        let leaf = self.leaves.partition_point(|placed| placed.source.end <= at);
-        if let Some(placed) = self.leaves.get(leaf).copied().filter(|placed| placed.source.start <= at) {
+        let leaf = self.index.leaves.partition_point(|placed| placed.source.end <= at);
+        if let Some(placed) = self.index.leaves.get(leaf).copied().filter(|placed| placed.source.start <= at) {
             // An escaped character is one place whatever its bytes; in a stretch, the
             // place is counted in characters from its start.
-            let within = self.source.get(placed.source.start..at).map_or(0, |before| before.chars().count());
+            let within = self.index.source.get(placed.source.start..at).map_or(0, |before| before.chars().count());
             let within = within.min(placed.chars.saturating_sub(1));
             // The width of a ligature is shared between its characters.
             let count = shown.min(placed.chars - within).max(1);
             let step = (found.right - found.left) / f64::from(u32::try_from(count).unwrap_or(1));
-            let spots = &mut self.spots[placed.text];
+            let spots = self.spots(placed.text);
             let mut left = found.left;
             for place in placed.offset + within..placed.offset + within + count {
                 // The first glyph of a character wins: the hyphen added where a word is
@@ -292,10 +347,12 @@ impl Reader<'_> {
             return;
         }
         // Otherwise, part of an atom: the innermost that holds the place.
-        let last = self.atoms.partition_point(|placed| placed.source.start <= at).checked_sub(1);
-        let Some(rank) = holding(at, last, &self.around, |rank| &self.atoms[rank].source).next() else { return };
-        let atom = self.atoms[rank];
-        if let Some(slot) = self.spots[atom.text].get_mut(atom.offset) {
+        let last = self.index.atoms.partition_point(|placed| placed.source.start <= at).checked_sub(1);
+        let Some(rank) = holding(at, last, &self.index.around, |rank| &self.index.atoms[rank].source).next() else {
+            return;
+        };
+        let atom = self.index.atoms[rank];
+        if let Some(slot) = self.spots(atom.text).get_mut(atom.offset) {
             match slot {
                 // The glyphs of an atom on one line make one box.
                 Some(known) if known.page == found.page && super::same_line(known, found.top, found.bottom) => {

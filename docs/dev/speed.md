@@ -18,13 +18,15 @@ In `kit/`, always in a release build (without optimisation, the typesetter is so
 |---|---|
 | `cargo run --release -p decker-session --example speed` | Every kind of document at 10 and 100 pages, then the talk: opening, a letter at the start, in the middle and at the end, in a heading, a formula, a citation, a paragraph more; the memory. No window |
 | `… --example speed -- thesis 300` | One document |
+| `… --example speed -- places chapters 270` | A letter, a new section, a numbered formula, a citation, each at the start, in the middle and at the end of a thesis: until it is shown, until its chapter is right, until all is |
 | `… --example speed -- talk 200` | A talk: a letter, an element moved, another slide, a slide added, starting to present |
 | `… --example speed -- write thesis 300 folder` | Nothing: writes that document, to open it in the app |
 | `node e2e/speed.mjs` in `apps/write/` | A letter in the browser, from the key to the frame painted with it |
 
 The documents are made up, always the same (`decker-corpus/src/long.rs`, `talk.rs`): `plain` (text),
 `formulas` (five numbered equations a page, and references to them), `figures` (figures and tables), `citations`
-(a bibliography of 500 entries), `notations`, and `thesis` (all of that).
+(a bibliography of 500 entries), `notations`, `thesis` (all of that), and `chapters` (the thesis, each of its
+parts a chapter that starts a page).
 
 **Compare two versions back to back, several times, by turns**: another program at work changes the times
 by half. To see where the time of one key goes, read the log of [the debug mode](diagnosing.md), or look
@@ -56,17 +58,43 @@ The talk of 200 slides: first slide 21, a letter 5 / 52, an element moved 5, a s
 
 In the browser, the whole way: a letter 58 in the middle of `plain` 100, 64 in `thesis` 100, of which some 16 are the wait for the next frame; the first page after 833, the loading of the app included.
 
-A thesis of 226 pages **with chapters**, typeset [by parts](architecture/typing.md#a-long-document-by-parts) (14 parts)
-and as one source, in `budgets.rs`, two turns each, with other programs at work (a load of 5 to 6), in milliseconds:
+### A thesis with chapters
 
-| | Opening, all pages | Letter, settled (median of 5) | Numbered formula, settled | Export to PDF |
-|---|---|---|---|---|
-| as one source | 6620, 3721 | 707, 665 | 2867, 1847 | 370, 278 |
-| by parts | 4718, 3897 | 551, 564 | 1965, 1762 | 3572, 1982 |
+`chapters` as a window has it, [typeset by parts](architecture/typing.md#a-long-document-by-parts) and as one source,
+24 December 2026. Each figure is the median over the turns (two; four in 226 pages) and three places (start, middle,
+end) of the median of seven edits in a row; a turn is a program of its own. Other programs were at work (a load of 1
+to 11); differences under a fifth mean nothing. **The last two columns of a cell include the 250 ms the session waits after a key.**
 
-A letter gains about a fifth; the turns of the formula differ too much to say. Of a letter by parts, about 100 ms are
-Typst and 160 ms the places of the text on all the pages, made again each time. Of a formula, some 530 ms are Typst and
-750 ms the drawing of the pages that changed. The export typesets the whole again, which it did not before.
+*Until it is shown / until its chapter is right / until all is right*, in milliseconds. As one source, the last two are
+one step.
+
+| Pages | | Letter | New section | Numbered formula | Citation | Opening: first pages / all | MB |
+|---|---|---|---|---|---|---|---|
+| 24 | as one source | 15 / 328 | 12 / 525 | 10 / 485 | 15 / 502 | 182 / 649 | 360 |
+| | by parts | 15 / 308 / 308 | 12 / 397 / 475 | 10 / 385 / 468 | 16 / 420 / 500 | 170 / 589 | 274 |
+| 45 | as one source | 18 / 395 | 14 / 766 | 12 / 717 | 18 / 696 | 229 / 1240 | 590 |
+| | by parts | 16 / 332 / 333 | 12 / 422 / 592 | 10 / 406 / 590 | 18 / 450 / 681 | 207 / 1062 | 427 |
+| 86 | as one source | 16 / 463 | 12 / 831 | 10 / 772 | 16 / 868 | 176 / 1282 | 1162 |
+| | by parts | 14 / 351 / 352 | 11 / 410 / 626 | 10 / 408 / 703 | 14 / 430 / 754 | 188 / 1450 | 762 |
+| 226 | as one source | 20 / 788 | 18 / 2390 | 17 / 2276 | 22 / 2019 | 286 / 3984 | 3063 |
+| | by parts | 19 / 542 / 548 | 20 / 756 / 1680 | 16 / 716 / 1946 | 20 / 864 / 2154 | 200 / 4196 | 1790 |
+
+What it says:
+
+- What is shown first does not depend on the way, nor on the length.
+- The chapter in hand is right after some 0.4 s up to 86 pages and 0.7 to 0.9 s in 226, the wait included, where one
+  source takes 2 to 2.4 s.
+- All is right sooner by parts at every length tried, but for a citation, which comes to the same in 24, 45 and 226
+  pages: every chapter that cites is laid out again. The formula in 226 pages went from 1.2 to 2.8 s by parts and from
+  1.5 to 2.6 s as one source: its gain is not sure. In 24 pages the gain is under 50 ms: `LONG` in `typeset.rs`, 50 000
+  bytes of source, some 20 pages, is where it starts. The smallest document tried has 24 pages.
+- The memory is a quarter less at 24 pages, and 40 % less at 226.
+- The opening of 226 pages went from 2.3 to 5.7 s as one source and from 2.8 to 6.8 s by parts. Nothing is gained there.
+- A part has 15 000 bytes at least, and there are some twelve at most (`PART`, `PARTS`). With parts of 20 000 bytes in 226 pages
+  (some 23) the chapter in hand came 0.1 s sooner, a citation later, and the memory was 2250 MB.
+
+A PDF of 226 pages takes 380 to 570 ms (two runs) from the pages of the window (`budgets.rs`). It took 2.0 to 3.6 s when the whole
+was typeset again for it, and takes about 0.3 s from one source: what is left is giving each element its own name.
 
 ## The budgets
 
@@ -78,8 +106,9 @@ machine.
 | `decker-typeset`, `echo/tests.rs`: `what_is_typeset_for_a_key_does_not_grow_with_the_document` | what is typeset for a key, counted: no clock | everywhere |
 | `decker-session`, `tests/long.rs` | the first pages before the others; a letter shown before the whole; only the pages looked at are drawn; a letter under 200 ms (2 s in a build for tests) | everywhere |
 | `decker-session`, `tests/long_talk.rs` | one page sent for a letter, for a slide added, at the opening; a letter under 150 ms (1.5 s) | everywhere |
-| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 2 s, a formula 5 s, the PDF 30 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
+| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 1.5 s, a formula 4 s, the PDF 5 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
 | `write/e2e/speed.test.mjs` | in the browser, 30 pages: a letter under 700 ms, few pages drawn | the browser tests |
+| `write/e2e/chapters.test.mjs` | in the browser, a thesis typeset by chapters: a letter leaves a later chapter as it was, a formula changes its numbers, the PDF has every page | the browser tests |
 | `write/e2e/app.smoke.mjs` | in the real window, some fifty pages: prints the time of a letter, under 1 s | the CI, Linux and Windows |
 
 What must stay true whatever is made faster: the pages after any edits are those of a document just opened

@@ -64,11 +64,19 @@ impl Writer<'_> {
         ];
         if header {
             let heads = self.layout.header.clone();
-            parts.push((String::from("word/header1.xml"), self.running("hdr", &heads).into_bytes()));
+            parts.push((String::from("word/header1.xml"), self.running("hdr", &heads, false).into_bytes()));
+            if self.layout.page.two_sided {
+                let even = self.running("hdr", &heads, true);
+                parts.push((String::from("word/header2.xml"), even.into_bytes()));
+            }
         }
         if footer {
             let feet = self.layout.footer.clone();
-            parts.push((String::from("word/footer1.xml"), self.running("ftr", &feet).into_bytes()));
+            parts.push((String::from("word/footer1.xml"), self.running("ftr", &feet, false).into_bytes()));
+            if self.layout.page.two_sided {
+                let even = self.running("ftr", &feet, true);
+                parts.push((String::from("word/footer2.xml"), even.into_bytes()));
+            }
         }
         if comments {
             parts.push((String::from("word/comments.xml"), self.marks.part(self.document).into_bytes()));
@@ -105,9 +113,15 @@ impl Writer<'_> {
         ];
         if header {
             overrides.push(("word/header1.xml", "wordprocessingml.header"));
+            if self.layout.page.two_sided {
+                overrides.push(("word/header2.xml", "wordprocessingml.header"));
+            }
         }
         if footer {
             overrides.push(("word/footer1.xml", "wordprocessingml.footer"));
+            if self.layout.page.two_sided {
+                overrides.push(("word/footer2.xml", "wordprocessingml.footer"));
+            }
         }
         if comments {
             overrides.push(("word/comments.xml", "wordprocessingml.comments"));
@@ -135,9 +149,15 @@ impl Writer<'_> {
         ];
         if header {
             related.push(("rIdHeader", "header", String::from("header1.xml")));
+            if self.layout.page.two_sided {
+                related.push(("rIdHeaderEven", "header", String::from("header2.xml")));
+            }
         }
         if footer {
             related.push(("rIdFooter", "footer", String::from("footer1.xml")));
+            if self.layout.page.two_sided {
+                related.push(("rIdFooterEven", "footer", String::from("footer2.xml")));
+            }
         }
         if comments {
             related.push(("rIdComments", "comments", String::from("comments.xml")));
@@ -193,6 +213,9 @@ impl Writer<'_> {
         }
         if self.layout.text.hyphenate && self.layout.text.justify {
             options.push_str("<w:autoHyphenation/>");
+        }
+        if self.layout.page.two_sided {
+            options.push_str("<w:evenAndOddHeaders/>");
         }
         if self.update_fields {
             // Word asks, when it opens the file, to fill the tables of contents and pages.

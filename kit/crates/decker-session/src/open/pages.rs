@@ -19,7 +19,7 @@ use crate::check::{check, Checked};
 use crate::count::{count, Counts};
 use crate::spelling_document::Misspellings;
 use crate::view::{BlankPage, PageView};
-use crate::whole::{Before, Job, State, Whole};
+use crate::whole::{Before, Early, Job, State, Whole};
 
 /// How much of a long document is typeset first, in letters: some three pages.
 const FIRST: usize = 9000;
@@ -105,6 +105,12 @@ impl OpenDocument {
     /// taken.
     pub(crate) fn take(&mut self, whole: Whole) -> bool {
         self.view.take(whole)
+    }
+
+    /// Takes the first pages of a job that is not done (see [`Early`]). Gives whether they were
+    /// taken.
+    pub(crate) fn take_early(&mut self, early: Early) -> bool {
+        self.view.take_early(early)
     }
 
     /// Whether the document as it is now was typeset whole (or refused by Typst).
@@ -230,26 +236,74 @@ fn first_blocks(document: &Document) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
+    use decker_doc::edit::Command;
+    use decker_doc::BlockKind;
+
     use super::*;
 
-    #[test]
-    fn a_pdf_is_made_of_the_document_typeset_as_one_even_when_its_pages_were_made_by_parts() {
+    /// A document of two chapters, open, whose pages are made by parts.
+    fn by_parts(engine: &Engine) -> (OpenDocument, tempfile::TempDir) {
         let place = tempfile::tempdir().expect("a folder");
         let text = "+++\ntitle = \"T\"\n[layout.headings]\nchapters = true\n+++\n\n::: {.contents}\n:::\n\n\
-                    # One {#sec:one}\n\nSee @sec:two.\n\n# Two {#sec:two}\n\nSee @sec:one.\n";
+                    # One {#sec:one}\n\nSee @sec:two.\n\n# Two {#sec:two}\n\nSee @sec:one.\n\n$$ a = b $$\n";
         std::fs::write(place.path().join("document.md"), text).expect("written");
         let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-        let engine = Engine::new();
+        let whole = job_by_parts(&mut open).run(engine);
+        open.take(whole);
+        assert!(open.view.compiled().is_some_and(decker_typeset::Compiled::is_by_parts));
+        (open, place)
+    }
+
+    /// The next job of a document, by parts though it is short.
+    fn job_by_parts(open: &mut OpenDocument) -> Job {
         let mut job = open.job();
         job.options.by_parts = ByParts::Always;
-        open.take(job.run(&engine));
-        assert!(open.view.compiled().is_some_and(decker_typeset::Compiled::is_by_parts));
-        let pdf = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
+        job
+    }
 
+    /// What tells two pages apart: a fingerprint of each.
+    fn prints(open: &OpenDocument) -> Vec<Option<u128>> {
+        let compiled = open.view.compiled().expect("pages");
+        (0..compiled.page_count()).map(|page| compiled.page_fingerprint(page)).collect()
+    }
+
+    #[test]
+    fn a_pdf_of_the_pages_made_by_parts_has_all_that_one_of_the_whole_has() {
+        let engine = Engine::new();
+        let (mut open, _place) = by_parts(&engine);
+        let pdf = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
         open.refresh(&engine);
         assert!(!open.view.compiled().is_some_and(decker_typeset::Compiled::is_by_parts));
         let whole = open.pdf(&engine).expect("there are pages").expect("the PDF is written");
-        // The time they were made is all that differs. Without the links it would be much shorter.
+        // The time they were made is all that differs: `tests/parts.rs` of the typesetter, which
+        // sets the clock, compares every byte.
         assert!(pdf.starts_with(b"%PDF") && pdf.len().abs_diff(whole.len()) < 50, "{} {}", pdf.len(), whole.len());
+    }
+
+    #[test]
+    fn the_chapter_that_was_edited_is_shown_before_the_numbers_of_the_others_are_right() {
+        let engine = Engine::new();
+        let (mut open, _place) = by_parts(&engine);
+        let before = prints(&open);
+        let see = open.document.blocks()[2].id;
+        let added = BlockKind::Equation(decker_doc::Equation { source: "c = d".into(), ..Default::default() });
+        let command = Command::InsertBlock { after: Some(see), kind: Box::new(added), continues: false };
+        open.run(command, None).expect("done");
+
+        let come = std::sync::Mutex::new(Vec::new());
+        let whole = job_by_parts(&mut open)
+            .run_showing(&engine, Some(&|early| come.lock().expect("nobody else has it").push(early)));
+        let mut come = come.into_inner().expect("nobody else has it");
+        assert_eq!(come.len(), 1);
+        assert!(open.take_early(come.remove(0)));
+        let early = prints(&open);
+        assert!(!open.is_settled(), "more is to come");
+
+        assert!(open.take(whole) && open.is_settled());
+        let after = prints(&open);
+        // The title, the contents, the chapter of the new formula, the next one, whose formula is now (2).
+        assert_eq!((early.len(), after.len()), (4, 4));
+        assert!(early[2] != before[2] && early[2] == after[2], "the new formula is there at once");
+        assert!(early[3] == before[3] && early[3] != after[3], "the next chapter waits for its number");
     }
 }

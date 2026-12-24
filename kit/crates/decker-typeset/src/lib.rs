@@ -60,7 +60,7 @@ pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError};
 pub use packages::bundled as bundled_packages;
 pub use timing::{timings, typst_version, Timings};
-pub use typeset::{typeset, typeset_after, Typeset};
+pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{
     write, AcronymForms, ByParts, Changes, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE,
     TITLE_BLOCK,

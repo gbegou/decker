@@ -299,12 +299,13 @@ impl OpenDocument {
     /// `None` when there are no pages: nothing was typeset yet, or Typst refused the
     /// document.
     ///
-    /// Pages typeset a chapter at a time cannot be made a PDF: the document is then typeset
-    /// again as one, which takes some seconds when it is long.
+    /// Pages typeset a chapter at a time give the same file. Only when a link in them leads
+    /// nowhere is the document typeset again as one, which takes some seconds when it is long.
     pub fn pdf(&self, engine: &Engine) -> Option<Result<Vec<u8>, PdfError>> {
         let (compiled, standard) = (self.view.compiled()?, &self.document.layout.output.pdf_standard);
-        if !compiled.is_by_parts() {
-            return Some(compiled.pdf(standard, Moment::now()));
+        let pdf = compiled.pdf(standard, Moment::now());
+        if pdf != Err(PdfError::Unlinked) {
+            return Some(pdf);
         }
         // A document with a template of its own is never typeset by parts: there is none to give.
         let files = self.companions.files(&self.folder);

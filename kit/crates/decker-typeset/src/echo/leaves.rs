@@ -7,7 +7,7 @@ use decker_doc::BlockId;
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
 use typst::syntax::Span;
 
-use crate::geometry::COPY_LABEL;
+use crate::geometry::{Starts, COPY_LABEL};
 use crate::write::{ATOM_LABEL, BLOCK_LABEL};
 
 /// Where a thing drawn comes from, seen from the blocks that changed.
@@ -50,8 +50,8 @@ impl Leaf {
 
 /// Where the nodes of a source start, and which part of it is that of the blocks.
 pub(super) struct Origins<'a> {
-    /// Where each node starts, by the number of its span, sorted.
-    pub(super) starts: &'a [(u64, usize)],
+    /// Where each node starts.
+    pub(super) starts: &'a Starts,
     /// The stretch of the source the blocks were written in.
     pub(super) inside: Range<usize>,
     /// Where each block starts in the source.
@@ -72,9 +72,7 @@ impl Origins<'_> {
 
     /// Where what is drawn from a span is from.
     fn span(&self, span: Span) -> From {
-        let number = span.into_raw().get();
-        let found = self.starts.binary_search_by_key(&number, |(number, _)| *number);
-        found.map_or(From::Unknown, |rank| self.at(self.starts[rank].1))
+        self.starts.of(span).map_or(From::Unknown, |at| self.at(at))
     }
 }
 
