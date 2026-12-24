@@ -5,6 +5,14 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 ## In progress
 
+- **PDF options and metadata** (asked by the owner on 24 Dec 2026): options of the
+  PDF export that say what they do, metadata edited in one place and kept in the
+  document, and an anonymous file without any, for a review or a blind submission;
+  the same for the other exports, the command line, Python and assistants.
+- **Chapters in files of their own, and numbering on demand** (agreed by the owner
+  on 24 Dec 2026, as proposed below): built after the PDF options.
+- **The second round of audits**: [documentation](audits/2026-12-docs-2.md),
+  use and looks, and the tests by outside programs; findings being corrected.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.
