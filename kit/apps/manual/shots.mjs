@@ -87,6 +87,15 @@ async function around(page, locators, margin = 12) {
   return { x, y, width: right - x, height: bottom - y };
 }
 
+/** Opens the box "Export as PDF" unless it is open, and gives the picture of the box alone. */
+async function pdfBox(page, open = true) {
+  if (open) await page.keyboard.press("Control+Shift+E");
+  const box = page.locator("[data-pdf-dialog]");
+  await box.locator(".body:not([inert])").waitFor();
+  await settle(page, 600);
+  return { page, clip: await around(page, [box], 24) };
+}
+
 /**
  * Starts `decker mcp` on a folder, as the program of an assistant does. Gives how to call a
  * tool, and how to end it.
@@ -300,6 +309,14 @@ const pictures = {
     await openMenu(page, "File");
     await settle(page, 400);
     return { page, clip: { x: 0, y: 0, width: 640, height: 470 } };
+  },
+  "write-pdf": async (rig) => pdfBox(await rig.open("write", await rig.copy("pendulum"))),
+  "write-pdf-standard": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await pdfBox(page);
+    await page.getByLabel("PDF standard").selectOption("ua-1");
+    await page.locator(".problems").waitFor();
+    return pdfBox(page, false);
   },
   "write-source": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));

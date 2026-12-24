@@ -19,6 +19,8 @@ was.
 
 **Export as PDF…** first asks how. Left as it is, it writes a plain PDF of all the pages.
 
+![The options of a PDF](../images/write-pdf.png)
+
 | Option | What it does | When to change it |
 |---|---|---|
 | **Pages** | Writes some of the pages: `1-3, 7`. Empty means all. | to send one chapter or one page |
@@ -33,6 +35,8 @@ always there.
 
 What a standard finds missing is listed as you choose: click a line to go to its place. You can export all
 the same, but decker may refuse, or the file may not conform.
+
+![What PDF/UA finds missing](../images/write-pdf-standard.png)
 
 The document keeps these choices, except the pages and the tags. Undo takes them back.
 

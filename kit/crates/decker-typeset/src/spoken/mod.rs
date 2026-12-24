@@ -19,9 +19,10 @@ mod words;
 
 use typst::foundations::{Content, SequenceElem, StyleChain, StyledElem, SymbolElem};
 use typst::math::{
-    AccentElem, AttachElem, BinomElem, CancelElem, CasesElem, ClassElem, FracElem, LimitsElem, LrElem, MatElem,
-    MidElem, OpElem, OverbraceElem, OverbracketElem, OverlineElem, OverparenElem, OvershellElem, PrimesElem, RootElem,
-    ScriptsElem, StretchElem, UnderbraceElem, UnderbracketElem, UnderlineElem, UnderparenElem, UndershellElem, VecElem,
+    AccentElem, AttachElem, BinomElem, CancelElem, CasesElem, ClassElem, EquationElem, FracElem, LimitsElem, LrElem,
+    MatElem, MidElem, OpElem, OverbraceElem, OverbracketElem, OverlineElem, OverparenElem, OvershellElem, PrimesElem,
+    RootElem, ScriptsElem, StretchElem, UnderbraceElem, UnderbracketElem, UnderlineElem, UnderparenElem,
+    UndershellElem, VecElem,
 };
 use typst::text::TextElem;
 
@@ -273,13 +274,14 @@ fn is_big(sign: char) -> bool {
     matches!(sign, '∏'..='∑' | '∫'..='∳' | '⋀'..='⋃' | '⨀'..='⨆' | '⨌')
 }
 
-/// The content of an element that only changes how it is drawn.
+/// The content of an element that only changes how it is drawn, or of a formula inside the
+/// formula: a notation of the document is one.
 fn body_of(piece: &Content) -> Option<&Content> {
     /// The body of an element when it is of this kind.
     macro_rules! body {
         ($($kind:ty),*) => { $( if let Some(element) = piece.to_packed::<$kind>() { return Some(&element.body); } )* };
     }
-    body!(MidElem, CancelElem, ClassElem, ScriptsElem, LimitsElem, StretchElem);
+    body!(MidElem, CancelElem, ClassElem, ScriptsElem, LimitsElem, StretchElem, EquationElem);
     None
 }
 

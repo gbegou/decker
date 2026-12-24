@@ -5,7 +5,8 @@
 use typst_syntax::ast::{self, AstNode};
 
 use decker_doc::{
-    Align, BlockAttrs, BlockKind, Code, Column, Figure, Heading, Listing, Paragraph, Picture, Quote, Table, Theorem,
+    Align, BlockAttrs, BlockKind, Code, Column, Equation, Figure, Heading, Listing, Paragraph, Picture, Quote, Table,
+    Theorem,
 };
 use decker_text::Text;
 
@@ -81,6 +82,7 @@ impl Importer<'_> {
                 self.document.meta.bibliography = positional.first().map(|expr| strings(*expr)).unwrap_or_default();
                 Some(BlockKind::Listing(Listing::Bibliography))
             }
+            "math.equation" => self.equation_call(&positional, &args),
             "outline" => Some(BlockKind::Listing(outline(&args))),
             "pagebreak" | "colbreak" => Some(BlockKind::PageBreak),
             "quote" => body(&positional).map(|markup| {
@@ -93,6 +95,23 @@ impl Importer<'_> {
             Some(kind) => self.push(kind),
             None => self.keep(call.to_untyped()),
         }
+    }
+
+    /// `#math.equation(block: true, alt: "a over b", $ a / b $)`: a formula with words for a
+    /// screen reader. `None` for one that stays in the line, whose words have no place here.
+    fn equation_call(&self, positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> Option<BlockKind> {
+        let ast::Expr::Equation(equation) = positional.first()? else { return None };
+        let block = match named(args, "block") {
+            Some(ast::Expr::Bool(block)) => block.get(),
+            _ => equation.block(),
+        };
+        let numbered = match named(args, "numbering") {
+            None => self.numbered_equations,
+            Some(given) => !matches!(given, ast::Expr::None(_)),
+        };
+        let source = source_of(equation.body().to_untyped()).trim().to_string();
+        let alt = named(args, "alt").and_then(string).unwrap_or_default();
+        block.then_some(BlockKind::Equation(Equation { source, numbered, alt }))
     }
 
     /// `#heading(level: 2)[Title]`.

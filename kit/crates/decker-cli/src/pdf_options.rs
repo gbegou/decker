@@ -1,7 +1,7 @@
 //! The options of a PDF at the command line: the choices of the dialog of the apps, for one file.
 
-use decker_doc::{FileDate, FileMetadata, Metadata};
-use decker_session::PdfChoices;
+use decker_doc::{FileDate, Metadata};
+use decker_session::{GivenMetadata, PdfChoices};
 
 /// The options of a PDF. What is not given is as the document says; what is given changes this
 /// file only.
@@ -53,28 +53,18 @@ fn date(word: &str) -> Result<FileDate, String> {
 impl PdfOptions {
     /// The choices they make for a document with this title block.
     pub fn choices(&self, meta: &Metadata) -> PdfChoices {
-        let mut file = meta.file.clone();
-        // Metadata given by hand is wanted, whatever the document says.
-        let given = self.title.is_some()
-            || self.subject.is_some()
-            || self.date.is_some()
-            || !(self.authors.is_empty() && self.keywords.is_empty());
-        file.anonymous = self.anonymous || (file.anonymous && !given);
-        let list = |given: &[String], kept: Option<Vec<String>>| {
-            if given.is_empty() {
-                kept
-            } else {
-                Some(given.iter().filter(|one| !one.is_empty()).cloned().collect())
-            }
+        // A list given holds at least one item: `""` alone is for none.
+        let list = |given: &[String]| {
+            (!given.is_empty()).then(|| given.iter().filter(|one| !one.is_empty()).cloned().collect())
         };
-        let metadata = FileMetadata {
-            anonymous: file.anonymous,
-            title: self.title.clone().or(file.title),
-            authors: list(&self.authors, file.authors),
-            subject: self.subject.clone().unwrap_or(file.subject),
-            keywords: list(&self.keywords, file.keywords),
-            date: self.date.unwrap_or(file.date),
+        let given = GivenMetadata {
+            title: self.title.clone(),
+            authors: list(&self.authors),
+            subject: self.subject.clone(),
+            keywords: list(&self.keywords),
+            date: self.date,
         };
+        let metadata = given.over(meta.file.clone(), self.anonymous.then_some(true));
         let standard = self.standard.as_deref().map(|name| if name == "none" { String::new() } else { name.into() });
         PdfChoices {
             standard,
@@ -89,6 +79,8 @@ impl PdfOptions {
 
 #[cfg(test)]
 mod tests {
+    use decker_doc::FileMetadata;
+
     use super::*;
 
     #[test]

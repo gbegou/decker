@@ -3,8 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_host::{Call, ExportFormat, MacroEntry, OpenedKind, Reply};
-use decker_session::{MacroOutcome, SlidesPdf};
+use decker_doc::FileMetadata;
+use decker_host::{Call, ExportFormat, MacroEntry, OpenedKind, OpenedPlace, Reply, SessionId};
+use decker_session::{GivenMetadata, MacroOutcome, PdfChoices, SlidesPdf};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -12,7 +13,7 @@ use super::{Effect, Tool};
 use crate::access;
 use crate::consent::{Caller, Permission};
 use crate::desk::{shown, Desk};
-use crate::outcome::{refuse, Answer, Outcome};
+use crate::outcome::{refuse, Answer, Outcome, Stop};
 
 /// The formats a document or a presentation can be written in.
 #[derive(Deserialize, JsonSchema, Clone, Copy, PartialEq, Debug)]
@@ -20,25 +21,25 @@ use crate::outcome::{refuse, Answer, Outcome};
 enum Format {
     /// A document's pages; a presentation's slides, a page for each click.
     Pdf,
-    /// Presentation: a page for each slide, for printing.
+    /// Presentation: a page for each slide.
     PdfHandout,
-    /// Presentation: each slide of the talk with the speaker's notes under it.
+    /// Presentation: each slide with its notes.
     PdfNotes,
-    /// Presentation: a folder with a picture of each slide.
+    /// Presentation: a folder of pictures.
     Png,
-    /// Presentation: a folder with a drawing of each slide.
+    /// The same, as drawings.
     Svg,
     /// Word (.docx).
     Word,
     /// PowerPoint (.pptx).
     Powerpoint,
-    /// A folder with the LaTeX source, `main.tex`, and what it needs.
+    /// A folder with `main.tex` and what it needs.
     Latex,
     /// A folder with a Typst project.
     TypstProject,
     /// A folder with Markdown for Pandoc and its pictures.
     Pandoc,
-    /// Presentation: its layouts and themes as a file (.dkl), for other presentations.
+    /// Presentation: its layouts and themes (.dkl), for others.
     Layouts,
 }
 
@@ -65,6 +66,83 @@ struct Exporting {
     format: Format,
     /// The path of the file to write (one that is there is replaced), or of the folder to make.
     to: String,
+    /// PDF: for this file only; what is left out is as the document says.
+    #[serde(default)]
+    pdf: Option<PdfAsked>,
+}
+
+/// What is asked of one PDF.
+#[derive(Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+struct PdfAsked {
+    /// `a-2b` for archives, `ua-1` for screen readers, another PDF/A level, or empty.
+    standard: Option<String>,
+    /// The pages, such as `1-3, 7`.
+    pages: String,
+    /// Whether it has accessibility tags; true if left out.
+    tagged: bool,
+    /// No metadata, and none in the pictures: for a blind review.
+    anonymous: Option<bool>,
+    /// Whether the pages leave the authors out.
+    hide_authors: Option<bool>,
+    /// What viewers show as its properties; an empty value for none.
+    metadata: GivenMetadata,
+}
+
+impl Default for PdfAsked {
+    /// A PDF as the document says.
+    fn default() -> Self {
+        PdfAsked {
+            standard: None,
+            pages: String::new(),
+            tagged: true,
+            anonymous: None,
+            hide_authors: None,
+            metadata: GivenMetadata::default(),
+        }
+    }
+}
+
+impl PdfAsked {
+    /// The choices it makes for a document that asks `kept` of its metadata.
+    fn choices(self, kept: FileMetadata) -> Result<PdfChoices, Stop> {
+        if self.anonymous == Some(true) && self.metadata != GivenMetadata::default() {
+            return Err(refuse("An anonymous file has no metadata: give `anonymous` or `metadata`, not both."));
+        }
+        Ok(PdfChoices {
+            standard: self.standard,
+            tagged: self.tagged,
+            pages: self.pages,
+            metadata: Some(self.metadata.over(kept, self.anonymous)),
+            hide_authors: self.hide_authors,
+        })
+    }
+}
+
+/// What a PDF is written with.
+#[derive(Default)]
+struct PdfPlan {
+    /// The choices.
+    choices: Box<PdfChoices>,
+    /// What the document has that the standard refuses, a line for each: Typst says less of it.
+    problems: Vec<String>,
+}
+
+/// Works out what is asked of a PDF of an open document or presentation.
+fn plan(desk: &Desk, opened: &OpenedPlace, asked: PdfAsked) -> Result<PdfPlan, Stop> {
+    let session = opened.session;
+    let kept = if opened.kind == OpenedKind::Presentation {
+        desk.read_presentation(session, |open| open.presentation().meta.file.clone())?
+    } else {
+        desk.read_document(session, |open| open.document().meta.file.clone())?
+    };
+    let choices = Box::new(asked.choices(kept)?);
+    let problems = match desk.call(Call::PdfCheck { session, choices: choices.clone() })? {
+        Reply::PdfCheck { problems, .. } => problems,
+        _ => Vec::new(),
+    };
+    let problems = problems.iter().take(20).map(|problem| format!("- {}", problem.message)).collect();
+    Ok(PdfPlan { choices, problems })
 }
 
 /// The arguments of `run_macro`.
@@ -120,8 +198,12 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
         };
         return Err(refuse(format!("A {what} is written as one of: {others}.")));
     }
+    if asked.pdf.is_some() && format.ending() != Some("pdf") {
+        return Err(refuse("`pdf` is for a PDF."));
+    }
     let to = access::resolve(caller, &asked.to)?;
     check_target(&to, format)?;
+    let PdfPlan { choices, problems } = asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
     let shown_to = shown(caller, &to);
     let known = if to.exists() { ", replacing what is there" } else { "" };
     if caller.allowed.contains(&Permission::Export) {
@@ -137,30 +219,43 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     // What was edited just now must be in the pages.
     desk.typeset(opened.session)?;
     let (session, path) = (opened.session, to.display().to_string());
-    let reply = desk.call(match format {
-        Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices: Box::default() },
-        Format::PdfHandout => Call::SlidesExportPdf { session, path, of: SlidesPdf::Handout, choices: Box::default() },
-        Format::PdfNotes => Call::SlidesExportPdf { session, path, of: SlidesPdf::Notes, choices: Box::default() },
-        Format::Png => Call::Export { session, format: ExportFormat::Png, path },
-        Format::Svg => Call::Export { session, format: ExportFormat::Svg, path },
-        Format::Pdf => Call::ExportPdf { session, path, choices: Box::default() },
-        Format::Word => Call::Export { session, format: ExportFormat::Word, path },
-        Format::Powerpoint => Call::Export { session, format: ExportFormat::PowerPoint, path },
-        Format::Latex => Call::Export { session, format: ExportFormat::Latex, path },
-        Format::TypstProject => Call::Export { session, format: ExportFormat::TypstProject, path },
-        Format::Layouts => Call::LayoutsSave { session, path },
-        Format::Pandoc => Call::Export { session, format: ExportFormat::Pandoc, path },
-    })?;
+    let done = desk.call(call_of(format, slides, session, path, choices));
+    let reply = match done {
+        // The places of what the standard refuses, which Typst does not give.
+        Err(Stop::Refused(why)) if !problems.is_empty() => {
+            return Err(refuse(format!("{why}\n{}", problems.join("\n"))));
+        }
+        done => done?,
+    };
     let mut lines = vec![format!("Written: {shown_to}")];
+    lines.extend(problems);
     if let Reply::Exported(problems) = reply {
         lines.extend(problems.iter().take(20).map(|problem| format!("- {}", problem.message)));
     }
     Ok(Outcome::text(lines.join("\n")))
 }
 
+/// The call that writes a format.
+fn call_of(format: Format, slides: bool, session: SessionId, path: String, choices: Box<PdfChoices>) -> Call {
+    match format {
+        Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
+        Format::PdfHandout => Call::SlidesExportPdf { session, path, of: SlidesPdf::Handout, choices },
+        Format::PdfNotes => Call::SlidesExportPdf { session, path, of: SlidesPdf::Notes, choices },
+        Format::Png => Call::Export { session, format: ExportFormat::Png, path },
+        Format::Svg => Call::Export { session, format: ExportFormat::Svg, path },
+        Format::Pdf => Call::ExportPdf { session, path, choices },
+        Format::Word => Call::Export { session, format: ExportFormat::Word, path },
+        Format::Powerpoint => Call::Export { session, format: ExportFormat::PowerPoint, path },
+        Format::Latex => Call::Export { session, format: ExportFormat::Latex, path },
+        Format::TypstProject => Call::Export { session, format: ExportFormat::TypstProject, path },
+        Format::Layouts => Call::LayoutsSave { session, path },
+        Format::Pandoc => Call::Export { session, format: ExportFormat::Pandoc, path },
+    }
+}
+
 /// Refuses a target that is not of the format: what is written must be what its name says,
 /// so that a yes to "write notes.pdf" is not a script put where programs are looked for.
-fn check_target(to: &Path, format: Format) -> Result<(), crate::outcome::Stop> {
+fn check_target(to: &Path, format: Format) -> Result<(), Stop> {
     let ending = to.extension().map(|end| end.to_string_lossy().to_lowercase());
     match format.ending() {
         Some(wanted) if ending.as_deref() != Some(wanted) => {

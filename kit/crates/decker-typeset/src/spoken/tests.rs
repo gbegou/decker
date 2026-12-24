@@ -74,6 +74,8 @@ fn accents_bars_tables_and_braces_are_said() {
         ("binom(n, k)", "n choose k"),
         ("underbrace(a + b, c) = d", "a plus b, c, equals d"),
         ("bold(u) cancel(x)", "u x"),
+        // A notation of the document is a formula of its own.
+        ("#($theta_0$)^2 / 16", "fraction theta sub 0 squared, over 16, end fraction"),
     ]);
 }
 

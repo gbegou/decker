@@ -13,7 +13,7 @@ own is a plain :class:`Block`.
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator, Sequence
 
 from ._text import inlines_in, places, plain, runs
 
@@ -233,6 +233,15 @@ class Equation(Block):
     def numbered(self, numbered: bool) -> None:
         self._change(self._with(numbered=bool(numbered)))
 
+    @property
+    def alt(self) -> str:
+        """What it says in words, for a screen reader; empty for the words decker makes from it."""
+        return str(self.data["alt"])
+
+    @alt.setter
+    def alt(self, words: str) -> None:
+        self._change(self._with(alt=words))
+
 
 class Code(Block):
     """A block of program code."""
@@ -286,6 +295,20 @@ class Figure(Block):
     def pictures(self) -> list[str]:
         """The files of the pictures, as the document names them (``figures/tank.svg``)."""
         return [picture["source"] for picture in self.data["pictures"]]
+
+    @property
+    def alts(self) -> list[str]:
+        """What each picture shows, for people who do not see it. Settable: one text a picture."""
+        return [picture["alt"] for picture in self.data["pictures"]]
+
+    @alts.setter
+    def alts(self, texts: Sequence[str]) -> None:
+        pictures = copy.deepcopy(self.data["pictures"])
+        if isinstance(texts, str) or len(texts) != len(pictures):
+            raise ValueError(f"The figure has {len(pictures)} pictures: give a list of as many texts.")
+        for picture, text in zip(pictures, texts):
+            picture["alt"] = text
+        self._change(self._with(pictures=pictures))
 
     def _words(self) -> str:
         """The caption (the same as :attr:`caption`)."""

@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use decker_doc::edit::Draft;
 use decker_doc::format::{read_among, write_block};
-use decker_doc::{Author, BlockAttrs, BlockId, BlockKind, Document, Operation};
+use decker_doc::{Author, BlockAttrs, BlockId, BlockKind, Document, FileMetadata, FileMetadataEntry, Operation};
 use decker_host::OpenedKind;
 use decker_session::OpenDocument;
 use decker_text::markdown::{self, Names};
@@ -135,6 +135,12 @@ struct Head {
     /// Whether every edit from now on, the person's too, shows as a change to accept.
     #[serde(default)]
     track_changes: Option<bool>,
+    /// Whether the pages leave the authors out.
+    #[serde(default)]
+    hide_authors: Option<bool>,
+    /// The metadata of its PDFs, whole: what is left out is as the title block.
+    #[serde(default)]
+    file: Option<FileMetadataEntry>,
 }
 
 /// An author.
@@ -434,6 +440,8 @@ impl Drafting {
         meta.date = head.date.unwrap_or(meta.date);
         meta.language = head.language.unwrap_or(meta.language);
         meta.track_changes = head.track_changes.unwrap_or(meta.track_changes);
+        meta.hide_authors = head.hide_authors.unwrap_or(meta.hide_authors);
+        meta.file = head.file.map_or(meta.file, FileMetadata::from);
         self.apply(Operation::SetMetadata { meta: Box::new(meta) })
     }
 

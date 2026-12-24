@@ -115,6 +115,10 @@ twice leaves one file. `set_picture` also takes a path or `bytes`.
 doc.save()                            # packs the file again (or writes the folder)
 doc.save(overwrite=True)              # also when someone else changed the file meanwhile
 doc.export_pdf("report.pdf")          # settles the pages first
+doc.export_pdf("review.pdf", anonymous=True, hide_authors=True)      # for this file only
+doc.export_pdf("part.pdf", pages="1-3, 7", metadata={"title": "Part one", "date": "none"})
+doc.check_pdf(standard="ua-1")        # what keeps it from being an accessible PDF
+doc.set_metadata(file={"subject": "Tides"})   # kept in the document, for every export
 doc.export("report-latex", "latex")   # "latex", "word", "pandoc", "typst"
 doc.page_png(0, dpi=144, path="p1.png")
 doc.page_count
@@ -157,7 +161,7 @@ the panel. It needs Python 3.10 or newer; the `decker` package comes with the ap
 ## Presentations
 
 `decker.open("talk")` on a presentation folder gives a `decker.Presentation`:
-`slide_count`, `export_pdf(path, of="handout")`, `export(path, "powerpoint"|"png"|"svg"|"typst")`, `slide_png(n)`,
+`slide_count`, `export_pdf(path, of="handout")` with the options above, `set_metadata(...)`, `export(path, "powerpoint"|"png"|"svg"|"typst")`, `slide_png(n)`,
 `save()`. Slides are editable too: `pres.slides`, `pres.add_slide(layout=...)`, `slide.placeholder("title").text = ...`,
 `slide.add_picture(path)`, `slide.duplicate()`, `slide.move(to)`, `slide.visibility = ...`; `pres.step()` groups changes.
 

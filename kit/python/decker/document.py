@@ -18,8 +18,9 @@ import getpass
 import os
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
+from ._pdf import choices, title_block
 from ._step import Step
 from ._text import places, plain, runs
 from ._transport import Link, shared
@@ -263,13 +264,12 @@ class Document:
 
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields of the title block: ``title`` and ``summary`` are given as plain
-        words; ``date``, ``language``, ``keywords`` (a list of words) as they are."""
-        meta = self.metadata
-        for name, value in fields.items():
-            if name not in meta:
-                raise TypeError(f"The title block has no field {name!r}.")
-            meta[name] = runs(value) if name in ("title", "summary") else value
-        self._run({"type": "SetMetadata", "value": meta})
+        words; ``date``, ``language``, ``keywords`` (a list of words), ``hide_authors`` as they are.
+
+        ``file`` holds the metadata of the PDFs, when it is not that of the title block: a dict with
+        some of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords``, ``date``
+        (see :meth:`export_pdf`)."""
+        self._run({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
 
     def measures(self) -> Measures:
         """The sizes of the page and the text, in points."""
@@ -440,10 +440,51 @@ class Document:
 
     # --- output -------------------------------------------------------------------------
 
-    def export_pdf(self, path: str | os.PathLike[str]) -> None:
-        """Writes the document as a PDF, typeset as it is now."""
+    def export_pdf(
+        self,
+        path: str | os.PathLike[str],
+        *,
+        standard: str | None = None,
+        pages: str | None = None,
+        tagged: bool = True,
+        anonymous: bool | None = None,
+        hide_authors: bool | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
+        """Writes the document as a PDF, typeset as it is now.
+
+        What is left out is as the document says; what is given is for this file only:
+
+        - ``standard``: ``"a-2b"`` (PDF/A, for archives), ``"ua-1"`` (PDF/UA, for screen readers),
+          another level of PDF/A, or ``""`` for a plain PDF. :meth:`check_pdf` says what is missing.
+        - ``pages``: some of the pages, counted from 1: ``"1-3, 7"``.
+        - ``tagged=False`` leaves out the accessibility tags.
+        - ``anonymous=True``: no title, author, subject, keywords or date in the metadata, and
+          nothing of the camera in the pictures; ``hide_authors=True`` leaves the authors out of the
+          pages. For a blind review, both.
+        - ``metadata``: any of ``title``, ``authors`` and ``keywords`` (lists), ``subject``, ``date``
+          (``"2026-12-24"``, a ``datetime.date``, ``"none"``, ``"automatic"``). ``""`` or ``[]``
+          writes nothing, ``None`` follows the title block.
+        """
         self.settle()
-        self._call("ExportPdf", path=str(Path(path).resolve()))
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        self._call("ExportPdf", path=str(Path(path).resolve()), choices=asked)
+
+    def check_pdf(
+        self,
+        *,
+        standard: str | None = None,
+        pages: str | None = None,
+        tagged: bool = True,
+        anonymous: bool | None = None,
+        hide_authors: bool | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> list[Diagnostic]:
+        """What keeps the document from being the PDF these options ask for (those of
+        :meth:`export_pdf`): a picture without a description, a missing title. Empty when nothing
+        does; Typst has the last word when the file is written."""
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
     def export(self, path: str | os.PathLike[str], format: str) -> list[Diagnostic]:
         """Writes the document in another format: ``"latex"`` (a folder), ``"word"`` (a

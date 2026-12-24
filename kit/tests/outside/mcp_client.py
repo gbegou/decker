@@ -26,6 +26,7 @@ async def talk(decker: str, folder: pathlib.Path) -> None:
         ("render", {"document": paper, "page": 1}),
         ("edit_document", {"document": paper, "label": "Add", "edits": [{"op": "insert", "markdown": "With $x^2$."}]}),
         ("export", {"document": paper, "format": "word", "to": str(folder / "paper.docx")}),
+        ("export", {"document": paper, "format": "pdf", "to": str(folder / "paper.pdf"), "pdf": {"anonymous": True}}),
         ("save", {"document": paper}),
     ]
     async with Client(stdio_client(server)) as client:

@@ -170,10 +170,12 @@ formula would need the MathML of PDF 2.0 (PDF/UA-2), which Typst 0.14 does not w
 | | |
 |---|---|
 | Command line | `decker typeset paper.dkw --standard a-2b --pages 1-3,7 --anonymous --hide-authors --no-tags`, and `--title`, `--author` (again for each), `--subject`, `--keyword`, `--date 2026-12-24` |
-| Python (to do) | `doc.export_pdf(path, standard=None, pages=None, tagged=True, anonymous=None, metadata=None)`; `doc.metadata` to change what is kept |
-| Assistants (MCP, to do) | the same names in the `export` tool |
+| Python | `doc.export_pdf(path, standard=None, pages=None, tagged=True, anonymous=None, hide_authors=None, metadata=None)`, the same for a presentation; `check_pdf(…)` for what is missing; `doc.set_metadata(file={…})` to change what is kept |
+| Assistants (MCP) | the same names under `pdf` in the `export` tool, which answers with what is missing; `file` and `hide_authors` in the title block tools, to change what is kept |
 
-What is given there is for this export only, and what is not given is as the document says. Only
+What is given there is for this export only, and what is not given is as the document says
+(`GivenMetadata::over`). Metadata given by hand goes in the file even when the document is anonymous;
+asked together, the two are refused. Only
 the dialog, `doc.metadata` and the title block tool change the document.
 
 **Word, PowerPoint and LaTeX** will read the same choices from the document: the properties of the
@@ -197,4 +199,4 @@ file (`docProps/core.xml` and `app.xml`), the authors and dates of comments and 
 | `decker-typeset/tests/anonymous.rs` | searches the bytes of the files for every name |
 
 Built: the model, the engine, the protocol, the command line, the dialog and the words of formulas. Still
-to do, in this order: Python and MCP; pictures in the manual; Word, PowerPoint and LaTeX.
+to do: Word, PowerPoint and LaTeX.

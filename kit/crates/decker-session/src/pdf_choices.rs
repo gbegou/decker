@@ -1,6 +1,6 @@
 //! What a person chooses for one PDF, over what the document says already.
 
-use decker_doc::{FileMetadata, Metadata, WrittenMetadata};
+use decker_doc::{FileDate, FileMetadata, Metadata, WrittenMetadata};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -115,6 +115,52 @@ pub fn pages_of(list: &str, count: usize) -> Result<Vec<usize>, String> {
         return Err("No page is chosen. Write the pages as 1-3, 7.".into());
     }
     Ok(pages.into_iter().collect())
+}
+
+/// The metadata given for one file at the command line or by an assistant, over what the document
+/// asks. What is `None` is as the document says; an empty value writes nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct GivenMetadata {
+    /// The title.
+    pub title: Option<String>,
+    /// The names of the authors.
+    pub authors: Option<Vec<String>>,
+    /// A sentence on what it is about.
+    pub subject: Option<String>,
+    /// The keywords.
+    pub keywords: Option<Vec<String>>,
+    /// `2026-12-24`, `automatic` (now) or `none`.
+    pub date: Option<FileDate>,
+}
+
+impl GivenMetadata {
+    /// What the file asks: this, over what the document asks. `anonymous` is as the document says
+    /// when it is `None`; but metadata given by hand is wanted, so it makes the file say who made
+    /// it unless the contrary is asked too.
+    ///
+    /// ```
+    /// use decker_doc::FileMetadata;
+    /// use decker_session::GivenMetadata;
+    ///
+    /// let kept = FileMetadata { anonymous: true, subject: "Tides".into(), ..FileMetadata::default() };
+    /// assert!(GivenMetadata::default().over(kept.clone(), None).anonymous);
+    /// let given = GivenMetadata { title: Some("Waves".into()), ..GivenMetadata::default() };
+    /// let asked = given.over(kept, None);
+    /// assert!(!asked.anonymous);
+    /// assert_eq!((asked.title.as_deref(), asked.subject.as_str()), (Some("Waves"), "Tides"));
+    /// ```
+    pub fn over(self, kept: FileMetadata, anonymous: Option<bool>) -> FileMetadata {
+        let nothing = self == GivenMetadata::default();
+        FileMetadata {
+            anonymous: anonymous.unwrap_or(kept.anonymous && nothing),
+            title: self.title.or(kept.title),
+            authors: self.authors.or(kept.authors),
+            subject: self.subject.unwrap_or(kept.subject),
+            keywords: self.keywords.or(kept.keywords),
+            date: self.date.unwrap_or(kept.date),
+        }
+    }
 }
 
 #[cfg(test)]

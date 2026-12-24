@@ -34,7 +34,7 @@
 <label>
   <span>{say("figure.alt")}</span>
   <textarea
-    rows="2"
+    rows="3"
     data-spoken
     value={alt}
     placeholder={made || say("equation.altHint")}

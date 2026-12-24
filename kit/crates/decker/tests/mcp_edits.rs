@@ -263,6 +263,31 @@ fn every_format_offered_is_written_where_it_was_asked() {
         });
         assert!(size.is_file() && size.len() > 10, "{format}: {} is empty", written.display());
     }
+    // The options of a PDF, for this file only.
+    let pdf = |options: Value| json!({"document": "paper", "format": "pdf", "to": "two.pdf", "pdf": options});
+    server.text("export", pdf(json!({"metadata": {"title": "Zebulon", "date": "2026-03-14"}, "pages": "1"})));
+    let written = String::from_utf8_lossy(&std::fs::read(home.path().join("two.pdf")).expect("a PDF")).into_owned();
+    assert!(written.contains("Zebulon") && written.contains("2026-03-14"));
+    server.text("export", pdf(json!({"anonymous": true, "hide_authors": true})));
+    let written = String::from_utf8_lossy(&std::fs::read(home.path().join("two.pdf")).expect("a PDF")).into_owned();
+    assert!(!written.contains("Zebulon") && !written.contains("CreationDate"));
+    assert!(server.refusal("export", pdf(json!({"standard": "ua-1"}))).contains("needs a title"));
+    let both = pdf(json!({"anonymous": true, "metadata": {"title": "Zebulon"}}));
+    assert!(server.refusal("export", both).contains("not both"));
+    let word = json!({"document": "paper", "format": "word", "to": "two.docx", "pdf": {"pages": "1"}});
+    assert!(server.refusal("export", word).contains("for a PDF"));
+    // What is kept in the document, and in the presentation.
+    let head = json!({"op": "set_head", "hide_authors": true, "file": {"anonymous": true, "subject": "Tides"}});
+    server.text("edit_document", json!({"document": "paper", "label": "File", "edits": [head]}));
+    server.text("save", json!({"document": "paper"}));
+    let source = std::fs::read_to_string(home.path().join("paper/document.md")).expect("the document");
+    assert!(source.contains("hide_authors = true") && source.contains("subject = \"Tides\""), "{source}");
+    let set = json!({"pdf_standard": "a-2b", "pdf_slides": "talk", "file": {"title": "Zebulon"}});
+    let edits = json!([{"op": "change_presentation", "set": set}]);
+    server.text("edit_presentation", json!({"document": "talk", "label": "File", "edits": edits}));
+    server.text("save", json!({"document": "talk"}));
+    let source = std::fs::read_to_string(home.path().join("talk/presentation.toml")).expect("the presentation");
+    assert!(source.contains("pdf_slides = \"talk\"") && source.contains("title = \"Zebulon\""), "{source}");
     let why = server.refusal("export", json!({"document": "paper", "format": "pdf", "to": "one.sh"}));
     assert!(why.contains(".pdf"), "{why}");
     server.end();

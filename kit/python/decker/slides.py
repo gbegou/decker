@@ -131,6 +131,27 @@ class Element:
             raise TypeError(f"Could not set the text of a {kind['type'].lower()}: scripts do not support it.")
         self._act({"type": "ChangeElement", "value": kind})
 
+    @property
+    def alt(self) -> str:
+        """What a picture shows, or what a formula says, for people who do not see it. Settable. A
+        formula without any has the words decker makes from it in a PDF."""
+        return str(self._described(self._data()["kind"])["alt"])
+
+    @alt.setter
+    def alt(self, words: str) -> None:
+        kind = copy.deepcopy(self._data()["kind"])
+        self._described(kind)["alt"] = words
+        self._act({"type": "ChangeElement", "value": kind})
+
+    @staticmethod
+    def _described(kind: dict[str, Any]) -> dict[str, Any]:
+        """The part of an element that holds its description."""
+        if kind["type"] == "Picture":
+            return kind["value"]["picture"]  # type: ignore[no-any-return]
+        if kind["type"] == "Formula":
+            return kind["value"]  # type: ignore[no-any-return]
+        raise TypeError(f"A {kind['type'].lower()} has no description.")
+
     def remove(self) -> None:
         """Takes the element off its slide."""
         self._act({"type": "Delete"})

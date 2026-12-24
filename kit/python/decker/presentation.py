@@ -12,13 +12,15 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import copy
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 from typing import Any
 
+from ._pdf import choices, title_block
 from ._step import Step
 from ._text import plain
 from ._transport import Link, shared
@@ -130,8 +132,24 @@ class Presentation:
 
     @property
     def title(self) -> str:
-        """The title of the presentation, as plain words."""
+        """The title of the presentation, as plain words. Settable."""
         return plain(self._model()["meta"]["title"])
+
+    @title.setter
+    def title(self, words: str) -> None:
+        self.set_metadata(title=words)
+
+    @property
+    def metadata(self) -> dict[str, Any]:
+        """The title block as the program has it (a copy): see :attr:`decker.Document.metadata`."""
+        return copy.deepcopy(self._model()["meta"])
+
+    def set_metadata(self, **fields: Any) -> None:
+        """Changes fields of the title block: see :meth:`decker.Document.set_metadata`."""
+        command = {"type": "SetMetadata", "value": title_block(self.metadata, fields)}
+        # Nothing need be selected for it, so what is selected stays.
+        self._pending.append({"type": "SlidesRun", "value": {"session": self._session, "command": command}})
+        self._invalidate()
 
     @property
     def model(self) -> dict[str, Any]:
@@ -258,14 +276,45 @@ class Presentation:
             why, self._refused = self._refused[0], []
             raise Refused(why)
 
-    def export_pdf(self, path: str | os.PathLike[str], of: str = "handout") -> None:
+    def export_pdf(
+        self,
+        path: str | os.PathLike[str],
+        of: str = "handout",
+        *,
+        standard: str | None = None,
+        pages: str | None = None,
+        tagged: bool = True,
+        anonymous: bool | None = None,
+        hide_authors: bool | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
         """Writes a PDF: ``of="handout"`` (one page a slide), ``"talk"`` (one page a
         click), ``"everything"`` (drafts too) or ``"notes"`` (each slide with the speaker's
-        notes under it)."""
+        notes under it).
+
+        The other options are those of :meth:`decker.Document.export_pdf`: what is left out is as
+        the presentation says, what is given is for this file only."""
         if of not in _PDFS:
             raise ValueError(f"of must be one of: {', '.join(_PDFS)}")
         self._flush()
-        self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=_PDFS[of])
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=_PDFS[of], choices=asked)
+
+    def check_pdf(
+        self,
+        *,
+        standard: str | None = None,
+        pages: str | None = None,
+        tagged: bool = True,
+        anonymous: bool | None = None,
+        hide_authors: bool | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> list[Diagnostic]:
+        """What keeps the presentation from being the PDF these options ask for: see
+        :meth:`decker.Document.check_pdf`."""
+        self._flush()
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
     def export_pptx(self, path: str | os.PathLike[str]) -> list[Diagnostic]:
         """Writes the presentation as PowerPoint. Gives what could not be written as it

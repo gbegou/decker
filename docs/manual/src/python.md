@@ -85,6 +85,23 @@ with decker.open("pendulum") as doc:
     doc.save()
 ```
 
+## PDF options
+
+`export_pdf` takes the [options of the box](write/export.md#pdf-options), for that file only. What you leave out is
+as the document says.
+
+```python
+import decker
+
+with decker.open("pendulum") as doc:
+    doc.export_pdf("review.pdf", anonymous=True, hide_authors=True)
+    doc.export_pdf("first-page.pdf", pages="1", metadata={"title": "The period"})
+    for problem in doc.check_pdf(standard="ua-1"):
+        print(problem)
+```
+
+`doc.set_metadata(file={"anonymous": True})` keeps a choice in the document. Presentations have the same options.
+
 ## Slides
 
 ```python

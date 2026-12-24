@@ -59,10 +59,8 @@ pub(super) struct FileRecord {
     /// Whether edits are tracked.
     #[serde(skip_serializing_if = "is_default")]
     pub track_changes: bool,
-    /// Whether the pages leave the authors out. (This field and the two about files are not in what
-    /// assistants are told of the format, which must stay short.)
+    /// Whether the pages leave the authors out.
     #[serde(skip_serializing_if = "is_default")]
-    #[schemars(skip)]
     pub hide_authors: bool,
     /// The width of the slides, in points.
     pub width: f64,
@@ -74,17 +72,14 @@ pub(super) struct FileRecord {
     /// The style of citations.
     #[serde(skip_serializing_if = "is_default")]
     pub citation_style: String,
-    /// The standard its PDF meets.
+    /// The standard its PDF meets: `a-2b`, `ua-1`…
     #[serde(skip_serializing_if = "is_default")]
-    #[schemars(skip)]
     pub pdf_standard: String,
     /// The slides its PDF is made of: `talk`, `everything`, `notes`; nothing for the handout.
     #[serde(skip_serializing_if = "is_default")]
-    #[schemars(skip)]
     pub pdf_slides: String,
-    /// The metadata of the files made of it.
+    /// The metadata of its PDFs; what is left out is as the title block.
     #[serde(skip_serializing_if = "is_default")]
-    #[schemars(skip)]
     pub file: FileMetadataEntry,
     /// The authors.
     #[serde(skip_serializing_if = "is_default")]

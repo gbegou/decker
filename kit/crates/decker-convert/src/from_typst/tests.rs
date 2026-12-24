@@ -165,3 +165,9 @@ fn import_writes_the_document_and_copies_its_files() {
     assert!(to.join("tank.png").exists() && to.join("document.md").exists());
     assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
 }
+
+#[test]
+fn a_formula_with_words_for_a_screen_reader_keeps_them() {
+    let formula = "#math.equation(block: true, alt: \"a ratio\", $ a / b $) <eq:ratio>\n";
+    assert_eq!(clean(formula), "$$ a / b $$ {#eq:ratio .unnumbered alt=\"a ratio\"}\n");
+}

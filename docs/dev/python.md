@@ -235,7 +235,7 @@ What the scripts imply:
 | Object | Reads | Edits (each one command) |
 |---|---|---|
 | `decker` | `open`, `create`, `create_presentation`, `current`, `import_file(src, folder)` | |
-| `Document` | `blocks`, `headings()`, `figures()`, `tables()`, `block(label)`, `figure(label)`, `references()`, `citations()`, `metadata`, `measures()`, `selection`, `find(words, case=, whole_words=)`, `diagnostics()`, `source` | `append_markdown`, `insert_markdown(after=)`, `append_table`, `add_comment`, `replace_all`, `metadata.title = …`, `step(name)`, `undo()`, `save()`, `export_pdf`, `export(path, "latex" \| "word" \| "pandoc" \| "typst")`, `page_png(n, dpi=)` |
+| `Document` | `blocks`, `headings()`, `figures()`, `tables()`, `block(label)`, `figure(label)`, `references()`, `citations()`, `metadata`, `measures()`, `selection`, `find(words, case=, whole_words=)`, `diagnostics()`, `source` | `append_markdown`, `insert_markdown(after=)`, `append_table`, `add_comment`, `replace_all`, `metadata.title = …`, `step(name)`, `undo()`, `save()`, `export_pdf` (the options of a PDF: [pdf.md](architecture/pdf.md#the-same-everywhere)), `check_pdf`, `export(path, "latex" \| "word" \| "pandoc" \| "typst")`, `page_png(n, dpi=)` |
 | `Block` and kinds `Paragraph`, `Heading`, `Figure`, `Table`, `Equation`, `Code`… | `id`, `label`, `text`, `kind`, `data` (the generated dict, read-only) | `text =`, `label =`, `remove()`, `move(up/down)`; `Figure.set_picture`, `.caption`, `.width`; `Table.rows`, `.column(i)`, `.header_rows`, `insert_row` |
 | `Reference`, `Citation` | `label`, `block` it sits in / `keys` | |
 | `Match` (from `find`) | `block`, `text` | `replace(text)`; stale after any other edit (raises) |

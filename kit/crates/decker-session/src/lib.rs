@@ -101,7 +101,7 @@ pub use open::{
 pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
 pub use decker_slides::SlidesPdf;
-pub use pdf_choices::{pages_of, PdfChoices};
+pub use pdf_choices::{pages_of, GivenMetadata, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{

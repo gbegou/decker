@@ -50,9 +50,12 @@ pub fn slide() -> Value {
     without(in_place(decker_slides::format::slide_schema()), &["elements", "hidden"])
 }
 
-/// The schema of the title block and the settings of a presentation.
+/// The schema of the title block and the settings of a presentation, without what the tool
+/// does not change.
 pub fn head() -> Value {
-    without(in_place(decker_slides::format::file_schema()), &["themes", "layouts", "slides", "comments", "proposals"])
+    const ELSEWHERE: [&str; 7] =
+        ["themes", "layouts", "slides", "comments", "proposals", "bibliography", "track_changes"];
+    without(in_place(decker_slides::format::file_schema()), &ELSEWHERE)
 }
 
 /// A schema without some of its properties.
@@ -112,9 +115,15 @@ fn plain(value: &mut Value) {
                     fields.remove(noise);
                 }
             }
-            if let Some(Value::String(words)) = fields.get_mut("description") {
-                // The lines of a comment end where the source wants, not the sentence.
-                *words = words.replace('\n', " ");
+            // That a number is not negative is said by every id and every rank, and the tool checks it.
+            if fields.get("minimum") == Some(&json!(0)) {
+                fields.remove("minimum");
+            }
+            // The list says what it holds: "An author, as written" adds nothing to "The authors".
+            if fields.contains_key("description") {
+                if let Some(item) = fields.get_mut("items").and_then(Value::as_object_mut) {
+                    item.remove("description");
+                }
             }
             if let Some(words) = fields.get("oneOf").and_then(words_of) {
                 fields.remove("oneOf");
@@ -125,11 +134,29 @@ fn plain(value: &mut Value) {
                 fields.insert("enum".into(), names.into());
                 fields.insert("description".into(), description.into());
             }
+            if let Some(Value::String(words)) = fields.get_mut("description") {
+                *words = sentence(words);
+            }
             fields.values_mut().for_each(plain);
         }
         Value::Array(items) => items.iter_mut().for_each(plain),
         _ => {}
     }
+}
+
+/// A comment of the source as a sentence for an assistant: its lines end where the source wants,
+/// and a link to a field (`` [`Shape::flip`] ``) is the name of the field.
+fn sentence(comment: &str) -> String {
+    let words = comment.replace('\n', " ");
+    let mut pieces = words.split("[`");
+    let mut said = pieces.next().unwrap_or_default().to_string();
+    for piece in pieces {
+        match piece.split_once("`]") {
+            Some((link, after)) => said.extend(["`", link.rsplit("::").next().unwrap_or(link), "`", after]),
+            None => said.extend(["[`", piece]),
+        }
+    }
+    said
 }
 
 /// The words of a choice where each is a constant, with what each means; `None` for a choice
@@ -159,6 +186,12 @@ mod tests {
         assert_eq!(schema["properties"]["source"]["type"], "string");
         assert!(has(&schema["properties"]["steps"], "opacity"));
         assert!(schema["properties"]["shape"]["enum"].is_array(), "{}", schema["properties"]["shape"]);
+    }
+
+    #[test]
+    fn a_link_of_a_comment_is_the_name_of_what_it_leads_to() {
+        assert_eq!(sentence("When [`Shape::flip`]\nis set, as [`flip`]."), "When `flip` is set, as `flip`.");
+        assert_eq!(sentence("A key, `[@key]`, and [`open"), "A key, `[@key]`, and [`open");
     }
 
     #[test]

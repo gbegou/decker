@@ -132,7 +132,7 @@ assistants cannot reach it.
 | Read, edit, comment and look at documents in the folders you gave; keep versions | without asking: undo and versions take it back |
 | Read your bibliography and notation libraries, and the papers attached to them; propose entries | without asking: nothing is written until you accept |
 | Read another library | asks |
-| Write a PDF, Word or PowerPoint file | asks |
+| Write a PDF, Word or PowerPoint file, with the [PDF options](write/export.md#pdf-options) you ask for | asks |
 | Run one of your macros | asks, showing which; a macro can do anything on your computer |
 | Touch a document or a picture outside the folders | asks, for each one |
 
