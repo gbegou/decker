@@ -304,3 +304,62 @@ fn a_file_the_system_refuses_is_explained_without_the_words_of_the_system() {
         assert!(why.contains(name) && why.ends_with('.') && !why.contains("os error"), "{why}");
     }
 }
+
+/// Hurts one byte of a piece of the versions, in a file.
+fn hurt_a_version(file: &std::path::Path) {
+    let mut bytes = std::fs::read(file).expect("read");
+    // `.git/objects/`, two characters, `/` and 38 others, then the bytes of the piece.
+    let is_piece = |part: &[u8]| part.starts_with(b".git/objects/") && part[15] == b'/' && part[16].is_ascii_hexdigit();
+    let found = bytes.windows(17).position(is_piece).expect("a version is there");
+    bytes[found + 54 + 5] ^= 0xff;
+    std::fs::write(file, bytes).expect("written");
+}
+
+#[test]
+fn a_damaged_file_is_left_alone_and_what_is_whole_in_it_opens_from_another() {
+    let place = Place::new();
+    let (host, _received) = place.host();
+    let file = place.path("Thèse.dkw");
+    create(&host, &file);
+    let session = open(&host, &file);
+    write(&host, session, "Deep water.\n");
+    let signer = json!({"name": "Ana", "email": ""});
+    let version = json!({"type": "SaveVersion", "value": {"session": session, "note": "Sent", "signer": signer}});
+    assert_eq!(call(&host, version)["type"], "Versions");
+    close(&host, session);
+
+    // First a piece of the versions, then the end of the file.
+    for (rank, damage) in ["a version", "the end"].into_iter().enumerate() {
+        let file = place.path(&format!("copy {rank}.dkw"));
+        std::fs::copy(place.path("Thèse.dkw"), &file).expect("copied");
+        if rank == 0 {
+            hurt_a_version(&file);
+        } else {
+            let whole = std::fs::read(&file).expect("read");
+            std::fs::write(&file, &whole[..whole.len() - 30]).expect("cut");
+        }
+        let before = std::fs::read(&file).expect("read");
+        let refused = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
+        assert_eq!(refused["type"], "Failed", "{damage}: {refused}");
+        let said = refused["value"].as_str().expect("a sentence");
+        assert!(said.contains("is damaged") && said.contains("What could be read was saved in"), "{said}");
+        assert_eq!(std::fs::read(&file).expect("read"), before, "the damaged file is as it was");
+
+        let back = place.path(&format!("copy {rank} (recovered).dkw"));
+        let session = open(&host, &back);
+        assert_eq!(source(&host, session), "Deep water.\n", "{damage}");
+        write(&host, session, "Deeper water.\n");
+        let listed = call(&host, json!({"type": "Versions", "value": {"session": session}}));
+        // The piece hurt may be the version itself, or what it holds.
+        assert!(rank == 0 || listed["value"]["versions"][0]["note"] == "Sent", "{damage}: {listed}");
+        let version = json!({"type": "SaveVersion", "value": {"session": session, "note": "Again", "signer": signer}});
+        let saved = call(&host, version);
+        // git cannot go on from a version of which a piece is lost, and says so; the text is safe.
+        let goes_on = if rank == 0 { saved["type"] == "Failed" } else { saved["type"] == "Versions" };
+        assert!(goes_on, "{damage}: {saved}");
+        close(&host, session);
+        // Asked again, the file made the first time is not replaced.
+        let again = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
+        assert!(again["value"].as_str().is_some_and(|said| said.contains("already")), "{again}");
+    }
+}

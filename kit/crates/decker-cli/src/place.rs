@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_container::{Area, Home, Working};
+use decker_container::{Area, ContainerError, Home, Working};
 
 /// A document or presentation named by the person, ready to be read.
 pub struct Named {
@@ -31,7 +31,12 @@ impl Named {
         match Home::of(path) {
             Home::Folder(folder) => Ok(Named { folder, file: None, _copy: None }),
             Home::File { path, .. } => {
-                let copy = Working::view(&Area::standard(), &path).map_err(|error| error.to_string())?;
+                let copy = Working::view(&Area::standard(), &path).map_err(|error| match error {
+                    ContainerError::Damaged { .. } => {
+                        format!("{error} `decker recover` takes out what can still be read.")
+                    }
+                    other => other.to_string(),
+                })?;
                 let full = path.canonicalize().map_err(|error| decker_disk::not_opened(path, &error))?;
                 Ok(Named { folder: copy.folder().to_path_buf(), file: Some(full), _copy: Some(copy) })
             }

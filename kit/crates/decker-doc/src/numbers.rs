@@ -263,8 +263,9 @@ impl Counters {
     }
 }
 
-/// Adds the keys a text cites, notes included, to `cited`, each once.
-fn cite(text: &Text, cited: &mut Vec<String>) {
+/// Adds the keys a text cites, notes included, to `cited`, each once. The slides, which are not
+/// numbered here, are asked the same.
+pub fn cite(text: &Text, cited: &mut Vec<String>) {
     for inline in text.inlines() {
         match &inline.kind {
             InlineKind::Citation(citation) => {

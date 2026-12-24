@@ -7,12 +7,14 @@
 
 use decker_doc::{Align, Merge, Table};
 use decker_slides::{CellFill, ElementKind, PlaceholderStyle, Stroke, TableBox};
-use decker_text::{Inline, InlineKind, Text};
+use decker_text::{Color, Inline, InlineKind, Text};
 use roxmltree::Node;
 
 use super::shapes::{frame, identity, Read, Space};
 use super::xml::{child, children, descendant, number, on, points, A, P};
 use super::{Reader, Sheet};
+use crate::pptx::looks::DEFAULT_ACCENT;
+use crate::pptx::markup::OFFICE_ACCENTS;
 
 /// A table being read: the grid of texts, what is merged, filled and aligned.
 #[derive(Debug, Default)]
@@ -52,6 +54,9 @@ impl Reader<'_> {
         table.merges = cells.merges;
         let header = child(grid, A, "tblPr").and_then(|properties| on(properties, "firstRow"));
         table.header_rows = usize::from(header == Some(true) && !table.rows.is_empty());
+        if table.header_rows > 0 {
+            plain_header(&mut table.rows[0], &mut cells.fills, header_color(sheet));
+        }
         let total: f64 = widths.iter().sum();
         let alike = widths.windows(2).all(|pair| (pair[0] - pair[1]).abs() <= 1.0);
         for (rank, column) in table.columns.iter_mut().enumerate() {
@@ -105,6 +110,34 @@ impl Reader<'_> {
         texts.resize(columns, Text::new());
         cells.rows.push(texts);
         cells.aligns.push(aligns);
+    }
+}
+
+/// The color decker gives the header of a table of this sheet: the theme's accent, or its own where the
+/// accent is Office's.
+fn header_color(sheet: &Sheet) -> Color {
+    let office = super::xml::hex(OFFICE_ACCENTS[0]);
+    sheet.scheme.named("accent1").filter(|color| Some(*color) != office).unwrap_or(DEFAULT_ACCENT)
+}
+
+/// Takes out of a header what decker draws by itself: cells of `color`, and bold white text.
+fn plain_header(texts: &mut [Text], fills: &mut Vec<CellFill>, color: Color) {
+    fills.retain(|fill| (fill.row, fill.color) != (0, color));
+    let white = Some(Color { red: 0xff, green: 0xff, blue: 0xff });
+    for text in texts {
+        let mut inlines = text.inlines().to_vec();
+        let is_plain = inlines.iter_mut().all(|inline| match &mut inline.kind {
+            InlineKind::Run(run) if run.style.bold && run.style.color == white => {
+                run.style.bold = false;
+                run.style.color = None;
+                true
+            }
+            InlineKind::Run(_) => false,
+            _ => true,
+        });
+        if is_plain {
+            *text = Text::from_inlines(inlines);
+        }
     }
 }
 

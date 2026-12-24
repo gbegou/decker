@@ -13,6 +13,7 @@
 //! | what a path names: a folder or a file | [`Home`] |
 //! | a file that is open: unpacked in a working folder, locked, packed again on save | [`Working`] |
 //! | where the working folders are, and their cleaning | [`Area`] |
+//! | what is whole in a damaged file, as a new file | [`recover()`] |
 //! | the zip itself | [`pack`], [`unpack`], [`peek`] |
 //!
 //! The host, the command line and the Python package use the same few calls, so a path that
@@ -51,6 +52,7 @@ mod home;
 mod kind;
 mod listing;
 mod mark;
+mod recover;
 mod scratch;
 mod stamp;
 mod working;
@@ -66,6 +68,7 @@ pub use full_path::{existing_path, full_path};
 pub use home::Home;
 pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION_EXTENSION};
 pub use listing::MainText;
+pub use recover::{recover, recovered_name, Recovered};
 pub use scratch::Scratch;
 pub use working::{Finished, Saved, Working};
 pub use zipped::{pack, pack_with, peek, unpack};

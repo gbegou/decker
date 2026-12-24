@@ -136,7 +136,11 @@ struct Writer<'a> {
     /// The name of the bookmark of each label.
     bookmarks: HashMap<String, String>,
     /// The bibliography and how citations are printed.
-    bibliography: bibliography::Bibliography,
+    bibliography: crate::cited::Bibliography,
+    /// The name of the bookmark of each entry cited, in the list.
+    cite_bookmarks: HashMap<String, String>,
+    /// The list of entries is written: a document that does not say where gets it at its end.
+    listed: bool,
     /// The styles of the document's own, by name.
     own: styles::OwnStyles,
     /// The notes written so far, as the content of their paragraph.
@@ -239,9 +243,13 @@ impl<'a> Writer<'a> {
     fn new(document: &'a Document, notations: Option<&'a NotationSet>, folder: &'a Path) -> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         let numbers = decker_doc::numbers(document, &layout);
-        let mut diagnostics = Vec::new();
-        let bibliography =
-            bibliography::Bibliography::read(document, &layout, folder, &numbers.cited, &mut diagnostics);
+        let (bibliography, mut diagnostics) = crate::cited::Bibliography::read(
+            &document.meta.bibliography,
+            folder,
+            numbers.cited.clone(),
+            (&layout.citation_style, &layout.words.and),
+            "docx.bibliography",
+        );
         // Bookmarks are named in the order of the labels, so that a document gives the
         // same file every time.
         let mut labels: Vec<&String> = numbers.labels.keys().collect();
@@ -260,9 +268,11 @@ impl<'a> Writer<'a> {
             notations,
             symbols: formula::Symbols::new(notations, &document.meta.language),
             atom_language: None,
+            cite_bookmarks: bibliography::bookmarks(&numbers.cited),
             numbers,
             bookmarks,
             bibliography,
+            listed: false,
             notes: Vec::new(),
             notes_due: false,
             notes_titled: false,

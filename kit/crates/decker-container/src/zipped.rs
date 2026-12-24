@@ -28,6 +28,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::error::ContainerError;
 use crate::kind::{header, read_header, Kind, FORMAT, HEADER_ENTRY};
 use crate::listing::{listing_with, Entry, MainText};
+use crate::recover::starts_as_ours;
 
 /// The endings of files that are compressed already: stored as they are.
 const STORED: [&str; 24] = [
@@ -51,10 +52,10 @@ const ALWAYS_ALLOWED: u64 = if cfg!(test) { 8 } else { 256 } * 1024 * 1024;
 
 /// How deep the folders of a document may be inside one another. A name with thousands of
 /// folders is made to break the program that reads it, never by a person.
-const DEEPEST: usize = 64;
+pub(crate) const DEEPEST: usize = 64;
 
 /// How many bytes a file of a size may unpack into (see [`MOST_TIMES`]).
-fn most_unpacked(size: u64) -> u64 {
+pub(crate) fn most_unpacked(size: u64) -> u64 {
     ALWAYS_ALLOWED.max(size.saturating_mul(MOST_TIMES))
 }
 
@@ -215,23 +216,47 @@ fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, compress: bool,
     Ok(())
 }
 
+/// What to say of a file whose list of members cannot be read: the list is at the end, so a file that
+/// starts as decker's do was cut short.
+fn unlisted(file: &Path, error: &zip::result::ZipError) -> ContainerError {
+    use std::io::ErrorKind::{InvalidData, InvalidInput, UnexpectedEof};
+    // The library also finds the end of the file where it looks for more: that is the same damage.
+    let is_disk = matches!(error, zip::result::ZipError::Io(source)
+        if !matches!(source.kind(), InvalidData | InvalidInput | UnexpectedEof));
+    let path = file.display().to_string();
+    match ContainerError::zip(file, error) {
+        _ if !is_disk && starts_as_ours(file) => {
+            let empty = std::fs::metadata(file).is_ok_and(|about| about.len() == 0);
+            let why = if empty { "it is empty" } else { "its end is missing or cannot be read" };
+            ContainerError::Damaged { path, why: why.to_string() }
+        }
+        other => other,
+    }
+}
+
+/// What to say of a decker file whose first entry cannot be read.
+fn damaged_start(file: &Path) -> ContainerError {
+    ContainerError::Damaged { path: file.display().to_string(), why: String::from("its start cannot be read") }
+}
+
 /// Opens an archive and reads its first entry: what the file is, without unpacking it.
 fn open_archive(file: &Path) -> Result<(ZipArchive<File>, Kind), ContainerError> {
     let not_decker = || ContainerError::NotDecker { path: file.display().to_string() };
     let source = File::open(file).map_err(|source| ContainerError::io(file, source))?;
-    let mut archive = ZipArchive::new(source).map_err(|error| ContainerError::zip(file, &error))?;
+    let mut archive = ZipArchive::new(source).map_err(|error| unlisted(file, &error))?;
     if archive.is_empty() {
         return Err(not_decker());
     }
     let mut first = archive.by_index(0).map_err(|error| ContainerError::zip(file, &error))?;
     if first.name() != HEADER_ENTRY {
-        return Err(not_decker());
+        drop(first);
+        return Err(if starts_as_ours(file) { damaged_start(file) } else { not_decker() });
     }
     let mut text = String::new();
     // A header is a few words: a longer first entry is something else.
-    first.by_ref().take(256).read_to_string(&mut text).map_err(|_| not_decker())?;
+    first.by_ref().take(256).read_to_string(&mut text).map_err(|_| damaged_start(file))?;
     drop(first);
-    let (format, kind) = read_header(&text).ok_or_else(not_decker)?;
+    let (format, kind) = read_header(&text).ok_or_else(|| damaged_start(file))?;
     if format > FORMAT {
         return Err(ContainerError::TooNew { path: file.display().to_string(), found: format });
     }

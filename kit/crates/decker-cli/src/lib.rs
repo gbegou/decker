@@ -14,6 +14,7 @@
 //! decker import talk.pptx                        writes the presentation talk.dks
 //! decker import talk.pptx -o talk                writes the presentation folder talk
 //! decker check report                            lists what is wrong with the document
+//! decker recover report.dkw                      writes what is whole in a damaged file as another file
 //! decker typeset talk                            writes talk/presentation.pdf: the handout, one page a slide
 //! decker typeset talk --of talk                  the talk: one page a click, to present from
 //! decker typeset talk --of notes                 the speaker's notes: each slide with its notes under it
@@ -50,6 +51,7 @@ mod media;
 mod pdf_options;
 mod place;
 mod presentation;
+mod recover;
 mod report;
 mod serve;
 mod typeset;
@@ -93,6 +95,8 @@ enum Command {
     Import(import::Arguments),
     /// List the problems of a document or presentation: missing entries, labels and pictures, Typst errors
     Check(check::Arguments),
+    /// Take what can still be read out of a damaged `.dkw` or `.dks` file, as a new file
+    Recover(recover::Arguments),
     /// Show the title, the authors and the outline of a document, or the slides of a presentation
     Info(info::Arguments),
     /// Serve documents to the interface in a browser (for development)
@@ -139,6 +143,7 @@ pub fn run(has_apps: bool) -> bool {
         Command::Export(arguments) => export::run(&arguments),
         Command::Import(arguments) => import::run(&arguments),
         Command::Check(arguments) => check::run(&arguments),
+        Command::Recover(arguments) => recover::run(&arguments),
         Command::Info(arguments) => info::run(&arguments),
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),

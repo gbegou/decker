@@ -75,6 +75,7 @@ mod source;
 mod strings;
 #[cfg(test)]
 mod tests;
+mod typst;
 mod verbatim;
 mod write;
 

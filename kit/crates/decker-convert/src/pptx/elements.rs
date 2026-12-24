@@ -19,6 +19,7 @@ use decker_slides::{
 };
 use decker_text::{CharStyle, Color, Text};
 
+use super::looks::aligned;
 use super::markup::{emu, fill, frame, geometry, outline, xml, Orientation};
 use super::text::{paragraph_properties, with_run_properties, RunDefaults, CODE_FONT};
 use super::{Part, Writer};
@@ -112,7 +113,7 @@ impl Writer<'_> {
             ElementKind::Formula(formula) => self.formula(part, placed, formula),
             ElementKind::Typst(typst) => self.typst(part, placed, typst),
             ElementKind::Outline(outline) => self.outline(part, placed, outline),
-            ElementKind::References(_) => self.references(part, placed),
+            ElementKind::References(references) => self.references(part, placed, references),
             ElementKind::Group(group) => self.group(part, placed, group),
         }
     }
@@ -161,7 +162,8 @@ impl Writer<'_> {
             Some(tag) => format!("<p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr>{tag}</p:nvPr>"),
             None => String::from("<p:cNvSpPr txBox=\"1\"/><p:nvPr/>"),
         };
-        let body = self.with_prefix(part, text_box);
+        let style = self.placeholder_style(part, text_box.placeholder.as_deref().unwrap_or_default());
+        let body = aligned(&self.with_prefix(part, text_box), style.align, style.vertical);
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}{kind}</p:nvSpPr><p:spPr>{}{}{}{}</p:spPr>{text}</p:sp>",
@@ -185,12 +187,7 @@ impl Writer<'_> {
             return body;
         }
         self.once("pptx.prefix", "Placeholder prefixes were written in the text of each slide.");
-        let (section, subsection) = self.presentation.section_of(rank);
-        let prefix = placeholder
-            .prefix
-            .replace("{{section}}", section.unwrap_or_default())
-            .replace("{{subsection}}", subsection.unwrap_or_default())
-            .replace("{{title}}", &crate::words::words(&self.presentation.meta.title));
+        let prefix = self.variables(Some(rank)).fill(&placeholder.prefix);
         match body.paragraphs.first_mut() {
             Some(first) => {
                 let mut text = Text::plain(&prefix);
@@ -220,7 +217,9 @@ impl Writer<'_> {
         };
         // A line and an open path have no inside.
         let inside = if lines || (shape.kind == ShapeKind::Path && !shape.closed) { None } else { shape.fill };
-        let text = self.body(part, "p:txBody", &shape.body);
+        // The text of a shape is centered both ways unless it says otherwise.
+        let centered = aligned(&shape.body, Some(decker_doc::Align::Center), Some(VerticalAlign::Middle));
+        let text = self.body(part, "p:txBody", &centered);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{shape_geometry}{}{}</p:spPr>{text}</p:sp>",
             placed.identity(""),
@@ -233,7 +232,8 @@ impl Writer<'_> {
     /// A formula: a text box of one paragraph of Office math, with the source in its
     /// stand-in; a text box of its source when Office math cannot hold it.
     fn formula(&mut self, part: &mut Part, placed: &Placed<'_>, formula: &Formula) -> String {
-        let defaults = RunDefaults { size: formula.size, font: Some(String::from(MATH_FONT)) };
+        let defaults =
+            RunDefaults { size: formula.size, font: Some(String::from(MATH_FONT)), ..RunDefaults::default() };
         let style = CharStyle { italic: true, color: formula.color, ..CharStyle::default() };
         let properties = self.properties(part, &style, &defaults);
         let omml = match crate::docx::formula::omml(&self.symbols_here(), &formula.source) {
@@ -290,16 +290,15 @@ impl Writer<'_> {
         self.framed_stand_in(part, placed, "Typst drawing", &typst.source)
     }
 
-    /// A list of references, which only Typst prints: a framed placeholder that says so.
-    fn references(&mut self, part: &mut Part, placed: &Placed<'_>) -> String {
-        let message = "PowerPoint cannot show a bibliography: a placeholder takes its place.";
-        self.warn(&part.place.clone(), "pptx.references", message);
-        self.framed_stand_in(part, placed, "References", "References")
-    }
-
     /// A framed box of gray words standing in for what PowerPoint cannot draw, with a
     /// description.
-    fn framed_stand_in(&mut self, part: &mut Part, placed: &Placed<'_>, words: &str, description: &str) -> String {
+    pub(super) fn framed_stand_in(
+        &mut self,
+        part: &mut Part,
+        placed: &Placed<'_>,
+        words: &str,
+        description: &str,
+    ) -> String {
         let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
         let words = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
         let paragraph = Paragraph { text: words, align: decker_doc::Align::Center, ..Paragraph::default() };
@@ -328,14 +327,17 @@ impl Writer<'_> {
             } else if !(in_current && outline.subsections) {
                 continue;
             }
-            let color =
-                if in_current && section.level == 1 { outline.highlight } else { Some(outline.color.unwrap_or(grey)) };
+            let color = if in_current && section.level == 1 {
+                outline.highlight.or(Some(self.accent(part)))
+            } else {
+                Some(outline.color.unwrap_or(grey))
+            };
             let style = CharStyle { bold: in_current && section.level == 1, color, ..CharStyle::default() };
             let bullet = (section.level == 2).then_some(1);
             let text = Text::styled(&section.title, style);
             paragraphs.push(Paragraph { text, bullet, size: outline.size, ..Paragraph::default() });
         }
-        let body = TextBody { paragraphs, align: VerticalAlign::Middle, shrink: false };
+        let body = TextBody { paragraphs, ..TextBody::default() };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",

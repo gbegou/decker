@@ -44,7 +44,7 @@ impl Writer<'_> {
             }
         }
         // In the order of the names, so that a document gives the same file every time.
-        let mut names: Vec<(&String, &String)> = self.bookmarks.iter().chain(self.bibliography.bookmarks()).collect();
+        let mut names: Vec<(&String, &String)> = self.bookmarks.iter().chain(&self.cite_bookmarks).collect();
         names.sort();
         for (name, bookmark) in names {
             out.push_str(&format!("<name bookmark=\"{}\">{}</name>", xml(bookmark), xml(name)));

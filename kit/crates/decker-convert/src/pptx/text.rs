@@ -21,7 +21,7 @@
 
 use decker_doc::Align;
 use decker_slides::{Paragraph, TextBody, VerticalAlign};
-use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Script, Text};
+use decker_text::{AcronymForm, Change, CharStyle, Color, Inline, InlineKind, Script, Text};
 
 use super::markup::{emu, hundredths, solid, xml};
 use super::{Part, Writer};
@@ -43,6 +43,10 @@ pub(super) struct RunDefaults {
     pub size: Option<f64>,
     /// Their font.
     pub font: Option<String>,
+    /// Their color, for those without one of their own.
+    pub color: Option<Color>,
+    /// Whether they are bold.
+    pub bold: bool,
 }
 
 impl Writer<'_> {
@@ -69,7 +73,7 @@ impl Writer<'_> {
 
     /// One paragraph.
     pub(super) fn paragraph(&mut self, part: &mut Part, paragraph: &Paragraph) -> String {
-        let defaults = RunDefaults { size: paragraph.size, font: paragraph.font.clone() };
+        let defaults = RunDefaults { size: paragraph.size, font: paragraph.font.clone(), ..RunDefaults::default() };
         let runs = self.runs(part, &paragraph.text, &defaults);
         let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &defaults));
         format!("<a:p>{}{runs}{end}</a:p>", paragraph_properties(paragraph.align, paragraph.bullet))
@@ -104,12 +108,7 @@ impl Writer<'_> {
                 let content = crate::words::words(&note.content);
                 self.styled(part, &format!(" [{content}]"), &plain, defaults)
             }
-            InlineKind::Citation(citation) => {
-                let place = part.place.clone();
-                self.warn(&place, "pptx.citation", "PowerPoint has no citations: the citation keys are written.");
-                let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
-                self.styled(part, &format!("[{}]", keys.join("; ")), &plain, defaults)
-            }
+            InlineKind::Citation(citation) => self.citation(part, citation, defaults),
             InlineKind::Reference(reference) => {
                 let place = part.place.clone();
                 self.warn(&place, "pptx.reference", "A cross-reference has no target: the label is written.");
@@ -125,7 +124,13 @@ impl Writer<'_> {
     }
 
     /// Characters with their style; the slide number where the text names it.
-    fn styled(&mut self, part: &mut Part, characters: &str, style: &CharStyle, defaults: &RunDefaults) -> String {
+    pub(super) fn styled(
+        &mut self,
+        part: &mut Part,
+        characters: &str,
+        style: &CharStyle,
+        defaults: &RunDefaults,
+    ) -> String {
         let mut out = String::new();
         let mut rest = characters;
         // Each turn writes the characters before the next `{{number}}`, then its field.
@@ -183,7 +188,7 @@ impl Writer<'_> {
     pub(super) fn properties(&mut self, part: &mut Part, style: &CharStyle, defaults: &RunDefaults) -> String {
         let mut attributes = self.size_attributes(style, defaults);
         let switches = [
-            (style.bold, " b=\"1\""),
+            (style.bold || defaults.bold, " b=\"1\""),
             (style.italic, " i=\"1\""),
             (style.underline, " u=\"sng\""),
             (style.strike, " strike=\"sngStrike\""),
@@ -200,7 +205,7 @@ impl Writer<'_> {
             Script::Normal => {}
         }
         let mut children = String::new();
-        if let Some(color) = style.color {
+        if let Some(color) = style.color.or(defaults.color) {
             children.push_str(&solid(color));
         }
         if let Some(color) = style.highlight {

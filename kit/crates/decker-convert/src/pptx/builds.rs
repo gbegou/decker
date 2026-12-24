@@ -37,6 +37,7 @@ use std::borrow::Cow;
 use decker_slides::{Appearance, Easing, Effect, Element, Rect, RevealBy, Size, Slide, Step, Transition, Trigger};
 use decker_text::Color;
 
+use super::films::Film;
 use super::markup::{angle, rgb, share};
 use super::{Part, Writer};
 
@@ -95,13 +96,16 @@ impl Writer<'_> {
         // Ids 1 and 2 are the root of the tree and the main sequence.
         let mut clock = Clock { last: 2 };
         let mut clicks = String::new();
-        for click in 1..=slide.last_step() {
-            let played = played(slide, shapes, click);
-            if !played.is_empty() {
-                clicks.push_str(&click_node(&mut clock, &played, size));
+        for click in 0..=slide.last_step() {
+            let films: Vec<u32> =
+                part.films.iter().filter(|film| film.from == Some(click)).map(|film| film.shape).collect();
+            let played = if click == 0 { Vec::new() } else { played(slide, shapes, click) };
+            if !played.is_empty() || !films.is_empty() {
+                clicks.push_str(&click_node(&mut clock, &played, size, (click, &films)));
             }
         }
-        if clicks.is_empty() {
+        let films = films_nodes(&mut clock, &part.films);
+        if clicks.is_empty() && films.is_empty() {
             return String::new();
         }
         format!(
@@ -109,7 +113,7 @@ impl Writer<'_> {
              <p:childTnLst><p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" \
              nodeType=\"mainSeq\"><p:childTnLst>{clicks}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" \
              delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" \
-             delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn>\
+             delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>{films}</p:childTnLst></p:cTn>\
              </p:par></p:tnLst>{}</p:timing>",
             paragraph_builds(slide, shapes)
         )
@@ -218,8 +222,9 @@ fn appearance_before(element: &Element, index: usize) -> Appearance {
 }
 
 /// The node of one click: its groups one after the other, each starting when the one
-/// before has ended.
-fn click_node(clock: &mut Clock, played: &[Played<'_>], slide: Size) -> String {
+/// before has ended. `films` are the shapes of the films that start at it; click 0 is the opening of the
+/// slide.
+fn click_node(clock: &mut Clock, played: &[Played<'_>], slide: Size, (at, films): (u32, &[u32])) -> String {
     let click = clock.next();
     let mut groups = String::new();
     let mut effects = String::new();
@@ -243,11 +248,45 @@ fn click_node(clock: &mut Clock, played: &[Played<'_>], slide: Size) -> String {
         effects.push_str(&step_effects(clock, one, node, slide));
         end = end.max(start + milliseconds(one.step.delay) + milliseconds(one.step.duration));
     }
+    for (rank, shape) in films.iter().enumerate() {
+        let node = if rank > 0 || !played.is_empty() { "withEffect" } else { "afterEffect" };
+        effects.push_str(&play(clock, *shape, node));
+    }
     groups.push_str(&group_node(clock, start, &effects));
+    // What comes with the slide starts when the main sequence (node 2) does.
+    let opening = if at == 0 { "<p:cond evt=\"onBegin\" delay=\"0\"><p:tn val=\"2\"/></p:cond>" } else { "" };
     format!(
-        "<p:par><p:cTn id=\"{click}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst>\
+        "<p:par><p:cTn id=\"{click}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/>{opening}</p:stCondLst>\
          <p:childTnLst>{groups}</p:childTnLst></p:cTn></p:par>"
     )
+}
+
+/// The effect that starts a film.
+fn play(clock: &mut Clock, shape: u32, node: &str) -> String {
+    format!(
+        "<p:par><p:cTn id=\"{}\" presetID=\"1\" presetClass=\"mediacall\" presetSubtype=\"0\" fill=\"hold\" \
+         nodeType=\"{node}\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst><p:childTnLst><p:cmd type=\"call\" \
+         cmd=\"playFrom(0.0)\"><p:cBhvr><p:cTn id=\"{}\" dur=\"1\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"{shape}\"/>\
+         </p:tgtEl></p:cBhvr></p:cmd></p:childTnLst></p:cTn></p:par>",
+        clock.next(),
+        clock.next()
+    )
+}
+
+/// The films of a slide in its timing tree: whether each starts again at its end, and is heard.
+fn films_nodes(clock: &mut Clock, films: &[Film]) -> String {
+    let node = |film: &Film| {
+        let again = if film.looping { " repeatCount=\"indefinite\"" } else { "" };
+        let mute = if film.sound { "" } else { " mute=\"1\"" };
+        format!(
+            "<p:video><p:cMediaNode vol=\"80000\"{mute}><p:cTn id=\"{}\"{again} fill=\"hold\" display=\"0\"><p:stCondLst>\
+             <p:cond delay=\"indefinite\"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid=\"{}\"/></p:tgtEl>\
+             </p:cMediaNode></p:video>",
+            clock.next(),
+            film.shape
+        )
+    };
+    films.iter().map(node).collect()
 }
 
 /// A group of effects that start together, `start` milliseconds after the click.

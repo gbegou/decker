@@ -17,6 +17,9 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # Checksums of the files of the working folder, to tell whether it still holds what the
 # file holds. Already in the build through `zip`.
 crc32fast = "1"
+# Reads the members of a file cut short, which `zip` refuses whole (`recover.rs`). Already in the build
+# through `zip`.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # The note kept beside a working folder (`work.json`).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

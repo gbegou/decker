@@ -1,0 +1,76 @@
+//! What a theme or a layout writes from the slide: `{{section}}`, `{{slides}}`, `{{title}}`.
+//!
+//! PowerPoint fills the number of the slide in a layout, and nothing else. So the values that are the
+//! same everywhere (how many slides, the title of the presentation, its date) are written in the layout,
+//! and an element that says the section or the title of its slide is taken out of the layout and written on
+//! each slide, under the slide's own elements.
+
+use decker_slides::{Element, ElementKind, Output, Slide, TextBody};
+use decker_typeset::slides::Variables;
+
+use super::Writer;
+
+impl Writer<'_> {
+    /// The values for the slide of rank `rank`; for a layout (`None`), those that no slide changes. The
+    /// number of the slide is left, as it is a field of PowerPoint's.
+    pub(super) fn variables(&self, rank: Option<usize>) -> Variables {
+        let of_slide = Variables::of(self.presentation, rank.unwrap_or(0), Some(Output::Talk));
+        let blank = |value: String| if rank.is_some() { value } else { String::new() };
+        Variables {
+            section: blank(of_slide.section),
+            subsection: blank(of_slide.subsection),
+            title: blank(of_slide.title),
+            keeps_slide: true,
+            ..of_slide
+        }
+    }
+
+    /// The elements of a theme or a layout that every slide shows alike, with their values.
+    pub(super) fn constant(&self, elements: &[Element]) -> Vec<Element> {
+        let variables = self.variables(None);
+        elements.iter().filter(|element| !varies(element)).map(|element| filled(element, &variables)).collect()
+    }
+
+    /// The elements of the theme and the layout of a slide that say something of the slide, with their
+    /// values: they are written on the slide.
+    pub(super) fn varying(&mut self, rank: usize, slide: &Slide) -> Vec<Element> {
+        let Some(layout) = self.presentation.layout_of(slide) else { return Vec::new() };
+        let variables = self.variables(Some(rank));
+        let found: Vec<Element> =
+            layout.elements.iter().filter(|element| varies(element)).map(|own| filled(own, &variables)).collect();
+        if !found.is_empty() {
+            let message = "PowerPoint cannot show the section or the title of a slide from a layout: these texts were \
+                           written on each slide.";
+            self.once("pptx.variables", message);
+        }
+        found
+    }
+}
+
+/// The text of an element, or of those inside it, changed by `change`.
+fn change_bodies(element: &mut Element, change: &mut dyn FnMut(&mut TextBody)) {
+    match &mut element.kind {
+        ElementKind::Text(text_box) => change(&mut text_box.body),
+        ElementKind::Shape(shape) => change(&mut shape.body),
+        ElementKind::Group(group) => group.elements.iter_mut().for_each(|child| change_bodies(child, change)),
+        _ => {}
+    }
+}
+
+/// An element with the variables of its texts filled in.
+fn filled(element: &Element, variables: &Variables) -> Element {
+    let mut element = element.clone();
+    change_bodies(&mut element, &mut |body| {
+        for paragraph in &mut body.paragraphs {
+            paragraph.text = variables.text(&paragraph.text);
+        }
+    });
+    element
+}
+
+/// Whether an element says something that changes from slide to slide, besides its number.
+fn varies(element: &Element) -> bool {
+    let word = String::from("x");
+    let of_a_slide = Variables { section: word.clone(), subsection: word.clone(), title: word, ..Variables::default() };
+    filled(element, &Variables::default()) != filled(element, &of_a_slide)
+}

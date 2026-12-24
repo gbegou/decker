@@ -52,6 +52,8 @@ pub struct Variables {
     pub presentation: String,
     /// The date of the presentation.
     pub date: String,
+    /// Whether the number of the slide is left as `{{slide}}`: for a program that counts by itself.
+    pub keeps_slide: bool,
 }
 
 impl Variables {
@@ -70,6 +72,7 @@ impl Variables {
             title: presentation.slides().get(index).map(decker_slides::Slide::title).unwrap_or_default(),
             presentation: presentation.meta.title.to_plain(),
             date: presentation.meta.date.clone(),
+            keeps_slide: false,
         }
     }
 
@@ -94,6 +97,7 @@ impl Variables {
     /// The value of a variable; `None` for a name decker does not know.
     fn named(&self, name: &str) -> Option<String> {
         match name.trim() {
+            "slide" if self.keeps_slide => Some(String::from("{{slide}}")),
             // 0 is no number: the slide is a draft, or not in the output.
             "slide" if self.slide == 0 => Some(String::new()),
             "slide" => Some(self.slide.to_string()),

@@ -27,8 +27,14 @@ Fira Sans, PowerPoint shows another font (usually Calibri or Arial), and lines m
 [fonts.google.com](https://fonts.google.com/specimen/Fira+Sans); install it there, or choose Arial as the font of the theme
 before exporting.
 
-PowerPoint cannot print citations nor a bibliography: a message says on which slides, and their keys are
-written instead. Look at the file before you send it.
+In a PowerPoint file:
+
+- citations and the list of references are written as text, by number or by author and year as in your style;
+- MP4 videos are in the file and play. A WebM video is replaced by its poster frame;
+- a footer that shows the section or the title of the slide is written on each slide, since PowerPoint cannot fill it in;
+- a Typst drawing is replaced by a frame, and a message says on which slide.
+
+Look at the file before you send it.
 
 A PDF does not play videos: it shows the poster frame. To give a talk with videos,
 use [decker Talk](../talk/presenting.md).

@@ -2,7 +2,7 @@
 //! readers will see. It is the library Typst itself uses (hayagriva), without a page.
 
 use hayagriva::archive::ArchivedStyle;
-use hayagriva::citationberg::{FontStyle, FontWeight, LocaleCode, Style, VerticalAlign};
+use hayagriva::citationberg::{CitationFormat, FontStyle, FontWeight, LocaleCode, Style, StyleCategory, VerticalAlign};
 use hayagriva::{
     BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, ElemChild, ElemChildren, Formatted,
 };
@@ -44,6 +44,25 @@ pub fn formatted(bib: &str, style: &str) -> Vec<(String, String)> {
         }
     }
     shown
+}
+
+/// Whether a bundled style names the authors in a citation, `(Roe, 2001)`, rather than a number; `None` for a
+/// name that is not one of a bundled style.
+///
+/// ```
+/// use decker_typeset::cites_by_author;
+///
+/// assert_eq!(cites_by_author("annual-reviews-author-date"), Some(true));
+/// assert_eq!((cites_by_author("ieee"), cites_by_author("no-such-style")), (Some(false), None));
+/// ```
+#[must_use]
+pub fn cites_by_author(style: &str) -> Option<bool> {
+    let style = ArchivedStyle::by_name(style)?.get();
+    let mut formats = style.info().category.iter().filter_map(|category| match category {
+        StyleCategory::CitationFormat { format } => Some(*format),
+        StyleCategory::Field { .. } => None,
+    });
+    Some(formats.next().is_some_and(|format| !matches!(format, CitationFormat::Numeric | CitationFormat::Label)))
 }
 
 /// Writes what a style made, as HTML. The library has its own way, which does not escape.

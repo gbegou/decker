@@ -47,6 +47,15 @@ out of the title block and the headers. Names in the text stay: check the acknow
 earlier work". PDF/A demands a date, so an anonymous PDF/A says 1 January 2000. PDF/UA demands a title, so it cannot
 be anonymous.
 
+## Recover a damaged file
+
+```text
+decker recover paper.dkw                      paper (recovered).dkw
+```
+
+A download that stopped or a bad disk can damage a `.dkw` or `.dks` file. `recover` writes another file with every
+picture and text that can still be read, and lists what is lost. The apps do the same when you open a damaged file.
+
 ## Checking
 
 ```text

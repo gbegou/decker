@@ -1084,6 +1084,7 @@ version = "0.1.0"
 dependencies = [
  "crc32fast",
  "decker-disk",
+ "flate2",
  "log",
  "proptest",
  "serde",

@@ -6,10 +6,11 @@
 //! A cell's properties (`a:tcPr`) hold its borders and its color.
 //!
 //! No table style is named, so that PowerPoint adds no colors of its own: the header row
-//! is only marked (`firstRow`), and the rules are the borders of the cells.
+//! is marked (`firstRow`) and its colors are written, and the rules are the borders of the cells.
 
 use decker_doc::Align;
 use decker_slides::TableBox;
+use decker_text::Color;
 
 use super::elements::Placed;
 use super::markup::{emu, frame, hundredths, solid, Orientation};
@@ -77,27 +78,30 @@ impl Writer<'_> {
             None => {}
         }
         let align = grid.columns.get(column).map(|own| own.align).unwrap_or(Align::Left);
-        let defaults = RunDefaults { size: table.size, font: None };
+        // The header takes the accent of the theme and bold white text, unless a cell has a color of its own.
+        let is_head = row < grid.header_rows;
+        let color = is_head.then_some(Color { red: 0xff, green: 0xff, blue: 0xff });
+        let defaults = RunDefaults { size: table.size, font: None, color, bold: is_head };
+        let accent = is_head.then(|| self.accent(part));
         let text = grid.cell(row, column).cloned().unwrap_or_default();
         let runs = self.runs(part, &text, &defaults);
         let size = table.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
         let end = format!("<a:endParaRPr{size}/>");
         let mut properties = String::new();
-        if let Some(stroke) = table.stroke {
-            for side in ["lnL", "lnR", "lnT", "lnB"] {
-                properties.push_str(&format!(
-                    "<a:{side} w=\"{}\">{}</a:{side}>",
-                    emu(stroke.width),
-                    solid(stroke.color)
-                ));
-            }
+        // A border that is not there is written too: LibreOffice draws a black one otherwise.
+        let line = table.stroke.map_or_else(
+            || String::from(" w=\"0\"><a:noFill/>"),
+            |stroke| format!(" w=\"{}\">{}", emu(stroke.width), solid(stroke.color)),
+        );
+        for side in ["lnL", "lnR", "lnT", "lnB"] {
+            properties.push_str(&format!("<a:{side}{line}</a:{side}>"));
         }
-        if let Some(color) = table.fill(row, column) {
+        if let Some(color) = table.fill(row, column).or(accent) {
             properties.push_str(&solid(color));
         }
         format!(
             "<a:tc{attributes}><a:txBody><a:bodyPr/><a:lstStyle/><a:p>{}{runs}{end}</a:p></a:txBody>\
-             <a:tcPr>{properties}</a:tcPr></a:tc>",
+             <a:tcPr anchor=\"ctr\">{properties}</a:tcPr></a:tc>",
             paragraph_properties(align, None)
         )
     }

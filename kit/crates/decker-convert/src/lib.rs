@@ -29,6 +29,7 @@
 //! What a format cannot say is never lost in silence: it is a `Diagnostic`, which the window
 //! shows after the export or the import. `docs/dev/architecture/formats.md` tells more.
 
+mod cited;
 pub mod docx;
 mod drawings;
 mod files;

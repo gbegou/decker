@@ -25,7 +25,7 @@ const ACCENTS: [(&str, char); 15] = [
 ];
 
 /// The commands that are a letter by themselves: `\ss` is "ß".
-const LETTERS: [(&str, &str); 23] = [
+pub(super) const LETTERS: [(&str, &str); 23] = [
     ("ss", "ß"),
     ("o", "ø"),
     ("O", "Ø"),
@@ -52,7 +52,7 @@ const LETTERS: [(&str, &str); 23] = [
 ];
 
 /// The Greek letters, and the signs titles hold most: `$\alpha$` in a title is "α" in a list.
-const SYMBOLS: [(&str, &str); 42] = [
+const SYMBOLS: [(&str, &str); 59] = [
     ("alpha", "α"),
     ("beta", "β"),
     ("gamma", "γ"),
@@ -95,14 +95,37 @@ const SYMBOLS: [(&str, &str); 42] = [
     ("geq", "≥"),
     ("infty", "∞"),
     ("rightarrow", "→"),
+    ("to", "→"),
+    ("vartheta", "ϑ"),
+    ("Upsilon", "Υ"),
+    ("upsilon", "υ"),
+    ("cdot", "⋅"),
+    ("nabla", "∇"),
+    ("partial", "∂"),
+    ("simeq", "≃"),
+    ("le", "≤"),
+    ("ge", "≥"),
+    ("ll", "≪"),
+    ("gg", "≫"),
+    ("propto", "∝"),
+    ("odot", "⊙"),
+    ("ell", "ℓ"),
+    ("hbar", "ℏ"),
+    ("prime", "′"),
 ];
 
+/// The sign a command stands for, in a title or in a formula of one.
+pub(super) fn sign(name: &str) -> Option<&'static str> {
+    SYMBOLS.iter().find(|(own, _)| *own == name).map(|(_, sign)| *sign)
+}
+
 /// The commands that are a name: `\TeX` is "TeX".
-const NAMES: [(&str, &str); 4] = [("TeX", "TeX"), ("LaTeX", "LaTeX"), ("LaTeXe", "LaTeX2ε"), ("BibTeX", "BibTeX")];
+pub(super) const NAMES: [(&str, &str); 4] =
+    [("TeX", "TeX"), ("LaTeX", "LaTeX"), ("LaTeXe", "LaTeX2ε"), ("BibTeX", "BibTeX")];
 
 /// The letter an accent command gives on the letter at `at`, which may stand after spaces and in
 /// braces (`\v{r}`, `\'\i`, `\c c`), and the place after it. `None` when no letter stands there.
-fn accented(accent: &str, chars: &[char], at: usize) -> Option<(String, usize)> {
+pub(super) fn accented(accent: &str, chars: &[char], at: usize) -> Option<(String, usize)> {
     let (_, mark) = ACCENTS.iter().find(|(name, _)| *name == accent)?;
     let mut at = at;
     while chars.get(at) == Some(&' ') {

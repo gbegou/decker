@@ -200,7 +200,11 @@ fn third_slide(presentation: &mut Presentation) {
         kind: ShapeKind::Ellipse,
         fill: Some(color(0x20, 0x60, 0xa0)),
         stroke: Some(Stroke { color: color(0, 0, 0), width: 2.0 }),
-        body: TextBody { paragraphs: vec![Paragraph::plain("Crest")], align: VerticalAlign::Middle, shrink: false },
+        body: TextBody {
+            paragraphs: vec![Paragraph { align: Align::Center, ..Paragraph::plain("Crest") }],
+            align: VerticalAlign::Middle,
+            shrink: false,
+        },
         ..Shape::default()
     };
     let arrow = Shape {

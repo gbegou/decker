@@ -17,7 +17,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_container::{ContainerError, Home, Kind, Working};
+use decker_container::{recover, recovered_name, ContainerError, Home, Kind, Working};
 use decker_history::Access;
 use decker_session::{create_presentation, Folder};
 
@@ -88,6 +88,25 @@ impl Host {
         Ok(reply)
     }
 
+    /// Why a file was not opened. What is whole in a damaged one is saved in a new file beside it, for the
+    /// person to open: work saved in the damaged one would make the loss final. The new file is made once.
+    fn not_opened(&self, file: &Path, error: &ContainerError) -> String {
+        if self.viewing || !matches!(error, ContainerError::Damaged { .. }) {
+            return error.to_string();
+        }
+        let target = recovered_name(file);
+        match recover(&self.area, file, &target) {
+            Ok(done) => format!("{error} {done}"),
+            Err(ContainerError::Taken { path }) => {
+                format!("{error} What could be read may already be in {path}. To recover it again, rename that file.")
+            }
+            Err(why) => {
+                log::warn!("nothing recovered from {}: {why}", file.display());
+                format!("{error} Nothing could be recovered from it.")
+            }
+        }
+    }
+
     /// Opens a `.dkw` or `.dks` file: unpacks it, and opens the session on the working folder.
     fn open_file(&self, file: &Path, author: &str) -> Reply {
         // Working folders a crash left, with nothing unsaved in them, are removed once per run.
@@ -97,7 +116,7 @@ impl Host {
         let working = if self.viewing { Working::view(&self.area, file) } else { Working::open(&self.area, file) };
         let mut working = match working {
             Ok(working) => working,
-            Err(error) => return Reply::Failed(error.to_string()),
+            Err(error) => return Reply::Failed(self.not_opened(file, &error)),
         };
         let folder = working.folder().display().to_string();
         let mut reply = match working.kind() {

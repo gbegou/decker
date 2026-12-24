@@ -67,12 +67,19 @@
 //! | `slides.rs` | slides, their backgrounds and their notes |
 //! | `elements.rs` | elements: text boxes, shapes, formulas, groups and the rest |
 //! | `text.rs` | text bodies: paragraphs, runs, fields, formulas in the text |
+//! | `looks.rs` | the alignment and the style a text takes from its placeholder or its shape |
+//! | `variables.rs` | what a layout says of each slide: its section, its title |
+//! | `cited.rs` | citations and the list of the entries cited |
 //! | `pictures.rs` | pictures and their files |
+//! | `films.rs` | videos |
 //! | `tables.rs` | tables |
 //! | `builds.rs` | builds as animations, and transitions |
 
 mod builds;
+mod cited;
 mod elements;
+mod films;
+pub(crate) mod looks;
 pub(crate) mod markup;
 mod master;
 mod package;
@@ -80,11 +87,14 @@ mod pictures;
 mod slides;
 mod tables;
 mod text;
+mod variables;
 
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]
 mod tests_elements;
+#[cfg(test)]
+mod tests_layouts;
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -122,7 +132,11 @@ struct Writer<'a> {
     element_language: Option<String>,
     /// The language of the passage the formula or acronym being written stands in.
     atom_language: Option<String>,
-    /// The pictures put in the package so far.
+    /// The bibliography and how citations are printed.
+    bibliography: crate::cited::Bibliography,
+    /// The list of the entries cited is written.
+    listed: bool,
+    /// The pictures and the films put in the package so far.
     media: Vec<Media>,
     /// What paints the pictures PowerPoint does not take, made for the first of them.
     engine: Option<decker_typeset::Engine>,
@@ -153,13 +167,15 @@ struct Part {
     place: String,
     /// The rank of the slide, from 0, for a slide: what its outline and its fields show.
     slide: Option<usize>,
+    /// The films on it.
+    films: Vec<films::Film>,
 }
 
 impl Part {
     /// A new part, `place` naming it in diagnostics.
     fn new(place: String, slide: Option<usize>) -> Part {
         // Id 1 is the list of shapes itself.
-        Part { relations: Relations::default(), shape_id: 1, place, slide }
+        Part { relations: Relations::default(), shape_id: 1, place, slide, films: Vec::new() }
     }
 
     /// An id for a new shape.
@@ -198,6 +214,7 @@ pub fn write(
     notations: Option<&NotationSet>,
     folder: &Path,
 ) -> Result<Written, ConvertError> {
+    let (bibliography, diagnostics) = cited::bibliography(presentation, folder);
     let mut writer = Writer {
         presentation,
         folder,
@@ -205,6 +222,8 @@ pub fn write(
         symbols: Symbols::new(notations, &presentation.meta.language),
         element_language: None,
         atom_language: None,
+        bibliography,
+        listed: false,
         media: Vec::new(),
         engine: None,
         expanded: BTreeSet::new(),
@@ -212,7 +231,7 @@ pub fn write(
         math_as_text: false,
         wrote_math: false,
         said: BTreeSet::new(),
-        diagnostics: Vec::new(),
+        diagnostics,
     };
     let parts = writer.parts();
     let bytes = crate::docx::package::zip(&parts)?;

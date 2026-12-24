@@ -121,14 +121,16 @@ impl Writer<'_> {
         relations.id("viewProps", "viewProps.xml");
         relations.id("tableStyles", "tableStyles.xml");
         let size = presentation.settings.size;
+        let style = presentation.themes().first().map(|theme| theme.style.clone()).unwrap_or_default();
         let side = |length: f64| length.clamp(SIDES.0, SIDES.1);
         if side(size.width) != size.width || side(size.height) != size.height {
             self.once("pptx.size", "PowerPoint slides measure 1 to 56 inches a side: the slide size was adjusted.");
         }
         out.push_str(&format!(
-            "<p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}</p:presentation>",
+            "<p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}{}</p:presentation>",
             emu(side(size.width)),
             emu(side(size.height)),
+            super::master::default_text(&style),
             sections(presentation)
         ));
         (out, relations)

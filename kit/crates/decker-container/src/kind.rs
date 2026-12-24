@@ -73,6 +73,14 @@ impl Kind {
         [Kind::Document, Kind::Presentation, Kind::Layouts].into_iter().find(|kind| kind.extension() == extension)
     }
 
+    /// The name of the file that holds the text.
+    pub(crate) fn main(self) -> &'static str {
+        match self {
+            Kind::Document => "document.md",
+            Kind::Presentation | Kind::Layouts => "presentation.toml",
+        }
+    }
+
     /// The word the first entry uses for this kind.
     fn word(self) -> &'static str {
         match self {

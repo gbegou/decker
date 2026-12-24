@@ -90,7 +90,7 @@ impl Writer<'_> {
             self.block = block.id;
             let wanted = if block.attrs.continues { flow.shape } else { self.shape_of(block) };
             let entries = matches!(block.kind, BlockKind::Listing(Listing::Bibliography)) && self.bibliography.any();
-            if entries && !self.bibliography.listed {
+            if entries && !self.listed {
                 out.push_str(&self.before_entries(&mut flow, wanted));
             } else if self.starts_page(block) && self.chapters_on_the_right() && !out.is_empty() {
                 out.push_str(&self.end_section(&mut flow, wanted, Start::Right));
@@ -107,7 +107,7 @@ impl Writer<'_> {
             out.push_str(&written);
         }
         self.block = decker_doc::BlockId(0);
-        if self.bibliography.any() && !self.bibliography.listed {
+        if self.bibliography.any() && !self.listed {
             out.push_str(&self.before_entries(&mut flow, normal));
             out.push_str(&self.bibliography());
             flow.after_table = false;

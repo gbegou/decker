@@ -13,7 +13,7 @@
 
 use std::path::{Component, Path};
 
-use decker_slides::{Mask, PictureBox, Video};
+use decker_slides::{Mask, PictureBox};
 
 use super::elements::Placed;
 use super::markup::{share, Orientation};
@@ -21,9 +21,9 @@ use super::{Part, Writer};
 use crate::docx::pictures::{size, Media};
 
 /// A picture of the package.
-struct Stored {
+pub(super) struct Stored {
     /// The name of its file in `ppt/media/`.
-    name: String,
+    pub(super) name: String,
     /// The name of the SVG it was painted from.
     svg: Option<String>,
     /// Its natural size, in points.
@@ -75,33 +75,16 @@ impl Writer<'_> {
         )
     }
 
-    /// A video. An animated GIF is a picture, which PowerPoint plays; a film is not put in
-    /// the file: its still picture stands in its place, and it is reported.
-    pub(super) fn video(&mut self, part: &mut Part, placed: &Placed<'_>, video: &Video) -> String {
-        let as_picture = |source: &str| PictureBox {
-            picture: decker_doc::Picture { source: source.to_string(), ..decker_doc::Picture::default() },
-            ..PictureBox::default()
-        };
-        if video.source.to_lowercase().ends_with(".gif") {
-            return self.picture(part, placed, &as_picture(&video.source));
-        }
-        let place = part.place.clone();
-        let message = format!(
-            "The video {} was not added to the PowerPoint file: its poster frame takes its place.",
-            video.source
-        );
-        self.warn(&place, "pptx.video", &message);
-        match &video.poster {
-            Some(poster) => self.picture(part, placed, &as_picture(poster)),
-            None => self.stand_in(part, placed, &format!("[{}]", video.source)),
-        }
-    }
-
-    /// A picture of `ppt/media/`, put there the first time.
-    fn media_of(&mut self, source: &str) -> Result<Stored, String> {
+    /// The content of a file of the presentation's folder.
+    pub(super) fn read_beside(&self, source: &str) -> Result<Vec<u8>, String> {
         if source.is_empty() || !Path::new(source).components().all(|part| matches!(part, Component::Normal(_))) {
             return Err(String::from("the file is outside the presentation folder"));
         }
+        std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))
+    }
+
+    /// A picture of `ppt/media/`, put there the first time.
+    pub(super) fn media_of(&mut self, source: &str) -> Result<Stored, String> {
         let extension = source.rsplit_once('.').map(|(_, extension)| extension.to_lowercase()).unwrap_or_default();
         let kind = match extension.as_str() {
             "png" => "png",
@@ -114,7 +97,7 @@ impl Writer<'_> {
             let natural = size(&media.bytes).map(|size| size.points()).unwrap_or_default();
             return Ok(Stored { name: media.name.clone(), svg: media.svg_name(), natural });
         }
-        let mut bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+        let mut bytes = self.read_beside(source)?;
         let mut svg = None;
         if crate::painted::is_painted(&extension) {
             svg = (extension == "svg").then(|| bytes.clone());

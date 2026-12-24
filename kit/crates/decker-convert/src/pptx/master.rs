@@ -19,12 +19,10 @@
 //! (`a:lvl1pPr`), with only what decker sets.
 
 use decker_doc::Align;
-use decker_slides::{Layout, Placeholder, PlaceholderStyle, Slide, Style, Theme, VerticalAlign};
+use decker_slides::{ElementKind, Layout, Placeholder, PlaceholderStyle, Slide, Style, Theme, VerticalAlign};
 use decker_text::Color;
 
-use super::markup::{
-    hundredths, rgb, solid, xml, Relations, DRAWING, HEAD, NAMESPACES, OFFICE, OFFICE_ACCENTS, TREE_START,
-};
+use super::markup::{hundredths, solid, xml, Relations, DRAWING, HEAD, NAMESPACES, OFFICE, OFFICE_ACCENTS, TREE_START};
 use super::{Part, Writer};
 
 /// How the master's colors map to the names text and backgrounds use: as Office's.
@@ -35,6 +33,12 @@ const COLOR_MAP: &str = "<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2
 /// The first id of a layout in the master's list: PowerPoint counts them on from the
 /// master's id, 2 147 483 648.
 const FIRST_LAYOUT_ID: u64 = 2_147_483_649;
+
+/// The levels of a list PowerPoint keeps a style for.
+const LEVELS: u32 = 9;
+
+/// The size of text where the theme says none, as in the PDF.
+const TEXT_SIZE: f64 = 20.0;
 
 /// The master and the layouts as PowerPoint is given them.
 pub(super) struct Plan {
@@ -103,7 +107,36 @@ impl Writer<'_> {
             }
         }
         layouts.push(Layout::default());
-        Plan { master, layouts }
+        let mut plan = Plan { master, layouts };
+        self.complete(&mut plan);
+        plan
+    }
+
+    /// Gives each layout the placeholders its slides fill and only its theme has: a slide's placeholder
+    /// takes its look from its layout's, and is a title for PowerPoint only through it. The subtitle of a
+    /// layout takes its look from its own theme here: PowerPoint would take it from the master's body.
+    fn complete(&self, plan: &mut Plan) {
+        for slide in self.presentation.slides() {
+            let Some(resolved) = self.presentation.layout_of(slide) else { continue };
+            let Some(theme) = resolved.theme.as_deref().and_then(|name| self.presentation.theme(name)) else {
+                continue;
+            };
+            let rank = plan.layout_of(slide);
+            let Some(layout) = plan.layouts.get_mut(rank).filter(|layout| !layout.name.is_empty()) else { continue };
+            for element in &slide.elements {
+                let ElementKind::Text(text_box) = &element.kind else { continue };
+                let Some(name) = text_box.placeholder.as_deref().filter(|name| !name.is_empty()) else { continue };
+                if let (None, Some(own)) = (layout.placeholder(name), theme.placeholder_for(name)) {
+                    let rect = own.rect.or(Some(element.attrs.rect));
+                    layout.placeholders.push(Placeholder { name: name.to_string(), rect, ..own.clone() });
+                }
+            }
+            for own in layout.placeholders.iter_mut().filter(|own| own.kind() == "subtitle") {
+                if let Some(base) = resolved.placeholder(&own.name) {
+                    own.style = base.style.clone();
+                }
+            }
+        }
     }
 
     /// A layout as it is written: as it is under the master's theme, with its own theme
@@ -140,7 +173,7 @@ impl Writer<'_> {
             Some(color) => background(Some(color)),
             None => String::from("<p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg>"),
         };
-        let (elements, _) = self.shapes(&mut part, &theme.elements, decker_slides::Rect::UNIT, None);
+        let (elements, _) = self.shapes(&mut part, &self.constant(&theme.elements), decker_slides::Rect::UNIT, None);
         let placeholders = self.placeholder_shapes(&mut part, &theme.placeholders);
         let xml = format!(
             "{HEAD}<p:sldMaster {NAMESPACES}><p:cSld>{background}{TREE_START}{elements}{placeholders}</p:spTree></p:cSld>\
@@ -159,7 +192,7 @@ impl Writer<'_> {
         };
         let mut part = Part::new(place, None);
         part.relations.id("slideMaster", "../slideMasters/slideMaster1.xml");
-        let (elements, _) = self.shapes(&mut part, &layout.elements, decker_slides::Rect::UNIT, None);
+        let (elements, _) = self.shapes(&mut part, &self.constant(&layout.elements), decker_slides::Rect::UNIT, None);
         let placeholders = self.placeholder_shapes(&mut part, &layout.placeholders);
         let mut attributes = String::from(" preserve=\"1\"");
         if layout.hide_theme_elements {
@@ -315,7 +348,23 @@ fn level_style(style: &PlaceholderStyle) -> String {
     if attributes.is_empty() && bullet.is_empty() && run.is_empty() && children.is_empty() {
         return String::new();
     }
-    format!("<a:lvl1pPr{attributes}>{bullet}<a:defRPr{run}>{children}</a:defRPr></a:lvl1pPr>")
+    let characters = format!("<a:defRPr{run}>{children}</a:defRPr>");
+    // The deeper levels have the same characters: without them, PowerPoint gives them its own size.
+    let deeper: String = (2..=LEVELS).map(|level| format!("<a:lvl{level}pPr>{characters}</a:lvl{level}pPr>")).collect();
+    format!("<a:lvl1pPr{attributes}>{bullet}{characters}</a:lvl1pPr>{deeper}")
+}
+
+/// The text of the boxes that fill no placeholder and of the tables (`p:defaultTextStyle` of the
+/// presentation): the theme's size, or that of the PDF, where PowerPoint's own is 18 points.
+pub(super) fn default_text(style: &Style) -> String {
+    let size = hundredths(style.size.unwrap_or(TEXT_SIZE));
+    let level = |level| {
+        format!(
+            "<a:lvl{level}pPr><a:defRPr sz=\"{size}\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill>\
+             <a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl{level}pPr>"
+        )
+    };
+    format!("<p:defaultTextStyle>{}</p:defaultTextStyle>", (1..=LEVELS).map(level).collect::<String>())
 }
 
 /// The master's text styles: the theme's size, color and font for titles, bodies and
@@ -323,9 +372,14 @@ fn level_style(style: &PlaceholderStyle) -> String {
 fn text_styles(style: &Style) -> String {
     let level = |theme_font: &str| {
         let size = style.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
-        let color = style.color.map(|color| format!("<a:solidFill>{}</a:solidFill>", rgb(color))).unwrap_or_default();
+        let color = style.color.map(solid).unwrap_or_default();
         let font = style.font.as_deref().map_or_else(|| theme_font.to_string(), xml);
-        format!("<a:lvl1pPr><a:defRPr{size}>{color}<a:latin typeface=\"{font}\"/></a:defRPr></a:lvl1pPr>")
+        let level = |level| {
+            format!(
+                "<a:lvl{level}pPr><a:defRPr{size}>{color}<a:latin typeface=\"{font}\"/></a:defRPr></a:lvl{level}pPr>"
+            )
+        };
+        (1..=LEVELS).map(level).collect::<String>()
     };
     format!(
         "<p:txStyles><p:titleStyle>{}</p:titleStyle><p:bodyStyle>{}</p:bodyStyle><p:otherStyle>{}</p:otherStyle></p:txStyles>",

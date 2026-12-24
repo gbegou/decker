@@ -13,9 +13,10 @@ use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 
 use decker_doc::{Diagnostic, Place};
+use decker_science::bib::BibSource;
 use decker_science::notations::NOTATIONS_FILE;
 use decker_science::{BibFile, NotationSet};
-use decker_typeset::{readable_bib, Engine, Files, Options, UserTemplate, DEFINITIONS_FILE};
+use decker_typeset::{readable_bib, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
 
 use crate::folder::Folder;
 
@@ -36,8 +37,13 @@ pub struct Bibliography {
 impl Bibliography {
     /// Whether the file is BibTeX, the kind the manager edits: not a Hayagriva file.
     pub fn is_bibtex(&self) -> bool {
-        !self.name.ends_with(".yml") && !self.name.ends_with(".yaml")
+        !is_hayagriva(&self.name)
     }
+}
+
+/// Whether a file is Typst's own kind of bibliography, by its name.
+fn is_hayagriva(name: &str) -> bool {
+    name.ends_with(".yml") || name.ends_with(".yaml")
 }
 
 /// The notations and the bibliography of an open document.
@@ -106,6 +112,7 @@ impl Companions {
         self.reads += 1;
         self.bibliography.clear();
         self.bibliography_said.clear();
+        let mut keys = BTreeSet::new();
         for name in names {
             let place = || Place::File { name: name.clone(), line: None };
             // `read_beside` refuses a name that leads out of the folder: a document that
@@ -124,7 +131,21 @@ impl Companions {
                     continue;
                 }
             };
-            let mended = readable_bib(&text);
+            // Typst refuses a key given twice, in one file or in two, and prints the commands of titles.
+            let mut given = text.clone();
+            if !is_hayagriva(name) {
+                let mut source = BibSource::parse(&text);
+                for key in source.for_typst(&mut keys) {
+                    let message = format!("{name}: the key {key} is given twice. Citations use its first entry.");
+                    self.bibliography_said.push(
+                        Diagnostic::warning("bibliography.twice", place(), message)
+                            .with_hint("Give the other entry a key of its own."),
+                    );
+                }
+                given = source.text();
+            }
+            let mended =
+                if is_hayagriva(name) { Mended { text: given, changes: vec![] } } else { readable_bib(&given) };
             for change in &mended.changes {
                 self.bibliography_said.push(
                     Diagnostic::note("bibliography.mended", place(), format!("{name}: {change}."))
@@ -134,7 +155,7 @@ impl Companions {
             self.bibliography.push(Bibliography {
                 name: name.clone(),
                 file: BibFile::parse(&text),
-                mended: !mended.changes.is_empty(),
+                mended: mended.text != text,
                 text: mended.text,
             });
         }
@@ -257,6 +278,20 @@ mod tests {
         assert!(companions.notations.is_none());
         let said: Vec<&Diagnostic> = companions.diagnostics().collect();
         assert_eq!((said.len(), said[0].code, said[0].severity), (1, "notations.unreadable", Severity::Error));
+    }
+
+    #[test]
+    fn a_key_given_twice_names_the_first_entry_and_is_said_with_the_file() {
+        let first = "@book{a, title = {The $\\alpha$ tides}}\n@book{a, title = {Other}}\n";
+        let (_place, folder) = folder(&[("one.bib", first), ("two.bib", "@book{a, title = {Third}}\n")]);
+        let mut companions = Companions::of(&folder);
+        companions.read_bibliography(&folder, &["one.bib".into(), "two.bib".into()]);
+        let said: Vec<&Diagnostic> = companions.diagnostics().collect();
+        assert_eq!(said.iter().map(|one| one.code).collect::<Vec<_>>(), ["bibliography.twice"; 2]);
+        assert!(said[1].message.starts_with("two.bib: the key a is given twice"), "{}", said[1].message);
+        assert!(companions.bibliography[0].text.contains("$α$"), "{}", companions.bibliography[0].text);
+        assert!(!companions.bibliography[0].text.contains("Other"));
+        assert!(!companions.bibliography[1].text.contains("Third"));
     }
 
     #[test]

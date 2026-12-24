@@ -201,7 +201,8 @@ Nothing of these is in the installer or in the repository; they are programs the
 
 `decker-container` reads and writes the `.dkw` and `.dks` files with the `zip` crate (MIT, already
 used by `decker-convert` for Word and PowerPoint files) and checksums contents with `crc32fast`
-(MIT or Apache-2.0, already pulled in by `zip`). On Windows it asks the system for the number of a
+(MIT or Apache-2.0, already pulled in by `zip`). It reads files cut short with `flate2` (MIT or
+Apache-2.0, already there through `zip`). On Windows it asks the system for the number of a
 file with `winapi-util` (Unlicense or MIT, already there through `walkdir`). Nothing is copied into the source.
 
 ## Letters without their accents

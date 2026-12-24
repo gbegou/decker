@@ -42,6 +42,8 @@ impl Writer<'_> {
             self.once("pptx.subsection", "PowerPoint has no subsections: subsections were left out.");
         }
         let layout = plan.layouts.get(layout_rank);
+        let of_layout = self.varying(rank, slide);
+        let (behind, _) = self.shapes(&mut part, &of_layout, Rect::UNIT, None);
         let (shapes, ids) = self.shapes(&mut part, &slide.elements, Rect::UNIT, layout);
         let transition = self.transition(&part.place.clone(), slide.attrs.transition);
         let timing = self.timing(&part, slide, &ids);
@@ -54,7 +56,7 @@ impl Writer<'_> {
         // and printed. Those not in the talk are hidden.
         let show = if slide.attrs.visibility.is_in(Output::Talk) { "" } else { " show=\"0\"" };
         let xml = format!(
-            "{HEAD}<p:sld {NAMESPACES}{show}><p:cSld{name}>{}{TREE_START}{shapes}</p:spTree></p:cSld>\
+            "{HEAD}<p:sld {NAMESPACES}{show}><p:cSld{name}>{}{TREE_START}{behind}{shapes}</p:spTree></p:cSld>\
              <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transition}{timing}</p:sld>",
             background(slide.attrs.background)
         );
