@@ -122,11 +122,29 @@ What it changed:
 - What git says when sharing fails ("failed to resolve address") goes to the log too: the person reads what could not
   be done, why (no network, wrong address, no permission, changes sent meanwhile) and what to do.
 
-## Still to do
+## The words in the code
 
-The code still says `look` and `turn` in its types, its messages between programs, the Python
-package and the names of the tools for assistants. Each is renamed in a commit of its own, by a script of
-`kit/tools/renames`, as `work` (now `entry`) and `colour` (now `color`) were.
+The code follows the interface: types, messages between programs, the files, the Python package and the tools for
+assistants. Each rename is one commit made by one script of `kit/tools/renames`, whose README lists them.
+
+| Before | After | Where it shows outside the code |
+|---|---|---|
+| work | entry | `doc.entries()` in Python, `add_entries`, `remove_entry` for assistants |
+| colour | color | fields of the messages, `color=` in Python |
+| look | style, formatting, appearance | `insert_from(formatting=…)`, `keep_formatting`, `layouts_from` |
+| turn, mirror, spread | rotate, flip, distribute | `move_to(rotation=…)`, the command `Flip` |
+| master | library | |
+| remark | problem | the parts of the test corpus |
+| plan | outline | `type = "outline"` in a presentation |
+| config folder | settings folder | the variable `DECKER_SETTINGS_FOLDER` |
+| place (of a layout) | placeholder | |
+
+No old name is still read: nobody had used decker. The samples and the kept files of December 2026 were converted.
+
+Five words of the code differ on purpose, as the [glossary](../glossary.md) says: `Diagnostic` (a problem), `Note`
+(a footnote), `caret` (the cursor), `Step` (a build) and `base` (a template). In each case the word of the interface
+means something else in the code, or the other word says more. "Look" stays as a verb and for the pictures of the
+programs in `apps/looks`.
 
 ## What holds it
 

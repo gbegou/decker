@@ -137,7 +137,7 @@ and read, its bibliography style. See [Add a journal](journals.md).
 **Notation.** A command of one's own for formulas, with a name, arguments and a body.
 
 **Session.** An open file, alive on its thread. **Delta.** What changed in the view after
-a request. **Diagnostic.** A remark about the document for its author (a broken reference,
+a request. **Diagnostic.** A problem of the document told for its author (a broken reference,
 a formula that does not compile), with a severity, a place and a hint.
 
 **Version.** The folder of a document as it was when the person saved it as one: a git
@@ -146,11 +146,11 @@ others: a repository on a git host, or a folder they all reach (git's *remote*).
 **Base, ours, theirs.** In a merge: the version both copies started from, the copy open
 here, the copy received.
 
-**Theme, layout, placeholder** (of slides). The look of a talk; a kind of slide made on it; a place of a layout that a
+**Theme, layout, placeholder** (of slides). The fonts, colors and background of a talk; a kind of slide made on it; a place of a layout that a
 slide fills. **Element.** What is on a slide. **Build, click, step.** What happens on a slide: at a click, one or more
 steps (appear, move…).
 
-**Library** (master library). The person's own `.bib` or `notations.toml`, shared by all their documents.
+**Library.** The person's own `.bib` or `notations.toml`, shared by all their documents.
 
 **Host.** What holds the open sessions of a program and exchanges messages with its windows. **Call, reply, push.** A
 message of a window, its answer, and what a session says by itself.
@@ -165,7 +165,8 @@ message of a window, its answer, and what a session says by itself.
 
 One word for one thing, in the menus, the panels, the messages, the manual, the command line, the Python
 package and the tools for assistants. The rules are in [the words of the interface](wording.md); the texts
-are in `kit/apps/ui/src/words/`. The last column says what the word replaces, or how the code still calls it.
+are in `kit/apps/ui/src/words/`. The last column says what the word replaces, or how the code calls it where the
+two differ on purpose.
 
 | Word | What it is | Not |
 |---|---|---|
@@ -177,9 +178,9 @@ are in `kit/apps/ui/src/words/`. The last column says what the word replaces, or
 | **Library** | the person's own `.bib` or notations file, for all their documents | master, global library |
 | **Summary** | the person's notes on a paper, in the library | comment (the BibTeX field) |
 | **Notation**, **Acronym** | a symbol with its meaning and units; a short form with its long form | macro, command |
-| **Problem** | what a check found wrong in a document | remark; `Diagnostic` in the code |
+| **Problem** | what a check found wrong in a document | remark; `Diagnostic` in the code, where a `Problem` is the mistake of one reader (LaTeX, notations, formulas) |
 | **Outline** | the list of headings, and the element of a slide that shows the sections | plan |
-| **Footnote** | a note at the bottom of a page | note |
+| **Footnote** | a note at the bottom of a page | note; `Note` in the code, since a layout can print it as an endnote |
 | **Speaker notes** | what the speaker reads and the room does not see | notes, except where the panel names them |
 | **Alt text** | what a picture shows, for people who cannot see it | description |
 | **Caption** | the text under a figure or above a table | legend |
@@ -187,11 +188,11 @@ are in `kit/apps/ui/src/words/`. The last column says what the word replaces, or
 | **Layout** | how a document looks; for slides, a kind of slide with its placeholders | master |
 | **Theme** | the fonts, the colors and the background the layouts of a presentation share | look |
 | **Placeholder** | a place of a layout that a slide fills | place, box |
-| **Style** | the fill, the outline and the other formatting of an element | look |
+| **Style** | the fill, the outline and the other formatting of an element | look; `Appearance` in the code is how an element stands at an instant of a talk |
 | **Size and position** | where an element is on its slide | place and size |
 | **Lock aspect ratio** | keep width and height in proportion | keep proportions |
 | **Rotate**, **Flip**, **Distribute** | what PowerPoint calls so | turn, mirror, spread |
-| **Build** | what changes on a slide at a click | animation, step; `Step` in the code |
+| **Build** | what changes on a slide at a click | animation, step; `Step` in the code and `steps` in a file, where a build is the making of a program |
 | **With previous**, **After previous** | when a build starts without a click of its own | |
 | **Easing** | how the speed of a build changes | pace |
 | **Poster frame** | the picture shown before a video plays | still picture |
@@ -204,7 +205,7 @@ are in `kit/apps/ui/src/words/`. The last column says what the word replaces, or
 | **Sharing** | sending versions to co-authors and receiving theirs | working with others |
 | **Match case** | find only the same capitals | capitals count |
 | **Undock**, **Dock** | show a panel in its own window, and back in the main one | open in its own window |
-| **Cursor** | where typing goes | caret |
+| **Cursor** | where typing goes | caret, its name in the code, where a cursor is the mouse's |
 | **Settings folder** | where decker keeps settings, logs and macros | config folder |
 | **Page**, **Click** | what a PDF counts, what a talk counts | step, frame |
 

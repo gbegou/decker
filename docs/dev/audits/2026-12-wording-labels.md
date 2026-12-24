@@ -104,8 +104,8 @@ Outside the table, 554 messages and texts were rewritten.
 | `saveAsFolder` | Save as a folder… | Save as folder… |
 | `saveAsFolder.help` | Keep a copy as a folder instead of a file, to keep it with git or to edit its text by hand, and go on working on the copy. | Save a copy as a folder, to keep it in git or edit its text by hand, and continue in the copy. |
 | `openFolder.help` | Open a document or a presentation kept as a folder. | Open a document or a presentation saved as a folder. |
-| `toggleRemarks` | Remarks | Problems |
-| `toggleRemarks.help` | Show or hide what decker has to say about what is open. | Show or hide the errors and warnings about the document. |
+| `toggleProblems` | Remarks | Problems |
+| `toggleProblems.help` | Show or hide what decker has to say about what is open. | Show or hide the errors and warnings about the document. |
 | `importFile.help` | Read a LaTeX, pandoc Markdown, Typst or Word file as a new document. | Open a LaTeX, Markdown, Typst or Word file as a new document. |
 | `newDocument.help` | Make a new document: one file, with its pictures and its versions. | Create a document. Its pictures and its versions are kept in the same file. |
 | `settings.help` | Set the name that signs your tracked changes and comments. | Set the name shown on your tracked changes and comments. |
@@ -122,8 +122,8 @@ Outside the table, 554 messages and texts were rewritten.
 | `format.removeLink` | Remove the link | Remove link |
 | `export.done` | Exported to | Exported to {path} |
 | `merge.done` | Merged the changes of | Merged the changes from {name}. They show as tracked changes: accept or reject them. |
-| `merge.remarks` | What was not understood in the Word file | Parts not merged |
-| `export.remarks` | What could not be exported as it is | Parts not exported |
+| `merge.problems` | What was not understood in the Word file | Parts not merged |
+| `export.problems` | What could not be exported as it is | Parts not exported |
 | `find.help` | Look for words in the document, and put others in their place. | Find text in the document and replace it. |
 | `find.none` | Not found | No results |
 | `find.titleBlock` | Also in the title or abstract | Show in title block |
@@ -159,7 +159,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `start.open` | Open a document… | Open… |
 | `start.openFolder` | Open a folder… | Open folder… |
 | `import.done` | Imported. | Imported |
-| `import.remarks` | What was not understood in the file | Parts not imported |
+| `import.problems` | What was not understood in the file | Parts not imported |
 | `start.join` | Join a shared document… | Join shared document… |
 | `start.joinLead` | Where is it shared? You will then be asked where to put your copy. | Enter the address of the shared document. You then choose where to save your copy. |
 | `start.joinGo` | Get my copy… | Download copy… |
@@ -168,8 +168,8 @@ Outside the table, 554 messages and texts were rewritten.
 | `start.failed` | The document could not be opened. | Could not open the document. {why} |
 | `status.laying` | Laying out pages… | Typesetting… |
 | `outline.empty` | The document has no sections yet. | No sections yet. Add one with Format ▸ Heading 1. |
-| `remarks.title` | Remarks | Problems |
-| `remarks.empty` | Nothing to report. | No problems found. |
+| `problems.title` | Remarks | Problems |
+| `problems.empty` | Nothing to report. | No problems found. |
 | `inspector.empty` | Select a formula, a citation, an equation or a figure to see what can be changed. A double click selects one in a line of text. | Select a formula, citation, equation or figure to see its properties. Inside a line, double-click the item. |
 | `inspector.reference` | Reference | Cross-reference |
 | `code.language` | Language, for the colours | Language |
@@ -436,12 +436,12 @@ Outside the table, 554 messages and texts were rewritten.
 | `insertTypstFigure.help` | Add an element drawn by Typst code, started with a CeTZ drawing to change. | Insert a drawing written in Typst, with a CeTZ example to edit. |
 | `insertPlot.help` | Add a plot drawn by Typst code with cetz-plot, started with two curves to change. | Insert a plot written in Typst with cetz-plot, with an example of two curves to edit. |
 | `insertCodeListing.help` | Add a listing of code, coloured by its language, written as Typst code. | Insert a code listing with syntax highlighting. |
-| `insertPlan` | Plan | Outline |
-| `insertPlan.help` | Add the plan of the sections, the slide's own section stressed. | Insert the list of sections, with the current one highlighted. |
+| `insertOutline` | Plan | Outline |
+| `insertOutline.help` | Add the plan of the sections, the slide's own section stressed. | Insert the list of sections, with the current one highlighted. |
 | `insertReferences` | References | Bibliography |
 | `insertReferences.help` | Add the list of the works the presentation cites. | Insert the list of the entries cited in the presentation. |
-| `newPlanSlide` | New plan slide | New outline slide |
-| `newPlanSlide.help` | Add a slide titled Outline with the plan of the sections, after the slide shown. | Add a slide with the list of sections after the current one. |
+| `newOutlineSlide` | New plan slide | New outline slide |
+| `newOutlineSlide.help` | Add a slide titled Outline with the plan of the sections, after the slide shown. | Add a slide with the list of sections after the current one. |
 | `newSectionSlide.help` | Add a slide that starts a section, after the slide shown; its title, which you type, names the section. | Add a slide that starts a section after the current one. Its title names the section. |
 | `newReferencesSlide` | New references slide | New bibliography slide |
 | `newReferencesSlide.help` | Add a slide titled References with the list of the works cited, after the slide shown. | Add a slide with the list of cited entries after the current one. |
@@ -508,10 +508,10 @@ Outside the table, 554 messages and texts were rewritten.
 | `inspect.playOnClick` | When clicked | On click |
 | `inspect.looping` | Starts again at the end | Loop video |
 | `inspect.sound` | Sound on | Play sound |
-| `inspect.plan` | Plan | Outline |
-| `inspect.planColor` | A colour for the other sections | Other sections color |
-| `inspect.planHighlight` | A colour for the current section | Current section color |
-| `inspect.planSubsections` | Subsections listed | Show subsections |
+| `inspect.outline` | Plan | Outline |
+| `inspect.outlineColor` | A colour for the other sections | Other sections color |
+| `inspect.outlineHighlight` | A colour for the current section | Current section color |
+| `inspect.outlineSubsections` | Subsections listed | Show subsections |
 | `inspect.references` | References | Bibliography |
 | `inspect.keepRatio` | Keep proportions | Lock aspect ratio |
 | `inspect.several` | {count} {count\|element is\|elements are} selected. | {count} {count\|element\|elements} selected |
@@ -544,7 +544,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `builds.appears` | appears | Appear |
 | `builds.disappears` | disappears | Disappear |
 | `builds.moves` | moves | Move |
-| `builds.turns` | turns | Rotate |
+| `builds.rotates` | turns | Rotate |
 | `builds.colors` | changes colour | Change color |
 | `builds.changes` | changes | Change |
 | `builds.spinNext` | Turn | Rotate |
@@ -654,7 +654,7 @@ Outside the table, 554 messages and texts were rewritten.
 | `picker.empty` | This file has no slide. | This file has no slides. |
 | `picker.all` | Choose all | Select all |
 | `picker.none` | Choose none | Select none |
-| `picker.look` | Look | Formatting |
+| `picker.formatting` | Look | Formatting |
 | `picker.ours` | As this presentation | Use current layouts |
 | `picker.oursHint` | They take the layouts of this presentation that have the same names. | The slides take the layouts of this presentation that have the same names. |
 | `picker.theirs` | As they are there | Keep source formatting |
@@ -672,9 +672,9 @@ Outside the table, 554 messages and texts were rewritten.
 | `newTheme.help` | Add a theme, for layouts to share its fonts, colours and elements, and edit it. | Add a theme, whose fonts, colors and elements layouts can share, and edit it. |
 | `deleteDesign` | Delete this layout or theme | Delete layout or theme |
 | `deleteDesign.help` | Remove the layout or the theme being edited; the slides keep what they hold. | Delete the layout or theme being edited. The content of its slides stays. |
-| `place.heading` | Places of its slides | Placeholders |
-| `place.remove` | Remove this place | Delete placeholder |
-| `place.prefix` | Text before the slide's own | Prefix |
+| `placeholder.heading` | Places of its slides | Placeholders |
+| `placeholder.remove` | Remove this place | Delete placeholder |
+| `placeholder.prefix` | Text before the slide's own | Prefix |
 | `design.ofTheme` | From the theme | Theme elements |
 | `design.hideTheme` | Hide its logo, footer and other elements | Hide theme elements |
 
