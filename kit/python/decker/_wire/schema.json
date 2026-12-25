@@ -3240,6 +3240,34 @@
         {
           "properties": {
             "type": {
+              "const": "LayoutPictures",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "words": {
+                  "$ref": "#/$defs/SampleWords"
+                }
+              },
+              "required": [
+                "session",
+                "words"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SlidesPictureSize",
               "type": "string"
             },
@@ -9705,6 +9733,27 @@
       },
       "type": "object"
     },
+    "LayoutPicture": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
     "Length": {
       "type": "string"
     },
@@ -15491,6 +15540,25 @@
         {
           "properties": {
             "type": {
+              "const": "LayoutPictures",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/LayoutPicture"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "PictureSize",
               "type": "string"
             },
@@ -16452,6 +16520,32 @@
           "type": "boolean"
         }
       },
+      "type": "object"
+    },
+    "SampleWords": {
+      "properties": {
+        "heading": {
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "heading",
+        "points"
+      ],
       "type": "object"
     },
     "Scope": {

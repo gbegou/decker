@@ -9,6 +9,7 @@ import type { ElementId } from "../wire/ElementId";
 import type { Presentation } from "../wire/Presentation";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
+import { hexOf } from "../document/fields";
 import { kindOf } from "./placeholders";
 
 /** An element among some, those inside groups too; `null` when it is not there. */
@@ -90,4 +91,10 @@ export function layoutAfter(model: Presentation | null, slide: SlideId | null): 
   // On a slide without a layout, one was perhaps made so on purpose: the next is alike.
   if (!layout && slide !== null) return used;
   return model.layouts.find((one) => hasPlace(one, "title") && hasPlace(one, "body"))?.name ?? used;
+}
+
+/** The colors of a theme, to show it by: its text, its accent, its palette; each once. */
+export function colorsOf(theme: Theme): string[] {
+  const { color, accent, palette } = theme.style;
+  return [...new Set([color, accent, ...palette].filter((one) => one !== null).map(hexOf))];
 }

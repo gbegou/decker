@@ -1,8 +1,8 @@
 # Themes and pictures of layouts
 
-**A proposal, nothing of it is built** (December 2026). It answers P12 of the
+**A proposal, being built in the order below** (December 2026). It answers P12 of the
 [second audit of use](../audits/2026-12-use-2.md): layouts are chosen by their names, without a picture, and there is
-one theme. The owner decides; [the questions](#to-decide) are at the end. How layouts and themes work today is in
+one theme. [What is left to the owner](#to-decide) is at the end. How layouts and themes work today is in
 [Slides](stage.md).
 
 In short:
@@ -13,28 +13,19 @@ In short:
 3. **Then offer four themes**, shown on the person's own slides.
 4. **Write does not get themes.** Its **Template** is that choice already.
 
-The pictures below are mock-ups: the windows are those of the app, and the slides in them were drawn by decker, from
+The picture below is a mock-up: the window is that of the app, and the slides in it were drawn by decker, from
 presentations written by hand for this page. Only their arrangement in the window is made up.
 
 ## Pictures of layouts
 
-![The list of layouts, each with its picture](images/themes-strip.png)
-
-In **Layouts and themes**, each layout shows its page, and the theme shows its colors.
-
-![The layout of a slide, chosen among pictures](images/themes-layout.png)
-
-In the panel of a slide, **Layout** opens the same pictures. So does the menu of a slide, where a new slide takes a
-layout.
+**Built** (step 1). In **Layouts and themes** each layout shows its page, and the theme its colors; **Layout** in the panel
+of a slide opens the same pictures, and so does **New slide** in the menu of a slide. They are in
+[the manual](../../manual/src/stage/layouts.md#the-layout-of-a-slide); how they are made is in
+[Slides](stage.md#slides-and-layouts-from-another-presentation).
 
 - **What a picture shows**: the page of a slide that uses the layout, with "Title", "First point"… in its places, in
-  their font, size and color. An empty page would not tell "Title only" from "Title and content".
-- **How it is made**: as the page of the layout being edited is today (`SlideView::design_page`: a presentation of its
-  own, so the slides are not touched), with one slide for each layout and the sample words.
-- **What it costs**: from a click on a layout to its page on the screen, 40 to 84 ms were measured on the test machine
-  (debug build, twelve clicks). All the layouts are one more presentation of seven slides, typeset when a list is first
-  opened and when a layout or a theme changed, never while a person types.
-- **For the keyboard and a screen reader**, the list stays a list of names: the picture is decoration.
+  their font, size and color. An empty page would not tell "Title only" from "Blank".
+- **For the keyboard and a screen reader**, the list is a list of names: the picture is decoration.
 
 ## What a theme is
 
@@ -128,7 +119,7 @@ What can be shared, without a shared theme:
 
 | Step | What | Size | Worth it alone |
 |---|---|---|---|
-| 1 | Pictures of layouts, in the three places | small | yes |
+| 1 | Pictures of layouts, in the three places | small | **built** |
 | 2 | The starting layouts say only what differs; captions take the text color | small | yes |
 | 3 | A box follows its layout when the person did not move it | small, but changes how a talk behaves | yes |
 | 4 | Colors by role: format, field, PowerPoint, Python | large | yes: the accent color works |
@@ -137,10 +128,9 @@ What can be shared, without a shared theme:
 
 ## To decide
 
-1. **Steps 1 and 2 now?** Recommended: they correct what is there and close P12's first half.
-2. **When a layout changes, do the slides already made follow it?** Recommended: yes for the boxes nobody moved. Today
-   none follows; PowerPoint does as proposed.
-3. **Colors by role, though an older decker cannot open such a talk?** Recommended, before a second theme: without it each theme is a
-   set of colors that cannot be changed.
-4. **These four themes?** Names and number are open. An institute's theme could be made with them as a first test.
-5. **No themes in Write?** Recommended, for the reasons above.
+Steps 1 to 4 are being built without waiting: they correct what is there, and nobody has a talk made with decker that an
+older one must open. Left to the owner:
+
+1. **The four themes**: their names, their colors, their number. An institute's theme could be made with them as a first
+   test.
+2. **No themes in Write**, for the reasons above, unless the owner sees one.

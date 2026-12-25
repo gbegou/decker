@@ -2,16 +2,20 @@
   The menu of a slide in the sorter, opened by a right click on its thumbnail or by its
   "⋯" button: the commands given (duplicate, draft, delete…, from the app's registry),
   then the visibilities to choose from (the talk, the handout…), then a new slide after
-  it with each layout of the presentation.
+  it with each layout of the presentation, shown by its picture.
 
   It closes when one is chosen, on Escape, or on a press outside it.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import type { CommandId, Registry } from "../../commands/registry";
+  import { columnsOf, gridStep } from "../../slides/grid";
+  import type { OpenPresentation } from "../../slides/open.svelte";
   import { menuAt } from "../../slides/sorter";
   import { say } from "../../words/words";
   import Icon from "../../icons/Icon.svelte";
+  import { scrolls } from "../scrolls";
+  import LayoutTile from "./LayoutTile.svelte";
 
   interface Props {
     commands: Registry;
@@ -19,8 +23,8 @@
     items: CommandId[];
     /** The commands that set the visibility, under their heading; none when empty. */
     visibility?: CommandId[];
-    /** The names of the layouts a new slide can take. */
-    layouts: string[];
+    /** The presentation, for the layouts a new slide can take. */
+    presentation: OpenPresentation;
     /** Where it was asked for, on the screen. */
     at: { x: number; y: number };
     /** The number of the slide, for the name of the menu. */
@@ -30,7 +34,10 @@
     /** Closes the menu. */
     onclose: () => void;
   }
-  let { commands, items, visibility = [], layouts, at, number, onlayout, onclose }: Props = $props();
+  let { commands, items, visibility = [], presentation, at, number, onlayout, onclose }: Props = $props();
+
+  const layouts = $derived(presentation.model?.layouts.map((layout) => layout.name) ?? []);
+  $effect(() => presentation.layoutPictures.look(presentation.model));
 
   let menu: HTMLDivElement | undefined = $state();
   let place = $state({ x: 0, y: 0 });
@@ -50,11 +57,22 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
+    const tiles = [...(menu?.querySelectorAll<HTMLButtonElement>("[data-new-slide-layout]") ?? [])];
+    const tile = tiles.indexOf(document.activeElement as HTMLButtonElement);
+    const to = tile < 0 ? null : gridStep(event.key, tile, tiles.length, columnsOf(tiles));
+    if (to !== null) {
+      tiles[to]?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step && menu) {
       // The arrows go from one line to the next, round at the ends, as in every menu.
       const lines = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
-      const at = lines.indexOf(document.activeElement as HTMLButtonElement);
+      // Out of the pictures, over all of them.
+      const edge = event.key === "ArrowUp" ? tiles[0] : tiles.at(-1);
+      const at = lines.indexOf(tile < 0 ? (document.activeElement as HTMLButtonElement) : edge!);
       lines[(at + step + lines.length) % lines.length]?.focus();
       event.preventDefault();
       event.stopPropagation();
@@ -71,6 +89,7 @@
 
 <div
   bind:this={menu}
+  use:scrolls
   class="menu menu-box"
   role="menu"
   tabindex="-1"
@@ -113,11 +132,13 @@
   {/if}
   {#if layouts.length > 0}
     <div class="heading" role="presentation">{say("sorter.newWith")}</div>
-    {#each layouts as layout (layout)}
-      <button type="button" role="menuitem" data-new-slide-layout={layout} onclick={() => chose(() => onlayout(layout))}>
-        <span class="mark" aria-hidden="true"></span>{layout}
-      </button>
-    {/each}
+    <div class="layouts" role="presentation">
+      {#each layouts as layout (layout)}
+        <button type="button" role="menuitem" class="tile" data-new-slide-layout={layout} onclick={() => chose(() => onlayout(layout))}>
+          <LayoutTile name={layout} picture={presentation.layoutPictures.address(layout)} size={presentation.size} />
+        </button>
+      {/each}
+    </div>
   {/if}
 </div>
 
@@ -125,7 +146,29 @@
   .menu {
     position: fixed;
     z-index: 20;
-    min-width: 220px;
+    width: 330px;
+    max-height: 100vh;
+    overflow-y: auto;
+    outline: none;
+  }
+  .layouts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    min-width: 0;
+    padding: 5px;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .tile:hover,
+  .tile:focus-visible {
+    background: var(--accent-soft);
     outline: none;
   }
   .heading {

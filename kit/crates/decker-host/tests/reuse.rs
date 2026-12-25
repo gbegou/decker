@@ -191,3 +191,21 @@ fn the_slides_changed_since_a_version_are_told_with_their_pages() {
     let left = left.filter(|entry| entry.file_name().to_string_lossy().starts_with("scratch"));
     assert_eq!(left.count(), 0);
 }
+
+#[test]
+fn a_layout_has_a_picture_with_words_in_its_places() {
+    let home = tempfile::tempdir().expect("a folder");
+    let host = host(home.path());
+    let (_, session) = talk(&host, home.path(), "Talk.dks", "Ocean");
+    let words = json!({"title": "Title", "subtitle": "Subtitle", "heading": "Heading", "points": ["First", "Second"]});
+    let asked = call(&host, "LayoutPictures", json!({"session": session, "words": words}));
+    let pictures = asked["value"].as_array().unwrap_or_else(|| panic!("{asked}")).clone();
+    let names: Vec<_> = pictures.iter().map(|one| one["name"].as_str().expect("a name").to_string()).collect();
+    let layouts = ["Title slide", "Title and content", "Section", "Two content", "Comparison", "Title only", "Blank"];
+    assert_eq!(names, [&layouts[..], &["Ocean"]].concat());
+    // More words, more letters drawn: the pictures of the layouts are not the same.
+    let letters = |rank: usize| pictures[rank]["page"]["svg"].as_str().expect("a page").matches("<use").count();
+    assert!(letters(1) > letters(5) && letters(5) > letters(6), "{} {} {}", letters(1), letters(5), letters(6));
+    let closed = call(&host, "LayoutPictures", json!({"session": 99, "words": words}));
+    assert_eq!(closed["type"], "Failed");
+}

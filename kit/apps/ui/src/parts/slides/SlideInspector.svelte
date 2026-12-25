@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import type { OpenPresentation } from "../../slides/open.svelte";
-  import { findDesign, findSlide, layoutNames } from "../../slides/model";
+  import { findDesign, findSlide } from "../../slides/model";
   import { clicksOf } from "../../slides/present";
   import { chosenElements } from "../../slides/selection";
   import { cellOf } from "../../slides/tables";
@@ -102,7 +102,7 @@
       {/key}
     {:else if slide}
       {#key slide.id}
-        <SlidePanel {slide} layouts={layoutNames(presentation.model)} run={(command) => presentation.run(command)} />
+        <SlidePanel {slide} {presentation} run={(command) => presentation.run(command)} />
       {/key}
       {#if presentation.model}
         <PresentationFields meta={presentation.model.meta} run={(command) => presentation.run(command)} />

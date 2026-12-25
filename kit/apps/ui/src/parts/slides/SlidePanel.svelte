@@ -5,34 +5,23 @@
 <script lang="ts">
   import type { Slide } from "../../wire/Slide";
   import type { SlideCommand } from "../../wire/SlideCommand";
+  import type { OpenPresentation } from "../../slides/open.svelte";
   import { SLIDE, slideChanges } from "../../slides/fields";
-  import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
+  import LayoutChoice from "./LayoutChoice.svelte";
 
   interface Props {
     slide: Slide;
-    /** The layouts (and themes) the slide can use, by name. */
-    layouts: string[];
+    /** The presentation, for its layouts and their pictures. */
+    presentation: OpenPresentation;
     /** Runs a command on the slide (it is the one shown). */
     run: (command: SlideCommand) => void;
   }
-  let { slide, layouts, run }: Props = $props();
+  let { slide, presentation, run }: Props = $props();
 </script>
 
 <div class="panel" data-slide-panel={slide.id}>
-  <label>
-    <span>{say("inspect.layout")}</span>
-    <select
-      data-field="layout"
-      value={slide.attrs.layout ?? ""}
-      onchange={(event) => run({ type: "UseLayout", value: event.currentTarget.value || null })}
-    >
-      <option value="">{say("inspect.noLayout")}</option>
-      {#each layouts as name}
-        <option value={name}>{name}</option>
-      {/each}
-    </select>
-  </label>
+  <LayoutChoice {presentation} layout={slide.attrs.layout} onchoose={(layout) => run({ type: "UseLayout", value: layout })} />
   <Fields
     of={slide.attrs}
     groups={SLIDE}
@@ -47,14 +36,5 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  label > span {
-    color: var(--ink-soft);
-    font-size: var(--text-small);
   }
 </style>

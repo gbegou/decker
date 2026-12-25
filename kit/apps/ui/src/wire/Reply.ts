@@ -17,6 +17,7 @@ import type { LabelMark } from "./LabelMark";
 import type { LanguageUse } from "./LanguageUse";
 import type { LatexFormula } from "./LatexFormula";
 import type { Layout } from "./Layout";
+import type { LayoutPicture } from "./LayoutPicture";
 import type { LibraryChanged } from "./LibraryChanged";
 import type { LibraryView } from "./LibraryView";
 import type { MacroConsent } from "./MacroConsent";
@@ -127,7 +128,7 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
 /**
  * The protocol the host speaks.
  */

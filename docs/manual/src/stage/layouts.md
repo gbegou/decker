@@ -20,8 +20,17 @@ A new presentation is in **Fira Sans**, a font made to be read on a screen, and 
 change it, click a theme in this view and choose another **Font**: the list has those that come with decker and those
 of the `fonts` folder of the presentation.
 
-**New layout** and **New theme** start another. To change the layout of a slide, use the list at the top of its
-panel.
+**New layout** and **New theme** start another.
+
+## The layout of a slide
+
+**Layout**, at the top of the panel of a slide, shows the layouts as pictures: click one. With the keyboard, the arrows go
+from one to the next, and the first letter of a name goes to it. The texts of the slide go to their places in the new
+layout.
+
+![The layout of a slide, chosen among pictures](../images/stage-layout-choice.png)
+
+The menu of a slide (its **⋯** button) shows the same pictures, under **New slide**.
 
 ## Sharing layouts
 

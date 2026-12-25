@@ -126,6 +126,7 @@ pub use slides::{
 // Slides and layouts that go from one presentation to another (see `slides/reuse.rs`).
 pub use slides::{compare as compare_states, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};
 pub use slides::{create_with_layouts, Carried, OverviewSlide, ReuseError, SlidesOverview};
+pub use slides::{LayoutPicture, LayoutSamples};
 // What decker Talk presents: the moment, the covers, the ink (see `slides/presenting.rs`).
 pub use bib_entries::{
     bib_entries, bib_entries_of, bib_entries_with, BibEntries, BibEntryEdit, BibEntryField, BibEntryRow,

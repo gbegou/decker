@@ -21,6 +21,7 @@ import type { PersonSaid } from "./PersonSaid";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
+import type { SampleWords } from "./SampleWords";
 import type { SessionId } from "./SessionId";
 import type { Signer } from "./Signer";
 import type { SlideCommand } from "./SlideCommand";
@@ -592,7 +593,15 @@ slides: Array<number>,
 /**
  * Whether they take the formatting of this presentation or keep theirs.
  */
-formatting: BroughtFormatting, } } | { "type": "SlidesPictureSize", "value": { 
+formatting: BroughtFormatting, } } | { "type": "LayoutPictures", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What the places say.
+ */
+words: SampleWords, } } | { "type": "SlidesPictureSize", "value": { 
 /**
  * The session.
  */

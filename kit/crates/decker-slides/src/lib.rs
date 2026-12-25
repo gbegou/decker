@@ -29,6 +29,7 @@
 //! | File | What it holds |
 //! |---|---|
 //! | `presentation.rs` | the presentation, where elements are kept ([`Container`]) and found |
+//! | `sample.rs` | a slide for each layout, with sample words: what its picture shows |
 //! | `slide.rs` | slides |
 //! | `visibility.rs` | whether a slide is in the talk, the handout, both or neither |
 //! | `element.rs` | elements, and the texts inside them ([`Part`]) |
@@ -68,6 +69,7 @@ mod presentation;
 mod reuse;
 mod reveal;
 mod review;
+mod sample;
 mod shape;
 mod site;
 mod slide;
@@ -89,6 +91,7 @@ pub use presentation::{Container, Presentation, Section, Settings, SlidesPdf};
 pub use reuse::{Brought, BroughtFormatting, Needs};
 pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
 pub use review::{merged, CommentOn, Proposal, Proposed, Review, SlideComment, Stale};
+pub use sample::{sample_slides, SampleWords};
 pub use shape::{PathNode, Polygon, Shape, ShapeKind};
 pub use site::{SiteText, SlideSite};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};

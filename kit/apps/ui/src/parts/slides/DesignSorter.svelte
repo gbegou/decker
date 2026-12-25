@@ -1,15 +1,17 @@
 <!--
   The strip of the left side while layouts and themes are edited: the themes, then the
-  layouts (each with its theme), by name. A click shows one on the canvas, with nothing
+  layouts, each with its picture; a theme shows its colors. A click shows one on the canvas, with nothing
   of it chosen; its elements are then edited there as those of a slide.
 -->
 <script lang="ts">
   import type { CommandId, Registry } from "../../commands/registry";
   import type { Container } from "../../wire/Container";
+  import { colorsOf } from "../../slides/model";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { nothingIn, sameContainer } from "../../slides/selection";
   import { say } from "../../words/words";
   import Icon from "../../icons/Icon.svelte";
+  import LayoutTile from "./LayoutTile.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -22,18 +24,24 @@
   }
   let { presentation, commands, items: buttons = [], onleave }: Props = $props();
 
+  $effect(() => presentation.layoutPictures.look(presentation.model));
+
   /** Every theme and layout, as the canvas can show them, with what to call each. */
   const items = $derived.by(() => {
     const model = presentation.model;
+    const several = (model?.themes.length ?? 0) > 1;
     const themes = (model?.themes ?? []).map((theme) => ({
       container: { type: "Theme", value: theme.name } as Container,
       kind: say("design.theme"),
       of: null as string | null,
+      colors: colorsOf(theme),
     }));
     const layouts = (model?.layouts ?? []).map((layout) => ({
       container: { type: "Layout", value: layout.name } as Container,
       kind: say("design.layout"),
-      of: layout.theme,
+      // Which theme it has is worth a line when there are several.
+      of: several ? layout.theme : null,
+      colors: [] as string[],
     }));
     return [...themes, ...layouts];
   });
@@ -55,8 +63,13 @@
           aria-current={shown ? "true" : undefined}
           onclick={() => presentation.select(nothingIn(item.container))}
         >
-          <span class="kind">{item.kind}</span>
-          <span class="name">{item.container.value}</span>
+          {#if item.container.type === "Layout"}
+            <LayoutTile name={item.container.value} picture={presentation.layoutPictures.address(item.container.value)} size={presentation.size} />
+          {:else}
+            <span class="kind">{item.kind}</span>
+            <span class="name">{item.container.value}</span>
+            <span class="colors" aria-hidden="true">{#each item.colors as color (color)}<span style:background={color}></span>{/each}</span>
+          {/if}
           {#if item.of}<span class="of">{say("design.of", { theme: item.of })}</span>{/if}
         </button>
       </li>
@@ -83,7 +96,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0;
+    gap: 4px;
     width: 100%;
     margin-bottom: 6px;
     padding: 6px 8px;
@@ -117,5 +130,16 @@
   }
   .name {
     font-weight: 600;
+  }
+  .colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .colors span {
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
   }
 </style>

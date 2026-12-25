@@ -51,6 +51,14 @@ impl Host {
                 self.change_slides(session, move |open| brought(open.bring_slides(&other.open, &slides, formatting)))
             }),
             Call::CompareSlides { session, version, later } => self.compare_slides(session, &version, later.as_ref()),
+            Call::LayoutPictures { session, words } => {
+                // Only the copy is made on the presentation's thread.
+                let samples = self.ask_slides_later(session, move |open| open.layout_samples(&words));
+                match samples.and_then(|answer| answer.recv().ok()) {
+                    Some(samples) => Reply::LayoutPictures(samples.pictures(&self.engine)),
+                    None => Reply::Failed("The presentation was closed.".to_string()),
+                }
+            }
             Call::SlidesPictureSize { session, source } => {
                 let engine = Arc::clone(&self.engine);
                 self.ask_slides(session, Box::new(move |open| Reply::PictureSize(open.picture_size(&engine, &source))))

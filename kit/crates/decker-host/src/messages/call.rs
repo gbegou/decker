@@ -17,7 +17,7 @@ use decker_session::{
     PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
-use decker_slides::{BroughtFormatting, SlideId};
+use decker_slides::{BroughtFormatting, SampleWords, SlideId};
 use decker_typeset::pdf_pages::PagePart;
 use serde::Deserialize;
 use ts_rs::TS;
@@ -623,6 +623,14 @@ pub enum Call {
         slides: Vec<usize>,
         /// Whether they take the formatting of this presentation or keep theirs.
         formatting: BroughtFormatting,
+    },
+    /// The pictures of the layouts and themes of a presentation, to choose one: each a slide that
+    /// uses it, with these words in its places. Answered by [`Reply::LayoutPictures`].
+    LayoutPictures {
+        /// The session.
+        session: SessionId,
+        /// What the places say.
+        words: SampleWords,
     },
     /// The natural size of a picture of a presentation, by its path in the folder: what a crop
     /// is measured in. Answered by [`Reply::PictureSize`].

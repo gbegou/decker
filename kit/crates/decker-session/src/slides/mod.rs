@@ -37,6 +37,7 @@ mod history;
 mod outputs;
 mod presenting;
 mod reuse;
+mod samples;
 mod script;
 mod shown;
 mod spell;
@@ -73,6 +74,7 @@ pub use presenting::{
     Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Pointer, Presenting, Showing,
 };
 pub use reuse::{create_with_layouts, OverviewSlide, ReuseError, SlidesOverview};
+pub use samples::{LayoutPicture, LayoutSamples};
 pub use shown::{ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, TextShown};
 pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;

@@ -100,7 +100,7 @@ pages are not touched. The window's `SlideSource.design` names the layout shown;
 `Canvas.svelte` builds its selections in that container instead of a slide's, so a
 click, a rubber band, a drag, a nudge, an insert, a paste or a drop act on the
 layout's elements with the same commands. The strip on the left lists the themes and
-layouts (`DesignSorter.svelte`); with nothing chosen, the inspector shows the font,
+layouts, each by its picture (`DesignSorter.svelte`); with nothing chosen, the inspector shows the font,
 size, colors and background of the layout or theme (`DesignPanel.svelte`, sent back
 whole as `ChangeLayout` or `ChangeTheme`). The same command again goes back to the
 slide shown before. The texts of a layout's elements are not typed on the canvas (the
@@ -394,6 +394,12 @@ A **file of layouts** (`.dkl`, `Kind::Layouts` of `decker-container`) is a prese
 slides, packed as the other files are. Everything above serves it unchanged, and any presentation
 can stand in for one. Opened directly, it
 starts a new presentation with these layouts (`createFrom` in `apps/stage/src/App.svelte`).
+
+**A layout is chosen by its picture** in the strip above, in the panel of a slide (`LayoutChoice.svelte`) and for a new slide
+(`SlideMenu.svelte`). The pictures are pages of sample slides, one for each layout and theme, with words in the places
+(`decker-slides/src/sample.rs`). The window asks for them when such a list shows (`Call::LayoutPictures`,
+`ui/src/slides/layoutPictures.svelte.ts`), and again only when a layout, a theme or a setting changed. They are typeset on
+the thread of the call (`decker-session/src/slides/samples.rs`), so no key waits for them.
 
 While a layout is edited, the places of its slides are outlined on the canvas
 (`ui/src/slides/placeholders.ts`) and set in the panel. Moving one changes the slides added after, not

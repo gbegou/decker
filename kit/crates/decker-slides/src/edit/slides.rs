@@ -23,7 +23,7 @@ fn check_layout(presentation: &Presentation, name: Option<&str>) -> Result<(), E
 /// The empty text box that fills a placeholder on a new slide. Its style comes from the
 /// placeholder; it gets one empty paragraph, bulleted for a body, for the caret to stand
 /// in.
-fn placeholder_box(placeholder: &Placeholder) -> (ElementAttrs, ElementKind) {
+pub(crate) fn placeholder_box(placeholder: &Placeholder) -> (ElementAttrs, ElementKind) {
     let style = &placeholder.style;
     let bulleted = style.bullets == Some(true);
     let paragraph = Paragraph { bullet: bulleted.then_some(0), ..Paragraph::default() };

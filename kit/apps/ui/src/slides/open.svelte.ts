@@ -51,6 +51,7 @@ import { placePicture } from "./pictures";
 import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
 import { SlideFinds } from "./found.svelte";
+import { LayoutPictures } from "./layoutPictures.svelte";
 import { SlideSpell } from "./spell.svelte";
 import type { SlideSource } from "./source";
 import { OpenFile, openSession } from "../session/openFile.svelte";
@@ -101,11 +102,14 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   readonly spell: SlideSpell;
   /** The marks under what the find bar found. */
   readonly found: SlideFinds;
+  /** What each layout and theme looks like, for the lists they are chosen in. */
+  readonly layoutPictures: LayoutPictures;
 
   private constructor(backend: Backend, session: SessionId, path: string) {
     super(backend, session, path);
     this.spell = new SlideSpell(backend, session);
     this.found = new SlideFinds(backend, session);
+    this.layoutPictures = new LayoutPictures(backend, session);
   }
 
   /**
@@ -427,6 +431,7 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   async close(): Promise<void> {
     this.flush();
     this.stop();
+    this.layoutPictures.clear();
     await this.backend.call({ type: "Close", value: { session: this.session } });
   }
 

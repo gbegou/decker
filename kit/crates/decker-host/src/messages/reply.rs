@@ -19,9 +19,9 @@ use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
     BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundChange, FoundMisspelt, LabelHints, LabelMark,
-    LanguageUse, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer,
-    PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, SourceView,
-    Squiggle, Suggestion,
+    LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations,
+    NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared,
+    SlidesOverview, SourceView, Squiggle, Suggestion,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
@@ -161,6 +161,8 @@ pub enum Reply {
     SlidesOverview(Box<SlidesOverview>),
     /// What changed between two versions of a presentation. Boxed because it is large.
     SlidesCompared(Box<SlidesCompared>),
+    /// The pictures of the layouts, then of the themes, in their order.
+    LayoutPictures(Vec<LayoutPicture>),
     /// The natural size of a picture, in points; `None` for a file that is no picture.
     PictureSize(Option<decker_slides::Size>),
     /// Slides or layouts were brought: what the person should know of it.

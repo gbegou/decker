@@ -450,6 +450,14 @@ const pictures = {
     await settle(page, 400);
     return page;
   },
+  "stage-layout-choice": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    await page.locator("[data-field=layout]").click();
+    await page.locator("[data-layout-picture]").first().waitFor();
+    await settle(page);
+    return page;
+  },
   "stage-layouts": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
     await slide(page, 2);

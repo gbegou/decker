@@ -90,3 +90,49 @@ test("the layouts are left with their button, or with Escape", async () => {
   await back();
   await page.close();
 });
+
+test("a layout is chosen by its picture: in the list, in the panel of a slide, for a new slide", async () => {
+  const { page } = await rig.open();
+  // In the panel: the keys go through the pictures, Escape closes and changes nothing.
+  const field = page.locator("[data-slide-panel] [data-field=layout]");
+  assert.equal(await field.innerText(), "Title slide");
+  await field.press("Enter");
+  const choices = page.locator("[data-layout-choices]");
+  await until(async () => (await choices.locator("[data-layout-picture]").count()) === 3, "the pictures of two layouts and a theme");
+  const named = () => page.evaluate(() => document.activeElement?.getAttribute("data-layout-choice"));
+  assert.equal(await named(), "Title slide");
+  await page.keyboard.press("Home");
+  const second = await named();
+  assert.equal(second, "Title and content");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await named(), "Title slide");
+  // The first letter of a name goes to it.
+  await page.keyboard.press("o");
+  assert.equal(await named(), "Ocean");
+  await page.keyboard.press("Escape");
+  await choices.waitFor({ state: "detached" });
+  assert.equal(await field.evaluate((one) => one === document.activeElement), true, "the keyboard is back on the field");
+  assert.equal(await field.innerText(), "Title slide");
+  await field.press("Enter");
+  await choices.locator(`[data-layout-choice="${second}"]`).click();
+  await until(async () => (await field.innerText()) === second, "the slide to take the layout");
+
+  // In the menu of a slide.
+  await page.locator("[data-slide-menu-button]").first().click();
+  const menuOf = page.locator("[data-slide-menu]");
+  await until(async () => (await menuOf.locator("[data-layout-picture]").count()) === 2, "the pictures in the menu");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator("[data-slide-item]").count()) === 4, "the new slide");
+
+  // Where layouts are edited: a change of the layout is in its picture.
+  await menu(page, "Slide", "editLayouts");
+  const picture = page.locator('[data-design-item="Layout:Title slide"] img');
+  await picture.waitFor();
+  const before = await picture.getAttribute("src");
+  await page.locator('[data-design-item="Layout:Title slide"]').click();
+  await page.waitForSelector('.sheet[data-design="Title slide"] img');
+  await menu(page, "Insert", "insertRectangle");
+  await until(async () => (await picture.getAttribute("src")) !== before, "the picture to follow the layout");
+  await page.close();
+});

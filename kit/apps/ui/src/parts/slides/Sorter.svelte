@@ -75,7 +75,6 @@
 
   /** The menu open: of which slide, and where. */
   let menu: { slide: SlideId; x: number; y: number } | null = $state(null);
-  const layouts = $derived(presentation.model?.layouts.map((layout) => layout.name) ?? []);
 
   /** Opens the menu of a slide, choosing it first unless it is among those chosen. */
   function openMenu(slide: SlideId, x: number, y: number): void {
@@ -276,7 +275,7 @@
     {commands}
     items={menuItems}
     visibility={visibilityItems}
-    {layouts}
+    {presentation}
     at={menu}
     number={presentation.slides.indexOf(menu.slide) + 1}
     onlayout={onaddWith}
