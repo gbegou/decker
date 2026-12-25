@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, OpenDocument, SlidesPdf};
+use decker_session::{check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, PdfChoices, SlidesPdf};
 use decker_typeset::{write, Engine};
 
 use crate::pdf_options::PdfOptions;
@@ -29,6 +29,10 @@ pub struct Arguments {
     /// `talk.pdf`), for decker Talk
     #[arg(long)]
     notes: bool,
+    /// Chapter to write alone, with its pages and its numbers in the whole: the file the document
+    /// keeps it in, such as `chapters/tank.md`, or `tank`
+    #[arg(long, conflicts_with_all = ["typst", "pages"])]
+    chapter: Option<String>,
     /// The options of the PDF.
     #[command(flatten)]
     pdf: PdfOptions,
@@ -71,8 +75,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     if is_presentation(named.folder()) {
         return run_presentation(arguments, &named);
     }
-    // The recovery copy, if any, is not used here: the command typesets what is saved.
-    let (mut open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
+    let (mut open, named_chapter) = named.open()?;
     if arguments.typst {
         let options = open.companions().options(&open.document().meta.language);
         println!("{}", write(open.document(), &options).source);
@@ -81,15 +84,33 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let engine = Engine::new();
     let delta = open.refresh(&engine);
     report::print(open.document(), &delta.diagnostics);
-    let choices = arguments.pdf.choices(&open.document().meta);
+    let chapter = arguments.chapter.as_deref().map(|name| open.chapter_file(name)).transpose()?;
+    // The pages of `chapters/tank.md` are those of the chapter.
+    let chapter = chapter.or(named_chapter.filter(|_| arguments.pdf.is_whole()));
+    let choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
     report::print(open.document(), &check_pdf(open.document(), &choices));
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
     let pdf = open.pdf(&engine, &choices).ok_or("Could not typeset the document.")??;
-    let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().file().with_extension("pdf")));
+    let output = arguments.output.clone().unwrap_or_else(|| match &choices.chapter {
+        // Beside its text, or beside the `.dkw` file under its own name.
+        Some(file) => match named.file() {
+            Some(document) => document.with_file_name(pdf_name(file)),
+            None => open.folder().path().join(file).with_extension("pdf"),
+        },
+        None => named.pdf(open.folder().file().with_extension("pdf")),
+    });
+    if let Some(file) = &choices.chapter {
+        return save(&output, &pdf, open.pages_of_chapter(file)?);
+    }
     let all = delta.page_count;
     let count = if choices.pages.is_empty() { all } else { pages_of(&choices.pages, all)?.len() };
     save(&output, &pdf, count)
+}
+
+/// The name of the PDF of the chapter in `file`: `tank.pdf` for `chapters/tank.md`.
+fn pdf_name(file: &str) -> PathBuf {
+    Path::new(Path::new(file).file_name().unwrap_or_default()).with_extension("pdf")
 }
 
 /// Runs the command on a presentation.

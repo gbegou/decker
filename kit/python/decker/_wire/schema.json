@@ -1252,6 +1252,34 @@
         {
           "properties": {
             "type": {
+              "const": "ChapterPath",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "chapter": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "chapter"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Create",
               "type": "string"
             },
@@ -12981,6 +13009,11 @@
             "null"
           ]
         },
+        "length": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "level": {
           "format": "uint8",
           "maximum": 255,
@@ -12995,7 +13028,8 @@
         "block",
         "level",
         "title",
-        "chapter"
+        "chapter",
+        "length"
       ],
       "type": "object"
     },

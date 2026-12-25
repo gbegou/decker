@@ -57,6 +57,7 @@ mod mark;
 mod recover;
 mod scratch;
 mod stamp;
+mod waiting;
 mod working;
 mod zipped;
 
@@ -73,5 +74,6 @@ pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION
 pub use listing::CopiedText;
 pub use recover::{recover, recovered_name, Recovered};
 pub use scratch::Scratch;
+pub use waiting::Waiting;
 pub use working::{Finished, Saved, Working};
 pub use zipped::{pack, pack_with, peek, unpack};

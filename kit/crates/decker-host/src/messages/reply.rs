@@ -107,7 +107,7 @@ pub enum Reply {
     Bases(Vec<Layout>),
     /// The names of fonts, in alphabetical order.
     Fonts(Vec<String>),
-    /// The path of a file, relative to the document's folder.
+    /// The path of a file, relative to the document's folder; a whole path for [`Call::ChapterPath`].
     Path(String),
     /// The versions of the document. Boxed because it is large.
     Versions(Box<VersionList>),

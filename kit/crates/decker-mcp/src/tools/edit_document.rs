@@ -93,6 +93,14 @@ enum Edit {
         #[serde(default)]
         after: Option<u64>,
     },
+    /// Keeps chapters in files of their own, or in the main one.
+    KeepChapters {
+        /// Whether in their own.
+        in_files: bool,
+        /// Their headings; none for all.
+        #[serde(default)]
+        blocks: Vec<u64>,
+    },
     /// Changes the title block. What is left out stays.
     SetHead(Box<Head>),
     /// Changes the layout of the whole document.
@@ -209,7 +217,7 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
 
 /// The draft with every edit made on it, or why one could not be.
 fn drafted(open: &OpenDocument, edits: Vec<Edit>) -> Result<Draft, String> {
-    let mut drafting = Drafting { draft: Draft::of(open.document()), acronyms: open.companions().acronyms() };
+    let mut drafting = Drafting { open, draft: Draft::of(open.document()), acronyms: open.companions().acronyms() };
     for (rank, edit) in edits.into_iter().enumerate() {
         drafting.make(edit).map_err(|why| format!("Edit {} cannot be made, so none was: {why}", rank + 1))?;
     }
@@ -233,14 +241,16 @@ fn compared(before: &Document, after: &Document) -> Edited {
 }
 
 /// A draft with what is needed to read Markdown into it.
-struct Drafting {
+struct Drafting<'a> {
+    /// The document the draft is of.
+    open: &'a OpenDocument,
     /// The draft.
     draft: Draft,
     /// The names of the acronyms, which tell `@dns` the acronym from `@dns` the work.
     acronyms: BTreeSet<String>,
 }
 
-impl Drafting {
+impl Drafting<'_> {
     /// Makes one edit.
     fn make(&mut self, edit: Edit) -> Result<(), String> {
         match edit {
@@ -256,6 +266,11 @@ impl Drafting {
             Edit::ReplaceText { find, with, block, all } => self.replace_text(&find, &with, block, all),
             Edit::Remove { blocks } => self.remove(&blocks),
             Edit::Move { blocks, after } => self.shift(&blocks, after),
+            Edit::KeepChapters { in_files, blocks } => {
+                let headings: Vec<BlockId> = blocks.into_iter().map(BlockId).collect();
+                let made = self.open.keep_chapters(self.draft.document(), &headings, in_files);
+                made.map_err(|error| error.to_string())?.into_iter().try_for_each(|one| self.apply(one))
+            }
             Edit::SetHead(head) => self.set_head(*head),
             Edit::SetLayout { base, options } => self.set_layout(base.as_deref(), options),
         }

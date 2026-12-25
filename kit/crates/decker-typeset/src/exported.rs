@@ -4,6 +4,8 @@
 //! trust the two ways to agree on every document there can be, the source is typeset and its
 //! pages compared with decker's. If one differs, what decker typesets is exported instead: it
 //! reads worse, and it is right.
+//!
+//! The chapters a document keeps in files are exported in files too (`included.rs`), on the same condition.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -12,7 +14,7 @@ use decker_doc::{BlockId, Document};
 use decker_slides::Presentation;
 
 use crate::write::{modules, write_readable, write_readable_placed, WrittenText};
-use crate::{slides, CompileError, Compiled, Engine, FileProblem, Files, Options, DEFINITIONS_FILE};
+use crate::{included, slides, CompileError, Compiled, Engine, FileProblem, Files, Options, DEFINITIONS_FILE};
 
 /// What is exported of a document or a presentation.
 #[derive(Debug, Clone)]
@@ -28,6 +30,12 @@ pub struct Exported {
     /// The fonts of this computer the source names: the pages are the same only where they are
     /// installed.
     pub borrowed: Vec<String>,
+    /// The chapters kept in files of their own, which the source includes: the name of each file and
+    /// its text.
+    pub chapters: Vec<(String, String)>,
+    /// Whether chapters that have a file of their own in the document are in the source all the same:
+    /// in files, their pages were not decker's.
+    pub in_one_file: bool,
 }
 
 /// Typesets a document and gives the source to export. What it reads of the folder is then in
@@ -60,20 +68,34 @@ pub fn typeset_for_export(
     options.failed.clone_from(&done.failed);
     settle(&mut options, &done.written.texts, done.notations_problem.is_some(), &done.file_problems);
     options.scripts = engine.letters_of_others(&done.compiled);
-    let mut source = write_readable(document, &options);
-    let mut readable = same_pages(engine, &source, files, &options, &done.compiled);
-    if !readable && !options.scripts.is_empty() {
-        // Naming the fonts can change how a line is cut: a source without them still reads better.
-        options.scripts.clear();
-        source = write_readable(document, &options);
-        readable = same_pages(engine, &source, files, &options, &done.compiled);
-    }
+    let chapters = document.exported_chapters(&included::own_names(&options));
+    // The ways to write it, the best to read first. A rule or a path of the person's may only hold
+    // in one file, and naming the fonts of rare letters can change how a line is cut.
+    let mut ways = vec![(true, true), (false, true), (true, false), (false, false)];
+    ways.retain(|(in_files, _)| !in_files || !chapters.is_empty());
+    ways.retain(|(_, named)| *named || !options.scripts.is_empty());
+    let named = std::mem::take(&mut options.scripts);
+    let found = ways.into_iter().find_map(|(in_files, with_fonts)| {
+        let scripts = if with_fonts { named.clone() } else { BTreeMap::new() };
+        let options = Options { scripts, ..options.clone() };
+        let (source, files_of) = if in_files {
+            included::cut(document, &options, &chapters)
+        } else {
+            (write_readable(document, &options), Vec::new())
+        };
+        let same = same_pages(engine, (&source, &files_of), files, &options, &done.compiled);
+        same.then(|| (source, files_of, of_the_computer(engine, options.scripts)))
+    });
+    let readable = found.is_some();
+    let (source, chapters_written, borrowed) = found.unwrap_or_else(|| (done.written.source, Vec::new(), Vec::new()));
     Ok(Exported {
-        source: if readable { source } else { done.written.source },
+        source,
+        in_one_file: chapters_written.is_empty() && !chapters.is_empty(),
+        chapters: chapters_written,
         readable,
         without_notations: done.notations_problem.is_some(),
         file_problems: done.file_problems,
-        borrowed: if readable { of_the_computer(engine, options.scripts) } else { Vec::new() },
+        borrowed,
     })
 }
 
@@ -94,12 +116,12 @@ pub fn slides_for_export(
     settle_slides(&mut options, &done);
     options.texts.scripts = engine.letters_of_others(&done.compiled);
     let mut source = slides::write_readable(presentation, &options);
-    let mut readable = same_pages(engine, &source, files, &options.texts, &done.compiled);
+    let mut readable = same_pages(engine, (&source, &[]), files, &options.texts, &done.compiled);
     if !readable && !options.texts.scripts.is_empty() {
         // Naming the fonts can change how a line is cut: a source without them still reads better.
         options.texts.scripts.clear();
         source = slides::write_readable(presentation, &options);
-        readable = same_pages(engine, &source, files, &options.texts, &done.compiled);
+        readable = same_pages(engine, (&source, &[]), files, &options.texts, &done.compiled);
     }
     Ok(Exported {
         source: if readable { source } else { done.written.source },
@@ -107,6 +129,8 @@ pub fn slides_for_export(
         without_notations: done.notations_problem.is_some(),
         file_problems: done.file_problems,
         borrowed: if readable { of_the_computer(engine, options.texts.scripts) } else { Vec::new() },
+        chapters: Vec::new(),
+        in_one_file: false,
     })
 }
 
@@ -171,9 +195,17 @@ fn settle(options: &mut Options, texts: &[WrittenText], without_notations: bool,
     }
 }
 
-/// Whether a source gives the pages wanted, as they are seen.
-fn same_pages(engine: &Engine, source: &str, files: &Files, options: &Options, wanted: &Compiled) -> bool {
-    let compiled = match engine.compile_after(source, files, &modules(options), None) {
+/// Whether a source gives the pages wanted, as they are seen, with the files of its chapters.
+fn same_pages(
+    engine: &Engine,
+    (source, chapters): (&str, &[(String, String)]),
+    files: &Files,
+    options: &Options,
+    wanted: &Compiled,
+) -> bool {
+    let mut beside = modules(options);
+    beside.extend(chapters.iter().map(|(name, text)| (name.as_str(), text.as_str())));
+    let compiled = match engine.compile_after(source, files, &beside, None) {
         Ok(compiled) => compiled,
         Err(errors) => {
             log::warn!("Typst refuses the readable source, decker's own is exported: {errors}");

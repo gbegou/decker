@@ -50,7 +50,10 @@ impl Importer<'_> {
                 }
                 _ => {
                     self.paragraph(&mut text);
+                    let from = self.blocks.len();
                     self.block(expr);
+                    let start = self.source.range(expr.span()).map_or(0, |range| range.start);
+                    self.chapters.keep(start, &mut self.blocks, from);
                 }
             }
         }

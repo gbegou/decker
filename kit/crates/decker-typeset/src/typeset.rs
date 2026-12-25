@@ -139,17 +139,13 @@ pub fn typeset_showing(
             drawings: drawings.clone(),
             held: options.held.is_some(),
         };
-        let show = |compiled| {
-            if let Some(early) = early {
-                early(done(compiled));
-            }
-        };
+        let show = |compiled| early.map_or((), |early| early(done(compiled)));
         let show = early.map(|_| &show as Early<'_>);
         let hold = held.as_ref().is_some_and(|held| !held.is_update());
         let cut = parted.then(|| Parted { shortest: shortest(&options, &written), hold, early: show });
         let (compiled, parted) = way.compile(engine, &written, files, &modules, cut);
         let errors = match compiled {
-            Ok(compiled) => return Ok(done(compiled)),
+            Ok(compiled) => return Ok(done(from_the_chapter(compiled, &options))),
             Err(errors) => errors,
         };
         round += 1;
@@ -178,11 +174,29 @@ pub fn typeset_showing(
             way.whole = true;
             continue;
         }
+        if stuck && has_no_page_for_it(&mut options) {
+            continue;
+        }
         // Nothing more to set aside: the errors are the answer.
         if stuck {
             return Err(errors);
         }
     }
+}
+
+/// The pages of a chapter alone from where it starts: what the document's own template prints before is
+/// of the whole.
+fn from_the_chapter(mut compiled: Compiled, options: &Options) -> Compiled {
+    if options.alone.is_some() && options.template.is_some() {
+        compiled.drop_pages_before(crate::write::STARTS_HERE);
+    }
+    compiled
+}
+
+/// Leaves out the document's own template from a chapter alone that could not be typeset: one that puts
+/// the text in a box has no page for it to start on. Says whether there was one.
+fn has_no_page_for_it(options: &mut Options) -> bool {
+    options.alone.is_some() && options.template.take().is_some()
 }
 
 /// The source of a document, and whether it is to be typeset by parts. By parts, it is Typst that

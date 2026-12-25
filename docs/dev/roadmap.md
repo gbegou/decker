@@ -19,8 +19,8 @@ it when its work is merged. [Progress](progress.md) says what works today.
 A key shows at once ([speed](speed.md)), but the whole document is typeset again
 behind it. One document with chapters is [typeset by parts](architecture/typing.md#a-long-document-by-parts),
 by itself, and the numbers can [wait until they are asked](architecture/typing.md#numbers-that-wait). Left, asked for by
-the owner and [tried first](audits/2026-12-long-documents.md): chapters in files of their own, in progress above. A LaTeX thesis
-that uses `\include` should land there on import.
+the owner and [tried first](audits/2026-12-long-documents.md): to measure a real thesis of 300 pages, whole and by its
+[chapter files](architecture/chapters.md), which are built.
 
 ### Working with an AI agent: what is left
 

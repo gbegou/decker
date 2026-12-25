@@ -22,7 +22,8 @@ use crate::messages::{OpenedKind, SessionId};
 pub struct OpenedPlace {
     /// Its session.
     pub session: SessionId,
-    /// Its `.dkw` or `.dks` file, or its folder, as a full path.
+    /// Its `.dkw` or `.dks` file, or its folder, as a full path; for a chapter open alone, the path
+    /// that opens it, `thesis/chapters/tank.md` or `thesis.dkw/chapters/tank.md`.
     pub place: PathBuf,
     /// What it is.
     pub kind: OpenedKind,
@@ -52,7 +53,10 @@ impl Host {
                 .or_else(|| self.on_presentation(session, |open| (open.folder().path().to_path_buf(), false)))?,
         };
         // The full path, so that it can be compared however each was written.
-        Some(decker_session::full_path(&place))
+        let place = decker_session::full_path(&place);
+        // A chapter open alone is not the document it is of: its file, which may be in a `.dkw`.
+        let chapter = self.chapter_of(session).unwrap_or_default();
+        Some(chapter.split('/').filter(|name| !name.is_empty()).fold(place, |path, name| path.join(name)))
     }
 
     /// Runs a function on the open document of a session, and waits for its answer. It gives

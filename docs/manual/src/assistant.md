@@ -98,6 +98,11 @@ Its edits then wait in the same panel, each with a picture of the slide as it wo
 you accept or reject it. In a paper they show in the text as tracked changes. The
 themes, the layouts and the title block of a talk cannot be proposed, only changed.
 
+> Keep each chapter of my thesis in a file, then work on the one about the tank only.
+
+In a thesis with its [chapters in files](write/chapters.md), the assistant can open one chapter alone, which is
+quicker. Save the thesis first: the chapter is read from its file.
+
 What helps: say who the talk is for and how long it is; ask it to look at each slide after
 changing it; ask for a version before large changes.
 

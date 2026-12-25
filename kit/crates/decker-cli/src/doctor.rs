@@ -1,5 +1,6 @@
 //! `decker doctor`: checks an installation, one line for each thing decker needs.
 
+use decker_container::{Area, Waiting};
 use decker_host::diagnosis::{doctor, Check, Health};
 
 /// Runs the command. Fails when something decker cannot do without is missing; what is only
@@ -8,6 +9,13 @@ pub fn run() -> Result<(), String> {
     let checks = doctor();
     for check in &checks {
         println!("{}", Check::line(check));
+        // Only here: a report of a problem, which has the same lines, is sent to others.
+        if check.what == "unsaved work" {
+            for one in Waiting::all(&Area::standard()) {
+                let named = one.document.unwrap_or(one.place);
+                println!("       {}", named.display());
+            }
+        }
     }
     let missing = checks.iter().filter(|check| check.health == Health::Broken).count();
     if missing > 0 {

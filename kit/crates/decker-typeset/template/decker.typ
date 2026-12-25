@@ -570,7 +570,7 @@
 
 // Sets up the page, the text and the numbering, prints the title block, then the body.
 // `among` is what a chapter typeset alone is told of the others: how many `notes` come before it,
-// the `acronyms` they spell out, the number of the last of the `pages`.
+// how many `lines` with a number, the `acronyms` they spell out, the number of the last of the `pages`.
 #let document(layout: (:), meta: (:), acronyms: (:), own-template: false, among: (:), body) = {
   setup.update((layout: layout, meta: meta, acronyms: acronyms, among: among))
   if "acronyms" in among { acronym-used.update(among.acronyms) }
@@ -616,7 +616,9 @@
     spacing: words-of-text.paragraph-spacing * 1em,
     first-line-indent: words-of-text.indent,
   )
-  set par.line(numbering: "1") if words-of-text.line-numbers
+  // Typst has no counter of the lines to start from another number.
+  let lines-before = among.at("lines", default: 0)
+  set par.line(numbering: if lines-before == 0 { "1" } else { number => str(lines-before + number) }) if words-of-text.line-numbers
 
   // Headings. A reference to one says what it is with the words of the Word file.
   set heading(

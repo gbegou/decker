@@ -178,7 +178,7 @@ fn read_block(
         drafts.push(text_blocks::read_heading(reader, line));
         at + 1
     } else if line.trim_start().starts_with("$$") {
-        equation::read(lines, at, drafts)
+        equation::read(reader, lines, at, drafts)
     } else if line.trim_start().starts_with("```") {
         code::read(reader, lines, at, drafts)
     } else if line.trim_start().starts_with(":::") {

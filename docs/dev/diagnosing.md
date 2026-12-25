@@ -141,6 +141,9 @@ fails.
 Checks an installation, one line for each thing, and fails when something decker cannot do without is
 broken. CI runs it on both installers.
 
+It also counts the documents whose unsaved work is kept, after a crash or a computer switched off, and lists them: open
+one, and decker offers its work. The diagnostics file has the count and the folders, not the names.
+
 ## Adding to the log
 
 In Rust, any crate: `log::debug!("unpacked {count} files in {ms:.1} ms")` (add `log.workspace =

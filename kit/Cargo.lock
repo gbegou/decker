@@ -1287,6 +1287,7 @@ dependencies = [
  "decker-text",
  "decker-typeset",
  "log",
+ "proptest",
  "schemars 1.2.3",
  "serde",
  "serde_json",

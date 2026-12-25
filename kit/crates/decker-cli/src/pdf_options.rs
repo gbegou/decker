@@ -51,6 +51,11 @@ fn date(word: &str) -> Result<FileDate, String> {
 }
 
 impl PdfOptions {
+    /// Whether they leave no page out.
+    pub fn is_whole(&self) -> bool {
+        self.pages.is_none()
+    }
+
     /// The choices they make for a document with this title block.
     pub fn choices(&self, meta: &Metadata) -> PdfChoices {
         // A list given holds at least one item: `""` alone is for none.

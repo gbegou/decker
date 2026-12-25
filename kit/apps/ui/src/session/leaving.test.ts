@@ -72,3 +72,17 @@ test("changes dropped for something that failed are asked about again", async ()
   await left(leaving, file, "save");
   expect(done).toEqual(["save", "close"]);
 });
+
+test("what reads the file of a window that stays open waits until it is saved, and drops nothing", async () => {
+  for (const [answer, saves, expected] of [["save", true, true], ["save", false, false], ["stay", true, false]] as const) {
+    const { file, done } = fake({ saves });
+    const leaving = new Leaving();
+    const over = leaving.saved(file);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(leaving.asked?.stays).toBe(true);
+    leaving.asked?.answer(answer);
+    expect(await over).toBe(expected);
+    expect(done).toEqual(answer === "save" ? ["save"] : []);
+  }
+  expect(await new Leaving().saved(fake({ unsaved: false }).file)).toBe(true);
+});

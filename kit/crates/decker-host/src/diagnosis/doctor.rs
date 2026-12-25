@@ -5,8 +5,10 @@
 //! files opened with a double-click, Python for the macros. The diagnostics hold the same
 //! list, so a broken installation shows in a report of a problem.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use decker_container::{Area, Waiting};
 use decker_session::Settings;
 use decker_typeset::Engine;
 
@@ -65,7 +67,33 @@ impl Check {
 /// Looks at the installation. It takes a second or two: Python and small programs of the
 /// system are started.
 pub fn doctor() -> Vec<Check> {
-    vec![programs(), web_view(), settings_folder(), working_folders(), dictionaries(), fonts(), file_kinds(), macros()]
+    vec![
+        programs(),
+        web_view(),
+        settings_folder(),
+        working_folders(),
+        unsaved_work(&Area::standard()),
+        dictionaries(),
+        fonts(),
+        file_kinds(),
+        macros(),
+    ]
+}
+
+/// How many documents have work kept that was never saved, and where. Their names are not said here:
+/// this goes in the diagnostics a person sends. [`decker_container::Waiting`] has them.
+fn unsaved_work(area: &Area) -> Check {
+    /// What is looked at.
+    const WHAT: &str = "unsaved work";
+    let waiting = Waiting::all(area);
+    let folders: BTreeSet<_> = waiting.iter().filter_map(|one| one.place.parent()).collect();
+    let folders: Vec<String> = folders.into_iter().map(|folder| folder.display().to_string()).collect();
+    let found = match waiting.len() {
+        0 => "none kept".to_string(),
+        1 => format!("kept for 1 document, in {}: open the document to have it back", folders.join(" and ")),
+        count => format!("kept for {count} documents, in {}: open a document to have it back", folders.join(" and ")),
+    };
+    Check::good(WHAT, found)
 }
 
 /// The program of decker, and on Windows the small one beside it that a terminal starts
@@ -135,7 +163,7 @@ fn settings_folder() -> Check {
 fn working_folders() -> Check {
     /// What is looked at.
     const WHAT: &str = "working folders";
-    let area = decker_container::Area::standard();
+    let area = Area::standard();
     match writable(area.root()) {
         Ok(()) => {
             let left = std::fs::read_dir(area.root())
@@ -237,6 +265,24 @@ mod tests {
         assert!(std::fs::read_dir(folder.path().join("new")).unwrap().next().is_none(), "nothing is left");
         std::fs::write(folder.path().join("file"), "").unwrap();
         assert!(writable(&folder.path().join("file").join("inside")).is_err());
+    }
+
+    #[test]
+    fn unsaved_work_is_counted_and_its_documents_are_not_named() {
+        let place = tempfile::tempdir().unwrap();
+        let area = Area::at(&place.path().join("data").join("open"));
+        assert_eq!(unsaved_work(&area).found, "none kept");
+        for name in ["thesis", "letter"] {
+            let text = place.path().join(name).join("document.md");
+            std::fs::create_dir_all(place.path().join(name)).unwrap();
+            std::fs::write(&text, "Saved.").unwrap();
+            let mut kept = decker_container::KeptWork::beside(&area).place_of(&text).unwrap();
+            kept.prepare().unwrap();
+            std::fs::write(kept.path().join("document.md.recovery"), "More.").unwrap();
+        }
+        let said = unsaved_work(&area).found;
+        assert!(said.starts_with("kept for 2 documents, in ") && said.contains("kept: open"), "{said}");
+        assert!(!said.contains("thesis"), "{said}");
     }
 
     #[test]

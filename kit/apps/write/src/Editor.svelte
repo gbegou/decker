@@ -78,6 +78,8 @@
     onopenat: (path: string) => void;
     /** Closes the file and shows the start screen. */
     onclose: () => void;
+    /** Whether the file has all that is seen here, once the person was asked to save it. */
+    onsaved: () => Promise<boolean>;
     /** Notes that this file goes on at another path: it was saved there. */
     onmoved: (path: string) => void;
     /** Asks for a file of another format and opens it as a new document. */
@@ -85,7 +87,7 @@
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, windows, documents, onopen, oncreate, onopenat, onclose, onmoved, onimport, onsettings }: Props = $props();
+  let { backend, document, windows, documents, onopen, oncreate, onopenat, onclose, onsaved, onmoved, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -371,9 +373,8 @@
   }
 
   /** Opens a chapter alone, from its file, which must hold what is seen here. */
-  function openChapter(file: string): void {
-    if (document.modified) document.refused = say("outline.saveFirst");
-    else void work.attempt(() => documents.open(document.pathOf(file)));
+  async function openChapter(file: string): Promise<void> {
+    if (await onsaved()) await work.attempt(() => documents.open(document.pathOf(file)));
   }
 
   /** Asks for the Word file a co-author sent back and merges what they changed. */

@@ -83,8 +83,8 @@ use crate::operation::Operation;
 
 use blocks::{read_blocks, write_blocks, Draft, Placed, Reader};
 pub use files::{
-    blocks_of_chapter, join, main_of_chapter, read_again, write_chapter_alone, write_chapter_alone_placed, write_files,
-    write_files_beside, ChapterFault, Joined, Texts,
+    blocks_of_chapter, comments_of_chapter, join, main_of_chapter, read_again, write_chapter_alone,
+    write_chapter_alone_placed, write_files, write_files_beside, ChapterFault, Joined, Texts,
 };
 
 /// Why a file could not be read or written.

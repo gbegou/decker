@@ -15,6 +15,7 @@ use std::ops::Range;
 use decker_text::Text;
 use serde::Serialize;
 use ts_rs::TS;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::block::{Block, BlockAttrs, BlockKind, Heading};
 use crate::comment_ids::ids_in;
@@ -71,15 +72,17 @@ pub fn is_chapter_file_name(name: &str) -> bool {
 }
 
 /// The key two names share when they are one file on a disk that does not tell capitals
-/// apart, as those of Windows and macOS.
+/// apart, as those of Windows and macOS. macOS also takes an accent written apart from its letter for
+/// the letter with it.
 ///
 /// ```
 /// use decker_doc::same_file_key;
 ///
 /// assert_eq!(same_file_key("chapters/Tank.md"), same_file_key("chapters/tank.md"));
+/// assert_eq!(same_file_key("the\u{301}orie.md"), same_file_key("Th\u{e9}orie.md"));
 /// ```
 pub fn same_file_key(name: &str) -> String {
-    name.to_lowercase()
+    name.nfc().collect::<String>().to_lowercase().nfc().collect()
 }
 
 /// Added to the ids of the blocks that are around a chapter open alone ([`Document::cut_out`]): the
@@ -179,25 +182,28 @@ impl Document {
         chapters
     }
 
-    /// The chapter kept in a file, by itself, with the `more` blocks after it that are in its file
-    /// too ([`blocks_of_chapter`](crate::format::blocks_of_chapter)). `None` when no chapter is kept
-    /// in it, or when it could not be read.
+    /// The chapter kept in a file, by itself. `held` is how many blocks its file holds
+    /// ([`blocks_of_chapter`](crate::format::blocks_of_chapter)): a second title written in it makes
+    /// them more than the chapter has, and text of `document.md` after the chapter makes them fewer.
+    /// `None` takes the chapter as it is. Gives `None` when no chapter is kept in the file, or when it
+    /// could not be read.
     ///
     /// ```
     /// use std::collections::BTreeSet;
     ///
     /// let source = "# Tides\n\n::: {.chapter file=\"chapters/tank.md\"}\n# The tank\n\nLong.\n:::\n";
     /// let document = decker_doc::format::read(source, &BTreeSet::new())?;
-    /// let cut = document.cut_out("chapters/tank.md", 0).expect("it is there");
+    /// let cut = document.cut_out("chapters/tank.md", None).expect("it is there");
     /// assert_eq!((cut.before.len(), cut.chapter.blocks().len(), cut.after.len()), (1, 2, 0));
-    /// assert!(document.cut_out("chapters/tides.md", 0).is_none());
+    /// assert!(document.cut_out("chapters/tides.md", None).is_none());
     /// # Ok::<(), decker_doc::format::FormatError>(())
     /// ```
-    pub fn cut_out(&self, file: &str, more: usize) -> Option<CutOut> {
+    pub fn cut_out(&self, file: &str, held: Option<usize>) -> Option<CutOut> {
         let key = same_file_key(file);
         let found = self.chapter_files().into_iter().find(|one| !one.unread && same_file_key(one.file) == key)?;
         let blocks = self.blocks();
-        let (start, end) = (found.blocks.start, (found.blocks.end + more).min(blocks.len()));
+        let start = found.blocks.start;
+        let end = held.map_or(found.blocks.end, |held| (start + held.max(1)).min(blocks.len()));
         let mut chapter = self.excerpt(&blocks[start..end]);
         let marked: BTreeSet<u64> = chapter.blocks().iter().flat_map(|block| ids_in(&block.kind)).collect();
         chapter.comments = self.comments.iter().filter(|one| marked.contains(&one.id.0)).cloned().collect();
@@ -259,6 +265,61 @@ impl Document {
             if unread || free && is_chapter_file_name(file) {
                 found.push(ChapterFile { file, blocks: chapter, unread });
             }
+        }
+        found
+    }
+
+    /// The file of the chapter a person names: by its file (`chapters/tank.md`), by the name of the file
+    /// alone (`tank`), or by the label of its heading (`ch:tank`). `None` when no chapter in a file, or
+    /// more than one, is named so.
+    ///
+    /// ```
+    /// use std::collections::BTreeSet;
+    ///
+    /// let source = "::: {.chapter file=\"chapters/tank.md\"}\n# The tank {#ch:one}\n\nLong.\n:::\n";
+    /// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+    /// for name in ["chapters/tank.md", "tank", "Tank.md", "ch:one"] {
+    ///     assert_eq!(document.chapter_file_named(name), Some("chapters/tank.md"));
+    /// }
+    /// assert_eq!(document.chapter_file_named("theory"), None);
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    pub fn chapter_file_named(&self, name: &str) -> Option<&str> {
+        let named = |file: &str| same_file_key(file.trim_start_matches("./").trim_end_matches(ENDING));
+        let wanted = named(&name.replace('\\', "/"));
+        let files = self.chapter_files();
+        let whole = files.iter().find(|one| named(one.file) == wanted);
+        let label = || files.iter().find(|one| self.blocks()[one.blocks.start].attrs.label.as_deref() == Some(name));
+        if let Some(found) = whole.or_else(label) {
+            return Some(found.file);
+        }
+        let mut last = files.iter().filter(|one| named(one.file).rsplit('/').next() == Some(wanted.as_str()));
+        last.next().filter(|_| last.next().is_none()).map(|one| one.file)
+    }
+
+    /// The chapters an export puts in files of their own, each with its name there, without an ending:
+    /// `chapters/tank`. The names are those of the document, with a hyphen for what LaTeX reads as a
+    /// command or cuts a name at, and a number when `taken` or another chapter has it. A chapter that
+    /// was not read has nothing to export.
+    ///
+    /// ```
+    /// use std::collections::BTreeSet;
+    ///
+    /// let source = "::: {.chapter file=\"chapters/le 50%.md\"}\n# Half\n\nLong.\n:::\n";
+    /// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+    /// assert_eq!(document.exported_chapters(&["main"]), [("chapters/le-50-".to_string(), 0..2)]);
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    pub fn exported_chapters(&self, taken: &[&str]) -> Vec<(String, Range<usize>)> {
+        let mut taken: BTreeSet<String> = taken.iter().map(|name| same_file_key(name)).collect();
+        let mut found = Vec::new();
+        for chapter in self.chapter_files().into_iter().filter(|chapter| !chapter.unread) {
+            let kept = |letter: char| if letter.is_alphanumeric() || "/._-".contains(letter) { letter } else { '-' };
+            let plain: String = chapter.file.trim_end_matches(ENDING).nfc().map(kept).collect();
+            let mut names =
+                std::iter::once(plain.clone()).chain((2..).map(|number: usize| format!("{plain}-{number}")));
+            let name = names.find(|name| taken.insert(same_file_key(name))).unwrap_or(plain);
+            found.push((name, chapter.blocks));
         }
         found
     }

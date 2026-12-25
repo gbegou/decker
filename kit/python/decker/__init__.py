@@ -35,7 +35,7 @@ from .blocks import (
     TableColumn,
     Theorem,
 )
-from .document import Citation, Diagnostic, Document, Match, Measures, Reference, Selection, Entry, default_author
+from .document import Chapter, Citation, Diagnostic, Document, Match, Measures, Reference, Selection, Entry, default_author
 from .errors import (
     Abort,
     BlockGone,
@@ -53,13 +53,15 @@ __all__ = [
     "open", "create", "create_presentation", "import_file", "current",
     "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "PresentationSelection", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
-    "Match", "Reference", "Citation", "Entry", "Selection", "Measures", "Diagnostic",
+    "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",
     "BlockGone", "errors", "plot", "__version__",
 ]
 
 
-def open(path: str | os.PathLike[str], author: str | None = None, recover: bool = False) -> Document | Presentation:  # noqa: A001
+def open(  # noqa: A001
+    path: str | os.PathLike[str], author: str | None = None, recover: bool = False, *, chapter: str | None = None
+) -> Document | Presentation:
     """Opens a document (or presentation), kept as one file or as a folder.
 
     ``path`` is the ``.dkw`` file of a document (``.dks`` for a presentation), or the
@@ -70,12 +72,19 @@ def open(path: str | os.PathLike[str], author: str | None = None, recover: bool 
     ``DECKER_AUTHOR``). A recovery copy left by an earlier run that did not save is
     dropped, unless ``recover=True`` takes it as the document.
 
+    ``chapter`` opens one chapter alone, which is quicker in a thesis: by its file
+    (``"chapters/tank.md"``), the name of that file (``"tank"``) or the label of its heading. The
+    chapter has the numbers of the whole, and ``save()`` writes its file only. The path of that file
+    does the same.
+
     Raises :class:`ProgramNotFound` when the ``decker`` program cannot be found, and
     :class:`Refused` when the path holds nothing decker can open.
     """
     host = shared.acquire()
     try:
         where = Path(path).resolve()
+        if chapter is not None:
+            where = Path(host.call({"type": "ChapterPath", "value": {"path": str(where), "chapter": chapter}})["value"])
         opened = host.call({"type": "Open", "value": {"path": str(where), "author": author or default_author()}})
         value = opened["value"]
         session = int(value["session"])

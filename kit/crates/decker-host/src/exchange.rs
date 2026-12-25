@@ -5,7 +5,7 @@ use crate::messages::{ExportFormat, OutlineEntry, Reply};
 use decker_doc::{BlockKind, Part};
 use decker_session::{Folder, PdfChoices};
 use decker_typeset::Engine;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 // For the links of the documentation only.
 #[cfg(doc)]
@@ -29,14 +29,16 @@ pub(crate) fn picture_from(folder: &Folder, name: &str, data: &str) -> Reply {
 /// The headings of a document.
 pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
     let document = open.document();
-    let chapters: BTreeSet<usize> = document.chapters().into_iter().map(|chapter| chapter.start).collect();
+    let chapters: BTreeMap<usize, usize> =
+        document.chapters().into_iter().map(|chapter| (chapter.start, chapter.len())).collect();
     let files: BTreeMap<usize, &str> =
         document.chapter_files().iter().map(|chapter| (chapter.blocks.start, chapter.file)).collect();
     let headings = document.blocks().iter().enumerate().filter_map(|(rank, block)| match &block.kind {
         BlockKind::Heading(heading) => {
             let title = block.kind.text(&Part::Body).map(decker_text::Text::to_plain).unwrap_or_default();
-            let (chapter, file) = (chapters.contains(&rank), files.get(&rank).map(ToString::to_string));
-            Some(OutlineEntry { block: block.id, level: heading.level, title, chapter, file })
+            let length = chapters.get(&rank).copied().unwrap_or_default();
+            let file = files.get(&rank).map(ToString::to_string);
+            Some(OutlineEntry { block: block.id, level: heading.level, title, chapter: length > 0, length, file })
         }
         _ => None,
     });
@@ -68,8 +70,15 @@ pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoice
     Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)) }
 }
 
-/// Writes a document in another format.
-pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFormat, path: &str) -> Reply {
+/// Writes a document in another format. `chapter` is the file of the chapter whose window asks, if one
+/// does.
+pub(crate) fn export(
+    open: &decker_session::OpenDocument,
+    engine: &Engine,
+    format: ExportFormat,
+    path: &str,
+    chapter: Option<&str>,
+) -> Reply {
     let (document, companions) = (open.document(), open.companions());
     let done = match format {
         ExportFormat::TypstProject => {
@@ -80,7 +89,7 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, forma
         }
         ExportFormat::Latex => {
             let notations = companions.notations.as_ref();
-            decker_convert::latex::export(document, notations, open.folder().path(), Path::new(path))
+            decker_convert::latex::export_for(document, notations, open.folder().path(), Path::new(path), chapter)
                 .map(|(written, _)| written.diagnostics)
         }
         ExportFormat::Word => {

@@ -2,9 +2,9 @@
 
 use decker_text::markdown::Attrs;
 
-use crate::block::{BlockAttrs, BlockKind, Equation};
+use crate::block::{BlockAttrs, BlockKind, Equation, Paragraph};
 
-use super::blocks::Draft;
+use super::blocks::{Draft, Reader};
 use super::syntax::{join_attrs, read_common, split_attrs, write_common};
 
 /// The sign that opens and closes a displayed formula.
@@ -31,12 +31,14 @@ pub(super) fn write(equation: &Equation, block: &BlockAttrs) -> Vec<String> {
     lines
 }
 
-/// Reads the formula that starts at line `at`, and gives the line after it.
-pub(super) fn read(lines: &[&str], at: usize, drafts: &mut Vec<Draft>) -> usize {
+/// Reads the formula that starts at line `at`, and gives the line after it. Words after the closing
+/// `$$` that are no attributes are the paragraph that follows: a file written by hand has them, and
+/// none may be lost.
+pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<Draft>) -> usize {
     let opening = lines[at].trim_start()[FENCE.len()..].to_string();
     // On one line: `$$ source $$ {attributes}`.
     if let Some(close) = opening.find(FENCE) {
-        drafts.push(draft(opening[..close].trim(), &opening[close + FENCE.len()..]));
+        add(reader, opening[..close].trim(), &opening[close + FENCE.len()..], drafts);
         return at + 1;
     }
     // On several: everything up to the line that starts with `$$`, or to the end.
@@ -44,16 +46,21 @@ pub(super) fn read(lines: &[&str], at: usize, drafts: &mut Vec<Draft>) -> usize 
     let mut source: Vec<&str> = vec![opening.trim()];
     source.extend(&lines[at + 1..at + 1 + inside]);
     let closing = lines.get(at + 1 + inside).map_or("", |line| &line.trim_start()[FENCE.len()..]);
-    drafts.push(draft(source.join("\n").trim(), closing));
+    add(reader, source.join("\n").trim(), closing, drafts);
     (at + 2 + inside).min(lines.len())
 }
 
-/// A formula from its source and what follows the closing `$$`.
-fn draft(source: &str, after: &str) -> Draft {
-    let attrs = split_attrs(after).1.unwrap_or_default();
+/// Adds a formula, from its source and what follows the closing `$$`.
+fn add(reader: &Reader, source: &str, after: &str, drafts: &mut Vec<Draft>) {
+    let (words, attrs) = split_attrs(after);
+    let attrs = attrs.unwrap_or_default();
     let mut block = BlockAttrs::default();
     read_common(&attrs, &mut block);
     let numbered = !(attrs.has("unnumbered") || attrs.has("-"));
     let alt = attrs.get("alt").unwrap_or_default().to_string();
-    (block, BlockKind::Equation(Equation { source: source.to_string(), numbered, alt }))
+    drafts.push((block, BlockKind::Equation(Equation { source: source.to_string(), numbered, alt })));
+    if !words.trim().is_empty() {
+        let text = reader.text(words.trim());
+        drafts.push((BlockAttrs::default(), BlockKind::Paragraph(Paragraph { text })));
+    }
 }

@@ -235,10 +235,10 @@ mod tests {
             assert!(!tool.input.to_string().contains("$ref"), "{} refers", tool.name);
         }
         // What an assistant must keep in mind to know all the tools: about four letters to a
-        // token, so some 14,000 tokens. It was 56,000 before the options of a PDF. What repeats
+        // token, so some 14,000 tokens. It was 56,000 before the options of a PDF, 58,000 before the chapters in files. What repeats
         // itself is taken out of the schemas first (see `schema::plain`): raise this for something
         // people ask for, not for longer words.
         let size: usize = tools.iter().map(|tool| tool.listed().to_string().len()).sum();
-        assert!(size < 58_000, "the tools take {size} letters to describe");
+        assert!(size < 58_500, "the tools take {size} letters to describe");
     }
 }

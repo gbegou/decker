@@ -29,6 +29,7 @@ use crate::area::{name_for, Area};
 use crate::full_path::existing_path;
 use crate::mark::Mark;
 use crate::stamp::bytes_stamp;
+use crate::waiting::Waiting;
 
 /// The name of the folder of the kept work, in the data folder of decker.
 const FOLDER: &str = "kept";
@@ -123,6 +124,12 @@ impl KeptWork {
         let source = folder.join(file.file_name()?);
         let path = self.root.join(name_for(&source));
         Some(KeptPlace { root: self.root.clone(), path, note: Note::of(&source) })
+    }
+
+    /// The work there is, of every document: see [`crate::Waiting`].
+    pub(crate) fn waiting(&self) -> impl Iterator<Item = Waiting> {
+        let places = folders(&self.root).into_iter().filter(|place| !copies(place).is_empty());
+        places.map(|place| Waiting { document: Note::read(&place).map(|note| note.source), place })
     }
 
     /// Removes the work of documents that were found gone 180 days ago, and

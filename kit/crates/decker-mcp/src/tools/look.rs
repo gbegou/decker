@@ -6,6 +6,7 @@
 //! it has in `document.md` and in which `edit_document` takes it back. A presentation is read by
 //! `slides_read.rs`, which these tools call.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use decker_doc::{Block, BlockId, BlockKind, Document, Part};
@@ -41,6 +42,9 @@ struct Listing {}
 struct Opening {
     /// The path of a .dkw or .dks file, or of the folder of a document.
     document: String,
+    /// A chapter kept in a file, to open alone: its file or label. The answer gives its path.
+    #[serde(default)]
+    chapter: Option<String>,
     /// For a document with work a crash left unsaved: `take` it or `drop` it, as the person
     /// chooses.
     #[serde(default)]
@@ -241,7 +245,11 @@ fn word(kind: &OpenedKind) -> &'static str {
 
 /// Opens a document and says what it is.
 fn open(desk: &Desk, caller: &Caller, asked: Opening) -> Answer {
-    let found = desk.open(caller, &asked.document)?;
+    let document = match &asked.chapter {
+        Some(chapter) => desk.chapter(caller, &asked.document, chapter)?,
+        None => asked.document,
+    };
+    let found = desk.open(caller, &document)?;
     let session = found.opened.session;
     if let Some(recovery) = asked.recovery {
         desk.recover(session, recovery == Recovery::Take);
@@ -285,6 +293,12 @@ fn summary(open: &OpenDocument) -> String {
         let (changes, comments) = (review.changes.len(), review.comments.len());
         lines.push(format!("To review: {changes} change(s) that wait, {comments} comment(s): `read_review`."));
     }
+    if let Some(file) = open.chapter_alone() {
+        lines.push(format!(
+            "This is one chapter, {file}. The title block, the layout and the other chapters are changed in the \
+             whole document."
+        ));
+    }
     if document.meta.track_changes {
         lines.push("Changes are tracked: every edit shows as a change to accept.".to_string());
     }
@@ -303,6 +317,8 @@ fn headings(open: &OpenDocument, from: Option<u64>) -> Result<String, String> {
     if let (0, Some(first)) = (start, first) {
         lines.push(format!("[{}] (before the first heading)", first.id.0));
     }
+    let files: BTreeMap<BlockId, &str> =
+        document.chapter_files().iter().map(|one| (document.blocks()[one.blocks.start].id, one.file)).collect();
     for block in &document.blocks()[start..] {
         let BlockKind::Heading(heading) = &block.kind else { continue };
         if lines.len() == LINES {
@@ -312,7 +328,8 @@ fn headings(open: &OpenDocument, from: Option<u64>) -> Result<String, String> {
         let words = decker_session::count_section(document, block.id).words;
         let indent = "  ".repeat(usize::from(heading.level.saturating_sub(1)));
         let label = block.attrs.label.as_ref().map(|label| format!(" {{#{label}}}")).unwrap_or_default();
-        lines.push(format!("{indent}[{}] {}{label} ({words} words)", block.id.0, heading.text.to_plain()));
+        let file = files.get(&block.id).map(|file| format!(" in {file}")).unwrap_or_default();
+        lines.push(format!("{indent}[{}] {}{label} ({words} words){file}", block.id.0, heading.text.to_plain()));
     }
     if lines.is_empty() {
         lines.push("The document is empty: `edit_document` with an `insert` starts it.".to_string());

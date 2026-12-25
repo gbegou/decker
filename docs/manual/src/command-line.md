@@ -35,6 +35,14 @@ decker typeset paper.dkw --title "Tides" --author "Ana Le Gall" --keyword waves
 decker typeset paper.dkw --date none          no date in the metadata
 ```
 
+A thesis with its [chapters in files](write/chapters.md) can be typeset one chapter at a time, with the numbers of the
+whole:
+
+```text
+decker typeset thesis --chapter tank          the chapter in chapters/tank.md
+decker typeset thesis/chapters/tank.md        the same
+```
+
 For a blind review, two options go together:
 
 ```text
@@ -97,5 +105,8 @@ See [Your bibliography library](library/bibliography.md).
 decker doctor                                 checks the installation
 decker diagnose -o problem.zip                a file to send with your question
 ```
+
+`doctor` also lists the documents whose unsaved work decker keeps, after a crash for example. Open one, and decker offers
+its work.
 
 See [When something goes wrong](trouble.md).

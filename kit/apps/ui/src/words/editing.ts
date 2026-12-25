@@ -198,6 +198,7 @@ export const editing = {
   "closeFile.help": help("Close the document and go back to the start screen."),
   "leave.question": question("Save the changes to {name}?"),
   "leave.hint": hint("Changes that are not saved are lost."),
+  "leave.first": hint("The chapter is opened from its file."),
   "leave.drop": command("Don't save"),
   "newDocument": command("New document…"),
   "newDocument.help": help("Create a document. Its pictures and its versions are kept in the same file."),

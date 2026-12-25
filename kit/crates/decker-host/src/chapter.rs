@@ -68,6 +68,19 @@ pub fn place_of(path: &Path) -> PathBuf {
 }
 
 impl Host {
+    /// The path that opens a chapter of the document at `path` alone, or a sentence. The document is
+    /// read from its files, whether it is open or not.
+    pub(crate) fn chapter_path(&self, path: &Path, name: &str) -> Result<String, String> {
+        let is_file = Home::of(path).is_file();
+        let copy = if is_file { Some(self.private_copy(path)?) } else { None };
+        let folder = copy.as_ref().map_or(path, |copy| copy.folder());
+        let (open, _) = OpenDocument::open(folder, "").map_err(|error| error.to_string())?;
+        let file = open.chapter_file(name)?;
+        let above = if is_file { path.to_path_buf() } else { open.folder().path().to_path_buf() };
+        // Name by name, for the separators of the system.
+        Ok(file.split('/').fold(above, |path, name| path.join(name)).display().to_string())
+    }
+
     /// Opens a chapter of a `.dkw` file, whose file in the archive is `inside`.
     pub(crate) fn open_chapter_in(&self, file: &Path, inside: &Path, author: &str) -> Reply {
         let shared = self.working_on(file);

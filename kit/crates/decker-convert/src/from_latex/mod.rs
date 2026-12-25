@@ -53,6 +53,7 @@ use std::path::Path;
 use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
 use decker_tex::{inline_inputs, Node, NodeKind, Reader, Span};
 
+use crate::chapters::{Chapters, Put};
 use crate::ConvertError;
 
 /// How deep `\input` files may read other files before reading stops: a file that
@@ -107,6 +108,8 @@ struct Importer<'a> {
     reviewers: BTreeMap<String, String>,
     /// The files beside the source: its pictures, its bibliography.
     beside: &'a Beside<'a>,
+    /// The files `\include` put in the source.
+    chapters: Chapters,
     /// The environments already reported as unknown.
     unknown_environments: BTreeSet<String>,
     /// The commands already reported as unknown: each is said once.
@@ -137,7 +140,7 @@ struct Importer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn read(source: &str, file: &str) -> Imported {
-    read_with(source, file, &Beside { picture: &|_| None, file: &|_| None, bbl: None })
+    read_with(source, file, &Beside { picture: &|_| None, file: &|_| None, bbl: None, included: &[] })
 }
 
 /// What the importer may read beside the source: [`read`] has nothing beside it,
@@ -151,6 +154,8 @@ struct Beside<'a> {
     /// The text of the file BibTeX made beside the source, if there is one: the entries
     /// are read from it when the `.bib` file is not there.
     bbl: Option<&'a str>,
+    /// The files put in the source by `\include`: each chapter in them keeps a file of its own.
+    included: &'a [Put],
 }
 
 /// Reads LaTeX source as [`read`] does, with the files beside it.
@@ -174,6 +179,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         acronyms: BTreeSet::new(),
         reviewers: marked::reviewers(&tree),
         beside,
+        chapters: Chapters::of(beside.included),
         unknown_environments: BTreeSet::new(),
         unknown: BTreeSet::new(),
         block_language: None,
@@ -203,6 +209,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         let end = importer.document.blocks().len();
         importer.document.insert(end, attrs, kind);
     }
+    crate::chapters::name(&mut importer.document);
     let mut files = importer.document.meta.bibliography.clone();
     files.extend(importer.pictures);
     let mut seen = BTreeSet::new();
@@ -238,7 +245,10 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let bbl = std::fs::read(from.with_extension("bbl")).ok().map(decode);
     let has_bib = |text: &str| !text.contains("\\bibliography{") || bib_files_exist(folder, text);
     let bbl = bbl.filter(|_| !has_bib(&inlined.text));
+    let without_ending = |name: &str| name.strip_suffix(".tex").unwrap_or(name).to_string();
+    let included: Vec<Put> = inlined.included.iter().map(|one| (without_ending(&one.name), one.text.clone())).collect();
     let beside = Beside {
+        included: &included,
         picture: &|picture| picture_file(folder, picture),
         file: &|name| crate::files::readable(folder, name).and_then(|path| std::fs::read(path).ok()).map(decode),
         bbl: bbl.as_deref(),
@@ -248,6 +258,11 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
         crate::files::write(to, made, text.as_bytes())?;
     }
     keep_class(&imported.document, &inlined.text, folder, to)?;
+    if inlined.text.contains("\\includeonly") {
+        let place = Place::File { name: name.clone(), line: None };
+        let message = "The source prints some of its chapters only (\\includeonly): all of them were imported.";
+        imported.diagnostics.push(Diagnostic::note("latex.includeonly", place, message));
+    }
     for problem in &inlined.problems {
         let place = Place::File { name: name.clone(), line: Some(problem.line(&inlined.text)) };
         imported.diagnostics.push(Diagnostic::warning(problem.kind.code(), place, problem.message.clone()));

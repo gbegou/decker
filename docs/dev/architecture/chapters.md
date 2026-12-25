@@ -1,7 +1,7 @@
 # Chapters in files of their own
 
 How a thesis is kept as a main document and one file per chapter, how a chapter opens alone, and what this changes in
-the model, the files, the versions and the sharing. **It is being built** (December 2026): see
+the model, the files, the versions and the sharing. **It is built** (December 2026): see
 [what is there](#in-what-order).
 
 The decision everything follows from: **the files are how a document is kept, not what it is.** In memory a document
@@ -61,6 +61,8 @@ The tank is 30 m long.
 | Names of pictures start from the folder of the main document, as in LaTeX | a paragraph can move to another chapter and keep its figure |
 | Comments are numbered from 1 in each chapter file; the whole gives them the numbers after those of `document.md` | two people can both add the first comment of their chapter |
 | A chapter written inside its division of `document.md` stays there, and its file is not read | nothing typed by hand is lost |
+| An empty file is a chapter with an empty title | somebody is about to write it |
+| What `document.md` has after a chapter, before the next title, is of that chapter: the next save puts it in its file | the document has no other place for it |
 | A file with a second heading of level 1 gives that one to `document.md`; one without a heading gets an empty one | one chapter per file, and what a file holds stays in it |
 | A name stays in the folder, ends in `.md`, has no `..`, and does not go through a link out of the folder. Another is refused | a document that comes by mail must not read or write elsewhere |
 | A new file takes its name from the label or the title, with `-2` when it is taken, capitals or not. A new title does not rename it | the history of a file stays readable |
@@ -169,7 +171,7 @@ letter by letter in every layout):
 | | From | Out of date |
 |---|---|---|
 | Sections, formulas, figures, tables, theorems; the order of the works cited; labels and captions | the other chapter files, read at the opening (they are not typeset) and when they change | never, but for what others have not saved |
-| The first page of each chapter, the pages of its labels | `chapters/.places`, written when the main document shows what is saved | until the main document is next open |
+| The first page of each chapter, the pages of its labels, the lines numbered before it | `chapters/.places`, written when the main document shows what is saved | until the main document is next open |
 
 Without `.places` the chapter starts on page 1 and a reference to a page elsewhere prints "•". The file can be deleted,
 goes in the `.dkw`, where it does not count as unsaved work, and stays out of the versions, where it would make a
@@ -178,8 +180,10 @@ conflict each time.
 For the typesetter (`Options::alone`): the counters start where the chapter starts, a reference out of the chapter is
 its number as text, and the works cited before it are cited unseen, so that Typst gives "[12]" to the twelfth. A test
 compares the pages of each chapter alone with those of the whole, as `parts.rs` does. The bibliography is not printed.
-Two things are not as in the whole: line numbers start at 1, and a document with a Typst template of its own is shown
-without it, since a template has the title page and everything else.
+The lines, when they are numbered, go on from the number in `.places` (Typst has no counter of them to read: the
+numbers printed are counted, `line_numbers.rs`). A document with a Typst template of its own has it alone too: the
+template prints the title block and nobody else knows where, so the chapter is put on the page after, and the pages
+before are dropped. A template that puts the text in a box has no such page, and is left out.
 
 **In the main document there is nothing to add for "this chapter only".** It is typeset by parts already, and with
 [Number on demand](typing.md#numbers-that-wait) the others are left alone.
@@ -204,16 +208,27 @@ With plain git, two people in two chapters never meet: that is the case it is ma
 
 - **LaTeX, import.** `\include{tank}` whose file starts a `\chapter` (or a `\section` in a class without chapters)
   becomes a chapter file of the same name. A file with several is one file for each. One without any, and `\input`, are
-  put in place as today. `\includeonly` is noted in the report: all chapters are read.
+  put in place as before. `\includeonly` is noted in the report: all chapters are read.
 - **LaTeX, export.** `main.tex` with `\include{chapters/tank}` (`\input` in a class without chapters, where `\include`
   would start a page), and one `.tex` for each. From the window of a chapter, `\includeonly{chapters/tank}` is written
-  too, in a line of its own that says what to remove.
-- **Typst, export.** `main.typ` with `#include "chapters/tank.typ"`, and one `.typ` for each.
+  too, in a line of its own that says what to remove. Each file starts with `% !TeX root`, for the editors that
+  typeset from it.
+- **Typst, export.** `main.typ` with `#include "chapters/tank.typ"`, and one `.typ` for each, which imports the names it
+  uses. The pages are compared with decker's own, as for any export: when they are only the same in one file, one file
+  is written, and the report says so (`typst.one-file`).
+- **Typst, import.** `#include` of a file that starts with a heading 1 becomes a chapter file of the same name.
 - **Word, pandoc, Markdown, PDF**: the whole, as today. Word asks nothing on import: the command splits it after.
-- **Command line**: `decker typeset thesis --chapter chapters/tank.md`; `decker check` covers the files.
-- **Python**: `doc.chapters` (title, file, blocks), `doc.keep_in_files()`, `decker.open("thesis", chapter="tank")`.
-- **Assistants**: `chapter` in the tool that opens, the file beside each chapter in the outline, one operation to keep
-  chapters in files. Everything else works on the whole.
+- **A name for a chapter** is taken the same way everywhere (`Document::chapter_file_named`): its file
+  (`chapters/tank.md`), the name of the file (`tank`), or the label of its heading.
+- **Command line**: `decker typeset thesis --chapter tank`; the path of a chapter file, `thesis/chapters/tank.md`, does
+  the same. `decker check` covers the files, `decker info` shows them.
+- **Python**: `doc.chapters` (title, file, blocks), `doc.keep_in_files()`, `doc.keep_in_main()`,
+  `decker.open("thesis", chapter="tank")`, `export_pdf(chapter="tank")`.
+- **Assistants**: `chapter` in `open_document`, which answers with the path of the chapter, and in the PDF options of
+  `export`; the file beside each chapter in `outline`; the edit `keep_chapters`. A chapter whose header names a document
+  outside the folders given is asked about, since that document is read with it.
+- Python and assistants find the path to open with `Call::ChapterPath`. A draft of a chapter alone that changes what is
+  of the whole document is refused (`OpenDocument::take_draft`), as the commands are.
 
 ## What it costs
 
@@ -229,7 +244,7 @@ With plain git, two people in two chapters never meet: that is the case it is ma
    promises run again with chapters in files. *Built.*
 3. **The main window**: the commands, the outline, Problems, the manual. *Built. Useful by itself from here.*
 4. **A chapter alone**: the scope, the numbers, `.places`, the window. *Built.*
-5. **LaTeX and Typst, the command line, Python, assistants.**
+5. **LaTeX and Typst, the command line, Python, assistants.** *Built.*
 
 ## What was chosen
 

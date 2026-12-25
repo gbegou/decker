@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, OpenDocument};
+use decker_session::is_presentation;
 use decker_typeset::Engine;
 
 use crate::place::Named;
@@ -85,7 +85,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     if is_presentation(named.folder()) {
         return export_slides::run(arguments, &named);
     }
-    let (open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
+    let (open, chapter) = named.open()?;
     let (document, companions) = (open.document(), open.companions());
     let folder = open.folder().path();
     let output = match &arguments.output {
@@ -94,7 +94,8 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     };
     let files = match arguments.to {
         Format::Latex => {
-            let exported = decker_convert::latex::export(document, companions.notations.as_ref(), folder, &output);
+            let notations = companions.notations.as_ref();
+            let exported = decker_convert::latex::export_for(document, notations, folder, &output, chapter.as_deref());
             let (written, files) = exported.map_err(|error| error.to_string())?;
             report::print(document, &written.diagnostics);
             files

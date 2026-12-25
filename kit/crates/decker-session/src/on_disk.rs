@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use decker_doc::format::{
-    blocks_of_chapter, join, read_again, write_chapter_alone, write_files_beside, ChapterFault, FormatError, Joined,
-    Texts,
+    blocks_of_chapter, comments_of_chapter, join, read_again, write_chapter_alone, write_files_beside, ChapterFault,
+    FormatError, Joined, Texts,
 };
 use decker_doc::{is_chapter_file_name, same_file_key, BlockKind, Diagnostic, Document, Place};
 
@@ -218,15 +218,22 @@ impl OnDisk {
         let Ok(texts) = self.texts(folder, document) else { return };
         let blocks: BTreeMap<&str, usize> =
             document.chapter_files().iter().map(|chapter| (chapter.file, chapter.blocks.len())).collect();
-        // Whether what is of the text of the document here is in the file of a chapter there.
+        // Whether what is of the text of the document here is in the file of a chapter there, or
+        // the other way round.
         let mut spilled = false;
         for (name, text) in texts.chapters {
             let kept = self.chapters.get_mut(&name).filter(|_| only.is_none_or(|only| only.contains(&name)));
             let Some(kept) = kept else { continue };
             let held = blocks.get(name.as_str()).copied().unwrap_or(0);
-            if self.only.is_none() && kept.raw != text && blocks_of_chapter(&kept.raw) > held {
-                // Were the chapter alone written, its last blocks would be nowhere on the disk: it
-                // is written with the text of the document, which has them from then on.
+            let spills = || {
+                blocks_of_chapter(&kept.raw) != held
+                    || comments_of_chapter(&kept.raw).len() > comments_of_chapter(&text).len()
+            };
+            if self.only.is_none() && kept.raw != text && spills() {
+                // The last blocks of the file, or its comments without a passage, go to the text of
+                // the document; what the text of the document has after the chapter goes to the
+                // file. Were one of the two written without the other, these would be nowhere on
+                // the disk.
                 spilled = true;
                 kept.written = None;
             } else {

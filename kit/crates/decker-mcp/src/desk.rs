@@ -15,7 +15,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use decker_host::{Call, Host, OpenedKind, OpenedPlace, Reply, SessionId};
-use decker_session::{Done, OpenDocument, OpenPresentation, Settled};
+use decker_session::{ChapterAt, Done, OpenDocument, OpenPresentation, Settled};
 
 use crate::access;
 use crate::consent::Caller;
@@ -82,11 +82,13 @@ impl Desk {
 
     /// The document that is open at a full path, if there is one.
     pub fn open_at(&self, path: &Path) -> Option<OpenedPlace> {
-        // A folder may be named by the file in it.
-        self.host
-            .opened_places()
-            .into_iter()
-            .find(|opened| opened.place == path || path.parent() == Some(&opened.place))
+        let mut places = self.host.opened_places();
+        if let Some(rank) = places.iter().position(|opened| opened.place == path) {
+            return Some(places.swap_remove(rank));
+        }
+        // A folder may be named by the file in it, unless that file is one of its chapters.
+        let folder = path.parent().filter(|_| ChapterAt::of(path).is_none())?;
+        places.into_iter().find(|opened| opened.place == folder)
     }
 
     /// The document of a tool, opened if it has to be. It stops when a crash left work that
@@ -114,6 +116,11 @@ impl Desk {
     pub fn open(&self, caller: &Caller, document: &str) -> Result<Found, Stop> {
         let path = access::resolve(caller, document)?;
         access::permit(caller, &path, "work on")?;
+        // The file of a chapter says itself where its document is, which is read with it.
+        if let Some(chapter) = ChapterAt::of(&path) {
+            let main = decker_session::existing_path(&chapter.main).unwrap_or(chapter.main);
+            access::permit(caller, &main, "work on")?;
+        }
         if let Some(opened) = self.open_at(&path) {
             return Ok(Found { opened, fresh: false });
         }
@@ -135,6 +142,24 @@ impl Desk {
             }
             Reply::Failed(why) => Err(refuse(format!("{why} `list_documents` shows what can be opened."))),
             _ => Err(refuse("The document could not be opened.")),
+        }
+    }
+
+    /// The path that opens a chapter of a document alone. The chapter is read from its file, so what is
+    /// not saved of the document would not be in it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Desk::find`], or a refusal that says which chapters there are, or to save first.
+    pub fn chapter(&self, caller: &Caller, document: &str, chapter: &str) -> Result<String, Stop> {
+        let path = access::resolve(caller, document)?;
+        access::permit(caller, &path, "work on")?;
+        if self.holds_unsaved(&path) {
+            return Err(refuse("The document has edits that are not saved: `save` it, then open the chapter."));
+        }
+        match self.call(Call::ChapterPath { path: path.display().to_string(), chapter: chapter.to_string() })? {
+            Reply::Path(path) => Ok(path),
+            _ => Err(refuse("The chapter could not be found.")),
         }
     }
 

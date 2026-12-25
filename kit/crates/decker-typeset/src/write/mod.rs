@@ -42,6 +42,7 @@ use crate::source::{Call, Content, Piece, Placed, Value};
 
 pub(crate) use alone::{write_alone, AllPrinted, Counted, Neighbour, Printed, WrittenAlone};
 pub(crate) use blocks::{referable_labels, BLOCK_LABEL};
+pub(crate) use chapter::STARTS_HERE;
 pub use chapter::{ChapterAlone, ChapterPlaces};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};

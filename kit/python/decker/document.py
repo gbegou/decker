@@ -26,7 +26,7 @@ from ._text import places, plain, runs
 from ._transport import Link, shared
 from .blocks import Block, Figure, Table, make_block, mentions, new_picture, table_kind
 from .errors import BlockGone, DeckerError, Refused, StaleMatch
-from .records import Citation, Diagnostic, Measures, Reference, Selection, Entry
+from .records import Chapter, Citation, Diagnostic, Measures, Reference, Selection, Entry
 
 #: The formats a document can be written in besides PDF, as the program names them.
 _FORMATS = {"typst": "TypstProject", "latex": "Latex", "word": "Word", "pandoc": "Pandoc"}
@@ -175,6 +175,20 @@ class Document:
         """The headings, in order; only those of a ``level`` if one is given."""
         found = [block for block in self.blocks if block.kind == "Heading"]
         return [block for block in found if level is None or block.data["level"] == level]  # type: ignore[attr-defined]
+
+    @property
+    def chapters(self) -> list[Chapter]:
+        """The chapters, in order: the title of each, the file it is kept in if it has one, its
+        blocks. In a paper a chapter is a section."""
+        self._flush()
+        blocks = self.blocks
+        ranks = {block.id: rank for rank, block in enumerate(blocks)}
+        found = []
+        for entry in self._call("Outline")["value"]:
+            if entry["chapter"]:
+                start = ranks[entry["block"]]
+                found.append(Chapter(entry["title"], entry["file"], blocks[start : start + entry["length"]]))
+        return found
 
     def figures(self) -> list[Figure]:
         """The figures."""
@@ -434,6 +448,16 @@ class Document:
         query = {"words": words, "match_case": case, "whole_words": whole_words}
         self._run({"type": "ReplaceAll", "value": {"query": query, "with": with_}})
 
+    def keep_in_files(self, *chapters: Chapter | Block) -> None:
+        """Keeps chapters in files of their own, ``chapters/tank.md``, named after the label or the
+        title of each; all of them when none is given. The files are written by :meth:`save`. A chapter
+        that has a file keeps it."""
+        self._run({"type": "KeepInFiles", "value": {"chapters": [_heading_of(one) for one in chapters]}})
+
+    def keep_in_main(self, *chapters: Chapter | Block) -> None:
+        """Keeps chapters in the main file again; all of them when none is given."""
+        self._run({"type": "KeepInMain", "value": {"chapters": [_heading_of(one) for one in chapters]}})
+
     def undo(self) -> None:
         """Undoes the last step, as the person's Undo does."""
         self._flush()
@@ -454,6 +478,7 @@ class Document:
         *,
         standard: str | None = None,
         pages: str | None = None,
+        chapter: str | None = None,
         tagged: bool = True,
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
@@ -466,6 +491,8 @@ class Document:
         - ``standard``: ``"a-2b"`` (PDF/A, for archives), ``"ua-1"`` (PDF/UA, for screen readers),
           another level of PDF/A, or ``""`` for a plain PDF. :meth:`check_pdf` says what is missing.
         - ``pages``: some of the pages, counted from 1: ``"1-3, 7"``.
+        - ``chapter``: the pages of one chapter that has a file, with the numbers they have in the
+          whole: ``"chapters/tank.md"``, ``"tank"``, or the label of its heading.
         - ``tagged=False`` leaves out the accessibility tags.
         - ``anonymous=True``: no title, author, subject, keywords or date in the metadata, and
           nothing of the camera in the pictures; ``hide_authors=True`` leaves the authors out of the
@@ -474,8 +501,10 @@ class Document:
           (``"2026-12-24"``, a ``datetime.date``, ``"none"``, ``"automatic"``). ``""`` or ``[]``
           writes nothing, ``None`` follows the title block.
         """
+        if pages and chapter:
+            raise ValueError("Give pages or a chapter, not both.")
         self.settle()
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, chapter=chapter, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
         self._call("ExportPdf", path=str(Path(path).resolve()), choices=asked)
 
     def check_pdf(
@@ -666,6 +695,11 @@ def default_author() -> str:
 def _id_of(block: Block | int | None) -> int | None:
     """The identity of a block given as an object, a number or nothing."""
     return block.id if isinstance(block, Block) else block
+
+
+def _heading_of(chapter: Chapter | Block) -> int:
+    """The identity of the heading of a chapter, given as such or by its heading."""
+    return (chapter.blocks[0] if isinstance(chapter, Chapter) else chapter).id
 
 
 def _attrs(label: str | None) -> dict[str, Any]:

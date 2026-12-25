@@ -74,6 +74,8 @@ pub struct OutlineEntry {
     pub title: String,
     /// Whether it starts a chapter, which can be kept in a file of its own.
     pub chapter: bool,
+    /// How many blocks this chapter has, its heading among them; 0 when it starts none.
+    pub length: usize,
     /// The file its chapter is kept in, if it has one.
     pub file: Option<String>,
 }

@@ -456,6 +456,29 @@ fn a_link_out_of_the_folder_is_neither_read_nor_written() {
 }
 
 #[test]
+fn text_of_the_main_file_after_a_chapter_is_not_lost_when_the_main_file_is_saved() {
+    let main = "Before.\n\n::: {.chapter file=\"chapters/tank.md\"}\n:::\n\nTyped after it by hand.\n";
+    let place = folder(&[("document.md", main), ("chapters/tank.md", &chapter("Tank", "Deep."))]);
+    let mut document = open(place.path());
+    type_in(&mut document, "Before.", "Long ");
+    document.save().expect("saved");
+    // It is in the chapter: the document has no other place for it.
+    assert!(files(place.path())["chapters/tank.md"].ends_with("Deep.\n\nTyped after it by hand.\n"));
+    assert_eq!(words(&open(place.path())), "Long Before.|Tank|Deep.|Typed after it by hand.");
+}
+
+#[test]
+fn an_empty_file_is_a_chapter_to_write() {
+    let place = thesis();
+    write_outside(place.path(), "chapters/tank.md", "");
+    let mut document = open(place.path());
+    assert_eq!((words(&document).as_str(), problems(&document).len()), ("Before.||Theory|Long.", 0));
+    type_in(&mut document, "", "Tank");
+    document.save().expect("saved");
+    assert_eq!(files(place.path())["chapters/tank.md"], "+++\nmain = \"../document.md\"\n+++\n\n# Tank\n");
+}
+
+#[test]
 fn a_second_chapter_written_in_the_file_of_one_is_not_lost_when_the_first_is_saved() {
     let place = thesis();
     let two = format!("{}\n# Runs\n\nForty of them.\n", chapter("The tank", "Long."));

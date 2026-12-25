@@ -10,6 +10,7 @@
 //! Layouts: Title slide, Title and text (theme Deep)
 //! ```
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use decker_doc::{BlockKind, Metadata};
@@ -40,10 +41,13 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let document = open.document();
     heading(&document.meta);
     println!("{}, {}", counted(count(document).words, "word"), counted(document.blocks().len(), "block"));
-    for block in document.blocks() {
+    let files: BTreeMap<usize, &str> =
+        document.chapter_files().iter().map(|chapter| (chapter.blocks.start, chapter.file)).collect();
+    for (rank, block) in document.blocks().iter().enumerate() {
         if let BlockKind::Heading(heading) = &block.kind {
-            // Two spaces for each level: the outline.
-            println!("{}{}", "  ".repeat(usize::from(heading.level)), heading.text.to_plain());
+            // Two spaces for each level: the outline. A chapter kept in a file is followed by its name.
+            let file = files.get(&rank).map(|file| format!("  ({file})")).unwrap_or_default();
+            println!("{}{}{file}", "  ".repeat(usize::from(heading.level)), heading.text.to_plain());
         }
     }
     Ok(())

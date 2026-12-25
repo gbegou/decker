@@ -48,7 +48,16 @@ path: string,
 /**
  * The name that signs tracked changes and comments.
  */
-author: string, } } | { "type": "Create", "value": { 
+author: string, } } | { "type": "ChapterPath", "value": { 
+/**
+ * The path of the document: a `.dkw` file, or a folder (or the file inside it).
+ */
+path: string, 
+/**
+ * The chapter: its file (`chapters/tank.md`), the name of the file alone (`tank`), or the
+ * label of its heading.
+ */
+chapter: string, } } | { "type": "Create", "value": { 
 /**
  * The file or the folder of the new document.
  */

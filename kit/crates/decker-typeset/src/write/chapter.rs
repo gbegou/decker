@@ -12,6 +12,10 @@
 //! | the acronyms spelled out before | the template is told |
 //! | the pages | [`ChapterPlaces`], which the last whole typesetting gave |
 //!
+//! The template of the document's own, when it has one, is applied as in the whole. It prints the title
+//! block, and only it knows where: the chapter starts on the page after, and the pages before are
+//! dropped once typeset ([`ChapterAlone`] and `typeset.rs`).
+//!
 //! The title block and the list of works cited are not printed. The notes kept for the end are,
 //! since it is on the page that a person changes them.
 
@@ -26,6 +30,9 @@ use super::held::{reference_words, NEW};
 use super::{Content, Piece, Writer};
 use crate::source::{Call, Value};
 
+/// The label of where a chapter alone starts, after what its document's own template prints.
+pub(crate) const STARTS_HERE: &str = "decker-chapter-starts";
+
 /// On which pages things are in the whole document, as last typeset.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChapterPlaces {
@@ -33,6 +40,8 @@ pub struct ChapterPlaces {
     pub first: Option<usize>,
     /// The number of the last page of the document.
     pub pages: Option<usize>,
+    /// How many lines have a number before the chapter, when lines have one.
+    pub lines: usize,
     /// The number of the page of each label.
     pub labels: BTreeMap<String, usize>,
 }
@@ -123,6 +132,9 @@ impl ChapterAlone {
             (String::from("notes"), Value::from(self.counted.notes)),
             (String::from("acronyms"), Value::Array(self.acronyms.iter().map(|key| Value::string(key)).collect())),
         ];
+        if self.places.lines > 0 {
+            told.push((String::from("lines"), Value::from(self.places.lines)));
+        }
         if let Some(pages) = self.places.pages {
             told.push((String::from("pages"), Value::from(pages)));
         }
@@ -161,7 +173,12 @@ impl Writer<'_> {
             self.appendices = true;
             content.rule(Call::new("decker.among-appendices"));
         }
-        let mut markup = alone.counted.markup();
+        let mut markup = String::new();
+        if self.options.template.is_some() {
+            // What the template printed is on the pages before.
+            markup.push_str(&format!("#pagebreak(weak: true)\n#metadata(none)<{STARTS_HERE}>\n"));
+        }
+        markup.push_str(&alone.counted.markup());
         if alone.counted.appendices {
             markup.push_str("#decker.in-appendix.update(true)\n");
         }

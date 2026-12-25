@@ -15,6 +15,10 @@ All in the File menu.
 After an export a line under the toolbar says where the file is, and lists what could not be written as it
 was.
 
+A thesis with its [chapters in files](chapters.md) is exported to LaTeX and Typst with a file for each chapter too, in
+`chapters/`. From the window of one chapter, the LaTeX folder typesets that chapter only, until you remove the line
+`\includeonly` of `main.tex`. When the Typst pages would not be the same in several files, decker writes one, and says so.
+
 ## PDF options
 
 **Export as PDF…** first asks how. Left as it is, it writes a plain PDF of all the pages.

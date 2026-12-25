@@ -24,6 +24,9 @@
 //! Typst, which decker typesets as it is, and noted. In a text, what decker cannot hold
 //! is kept as its source, and reported.
 //!
+//! A file that `#include "chapters/tank.typ"` names is read in its place, and a chapter in it keeps a
+//! file of its own (`included.rs`, `../chapters.rs`).
+//!
 //! The modules are read in this order: this file (the interface and what the others
 //! share), `blocks.rs` (the markup, block by block), `calls.rs` (the functions that make
 //! blocks: figures, tables…), `exported.rs` (the functions of decker's own template), `cited.rs` (its citations), `inline.rs` (the texts, written as decker's Markdown and
@@ -33,6 +36,7 @@ mod blocks;
 mod calls;
 mod cited;
 mod exported;
+mod included;
 mod inline;
 mod languages;
 
@@ -48,6 +52,7 @@ use decker_text::markdown::Names;
 use decker_text::Text;
 use decker_typeset::DEFINITIONS_FILE;
 
+use crate::chapters::Chapters;
 use crate::{ConvertError, Imported};
 
 /// What the functions of this module share while a document is read.
@@ -82,6 +87,8 @@ struct Importer<'a> {
     appendix_next: bool,
     /// What was already reported, so that each thing is said once.
     reported: BTreeSet<String>,
+    /// The files `#include` put in the source.
+    chapters: Chapters,
     /// What was not understood, and what was done instead.
     diagnostics: Vec<Diagnostic>,
 }
@@ -100,14 +107,21 @@ struct Importer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn read(source: &str, file: &str) -> Imported {
+    read_with(source, file, &|_| None)
+}
+
+/// Reads a source as [`read`] does, with the files it includes, which `beside` gives by their names.
+fn read_with(source: &str, file: &str, beside: &(dyn Fn(&str) -> Option<String> + Sync)) -> Imported {
     // Typst's parser calls itself for each level of nesting, so it is given much room, and
     // refused what would need more: a full stack ends the whole program.
     let imported = if is_too_deep(source) {
         None
     } else {
         std::thread::scope(|scope| {
-            let reading =
-                std::thread::Builder::new().stack_size(ROOM).spawn_scoped(scope, || read_within(source, file)).ok()?;
+            let reading = std::thread::Builder::new()
+                .stack_size(ROOM)
+                .spawn_scoped(scope, || read_within(source, file, beside))
+                .ok()?;
             // A panic goes on in the caller, as if there were no thread.
             Some(reading.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
         })
@@ -154,7 +168,11 @@ fn kept_as_code(source: &str, file: &str) -> Imported {
 }
 
 /// Reads a source on the thread it is called on, which must have the room.
-fn read_within(source: &str, file: &str) -> Imported {
+fn read_within(source: &str, file: &str, beside: &dyn Fn(&str) -> Option<String>) -> Imported {
+    let (source, put) = included::put_in(source, beside);
+    if is_too_deep(&source) {
+        return kept_as_code(&source, file);
+    }
     let source = Source::detached(source);
     let mut importer = Importer {
         source: &source,
@@ -171,6 +189,7 @@ fn read_within(source: &str, file: &str) -> Imported {
         exported: false,
         appendix_next: false,
         reported: BTreeSet::new(),
+        chapters: Chapters::of(&put),
         diagnostics: Vec::new(),
     };
     for error in source.root().errors() {
@@ -186,6 +205,7 @@ fn read_within(source: &str, file: &str) -> Imported {
     for (attrs, kind) in std::mem::take(&mut importer.blocks) {
         document.insert(usize::MAX, attrs, kind);
     }
+    crate::chapters::name(&mut document);
     let mut files = crate::files::companions(&document);
     // A file of the same name in the document's folder is brought into it without an import.
     let imports = |name: &str| source.text().contains(&format!("#import \"{name}\""));
@@ -210,7 +230,12 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let source = String::from_utf8_lossy(&bytes);
     let folder = from.parent().unwrap_or(Path::new("."));
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut imported = read(&source, &name);
+    // Only sources of Typst: any other file is not put in a text.
+    let beside = |name: &str| {
+        let path = crate::files::readable(folder, name).filter(|_| name.ends_with(".typ"))?;
+        String::from_utf8(std::fs::read(path).ok()?).ok()
+    };
+    let mut imported = read_with(&source, &name, &beside);
     crate::files::bring(folder, to, &mut imported, "typst.missing-file", "Typst source")?;
     Ok(imported)
 }

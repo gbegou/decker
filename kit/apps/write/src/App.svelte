@@ -81,6 +81,9 @@
     });
   }
 
+  /** Whether the file has all that the window shows, once the person was asked to save it. */
+  const saved = async (): Promise<boolean> => !!document && leaving.saved(document);
+
   /** The Close command: the window of a chapter, made for it alone, goes with it. */
   async function closeFile(): Promise<void> {
     await close();
@@ -236,7 +239,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void closeFile()} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void closeFile()} onsaved={saved} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->

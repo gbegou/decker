@@ -22,6 +22,10 @@ title: string,
  */
 chapter: boolean, 
 /**
+ * How many blocks this chapter has, its heading among them; 0 when it starts none.
+ */
+length: number, 
+/**
  * The file its chapter is kept in, if it has one.
  */
 file: string | null, };

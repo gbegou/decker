@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use decker_container::{Area, ContainerError, Home, Working};
+use decker_session::OpenDocument;
 
 /// A document or presentation named by the person, ready to be read.
 pub struct Named {
@@ -49,6 +50,24 @@ impl Named {
         &self.folder
     }
 
+    /// Opens the document as an app does, whole: when the path is that of the file of a chapter, gives
+    /// this file too, as the document names it.
+    ///
+    /// # Errors
+    ///
+    /// A message for the terminal when it cannot be read.
+    pub fn open(&self) -> Result<(OpenDocument, Option<String>), String> {
+        // The recovery copy, if any, is not used here: the commands work on what is saved.
+        let (open, _) = OpenDocument::open(&self.folder, "").map_err(|error| error.to_string())?;
+        let Some(chapter) = open.chapter_alone().map(str::to_string) else { return Ok((open, None)) };
+        Ok((open.whole().map_err(|error| error.to_string())?, Some(chapter)))
+    }
+
+    /// The file, when the document is one.
+    pub fn file(&self) -> Option<&Path> {
+        self.file.as_deref()
+    }
+
     /// Where the PDF of a document or presentation goes when the person gave no place:
     /// beside a file, with its name and `.pdf`; for a folder, `in_folder` (the usual place).
     pub fn pdf(&self, in_folder: PathBuf) -> PathBuf {
@@ -87,6 +106,19 @@ impl Named {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_file_of_a_chapter_names_its_document_and_the_chapter() {
+        let place = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(place.path().join("chapters")).unwrap();
+        let main = "::: {.chapter file=\"chapters/tank.md\"}\n:::\n\n# Theory\n";
+        std::fs::write(place.path().join("document.md"), main).unwrap();
+        let tank = place.path().join("chapters/tank.md");
+        std::fs::write(&tank, "+++\nmain = \"../document.md\"\n+++\n\n# Tank\n").unwrap();
+        let (open, chapter) = Named::of(&tank).unwrap().open().unwrap();
+        assert_eq!((open.document().chapters().len(), chapter.as_deref()), (2, Some("chapters/tank.md")));
+        assert_eq!(Named::of(place.path()).unwrap().open().unwrap().1, None);
+    }
 
     #[test]
     fn a_folder_and_a_file_are_read_the_same_way_with_names_beside_them() {

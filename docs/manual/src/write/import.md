@@ -20,6 +20,9 @@ Labels keep their names (`eq:energy`). One with a space or a sign that decker do
 cross-references, and is in that list. So is a label on one line of an aligned formula: decker gives the
 formula one number, and the cross-reference leads to it.
 
+A thesis cut with `\include` (LaTeX) or `#include` (Typst) keeps [a file for each chapter](chapters.md), with the same
+names.
+
 What usually needs a look after a LaTeX import: commands of your own that do something unusual, figures
 drawn in LaTeX (TikZ), and tables with much hand-made spacing.
 

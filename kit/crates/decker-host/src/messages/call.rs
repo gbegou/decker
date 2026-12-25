@@ -45,6 +45,15 @@ pub enum Call {
         /// The name that signs tracked changes and comments.
         author: String,
     },
+    /// Which path opens one chapter of a document alone, with [`Call::Open`]. Answered by
+    /// [`Reply::Path`], a whole path, or by a sentence that says which chapters are in files.
+    ChapterPath {
+        /// The path of the document: a `.dkw` file, or a folder (or the file inside it).
+        path: String,
+        /// The chapter: its file (`chapters/tank.md`), the name of the file alone (`tank`), or the
+        /// label of its heading.
+        chapter: String,
+    },
     /// Make a new document: a `.dkw` file when the path ends so, otherwise a folder, which
     /// is made if it is not there. Answered by [`Reply::Done`]; the window then opens it
     /// with [`Call::Open`]. Refused when the file or the folder holds a document already.

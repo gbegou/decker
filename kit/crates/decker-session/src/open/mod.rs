@@ -16,7 +16,7 @@ use ts_rs::TS;
 
 use decker_container::KeptWork;
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
-use decker_doc::{same_file_key, Document, Position};
+use decker_doc::{Document, Position};
 use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest};
 
 use crate::chapter_at::ChapterAt;
@@ -39,6 +39,7 @@ mod apply;
 mod assistant;
 mod bibliography;
 mod changes;
+mod chapters;
 mod found;
 mod input;
 mod label_marks;
@@ -67,16 +68,17 @@ pub use spell::Squiggle;
 /// Typing goes on as one step of undo until the person stops for this long.
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_secs(2);
 
-/// The pages a chapter kept in a file is on, counted from 0.
-fn pages_of_chapter(document: &Document, geometry: &Geometry, file: &str) -> Result<Vec<usize>, String> {
-    let key = same_file_key(file);
-    let found = document.chapter_files().into_iter().find(|one| !one.unread && same_file_key(one.file) == key);
-    let found = found.ok_or_else(|| format!("{file} is not a chapter of this document."))?;
+/// The pages a chapter kept in a file is on, counted from 0. `name` is one a person gives it, as
+/// [`Document::chapter_file_named`] takes them.
+fn pages_of_chapter(document: &Document, geometry: &Geometry, name: &str) -> Result<Vec<usize>, String> {
+    let file = document.chapter_file_named(name);
+    let found = document.chapter_files().into_iter().find(|one| !one.unread && Some(one.file) == file);
+    let found = found.ok_or_else(|| format!("{name} is not a chapter of this document."))?;
     let spots = document.blocks()[found.blocks].iter().filter_map(|block| geometry.block(block.id));
     let pages: Vec<usize> = spots.flat_map(|spot| spot.boxes.iter().map(|spot| spot.page)).collect();
     match (pages.iter().min(), pages.iter().max()) {
         (Some(first), Some(last)) => Ok((*first..=*last).collect()),
-        _ => Err(format!("The chapter in {file} is on no page.")),
+        _ => Err(format!("The chapter in {name} is on no page.")),
     }
 }
 
@@ -436,6 +438,16 @@ impl OpenDocument {
         let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
         let geometry = Geometry::read(&whole.compiled, &whole.written);
         Some(write(&whole.compiled, Some(&geometry)).and_then(|pdf| pdf.map_err(|error| error.to_string())))
+    }
+
+    /// On how many pages the chapter kept in `file` is, as last typeset.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when it is not a chapter of the document or is on no page.
+    pub fn pages_of_chapter(&self, file: &str) -> Result<usize, String> {
+        let geometry = self.view.geometry().ok_or("The document has no pages.")?;
+        Ok(pages_of_chapter(&self.document, geometry, file)?.len())
     }
 
     /// The words a PDF would give to a displayed formula of this document; `None` for one that

@@ -8,6 +8,7 @@
 //! ```text
 //! exported/
 //!   main.typ         the document
+//!   chapters/…       the chapters the document keeps in files, which main.typ includes
 //!   decker.typ       decker's template: the functions main.typ calls
 //!   slides.typ       those of slides, for a presentation
 //!   notations.typ    the notations, when the document has some
@@ -89,9 +90,10 @@ fn write(
     out: (&Path, Cleaner),
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     let (to, mut cleaner) = out;
-    let Exported { source, without_notations, file_problems, borrowed, .. } = exported;
+    let Exported { source, without_notations, file_problems, borrowed, chapters, in_one_file, .. } = exported;
     let source_names_slide_font = source.contains(&format!("\"{SLIDE_FONT}\""));
     let mut written = vec![(MAIN_FILE.to_string(), source.into_bytes())];
+    written.extend(chapters.into_iter().map(|(name, text)| (name, text.into_bytes())));
     written.extend(templates.iter().map(|(name, text)| ((*name).to_string(), text.as_bytes().to_vec())));
     if let (Some(notations), false) = (&options.notations, without_notations) {
         written.push((NOTATIONS_MODULE.to_string(), notations.clone().into_bytes()));
@@ -117,6 +119,10 @@ fn write(
         crate::files::write(to, name, content)?;
     }
     let mut said = cleaner.finish();
+    if in_one_file {
+        let message = "The chapters are all in main.typ: in files of their own, the pages would differ.";
+        said.push(Diagnostic::note("typst.one-file", Place::Document, message));
+    }
     said.extend(borrowed.iter().map(|family| {
         let message =
             format!("Some letters are printed with {family}, a font of this computer that is not in the project.");

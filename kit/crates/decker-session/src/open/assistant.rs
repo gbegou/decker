@@ -17,7 +17,8 @@ impl OpenDocument {
     ///
     /// # Errors
     ///
-    /// [`EditError`] when the draft is not one of this document.
+    /// [`EditError`] when the draft is not one of this document, or changes what is of the whole
+    /// document in a chapter open alone.
     pub fn take_draft(
         &mut self,
         name: &str,
@@ -25,6 +26,7 @@ impl OpenDocument {
         author: &str,
         propose: bool,
     ) -> Result<Option<Done>, EditError> {
+        self.refuse_draft(draft.document())?;
         let stamp = Stamp { author: author.to_string(), date: crate::clock::now() };
         let tracked = propose || self.document.meta.track_changes;
         let mut editor = Editor::new(&mut self.document, stamp);

@@ -8,13 +8,27 @@ use decker_text::Change;
 use super::formula::formula;
 use super::{escape, Writer};
 
+/// The names, without their ending, no chapter can have: those of the files of the export itself.
+const OWN_NAMES: [&str; 2] = ["main", "notations"];
+
 impl Writer<'_> {
     /// The body of the document: every block, then the entries cited when the document
     /// cites some and does not say where to list them.
     pub(super) fn body(&mut self) -> String {
         let document = self.document;
         let mut out = String::new();
-        self.blocks(document.blocks(), &mut out);
+        let mut written = 0;
+        for (name, blocks) in document.exported_chapters(&OWN_NAMES) {
+            self.blocks(&document.blocks()[written..blocks.start], &mut out);
+            self.opener.clear();
+            let start = out.len();
+            self.blocks(&document.blocks()[blocks.clone()], &mut out);
+            // What starts the main matter or the appendices is for all that follows: it stays in main.tex.
+            let opener = if out[start..].starts_with(&self.opener) { self.opener.len() } else { 0 };
+            self.chapters.push((name, start + opener..out.len()));
+            written = blocks.end;
+        }
+        self.blocks(&document.blocks()[written..], &mut out);
         if self.cited && !self.listed {
             out.push_str(&self.bibliography());
             out.push_str("\n\n");
@@ -119,6 +133,9 @@ impl Writer<'_> {
             // From here on LaTeX numbers the headings with letters.
             self.appendix = true;
             out.push_str("\\appendix\n\n");
+        }
+        if self.opener.is_empty() {
+            self.opener.clone_from(&out);
         }
         let star = if heading.numbered { "" } else { "*" };
         let title = self.text(&heading.text, block.id);

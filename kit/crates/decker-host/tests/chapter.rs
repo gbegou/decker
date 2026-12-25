@@ -81,6 +81,26 @@ fn the_reply_names_the_chapter_and_where_the_whole_document_is() {
 }
 
 #[test]
+fn a_chapter_alone_and_its_document_are_two_places() {
+    let place = Place::new();
+    let (host, _received) = place.host();
+    for whole in [thesis(&place), thesis_file(&place, &host)] {
+        let asked = json!({"type": "ChapterPath", "value": {"path": whole, "chapter": "tank"}});
+        let answer = call(&host, asked);
+        assert_eq!(answer["type"], "Path", "{answer}");
+        let tank = PathBuf::from(answer["value"].as_str().expect("a path"));
+        let sessions = [open(&host, &whole), open(&host, &tank)];
+        let places = host.opened_places();
+        let whole = decker_session::full_path(&whole);
+        assert_eq!(places[0].place, whole);
+        assert_eq!(places[1].place, whole.join("chapters").join("tank.md"));
+        sessions.into_iter().for_each(|session| close(&host, session));
+    }
+    let missing = json!({"type": "ChapterPath", "value": {"path": thesis(&place), "chapter": "sea"}});
+    assert!(refused(&call(&host, missing)).contains("chapters/tank.md"));
+}
+
+#[test]
 fn a_chapter_of_a_file_is_saved_in_the_file_beside_the_window_of_the_whole() {
     let place = Place::new();
     let (host, _received) = place.host();
@@ -256,13 +276,15 @@ fn a_chapter_gives_the_pdf_of_the_whole_or_its_own_pages_and_the_other_files_of_
     let done =
         call(&host, json!({"type": "Export", "value": {"session": tank, "format": "TypstProject", "path": typst}}));
     assert_eq!(done["type"], "Exported", "{done}");
-    let written: String = std::fs::read_dir(&typst)
+    let written = |name: &str| std::fs::read_to_string(typst.join(name)).expect("a text");
+    assert!(written("main.typ").contains("#include \"chapters/tank.typ\""), "{}", written("main.typ"));
+    assert!(written("chapters/tank.typ").contains("Shallow water."), "{}", written("chapters/tank.typ"));
+    let whole: String = std::fs::read_dir(typst.join("chapters"))
         .expect("a folder")
         .flatten()
-        .filter(|entry| entry.path().extension().is_some_and(|end| end == "typ"))
         .map(|entry| std::fs::read_to_string(entry.path()).expect("a text"))
         .collect();
-    assert!(written.contains("Long waves.") && written.contains("Shallow water."), "{written}");
+    assert!(whole.contains("Long waves."), "{whole}");
     let on_disk = std::fs::read_to_string(folder.join("chapters/tank.md")).expect("a text");
     assert!(on_disk.contains("Deep water."), "nothing was saved");
 }

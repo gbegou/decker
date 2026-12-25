@@ -79,6 +79,8 @@ struct PdfAsked {
     standard: Option<String>,
     /// The pages, such as `1-3, 7`.
     pages: String,
+    /// Only a chapter kept in a file: its file or label.
+    chapter: Option<String>,
     /// Whether it has accessibility tags; true if left out.
     tagged: bool,
     /// No metadata, and none in the pictures: for a blind review.
@@ -95,6 +97,7 @@ impl Default for PdfAsked {
         PdfAsked {
             standard: None,
             pages: String::new(),
+            chapter: None,
             tagged: true,
             anonymous: None,
             hide_authors: None,
@@ -113,7 +116,7 @@ impl PdfAsked {
             standard: self.standard,
             tagged: self.tagged,
             pages: self.pages,
-            chapter: None,
+            chapter: self.chapter,
             metadata: Some(self.metadata.over(kept, self.anonymous)),
             hide_authors: self.hide_authors,
         })
@@ -132,6 +135,9 @@ struct PdfPlan {
 /// Works out what is asked of a PDF of an open document or presentation.
 fn plan(desk: &Desk, opened: &OpenedPlace, asked: PdfAsked) -> Result<PdfPlan, Stop> {
     let session = opened.session;
+    if asked.chapter.is_some() && opened.kind == OpenedKind::Presentation {
+        return Err(refuse("`chapter` is for documents."));
+    }
     let kept = if opened.kind == OpenedKind::Presentation {
         desk.read_presentation(session, |open| open.presentation().meta.file.clone())?
     } else {

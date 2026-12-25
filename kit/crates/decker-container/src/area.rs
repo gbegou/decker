@@ -106,6 +106,12 @@ pub(crate) fn name_for(source: &Path) -> String {
     format!("{:016x}", bytes_stamp(key.as_bytes()))
 }
 
+/// Whether a folder of the area is of no file: a private copy, or what a command makes something in.
+pub(crate) fn is_view_or_scratch(root: &Path) -> bool {
+    let name = root.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    name.starts_with("view-") || name.starts_with("scratch-")
+}
+
 /// Removes the folder of a file when nobody uses it and it holds nothing unsaved. Says
 /// whether it did.
 fn forget_if_idle(root: &Path) -> bool {
@@ -116,8 +122,7 @@ fn forget_if_idle(root: &Path) -> bool {
     if lock.try_lock().is_err() {
         return false;
     }
-    let name = root.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let idle = if name.starts_with("view-") || name.starts_with("scratch-") {
+    let idle = if is_view_or_scratch(root) {
         true
     } else {
         match read_note(root) {

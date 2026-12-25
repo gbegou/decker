@@ -32,6 +32,7 @@
 //! shows after the export or the import. `docs/dev/architecture/formats.md` tells more.
 
 mod anonymous;
+mod chapters;
 mod cited;
 pub mod docx;
 mod drawings;

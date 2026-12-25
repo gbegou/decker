@@ -29,6 +29,7 @@
 
 mod blocks;
 mod entries;
+mod files;
 mod floats;
 mod formula;
 mod guide;
@@ -39,6 +40,7 @@ mod preamble;
 mod title;
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 use std::path::Path;
 
 use decker_doc::{Diagnostic, Document, Place};
@@ -72,6 +74,11 @@ pub struct Written {
     pub languages: BTreeSet<&'static str>,
     /// The program the source is written for.
     pub engine: Engine,
+    /// The chapters kept in files of their own: the name of each without its ending, and the bytes of
+    /// `tex` it is. An export writes them in files (`files.rs`).
+    chapters: Vec<(String, Range<usize>)>,
+    /// Whether the class has chapters: they are then read with `\include`, which starts a page.
+    has_chapters: bool,
 }
 
 /// What the functions of this module share while a document is written.
@@ -96,6 +103,11 @@ struct Writer<'a> {
     front: bool,
     /// Whether an appendix was started: `\appendix` is written once.
     appendix: bool,
+    /// What was written before the first heading of the chapter being written that starts a part of the
+    /// document: `\appendix`, the change of the numbers of the pages.
+    opener: String,
+    /// See [`Written::chapters`]; the bytes are those of the body.
+    chapters: Vec<(String, Range<usize>)>,
     /// Whether the document has an index: marks in its text, or the list itself.
     indexed: bool,
     /// Whether an entry is cited somewhere.
@@ -172,6 +184,8 @@ fn write_for(
         theorems: BTreeSet::new(),
         front,
         appendix: false,
+        opener: String::new(),
+        chapters: Vec::new(),
         indexed: false,
         cited: false,
         listed: false,
@@ -185,10 +199,14 @@ fn write_for(
     let numbered = if front { "\\pagenumbering{roman}\n\n" } else { "" };
     let title = format!("{numbered}{}", writer.title());
     let preamble = writer.preamble(&format!("{title}{body}"));
-    let tex = format!("{preamble}\n\\begin{{document}}\n\n{title}{body}\\end{{document}}\n");
+    let before = format!("{preamble}\n\\begin{{document}}\n\n{title}");
+    let moved = |(name, text): (String, Range<usize>)| (name, text.start + before.len()..text.end + before.len());
+    let chapters = writer.chapters.into_iter().map(moved).collect();
+    let tex = format!("{before}{body}\\end{{document}}\n");
+    let has_chapters = writer.layout.headings.chapters;
     let mut languages = writer.languages;
     languages.extend(crate::languages::babel_or_english(&document.meta.language));
-    (Written { tex, diagnostics: writer.diagnostics, languages, engine }, writer.beyond)
+    (Written { tex, diagnostics: writer.diagnostics, languages, engine, chapters, has_chapters }, writer.beyond)
 }
 
 /// Writes `document` as LaTeX in the folder `to`, with its notations, its bibliography
@@ -204,6 +222,23 @@ pub fn export(
     notations: Option<&NotationSet>,
     from: &Path,
     to: &Path,
+) -> Result<(Written, Vec<String>), ConvertError> {
+    export_for(document, notations, from, to, None)
+}
+
+/// As [`export`], for a person who writes the chapter kept in the file `chapter` of the document: all is
+/// written, and a line of `main.tex` says to print this chapter only, with the numbers it has in the
+/// whole.
+///
+/// # Errors
+///
+/// As [`export`].
+pub fn export_for(
+    document: &Document,
+    notations: Option<&NotationSet>,
+    from: &Path,
+    to: &Path,
+    chapter: Option<&str>,
 ) -> Result<(Written, Vec<String>), ConvertError> {
     let mut cleaner = Cleaner::new(&document.meta);
     let shown = crate::anonymous::document(document);
@@ -227,8 +262,11 @@ pub fn export(
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
     log::info!("writing a LaTeX project in {}", to.display());
-    let mut files = vec![MAIN_FILE.to_string()];
-    crate::files::write(to, MAIN_FILE, written.tex.as_bytes())?;
+    let mut files = Vec::new();
+    for (name, text) in written.in_files(chapter.and_then(|file| files::rank_of(document, file))) {
+        crate::files::write(to, &name, text.as_bytes())?;
+        files.push(name);
+    }
     for (name, content) in &pictured.pictures {
         crate::files::write(to, name, content)?;
     }

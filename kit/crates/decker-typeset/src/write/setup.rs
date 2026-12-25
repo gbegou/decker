@@ -26,10 +26,9 @@ pub(super) fn document_call(writer: &mut Writer) -> Call {
 }
 
 /// The call that applies the document's own template, when the layout names one that is
-/// there: it is given the title block as plain values. None for a chapter alone: nobody but the
-/// template knows how to leave out the title block.
+/// there: it is given the title block as plain values.
 pub(super) fn template_call(writer: &Writer) -> Option<Call> {
-    writer.options.template.as_ref().filter(|_| writer.options.alone.is_none())?;
+    writer.options.template.as_ref()?;
     let meta = &writer.document.meta;
     let authors = meta.printed_authors().map(|author| {
         let affiliations = author.affiliations.iter().map(|rank| Value::from(rank + 1)).collect();

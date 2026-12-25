@@ -140,6 +140,11 @@ impl Host {
         working.map_err(|error| self.not_opened(file, &error))
     }
 
+    /// Unpacks a file to be looked at, open somewhere or not; the copy goes with what is given.
+    pub(crate) fn private_copy(&self, file: &Path) -> Result<Working, String> {
+        Working::view(&self.area, file).map_err(|error| self.not_opened(file, &error))
+    }
+
     /// Opens a `.dkw` or `.dks` file: unpacks it, and opens the session on the working folder.
     fn open_file(&self, file: &Path, author: &str) -> Reply {
         if let Some(working) = self.open_by_chapters(file) {

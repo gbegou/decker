@@ -36,6 +36,8 @@ mod fonts;
 mod formatted;
 mod formulas;
 mod geometry;
+mod included;
+mod line_numbers;
 mod mend;
 mod output;
 mod packages;

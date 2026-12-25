@@ -15,6 +15,8 @@
 //! a name without the `.tex` extension, `name.tex` is tried first, then `name`, as LaTeX
 //! does.
 
+use std::ops::Range;
+
 use crate::problem::{Problem, ProblemKind, Span};
 use crate::token::{tokenize, Token, TokenKind};
 
@@ -26,6 +28,18 @@ pub struct Inlined {
     /// The files that could not be read, and inputs too deep. Their spans are in the
     /// source given (not in `text`); an `\input` that failed stays in `text` as it was.
     pub problems: Vec<Problem>,
+    /// The files put in by `\include`, in the order of the text. LaTeX has it for the chapters of a
+    /// long document, `\input` for anything.
+    pub included: Vec<Included>,
+}
+
+/// A file put in by `\include`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Included {
+    /// Its name, as the source has it: `chapters/tank`.
+    pub name: String,
+    /// Where its text is in [`Inlined::text`], in bytes.
+    pub text: Range<usize>,
 }
 
 /// Puts the text of the files named by `\input` and `\include` in their place.
@@ -48,10 +62,7 @@ pub struct Inlined {
 /// assert!(inlined.problems.is_empty());
 /// ```
 pub fn inline_inputs(source: &str, read: &dyn Fn(&str) -> Option<String>, max_depth: usize) -> Inlined {
-    let mut problems = Vec::new();
-    let mut room = LARGEST;
-    let text = inline(source, read, max_depth, &mut room, &mut problems);
-    Inlined { text, problems }
+    inline(source, read, max_depth, &mut { LARGEST })
 }
 
 /// How many bytes the files put in may make, all together: a file that inputs itself twice
@@ -64,15 +75,9 @@ const EACH: usize = 1024;
 
 /// Inlines `source`, `depth` levels and `room` bytes being still allowed. Problems in files below are
 /// reported at the `\input` of `source` that leads to them.
-fn inline(
-    source: &str,
-    read: &dyn Fn(&str) -> Option<String>,
-    depth: usize,
-    room: &mut usize,
-    problems: &mut Vec<Problem>,
-) -> String {
+fn inline(source: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, room: &mut usize) -> Inlined {
     let tokens = tokenize(source, &mut Vec::new());
-    let mut text = String::new();
+    let Inlined { mut text, mut problems, mut included } = Inlined::default();
     let mut copied = 0;
     let mut index = 0;
     while index < tokens.len() {
@@ -80,6 +85,7 @@ fn inline(
             index += 1;
             continue;
         };
+        let is_include = tokens[index].is_command("include");
         index += count;
         if depth == 0 {
             let message = format!("`{}` is nested in too many inputs: it is left as is.", span.slice(source));
@@ -101,11 +107,17 @@ fn inline(
             problems.push(Problem::new(ProblemKind::InputDepthLimit, span, message));
             continue;
         }
-        let mut inner = Vec::new();
-        let content = inline(&content, read, depth - 1, room, &mut inner);
-        problems.extend(inner.into_iter().map(|problem| Problem { span, ..problem }));
+        let inner = inline(&content, read, depth - 1, room);
+        let content = inner.text;
+        problems.extend(inner.problems.into_iter().map(|problem| Problem { span, ..problem }));
         text.push_str(&source[copied..span.start]);
+        let start = text.len();
         text.push_str(&content);
+        if is_include {
+            included.push(Included { name, text: start..text.len() });
+        }
+        let moved = |one: Included| Included { text: one.text.start + start..one.text.end + start, ..one };
+        included.extend(inner.included.into_iter().map(moved));
         // A file ends a line, as in TeX: without it, a comment on the file's last line
         // would hide what follows the `\input`.
         if content.lines().last().is_some_and(|line| line.contains('%')) {
@@ -114,7 +126,7 @@ fn inline(
         copied = span.end;
     }
     text.push_str(&source[copied..]);
-    text
+    Inlined { text, problems, included }
 }
 
 /// When the tokens at `index` are an `\input` or `\include` with a file name: the name,

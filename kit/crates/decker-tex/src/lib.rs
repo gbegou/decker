@@ -79,7 +79,7 @@ mod tree;
 
 pub use document::{Document, DocumentClass, Package};
 pub use expand::{expand, Limits};
-pub use input::{inline_inputs, Inlined};
+pub use input::{inline_inputs, Included, Inlined};
 pub use macros::{EnvironmentDefinition, Macro, MacroTable};
 pub use problem::{Problem, ProblemKind, Span};
 pub use reader::{read, read_document, Parsed, Reader};

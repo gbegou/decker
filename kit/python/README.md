@@ -43,10 +43,13 @@ first document is opened, and `decker.VersionMismatch` says which version is wan
 
 ```python
 doc = decker.open("report.dkw")       # a .dkw file, the folder, or its document.md
+doc = decker.open("thesis", chapter="tank")   # one chapter kept in a file, alone
 doc.path, doc.folder                  # the file you named; the folder the work happens in
 doc.title                             # "Tank runs, March"
 doc.blocks                            # every block, in order
 doc.headings(), doc.figures(), doc.tables(), doc.paragraphs()
+doc.chapters                          # the title, the file and the blocks of each
+doc.keep_in_files(), doc.keep_in_main()   # all the chapters, or those given
 doc.block("fig:tank")                 # by label, or by number
 doc.references()                      # [Reference(label="fig:tank", block=...)]
 doc.citations()                       # [Citation(keys=["smith2020"], block=...)]
@@ -116,6 +119,7 @@ doc.save()                            # packs the file again (or writes the fold
 doc.save(overwrite=True)              # also when someone else changed the file meanwhile
 doc.export_pdf("report.pdf")          # settles the pages first
 doc.export_pdf("review.pdf", anonymous=True, hide_authors=True)      # for this file only
+doc.export_pdf("tank.pdf", chapter="tank")
 doc.export_pdf("part.pdf", pages="1-3, 7", metadata={"title": "Part one", "date": "none"})
 doc.check_pdf(standard="ua-1")        # what keeps it from being an accessible PDF
 doc.set_metadata(file={"subject": "Tides"})   # kept in the document, for every export

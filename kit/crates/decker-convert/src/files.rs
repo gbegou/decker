@@ -69,11 +69,14 @@ pub(crate) fn bring(
         }
         imported.files.push(own);
     }
-    let text = decker_doc::format::write(&imported.document).map_err(|error| ConvertError::Io {
+    let texts = decker_doc::format::write_files(&imported.document).map_err(|error| ConvertError::Io {
         path: "document.md".to_string(),
         source: std::io::Error::other(error.to_string()),
     })?;
-    write(to, "document.md", text.as_bytes())
+    for (name, text) in &texts.chapters {
+        write(to, name, text.as_bytes())?;
+    }
+    write(to, "document.md", texts.main.as_bytes())
 }
 
 /// A name in the document's folder for a file that comes from elsewhere, which no other has.

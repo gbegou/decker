@@ -108,6 +108,29 @@ with decker.open("pendulum") as doc:
 
 `doc.set_metadata(file={"anonymous": True})` keeps a choice in the document. Presentations have the same options.
 
+## Chapters in files
+
+In a thesis with its [chapters in files](write/chapters.md), a script can open one chapter alone. It has the numbers of the
+whole, and `save()` writes its file only.
+
+```python
+import decker
+
+with decker.open("pendulum") as doc:
+    doc.keep_in_files()
+    doc.save()
+    for chapter in doc.chapters:
+        print(chapter.title, chapter.file, len(chapter.blocks))
+    names = [chapter.file for chapter in doc.chapters]
+    doc.export_pdf("first.pdf", chapter=names[0])
+
+with decker.open("pendulum", chapter=names[0]) as chapter:
+    chapter.append_paragraph("A last word.")
+    chapter.save()
+```
+
+A chapter is named by its file (`chapters/tank.md`), the name of that file (`tank`), or the label of its heading.
+
 ## Slides
 
 ```python

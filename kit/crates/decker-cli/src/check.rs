@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, OpenDocument};
+use decker_session::is_presentation;
 use decker_typeset::Engine;
 
 use crate::place::Named;
@@ -23,7 +23,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     if is_presentation(named.folder()) {
         return run_presentation(named.folder());
     }
-    let (mut open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
+    let (mut open, _) = named.open()?;
     let delta = open.refresh(&Engine::new());
     let errors = report::print(open.document(), &delta.diagnostics);
     let words = delta.counts.words;

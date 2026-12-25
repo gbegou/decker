@@ -39,6 +39,20 @@ class Diagnostic:
 
 
 @dataclass(frozen=True)
+class Chapter:
+    """A chapter of a document: a heading of level 1 and what follows it, up to the next one. The lists
+    that close the document (its bibliography, its index) are in none."""
+
+    title: str
+    """Its title, as plain words."""
+    file: str | None
+    """The file it is kept in, from the folder of the document (``"chapters/tank.md"``); ``None`` when it
+    is in the main file. See :meth:`decker.Document.keep_in_files`."""
+    blocks: list[Block]
+    """Its blocks, its heading first."""
+
+
+@dataclass(frozen=True)
 class Entry:
     """An entry of the document's bibliography (read only)."""
 

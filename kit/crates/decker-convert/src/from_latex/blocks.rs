@@ -149,7 +149,11 @@ impl Importer<'_> {
     /// One block.
     fn block(&mut self, node: &Node, inside: &mut Inside) {
         match &node.kind {
-            NodeKind::Command(command) => self.block_command(command, inside),
+            NodeKind::Command(command) => {
+                let from = self.blocks.len();
+                self.block_command(command, inside);
+                self.chapters.keep(node.span.start, &mut self.blocks, from);
+            }
             NodeKind::Environment(environment) => self.environment(environment, node, inside),
             NodeKind::Math(math) => self.equation(math, node, inside),
             NodeKind::Verbatim(source) => self.verbatim(source, "", inside),

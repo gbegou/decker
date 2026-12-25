@@ -6,6 +6,7 @@
 //! decker typeset report/document.md              writes report/document.pdf
 //! decker typeset report.dkw                      writes report.pdf beside the file
 //! decker typeset report/document.md -o out.pdf
+//! decker typeset thesis --chapter tank           writes the pages of a chapter only, thesis/chapters/tank.pdf
 //! decker typeset report/document.md --typst      prints the Typst source instead
 //! decker export report --to latex                writes the folder report-latex
 //! decker export report.dkw --to word             writes report.docx

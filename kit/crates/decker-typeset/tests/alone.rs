@@ -1,12 +1,14 @@
 //! A chapter typeset alone looks as it does in the whole document: the same words at the same
 //! places, the same numbers. Only what leads out of it is no link, and its last page is where the
-//! chapter ends. The numbers of the lines, for who has them, start at 1 in each.
+//! chapter ends.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
 
 use decker_doc::{Block, BlockKind, Document};
-use decker_typeset::{typeset, ChapterAlone, ChapterPlaces, Engine, Files, Geometry, Ground, Options, Typeset};
+use decker_typeset::{
+    typeset, ChapterAlone, ChapterPlaces, Engine, Files, Geometry, Ground, Options, Typeset, UserTemplate,
+};
 
 /// Entries.
 const ENTRIES: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n\
@@ -101,7 +103,9 @@ fn places(whole: &Typeset, there: &Geometry, document: &Document, first: &Block)
     let number = |block: &Block| whole.compiled.page_number(page_of(there, block));
     let labels = document.blocks().iter().filter_map(|block| Some((block.attrs.label.clone()?, number(block)?)));
     let pages = whole.compiled.page_number(whole.compiled.page_count() - 1);
-    ChapterPlaces { first: number(first), pages, labels: labels.collect() }
+    let columns = (!document.layout.headings.chapters).then_some(usize::from(document.layout.page.columns));
+    let lines = there.block(first.id).map_or(0, |one| whole.compiled.lines_before(&one.boxes[0], columns));
+    ChapterPlaces { first: number(first), pages, lines, labels: labels.collect() }
 }
 
 /// Compares each chapter alone with the same in the whole document.
@@ -141,10 +145,40 @@ fn each_chapter_alone_is_as_in_the_whole_whatever_the_layout() {
         ("numbers", format!("{numbers}{sides}")),
         ("columns", String::from("[layout.page]\ncolumns = 2\n")),
         ("by author", by_author.to_string()),
+        ("lines", String::from("[layout.text]\nline_numbers = true\n")),
+        ("lines in columns", String::from("[layout.page]\ncolumns = 2\n[layout.text]\nline_numbers = true\n")),
     ];
     for (name, layout) in layouts {
         assert_same(&bench, &thesis(&format!("{CHAPTERS}{layout}")), name);
     }
+}
+
+#[test]
+fn a_chapter_alone_has_the_template_of_the_document_without_its_title_page() {
+    let mut bench = Bench::new();
+    let template = |text: &str| UserTemplate { file: "own.typ".into(), text: text.into() };
+    let page = "set page(margin: 90pt, numbering: \"1\", footer: context [Own #counter(page).display()])\n";
+    let title = "align(center, text(2em, title))\npagebreak()\n[Dedicated to all.]\npagebreak()\n";
+    let text = format!(
+        "#let template(title: none, ..rest, body) = {{\n{page}{title}set text(fill: blue, size: 9pt)\nbody\n}}\n"
+    );
+    bench.options.template = Some(template(&text));
+    assert_same(&bench, &thesis(CHAPTERS), "a template with a title page");
+
+    // The title on the page of the text: the chapter has a page of its own without it.
+    let text =
+        "#let template(title: none, ..rest, body) = {\nset text(size: 9pt)\n[By the template: #title]\nbody\n}\n";
+    bench.options.template = Some(template(text));
+    let document = thesis("");
+    let (own, options) = bench.alone(&document, &chapters(&document)[3], ChapterPlaces::default());
+    let printed = bench.typeset(&own, &options).compiled.page_text(0).unwrap_or_default();
+    assert!(printed.starts_with("3 Three") && !printed.contains("By the template"), "{printed}");
+
+    // One that has no page to start on is left out, and the chapter shows.
+    let text = "#let template(..rest, body) = block(stroke: 1pt, body)\n";
+    bench.options.template = Some(template(text));
+    let (own, options) = bench.alone(&document, &chapters(&document)[3], ChapterPlaces::default());
+    assert!(bench.typeset(&own, &options).compiled.page_text(0).unwrap_or_default().contains("3 Three"));
 }
 
 #[test]
@@ -161,6 +195,25 @@ fn a_chapter_that_starts_no_page_has_its_numbers_too() {
         assert!(printed.contains(line), "{line:?} is not in the whole");
     }
     assert!(alone.starts_with("3 Three\nSee Section 1.1, Listing 1 and Table 1. By LES."), "{alone}");
+}
+
+#[test]
+fn the_lines_of_a_chapter_that_starts_in_a_page_go_on_from_those_before() {
+    let bench = Bench::new();
+    for columns in [1, 2] {
+        let document = thesis(&format!("[layout.page]\ncolumns = {columns}\n[layout.text]\nline_numbers = true\n"));
+        let whole = bench.typeset(&document, &bench.options);
+        let there = Geometry::read(&whole.compiled, &whole.written);
+        let told = |chapter: &Range<usize>| places(&whole, &there, &document, &document.blocks()[chapter.start]);
+        let chapters = chapters(&document);
+        let (chapter, next) = (&chapters[3], &chapters[4]);
+        let (own, options) = bench.alone(&document, chapter, told(chapter));
+        let alone = bench.typeset(&own, &options).compiled.page_text(0).unwrap_or_default();
+        let printed: Vec<usize> = alone.lines().filter_map(|line| line.parse().ok()).collect();
+        let (first, last) = (told(chapter).lines, told(next).lines);
+        // Its title and its one paragraph, then the number of the page.
+        assert_eq!((printed[..2].to_vec(), last), (vec![first + 1, first + 2], first + 2), "{alone}");
+    }
 }
 
 #[test]

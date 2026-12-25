@@ -50,6 +50,11 @@ use crate::document::Document;
 /// The name of the file of the text of a document, when nobody chose another.
 const MAIN: &str = "document.md";
 
+/// How deep in the divisions the text of the file of a chapter is read: as in the joined text, where
+/// the chapter is in its own. A chapter named inside a chapter is what it holds, since files do not
+/// nest.
+const IN_A_CHAPTER: usize = 1;
+
 /// The texts of the files of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Texts {
@@ -232,7 +237,9 @@ pub fn write_chapter_alone_placed(
     file: &str,
     name: &str,
 ) -> Result<(String, Vec<Place>), FormatError> {
-    let marked = ids_of(document, 0..document.blocks().len());
+    // Also a comment whose passage is gone: this file is the only place it can be in.
+    let mut marked = ids_of(document, 0..document.blocks().len());
+    marked.extend(document.comments.iter().map(|comment| comment.id.0));
     chapter_text_placed(document, (file, name), document.blocks(), &marked)
 }
 
@@ -258,9 +265,16 @@ pub fn main_of_chapter(text: &str) -> Option<String> {
 pub fn blocks_of_chapter(text: &str) -> usize {
     let text = text.replace("\r\n", "\n");
     let lines: Vec<&str> = split_header(&text).1.lines().collect();
-    let blocks = read_blocks(&Reader { names: &Names::default(), depth: 0 }, &lines, false);
+    let blocks = read_blocks(&Reader { names: &Names::default(), depth: IN_A_CHAPTER }, &lines, false);
     let has_title = blocks.first().is_some_and(|(_, kind)| matches!(kind, BlockKind::Heading(one) if one.level == 1));
     blocks.len() + usize::from(!has_title)
+}
+
+/// The comments in the header of the file of a chapter, those without a passage included. Once the
+/// chapter is in its document, those belong to `document.md`.
+pub fn comments_of_chapter(text: &str) -> Vec<Comment> {
+    let text = text.replace("\r\n", "\n");
+    header::read_chapter(split_header(&text).0).unwrap_or_default()
 }
 
 /// The comments of the text that has not the chapters `apart` says of a file: those with a passage
@@ -436,9 +450,9 @@ impl Joiner {
         let lines: Vec<String> = body.trim_matches('\n').lines().map(str::to_string).collect();
         // Most chapters go in as they are written.
         if comments.is_empty() && marked_in(body).next().is_none() && is_closed(&lines) {
-            return Ok(lines);
+            return Ok(or_a_title(lines));
         }
-        let lines = self.rewritten(body, comments);
+        let lines = or_a_title(self.rewritten(body, comments));
         if is_closed(&lines) {
             Ok(lines)
         } else {
@@ -453,10 +467,10 @@ impl Joiner {
         // Only its own labels are known here. A name of another chapter is read as a citation,
         // and written as it was.
         let first = Names::default();
-        let labels = labels_of(&read_blocks(&Reader { names: &first, depth: 0 }, &lines, false));
+        let labels = labels_of(&read_blocks(&Reader { names: &first, depth: IN_A_CHAPTER }, &lines, false));
         let names = Names { labels, ..Names::default() };
         let mut chapter = Document::new();
-        for (attrs, kind) in read_blocks(&Reader { names: &names, depth: 0 }, &lines, false) {
+        for (attrs, kind) in read_blocks(&Reader { names: &names, depth: IN_A_CHAPTER }, &lines, false) {
             chapter.insert(usize::MAX, attrs, kind);
         }
         // Also for a mark whose comment is not in the header: it must not become the mark of
@@ -480,6 +494,16 @@ fn marked_in(text: &str) -> impl Iterator<Item = u64> + '_ {
         let end = digits.find(|letter: char| !letter.is_ascii_digit()).unwrap_or(digits.len());
         digits[..end].parse().unwrap_or(0)
     })
+}
+
+/// The lines of a chapter, or an empty title for a file with nothing in it: a chapter that somebody is
+/// about to write. An empty division would say that the file could not be read.
+fn or_a_title(lines: Vec<String>) -> Vec<String> {
+    if lines.iter().all(|line| line.trim().is_empty()) {
+        vec!["#".to_string()]
+    } else {
+        lines
+    }
 }
 
 /// Whether lines close what they open, and nothing else: put in a division, they end where it

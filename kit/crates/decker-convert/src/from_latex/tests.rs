@@ -166,7 +166,7 @@ fn a_label_with_other_characters_is_changed_with_what_refers_to_it_and_said() {
 fn imported_beside(body: &str, files: &[(&str, &str)]) -> (String, Vec<&'static str>, Vec<String>) {
     let source = format!("\\documentclass{{article}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n");
     let file = |name: &str| files.iter().find(|(known, _)| *known == name).map(|(_, text)| text.to_string());
-    let beside = super::Beside { picture: &|_| None, file: &file, bbl: None };
+    let beside = super::Beside { picture: &|_| None, file: &file, included: &[], bbl: None };
     let imported = super::read_with(&source, "main.tex", &beside);
     let written = decker_doc::format::write(&imported.document).expect("written");
     let messages = imported.diagnostics.iter().map(|diagnostic| diagnostic.message.clone()).collect();
@@ -230,7 +230,7 @@ fn pictures_are_looked_for_in_the_folders_of_graphicspath() {
     let source = "\\documentclass{article}\n\\graphicspath{{./images/}{plots}}\n\\begin{document}\n\
                   \\begin{figure}\\includegraphics{wave}\\caption{Wave.}\\end{figure}\n\\end{document}\n";
     let picture = |name: &str| (name == "plots/wave").then(|| "plots/wave.pdf".to_string());
-    let beside = super::Beside { picture: &picture, file: &|_| None, bbl: None };
+    let beside = super::Beside { picture: &picture, file: &|_| None, included: &[], bbl: None };
     let imported = super::read_with(source, "main.tex", &beside);
     assert_eq!(imported.files, ["plots/wave.pdf"]);
 }
@@ -318,4 +318,33 @@ fn a_long_table_has_its_caption_its_label_and_its_header_once() {
     );
     let table = "| Run | Depth |\n| --- | --: |\n| 1 | 0.4 |\n| 2 | 0.6 |\n\n: The runs. {#tab:runs}\n";
     assert!(written.ends_with(table), "{written}");
+}
+
+#[test]
+fn a_chapter_in_a_file_of_its_own_stays_in_one() {
+    let place = tempfile::tempdir().expect("a folder");
+    let (from, to) = (place.path().join("tex"), place.path().join("thesis"));
+    std::fs::create_dir_all(from.join("parts")).expect("made");
+    let main = "\\documentclass{book}\n\\includeonly{tank}\n\\begin{document}\n\\input{words}\n\\include{tank}\n\
+                \\include{parts/theory}\n\\include{loose}\n\\chapter{Last}\nThe end.\n\\end{document}\n";
+    let files = [
+        ("main.tex", main),
+        ("words.tex", "\\chapter{Preface}\nBefore.\n"),
+        ("tank.tex", "\\chapter{Tank}\\label{ch:tank}\nDeep.\n"),
+        ("parts/theory.tex", "\\chapter{Theory}\nLong, see \\ref{ch:tank}.\n\\chapter{More theory}\nLonger.\n"),
+        ("loose.tex", "Words of no chapter.\n"),
+    ];
+    for (name, text) in files {
+        std::fs::write(from.join(name), text).expect("written");
+    }
+    let imported = super::import(&from.join("main.tex"), &to).expect("imported");
+    let read = |name: &str| std::fs::read_to_string(to.join(name)).expect(name);
+    assert!(read("chapters/tank.md").starts_with("+++\nmain = \"../document.md\"\n+++\n\n# Tank {#ch:tank}\n\nDeep."));
+    assert!(read("parts/theory.md").contains("# Theory\n\nLong") && !read("parts/theory.md").contains("Longer"));
+    let more = read("chapters/more-theory.md");
+    assert!(more.contains("Longer.\n\nWords of no chapter."), "{more}");
+    let main = read("document.md");
+    assert!(main.contains("# Preface") && main.contains("# Last") && !main.contains("# Tank"), "{main}");
+    let codes: Vec<&str> = imported.diagnostics.iter().map(|one| one.code).collect();
+    assert_eq!(codes, ["latex.includeonly"]);
 }

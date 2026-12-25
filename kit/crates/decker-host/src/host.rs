@@ -290,6 +290,9 @@ impl Host {
             Call::Send { session, key, signer } => self.send_versions(session, key, signer),
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
             Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
+            Call::ChapterPath { path, chapter } => {
+                self.chapter_path(Path::new(&path), &chapter).map_or_else(Reply::Failed, Reply::Path)
+            }
             Call::Import { source, path } => import(&source, &path),
             Call::OpenAddress { address } => {
                 crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
@@ -583,7 +586,9 @@ impl Host {
                 // The file has the right numbers: so have the pages, or they would not agree.
                 self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
-                (session, self.about_whole(session, false, move |open| export(open, &engine, format, &path)))
+                let chapter = self.chapter_of(session);
+                let written = move |open: &_| export(open, &engine, format, &path, chapter.as_deref());
+                (session, self.about_whole(session, false, written))
             }
             // The other calls are answered by `call`.
             _ => return Reply::Failed("This call is not a question.".to_string()),

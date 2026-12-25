@@ -15,8 +15,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use decker_doc::edit::{Command, EditError, Editor, LabelError, Stamp};
-use decker_doc::format::{blocks_of_chapter, Texts};
-use decker_doc::{Block, BlockId, BlockKind, CutOut, Document, Operation};
+use decker_doc::format::{blocks_of_chapter, comments_of_chapter, Texts};
+use decker_doc::{Block, BlockId, BlockKind, Comment, CutOut, Document, Operation};
 use decker_typeset::ChapterAlone;
 
 use super::{OpenDocument, Outside, SourceError};
@@ -75,13 +75,18 @@ fn cut(
     if let Some(fault) = disk.fault(file) {
         return Err(FolderError::ChapterUnread { path, fault: fault.clone() });
     }
-    let found = whole.chapter_files().into_iter().find(|chapter| chapter.file == file).map(|one| one.blocks.len());
-    let text = ours.or(disk.raw(file));
-    let (Some(held), Some(text)) = (found, text) else {
+    let cut = |text: &str| whole.cut_out(file, Some(blocks_of_chapter(text)));
+    let text = ours.or(disk.raw(file)).map(|text| (text, cut(text)));
+    let Some((text, Some(CutOut { mut chapter, before, after }))) = text else {
         return Err(FolderError::NotAChapter { path, main: folder.file().display().to_string() });
     };
-    let more = blocks_of_chapter(text).saturating_sub(held);
-    let CutOut { mut chapter, before, after } = whole.cut_out(file, more).unwrap_or_default();
+    // A comment of the file whose passage is gone is known by what it says: its number is another.
+    let lost = |comment: &&Comment| {
+        comments_of_chapter(text).iter().any(|own| own.note == comment.note && own.replies == comment.replies)
+            && chapter.comments.iter().all(|known| known.id != comment.id)
+    };
+    let lost: Vec<Comment> = whole.comments.iter().filter(lost).cloned().collect();
+    chapter.comments.extend(lost);
     // It is one chapter: its numbers are right at each key.
     chapter.meta.numbers_on_demand = false;
     disk.only(file);
@@ -185,7 +190,12 @@ impl OpenDocument {
 
     /// Refuses a label that another chapter has, and the change of one that another refers to: its
     /// references cannot follow from here.
-    fn refuse_label(&self, block: BlockId, picture: Option<usize>, label: Option<&str>) -> Result<(), EditError> {
+    pub(super) fn refuse_label(
+        &self,
+        block: BlockId,
+        picture: Option<usize>,
+        label: Option<&str>,
+    ) -> Result<(), EditError> {
         let Some(found) = self.document.block(block) else { return Ok(()) };
         let old = match (picture, &found.kind) {
             (Some(rank), BlockKind::Figure(figure)) => figure.pictures.get(rank).and_then(|one| one.label.as_deref()),
@@ -194,12 +204,18 @@ impl OpenDocument {
         if old == label {
             return Ok(());
         }
-        if let Some(label) = label.filter(|label| self.others().labels().contains(*label)) {
-            return Err(LabelError::Elsewhere { label: label.to_string() }.into());
-        }
+        self.refuse_label_among_others(label)?;
         match old {
             Some(old) if self.others().refer_to(old) => Err(LabelError::Referred { label: old.to_string() }.into()),
             _ => Ok(()),
+        }
+    }
+
+    /// Refuses a label that another chapter has.
+    pub(super) fn refuse_label_among_others(&self, label: Option<&str>) -> Result<(), EditError> {
+        match label.filter(|label| self.others().labels().contains(*label)) {
+            Some(label) => Err(LabelError::Elsewhere { label: label.to_string() }.into()),
+            None => Ok(()),
         }
     }
 
@@ -315,7 +331,7 @@ impl OpenDocument {
 
     /// The chapter as it was in an earlier text of the whole document.
     pub(super) fn earlier_alone(&self, file: &str, whole: &Document) -> Result<Document, FolderError> {
-        let Some(cut) = whole.cut_out(file, 0) else {
+        let Some(cut) = whole.cut_out(file, None) else {
             return Err(FolderError::NotInVersion { path: file.to_string() });
         };
         let mut earlier = cut.chapter;

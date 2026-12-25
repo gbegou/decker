@@ -36,6 +36,8 @@ log.workspace = true
 [dev-dependencies]
 # Folders that are removed when a test ends.
 tempfile = "3"
+# Files of chapters of any shape: none may lose its words at a save.
+proptest = "1"
 # The long documents the speed is measured on.
 decker-corpus.workspace = true
 

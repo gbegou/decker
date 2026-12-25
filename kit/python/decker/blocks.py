@@ -113,10 +113,16 @@ class Block:
         """The program's record of the block, as it is now; not a copy, so not to be changed."""
         return self._document._block_data(self.id)
 
+    def _value(self) -> dict[str, Any]:
+        """What the wire has of the block besides its attributes; nothing for a kind that is only a
+        name (a page break, the place of a list)."""
+        value = self._data()["kind"].get("value")
+        return value if isinstance(value, dict) else {}
+
     def _words(self) -> str:
         """What :attr:`text` says: the plain words of the block's own text; the kinds
         whose words are elsewhere (a caption, a formula) say those."""
-        value = self._data()["kind"].get("value") or {}
+        value = self._value()
         return plain(value["text"]) if isinstance(value.get("text"), list) else ""
 
     def _change(self, kind: dict[str, Any]) -> None:
@@ -126,7 +132,7 @@ class Block:
     def _comment_span(self) -> dict[str, Any]:
         """The stretch of text a comment on the whole block is about: its body, or the
         caption of a figure or a table. A block with no words has no place for one."""
-        value = self._data()["kind"].get("value") or {}
+        value = self._value()
         for field, part in (("text", "Body"), ("caption", "Caption")):
             if isinstance(value.get(field), list):
                 return {"block": self.id, "part": {"type": part}, "start": 0, "end": len(places(value[field]))}
@@ -134,7 +140,7 @@ class Block:
 
     def _body_length(self) -> int:
         """The length of the block's own text, as the program counts it (see :func:`places`)."""
-        value = self._data()["kind"].get("value") or {}
+        value = self._value()
         return len(places(value.get("text", [])))
 
     def _with(self, **fields: Any) -> dict[str, Any]:

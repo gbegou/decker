@@ -147,7 +147,6 @@ export const write = {
   "outline.keepInFile": command("Keep in own file"),
   "outline.keepInMain": command("Keep in main file"),
   "outline.openChapter": command("Open chapter alone"),
-  "outline.saveFirst": error("Save the document first, then open the chapter: it is read from its file."),
   "chapter.alone": status("Chapter alone: {file}"),
   "chapter.panel": hint("The title block and the layout belong to the main document. Change them there."),
   "problems.title": heading("Problems"),

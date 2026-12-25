@@ -406,3 +406,84 @@ fn slides_and_layouts_come_from_another_presentation() {
     assert!(server.refusal("bring_slides", outside).contains("outside the allowed folders"));
     server.end();
 }
+
+#[test]
+fn a_thesis_in_files_is_worked_on_chapter_by_chapter() {
+    let home = tempfile::tempdir().expect("a folder");
+    let given = home.path().join("given");
+    std::fs::create_dir(&given).expect("made");
+    let mut server = Server::start(&given, &[]);
+    std::fs::create_dir(given.join("thesis")).expect("made");
+    std::fs::write(given.join("thesis/document.md"), "+++\ntitle = \"Waves\"\n+++\n").expect("written");
+    server.data(
+        "edit_document",
+        json!({"document": "thesis", "label": "Start", "edits": [
+            {"op": "insert", "markdown": "# Tank {#ch:tank}\n\nDeep.\n\n# Theory\n\nSee @ch:tank."},
+            {"op": "keep_chapters", "in_files": true},
+        ]}),
+    );
+    let outline = server.text("outline", json!({"document": "thesis"}));
+    assert!(outline.contains("in chapters/tank.md") && outline.contains("in chapters/theory.md"), "{outline}");
+    // The chapter is read from its file: what is not saved would be missing.
+    let why = server.refusal("open_document", json!({"document": "thesis", "chapter": "tank"}));
+    assert!(why.contains("`save`"), "{why}");
+    server.text("save", json!({"document": "thesis"}));
+    let why = server.refusal("open_document", json!({"document": "thesis", "chapter": "sea"}));
+    assert!(why.contains("chapters/tank.md, chapters/theory.md"), "{why}");
+    let opened = server.text("open_document", json!({"document": "thesis", "chapter": "tank"}));
+    assert!(opened.starts_with("thesis/chapters/tank.md — document") && opened.contains("one chapter"), "{opened}");
+    let chapter = json!("thesis/chapters/tank.md");
+    let edit = |edit: serde_json::Value| json!({"document": chapter, "label": "Edit", "edits": [edit]});
+    server.data("edit_document", edit(json!({"op": "replace_text", "find": "Deep.", "with": "Very deep."})));
+    for refused in [
+        json!({"op": "set_head", "title": "Other"}),
+        json!({"op": "keep_chapters", "in_files": false}),
+        json!({"op": "replace_text", "find": "ch:tank", "with": "ch:other"}),
+    ] {
+        server.refusal("edit_document", edit(refused));
+    }
+    server.text("save", json!({"document": chapter}));
+    let tank = std::fs::read_to_string(given.join("thesis/chapters/tank.md")).expect("the chapter");
+    assert!(tank.contains("Very deep."), "{tank}");
+    server.text("close_document", json!({"document": chapter}));
+
+    let pdf = json!({"document": "thesis", "format": "pdf", "to": "tank.pdf", "pdf": {"chapter": "tank"}});
+    assert!(server.refusal("export", pdf).contains("allow"), "the chapter is known, and the person is asked");
+    server.end();
+}
+
+#[test]
+fn a_chapter_in_one_file_is_opened_alone_and_none_brings_in_a_document_from_elsewhere() {
+    let home = tempfile::tempdir().expect("a folder");
+    let given = home.path().join("given");
+    std::fs::create_dir(&given).expect("made");
+    let mut server = Server::start(&given, &[]);
+    server.text("create_document", json!({"document": "one.dkw", "title": "Waves"}));
+    server.data(
+        "edit_document",
+        json!({"document": "one.dkw", "label": "Start", "edits": [
+            {"op": "insert", "markdown": "# Tank\n\nDeep."}, {"op": "keep_chapters", "in_files": true},
+        ]}),
+    );
+    server.text("save", json!({"document": "one.dkw"}));
+    let opened = server.text("open_document", json!({"document": "one.dkw", "chapter": "tank"}));
+    assert!(opened.starts_with("one.dkw/chapters/tank.md — document"), "{opened}");
+    let chapter = json!("one.dkw/chapters/tank.md");
+    let edits = json!([{"op": "replace_text", "find": "Deep.", "with": "Very deep."}]);
+    server.data("edit_document", json!({"document": chapter, "label": "Edit", "edits": edits}));
+    server.text("save", json!({"document": chapter}));
+    // The whole, open too, looks at its files when nothing was asked of it for half a second.
+    let since = std::time::Instant::now();
+    while !server.text("read", json!({"document": "one.dkw"})).contains("Very deep.") {
+        assert!(since.elapsed().as_secs() < 20, "the whole is read again");
+        std::thread::sleep(std::time::Duration::from_millis(900));
+    }
+
+    // A chapter that says its document is out of the folder given does not bring it in.
+    std::fs::write(home.path().join("document.md"), "::: {.chapter file=\"given/a.md\"}\n:::\n\n# Secret\n")
+        .expect("made");
+    std::fs::write(given.join("a.md"), "+++\nmain = \"../document.md\"\n+++\n\n# A\n").expect("made");
+    let why = server.refusal("read", json!({"document": "a.md"}));
+    assert!(why.contains("--root"), "{why}");
+    server.end();
+}

@@ -52,6 +52,7 @@ def choices(
     *,
     standard: str | None,
     pages: str | None,
+    chapter: str | None = None,
     tagged: bool,
     anonymous: bool | None,
     hide_authors: bool | None,
@@ -73,6 +74,7 @@ def choices(
         "standard": standard,
         "tagged": tagged,
         "pages": pages or "",
+        "chapter": chapter,
         "metadata": file_metadata(kept, given),
         "hide_authors": hide_authors,
     }

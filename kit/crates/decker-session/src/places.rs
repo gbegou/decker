@@ -32,6 +32,8 @@ pub(crate) struct Places {
     pages: usize,
     /// The first page of each chapter, by its file.
     chapters: BTreeMap<String, usize>,
+    /// How many lines have a number before each chapter, by its file; empty when lines have none.
+    lines: BTreeMap<String, usize>,
     /// The page of each label.
     labels: BTreeMap<String, usize>,
 }
@@ -41,13 +43,19 @@ impl Places {
     pub fn of(document: &Document, compiled: &Compiled, geometry: &Geometry) -> Option<Places> {
         let page = |block: BlockId| compiled.page_number(geometry.block(block)?.boxes.first()?.page);
         let blocks = document.blocks();
-        let chapters = document.chapter_files().into_iter().filter(|chapter| !chapter.unread);
-        let chapters: BTreeMap<String, usize> = chapters
-            .filter_map(|chapter| Some((chapter.file.to_string(), page(blocks[chapter.blocks.start].id)?)))
-            .collect();
+        let files = document.chapter_files().into_iter().filter(|chapter| !chapter.unread);
+        let titles: Vec<(String, BlockId)> =
+            files.map(|chapter| (chapter.file.to_string(), blocks[chapter.blocks.start].id)).collect();
+        let chapters: BTreeMap<String, usize> =
+            titles.iter().filter_map(|(file, title)| Some((file.clone(), page(*title)?))).collect();
         if chapters.is_empty() {
             return None;
         }
+        let layout = decker_layout::resolve(&document.layout, &document.meta.language);
+        let columns = (!layout.headings.chapters).then_some(layout.page.columns);
+        let before = |title: BlockId| Some(compiled.lines_before(geometry.block(title)?.boxes.first()?, columns));
+        let numbered = titles.iter().filter(|_| layout.text.line_numbers);
+        let lines = numbered.filter_map(|(file, title)| Some((file.clone(), before(*title)?))).collect();
         let mut labels = BTreeMap::new();
         for block in blocks {
             let Some(page) = page(block.id) else { continue };
@@ -60,7 +68,7 @@ impl Places {
             }
         }
         let pages = compiled.page_number(compiled.page_count().checked_sub(1)?)?;
-        Some(Places { pages, chapters, labels })
+        Some(Places { pages, chapters, lines, labels })
     }
 
     /// Those that the last build left; none when there is no such file, or when it cannot be read:
@@ -98,6 +106,7 @@ impl Places {
     /// What the chapter of a file is told.
     pub fn for_chapter(self, file: &str) -> ChapterPlaces {
         let first = self.chapters.get(file).copied();
-        ChapterPlaces { first, pages: Some(self.pages), labels: self.labels }
+        let lines = self.lines.get(file).copied().unwrap_or(0);
+        ChapterPlaces { first, pages: Some(self.pages), lines, labels: self.labels }
     }
 }

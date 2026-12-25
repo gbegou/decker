@@ -11,8 +11,8 @@ import type { OpenFile } from "./openFile.svelte";
 export type Answer = "save" | "drop" | "stay";
 
 export class Leaving {
-  /** The question on screen: about which file, and what to call with the answer. */
-  asked = $state.raw<{ name: string; answer: (answer: Answer) => void } | null>(null);
+  /** The question on screen: about which file, whether it stays open whatever is answered, and what to call with the answer. */
+  asked = $state.raw<{ name: string; stays: boolean; answer: (answer: Answer) => void } | null>(null);
   /** Whether what is being done may leave the file already: it may ask to leave it again on its way. */
   private going = false;
   /** Whether the changes are dropped when the file is closed. */
@@ -40,14 +40,30 @@ export class Leaving {
     await file?.close();
   }
 
+  /**
+   * Whether the file has everything the window shows, once the person saved it: for what reads the
+   * file while it stays open, such as the window of one of its chapters. Nothing can be dropped, since
+   * the changes stay here: they save, or do without.
+   */
+  async saved(file: OpenFile): Promise<boolean> {
+    if (!(await file.isUnsaved())) return true;
+    return !this.asked && (await this.ask(file, true)) === "save" && file.saveNow();
+  }
+
   /** Whether the file may be left: it holds nothing unsaved, or the person said what to do with it. */
   private async settled(file: OpenFile): Promise<boolean> {
     if (!(await file.isUnsaved())) return true;
-    const answer = await new Promise<Answer>((answered) => {
-      this.asked = { name: file.name, answer: answered };
-    });
-    this.asked = null;
+    const answer = await this.ask(file, false);
     this.drops = answer === "drop";
     return answer === "save" ? file.saveNow() : this.drops;
+  }
+
+  /** Asks the person, and waits for the answer. */
+  private async ask(file: OpenFile, stays: boolean): Promise<Answer> {
+    const answer = await new Promise<Answer>((answered) => {
+      this.asked = { name: file.name, stays, answer: answered };
+    });
+    this.asked = null;
+    return answer;
   }
 }

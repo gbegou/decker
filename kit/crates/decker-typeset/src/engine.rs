@@ -418,6 +418,16 @@ impl Compiled {
         self.document.pages.len()
     }
 
+    /// Leaves out the pages before the one that has a label.
+    pub(crate) fn drop_pages_before(&mut self, label: &str) {
+        let label = typst::utils::PicoStr::intern(label);
+        let Some(label) = typst::foundations::Label::new(label) else { return };
+        let table = &self.document.introspector;
+        let Ok(marked) = table.query_label(label) else { return };
+        let Some(page) = marked.location().map(|place| table.page(place).get()) else { return };
+        self.document.pages = self.document.pages.split_off((page - 1).min(self.document.pages.len()));
+    }
+
     /// The source the pages were compiled from.
     pub fn source(&self) -> &str {
         match &self.origin {

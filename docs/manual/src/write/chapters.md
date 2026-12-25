@@ -45,12 +45,13 @@ then a section.
 
 In a long thesis, a window with a single chapter opens and types as fast as a short paper.
 
-1. Save the thesis.
-2. Right-click the chapter in the outline, **Open chapter alone**. Or open its file (`chapters/tank.md`) as you open a
-   document: the thesis itself need not be open.
+Right-click the chapter in the outline, **Open chapter alone**. The chapter is read from its file: if the thesis has
+changes, decker first asks to save them.
+
+Or open the file of the chapter (`chapters/tank.md`) as you open a document: the thesis itself need not be open.
 
 The window has the pages of that chapter, with the numbers they have in the thesis: its sections, formulas and figures go
-on from the chapters before, and **@** offers the labels of the others. The page numbers are those of the last time the
+on from the chapters before, and **@** offers the labels of the others. The numbers of pages and lines are those of the last time the
 whole thesis was open.
 
 - **Saving** writes this chapter only. When the thesis is open beside, its window shows what you saved.
@@ -59,9 +60,11 @@ whole thesis was open.
 - **Exports are of the whole thesis**, with this chapter as you see it and the others as they were last saved. To export
   its pages alone, choose **File, Export as PDF…**, then **Chapter only**.
 - **File, Close** closes the window of the chapter. The thesis stays open in its own.
-- **A version** saved here is one of the whole thesis. **Restore** brings back this chapter only.
+- **A version** saved here is one of the whole thesis. **Restore** brings back this chapter only: a picture that was
+  removed since comes back with the whole thesis, restored in the main document.
 
-If the layout of the thesis names a Typst template, a chapter alone is shown without it.
+The [command line](../command-line.md#pdf), [Python](../python.md#chapters-in-files) and
+[assistants](../assistant.md#a-session) can work on one chapter too.
 
 ## Give a chapter to a co-author
 
