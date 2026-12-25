@@ -7,8 +7,7 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **Chapters in files of their own** (agreed by the owner on 24 Dec 2026):
   [what is built, and in what order the rest comes](architecture/chapters.md#in-what-order).
-- **The second round of audits**: [documentation](audits/2026-12-docs-2.md) and
-  [use](audits/2026-12-use-2.md); findings being corrected.
+- **The second audit of [use](audits/2026-12-use-2.md)**: what it did not correct is listed there.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.
