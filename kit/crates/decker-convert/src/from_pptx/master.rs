@@ -111,6 +111,7 @@ impl Reader<'_> {
         let theme_part = relationships.values().find(|found| found.kind == "theme").map(|found| found.target.clone());
         let theme_part = theme_part.map(|name| self.theme_part(&name)).unwrap_or_default();
         let styles = text_styles(root, &theme_part.scheme);
+        // The master as a theme: its colors and fonts, its background, its placeholders, its elements.
         let mut theme = Theme { name: self.unique_theme(&theme_part.name), ..Theme::default() };
         theme.style = theme_style(&styles.other, &theme_part);
         let sheet = Sheet { place, relationships, scheme: theme_part.scheme.clone(), ..Sheet::default() };
@@ -132,6 +133,7 @@ impl Reader<'_> {
             theme.placeholders.push(Placeholder { style: own.style.over(&minus(base, &theme.style)), ..own });
         }
         theme.elements = self.elements_of(&sheet, &others);
+        // The same placeholders as its layouts and slides look for them, with their whole style.
         let spots = spots
             .into_iter()
             .map(|spot| {
@@ -143,6 +145,7 @@ impl Reader<'_> {
         self.presentation.push_theme(theme);
         let master = Master { theme: name, scheme: theme_part.scheme, spots };
         self.masters.insert(part.to_string(), master);
+        // The layouts come after: each one is read over its master.
         let layouts = child(root, P, "sldLayoutIdLst").into_iter().flat_map(|list| children(list, P, "sldLayoutId"));
         let targets: Vec<String> = layouts
             .filter_map(|layout| relation(layout, "id").and_then(|id| sheet.relationships.get(id)))

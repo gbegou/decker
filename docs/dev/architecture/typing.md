@@ -246,6 +246,8 @@ What `decker-typeset` does, in the order of its modules:
    what decker carries (the fonts of `typst-assets` and those of slides, `src/bundled.rs`; the Typst packages of
    `packages/preview/`, embedded by `build.rs` and read in `src/packages.rs`). A package
    that is not carried is refused with a message, never fetched.
+   One thing comes from the computer: a letter that none of decker's fonts has (Japanese, Arabic, an emoji) is
+   printed with a font of the system, for this letter alone, and the person is told (`src/borrowed.rs`).
    `definitions.typ` is imported by the source (`#import "definitions.typ": *`) and its
    module is handed to `decker.styled-block` and `decker.styled-text`, which call the
    function named like the style. When Typst refuses one of these files outside a block,

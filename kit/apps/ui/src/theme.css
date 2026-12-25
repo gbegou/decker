@@ -1,5 +1,5 @@
 /*
- * The colors, sizes and rhythm of the three apps, in one place ("design tokens").
+ * The colors, sizes and rhythm of the four apps, in one place ("design tokens").
  *
  * Components use these names (`var(--panel)`), never a color of their own, so that the
  * dark theme or a change of taste is made here only. `docs/dev/design-system.md` says in

@@ -1,4 +1,4 @@
-// Whether the person wants misspelt words underlined, kept from one run to the next.
+// Whether the person wants misspelled words underlined, kept from one run to the next.
 //
 // It is a choice of the person, not of a document, so it is kept in the storage of the web
 // view with the other settings. The storage may be missing or refuse (a private window):

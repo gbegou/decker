@@ -11,7 +11,7 @@ export type Changes = {
  */
 rect: Rect | null, 
 /**
- * How far it is rotated clockwise about its centre, in degrees.
+ * How far it is rotated clockwise about its center, in degrees.
  */
 rotation: number | null, 
 /**

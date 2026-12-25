@@ -19,13 +19,13 @@ use crate::presentation::Presentation;
 pub enum Alignment {
     /// The left sides.
     Left,
-    /// The centres, across.
+    /// The centers, across.
     Center,
     /// The right sides.
     Right,
     /// The tops.
     Top,
-    /// The centres, down.
+    /// The centers, down.
     Middle,
     /// The bottoms.
     Bottom,
@@ -80,7 +80,7 @@ pub fn place(presentation: &Presentation, rects: &[(ElementId, Rect)]) -> Result
     Ok(transaction("Move", operations))
 }
 
-/// Lines up the sides or the centres of elements.
+/// Lines up the sides or the centers of elements.
 ///
 /// # Errors
 ///
@@ -92,7 +92,7 @@ pub fn align(presentation: &Presentation, ids: &[ElementId], alignment: Alignmen
     Ok(align_in(&selection, alignment, bounds))
 }
 
-/// Lines up the sides or the centres of elements with those of their slide (or of the
+/// Lines up the sides or the centers of elements with those of their slide (or of the
 /// group they are in), however many they are: "Align to slide".
 ///
 /// # Errors
@@ -139,7 +139,7 @@ pub fn distribute(presentation: &Presentation, ids: &[ElementId], axis: Axis) ->
 }
 
 /// Distributes elements across their slide (or the group they are in), with equal gaps
-/// between them and at both edges: one element alone is centred.
+/// between them and at both edges: one element alone is centered.
 ///
 /// # Errors
 ///

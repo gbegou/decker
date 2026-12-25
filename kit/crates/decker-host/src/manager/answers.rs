@@ -1,4 +1,8 @@
 //! The answers to the calls of the window of a library ([`ManagerCall`]).
+//!
+//! `Host::manager_answer` is the list: one line for each call, which does it or names the function
+//! below that does. `look_up` is the one road from a window to the network: it asks doi.org for a
+//! record, for a command of the person, once they allowed it.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

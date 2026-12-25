@@ -1,7 +1,7 @@
-// Misspelt words as the window keeps them: the list the session reports with its deltas,
+// Misspelled words as the window keeps them: the list the session reports with its deltas,
 // and what is drawn from it.
 //
-// The session says which words are misspelt (ranges of a text); the host says where they
+// The session says which words are misspelled (ranges of a text); the host says where they
 // are on the pages (boxes). This file holds the plain logic between the two, with no
 // window in it, so that it can be tested: keeping the list up to date, hiding the word
 // the caret is in, and finding which pages are on screen.
@@ -14,7 +14,7 @@ import type { Selection } from "../wire/Selection";
 import type { Spot } from "../wire/Spot";
 import type { Squiggle } from "../wire/Squiggle";
 
-/** The misspelt words of the blocks that have some, by block. */
+/** The misspelled words of the blocks that have some, by block. */
 export type MisspeltWords = ReadonlyMap<BlockId, Misspelt[]>;
 
 /**
@@ -32,7 +32,7 @@ export function applyMisspellings(current: MisspeltWords, reported: Misspellings
   return next;
 }
 
-/** How many misspelt words the list holds. */
+/** How many misspelled words the list holds. */
 export function countWords(words: MisspeltWords): number {
   let count = 0;
   for (const list of words.values()) count += list.length;
@@ -79,7 +79,7 @@ export interface Underline extends Spot {
 }
 
 /**
- * The lines to draw under misspelt words, one for each line a word runs over. The word the
+ * The lines to draw under misspelled words, one for each line a word runs over. The word the
  * caret is in is left out: it is being typed, and a line under half a word is noise.
  */
 export function underlines(squiggles: Squiggle[], caret: Position | null): Underline[] {

@@ -69,7 +69,7 @@ export function simplified(points: readonly Point[], tolerance: number): Point[]
   return [...simplified(points.slice(0, at + 1), tolerance).slice(0, -1), ...simplified(points.slice(at), tolerance)];
 }
 
-/** Handles that make the curve go smoothly through a node: along its two neighbours, a sixth of the way. */
+/** Handles that make the curve go smoothly through a node: along its two neighbors, a sixth of the way. */
 function smooth(node: PathNode, previous: PathNode | undefined, next: PathNode | undefined): PathNode {
   const along = times(minus((next ?? node).point, (previous ?? node).point), 1 / 6);
   return { point: node.point, before: previous ? times(along, -1) : null, after: next ? along : null };

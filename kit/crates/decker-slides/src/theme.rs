@@ -183,7 +183,7 @@ pub struct Layout {
 /// The usual layouts, as PowerPoint offers them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Preset {
-    /// A title and a subtitle, centred.
+    /// A title and a subtitle, centered.
     Title,
     /// A title and a body.
     Content,
@@ -206,7 +206,7 @@ fn placed(name: &str, size: Size, fractions: [f64; 4], style: PlaceholderStyle) 
     Placeholder { name: name.to_string(), rect: Some(rect), style, prefix: String::new() }
 }
 
-/// The style of a placeholder: a size, and whether it is bold, centred, bulleted.
+/// The style of a placeholder: a size, and whether it is bold, centered, bulleted.
 fn style(size: f64, bold: bool, centred: bool, bullets: bool) -> PlaceholderStyle {
     PlaceholderStyle {
         size: Some(size),

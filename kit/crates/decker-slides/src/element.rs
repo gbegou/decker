@@ -48,7 +48,7 @@ pub struct ElementAttrs {
     /// Where it stands and how big it is: in points on a slide, in fractions of the group
     /// inside a group (see [`Rect`]).
     pub rect: Rect,
-    /// How far it is rotated clockwise about its centre, in degrees.
+    /// How far it is rotated clockwise about its center, in degrees.
     pub rotation: f64,
     /// How it changes as the presenter clicks, in the order of their clicks.
     pub steps: Vec<Step>,
@@ -230,7 +230,7 @@ impl Element {
             ElementKind::Formula(formula) => formula.source.clone(),
             _ => String::new(),
         };
-        // The first line, cut at 24 characters: enough to recognise it.
+        // The first line, cut at 24 characters: enough to recognize it.
         let line = start.lines().next().unwrap_or_default().trim();
         if line.is_empty() {
             return self.kind.word().to_string();

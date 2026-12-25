@@ -1,6 +1,6 @@
 <!--
   The box where the person sets their name: it signs their tracked changes and their
-  comments. It is the only setting for now; others will join it here.
+  comments.
 -->
 <script lang="ts">
   import { say } from "../words/words";

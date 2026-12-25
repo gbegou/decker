@@ -5,7 +5,7 @@
 //! file of its own (see `journal.rs`). It is on:
 //!
 //! - when the person switched it on (Help, Debug mode): a small file in the folder of the
-//!   logs remembers it, for the three apps, until it is switched off;
+//!   logs remembers it, for the four apps, until it is switched off;
 //! - for one run, when the program is started with `--debug` or with the environment variable
 //!   `DECKER_DEBUG=1`. `DECKER_DEBUG=text` also lets the text of the document in the log,
 //!   which is otherwise never there; `DECKER_DEBUG=0` keeps it off whatever was chosen.

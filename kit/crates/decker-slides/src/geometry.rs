@@ -9,9 +9,9 @@ use ts_rs::TS;
 /// The size of the slides of a presentation, in points.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Size {
-    /// The width.
+    /// The width, in points.
     pub width: f64,
-    /// The height.
+    /// The height, in points.
     pub height: f64,
 }
 
@@ -48,13 +48,13 @@ pub enum Axis {
 /// [`Rect::inside`] and [`Rect::outside`]).
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Rect {
-    /// The left side.
+    /// The left side, from the left of the slide or of the group.
     pub x: f64,
-    /// The top side.
+    /// The top side, from the top of the slide or of the group.
     pub y: f64,
-    /// The width.
+    /// The width, in points or as a fraction of the group's.
     pub width: f64,
-    /// The height.
+    /// The height, in points or as a fraction of the group's.
     pub height: f64,
 }
 
@@ -74,7 +74,7 @@ impl Rect {
     pub const UNIT: Rect = Rect::new(0.0, 0.0, 1.0, 1.0);
 
     /// The rectangle to give a rotated element whose content now takes `to` rather than this
-    /// one, for what it shows to stay where it is: an element rotates about its centre, which
+    /// one, for what it shows to stay where it is: an element rotates about its center, which
     /// moves with its rectangle. `rotation` is in degrees, clockwise.
     pub fn replaced(&self, to: Rect, rotation: f64) -> Rect {
         let along = to.x + to.width / 2.0 - self.x - self.width / 2.0;

@@ -5,10 +5,10 @@
  */
 export type Size = { 
 /**
- * The width.
+ * The width, in points.
  */
 width: number, 
 /**
- * The height.
+ * The height, in points.
  */
 height: number, };

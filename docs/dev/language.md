@@ -26,7 +26,7 @@ What exists today (December 2026):
 
 The old Write (`crates/deck-spell`, `apps/deck-app/src-tauri/src/paper.rs`) had one:
 `spellbook` 0.4 (pure Rust, MPL-2.0) reading Hunspell `.aff/.dic` files; English (US,
-SCOWL licence) and French (Grammalecte dictionaries 7.5, MPL-2.0) compiled into the
+SCOWL license) and French (Grammalecte dictionaries 7.5, MPL-2.0) compiled into the
 program; then the user's folder `dictionaries/`, then the system's (LibreOffice,
 `/usr/share/hunspell`, `~/Library/Spelling`); a personal `words.txt`; "Ignore all" until
 the app closed; red underlines; suggestions on right click. Its limits: one language per
@@ -129,9 +129,9 @@ Rejected:
   has nothing to check. It also cannot skip formulas or follow a passage's language.
 
 **Dictionaries.** Bundled, compiled in with `include_str!`: **English US** (SCOWL),
-**English GB** (SCOWL's `en_GB-ise`, to verify the licence is SCOWL's), **French**
+**English GB** (SCOWL's `en_GB-ise`, to verify the license is SCOWL's), **French**
 (Grammalecte 7.5, MPL-2.0; the old files move from `crates/deck-spell/dictionaries`). About
-3 MB of text, less once compressed in the installer. Their licence files go beside them
+3 MB of text, less once compressed in the installer. Their license files go beside them
 and into `THIRD-PARTY.md`. Others are added by the person: Settings → Spelling → "Add
 dictionary…" copies a `name.dic` and the `name.aff` beside it into
 `<config>/decker/dictionaries/` (`~/.config/decker` on Linux, `~/Library/Application
@@ -448,7 +448,7 @@ The owner accepted the five recommended answers:
 official archives (`third-party.md`). `en-GB` is `en_GB-ise` ("organise", "colour"), and the
 registered BCP 47 variant `en-GB-oxendict` is `en_GB-ize` (the Oxford spelling "organize",
 "colour", asked for by many journals): British academic writing uses both, so both are offered.
-English (Canada) and (Australia) came in the same archives with the same licence and are built
+English (Canada) and (Australia) came in the same archives with the same license and are built
 in too (about 550 KB each). `Folders::choose` tries a variant first (`en_GB_oxendict`), then
 the region; the language lists of Write and Stage offer "English (United Kingdom, Oxford -ize)",
 "English (Canada)" and "English (Australia)". New Zealand and others still take the US one.

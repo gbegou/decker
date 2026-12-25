@@ -109,7 +109,7 @@ export function colorOf(hex: string): Rgb | null {
   return { red: parseInt(found[1]!, 16), green: parseInt(found[2]!, 16), blue: parseInt(found[3]!, 16) };
 }
 
-/** The color a color field starts with when the person ticks it: a mid grey. */
+/** The color a color field starts with when the person ticks it: a mid gray. */
 export const GREY: Rgb = { red: 128, green: 128, blue: 128 };
 
 /**

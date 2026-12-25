@@ -82,7 +82,7 @@ Nothing is downloaded at install time. What `npm run installer` does:
 | `decker` in a terminal | the program, on the PATH | `decker.exe`, a small one that hands over to the program; the installer adds the folder to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
 | Python package for macros | `/usr/lib/decker/python/decker` | `python\decker` in the install folder | `Contents/Resources/python/decker` in each app (0.5 MB) |
 | Fonts, Typst packages, dictionaries | in the program: no files | same | same |
-| Licences and notices (`LICENSE-MIT`, `LICENSE-APACHE`, `third-party.md`, `THIRD-PARTY-NOTICES.txt` written by `third-party-notices.mjs`) | `/usr/share/doc/decker/` | install folder | on the disk image |
+| Licenses and notices (`LICENSE-MIT`, `LICENSE-APACHE`, `third-party.md`, `THIRD-PARTY-NOTICES.txt` written by `third-party-notices.mjs`) | `/usr/share/doc/decker/` | install folder | on the disk image |
 | Uninstaller | `apt remove decker` | "Apps & features", or `uninstall.exe` | drag the apps to the Trash |
 
 The uninstallers remove everything the installer put and nothing else: the person's

@@ -1,6 +1,6 @@
 // The commands about language and spelling in decker Stage: the language of the selected
-// words, of the text box and of the presentation, the underlining of misspelt words, and the
-// jump to the next misspelt word.
+// words, of the text box and of the presentation, the underlining of misspelled words, and the
+// jump to the next misspelled word.
 //
 // Kept apart from commands.ts so that each file stays short; `commandsOf` adds these to the
 // registry with the others.
@@ -18,7 +18,7 @@ export interface LanguageWindow {
 }
 
 /**
- * Moves the caret to the next (or previous) misspelt word: on its slide, in its text box or,
+ * Moves the caret to the next (or previous) misspelled word: on its slide, in its text box or,
  * for the notes, by showing the slide (the notes field is typed in, not selected).
  */
 export function gotoMisspelt(presentation: OpenPresentation, forward: boolean): void {

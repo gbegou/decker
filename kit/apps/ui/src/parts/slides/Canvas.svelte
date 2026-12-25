@@ -103,7 +103,7 @@
   const text = $derived(source.text !== null && source.text.element === editing ? source.text : null);
 
   /**
-   * The wavy lines under the misspelt words of the slide shown, each with the frame of its
+   * The wavy lines under the misspelled words of the slide shown, each with the frame of its
    * element. None while spelling is off, or for a layout being edited.
    */
   const squiggles = $derived.by(() => {
@@ -117,7 +117,7 @@
     });
   });
 
-  // Where the misspelt words of the slide shown are on its page is asked a moment after the
+  // Where the misspelled words of the slide shown are on its page is asked a moment after the
   // page changed, never for each key; nothing is asked when the slide has no such word.
   $effect(() => {
     const spell = source.spell;
@@ -504,7 +504,7 @@
 </div>
 
 <style>
-  /* The slide is centred by its automatic margins: unlike centring by the area, they
+  /* The slide is centered by its automatic margins: unlike centering by the area, they
      leave it reachable by scrolling when it is larger than the area. */
   .area {
     box-sizing: border-box;

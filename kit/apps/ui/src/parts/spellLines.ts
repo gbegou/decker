@@ -23,7 +23,7 @@ export interface SpellMenu {
   scope: "spell.ignoreDocument" | "spell.ignorePresentation";
 }
 
-/** The lines for a misspelt word; none when there is no such word. */
+/** The lines for a misspelled word; none when there is no such word. */
 export function spellLines({ spell, found, replace, refuse, scope }: SpellMenu): Line[] {
   if (!found?.misspelt) return [];
   const word = found.word;

@@ -5,10 +5,12 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 ## In progress
 
-- **Chapters in files of their own** (agreed by the owner on 24 Dec 2026, as
-  proposed below).
-- **The second round of audits**: [documentation](audits/2026-12-docs-2.md),
-  use and looks, and the tests by outside programs; findings being corrected.
+- **Chapters in files of their own** (agreed by the owner on 24 Dec 2026):
+  [what is built, and in what order the rest comes](architecture/chapters.md#in-what-order).
+- **The Source panel**: the Markdown, Typst or LaTeX of what is on the pages, beside them
+  ([labels, and what is under the hood](architecture/labels.md)).
+- **The second round of audits**: [documentation](audits/2026-12-docs-2.md) and
+  [use](audits/2026-12-use-2.md); findings being corrected.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.
@@ -20,12 +22,8 @@ it when its work is merged. [Progress](progress.md) says what works today.
 A key shows at once ([speed](speed.md)), but the whole document is typeset again
 behind it. One document with chapters is [typeset by parts](architecture/typing.md#a-long-document-by-parts),
 by itself, and the numbers can [wait until they are asked](architecture/typing.md#numbers-that-wait). Left, asked for by
-the owner and [tried first](audits/2026-12-long-documents.md):
-
-- **Chapters in files of their own** ([the design](architecture/chapters.md)): by choice, a main document that includes chapter
-  files, each of which opens and builds alone (also where a LaTeX thesis using
-  `\include` should land on import). Numbers from the other chapters are then those of
-  the last build of the main document.
+the owner and [tried first](audits/2026-12-long-documents.md): chapters in files of their own, in progress above. A LaTeX thesis
+that uses `\include` should land there on import.
 
 ### Working with an AI agent: what is left
 
@@ -55,11 +53,12 @@ Run one audit after the other, fix what each finds, then start again. Each
 audit writes its findings to `docs/dev/audits/<date>-<subject>.md` (what was
 looked at, what was found, what was fixed, what was left and why).
 
-1. **Docs** (first done in [December 2026](audits/2026-12-docs.md), whose list of
-   problems is the start of the next fixes): every page of `docs/dev` against the code as it is; a user
+1. **Docs** (first done in [December 2026](audits/2026-12-docs.md), with a
+   [second time](audits/2026-12-docs-2.md)): every page of `docs/dev` against the code as it is; a user
    manual for the apps and the Python package, with pictures taken from
    the running apps; the README.
-2. **Tests** (first done in [December 2026](audits/2026-12-tests.md)): what no test covers (by crate and by window), tests that pass
+2. **Tests** (first done in [December 2026](audits/2026-12-tests.md), with a
+   [second time](audits/2026-12-tests-2.md) for what other programs say of decker's files): what no test covers (by crate and by window), tests that pass
    for the wrong reason, slow or unsteady tests, the Windows and macOS jobs.
 3. **Ergonomics** (first done in [December 2026](audits/2026-12-ergonomics.md), with a
    [second time](audits/2026-12-use-2.md) for whole pieces of work, whose corrections are under way): each task of a scientist writing a paper and giving a talk,

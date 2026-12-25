@@ -1,7 +1,8 @@
 # Presenting
 
 From decker Stage, press **F5** (or **Shift+F5** to start at this slide). Or start decker Talk and open the
-presentation.
+presentation. For a quick look, **Ctrl+Enter** in decker Stage shows the slides in its own window, from this one;
+**Escape** ends it.
 
 ![The start screen of decker Talk](../images/talk-start.png)
 

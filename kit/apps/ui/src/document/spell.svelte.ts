@@ -1,6 +1,6 @@
 // What the window knows about spelling in an open document, and what it asks the session.
 //
-// The session reports misspelt words with its deltas (`receive`). Where they are on the
+// The session reports misspelled words with its deltas (`receive`). Where they are on the
 // pages is asked once a moment after the pages changed, for the pages on screen only
 // (`refresh`), never for each key. The calls and the switch are shared with presentations
 // (`spelling/spell.svelte.ts`). The pure logic is in `spelling.ts`.
@@ -17,14 +17,14 @@ import { afterReport, applyMisspellings, type MisspeltWords } from "./spelling";
 export const documentPlace = (at: Position): SpellPlace => ({ type: "Document", value: at });
 
 export class DocumentSpell extends Spell {
-  /** The misspelt words of the blocks that have some, as the session last reported. */
+  /** The misspelled words of the blocks that have some, as the session last reported. */
   words = $state.raw<MisspeltWords>(new Map());
   /** Where those words are on the pages shown, as the host last said. */
   squiggles = $state.raw<Squiggle[]>([]);
 
   /**
-   * What the last search for a misspelt word (F7) has to say: that it went round the end of
-   * the document, or that nothing is misspelt. `null` when it has nothing to say. It goes
+   * What the last search for a misspelled word (F7) has to say: that it went round the end of
+   * the document, or that nothing is misspelled. `null` when it has nothing to say. It goes
    * away by itself after a few seconds.
    */
   notice = $state<string | null>(null);
@@ -48,8 +48,8 @@ export class DocumentSpell extends Spell {
   }
 
   /**
-   * The misspelt word after the selection (`forward`) or before it, going round at the ends;
-   * `null` when nothing is misspelt. The session finds it from the words it checked, so that
+   * The misspelled word after the selection (`forward`) or before it, going round at the ends;
+   * `null` when nothing is misspelled. The session finds it from the words it checked, so that
    * the order is the document's and not the one the pages happen to show.
    */
   async next(forward: boolean): Promise<FoundMisspelt | null> {
@@ -64,7 +64,7 @@ export class DocumentSpell extends Spell {
     if (notice !== null) this.noticeTimer = setTimeout(() => (this.notice = null), 5000);
   }
 
-  /** Asks where the misspelt words of the pages `first` to `last` are, and keeps the answer. */
+  /** Asks where the misspelled words of the pages `first` to `last` are, and keeps the answer. */
   async refresh(first: number, last: number): Promise<void> {
     const asking = ++this.asked;
     const reply = await this.backend.call({ type: "Squiggles", value: { session: this.session, first, last } });

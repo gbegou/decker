@@ -163,6 +163,7 @@ impl Reader<'_> {
         let text_box = child(node, P, "nvSpPr")
             .and_then(|names| child(names, P, "cNvSpPr"))
             .is_some_and(|own| on(own, "txBox") == Some(true));
+        // A placeholder. What it does not say (place, style) is the layout's.
         if let Some(spot) = spot {
             if xfrm.is_none() {
                 attrs.rect = spot.as_ref().and_then(|spot| spot.rect).unwrap_or_default();
@@ -184,6 +185,7 @@ impl Reader<'_> {
             return Some(Read { id, attrs, kind });
         }
         let body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
+        // What decker's own export draws for a Typst element: its source is the description.
         let dashed = properties.and_then(|properties| descendant(properties, A, "prstDash")).is_some();
         if dashed && !description.is_empty() && body.to_plain() == TYPST_WORDS {
             return Some(Read { id, attrs, kind: ElementKind::Typst(TypstBox { source: description }) });

@@ -1,4 +1,7 @@
 //! The presentation turned into the records of its file (`records.rs`).
+//!
+//! One function for each structure of the file. Nothing is decided here: the records say what is
+//! left out because it is empty. `read.rs` is the same road the other way, with the checks.
 
 use decker_doc::{Author, Picture};
 use decker_text::markdown;

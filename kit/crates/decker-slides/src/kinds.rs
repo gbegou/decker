@@ -145,7 +145,7 @@ pub struct TypstBox {
 pub struct Outline {
     /// The size of its text, in points; `None` for the theme's.
     pub size: Option<f64>,
-    /// The color of the other sections; `None` for grey.
+    /// The color of the other sections; `None` for gray.
     pub color: Option<Color>,
     /// The color of the current section; `None` for the theme's accent.
     pub highlight: Option<Color>,

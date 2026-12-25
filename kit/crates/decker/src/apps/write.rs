@@ -1,6 +1,6 @@
 //! The Rust side of decker Write's window.
 //!
-//! It is thin on purpose. The window (the Svelte front end in `../src`) sends
+//! It is thin on purpose. The window (the Svelte front end in `kit/apps/write/src`) sends
 //! *calls* and gets *replies*; sessions *push* pages and carets to it. All three are
 //! defined in [`decker_host`], which also answers the calls: this file only connects
 //! Tauri to it.

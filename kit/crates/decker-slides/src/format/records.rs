@@ -4,8 +4,16 @@
 //! as `#rrggbb`, rectangles as `[x, y, width, height]`, nothing written for what is empty,
 //! no ids. `serde` turns them into TOML and back; the `#[serde(...)]` lines say how:
 //! `default` lets a field be absent from the file, `skip_serializing_if` leaves out what
-//! is empty, and `deny_unknown_fields` refuses a misspelt name rather than dropping it
+//! is empty, and `deny_unknown_fields` refuses a misspelled name rather than dropping it
 //! silently.
+//!
+//! A field that is absent means what the field of the model means when it is empty: for a slide or a
+//! layout, often "as the layout" or "as the theme"; for a theme, decker's own. Lengths and places are
+//! in points, those of an element in a group in fractions of the group; rotations in degrees,
+//! clockwise; times in seconds.
+//!
+//! To add a field: here, with its `#[serde(...)]` line; in `write.rs` and in `read.rs`, with a test that
+//! writes it and reads it back, since the compiler does not always notice a field nobody fills.
 //!
 //! An element is one flat structure for every kind ([`ElementRecord`]): its `type` says
 //! which fields mean something. It is plainer to read than one structure per kind, and
@@ -38,10 +46,10 @@ pub(super) struct FileRecord {
     /// The title, as Markdown.
     #[serde(skip_serializing_if = "is_default")]
     pub title: String,
-    /// The date.
+    /// The date, as printed.
     #[serde(skip_serializing_if = "is_default")]
     pub date: String,
-    /// The language.
+    /// The language, as a BCP 47 tag (`en-GB`).
     #[serde(skip_serializing_if = "is_default")]
     pub language: String,
     /// The keywords.
@@ -69,7 +77,7 @@ pub(super) struct FileRecord {
     /// The Typst put before formulas and Typst elements.
     #[serde(skip_serializing_if = "is_default")]
     pub preamble: String,
-    /// The style of citations.
+    /// The style of citations: a name Typst knows, or a CSL file of the folder.
     #[serde(skip_serializing_if = "is_default")]
     pub citation_style: String,
     /// The standard its PDF meets: `a-2b`, `ua-1`…
@@ -81,7 +89,7 @@ pub(super) struct FileRecord {
     /// The metadata of its PDFs; what is left out is as the title block.
     #[serde(skip_serializing_if = "is_default")]
     pub file: FileMetadataEntry,
-    /// The authors.
+    /// The authors, in the order printed.
     #[serde(skip_serializing_if = "is_default")]
     pub authors: Vec<AuthorRecord>,
     /// The themes.
@@ -90,7 +98,7 @@ pub(super) struct FileRecord {
     /// The layouts.
     #[serde(skip_serializing_if = "is_default")]
     pub layouts: Vec<LayoutRecord>,
-    /// The slides.
+    /// The slides, in order.
     #[serde(skip_serializing_if = "is_default")]
     pub slides: Vec<SlideRecord>,
     /// The comments.
@@ -125,7 +133,7 @@ pub(super) struct AuthorRecord {
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct StyleRecord {
-    /// The font.
+    /// The font of the text.
     #[serde(skip_serializing_if = "is_default")]
     pub font: Option<String>,
     /// The size, in points.
@@ -134,10 +142,10 @@ pub(super) struct StyleRecord {
     /// The color of text.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
-    /// The accent.
+    /// The color of what stands out: the current section of an outline, the header of a table.
     #[serde(skip_serializing_if = "is_default")]
     pub accent: Option<String>,
-    /// The palette.
+    /// The colors the color pickers offer.
     #[serde(skip_serializing_if = "is_default")]
     pub palette: Vec<String>,
 }
@@ -203,7 +211,7 @@ pub(super) struct ThemeRecord {
 pub(super) struct LayoutRecord {
     /// Its name.
     pub name: String,
-    /// Its theme.
+    /// The name of its theme; absent for a layout of its own.
     #[serde(skip_serializing_if = "is_default")]
     pub theme: Option<String>,
     /// Its background.
@@ -230,7 +238,7 @@ pub(super) struct SlideRecord {
     /// Its name.
     #[serde(skip_serializing_if = "is_default")]
     pub name: String,
-    /// Its layout.
+    /// The name of its layout, or of a theme used as one.
     #[serde(skip_serializing_if = "is_default")]
     pub layout: Option<String>,
     /// The section it starts.
@@ -338,7 +346,7 @@ pub(super) struct StrokeRecord {
 pub(super) struct StepRecord {
     /// The click.
     pub at: u32,
-    /// The rectangle it moves to.
+    /// The rectangle the element moves to; absent when it stays. The fields below are alike.
     #[serde(skip_serializing_if = "is_default")]
     pub rect: Option<[f64; 4]>,
     /// The rotation it rotates to.
@@ -353,10 +361,10 @@ pub(super) struct StepRecord {
     /// The color of text it takes.
     #[serde(skip_serializing_if = "is_default")]
     pub color: Option<String>,
-    /// How long it takes.
+    /// How long it takes, in seconds.
     #[serde(skip_serializing_if = "is_default")]
     pub duration: f64,
-    /// How long it waits.
+    /// How long it waits before it starts, in seconds.
     #[serde(skip_serializing_if = "is_default")]
     pub delay: f64,
     /// How it goes.
@@ -365,7 +373,7 @@ pub(super) struct StepRecord {
     /// When it starts in its click.
     #[serde(skip_serializing_if = "is_default")]
     pub trigger: Trigger,
-    /// Its rank in its click.
+    /// Its rank among the steps of its click.
     #[serde(skip_serializing_if = "is_default")]
     pub order: u32,
 }
@@ -452,9 +460,9 @@ pub(super) struct ColumnRecord {
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct FillRecord {
-    /// The row.
+    /// The row, from 0.
     pub row: usize,
-    /// The column.
+    /// The column, from 0.
     pub column: usize,
     /// The color.
     pub color: String,
@@ -474,7 +482,7 @@ pub(super) struct ElementRecord {
     pub name: String,
     /// Its rectangle, `[x, y, width, height]`.
     pub rect: [f64; 4],
-    /// Its rotation.
+    /// Its rotation, in degrees, clockwise.
     #[serde(skip_serializing_if = "is_default")]
     pub rotation: f64,
     /// The language of the texts of the element, as a BCP 47 tag; none for the

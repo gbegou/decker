@@ -234,7 +234,7 @@
   .sheet.leaving {
     animation-name: push-out;
   }
-  /* The speaker's pointer: a red dot, as a laser's, centred on the place pointed at. */
+  /* The speaker's pointer: a red dot, as a laser's, centered on the place pointed at. */
   .pointer {
     position: absolute;
     width: 14px;

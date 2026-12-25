@@ -22,7 +22,7 @@ export function mergeSlidePages(pages: ReadonlyMap<SlideId, PageView>, delta: Sl
 
 /**
  * The picture of each slide as an address an `<img>` can show, made from the text of
- * its SVG (see `PageImages` of documents, which this mirrors with slides for keys). An
+ * its SVG (the pages of a document are kept in `document/sheet.ts`). An
  * address is given back when its slide gets another picture, and all of them by
  * `clear`.
  */

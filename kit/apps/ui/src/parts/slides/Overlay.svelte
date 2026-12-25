@@ -43,7 +43,7 @@
     blinking: boolean;
     /** The rubber band being drawn, if any. */
     band?: Rect | null;
-    /** The wavy lines under misspelt words of the slide, each with the frame it rotates with. */
+    /** The wavy lines under misspelled words of the slide, each with the frame it rotates with. */
     squiggles?: { line: Underline; frame: ElementFrame }[];
     /** The side of the squares of the grid drawn under the rest, in points; `null` for none. */
     grid?: number | null;
@@ -59,7 +59,7 @@
     return null;
   });
 
-  /** The SVG transform that rotates a frame about its centre. */
+  /** The SVG transform that rotates a frame about its center. */
   function rotate(frame: Rotated): string {
     const center = centerOf(frame.rect);
     return `rotate(${frame.rotation} ${center.x} ${center.y})`;

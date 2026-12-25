@@ -79,9 +79,9 @@ export interface SlideSource {
   addPictureData?(name: string, data: string): Promise<string>;
   /** Adds the entries of a `.bib` file dropped on the canvas. A source without it takes none. */
   importBibEntries?(text: string): Promise<void>;
-  /** The rank of the slide shown among the slides, for asking where its misspelt words are. */
+  /** The rank of the slide shown among the slides, for asking where its misspelled words are. */
   readonly rank?: number | null;
-  /** Spelling: the misspelt words and the calls about them. A source without it shows none. */
+  /** Spelling: the misspelled words and the calls about them. A source without it shows none. */
   readonly spell?: SlideSpell;
   /** Resolves when the session next describes the selection; see `OpenPresentation.nextShown`. */
   nextShown?(patience?: number): Promise<void>;

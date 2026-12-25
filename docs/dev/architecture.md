@@ -50,15 +50,15 @@ refuses a circle.
 | `decker-science` | Notations, acronyms, the bibliography | disk |
 | `decker-layout` | How a document looks; the journals | nothing |
 | `decker-spell` | Dictionaries, which words are wrong, suggestions | disk |
-| `decker-container` | A folder packed as one `.dkw` or `.dks` file; its lock; saving safely | disk |
+| `decker-container` | A folder packed as one `.dkw` or `.dks` file; its lock; saving safely; what is whole in a damaged file | disk |
 | `decker-papers` | The text of a PDF, DOIs, the record of a DOI | nothing |
 | `decker-doc` | A document: its blocks, the edits, comparing two, the file `document.md` | text, science, layout |
 | `decker-slides` | A presentation: slides, elements, builds, themes, the file `presentation.toml` | doc, science, text |
 | `decker-typeset` | Pages from a document or slides, with Typst | text, science, layout, doc, slides |
-| `decker-tex` | Reads LaTeX: tokens, macros, a tree | text |
+| `decker-tex` | Reads LaTeX: tokens, macros, a tree | nothing |
 | `decker-convert` | LaTeX, Word, PowerPoint, pandoc and Typst, in and out | tex, typeset and all it uses |
-| `decker-history` | Versions, sharing, merging, with git | doc |
-| `decker-session` | An open file: selection, undo, checks, spelling, saving | all but container, convert, tex |
+| `decker-history` | Versions, sharing, merging, with git | disk |
+| `decker-session` | An open file: selection, undo, checks, spelling, saving | all above but tex, convert, history |
 | `decker-host` | The messages between a window and the sessions; the log; macros | session, container, convert |
 | `decker-mcp` | The tools of `decker mcp`, for assistants | host |
 | `decker-cli` | The commands (`decker export`...) | the libraries it needs |
@@ -87,8 +87,8 @@ decide nothing about a document: they send what the person did and draw the answ
 
 | Page | What it explains |
 |---|---|
-| [From a key to the page](architecture/typing.md) | the road of an edit, the messages, the session, the typesetting |
-| [Labels, and what is under the hood](architecture/labels.md) | a proposal: labels a person sets, the exports shown in the window |
+| [From a key to the page](architecture/typing.md) | the road of an edit, the messages, the session, the typesetting; long documents, numbers that wait, borrowed fonts |
+| [Labels, and what is under the hood](architecture/labels.md) | the labels a person sets, the names decker proposes, the exports shown in the window |
 | [Where things live](architecture/state.md) | who holds the document, the selection, the settings; saving in short; how each app starts |
 | [The apps and their windows](architecture/apps.md) | the folders of the front end, several windows on one document, the managers of entries and notations |
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, visibility, layouts |
@@ -96,8 +96,8 @@ decide nothing about a document: they send what the person did and draw the answ
 | [The managers and decker Library](architecture/managers.md) | a library by itself, one window for a file, DOI lookup and privacy, summaries, proposals of an assistant |
 | [Chapters in files](architecture/chapters.md) | a main document and one file per chapter, a chapter alone, versions, sharing: what is built and what is to come |
 | [Files](architecture/files.md) | one file or a folder, what is in it, drawings, Typst projects |
-| [Other formats](architecture/formats.md) | how the importers and exporters are made |
-| [PDF](architecture/pdf.md) | the options of an export, the metadata of the file, the anonymous file |
+| [Other formats](architecture/formats.md) | how the importers and exporters are made; the Typst source written to be read |
+| [PDF](architecture/pdf.md) | the options of an export, the metadata of the file, the anonymous file, the words of a formula for a screen reader |
 | [Versions and working with others](architecture/sharing.md) | git behind versions and sharing |
 | [Languages and spelling](architecture/spelling.md) | which language a word is in, the dictionaries |
 | [Python and assistants](architecture/programs.md) | `decker host`, `decker mcp`, what a program may do |

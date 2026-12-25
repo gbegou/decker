@@ -13,7 +13,9 @@ What comes next, in order, is in the [roadmap](roadmap.md); how each part was bu
 | decker Stage | Slides, builds, layouts and themes, video, PowerPoint in and out |
 | decker Talk | Two windows, pen, covers, rehearsal, any PDF |
 | decker Library | The bibliography and the notations of a person, DOI lookup, proposals of an assistant |
-| Formats | LaTeX with the journals' classes, Word (with tracked changes both ways), pandoc, Typst, PowerPoint |
+| Formats | LaTeX with the journals' classes, Word (with tracked changes both ways), pandoc, Typst, PowerPoint. CI gives each to the programs it is for |
+| PDF | Pages or slides chosen, archives and accessibility (checked by veraPDF), metadata, an anonymous file |
+| Long documents | Typeset by parts; numbers that wait until they are asked; layouts for a thesis and a book |
 | Python and macros | Documents and slides; not on PyPI |
 | Assistants (`decker mcp`) | Tried with the protocol's inspector, never with an assistant's own program |
 | Linux | Installer built, installed and used by CI |
@@ -54,5 +56,6 @@ What the old decker had and this one has not is in [parity](parity.md).
 ## Tests
 
 `node kit/check.mjs` runs all that needs no window: Rust, the front end's units, the Python package, the
-documentation. `npm run e2e` drives each app in a browser and `npm run smoke` the real programs; CI runs both.
+documentation. `npm run e2e` drives each app in a browser and `npm run smoke` the real programs;
+`kit/tests/outside/run.sh` gives the exports to the programs they are for. CI runs all three.
 [Building and testing](building.md) explains them.

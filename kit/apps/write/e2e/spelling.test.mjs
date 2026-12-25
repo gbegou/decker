@@ -1,4 +1,4 @@
-// decker Write from end to end: misspelt words are underlined, corrected from the menu of
+// decker Write from end to end: misspelled words are underlined, corrected from the menu of
 // the right button, ignored for the document, and not looked for in another language.
 
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ before(async () => {
 });
 after(() => rig.stop());
 
-/** A document with one misspelt word, "teh". */
+/** A document with one misspelled word, "teh". */
 const WRONG = "# Waves\n\nSome teh text.\n";
 
 /** The number of red lines on the pages. */
@@ -38,7 +38,7 @@ test("a misspelt word is underlined and loses its line when it is corrected from
   await page.locator("[data-line=suggestion]", { hasText: /^\s*the\s*$/ }).click();
   await until(async () => (await squiggles(page)) === 0, "the red line to go");
   await savedMatching(page, file, /Some the text\./);
-  // One undo step brings the misspelt word back, and its line.
+  // One undo step brings the misspelled word back, and its line.
   await page.keyboard.press("Control+z");
   await savedMatching(page, file, /Some teh text\./);
   // The caret is back in the word, which is not underlined while it is there.

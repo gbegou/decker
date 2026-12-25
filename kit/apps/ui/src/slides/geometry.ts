@@ -3,7 +3,7 @@
 //
 // Everything here is in points of the slide, from its top left corner, with y going
 // down, as the session speaks. A rotation is in degrees, clockwise on screen, about
-// the centre of the rectangle (as `ElementFrame.rotation`). Nothing here knows of the
+// the center of the rectangle (as `ElementFrame.rotation`). Nothing here knows of the
 // screen: the canvas turns pixels into points before calling these functions.
 
 import type { ElementFrame } from "../wire/ElementFrame";
@@ -14,16 +14,16 @@ import type { Rect } from "../wire/Rect";
 export interface Rotated {
   /** The rectangle, before it is rotated. */
   rect: Rect;
-  /** How far it is rotated clockwise about its centre, in degrees. */
+  /** How far it is rotated clockwise about its center, in degrees. */
   rotation: number;
 }
 
-/** The centre of a rectangle. */
+/** The center of a rectangle. */
 export function centerOf(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 }
 
-/** A point rotated clockwise about a centre by some degrees. */
+/** A point rotated clockwise about a center by some degrees. */
 export function rotated(point: Point, center: Point, degrees: number): Point {
   const angle = (degrees * Math.PI) / 180;
   const [dx, dy] = [point.x - center.x, point.y - center.y];

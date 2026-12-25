@@ -1,7 +1,7 @@
 // The marks on the pages under every place the find bar found.
 //
 // The bar says what is looked for (`mark`); the pages ask where the finds are, for the pages on
-// screen only (`refresh`), a moment after the last change, as they do for misspelt words.
+// screen only (`refresh`), a moment after the last change, as they do for misspelled words.
 
 import type { Backend } from "../backend/backend";
 import type { Query } from "../wire/Query";

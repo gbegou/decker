@@ -1,4 +1,4 @@
-//! The text of the diagnostics: one, for the three apps and the command line.
+//! The text of the diagnostics: one, for the four apps and the command line.
 //!
 //! It is made to be read by someone who was not there: first what it holds and what it does
 //! not, then the program, the computer, the installation, the open documents by their shape, the

@@ -4,7 +4,7 @@
   formula and a citation are shown as they are written, `$x^2$` and `[@key]`, and are made by
   writing them so; a style is not shown, and is kept (see `slides/text.ts`).
 
-  Misspelt words are underlined in red: the text is drawn again, in the same place and the
+  Misspelled words are underlined in red: the text is drawn again, in the same place and the
   same letters, behind the field (which is see-through), with a wavy line under the words the
   session reported. The word the caret is in is left alone. A right click on such a word opens
   the menu of suggestions (`oncontext`).
@@ -20,7 +20,7 @@
 
   interface Props {
     presentation: OpenPresentation;
-    /** Opens the menu of a misspelt word at a point of the window. */
+    /** Opens the menu of a misspelled word at a point of the window. */
     oncontext?: (x: number, y: number, site: SlideSite, offset: number) => void;
     /** The find of the search bar that is in the notes of a slide, to mark; `null` for none. */
     found?: SlideSpan | null;
@@ -39,7 +39,7 @@
   let value = $state("");
   let caret = $state<number | null>(null);
 
-  /** The misspelt words of the notes, as the session last reported; none while the field holds what was not sent. */
+  /** The misspelled words of the notes, as the session last reported; none while the field holds what was not sent. */
   const wrong = $derived(
     presentation.spell.on && value === plain && slide
       ? notesWords(presentation.spell.words.get(slide.id)).map(({ start, end }) => ({
@@ -79,7 +79,7 @@
   }
 
   /**
-   * Right click: on a misspelt word, the menu of suggestions; elsewhere the browser's own.
+   * Right click: on a misspelled word, the menu of suggestions; elsewhere the browser's own.
    * Which word is found from where the words are drawn (the field does not say what is under
    * the mouse, and the right button does not always move its caret).
    */

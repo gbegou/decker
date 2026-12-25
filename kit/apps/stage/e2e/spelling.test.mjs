@@ -1,4 +1,4 @@
-// decker Stage from end to end, spelling: misspelt words are underlined on the slide and in
+// decker Stage from end to end, spelling: misspelled words are underlined on the slide and in
 // the notes, corrected from the menu of the right button, ignored for the presentation, not
 // looked for in another language, and found with F7.
 //
@@ -186,7 +186,7 @@ test("the spelling switch of the status bar hides the lines, and F7 goes to the 
   await page.keyboard.type(" zzqx ");
   await until(async () => (await squiggles(page)) === before + 1, "a red line");
   await page.keyboard.press("Escape");
-  // Nothing typed in: F7 puts the caret in the first misspelt word of the slide.
+  // Nothing typed in: F7 puts the caret in the first misspelled word of the slide.
   await page.keyboard.press("F7");
   await until(async () => (await page.locator("line[data-caret]").count()) === 1, "the caret in the word");
   // The word that holds the caret is not underlined.

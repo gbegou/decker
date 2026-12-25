@@ -106,6 +106,7 @@
     else next();
   }
 
+  /** Shows what was chosen in the list, once what is being typed at the right may be left. */
   function choose(next: Chosen): void {
     leave(() => {
       chosen = next;
@@ -136,6 +137,7 @@
     });
   }
 
+  /** Opens the form at the right: `old` is the key of the entry changed, `null` for a new one. */
   function openForm(entry: BibEntryEdit, old: string | null, keywords: string[]): void {
     leave(() => (side = { type: "form", entry, old, keywords }));
   }
@@ -144,6 +146,7 @@
     if (one) openForm(editOf(one), one.key, one.keywords);
   }
 
+  /** Writes what the form holds. */
   async function save(entry: BibEntryEdit, old: string | null): Promise<void> {
     const from = side;
     await tools.run(async () => {
@@ -199,6 +202,7 @@
     if (path) await tools.run(() => library.attach(entry.key, path));
   }
 
+  /** Deletes the entries chosen, in one step of undo. */
   function remove(): void {
     void tools.run(async () => {
       const keys = picked.map((entry) => entry.key);
@@ -244,10 +248,12 @@
     offer(mergeOffer(library, chosen.keys.flatMap((key) => all.find((entry) => entry.key === key) ?? [])));
   }
 
+  /** Puts beside an entry what is proposed for it, field by field: a merge, a DOI's record, an assistant's words. */
   function offer(next: Offer | null): void {
     if (next) leave(() => (side = { type: "offer", offer: next }));
   }
 
+  /** Writes the fields the person took from the offer. */
   async function takeOffer(rows: Comparison[], kind: string | null): Promise<void> {
     if (side.type !== "offer") return;
     const from = side;
@@ -257,6 +263,7 @@
     });
   }
 
+  /** Closes the offer; an assistant's proposal is then dismissed. */
   async function leaveOffer(): Promise<void> {
     if (side.type !== "offer") return;
     const { leave: refuse } = side.offer;
@@ -264,6 +271,7 @@
     if (refuse) await tools.run(refuse);
   }
 
+  /** Shows only the entries that the document at `place` cites. */
   async function cited(place: string, name: string): Promise<void> {
     await tools.run(async () => {
       const keys = await library.usedIn(place);
@@ -271,6 +279,7 @@
     });
   }
 
+  /** The same, for a document chosen on the disk. */
   async function citedElsewhere(): Promise<void> {
     const path = await backend.chooseCiting();
     if (path) await cited(path, path.split(/[\\/]/).filter(Boolean).pop() ?? path);

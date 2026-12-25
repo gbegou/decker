@@ -11,7 +11,7 @@ export type Outline = {
  */
 size: number | null, 
 /**
- * The color of the other sections; `None` for grey.
+ * The color of the other sections; `None` for gray.
  */
 color: Color | null, 
 /**

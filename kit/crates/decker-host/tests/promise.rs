@@ -78,9 +78,13 @@ fn arrives(from: &Path, at: &Path) {
     let chapter = |path: &Path| path.join("chapters/tank.md");
     for (from, to) in [(chapter(from), chapter(at)), (text_file(from), text_file(at))] {
         if from.exists() {
-            std::fs::copy(from, &to).expect("it arrives");
-            let file = std::fs::File::options().write(true).open(to).expect("opened");
+            // Copied beside, dated, then renamed: decker, looking at any moment, sees one change and not two.
+            let beside = to.with_extension("arriving");
+            std::fs::copy(from, &beside).expect("it arrives");
+            let file = std::fs::File::options().write(true).open(&beside).expect("opened");
             file.set_modified(later).expect("dated");
+            drop(file);
+            std::fs::rename(&beside, &to).expect("in its place");
         }
     }
 }

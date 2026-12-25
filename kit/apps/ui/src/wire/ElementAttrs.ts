@@ -18,7 +18,7 @@ name: string,
  */
 rect: Rect, 
 /**
- * How far it is rotated clockwise about its centre, in degrees.
+ * How far it is rotated clockwise about its center, in degrees.
  */
 rotation: number, 
 /**

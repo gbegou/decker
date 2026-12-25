@@ -1,4 +1,4 @@
-// What the browser tests of the three apps share to show the page: the built page behind an
+// What the browser tests of the four apps share to show the page: the built page behind an
 // address, and the browser.
 //
 // The page is built once for a whole run (`run.mjs`, which `npm run e2e` starts, gives the

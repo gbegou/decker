@@ -1,7 +1,7 @@
 //! The Rust side of decker Stage's window.
 //!
 //! It is thin on purpose, and the same as decker Write's: the window (the Svelte front
-//! end in `../src`) sends *calls* and gets *replies*; sessions *push* pages and
+//! end in `kit/apps/stage/src`) sends *calls* and gets *replies*; sessions *push* pages and
 //! selections to it. All three are defined in [`decker_host`], which also answers the
 //! calls: this file only connects Tauri to it.
 //!

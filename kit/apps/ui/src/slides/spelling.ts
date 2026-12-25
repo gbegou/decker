@@ -1,7 +1,7 @@
-// Misspelt words as the window of a presentation keeps them: the list the session reports
+// Misspelled words as the window of a presentation keeps them: the list the session reports
 // with its deltas, what is drawn from it, and the next word for F7.
 //
-// The session says which words are misspelt (ranges of a text, by slide); the host says
+// The session says which words are misspelled (ranges of a text, by slide); the host says
 // where they are on the slide shown (boxes). This file holds the plain logic between the two
 // and the notes field, with no window in it, so that it can be tested.
 
@@ -19,7 +19,7 @@ import type { SlideSite } from "../wire/SlideSite";
 import type { SlideSquiggle } from "../wire/SlideSquiggle";
 import type { Spot } from "../wire/Spot";
 
-/** The misspelt words of the slides that have some, by slide. */
+/** The misspelled words of the slides that have some, by slide. */
 export type SlideWords = ReadonlyMap<SlideId, SlideMisspelt[]>;
 
 /**
@@ -37,7 +37,7 @@ export function applySlideMisspellings(current: SlideWords, reported: SlideMissp
   return next;
 }
 
-/** How many misspelt words the list holds. */
+/** How many misspelled words the list holds. */
 export function countSlideWords(words: SlideWords): number {
   let count = 0;
   for (const list of words.values()) count += list.length;
@@ -80,7 +80,7 @@ export interface Underline {
 }
 
 /**
- * The lines to draw under the misspelt words of the elements of the slide, one for each line
+ * The lines to draw under the misspelled words of the elements of the slide, one for each line
  * a word runs over. The word the caret is in is left out: it is being typed. Words of the
  * notes have no boxes (the notes field draws its own).
  */
@@ -115,12 +115,12 @@ export function placeOfIndex(value: string, index: number): number {
 export interface Segment {
   text: string;
   wrong: boolean;
-  /** For a misspelt word, the place it starts at (a number of characters from the start of the notes). */
+  /** For a misspelled word, the place it starts at (a number of characters from the start of the notes). */
   place?: number;
 }
 
 /**
- * The notes cut into stretches, the misspelt words marked, for the field that draws them
+ * The notes cut into stretches, the misspelled words marked, for the field that draws them
  * behind the text; `place` is where the word is in the notes, when the field counts otherwise
  * (a formula is one place there). `caret` is an index in `value`: the word it is in or touches is not marked.
  */
@@ -160,7 +160,7 @@ function flatten(elements: readonly Element[]): ElementId[] {
   );
 }
 
-/** Where a misspelt word is in the presentation, for finding the next. */
+/** Where a misspelled word is in the presentation, for finding the next. */
 export interface Found {
   slide: SlideId;
   site: SlideSite;
@@ -168,7 +168,7 @@ export interface Found {
 }
 
 /**
- * Every misspelt word in reading order: slide by slide, the elements as they are listed,
+ * Every misspelled word in reading order: slide by slide, the elements as they are listed,
  * each element's texts in order, the notes last.
  */
 export function inOrder(words: SlideWords, model: Presentation | null): Found[] {
@@ -189,9 +189,9 @@ export function inOrder(words: SlideWords, model: Presentation | null): Found[] 
 }
 
 /**
- * The next (or previous) misspelt word after the caret, going round at the ends; the caret
+ * The next (or previous) misspelled word after the caret, going round at the ends; the caret
  * is in the text of an element of a slide. With no caret the first (or last) word of the slide
- * shown is the next. `null` when nothing is misspelt.
+ * shown is the next. `null` when nothing is misspelled.
  */
 export function stepFrom(
   list: Found[],

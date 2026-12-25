@@ -198,6 +198,10 @@ impl Importer<'_> {
     }
 
     /// Puts a cell's text at its place, and the merge it starts or continues.
+    ///
+    /// Word has no "three rows high": the first cell of a merge says that one starts (`Some(true)`),
+    /// and an empty cell of each row below that it goes on (`Some(false)`). `open` holds, for each
+    /// column, which merge of `table.merges` is going on there.
     fn place(
         &mut self,
         table: &mut Table,

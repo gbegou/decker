@@ -246,11 +246,12 @@ change. Rust commands are typed in `kit/`, `npm` ones in `kit/apps/`.
 | Text, blocks, an editing command (`decker-text`, `decker-doc`) | the same | `cargo test -p decker-session` |
 | Slides, an element, a build (`decker-slides`) | `cargo test -p decker-slides` | `cargo test -p decker-session --test slides --test slide_session --test slide_typing`; `npm run e2e:stage` |
 | The look of the pages (`decker-typeset`, `decker-layout`) | `cargo test -p decker-typeset` | look at a page: `cargo run -p decker -- typeset report.dkw -o out.pdf` |
-| An importer or an exporter (`decker-convert`, `decker-tex`) | `cargo test -p decker-convert` | convert a real file, and open the result in Word or LaTeX |
+| An importer or an exporter (`decker-convert`, `decker-tex`) | `cargo test -p decker-convert` | [the programs it is for](#what-other-programs-say): `tests/outside/run.sh openxml` (or `pandoc`, `typst`, `latex`) |
+| What a PDF holds: its tags, its metadata, a standard (`decker-typeset`) | `cargo test -p decker-typeset --test anonymous --test spoken` | `tests/outside/run.sh verapdf`: veraPDF reads it in each standard |
 | The format of `document.md` or `presentation.toml` | `cargo test -p decker-doc --test format_round_trip` (or `-p decker-slides`) | `cargo test -p decker-host --test old_files`: files of earlier months still open |
 | Saving, the lock, the recovery copy | `cargo test -p decker-container`, `cargo test -p decker-session` | `cargo test -p decker-host --test promise` |
 | A message between the window and the host | [write the types again](recipes.md#change-a-type-that-travels-to-a-window), `cargo test -p decker-host` | `npm run check`; the tests of Python |
-| The command line, `decker mcp` | `cargo test -p decker --no-default-features`, `cargo test -p decker-cli -p decker-mcp` | the command itself, in a terminal |
+| The command line, `decker mcp` | `cargo test -p decker --no-default-features`, `cargo test -p decker-cli -p decker-mcp` | the command itself, in a terminal; `tests/outside/run.sh mcp` for the assistants |
 | TypeScript or Svelte | `npm run check`, `npm test` | the browser tests of that app: `npm run e2e:write`, `e2e:stage`, `e2e:talk`, `e2e:library` |
 | `kit/apps/ui`, which the four apps share | the same | the browser tests of the four: `npm run e2e` |
 | The window itself: how an app starts, menus of the system, opening a file | the app, by hand: `npm run tauri dev` in its folder | [`npm run smoke`](#running-decker-write-while-working-on-it), then CI for the two other systems |
@@ -263,8 +264,21 @@ change. Rust commands are typed in `kit/`, `npm` ones in `kit/apps/`.
 The browser tests drive the program that is there: after a change in Rust, `cargo build -p decker` first, and after a change of a
 page, `npm run build -w write`. Those of Python need the program too.
 
-Before a commit: `node check.mjs`. **It does not run the browser tests, nor the smoke tests**: run those of the app you touched. CI
-runs all of them on each push to `rebuild`.
+Before a commit: `node check.mjs`. **It does not run the browser tests, the smoke tests, nor the outside programs**: run those
+of what you touched. CI runs all of them on each push to `rebuild`.
+
+### What other programs say
+
+decker's own tests read an export with decker's eyes. `kit/tests/outside/run.sh` gives it to the programs it is for: the
+validator of Office's files, pandoc, Typst, veraPDF, LaTeX, an MCP client. Each check is named by itself:
+
+```bash
+cargo build -p decker --no-default-features
+tests/outside/run.sh typst verapdf
+```
+
+The top of the script says what each one needs. A program that is not installed fails its check, so name those you
+have; CI has them all, on Linux. The script is for bash: on Windows, let CI run it.
 
 ## What the tests cover
 
@@ -342,10 +356,11 @@ ticked, it keeps the pictures of the app windows and the logs even when everythi
 
 | Job | Machine | What it does |
 |---|---|---|
-| check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licences and known faults of the libraries) |
+| check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licenses and known faults of the libraries) |
 | check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
 | app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
 | app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the four apps); `npm run e2e`; the time budgets of a release build |
+| outside programs | Ubuntu | [`kit/tests/outside/run.sh`](#what-other-programs-say), every check; the tests of `decker-convert` again, with LaTeX there to compile the journals' classes |
 | macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |
 | check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only when the workflow is started by hand |
 

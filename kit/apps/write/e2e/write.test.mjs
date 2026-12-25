@@ -49,7 +49,7 @@ test("a document just opened is typed in at once, without a click", async () => 
   await page.locator(".caret").waitFor();
   await page.keyboard.type("Hello there ");
   await until(async () => (await status(page, "words")) === "3 words", "the typed words");
-  // A click on the grey around the pages takes the keyboard from the document: the next key
+  // A click on the gray around the pages takes the keyboard from the document: the next key
   // gives it back.
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.type("you ");

@@ -1,5 +1,5 @@
 // "Something is wrong" in a window: the diagnostics, the debug mode, the recording of a
-// problem, the notice after a failure. One for the three apps and all their windows.
+// problem, the notice after a failure. One for the four apps and all their windows.
 //
 // `startDiagnosis` is called once by each `main.ts`, before anything else shows. What it gives
 // is also kept in `diagnosis()`, for the parts that show it (`parts/diagnosis`) and the

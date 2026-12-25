@@ -3,7 +3,7 @@
 //
 // The two kinds of session answer the same calls (suggestions, replace, ignore, add,
 // languages); a call names a word by a `SpellPlace`, which says in which kind of text it
-// is. What differs is how the misspelt words are kept and where they are drawn: that is
+// is. What differs is how the misspelled words are kept and where they are drawn: that is
 // in the two subclasses (`document/spell.svelte.ts`, `slides/spell.svelte.ts`).
 
 import type { Backend } from "../backend/backend";
@@ -15,7 +15,7 @@ import type { SpellPlace } from "../wire/SpellPlace";
 import type { Suggestion } from "../wire/Suggestion";
 
 export abstract class Spell {
-  /** Whether misspelt words are underlined. The person's choice, kept between runs. */
+  /** Whether misspelled words are underlined. The person's choice, kept between runs. */
   on = $state(spellingWanted());
   /** The languages found in the text that have no dictionary, each once. */
   noDictionary = $state.raw<string[]>([]);
@@ -27,7 +27,7 @@ export abstract class Spell {
     protected session: SessionId,
   ) {}
 
-  /** Forgets the misspelt words and what was drawn: spelling was turned off. */
+  /** Forgets the misspelled words and what was drawn: spelling was turned off. */
   protected abstract clear(): void;
 
   /** Tells the session the person's choice when it is "off", since the session starts "on". */

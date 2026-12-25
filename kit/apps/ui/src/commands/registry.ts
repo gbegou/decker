@@ -31,7 +31,7 @@ export interface Command {
    * a command that opens a text gives it the keyboard here, so that no letter is lost.
    */
   before?: () => void;
-  /** Whether it can be done now (default: yes). A button is greyed otherwise. */
+  /** Whether it can be done now (default: yes). A button is grayed otherwise. */
   enabled?: () => boolean;
   /** Whether it is "on" now, for commands that switch something (bold). */
   active?: () => boolean;

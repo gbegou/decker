@@ -15,7 +15,7 @@
 // picture comes in over the old one (`mixed`).
 //
 // Rather than asking the browser to join a start and an end with an easing of its own,
-// the appearances are worked out sixty times a second (`framesOf`) and the browser only joins
+// the appearances are worked out sixty times a second (`frameAt`) and the browser only joins
 // these. So steps that overlap on one element, each at its own pace, simply add up, and
 // what a test checks at an instant is what is seen then.
 
@@ -43,7 +43,7 @@ export interface Appearance {
   color: Rgb | null;
 }
 
-/** A look with the changes of a step made to it. */
+/** An appearance with the changes of a step made to it. */
 function changed(appearance: Appearance, changes: Step["changes"]): Appearance {
   return {
     rect: changes.rect ?? appearance.rect,
@@ -244,7 +244,7 @@ export interface Placed {
   opacity: number;
 }
 
-/** Where an appearance puts a box (a video) on a slide of `size` points: its rectangle in percents of the slide, rotated about its centre. */
+/** Where an appearance puts a box (a video) on a slide of `size` points: its rectangle in percents of the slide, rotated about its center. */
 export function placedAt(appearance: Appearance, size: { width: number; height: number }): Placed {
   const percent = (value: number, of: number) => `${of > 0 ? (value / of) * 100 : 0}%`;
   return {
@@ -259,8 +259,8 @@ export function placedAt(appearance: Appearance, size: { width: number; height: 
 
 /**
  * The CSS transform that puts a picture at an appearance. The picture shows a box of `drawn`
- * points and stands with that box centred on the slide's top left corner; it is moved to
- * the appearance's centre, rotated, and stretched to the appearance's size. `scale` is the pixels of a
+ * points and stands with that box centered on the slide's top left corner; it is moved to
+ * the appearance's center, rotated, and stretched to the appearance's size. `scale` is the pixels of a
  * point.
  */
 export function transformTo(appearance: Appearance, drawn: { width: number; height: number }, scale: number): string {

@@ -47,6 +47,7 @@
     void lookForPlaces();
   });
 
+  /** Asks which documents are open in the other apps, for the entries to go to. */
   async function lookForPlaces(): Promise<void> {
     try {
       places = await library.places();
@@ -64,6 +65,7 @@
   // The diagnostics say what this window shows.
   $effect(() => diagnosis()?.describing(() => [`library: ${kind}, session ${library.session}, revision ${library.state.revision}, error ${library.state.error ?? "none"}`]));
 
+  /** Says what was done, or why it could not be, at the bottom of the window. */
   function tell(text: string, failed: boolean): void {
     clearTimeout(forget);
     said = text === "" ? null : { text, failed };
@@ -79,6 +81,7 @@
     return done;
   }
 
+  /** Does one thing asked and says how it went: `true` when it was done. */
   async function attempt(job: () => Promise<string | null | void>): Promise<boolean> {
     try {
       tell((await job()) ?? "", false);
@@ -89,6 +92,7 @@
     }
   }
 
+  /** Puts entries in the document at `place`. When it has some of these names with another content, the person is asked, and this is called again with `replace`. */
   async function give(names: string[], insert: boolean, replace: boolean, place: OpenPlace): Promise<void> {
     await run(async () => {
       const keys = await library.use(names, place.place, { insert, replace });

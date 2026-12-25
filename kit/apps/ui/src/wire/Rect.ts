@@ -10,18 +10,18 @@
  */
 export type Rect = { 
 /**
- * The left side.
+ * The left side, from the left of the slide or of the group.
  */
 x: number, 
 /**
- * The top side.
+ * The top side, from the top of the slide or of the group.
  */
 y: number, 
 /**
- * The width.
+ * The width, in points or as a fraction of the group's.
  */
 width: number, 
 /**
- * The height.
+ * The height, in points or as a fraction of the group's.
  */
 height: number, };

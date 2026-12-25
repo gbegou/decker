@@ -1,6 +1,6 @@
 <!--
   What an app shows while nothing is open: its name, what can be opened or made, what was
-  opened lately. The same screen in the three apps, each with its own words and actions.
+  opened lately. The same screen in the four apps, each with its own words and actions.
 
   The first action is the main one and the only filled button; the others are lines under it.
 -->

@@ -140,7 +140,7 @@ impl Polygon {
 }
 
 /// The corners of a regular polygon of `count` corners, the first at the top, in the unit
-/// square. With `inner` below 1, every other corner is that much nearer the centre: a star.
+/// square. With `inner` below 1, every other corner is that much nearer the center: a star.
 fn regular(count: usize, inner: f64) -> Vec<(f64, f64)> {
     (0..count)
         .map(|index| {

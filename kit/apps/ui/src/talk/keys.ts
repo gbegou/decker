@@ -3,7 +3,7 @@
 //
 // They have no modifier, so they are not shortcuts of the command registry: the window reads
 // them and runs the command each names. Presenters know them from other programs (PowerPoint,
-// pdfpc, the old decker): W white, P pen, E eraser, and the like. The F1 help lists them.
+// pdfpc): W white, P pen, E eraser, and the like. The F1 help lists them.
 
 /** The commands a letter runs; the window's registry has a command of each name. */
 export type LetterCommand =

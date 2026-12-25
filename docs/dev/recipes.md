@@ -560,13 +560,13 @@ Nothing else: `parts/inspect/Fields.svelte` draws the field and sends the change
 The program serves `@preview/<name>:<version>` imports from files it carries; nothing is
 fetched.
 
-1. Copy the package as the registry publishes it, with its licence files, to
+1. Copy the package as the registry publishes it, with its license files, to
    `kit/crates/decker-typeset/packages/preview/<name>/<version>/` (its `typst.toml`,
    `src/`, any `.wasm` it ships). Leave out its manual, gallery and tests: they only add
    weight to the program.
-2. Do not edit it: the licence of CeTZ and cetz-plot (LGPL-3.0-or-later) is satisfied by
+2. Do not edit it: the license of CeTZ and cetz-plot (LGPL-3.0-or-later) is satisfied by
    shipping them unmodified as separate files. Add the package, its version and its
-   licence to the table "Typst packages" of `docs/dev/third-party.md`.
+   license to the table "Typst packages" of `docs/dev/third-party.md`.
 3. `build.rs` lists the folder by itself; nothing to register. Rebuild.
 4. A package that this one imports must be added too (CeTZ imports `oxifmt`); a missing
    one is reported as "not bundled" at the import inside the package.

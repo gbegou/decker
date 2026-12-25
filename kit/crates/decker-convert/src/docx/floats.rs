@@ -37,6 +37,9 @@ impl Writer<'_> {
     }
 
     /// A displayed formula.
+    ///
+    /// Word has no numbered equation: with a number, it is a table of one row without lines, whose
+    /// side columns are as wide as each other, so that the formula is in the middle of the page.
     pub(super) fn equation(&mut self, block: &Block, equation: &Equation) -> String {
         let math = match self.omml(&equation.source) {
             Ok(omml) => format!("<m:oMathPara><m:oMath>{omml}</m:oMath></m:oMathPara>"),
@@ -49,6 +52,7 @@ impl Writer<'_> {
             return self.paragraph(&style("Equation"), &math);
         };
         let shown = plain_run("", &number.text);
+        // Word counts them itself (`SEQ`), but for a number such as 2.3, which is written as text.
         let mut counted = if self.layout.numbering.equations_by_section {
             shown
         } else {

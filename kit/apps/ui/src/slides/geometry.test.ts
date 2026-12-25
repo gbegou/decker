@@ -38,7 +38,7 @@ test("a point rotated a quarter clockwise on screen goes from the right to below
 });
 
 test("a rotated frame holds the points of its rotated shape, not those of its straight rectangle", () => {
-  // A long thin bar rotated upright: its ends are above and below its centre.
+  // A long thin bar rotated upright: its ends are above and below its center.
   const bar = { rect: { x: 0, y: 45, width: 100, height: 10 }, rotation: 90 };
   expect(contains(bar, { x: 50, y: 5 })).toBe(true);
   expect(contains(bar, { x: 5, y: 50 })).toBe(false);

@@ -17,7 +17,7 @@ const GAP = 6;
 const inside = (start: number, size: number, whole: number): number => Math.max(GAP, Math.min(start, whole - size - GAP));
 
 /**
- * The corner of a tooltip: centred under the control, or over it when there is no room under.
+ * The corner of a tooltip: centered under the control, or over it when there is no room under.
  * With `beside` it goes to the right, or to the left when there is no room there: the entries of a
  * menu are one under the other, and a tooltip under one would hide the next.
  */

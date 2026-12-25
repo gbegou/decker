@@ -108,7 +108,7 @@
     // The key is the text's: neither the canvas (an arrow would move the box) nor the
     // app (Control with Enter would present) takes it too. Other shortcuts (Mod+B…)
     // go on to the app, which hears them on the whole window.
-    // A function key (F7: the next misspelt word) is not the text's: the app takes it.
+    // A function key (F7: the next misspelled word) is not the text's: the app takes it.
     const functionKey = /^F\d{1,2}$/.test(event.key);
     if (!functionKey && (input || leavesText(event) || !(event.ctrlKey || event.metaKey))) event.stopPropagation();
     if (leavesText(event)) {

@@ -306,6 +306,9 @@ fn milliseconds(seconds: f64) -> i64 {
 /// The effects of one step: one for each thing it changes, the first of node type
 /// `node`, the others with it. `slide` is the size of the slides, which motion paths are
 /// measured in.
+///
+/// PowerPoint finds an effect by a number and a class (`presetID`, `presetClass`), which are its own: 8 of
+/// `emph` is "Spin". They only name the effect in its list; the XML beside them is what plays.
 fn step_effects(clock: &mut Clock, played: &Played<'_>, node: &str, slide: Size) -> String {
     let step = &played.step;
     let duration = milliseconds(step.duration).max(1);

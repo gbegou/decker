@@ -1,6 +1,6 @@
 // What the window of a presentation knows about spelling, and what it asks the session.
 //
-// The session reports misspelt words with its deltas (`receive`), by slide. Where those of
+// The session reports misspelled words with its deltas (`receive`), by slide. Where those of
 // the slide shown are on its page is asked a moment after the page changed (`refresh`), never
 // for each key. The calls and the switch are shared with documents
 // (`spelling/spell.svelte.ts`). The pure logic is in `spelling.ts`.
@@ -16,7 +16,7 @@ import { applySlideMisspellings, type SlideWords } from "./spelling";
 export const slidePlace = (site: SlideSite, offset: number): SpellPlace => ({ type: "Slide", value: { site, offset } });
 
 export class SlideSpell extends Spell {
-  /** The misspelt words of the slides that have some, as the session last reported. */
+  /** The misspelled words of the slides that have some, as the session last reported. */
   words = $state.raw<SlideWords>(new Map());
   /** Where the words of the slide shown are on its page, as the host last said. */
   squiggles = $state.raw<SlideSquiggle[]>([]);
@@ -38,7 +38,7 @@ export class SlideSpell extends Spell {
     this.missing(reported.no_dictionary);
   }
 
-  /** Asks where the misspelt words of the slide at a rank are, and keeps the answer. */
+  /** Asks where the misspelled words of the slide at a rank are, and keeps the answer. */
   async refresh(rank: number): Promise<void> {
     const asking = ++this.asked;
     const reply = await this.backend.call({ type: "Squiggles", value: { session: this.session, first: rank, last: rank } });

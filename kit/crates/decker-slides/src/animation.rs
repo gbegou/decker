@@ -42,7 +42,7 @@ pub enum Trigger {
 pub struct Changes {
     /// Where the element is and how big, in the units of its rectangle.
     pub rect: Option<Rect>,
-    /// How far it is rotated clockwise about its centre, in degrees.
+    /// How far it is rotated clockwise about its center, in degrees.
     pub rotation: Option<f64>,
     /// How visible it is: 0 is not at all, 1 fully.
     pub opacity: Option<f64>,
