@@ -277,6 +277,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       active: () => document.numbersOnDemand,
     },
     {
+      id: "chaptersInFiles",
+      run: () => document.keepChapters(document.chapters.in_files < document.chapters.all),
+      enabled: () => document.chapters.all > 0,
+      active: () => document.chapters.all > 0 && document.chapters.in_files === document.chapters.all,
+    },
+    {
       id: "acceptAll",
       run: () => document.run({ type: "Decide", value: { scope: { type: "All" }, decision: "Accept" } }),
       enabled: () => window.changes > 0,

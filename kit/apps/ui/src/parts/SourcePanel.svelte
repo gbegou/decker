@@ -28,6 +28,8 @@
 
   let form: SourceForm = $state("Decker");
   let editor: Source | undefined = $state();
+  /** The file that what the cursor is in is kept in; `null` when there is one file. */
+  let file: string | null = $state(null);
 </script>
 
 <div class="panel">
@@ -43,11 +45,14 @@
     {#if form === "Typst"}
       <p>{say("source.readOnly")}</p>
     {/if}
+    {#if file !== null}
+      <p data-source-file>{say("source.keptIn", { file })}</p>
+    {/if}
   {/if}
   <div class="text">
     <!-- An editor for each: what is typed in one is sent when it goes. -->
     {#key form}
-      <Source bind:this={editor} {document} {form} {...rest} />
+      <Source bind:this={editor} {document} {form} {...rest} onfile={(name) => (file = name)} />
     {/key}
   </div>
 </div>

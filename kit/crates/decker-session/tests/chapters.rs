@@ -402,6 +402,26 @@ fn a_file_no_chapter_has_any_more_stays_when_someone_else_wrote_in_it() {
 }
 
 #[test]
+fn a_chapter_whose_file_an_older_version_left_out_is_named_again_in_the_source() {
+    let place = thesis();
+    // What an older version saves: it knows no chapters in files.
+    let older = MAIN.replace(" file=\"chapters/tank.md\"", "").replace(" file=\"chapters/theory.md\"", "");
+    std::fs::write(place.path().join("document.md"), older).expect("written");
+    let mut open = open(place.path());
+    assert!(open.document().chapter_files().is_empty());
+    open.set_source(MAIN).expect("read");
+    open.save().expect("saved");
+    let there = files(place.path());
+    assert_eq!(there["document.md"], MAIN);
+    assert_eq!(there["chapters/tank.md"], chapter("Tank", "Deep."), "the file is as it was");
+    let (again, _) = OpenDocument::open(place.path(), "Ana").expect("opened");
+    assert_eq!(files(place.path()), there);
+    let words: Vec<String> =
+        again.document().blocks().iter().filter_map(|block| block.kind.text(&Part::Body).map(Text::to_plain)).collect();
+    assert!(words.contains(&"Deep.".to_string()), "{words:?}");
+}
+
+#[test]
 fn the_document_goes_on_in_a_copy_with_its_chapters() {
     let (place, copy) = (thesis(), thesis());
     let mut open = open(place.path());

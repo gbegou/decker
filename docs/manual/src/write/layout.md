@@ -24,6 +24,8 @@ i, ii, iii before the first numbered chapter, and equations and figures numbered
 2. Insert the [contents and the lists](writing.md#footnotes-contents-index) of figures and tables after the preface.
 3. To print on one side, uncheck **Two-sided** and make the left and right margins equal.
 
+The chapters can then be [kept in files](chapters.md), one for each.
+
 A university often has rules for the margins: change them below.
 
 ## Changing the layout

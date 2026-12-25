@@ -32,6 +32,7 @@ function program() {
       counts: { words, characters: 0 },
       modified: false,
       numbers_on_demand: false,
+      chapters: { all: 0, in_files: 0 },
       old_numbers: false,
       undo: null,
       redo: null,

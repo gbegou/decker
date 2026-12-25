@@ -5,8 +5,15 @@ use decker_typeset::Engine;
 
 /// The marks of the first ten pages of a document.
 fn marks(text: &str) -> Vec<LabelMark> {
+    marks_of(&[("document.md", text)])
+}
+
+/// The same for a document of several files.
+fn marks_of(files: &[(&str, &str)]) -> Vec<LabelMark> {
     let folder = tempfile::tempdir().expect("a folder");
-    std::fs::write(folder.path().join("document.md"), text).expect("written");
+    for (name, text) in files {
+        std::fs::write(folder.path().join(name), text).expect("written");
+    }
     let (mut open, _) = OpenDocument::open(folder.path(), "Ada").expect("opened");
     assert!(open.label_marks(0, 9).is_empty(), "no pages yet");
     open.refresh(&Engine::new());
@@ -38,4 +45,18 @@ fn a_panel_has_its_own_mark_and_the_right_column_has_its_margin() {
     assert_eq!(marks.iter().map(|mark| mark.name.as_str()).collect::<Vec<_>>(), ["sec:one", "sec:two"]);
     assert!(!marks[0].right);
     assert!(marks[1].right, "{marks:?}");
+}
+
+#[test]
+fn chapters_in_files_have_the_marks_of_one_document() {
+    let whole =
+        "# Tides {#sec:tides}\n\nWater.\n\n$$ E = m c^2 $$ {#eq:energy}\n\n# Last {#sec:last}\n\nSee @sec:tides.\n";
+    let main = "::: {.chapter file=\"a.md\"}\n:::\n\n::: {.chapter file=\"b.md\"}\n:::\n";
+    let (first, last) = whole.split_at(whole.find("# Last").expect("two chapters"));
+    let places = |marks: Vec<LabelMark>| -> Vec<(String, usize, String)> {
+        marks.iter().map(|mark| (mark.name.clone(), mark.page, format!("{:.2}", mark.top))).collect()
+    };
+    let in_files = places(marks_of(&[("document.md", main), ("a.md", first), ("b.md", last)]));
+    assert_eq!(in_files, places(marks(whole)));
+    assert_eq!(in_files.len(), 3);
 }

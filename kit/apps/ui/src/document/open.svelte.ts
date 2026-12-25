@@ -14,6 +14,8 @@ import { say } from "../words/words";
 import type { Access } from "../wire/Access";
 import type { VersionId } from "../wire/VersionId";
 import type { Block } from "../wire/Block";
+import type { BlockId } from "../wire/BlockId";
+import type { ChaptersKept } from "../wire/ChaptersKept";
 import type { Command } from "../wire/Command";
 import type { Counts } from "../wire/Counts";
 import type { Delta } from "../wire/Delta";
@@ -68,6 +70,8 @@ export class OpenDocument extends DocumentCalls {
   counts = $state.raw<Counts | null>(null);
   /** Whether the numbers of sections, formulas and figures wait until they are updated. */
   numbersOnDemand = $state(false);
+  /** How many chapters there are, and how many are kept in files of their own. */
+  chapters: ChaptersKept = $state({ all: 0, in_files: 0 });
   /** Whether they do, and the pages print some that are no longer right. */
   oldNumbers = $state(false);
   /** Grows when the person's library changed elsewhere: a manager that shows it asks again. */
@@ -290,6 +294,14 @@ export class OpenDocument extends DocumentCalls {
     this.ask({ type: "Refresh", value: { session: this.session } });
   }
 
+  /**
+   * Keeps chapters in files of their own (`true`), or in the main file: those whose headings are
+   * given, or all of them. The files change when the document is saved.
+   */
+  keepChapters(inFiles: boolean, chapters: BlockId[] = []): void {
+    this.run({ type: inFiles ? "KeepInFiles" : "KeepInMain", value: { chapters } });
+  }
+
   /** Brings the numbers of sections, formulas and figures up to date, where they wait for that. */
   updateNumbers(): void {
     this.order.send(() => this.ask({ type: "UpdateNumbers", value: { session: this.session } }));
@@ -342,6 +354,7 @@ export class OpenDocument extends DocumentCalls {
     this.modified = delta.modified;
     this.numbersOnDemand = delta.numbers_on_demand;
     this.oldNumbers = delta.old_numbers;
+    this.chapters = delta.chapters;
     this.undoName = delta.undo;
     this.redoName = delta.redo;
     this.revision = delta.revision;

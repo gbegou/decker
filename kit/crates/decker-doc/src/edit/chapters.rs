@@ -25,6 +25,11 @@ pub enum ChapterFileError {
     /// Another chapter has the file.
     #[error("Could not rename the file: another chapter is in \"{0}\". Choose another name.")]
     Taken(String),
+    /// What is shown of the chapter is that it was not read.
+    #[error(
+        "Could not keep this chapter in the main file: {0} was not read. Put the file right, or remove the chapter."
+    )]
+    Unread(String),
     /// The folder has a file of this name that is no chapter of the document.
     #[error("Could not rename the file: \"{0}\" is already in the folder. Choose another name.")]
     InFolder(String),
@@ -63,14 +68,27 @@ impl Editor<'_> {
         self.commit("Keep chapters in files", operations, None)
     }
 
-    /// Keeps chapters in the file of the document again. An empty list means every chapter.
+    /// Keeps chapters in the file of the document again. An empty list means every chapter, but
+    /// for those that were not read: their text is only in their files.
     ///
     /// # Errors
     ///
-    /// As [`Editor::keep_in_files`].
+    /// As [`Editor::keep_in_files`]; [`ChapterFileError::Unread`] when a chapter named was not
+    /// read.
     pub fn keep_in_main(&mut self, chapters: &[BlockId]) -> Result<Change, EditError> {
+        let unread: Vec<(BlockId, String)> = self
+            .document
+            .chapter_files()
+            .iter()
+            .filter(|chapter| chapter.unread)
+            .map(|chapter| (self.document.blocks()[chapter.blocks.start].id, chapter.file.to_string()))
+            .collect();
+        if let Some((_, file)) = unread.iter().find(|(block, _)| chapters.contains(block)) {
+            return Err(ChapterFileError::Unread(file.clone()).into());
+        }
+        let was_read = |block: &Block| !unread.iter().any(|(id, _)| *id == block.id);
         let headings = self.chapter_headings(chapters, false)?;
-        let with_files = headings.into_iter().filter(|(_, heading)| heading.file.is_some());
+        let with_files = headings.into_iter().filter(|(block, heading)| heading.file.is_some() && was_read(block));
         let operations = with_files.map(|(block, heading)| with_file(&block, heading, None)).collect();
         self.commit("Keep chapters in one file", operations, None)
     }
@@ -115,12 +133,9 @@ impl Editor<'_> {
             }
         }
         if asked.is_empty() {
-            for chapter in chapters {
-                let only_lists = chapter.len() == 1 && chapter.end < document.blocks().len();
-                let last =
-                    document.blocks()[chapter.end..].iter().all(|block| matches!(block.kind, BlockKind::Listing(_)));
+            for chapter in if filled { document.chapters_with_text() } else { chapters } {
                 let block = &document.blocks()[chapter.start];
-                if let (BlockKind::Heading(heading), false) = (&block.kind, filled && only_lists && last) {
+                if let BlockKind::Heading(heading) = &block.kind {
                     found.push((block.clone(), heading.clone()));
                 }
             }
@@ -228,5 +243,29 @@ mod tests {
         run(&mut document, Command::Split { at: crate::Position::body(heading.id, 2) }).expect("cut in two");
         assert_eq!(files(&document), ["chapters/tank.md", "chapters/tank-2.md"]);
         assert_eq!(document.chapter_files()[0].blocks, 2..3, "the second half is a chapter of its own");
+    }
+
+    #[test]
+    fn a_chapter_that_was_not_read_stays_in_its_file() {
+        let kept = "::: {.chapter file=\"chapters/no.md\"}\n:::\n\n::: {.chapter file=\"a.md\"}\n# A\n:::\n";
+        let joined = format::join(kept, |name| match name {
+            "a.md" => Ok("# A\n".into()),
+            _ => Err(format::ChapterFault::NotFound),
+        });
+        let mut document = read(&joined.text);
+        let missing = document.blocks()[document.chapter_files()[0].blocks.start].id;
+        let refused = run(&mut document, Command::KeepInMain { chapters: vec![missing] }).expect_err("not read");
+        assert!(refused.to_string().contains("chapters/no.md was not read"), "{refused}");
+        run(&mut document, Command::KeepInMain { chapters: vec![] }).expect("done");
+        assert_eq!(files(&document), ["chapters/no.md"]);
+        assert_eq!((document.chapters_kept().all, document.chapters_kept().in_files), (2, 1));
+    }
+
+    #[test]
+    fn a_title_that_announces_the_lists_is_not_counted_as_left_out() {
+        let mut document = read("# A\n\nLong.\n\n# References\n\n::: {.bibliography}\n:::\n");
+        run(&mut document, Command::KeepInFiles { chapters: vec![] }).expect("done");
+        let kept = document.chapters_kept();
+        assert_eq!((files(&document).len(), kept.all, kept.in_files), (1, 1, 1));
     }
 }

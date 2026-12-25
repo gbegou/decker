@@ -18,7 +18,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use decker_doc::{Diagnostic, Metadata, Place};
+use decker_doc::{ChaptersKept, Diagnostic, Metadata, Place};
 use decker_typeset::{Compiled, Engine, Files, Moment, PdfRequest};
 
 use crate::count::Counts;
@@ -155,6 +155,7 @@ impl OpenProject {
             modified: self.is_modified(),
             numbers_on_demand: false,
             old_numbers: false,
+            chapters: ChaptersKept::default(),
             undo: None,
             redo: None,
             misspelt: None,

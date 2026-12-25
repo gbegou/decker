@@ -34,6 +34,8 @@ Then, both of you:
 - **Receive changes** brings theirs. They show as tracked changes, with their names: accept or reject
   them, then send.
 
+A thesis can be [one file per chapter](chapters.md), so that each writes in their own.
+
 You need not take turns. When two people changed the same words, both changes are shown and you choose.
 
 Everyone should give their name first, on the start screen or with **File, Settings…**: it is how the others know

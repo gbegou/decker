@@ -1,6 +1,6 @@
 <!--
   The panel of the heading the caret is in: whether it takes a number, whether the
-  appendices start there.
+  appendices start there, and, for a chapter, the file it is kept in.
 -->
 <script lang="ts">
   import type { Block } from "../../wire/Block";
@@ -11,8 +11,12 @@
     heading: Heading;
     /** Changes the block: `change` gets a copy to modify. */
     onchange: (change: (copy: Block) => void) => void;
+    /** Keeps the chapter in a file of its own, or in the main file. */
+    onkeep: (inFile: boolean) => void;
+    /** Gives another name to its file. */
+    onrename: (file: string) => void;
   }
-  let { heading, onchange }: Props = $props();
+  let { heading, onchange, onkeep, onrename }: Props = $props();
 
   /** Changes a switch of the heading. */
   function set(field: "numbered" | "appendix", on: boolean): void {
@@ -31,3 +35,27 @@
   <input type="checkbox" checked={heading.appendix} onchange={(event) => set("appendix", event.currentTarget.checked)} />
   <span>{say("heading.appendix")}</span>
 </label>
+{#if heading.level === 1}
+  <label class="check">
+    <input type="checkbox" data-field="ownFile" checked={heading.file !== null} data-tip={say("heading.ownFile.help")} onchange={(event) => onkeep(event.currentTarget.checked)} />
+    <span>{say("heading.ownFile")}</span>
+  </label>
+{/if}
+{#if heading.file !== null}
+  <label>
+    <span>{say("heading.file")}</span>
+    <input
+      data-field="chapterFile"
+      value={heading.file}
+      spellcheck="false"
+      autocapitalize="off"
+      onchange={(event) => {
+        const field = event.currentTarget;
+        const name = field.value.trim();
+        // The name there is, until the session has taken the new one: it can refuse it.
+        field.value = heading.file ?? "";
+        if (name && name !== heading.file) onrename(name);
+      }}
+    />
+  </label>
+{/if}

@@ -51,7 +51,11 @@ impl Host {
             Call::SourceView { session, .. } if projects.contains_key(&session) => {
                 // Its source is all there is: another form of it, or places in it, are not known.
                 let source = projects[&session].ask(|project| project.source().to_string());
-                return Ok(Reply::SourceView(SourceView { text: source.unwrap_or_default(), places: Vec::new() }));
+                return Ok(Reply::SourceView(SourceView {
+                    text: source.unwrap_or_default(),
+                    places: Vec::new(),
+                    files: Vec::new(),
+                }));
             }
             Call::ExportPdf { session, path, choices } if projects.contains_key(&session) => {
                 let pdf = projects[&session].ask(move |project| project.pdf(&choices));

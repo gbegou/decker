@@ -72,6 +72,10 @@ pub struct OutlineEntry {
     pub level: u8,
     /// Its title, as plain words.
     pub title: String,
+    /// Whether it starts a chapter, which can be kept in a file of its own.
+    pub chapter: bool,
+    /// The file its chapter is kept in, if it has one.
+    pub file: Option<String>,
 }
 
 /// What a session tells its window without being asked.
