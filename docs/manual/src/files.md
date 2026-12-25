@@ -25,6 +25,7 @@ zip files gets your text and your pictures out.
 | In the folder | |
 |---|---|
 | `document.md` or `presentation.toml` | the text, or the slides |
+| `chapters/` | the chapters, when they are [kept in files](write/chapters.md) |
 | `references.bib` | the bibliography, in BibTeX |
 | `notations.toml` | notations and acronyms |
 | `figures/`, `media/` | pictures, drawings, videos |

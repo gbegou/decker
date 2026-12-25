@@ -281,7 +281,13 @@
       {@render labelField(block)}
     </TablePanel>
   {:else if block?.kind.type === "Heading"}
-    <HeadingPanel heading={block.kind.value} onchange={changeBlock} />
+    {@const chapter = block.id}
+    <HeadingPanel
+      heading={block.kind.value}
+      onchange={changeBlock}
+      onkeep={(inFile) => document.keepChapters(inFile, [chapter])}
+      onrename={(file) => document.run({ type: "RenameChapterFile", value: { chapter, file } })}
+    />
     {@render labelField(block)}
   {:else if block?.kind.type === "ListItem"}
     <ItemPanel item={block.kind.value} onchange={changeBlock} />

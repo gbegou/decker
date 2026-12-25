@@ -16,4 +16,12 @@ level: number,
 /**
  * Its title, as plain words.
  */
-title: string, };
+title: string, 
+/**
+ * Whether it starts a chapter, which can be kept in a file of its own.
+ */
+chapter: boolean, 
+/**
+ * The file its chapter is kept in, if it has one.
+ */
+file: string | null, };

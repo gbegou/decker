@@ -343,6 +343,16 @@ const pictures = {
     await settle(page);
     return page;
   },
+  "write-chapters": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "Edit", "chaptersInFiles");
+    await page.locator("[data-pane=outline] svg").first().waitFor();
+    await page.locator("[data-pane=outline] button").nth(1).click();
+    await page.keyboard.press("F4");
+    await page.locator("[data-field=chapterFile]").waitFor();
+    await settle(page);
+    return { page, clip: { x: 0, y: 0, width: 1280, height: 420 } };
+  },
   "write-find": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await page.keyboard.press("Control+f");

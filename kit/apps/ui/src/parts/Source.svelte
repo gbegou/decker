@@ -17,7 +17,7 @@
   The editor is CodeMirror (https://codemirror.net).
 -->
 <script lang="ts">
-  import { difference, placeAt, placeOf, sameThing, type SourceThing } from "../document/sourcePlaces";
+  import { difference, fileOf, placeAt, placeOf, sameThing, type SourceThing } from "../document/sourcePlaces";
   import type { Unsent } from "../document/unsent";
   import { markdown } from "@codemirror/lang-markdown";
   import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -63,8 +63,10 @@
     sought?: number;
     /** Called with what was clicked in the text. */
     ongo?: (thing: SourceThing) => void;
+    /** Says which file what the cursor is in is kept in; `null` when there is one file. */
+    onfile?: (file: string | null) => void;
   }
-  let { document, markdown: isMarkdown = true, title = "source.title", form = "Decker", followed = null, sought = 0, ongo }: Props = $props();
+  let { document, markdown: isMarkdown = true, title = "source.title", form = "Decker", followed = null, sought = 0, ongo, onfile }: Props = $props();
 
   /** How long after the last key the text is sent, in milliseconds. */
   const PAUSE = 300;
@@ -93,6 +95,8 @@
   let filling = false;
   /** Where everything is in the text. */
   let places: SourcePlace[] = [];
+  /** The files the text is kept in, and where everything was when it was read. */
+  let kept: Pick<SourceView, "files" | "places"> = { files: [], places: [] };
   /** What was just clicked in the text: the pages go there, and the text stays where it is. */
   let went: SourceThing | null = null;
 
@@ -128,6 +132,7 @@
   /** Marks the text of what the cursor of the pages is in, and brings its start in view (`show`). */
   function mark(show: boolean): void {
     if (!view) return;
+    onfile?.(fileOf(kept, followed));
     const place = placeOf(places, followed);
     const length = view.state.doc.length;
     const at = place && { from: Math.min(place.start, length), to: Math.min(place.end, length) };
@@ -158,6 +163,8 @@
   async function fill(): Promise<void> {
     const found = await document.sourceView(form);
     if (!view || !found) return;
+    kept = found;
+    onfile?.(fileOf(kept, followed));
     const changes = difference(view.state.doc.toString(), found.text);
     // Never under the fingers: the places of a text being typed move with it instead.
     if (changes && editable && (view.hasFocus || waiting !== undefined)) return;

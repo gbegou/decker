@@ -5041,6 +5041,25 @@
       },
       "type": "object"
     },
+    "ChaptersKept": {
+      "properties": {
+        "all": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "in_files": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "all",
+        "in_files"
+      ],
+      "type": "object"
+    },
     "CharStyle": {
       "properties": {
         "bold": {
@@ -6707,6 +6726,9 @@
           },
           "type": "array"
         },
+        "chapters": {
+          "$ref": "#/$defs/ChaptersKept"
+        },
         "counts": {
           "$ref": "#/$defs/Counts"
         },
@@ -6773,7 +6795,8 @@
         "counts",
         "modified",
         "numbers_on_demand",
-        "old_numbers"
+        "old_numbers",
+        "chapters"
       ],
       "type": "object"
     },
@@ -7168,6 +7191,9 @@
           },
           "type": "array"
         },
+        "chapters": {
+          "$ref": "#/$defs/ChaptersKept"
+        },
         "modified": {
           "type": "boolean"
         },
@@ -7220,7 +7246,8 @@
         "patches",
         "modified",
         "numbers_on_demand",
-        "old_numbers"
+        "old_numbers",
+        "chapters"
       ],
       "type": "object"
     },
@@ -12927,6 +12954,15 @@
         "block": {
           "$ref": "#/$defs/BlockId"
         },
+        "chapter": {
+          "type": "boolean"
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "level": {
           "format": "uint8",
           "maximum": 255,
@@ -12940,7 +12976,8 @@
       "required": [
         "block",
         "level",
-        "title"
+        "title",
+        "chapter"
       ],
       "type": "object"
     },
@@ -19446,6 +19483,29 @@
       ],
       "type": "object"
     },
+    "SourceFile": {
+      "properties": {
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
     "SourceForm": {
       "oneOf": [
         {
@@ -19509,6 +19569,12 @@
     },
     "SourceView": {
       "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/SourceFile"
+          },
+          "type": "array"
+        },
         "places": {
           "items": {
             "$ref": "#/$defs/SourcePlace"
@@ -19521,7 +19587,8 @@
       },
       "required": [
         "text",
-        "places"
+        "places",
+        "files"
       ],
       "type": "object"
     },

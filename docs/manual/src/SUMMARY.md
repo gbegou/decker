@@ -19,6 +19,7 @@
 - [Languages and spelling](write/languages.md)
 - [Comments and tracked changes](write/review.md)
 - [Versions and working with others](write/versions.md)
+- [A thesis in chapter files](write/chapters.md)
 - [Page layout and journals](write/layout.md)
 - [Exporting](write/export.md)
 - [Importing](write/import.md)

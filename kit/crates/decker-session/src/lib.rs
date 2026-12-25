@@ -128,7 +128,7 @@ pub use bib_entries::{
 pub use requests::{Event, Request, Settled, Typeset};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
 pub use slides::{MadePdf, PictureFormat};
-pub use source_view::{SourceForm, SourcePlace, SourceView};
+pub use source_view::{SourceFile, SourceForm, SourcePlace, SourceView};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};
 pub use view::{BlankPage, PageView, View};

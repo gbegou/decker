@@ -86,3 +86,31 @@ fn each_slide_and_each_element_has_its_place_in_both_sources() {
         }
     }
 }
+
+#[test]
+fn a_thesis_in_files_says_which_file_each_stretch_is_kept_in() {
+    let text = "Before 🌊.\n\n::: {.chapter file=\"tank.md\"}\n:::\n\n# Tides\n\nSee @sec:tank.\n\n\
+                ::: {.chapter file=\"end.md\"}\n:::\n";
+    let folder = tempfile::tempdir().expect("a folder");
+    let tank = "# The tank {#sec:tank}\n\nDeep 🌊.\n";
+    for (name, text) in [("document.md", text), ("tank.md", tank), ("end.md", "# The end\n")] {
+        std::fs::write(folder.path().join(name), text).expect("written");
+    }
+    let engine = Engine::new();
+    let (mut open, _) = OpenDocument::open(folder.path(), "Ada").expect("opened");
+    open.refresh(&engine);
+    let stretches = |form| {
+        let view = open.source_view(&engine, form).expect("written");
+        let units: Vec<u16> = view.text.encode_utf16().collect();
+        let text = |start: usize, end: usize| String::from_utf16_lossy(&units[start..end]);
+        assert_eq!(
+            (&view.files[0].file, view.files[0].start, view.files[0].end),
+            (&"document.md".into(), 0, units.len())
+        );
+        let chapters = view.files[1..].iter().map(|kept| (kept.file.clone(), text(kept.start, kept.end)));
+        chapters.collect::<Vec<_>>()
+    };
+    let expected = |tank: &str, end: &str| vec![("tank.md".into(), tank.into()), ("end.md".into(), end.into())];
+    assert_eq!(stretches(SourceForm::Decker), expected("# The tank {#sec:tank}\n\nDeep 🌊.", "# The end"));
+    assert_eq!(stretches(SourceForm::Typst), expected("= The tank <sec:tank>\n\nDeep 🌊.", "= The end"));
+}

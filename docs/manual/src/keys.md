@@ -45,6 +45,7 @@ Ctrl and **⌥** for Alt.
 | Select all | `Ctrl+A` | Select the whole document. |
 | Update numbers | `F9` | Update the numbers of sections, equations, figures and tables, and the references to them. |
 | Number on demand |  | Keep the numbers as they are while you type, until you update them. Exported files always have the right numbers. |
+| Keep chapters in files |  | Keep each chapter in a file of its own, or all of them in the main file again. The files change when you save. |
 | All commands… | `Ctrl+Shift+P` | Find a command by its name. |
 
 ### Insert

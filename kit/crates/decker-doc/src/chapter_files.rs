@@ -13,6 +13,8 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use decker_text::Text;
+use serde::Serialize;
+use ts_rs::TS;
 
 use crate::block::{Block, BlockAttrs, BlockKind, Heading};
 use crate::document::Document;
@@ -124,6 +126,15 @@ fn chapter_heading(block: &Block) -> Option<&Heading> {
     }
 }
 
+/// Where the chapters of a document are kept, for a command that puts them all in files or back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, TS, schemars::JsonSchema)]
+pub struct ChaptersKept {
+    /// The chapters that are in a file of their own, or can be.
+    pub all: usize,
+    /// Those that are.
+    pub in_files: usize,
+}
+
 impl Document {
     /// The chapters of the document: the ranks of the blocks of each, its heading of level 1
     /// first. What comes before the first heading, and the lists that close the document, are
@@ -136,6 +147,36 @@ impl Document {
             outer.into_iter().filter(|rank| *rank < end && chapter_heading(&blocks[*rank]).is_some()).collect();
         let ends = starts.iter().skip(1).copied().chain([end]);
         starts.iter().copied().zip(ends).map(|(start, end)| start..end).collect()
+    }
+
+    /// The chapters that go to files when all are asked to: every one, but for a title that only
+    /// announces the lists that close the document. That one says nothing by itself, and its
+    /// lists stay in the file of the document.
+    pub fn chapters_with_text(&self) -> Vec<Range<usize>> {
+        let (blocks, mut chapters) = (self.blocks(), self.chapters());
+        let announces = |last: &Range<usize>| last.len() == 1 && last.end < blocks.len();
+        if chapters.last().is_some_and(announces) {
+            chapters.pop();
+        }
+        chapters
+    }
+
+    /// How many chapters can be kept in files, and how many are.
+    ///
+    /// ```
+    /// use std::collections::BTreeSet;
+    ///
+    /// let source = "::: {.chapter file=\"chapters/tank.md\"}\n# The tank\n:::\n\n# Tides\n";
+    /// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+    /// let kept = document.chapters_kept();
+    /// assert_eq!((kept.all, kept.in_files), (2, 1));
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    pub fn chapters_kept(&self) -> ChaptersKept {
+        let in_files = self.chapter_files();
+        let has_file = |chapter: &Range<usize>| in_files.iter().any(|kept| kept.blocks.start == chapter.start);
+        let without = self.chapters_with_text().iter().filter(|chapter| !has_file(chapter)).count();
+        ChaptersKept { all: in_files.len() + without, in_files: in_files.len() }
     }
 
     /// The chapters kept in a file of their own, in their order.

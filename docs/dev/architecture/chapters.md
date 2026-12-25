@@ -12,7 +12,9 @@ as they do today, and are not told.
 ## What a person sees
 
 - **Edit, Keep chapters in files** puts each chapter of the document in `chapters/`. The same command puts them back.
-  The menu of a chapter in the outline does it for one.
+  The menu of a chapter in the outline does it for one, and so does the panel of its heading, where the file can be
+  renamed. A sheet in the outline shows which chapters have a file; the Source panel says the file of what the cursor
+  is in.
 - The main document opens whole, as today.
 - **Open chapter**, in the outline, opens one alone in a window of its own. So does opening `chapters/tank.md`. The
   window shows its pages alone, with the numbers it has in the thesis, and opens in the time of a short paper.
@@ -104,7 +106,8 @@ pub fn join(main: &str, read: impl FnMut(&str) -> Result<String, ChapterFault>) 
   **Problems** says so: a chapter is never written over another.
 - Commands: `KeepInFiles { chapters: Vec<BlockId> }`, `KeepInMain { chapters }`, `RenameChapterFile { chapter, file }`.
   An empty list means all the
-  chapters. They change nothing on the disk until the document is saved.
+  chapters. They change nothing on the disk until the document is saved. A chapter that was not read is not put in the
+  main file: its text is not there to be put. `Document::chapters_kept` counts them for the tick of the command.
 
 ## Saving, and the promises
 
@@ -201,7 +204,7 @@ With plain git, two people in two chapters never meet: that is the case it is ma
 1. **The model and the text**: the field, `chapter_files`, `write_files`, `join`, the commands, their tests. *Built.*
 2. **The disk**: saving, looking outside, recovery, missing files, `.dkw`, versions and sharing. The tests of the
    promises run again with chapters in files. *Built.*
-3. **The main window**: the commands, the outline, Problems, the manual. *Useful by itself from here.*
+3. **The main window**: the commands, the outline, Problems, the manual. *Built. Useful by itself from here.*
 4. **A chapter alone**: the scope, the numbers, `.places`, the window.
 5. **LaTeX and Typst, the command line, Python, assistants.**
 

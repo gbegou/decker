@@ -5,6 +5,7 @@
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { Selection } from "../wire/Selection";
 import type { SourcePlace } from "../wire/SourcePlace";
+import type { SourceView } from "../wire/SourceView";
 import { chosenElements } from "../slides/selection";
 
 /** What a stretch of a source is about. */
@@ -44,6 +45,17 @@ export function placeAt(places: readonly SourcePlace[], offset: number): SourceP
     if (!best || place.end - place.start < best.end - best.start) best = place;
   }
   return best;
+}
+
+/**
+ * The file that a thing of a document is kept in, by its name; the main one for what is nowhere
+ * in the text. `null` when the document is one file: there is nothing to say.
+ */
+export function fileOf(view: Pick<SourceView, "files" | "places">, thing: SourceThing | null): string | null {
+  const at = placeOf(view.places, thing)?.start ?? 0;
+  // The main file is the first, around all the others.
+  const inside = view.files.slice(1).find((file) => file.start <= at && at < file.end);
+  return (inside ?? view.files[0])?.file ?? null;
 }
 
 /**

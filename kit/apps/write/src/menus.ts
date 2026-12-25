@@ -19,7 +19,7 @@ export const PROJECT_MENUS: Menu[] = [
 export function documentMenus(macros: Macros): Menu[] {
   return [
     { title: "menu.file", items: ["newDocument", "open", "openFolder", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
-    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "updateNumbers", "numbersOnDemand", "|", "palette"] },
+    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "updateNumbers", "numbersOnDemand", "|", "chaptersInFiles", "|", "palette"] },
     {
       title: "menu.insert",
       items: [

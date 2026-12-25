@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "1e7090e65bdea2d6"
+SCHEMA_FINGERPRINT = "971c38269ddd493a"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1732,6 +1732,11 @@ class Changes(_Changes_Optional):
     pass
 
 
+class ChaptersKept(t.TypedDict):
+    all: int
+    in_files: int
+
+
 class _CharStyle_Optional(t.TypedDict, total=False):
     color: t.Optional["Color"]
     highlight: t.Optional["Color"]
@@ -2289,6 +2294,7 @@ class _Delta_Optional(t.TypedDict, total=False):
 
 class Delta(_Delta_Optional):
     blank: t.List["BlankPage"]
+    chapters: "ChaptersKept"
     counts: "Counts"
     diagnostics: t.List["Diagnostic"]
     modified: bool
@@ -2433,6 +2439,7 @@ class _EchoDelta_Optional(t.TypedDict, total=False):
 
 class EchoDelta(_EchoDelta_Optional):
     blank: t.List["BlankPage"]
+    chapters: "ChaptersKept"
     modified: bool
     numbers_on_demand: bool
     old_numbers: bool
@@ -4179,8 +4186,13 @@ class Outline(_Outline_Optional):
     subsections: bool
 
 
-class OutlineEntry(t.TypedDict):
+class _OutlineEntry_Optional(t.TypedDict, total=False):
+    file: t.Optional[str]
+
+
+class OutlineEntry(_OutlineEntry_Optional):
     block: "BlockId"
+    chapter: bool
     level: int
     title: str
 
@@ -6162,6 +6174,12 @@ class SlidesReview(t.TypedDict):
     proposals: t.List["Proposal"]
 
 
+class SourceFile(t.TypedDict):
+    end: int
+    file: str
+    start: int
+
+
 SourceForm = t.Literal["Decker", "Typst"]
 
 
@@ -6177,6 +6195,7 @@ class SourcePlace(_SourcePlace_Optional):
 
 
 class SourceView(t.TypedDict):
+    files: t.List["SourceFile"]
     places: t.List["SourcePlace"]
     text: str
 

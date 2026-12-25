@@ -9,7 +9,7 @@
 //! 4. [`OpenDocument::delta`], when the whole shows the document as it is: the pages with
 //!    everything there is to say about them.
 
-use decker_doc::{BlockKind, Diagnostic, Document};
+use decker_doc::{BlockKind, ChaptersKept, Diagnostic, Document};
 use decker_typeset::{ByParts, EchoPage, Engine, Files, Options};
 use serde::Serialize;
 use ts_rs::TS;
@@ -51,6 +51,8 @@ pub struct Delta {
     pub numbers_on_demand: bool,
     /// Whether they do, and the pages print some that are no longer right.
     pub old_numbers: bool,
+    /// How many chapters there are, and how many are kept in files of their own.
+    pub chapters: ChaptersKept,
     /// The name of the command the Edit menu offers to undo, if any.
     pub undo: Option<String>,
     /// The name of the command it offers to redo, if any.
@@ -81,6 +83,8 @@ pub struct EchoDelta {
     pub numbers_on_demand: bool,
     /// Whether they do, and the pages print some that are no longer right.
     pub old_numbers: bool,
+    /// How many chapters there are, and how many are kept in files of their own.
+    pub chapters: ChaptersKept,
     /// The name of the command the Edit menu offers to undo, if any.
     pub undo: Option<String>,
     /// The name of the command it offers to redo, if any.
@@ -177,6 +181,7 @@ impl OpenDocument {
             modified: self.is_modified(),
             numbers_on_demand: self.document.meta.numbers_on_demand,
             old_numbers: self.has_old_numbers(),
+            chapters: self.document.chapters_kept(),
             undo: self.history.undo_name().map(str::to_string),
             redo: self.history.redo_name().map(str::to_string),
             misspelt: self.spelling.report(&self.document, &self.companions),
@@ -232,6 +237,7 @@ impl OpenDocument {
             modified: self.is_modified(),
             numbers_on_demand: self.document.meta.numbers_on_demand,
             old_numbers: self.has_old_numbers(),
+            chapters: self.document.chapters_kept(),
             undo: self.history.undo_name().map(str::to_string),
             redo: self.history.redo_name().map(str::to_string),
         }

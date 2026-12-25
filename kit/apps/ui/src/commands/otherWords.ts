@@ -16,6 +16,7 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   showLabels: ["showkeys", "keys", "index entries"],
   toggleSource: ["markdown", "typst", "code"],
   toggleSlideSource: ["toml", "typst", "code"],
+  chaptersInFiles: ["split", "include", "subfile", "thesis", "parts"],
   exportPdf: ["print"],
   exportWord: ["docx"],
   exportLatex: ["tex"],
