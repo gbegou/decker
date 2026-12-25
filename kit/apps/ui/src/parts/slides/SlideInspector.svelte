@@ -89,6 +89,7 @@
           spoken={(source) => presentation.sayFormula(source)}
           latex={(source) => presentation.readLatex(source)}
           {onwent}
+          onLayout={presentation.design !== null}
           {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)}
           cell={cellOf(presentation.selection)}
           measure={(source) => presentation.pictureSize(source)}

@@ -77,11 +77,14 @@ def test_builds_are_added_checked_and_undone_whole(pres: decker.Presentation):
     ]
     formula.color_at(5, "accent")
     assert formula.steps[-1]["changes"]["color"] == "accent"
+    formula.color_at(5, "accent-25")
+    assert formula.steps[-1]["changes"]["color"] == "accent-25"
     formula.disappear(5, after=True)
     assert formula.steps[-1]["trigger"] == "After"
     count = len(formula.steps)
     # Wrong values are refused before anything is sent.
-    for wrong in (lambda: formula.appear(0), lambda: formula.color_at(2, "red"), lambda: formula.move_to(2),
+    for wrong in (lambda: formula.appear(0), lambda: formula.color_at(2, "red"),
+                  lambda: formula.color_at(2, "accent+0"), lambda: formula.move_to(2),
                   lambda: formula.disappear(1, easing="bouncy"), lambda: formula.color_at(3, "#000000", back_at=2)):
         with pytest.raises(ValueError):
             wrong()

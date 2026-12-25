@@ -27,7 +27,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::ContainerError;
 use crate::kind::{
-    header, names_chapters, names_roles, read_header, Kind, CHAPTERS_FORMAT, FIRST_FORMAT, FORMAT, HEADER_ENTRY,
+    header, names_chapters, read_header, said_format, Kind, CHAPTERS_FORMAT, FIRST_FORMAT, FORMAT, HEADER_ENTRY,
 };
 use crate::listing::{listing_with, CopiedText, Entry};
 use crate::recover::starts_as_ours;
@@ -227,7 +227,7 @@ fn format_of(entries: &[Entry], kind: Kind) -> u32 {
     let text = main.and_then(|entry| entry.text.clone().or_else(|| std::fs::read_to_string(&entry.path).ok()));
     match text {
         Some(text) if kind == Kind::Document && names_chapters(&text) => CHAPTERS_FORMAT,
-        Some(text) if kind != Kind::Document && names_roles(&text) => FORMAT,
+        Some(text) if kind != Kind::Document => said_format(&text).unwrap_or(FIRST_FORMAT),
         _ => FIRST_FORMAT,
     }
 }
@@ -553,7 +553,7 @@ mod tests {
     }
 
     #[test]
-    fn a_presentation_painted_with_the_colors_of_its_theme_says_so() {
+    fn a_presentation_has_the_format_its_text_says() {
         let place = tempfile::tempdir().expect("a folder to write in");
         let (from, file) = (place.path().join("talk"), place.path().join("talk.dks"));
         std::fs::create_dir(&from).expect("made");
@@ -565,12 +565,11 @@ mod tests {
             archive.by_index(0).expect("the first entry").read_to_string(&mut said).expect("read");
             said
         };
-        for plain in ["fill = \"#1f4e8c\"", "text = \"the accent\"", "color = \"accents\""] {
+        for plain in ["width = 960.0\n", "title = \"a\"\nformat = 3\n", "formats = 3\n", ""] {
             assert_eq!(first(plain), "decker-file 1 presentation\n", "{plain}");
         }
-        let roles = ["fill = \"accent\"", "stroke = { color = \"color2\", width = 1.0 }", "quiet = \"#565e70\""];
-        for named in roles.into_iter().chain(["text = \"[a]{color=\\\"text\\\"}\""]) {
-            assert_eq!(first(named), "decker-file 3 presentation\n", "{named}");
+        for said in ["format = 3\nwidth = 960.0\n", "# A talk\n\nformat=3\n"] {
+            assert_eq!(first(said), "decker-file 3 presentation\n", "{said}");
         }
     }
 }

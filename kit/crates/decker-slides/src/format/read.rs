@@ -297,7 +297,13 @@ impl Reader<'_> {
         let crop = record.crop.map(|[left, bottom, right, top]| Crop { left, bottom, right, top });
         let picture =
             Picture { source: record.source, caption: self.text(&record.caption), label: None, alt: record.alt, crop };
-        Ok(PictureBox { picture, mask, flip_horizontal: record.flip_horizontal, flip_vertical: record.flip_vertical })
+        Ok(PictureBox {
+            picture,
+            mask,
+            flip_horizontal: record.flip_horizontal,
+            flip_vertical: record.flip_vertical,
+            plate: record.plate,
+        })
     }
 
     /// A shape from what is written.

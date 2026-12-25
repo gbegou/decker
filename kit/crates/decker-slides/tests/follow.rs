@@ -3,7 +3,7 @@
 #![allow(missing_docs, clippy::missing_docs_in_private_items)]
 
 use decker_doc::Table;
-use decker_slides::edit::{self, Change, Command, EditError, Editor, Selection, Stamp};
+use decker_slides::edit::{self, Change, Command, EditError, Editor, FieldChange, Fielded, Selection, Stamp};
 use decker_slides::{
     Brought, BroughtFormatting, Container, ElementAttrs, ElementId, ElementKind, Layout, Presentation, Preset, Rect,
     Size, SlideId, TableBox, Theme, VerticalAlign,
@@ -11,6 +11,12 @@ use decker_slides::{
 
 /// Where the person put the title of the second slide.
 const MOVED: Rect = Rect::new(5.0, 6.0, 300.0, 40.0);
+
+/// The command that gives a field another value.
+fn with(of: Fielded, path: &[&str], value: &impl serde::Serialize) -> Command {
+    let path = path.iter().map(ToString::to_string).collect();
+    Command::ChangeFields { of, changes: vec![FieldChange { path, value: serde_json::to_value(value).expect("JSON") }] }
+}
 
 /// A talk of a theme with two slides of the same layout: the title of the second was moved.
 fn talk() -> (Presentation, [SlideId; 2]) {
@@ -67,7 +73,7 @@ fn at_the_foot(theme: &Theme) -> (Theme, Rect) {
 fn a_box_follows_the_theme_unless_it_was_moved() {
     let (presentation, slides) = talk();
     let (theme, place) = at_the_foot(presentation.theme("Ocean").unwrap());
-    let after = run(&presentation, Command::ChangeTheme { name: "Ocean".into(), theme: Box::new(theme) });
+    let after = run(&presentation, with(Fielded::Theme("Ocean".into()), &["placeholders"], &theme.placeholders));
     assert_eq!(title(&after, slides[0]).1, place);
     assert_eq!(title(&after, slides[1]).1, MOVED);
     let ElementKind::Text(text) = &after.slide(slides[0]).unwrap().elements[0].kind else { panic!("a text box") };
@@ -80,7 +86,7 @@ fn a_box_follows_its_layout_and_the_layout_it_is_given() {
     let mut layout = presentation.layout("Content").unwrap().clone();
     let place = Rect::new(100.0, 100.0, 400.0, 60.0);
     layout.placeholders[0].rect = Some(place);
-    let after = run(&presentation, Command::ChangeLayout { name: "Content".into(), layout: Box::new(layout) });
+    let after = run(&presentation, with(Fielded::Layout("Content".into()), &["placeholders"], &layout.placeholders));
     assert_eq!([0, 1].map(|rank| title(&after, slides[rank]).1), [place, MOVED]);
     // Its slides then take the layout of the theme: the same rule.
     let gone = run(&after, Command::RemoveLayout("Content".into()));

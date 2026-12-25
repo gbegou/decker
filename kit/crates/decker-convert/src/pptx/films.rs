@@ -44,6 +44,8 @@ impl Writer<'_> {
     pub(super) fn video(&mut self, part: &mut Part, placed: &Placed<'_>, video: &Video) -> String {
         let as_picture = |source: &str| PictureBox {
             picture: decker_doc::Picture { source: source.to_string(), ..decker_doc::Picture::default() },
+            // It covers its box: a plate would only hide what shows through it.
+            plate: Some(false),
             ..PictureBox::default()
         };
         if video.source.to_lowercase().ends_with(".gif") {

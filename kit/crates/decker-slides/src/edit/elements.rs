@@ -28,7 +28,7 @@ fn chosen(selection: &Selection) -> Result<Vec<ElementId>, EditError> {
 }
 
 /// The one element a selection is about.
-fn only(selection: &Selection) -> Result<ElementId, EditError> {
+pub(super) fn only(selection: &Selection) -> Result<ElementId, EditError> {
     match selection.element_ids()[..] {
         [one] => Ok(one),
         _ => Err(EditError::Unfit("Select a single element first.")),

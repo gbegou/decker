@@ -28,6 +28,9 @@ colors, and what is special to its kind. The first colors offered are
 
 ![A shape and its panel](../images/stage-element.png)
 
+On a dark slide, a picture has a white background, so that the black axes of a plot can be read. To remove it, for a photo
+cut out or a figure made for a dark page, uncheck **White background** in the panel of the picture.
+
 ## Plots
 
 **Insert, Plot** makes a plot of two curves, written with the package cetz-plot. Change the code in the panel:

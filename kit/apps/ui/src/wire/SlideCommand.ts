@@ -8,6 +8,8 @@ import type { ElementAttrs } from "./ElementAttrs";
 import type { ElementId } from "./ElementId";
 import type { ElementKind } from "./ElementKind";
 import type { Field } from "./Field";
+import type { FieldChange } from "./FieldChange";
+import type { Fielded } from "./Fielded";
 import type { Merge } from "./Merge";
 import type { Metadata } from "./Metadata";
 import type { NewElement } from "./NewElement";
@@ -25,12 +27,10 @@ import type { ReviewCommand } from "./ReviewCommand";
 import type { Settings } from "./Settings";
 import type { Size } from "./Size";
 import type { SlideChange } from "./SlideChange";
-import type { SlideLayout } from "./SlideLayout";
 import type { SlideSpan } from "./SlideSpan";
 import type { Step } from "./Step";
 import type { StyleChange } from "./StyleChange";
 import type { Text } from "./Text";
-import type { Theme } from "./Theme";
 
 /**
  * One command, with what it needs besides the selection. Each variant is documented by
@@ -201,15 +201,15 @@ old: string,
 /**
  * The name it takes.
  */
-new: string, } } | { "type": "ChangeLayout", "value": { 
+new: string, } } | { "type": "ChangeFields", "value": { 
 /**
- * Its name.
+ * What they are of.
  */
-name: string, 
+of: Fielded, 
 /**
- * What takes its place, boxed as [`Command::ChangeElement`]'s content is.
+ * The fields that differ.
  */
-layout: SlideLayout, } } | { "type": "AddTheme", "value": string } | { "type": "RemoveTheme", "value": string } | { "type": "RenameTheme", "value": { 
+changes: Array<FieldChange>, } } | { "type": "AddTheme", "value": string } | { "type": "RemoveTheme", "value": string } | { "type": "RenameTheme", "value": { 
 /**
  * The name it has.
  */
@@ -217,12 +217,4 @@ old: string,
 /**
  * The name it takes.
  */
-new: string, } } | { "type": "ChangeTheme", "value": { 
-/**
- * Its name.
- */
-name: string, 
-/**
- * What takes its place.
- */
-theme: Theme, } } | { "type": "SetSettings", "value": Settings } | { "type": "SetMetadata", "value": Metadata } | { "type": "Review", "value": ReviewCommand };
+new: string, } } | { "type": "SetSettings", "value": Settings } | { "type": "SetMetadata", "value": Metadata } | { "type": "Review", "value": ReviewCommand };

@@ -110,22 +110,11 @@ pub(crate) fn names_chapters(text: &str) -> bool {
     text.lines().any(|line| line.starts_with(":::") && line.contains(".chapter") && line.contains("file="))
 }
 
-/// The names a color of the theme has in a presentation (`fill = "accent"`). A decker that does not
-/// know them says that a color is wrong.
-const ROLES: [&str; 9] = ["text", "background", "accent", "quiet", "color1", "color2", "color3", "color4", "color5"];
-
-/// Whether the text of a presentation names a color of its theme, or gives the theme one that the
-/// first decker does not know. Looked for in the letters, as [`names_chapters`] does.
-pub(crate) fn names_roles(text: &str) -> bool {
-    let named = |rest: &str| ROLES.iter().any(|role| rest.strip_prefix(role).is_some_and(|end| end.starts_with('"')));
-    text.lines().any(|line| {
-        // A color stands after a key (`fill = "accent"`), or in a text (`{color="accent"}`), where the
-        // quotes may be escaped.
-        let line = line.replace([' ', '\\'], "");
-        let key = |key: &str| line.match_indices(key).any(|(at, _)| named(&line[at + key.len()..]));
-        let painted = ["fill=\"", "color=\"", "highlight=\"", "background=\""];
-        line.starts_with("quiet=") || painted.iter().any(|one| key(one))
-    })
+/// The number of the format the text of a presentation says, on its first line (`format = 3`): the one
+/// that wrote it knows what is in it.
+pub(crate) fn said_format(text: &str) -> Option<u32> {
+    let first = text.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#'))?;
+    first.strip_prefix("format")?.trim_start().strip_prefix('=')?.trim().parse().ok()
 }
 
 /// What a first entry says: the format number and the kind. `None` when it is not a decker

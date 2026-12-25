@@ -31,9 +31,9 @@ use crate::presentation::{Presentation, Settings};
 use crate::slide::Slide;
 use crate::theme::{Layout, Theme};
 
-/// The fields of a presentation that are lists of their own things: the head of the file
-/// leaves them out.
-const LISTS: [&str; 5] = ["themes", "layouts", "slides", "comments", "proposals"];
+/// The fields of a presentation that are lists of their own things, and the number of the format: the
+/// head of the file leaves them out.
+const LISTS: [&str; 6] = ["format", "themes", "layouts", "slides", "comments", "proposals"];
 
 /// A layout or a theme, whichever has the name asked for.
 #[derive(Debug, Clone, PartialEq)]

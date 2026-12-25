@@ -43,6 +43,11 @@ pub(super) fn is_default<T: Default + PartialEq>(value: &T) -> bool {
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct FileRecord {
+    /// The number of the format, when the first one does not do. It comes first, and is not for a person
+    /// or an assistant to set.
+    #[serde(skip_serializing_if = "is_default")]
+    #[schemars(skip)]
+    pub format: Option<u32>,
     /// The title, as Markdown.
     #[serde(skip_serializing_if = "is_default")]
     pub title: String,
@@ -549,6 +554,9 @@ pub(super) struct ElementRecord {
     /// Picture: flipped top to bottom.
     #[serde(skip_serializing_if = "is_default")]
     pub flip_vertical: bool,
+    /// Picture: whether it is on a white plate; nothing for "on a dark slide".
+    #[serde(skip_serializing_if = "is_default")]
+    pub plate: Option<bool>,
     /// Video: the still shown before it plays.
     #[serde(skip_serializing_if = "is_default")]
     pub poster: Option<String>,

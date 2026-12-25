@@ -11,6 +11,8 @@
   import type { Group } from "../../document/fields";
   import type { CellPlace } from "../../document/tables";
   import { keptRatio } from "../../slides/arrange";
+  import { changeFields } from "../../slides/changes";
+  import { providedColors } from "../../slides/colors";
   import type { ElementAttrs } from "../../wire/ElementAttrs";
   import type { Element } from "../../wire/Element";
   import type { ElementKind } from "../../wire/ElementKind";
@@ -31,6 +33,8 @@
 
   interface Props {
     element: Element;
+    /** Whether it is on a layout or a theme, not on a slide. */
+    onLayout?: boolean;
     /** How many clicks its slide has. */
     clicks: number;
     /** Runs a command on the element (it is the one selected). */
@@ -48,9 +52,13 @@
     /** Called when the person is done with a formula: the keyboard goes back to the canvas. */
     onwent?: () => void;
   }
-  let { element, clicks, run, cell, measure, names, latex, spoken, onwent }: Props = $props();
+  let { element, onLayout = false, clicks, run, cell, measure, names, latex, spoken, onwent }: Props = $props();
 
   let formula: Formula | undefined = $state();
+
+  /** Whether a figure has a white plate when nobody chose: on a dark slide. */
+  const themed = providedColors();
+  const usualPlate = $derived(themed()?.dark === true && !onLayout);
 
   /** Gives the keyboard to the field of the formula; says whether there is one. */
   export function focusFormula(): boolean {
@@ -89,12 +97,14 @@
   /** Sends changed attributes, the proportions kept when asked. */
   function changeAttrs(attrs: ElementAttrs): void {
     const rect = keepRatio ? keptRatio(element.attrs.rect, attrs.rect) : attrs.rect;
-    run({ type: "ChangeAttrs", value: { ...attrs, rect } });
+    const command = changeFields({ type: "Attributes" }, element.attrs, { ...attrs, rect });
+    if (command) run(command);
   }
 
-  /** Sends a changed copy of the content of the element. */
+  /** Sends what differs in a changed copy of the content of the element. */
   function changeKind(value: unknown): void {
-    run({ type: "ChangeElement", value: { type: element.kind.type, value } as ElementKind });
+    const command = changeFields({ type: "Content" }, element.kind, { type: element.kind.type, value });
+    if (command) run(command);
   }
 
   /** Sends what changed in the options of the paragraphs. */
@@ -151,7 +161,20 @@
     </div>
     <CellPanel box={element.kind.value} {cell} {run} />
   {:else if element.kind.type === "Picture"}
-    <PictureCut box={element.kind.value} {measure} {run} />
+    {@const picture = element.kind.value}
+    <label class="keep" data-tip={say("picture.plateHint")}>
+      <input
+        type="checkbox"
+        data-plate
+        checked={picture.plate ?? usualPlate}
+        onchange={(event) => {
+          const on = event.currentTarget.checked;
+          changeKind({ ...picture, plate: on === usualPlate ? null : on });
+        }}
+      />
+      {say("picture.plate")}
+    </label>
+    <PictureCut box={picture} {measure} {run} />
   {/if}
   {#if paragraph}
     <Fields of={paragraph} groups={PARAGRAPHS} onchange={changeParagraphs} />

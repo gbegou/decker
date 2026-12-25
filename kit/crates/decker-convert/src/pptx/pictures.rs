@@ -9,14 +9,14 @@
 //! header of its file as the Word export does ([`crate::docx::pictures::size`]). PNG, JPEG
 //! and GIF pictures go in as they are (PowerPoint plays an animated GIF); SVG, PDF and WebP
 //! pictures, which PowerPoint does not take alone, are painted as PNG (`crate::painted`), and an
-//! SVG goes in the file beside its PNG.
+//! SVG goes in the file beside its PNG, unless it stands on a white plate.
 
 use std::path::{Component, Path};
 
 use decker_slides::{Mask, PictureBox};
 
 use super::elements::Placed;
-use super::markup::{share, Orientation};
+use super::markup::{fill, share, Orientation};
 use super::{Part, Writer};
 use crate::docx::pictures::{size, Media};
 
@@ -48,7 +48,10 @@ impl Writer<'_> {
             self.warn(&place, "pptx.caption", "PowerPoint pictures have no caption: the caption was left out.");
         }
         let id = part.relations.id("image", &format!("../media/{name}"));
-        let svg = svg.map(|name| part.relations.id("image", &format!("../media/{name}")));
+        // The fill of a picture is behind it, as decker's plate. LibreOffice does not draw it behind an SVG, and
+        // nothing says that every PowerPoint does: such a figure goes in as its PNG alone.
+        let plated = picture.has_plate(part.dark, false);
+        let svg = svg.filter(|_| !plated).map(|name| part.relations.id("image", &format!("../media/{name}")));
         let blip = crate::painted::blip(&id, svg.as_deref());
         let crop = picture.picture.crop.unwrap_or_default();
         // Each cut as a share of the picture's natural size, off its edge.
@@ -65,10 +68,11 @@ impl Writer<'_> {
             flip_vertical: picture.flip_vertical,
             ..Orientation::default()
         };
+        let plate = if plated { fill(Some(decker_slides::WHITE.into())) } else { String::new() };
         format!(
             "<p:pic><p:nvPicPr>{}<p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>\
              <p:blipFill>{blip}{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
-             <p:spPr>{}{}</p:spPr></p:pic>",
+             <p:spPr>{}{}{plate}</p:spPr></p:pic>",
             placed.identity(&picture.picture.alt),
             placed.frame("a:xfrm", orientation),
             mask(picture.mask)

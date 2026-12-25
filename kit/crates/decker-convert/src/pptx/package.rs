@@ -38,6 +38,18 @@ fn with_relations(parts: &mut Parts, name: &str, xml: String, relations: &Relati
 }
 
 impl Writer<'_> {
+    /// Leaves out the SVG files that no slide names: those whose figure is only shown on a plate.
+    fn leave_unnamed_svgs(&mut self, parts: &Parts) {
+        let relations: Vec<_> = parts.iter().filter(|(name, _)| name.ends_with(".rels")).collect();
+        for media in &mut self.media {
+            let Some(name) = media.svg_name() else { continue };
+            let target = format!("/{name}\"");
+            if !relations.iter().any(|(_, xml)| String::from_utf8_lossy(xml).contains(&target)) {
+                media.svg = None;
+            }
+        }
+    }
+
     /// Every part of the package.
     pub(super) fn parts(&mut self) -> Parts {
         let presentation = self.presentation;
@@ -85,6 +97,7 @@ impl Writer<'_> {
             super::markup::KINDS
         ));
         parts.push((String::from("_rels/.rels"), root.into_bytes()));
+        self.leave_unnamed_svgs(&parts);
         let types = self.content_types(&parts);
         // `[Content_Types].xml` first, as Office expects; the pictures last.
         parts.insert(0, (String::from("[Content_Types].xml"), types.into_bytes()));

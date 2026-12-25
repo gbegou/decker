@@ -207,9 +207,9 @@ export class OpenPresentation extends OpenFile implements SlideSource {
 
   /** The colors of the theme where the person works: on the slide shown, or the layout or theme edited. */
   get colors(): ThemeColors {
-    const slide = this.design === null ? findSlide(this.model, this.slide)?.attrs.layout : null;
+    const slide = this.design === null ? findSlide(this.model, this.slide)?.attrs : null;
     const design = this.design?.type === "Layout" || this.design?.type === "Theme" ? this.design.value : null;
-    return colorsUnder(this.model, slide ?? design);
+    return colorsUnder(this.model, slide?.layout ?? design, slide?.background);
   }
 
   /** The size of the slides, in points. */

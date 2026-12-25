@@ -13,8 +13,8 @@
 
 use std::collections::HashMap;
 
-use decker_slides::Colors;
-use decker_text::{Color, Paint, Role};
+use decker_slides::{from_hsl, to_hsl, Colors};
+use decker_text::{Color, Paint, Role, Tone};
 use roxmltree::Node;
 
 /// PresentationML, PowerPoint's own namespace (`p:`).
@@ -149,26 +149,28 @@ impl Scheme {
         self.colors.extend(found);
     }
 
-    /// As [`Scheme::color_in`], but a color of the theme that decker has a role for stays one: when it is
-    /// used as it is, and the role has that very color.
+    /// As [`Scheme::color_in`], but a color of the theme that decker has a role for stays one, made lighter
+    /// or darker or not: when the role gives that very color.
     pub(super) fn paint_in(&self, holder: Node<'_, '_>) -> Option<Paint> {
         let node = holder.children().filter(Node::is_element).find(|node| self.color(*node).is_some())?;
         let color = self.color(node)?;
-        Some(self.role(node, color).map_or(Paint::Fixed(color), Paint::Theme))
+        Some(self.themed(node, color).unwrap_or(Paint::Fixed(color)))
     }
 
-    /// The role a color node names, `color` being the color it means.
-    fn role(&self, node: Node<'_, '_>, color: Color) -> Option<Role> {
+    /// The color of the theme a color node names, as it is or made lighter or darker, `color` being the
+    /// color it means.
+    fn themed(&self, node: Node<'_, '_>, color: Color) -> Option<Paint> {
         let roles = self.roles.as_ref()?;
-        let changes = node.children().any(|child| child.is_element());
-        let name = node.attribute("val").filter(|_| node.tag_name().name() == "schemeClr" && !changes)?;
+        let name = node.attribute("val").filter(|_| node.tag_name().name() == "schemeClr")?;
+        let light = lightened(node)?;
         let candidates = match name {
             "tx1" | "dk1" => vec![Role::Text, Role::Background],
             "bg1" | "lt1" => vec![Role::Background, Role::Text],
             "tx2" | "dk2" => vec![Role::Quiet],
             _ => Role::ALL.into_iter().filter(|role| crate::pptx::markup::slot(*role) == name).collect(),
         };
-        candidates.into_iter().find(|role| roles.role(*role) == color)
+        let paint = |role| if light == 0 { Paint::Theme(role) } else { Paint::Toned(Tone { role, light }) };
+        candidates.into_iter().map(paint).find(|paint| roles.color(*paint) == color)
     }
 
     /// A color of the scheme by its name.
@@ -227,6 +229,26 @@ fn preset(name: &str) -> Option<Color> {
     Some(Color { red, green, blue })
 }
 
+/// How much lighter (or darker, below 0) a color of the theme is made, in percent: 40 for `lumMod` 60 % and
+/// `lumOff` 40 %, -25 for `lumMod` 75 % alone, 0 for none. `None` for any other change.
+fn lightened(node: Node<'_, '_>) -> Option<i8> {
+    let changes: Vec<_> = node.children().filter(Node::is_element).collect();
+    let percent = |change: &Node<'_, '_>, name: &str| {
+        let value = number(*change, "val").filter(|_| change.tag_name().name() == name)? / 1000.0;
+        // A share with decimals is no choice of PowerPoint's palette: the color itself is kept.
+        ((0.0..=100.0).contains(&value) && value.fract() == 0.0).then_some(value as i8)
+    };
+    match changes.as_slice() {
+        [] => Some(0),
+        [kept] => percent(kept, "lumMod").map(|kept| kept - 100).filter(|light| *light > -100),
+        [kept, added] => {
+            let (kept, added) = (percent(kept, "lumMod")?, percent(added, "lumOff")?);
+            (kept + added == 100 && (1..100).contains(&added)).then_some(added)
+        }
+        _ => None,
+    }
+}
+
 /// A color changed by the children of its node: brightness scaled and moved (`lumMod`,
 /// `lumOff`), mixed with white (`tint`) or black (`shade`). Transparency is not kept.
 fn changed(color: Color, node: Node<'_, '_>) -> Color {
@@ -247,42 +269,6 @@ fn changed(color: Color, node: Node<'_, '_>) -> Color {
     }
     let [red, green, blue] = channels.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
     Color { red, green, blue }
-}
-
-/// Red, green and blue (0 to 1) as hue (0 to 1), saturation and lightness.
-fn to_hsl([red, green, blue]: [f64; 3]) -> (f64, f64, f64) {
-    let (high, low) = (red.max(green).max(blue), red.min(green).min(blue));
-    let lightness = (high + low) / 2.0;
-    let spread = high - low;
-    if spread == 0.0 {
-        return (0.0, 0.0, lightness);
-    }
-    let saturation = spread / (1.0 - (2.0 * lightness - 1.0).abs());
-    let hue = if high == red {
-        ((green - blue) / spread).rem_euclid(6.0)
-    } else if high == green {
-        (blue - red) / spread + 2.0
-    } else {
-        (red - green) / spread + 4.0
-    };
-    (hue / 6.0, saturation, lightness)
-}
-
-/// Hue, saturation and lightness (0 to 1) as red, green and blue.
-fn from_hsl(hue: f64, saturation: f64, lightness: f64) -> [f64; 3] {
-    let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
-    let sector = hue * 6.0;
-    let second = chroma * (1.0 - (sector.rem_euclid(2.0) - 1.0).abs());
-    let (red, green, blue) = match sector as u8 {
-        0 => (chroma, second, 0.0),
-        1 => (second, chroma, 0.0),
-        2 => (0.0, chroma, second),
-        3 => (0.0, second, chroma),
-        4 => (second, 0.0, chroma),
-        _ => (chroma, 0.0, second),
-    };
-    let base = lightness - chroma / 2.0;
-    [red + base, green + base, blue + base]
 }
 
 #[cfg(test)]

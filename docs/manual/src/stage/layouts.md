@@ -28,6 +28,8 @@ five **Other colors**. Wherever you choose a color, on a slide or in a layout, t
 
 - What has one of these colors **follows the theme**: change the accent, and the shapes, the titles of sections and the
   headers of tables change with it.
+- A PowerPoint file may bring one made lighter or darker: it follows the theme too, and is shown after the squares while
+  it is used.
 - A color taken with **Other color**, after the squares, stays as you chose it.
 - They are also the colors of the theme in PowerPoint, in a file you export or import.
 

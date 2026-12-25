@@ -63,13 +63,17 @@ impl Reader<'_> {
         if layout_name.is_none() {
             scheme.roles = Some(Colors::of(&Style::default(), None));
         }
-        let sheet = Sheet { place, relationships, scheme, placeholders, fallback, layout: layout_name.clone() };
         let tree_node = child(root, P, "cSld");
+        let background = tree_node.and_then(|node| background(node, &scheme));
+        let resolved = layout_name.as_deref().and_then(|name| self.presentation.layout_named(name));
+        let look = self.presentation.look_on(resolved.unwrap_or_default(), background);
+        let plain = Some(look.colors.text).filter(|text| scheme.named("tx1") != Some(*text));
+        let sheet = Sheet { place, relationships, scheme, placeholders, fallback, layout: layout_name.clone(), plain };
         let attrs = SlideAttrs {
             name: tree_node.and_then(|node| node.attribute("name")).unwrap_or_default().to_string(),
             layout: layout_name,
             section,
-            background: tree_node.and_then(|node| background(node, &sheet.scheme)),
+            background,
             transition: self.transition(&sheet, root),
             // PowerPoint prints a hidden slide by default: the nearest is the handout.
             visibility: if root.attribute("show") == Some("0") {
@@ -85,6 +89,9 @@ impl Reader<'_> {
         self.timing(&sheet, root, &mut reads);
         let mut slide = self.presentation.new_slide(attrs);
         slide.elements = reads.into_iter().map(|read| self.presentation.new_element(read.attrs, read.kind)).collect();
+        if look.is_dark() {
+            slide.elements.iter_mut().for_each(super::pictures::plate_said);
+        }
         slide.notes = notes_part.map(|notes| self.notes(&sheet, &notes)).unwrap_or_default();
         let index = self.presentation.slides().len();
         // Inserting a new slide at the end cannot fail.

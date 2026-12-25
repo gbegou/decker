@@ -29,8 +29,11 @@ impl Writer<'_> {
         let mut part = Part::new(format!("Slide {}", rank + 1), Some(rank));
         let layout_rank = plan.layout_of(slide);
         // The roles of the theme are the master's: on a slide that has others, its own colors.
-        let resolved = self.presentation.layout_of(slide).unwrap_or_default();
-        let slide = &self.apart(&resolved).map_or_else(|| slide.clone(), |colors| slide.painted(&colors));
+        let look = self.presentation.look_of(slide);
+        part.dark = look.is_dark();
+        let here = look.colors;
+        part.text = self.text_apart(&here);
+        let slide = &self.fitted_slide(&here, slide);
         part.relations.id("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", layout_rank + 1));
         if slide
             .attrs

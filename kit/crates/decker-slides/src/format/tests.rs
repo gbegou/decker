@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use decker_doc::{Align, Author, Crop, FileDate, FileMetadata, Merge, Metadata, Picture, Table};
 use decker_text::markdown::{self, Names};
-use decker_text::{Color, Text};
+use decker_text::{Color, Paint, Text};
 
 use super::{read, write, FormatError};
 use crate::animation::{Changes, Easing, Step, Trigger};
@@ -190,6 +190,7 @@ fn every_kind() -> Vec<ElementKind> {
             mask: Mask::Rounded(0.2),
             flip_horizontal: true,
             flip_vertical: false,
+            plate: Some(true),
         }),
         ElementKind::Picture(PictureBox { mask: Mask::Ellipse, ..PictureBox::default() }),
         ElementKind::Video(Video {
@@ -361,4 +362,40 @@ fn a_slide_hidden_in_an_older_file_is_a_draft_and_is_written_with_the_new_key() 
 fn a_visibility_not_known_is_refused() {
     let source = "width = 1.0\nheight = 1.0\n[[slides]]\nvisibility = \"nowhere\"\n";
     assert!(read(source, &BTreeSet::new()).is_err());
+}
+
+#[test]
+fn a_presentation_painted_with_its_theme_says_its_format_first() {
+    let mut presentation = Presentation::new();
+    let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+    let first = |presentation: &Presentation| {
+        let written = write(presentation).expect("written");
+        assert_eq!(read(&written, &BTreeSet::new()).expect("read").renumbered(), presentation.renumbered());
+        written.lines().next().unwrap_or_default().to_string()
+    };
+    let shape = |fill: &str| ElementKind::Shape(Shape { fill: Paint::parse(fill), ..Shape::default() });
+    presentation.push_element(&slide, ElementAttrs::default(), shape("#1f4e8c"));
+    assert_eq!(first(&presentation), "width = 960.0", "every decker reads it");
+    let mut toned = presentation.clone();
+    let group = Group { elements: vec![toned.new_element(ElementAttrs::default(), shape("accent+40"))] };
+    toned.push_element(&slide, ElementAttrs::default(), ElementKind::Group(group));
+    assert_eq!(first(&toned), "format = 3");
+    let mut plated = presentation.clone();
+    let picture = PictureBox { plate: Some(false), ..PictureBox::default() };
+    plated.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
+    assert_eq!(first(&plated), "format = 3");
+    presentation
+        .push_theme(Theme { style: Style { quiet: Some(color("#565e70")), ..Style::default() }, ..Theme::default() });
+    assert_eq!(first(&presentation), "format = 3");
+}
+
+#[test]
+fn a_file_of_a_newer_decker_is_refused_with_what_to_do() {
+    for more in ["", "sparkle = true\n"] {
+        let source = format!("# A talk\nformat = 4\n{more}width = 960.0\nheight = 540.0\n");
+        let said = read(&source, &BTreeSet::new()).expect_err("too new").to_string();
+        assert!(said.contains("newer version of decker (format 4). Update decker"), "{said}");
+    }
+    let said = read("format = 3\nsparkle = true\n", &BTreeSet::new()).expect_err("a wrong name").to_string();
+    assert!(said.contains("sparkle"), "{said}");
 }

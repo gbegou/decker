@@ -13,6 +13,7 @@ use crate::slide::Slide;
 use crate::style::{Stroke, Style};
 use crate::text::TextBody;
 use crate::theme::{Layout, Theme};
+use crate::tone::toned;
 
 /// White, the background of a theme that says none.
 pub const WHITE: Color = Color { red: 255, green: 255, blue: 255 };
@@ -33,6 +34,21 @@ fn luminance(color: Color) -> f64 {
 pub fn contrast(one: Color, other: Color) -> f64 {
     let (one, other) = (luminance(one) + 0.05, luminance(other) + 0.05);
     one.max(other) / one.min(other)
+}
+
+/// The color of a text on a background: the one chosen, unless it cannot be told from the
+/// background; then white or black. `None` stays `None` (black) where black is read.
+fn readable(chosen: Option<Color>, behind: Color) -> Option<Color> {
+    // Below 2 to 1 even large letters are lost; between 2 and 4.5 the choice of the person stands.
+    if contrast(chosen.unwrap_or(BLACK), behind) >= 2.0 {
+        return chosen;
+    }
+    Some(if is_dark(behind) { WHITE } else { BLACK })
+}
+
+/// Whether white is read better than black on a color.
+fn is_dark(color: Color) -> bool {
+    contrast(WHITE, color) > contrast(BLACK, color)
 }
 
 /// The color of each role, for the slides of a layout.
@@ -87,6 +103,7 @@ impl Colors {
         match paint {
             Paint::Fixed(color) => color,
             Paint::Theme(role) => self.role(role),
+            Paint::Toned(tone) => toned(self.role(tone.role), tone.light),
         }
     }
 
@@ -101,7 +118,43 @@ impl Colors {
     }
 }
 
+/// What a slide takes from its layout and its theme, put together.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    /// The layout, put together with its theme. The color of its text is one that is read on the
+    /// background.
+    pub layout: Layout,
+    /// The colors of the roles.
+    pub colors: Colors,
+    /// What is behind everything: the background of the slide, else of the layout or the theme.
+    pub behind: Color,
+}
+
+impl Look {
+    /// Whether the slide is dark: a figure made for a white page is not seen on it.
+    pub fn is_dark(&self) -> bool {
+        is_dark(self.behind)
+    }
+}
+
 impl Presentation {
+    /// How a slide looks, by its layout and its background.
+    pub fn look_of(&self, slide: &Slide) -> Look {
+        // An empty layout for a slide that names none.
+        self.look_on(self.layout_of(slide).unwrap_or_default(), slide.attrs.background)
+    }
+
+    /// How the slides of a layout already put together with its theme look, on a background of their own
+    /// or on the layout's. The text of a theme made for light slides is not seen on a dark layout, and
+    /// black is not either: a text without a color of its own takes one that is read there.
+    pub fn look_on(&self, mut layout: Layout, background: Option<Paint>) -> Look {
+        let mut colors = self.colors_of(&layout);
+        let behind = background.or(layout.background).map_or(WHITE, |paint| colors.color(paint));
+        layout.style.color = readable(layout.style.color, behind);
+        colors.text = layout.style.color.unwrap_or(BLACK);
+        Look { layout, colors, behind }
+    }
+
     /// The colors of the roles on the slides of a layout already put together with its theme
     /// ([`Presentation::layout_of`]).
     pub fn colors_of(&self, resolved: &Layout) -> Colors {
@@ -185,14 +238,18 @@ impl Element {
 }
 
 impl Slide {
+    /// Calls `see` for every paint of the slide: its background, those of its elements and of its notes.
+    pub fn each_paint(&mut self, see: &mut dyn FnMut(&mut Paint)) {
+        self.elements.iter_mut().for_each(|element| element.each_paint(see));
+        maybe(&mut self.attrs.background, see);
+        of_text(&mut self.notes, see);
+    }
+
     /// The slide with the colors in the place of the roles.
     #[must_use]
     pub fn painted(&self, colors: &Colors) -> Slide {
         let mut slide = self.clone();
-        let mut fix = |paint: &mut Paint| *paint = Paint::Fixed(colors.color(*paint));
-        slide.elements.iter_mut().for_each(|element| element.each_paint(&mut fix));
-        maybe(&mut slide.attrs.background, &mut fix);
-        of_text(&mut slide.notes, &mut fix);
+        slide.each_paint(&mut |paint| *paint = Paint::Fixed(colors.color(*paint)));
         slide
     }
 }
@@ -255,6 +312,9 @@ mod tests {
             assert_eq!(written, format!("\"{}\"", role.name()));
             assert_eq!(serde_json::from_str::<Paint>(&written).expect("a paint"), Paint::Theme(role));
         }
+        let tone = Paint::parse("color2-50").expect("a tone");
+        assert_eq!(serde_json::to_string(&tone).expect("JSON"), "\"color2-50\"");
+        assert_eq!(serde_json::from_str::<Paint>("\"color2-50\"").expect("a paint"), tone);
         let navy = serde_json::to_string(&Paint::Fixed(NAVY)).expect("JSON");
         assert_eq!(navy, r#"{"red":17,"green":28,"blue":46}"#);
     }
@@ -284,5 +344,18 @@ mod tests {
         let ElementKind::Text(text) = &slide.elements[0].kind else { panic!("a text") };
         assert_eq!(text.fill, Some(Paint::Fixed(SKY)), "the palette has one color: the accent stands for the others");
         assert_eq!(text.body.paragraphs[0].text.style_at(1).color, Some(Paint::Fixed(SKY)));
+    }
+
+    #[test]
+    fn a_dark_slide_has_a_text_that_is_read() {
+        let mut presentation = Presentation::new();
+        let mut theme = Theme::standard("Sea", Size::default());
+        theme.style.color = Some(NAVY);
+        presentation.push_theme(theme);
+        let on = |background| crate::SlideAttrs { layout: Some("Sea".into()), background, ..Default::default() };
+        let light = presentation.new_slide(on(None));
+        let dark = presentation.new_slide(on(Some(Paint::Theme(Role::Text))));
+        assert_eq!((presentation.look_of(&light).colors.text, presentation.look_of(&light).is_dark()), (NAVY, false));
+        assert_eq!((presentation.look_of(&dark).colors.text, presentation.look_of(&dark).is_dark()), (WHITE, true));
     }
 }

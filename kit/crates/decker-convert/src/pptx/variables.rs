@@ -43,10 +43,8 @@ impl Writer<'_> {
                            written on each slide.";
             self.once("pptx.variables", message);
         }
-        match self.apart(&layout) {
-            Some(colors) => Slide { elements: found, ..slide.clone() }.painted(&colors).elements,
-            None => found,
-        }
+        let here = self.presentation.look_of(slide).colors;
+        self.fitted_slide(&here, &Slide { elements: found, ..slide.clone() }).elements
     }
 }
 

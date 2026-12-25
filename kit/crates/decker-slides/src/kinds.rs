@@ -53,6 +53,17 @@ pub struct PictureBox {
     pub flip_horizontal: bool,
     /// Drawn flipped, top to bottom.
     pub flip_vertical: bool,
+    /// Whether a white plate is behind it, for a figure made for a white page whose axes are not seen
+    /// on a dark slide. `None`: there is one when the slide is dark (see [`PictureBox::has_plate`]).
+    pub plate: Option<bool>,
+}
+
+impl PictureBox {
+    /// Whether the picture stands on a white plate, on a slide that is dark or not. A logo of a theme or a
+    /// layout was made for its background: it has one only when asked.
+    pub fn has_plate(&self, dark: bool, of_layout: bool) -> bool {
+        self.plate.unwrap_or(dark && !of_layout)
+    }
 }
 
 /// When a video starts playing.

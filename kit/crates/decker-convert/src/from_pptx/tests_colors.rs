@@ -3,8 +3,8 @@
 
 use decker_doc::Table;
 use decker_slides::{
-    Changes, Container, ElementAttrs, ElementKind, Formula, Layout, Paragraph, Presentation, Preset, Shape, Size,
-    SlideAttrs, Step, Stroke, TableBox, TextBody, TextBox, Theme,
+    Changes, Container, ElementAttrs, ElementKind, Formula, Layout, Paragraph, PictureBox, Presentation, Preset, Shape,
+    Size, SlideAttrs, Step, Stroke, TableBox, TextBody, TextBox, Theme,
 };
 use decker_text::{CharStyle, Color, Paint, Role, Text};
 
@@ -139,4 +139,98 @@ fn a_slide_whose_theme_is_not_the_master_keeps_its_colors() {
     assert_eq!(found, fixed);
     let dark = back.layouts().iter().find(|layout| layout.name == "Dark").expect("the layout");
     assert_eq!(dark.background, Some(Paint::Fixed(sky)));
+}
+
+#[test]
+fn a_lighter_or_darker_color_of_the_theme_stays_one() {
+    let mut presentation = talk(night(), &[Some("Content")]);
+    let slide = Container::Slide(presentation.slides()[0].id);
+    let tones = ["accent+40", "accent-25", "color1+80", "text-50", "background+10"];
+    for tone in tones {
+        let shape = Shape { fill: Paint::parse(tone), ..Shape::default() };
+        presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Shape(shape));
+    }
+    let (back, parts) = round_trip(&presentation);
+    let written = part(&parts, "ppt/slides/slide1.xml");
+    let lighter = "<a:schemeClr val=\"accent1\"><a:lumMod val=\"60000\"/><a:lumOff val=\"40000\"/></a:schemeClr>";
+    assert!(written.contains(lighter), "{written}");
+    assert!(written.contains("<a:schemeClr val=\"accent1\"><a:lumMod val=\"75000\"/></a:schemeClr>"), "{written}");
+    let found: Vec<String> = paints(&back, 0).iter().map(Paint::to_string).collect();
+    assert_eq!(found[found.len() - tones.len()..], tones);
+}
+
+/// A slide of a light theme on a dark layout, or with a dark background of its own: a title, a free text
+/// and a figure.
+fn dark_slide(of_layout: bool) -> Presentation {
+    let mut theme = Theme::standard("Sea", Size::default());
+    theme.style.color = Some(color(0x1b, 0x2a, 0x3a));
+    let mut layout = Layout::preset_of("Content", Preset::Content, &theme, Size::default());
+    let navy = Some(Paint::Fixed(color(0x0b, 0x3d, 0x5c)));
+    layout.background = navy.filter(|_| of_layout);
+    let mut presentation = Presentation::new();
+    presentation.push_theme(theme);
+    presentation.push_layout(layout);
+    let background = navy.filter(|_| !of_layout);
+    let attrs = SlideAttrs { layout: Some("Content".into()), background, ..SlideAttrs::default() };
+    let slide = Container::Slide(presentation.push_slide(attrs));
+    for (placeholder, words) in [(Some("title".to_string()), "Tides"), (None, "Free")] {
+        let text = TextBox { placeholder, body: TextBody::plain(&[words]), ..TextBox::default() };
+        presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Text(text));
+    }
+    presentation
+}
+
+#[test]
+fn a_text_not_read_on_a_dark_slide_is_white_in_powerpoint_too() {
+    let white = "<a:solidFill><a:srgbClr val=\"FFFFFF\"/></a:solidFill>";
+    for of_layout in [true, false] {
+        let (_, parts) = round_trip(&dark_slide(of_layout));
+        let slide = part(&parts, "ppt/slides/slide1.xml");
+        let (title, free) = slide.split_once("Tides").expect("the title");
+        assert!(free.contains(white), "{free}");
+        // The title has its color from the layout when the layout is dark, so that a new slide has it too.
+        assert_eq!(title.contains(white), !of_layout, "{title}");
+        let layout = part(&parts, "ppt/slideLayouts/slideLayout1.xml");
+        assert_eq!(layout.contains(white), of_layout, "{layout}");
+        assert_eq!(layout.contains("showMasterSp=\"0\""), of_layout, "the foot of the master would not be read");
+    }
+}
+
+#[test]
+fn a_figure_on_a_dark_slide_has_its_white_plate_in_powerpoint() {
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("a.png"), crate::docx::tests::PICTURE).expect("written");
+    for plate in [None, Some(false)] {
+        let mut presentation = dark_slide(true);
+        let slide = Container::Slide(presentation.slides()[0].id);
+        let picture = decker_doc::Picture { source: "a.png".into(), ..Default::default() };
+        let boxed = PictureBox { picture, plate, ..PictureBox::default() };
+        presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(boxed));
+        let written = write(&presentation, None, folder.path()).expect("written");
+        let shown = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
+        assert_eq!(shown.contains("</a:prstGeom><a:solidFill><a:srgbClr val=\"FFFFFF\"/>"), plate.is_none(), "{shown}");
+        let back = read(&written.bytes).expect("read").presentation;
+        let ElementKind::Picture(found) = &back.slides()[0].elements[2].kind else { panic!("a picture") };
+        assert_eq!(found.plate, plate);
+    }
+}
+
+#[test]
+fn a_drawing_on_a_plate_goes_in_as_its_png_alone() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let drawing =
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="4" height="2"/></svg>"#;
+    std::fs::write(folder.path().join("a.svg"), drawing).expect("written");
+    for plate in [None, Some(false)] {
+        let mut presentation = dark_slide(true);
+        let slide = Container::Slide(presentation.slides()[0].id);
+        let picture = decker_doc::Picture { source: "a.svg".into(), ..Default::default() };
+        let boxed = PictureBox { picture, plate, ..PictureBox::default() };
+        presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(boxed));
+        let parts = parts(&write(&presentation, None, folder.path()).expect("written").bytes);
+        let vector = plate.is_some();
+        assert_eq!(part(&parts, "ppt/slides/slide1.xml").contains("svgBlip"), vector);
+        assert_eq!(parts.contains_key("ppt/media/image1.svg"), vector, "no file that nothing names");
+        assert_eq!(part(&parts, "[Content_Types].xml").contains("image/svg+xml"), vector);
+    }
 }

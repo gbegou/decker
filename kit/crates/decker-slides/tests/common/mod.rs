@@ -105,6 +105,7 @@ fn picture() -> impl Strategy<Value = PictureBox> {
             mask,
             flip_horizontal: flip,
             flip_vertical: !flip,
+            plate: Some(flip),
         },
     )
 }

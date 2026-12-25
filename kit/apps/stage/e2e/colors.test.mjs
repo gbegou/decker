@@ -23,8 +23,9 @@ async function menu(page, title, command) {
 /** The color a swatch of the theme shows, by its role. */
 const swatch = (page, role) => page.locator(`[data-role="${role}"]`).first().evaluate((one) => getComputedStyle(one).backgroundColor);
 
-/** Saves, and gives the text of the file. */
+/** Saves the change just made, and gives the text of the file. */
 async function saved(page, file) {
+  await until(async () => (await page.locator("[data-status=saved]").innerText()) !== "Saved", "the change to arrive");
   await page.keyboard.press("Control+s");
   await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Saved", "the presentation to be saved");
   return readFile(file, "utf8");
@@ -44,9 +45,16 @@ test("a new shape has the accent of the theme, and another color of it is one cl
   await menu(page, "Slide", "editLayouts");
   await page.locator('[data-design-item="Theme:Ocean"]').click();
   const panel = page.locator('[data-design-panel="Ocean"]');
-  await panel.locator(".color", { has: page.locator('[data-field="style.accent"]') }).locator("input[type=color]").fill("#aa3355");
-  // The whole theme is sent at each change: the next one waits for the answer to this one.
-  await page.locator('[data-design-item="Theme:Ocean"] [style*="170, 51, 85"], [data-design-item="Theme:Ocean"] [style*="aa3355"]').first().waitFor();
+  // Two fields at once, before the first is answered: the second must not undo the first.
+  const accentField = panel.locator(".color", { has: page.locator('[data-field="style.accent"]') }).locator("input[type=color]");
+  await accentField.evaluate((field) => {
+    const change = (input, value) => {
+      input.value = value;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    change(field, "#aa3355");
+    change(field.closest("[data-design-panel]").querySelector('[data-field="style.size"]'), "23");
+  });
   await panel.locator("[data-add-color]").click();
   await panel.locator('[data-field="style.palette"] input[type=color]').fill("#33aa55");
   await until(async () => (await panel.locator('[data-field="style.palette"] input[type=color]').inputValue()) === "#33aa55", "the color of the palette");
@@ -65,7 +73,28 @@ test("a new shape has the accent of the theme, and another color of it is one cl
   await page.locator('[data-element-panel] [data-role="color1"][aria-pressed="true"]').first().waitFor();
   const toml = await saved(page, file);
   assert.match(toml, /accent = "#aa3355"/);
+  assert.match(toml, /^format = 3\n/);
+  assert.match(toml, /size = 23/);
   assert.match(toml, /palette = \["#33aa55"\]/);
   assert.match(toml, /fill = "color1"/);
+  await page.close();
+});
+
+test("a figure on a dark slide has a white plate, which one click removes", async () => {
+  const { page, file } = await rig.open();
+  await page.waitForSelector(".sheet[data-slide] img");
+  // The third slide of the sample, whose second element is a picture.
+  await page.locator("[data-slide-item]").nth(2).click();
+  const frames = page.locator("rect.frame[data-element]");
+  await until(async () => (await frames.count()) === 7, "the elements of the slide");
+  const box = await frames.nth(1).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3);
+  const plate = page.locator("[data-element-panel] [data-plate]");
+  await plate.waitFor();
+  assert.equal(await plate.isChecked(), false, "the slide is light");
+  await plate.check();
+  assert.match(await saved(page, file), /plate = true/);
+  await plate.uncheck();
+  assert.doesNotMatch(await saved(page, file), /plate/, "as usual again");
   await page.close();
 });

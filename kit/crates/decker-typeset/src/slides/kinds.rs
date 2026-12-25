@@ -114,6 +114,9 @@ impl Writer<'_> {
         if picture_box.mask == Mask::Ellipse {
             call = call.named("ellipse", true);
         }
+        if picture_box.has_plate(scene.dark, scene.variables.is_some()) {
+            call = call.named("plate", true);
+        }
         if let Some(crop) = picture.crop {
             let cut = [("left", crop.left), ("bottom", crop.bottom), ("right", crop.right), ("top", crop.top)];
             call = call.named("crop", Value::dict(cut.map(|(side, points)| (side, Value::Pt(points)))));

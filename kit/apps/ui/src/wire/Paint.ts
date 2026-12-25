@@ -12,6 +12,7 @@ import type { Role } from "./Role";
  * let red = Paint::parse("#c00000").unwrap();
  * assert_eq!(red, Paint::from(Color { red: 0xc0, green: 0, blue: 0 }));
  * assert_eq!(red.to_string(), "#c00000");
+ * assert_eq!(Paint::parse("accent+40").unwrap().role(), Some(Role::Accent));
  * ```
  */
-export type Paint = Color | Role;
+export type Paint = Color | Role | `${Role}${'+' | '-'}${number}`;

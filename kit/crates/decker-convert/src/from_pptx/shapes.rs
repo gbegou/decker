@@ -229,6 +229,7 @@ impl Reader<'_> {
         let run = descendant(display, A, "rPr");
         let size = run.and_then(|run| number(run, "sz")).map(|size| size / 100.0);
         let color = run.and_then(|run| child(run, A, "solidFill")).and_then(|fill| sheet.scheme.paint_in(fill));
+        let color = sheet.chosen(color);
         Some(Formula { source, size, color, ..Formula::default() })
     }
 

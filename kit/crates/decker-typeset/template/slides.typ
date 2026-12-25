@@ -301,7 +301,7 @@
 // top, in points of its natural size); what is left is stretched to the box, as
 // PowerPoint does. `radius` rounds the corners, `ellipse` cuts to an ellipse;
 // `flip-x` and `flip-y` flip it.
-#let picture(source, crop: none, radius: 0pt, ellipse: false, flip-x: false, flip-y: false, alt: none) = {
+#let picture(source, crop: none, radius: 0pt, ellipse: false, plate: false, flip-x: false, flip-y: false, alt: none) = {
   // The file is read here, before `layout`: a missing file is then reported at the call
   // of `picture`, in the element it belongs to. Inside `layout`, Typst no longer knows
   // where the call came from.
@@ -314,17 +314,19 @@
     let (across, down) = (size.width / kept-width, size.height / kept-height)
     let whole = image(source, width: natural.width * across, height: natural.height * down, fit: "stretch", alt: alt)
     let shown = move(dx: -crop.left * across, dy: -crop.top * down, whole)
+    // Under a figure made for a white page, on a dark slide.
+    let paper = if plate { white }
     let window = if ellipse {
       // Typst clips to a rectangle only, its corners rounded by circles: an ellipse is one
       // filled with the picture, a tile of the size of the box.
-      let tile = box(width: size.width, height: size.height, clip: true, shown)
+      let tile = box(width: size.width, height: size.height, clip: true, fill: paper, shown)
       std.ellipse(width: size.width, height: size.height, stroke: none, fill: tiling(
         size: (size.width, size.height),
         relative: "self",
         tile,
       ))
     } else {
-      box(width: size.width, height: size.height, clip: true, radius: radius, shown)
+      box(width: size.width, height: size.height, clip: true, radius: radius, fill: paper, shown)
     }
     if flip-x or flip-y {
       scale(x: if flip-x { -100% } else { 100% }, y: if flip-y { -100% } else { 100% }, window)

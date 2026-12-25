@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    Alignment, Change, Clipboard, EditError, Editor, Field, NewElement, NewSlide, Order, ParagraphChange,
-    ReviewCommand, Selection, SlideChange, SlideSpan,
+    Alignment, Change, Clipboard, EditError, Editor, Field, FieldChange, Fielded, NewElement, NewSlide, Order,
+    ParagraphChange, ReviewCommand, Selection, SlideChange, SlideSpan,
 };
 use crate::animation::Step;
 use crate::element::{ElementAttrs, ElementId, ElementKind};
@@ -24,7 +24,7 @@ use crate::geometry::{Axis, Point, Rect, Size};
 use crate::presentation::Settings;
 use crate::reveal::Reveal;
 use crate::shape::PathNode;
-use crate::theme::{Layout, Preset, Theme};
+use crate::theme::Preset;
 
 /// One command, with what it needs besides the selection. Each variant is documented by
 /// the method of [`Editor`] it calls.
@@ -72,11 +72,11 @@ pub enum Command {
     },
     /// [`Editor::add_field`]: the slide number, the date or a footer, on the layout.
     AddField(Field),
-    /// [`Editor::change_element`]: an inspector changed the content of an element.
+    /// [`Editor::change_element`]: the whole content of an element, as a script gives it.
     /// Boxed (kept behind a pointer) because a content is large and would make every
     /// command as large.
     ChangeElement(Box<ElementKind>),
-    /// [`Editor::change_attrs`]: an inspector changed the attributes of an element.
+    /// [`Editor::change_attrs`]: all the attributes of an element, as a script gives them.
     ChangeAttrs(ElementAttrs),
     /// Deletes what is selected: [`Editor::delete_slides`],
     /// [`Editor::delete_elements`] or [`Editor::delete_text`].
@@ -266,12 +266,13 @@ pub enum Command {
         /// The name it takes.
         new: String,
     },
-    /// [`Editor::change_layout`].
-    ChangeLayout {
-        /// Its name.
-        name: String,
-        /// What takes its place, boxed as [`Command::ChangeElement`]'s content is.
-        layout: Box<Layout>,
+    /// [`Editor::change_fields`]: an inspector changed fields of a layout, a theme or the element
+    /// selected.
+    ChangeFields {
+        /// What they are of.
+        of: Fielded,
+        /// The fields that differ.
+        changes: Vec<FieldChange>,
     },
     /// [`Editor::add_theme`], by name.
     AddTheme(String),
@@ -283,13 +284,6 @@ pub enum Command {
         old: String,
         /// The name it takes.
         new: String,
-    },
-    /// [`Editor::change_theme`].
-    ChangeTheme {
-        /// Its name.
-        name: String,
-        /// What takes its place.
-        theme: Box<Theme>,
     },
     /// [`Editor::set_settings`].
     SetSettings(Settings),
@@ -419,11 +413,10 @@ impl Editor<'_> {
             Command::AddLayout { name, preset, theme } => self.add_layout(selection, &name, preset, theme.as_deref()),
             Command::RemoveLayout(name) => self.remove_layout(selection, &name),
             Command::RenameLayout { old, new } => self.rename_layout(selection, &old, &new),
-            Command::ChangeLayout { name, layout } => self.change_layout(selection, &name, *layout),
+            Command::ChangeFields { of, changes } => self.change_fields(selection, &of, &changes),
             Command::AddTheme(name) => self.add_theme(selection, &name),
             Command::RemoveTheme(name) => self.remove_theme(selection, &name),
             Command::RenameTheme { old, new } => self.rename_theme(selection, &old, &new),
-            Command::ChangeTheme { name, theme } => self.change_theme(selection, &name, *theme),
             Command::SetSettings(settings) => self.set_settings(selection, settings),
             Command::SetMetadata(meta) => self.set_metadata(selection, *meta),
             // The commands of the parts before. Each part hands on only what it does not

@@ -26,6 +26,6 @@ pub use inline::{
     Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem, IndexMark, Inline, InlineKind, Math, Note,
     Reference, ReferenceForm, Revision, Run,
 };
-pub use paint::{Paint, Role};
+pub use paint::{Paint, Role, Tone};
 pub use style::{CharStyle, Color, Script, StyleChange};
 pub use text::{Text, TextError, ATOM};

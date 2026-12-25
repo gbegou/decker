@@ -8,7 +8,8 @@
 //!
 //! - every layout of the presentation, in order. One of the master's theme says only what
 //!   it changes, as in decker; one of another theme is written with that theme's style
-//!   folded in ([`Layout::resolved`]), since the file has one master;
+//!   folded in ([`Layout::resolved`]), since the file has one master, and so is one whose text has another color,
+//!   as the texts of the master would not be read on it;
 //! - each theme a slide uses as its layout, under the theme's name;
 //! - a blank layout without a name, last, for the slides that use none.
 //!
@@ -108,7 +109,10 @@ impl Writer<'_> {
                 layouts.push(self.as_written(&theme.as_layout(), master_name.as_deref()));
             }
         }
-        layouts.push(Layout::default());
+        // A slide without a layout has nothing of a theme.
+        let bare = Colors::of(&Style::default(), None).background;
+        let background = (self.colors.background != bare).then_some(Paint::Fixed(bare));
+        layouts.push(Layout { background, hide_theme_elements: true, ..Layout::default() });
         let mut plan = Plan { master, layouts };
         self.complete(&mut plan);
         plan
@@ -136,20 +140,39 @@ impl Writer<'_> {
             for own in layout.placeholders.iter_mut().filter(|own| own.kind() == "subtitle") {
                 if let Some(base) = resolved.placeholder(&own.name) {
                     own.style = base.style.clone();
-                    if let Some(colors) = self.apart(&resolved) {
-                        own.style.color = own.style.color.map(|paint| Paint::Fixed(colors.color(paint)));
-                    }
                 }
             }
         }
+        for layout in &mut plan.layouts {
+            self.fit(layout);
+        }
+    }
+
+    /// Writes the colors of a layout as they are there. What it leaves to the master and would find with
+    /// another color is given to its placeholders.
+    fn fit(&self, layout: &mut Layout) {
+        let here = self.look_named(&layout.name).colors;
+        let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
+        let text = self.text_apart(&here).map(Paint::Fixed);
+        for own in layout.placeholders.iter_mut().filter(|own| own.style.color.is_none()) {
+            let of_theme = theme.and_then(|theme| theme.placeholder_for(&own.name)?.style.color);
+            own.style.color = match of_theme {
+                Some(paint) => Some(self.fitted(&here, paint)).filter(|fitted| *fitted != paint),
+                None => text,
+            };
+        }
+        *layout = self.fitted_layout(&here, std::mem::take(layout));
     }
 
     /// A layout as it is written: as it is under the master's theme, with its own theme
     /// folded in otherwise.
     fn as_written(&mut self, layout: &Layout, master: Option<&str>) -> Layout {
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
-        let apart = self.apart(&layout.clone().resolved(theme));
-        let paint = |layout: Layout| apart.as_ref().map_or_else(|| layout.clone(), |own| layout.clone().painted(own));
+        let folded = |theme: &Theme| Layout {
+            theme: master.map(String::from),
+            hide_theme_elements: true,
+            ..layout.resolved(Some(theme))
+        };
         match theme {
             Some(theme) if Some(theme.name.as_str()) != master => {
                 self.once(
@@ -157,11 +180,11 @@ impl Writer<'_> {
                     "The PowerPoint file has one slide master, made from the first theme. The \
                  layouts of other themes keep their formatting.",
                 );
-                let mut resolved = paint(layout.resolved(Some(theme)));
-                resolved.theme = master.map(String::from);
-                resolved
+                folded(theme)
             }
-            _ => paint(layout.clone()),
+            // The texts of the master would not be read on this layout: it has them itself, in its color.
+            Some(theme) if self.text_apart(&self.look_named(&layout.name).colors).is_some() => folded(theme),
+            _ => layout.clone(),
         }
     }
 
@@ -199,6 +222,7 @@ impl Writer<'_> {
         };
         let mut part = Part::new(place, None);
         part.relations.id("slideMaster", "../slideMasters/slideMaster1.xml");
+        part.text = self.text_apart(&self.look_named(&layout.name).colors);
         let (elements, _) = self.shapes(&mut part, &self.constant(&layout.elements), decker_slides::Rect::UNIT, None);
         let placeholders = self.placeholder_shapes(&mut part, &layout.placeholders);
         let mut attributes = String::from(" preserve=\"1\"");
@@ -257,7 +281,7 @@ impl Writer<'_> {
         // The colors the roles have in the file, those that nobody chose included.
         let chosen = style.accent.is_some() || style.quiet.is_some() || !style.palette.is_empty();
         let color_name = if chosen { theme.name.as_str() } else { OWN_COLORS };
-        let colors = Colors::of(style, Some(&theme));
+        let colors = self.presentation.look_on(theme.as_layout().resolved(Some(&theme)), None).colors;
         let role = |role: Role| hex(colors.role(role));
         let accents: String = std::iter::once(Role::Accent)
             .chain(Role::ALL.into_iter().filter(|role| role.in_palette().is_some()))

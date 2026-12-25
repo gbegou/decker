@@ -77,10 +77,11 @@ mod slide;
 mod style;
 mod text;
 mod theme;
+mod tone;
 mod visibility;
 
 pub use animation::{Appearance, Changes, Easing, Step, Trigger};
-pub use colors::{contrast, Colors, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
+pub use colors::{contrast, Colors, Look, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
 pub use compare::{compare_slides, without_ids, SlidePair};
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
@@ -100,4 +101,5 @@ pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Stroke, Style};
 pub use text::{Paragraph, TextBody, VerticalAlign};
 pub use theme::{Layout, Placeholder, PlaceholderStyle, Preset, Theme};
+pub use tone::{from_hsl, to_hsl, toned};
 pub use visibility::{editor_number, editor_output, slide_count, slide_number, Output, Visibility};

@@ -4,8 +4,8 @@
 //! theme first, unless the layout hides them: see [`decker_slides::Layout::resolved`]),
 //! with their variables filled in, then the slide's own elements, the first at the back.
 
-use decker_slides::{contrast, Colors, Element, Layout, Slide, SlideId, Theme, BLACK, WHITE};
-use decker_text::{Color, Inline, InlineKind, Text};
+use decker_slides::{Colors, Element, Layout, Slide, SlideId, Theme};
+use decker_text::{Inline, InlineKind, Text};
 
 use super::variables::Variables;
 use super::{color, PageOf, Pages, Writer};
@@ -32,6 +32,8 @@ pub(super) struct Scene<'s> {
     pub(super) theme: Option<&'s Theme>,
     /// The colors of the roles of the theme on this slide.
     pub(super) colors: &'s Colors,
+    /// Whether the slide is dark: its figures stand on a white plate.
+    pub(super) dark: bool,
     /// The values of `{{slide}}`, `{{section}}`… while the elements of the layout are
     /// written; `None` for the slide's own elements, whose texts are written as they are.
     pub(super) variables: Option<&'s Variables>,
@@ -52,16 +54,6 @@ pub(super) fn notes_in(text: &Text) -> usize {
     text.inlines().iter().map(of).sum()
 }
 
-/// The color of a text on a background: the one chosen, unless it cannot be told from the
-/// background; then white or black. `None` stays `None` (black) where black is read.
-fn readable(chosen: Option<Color>, behind: Color) -> Option<Color> {
-    // Below 2 to 1 even large letters are lost; between 2 and 4.5 the choice of the person stands.
-    if contrast(chosen.unwrap_or(BLACK), behind) >= 2.0 {
-        return chosen;
-    }
-    Some(if contrast(WHITE, behind) > contrast(BLACK, behind) { WHITE } else { BLACK })
-}
-
 /// The call of a page with the font of its layout, which everything on it that names no
 /// font of its own is set in.
 pub(super) fn in_layout_font(call: Call, layout: &Layout) -> Call {
@@ -74,14 +66,9 @@ pub(super) fn in_layout_font(call: Call, layout: &Layout) -> Call {
 impl Writer<'_> {
     /// Writes the pages of a slide: one, one a click, or its layers (see [`Pages`]).
     pub(super) fn write_slide(&mut self, index: usize, slide: &Slide, out: &mut Content) {
-        // `unwrap_or_default` gives an empty layout to a slide that names none.
-        let mut layout = self.presentation.layout_of(slide).unwrap_or_default();
-        // The text of a theme made for light slides is not seen on a dark layout, and black is
-        // not either: what has no color of its own takes one that is read there.
-        let mut colors = self.presentation.colors_of(&layout);
-        let behind = slide.attrs.background.or(layout.background).map_or(WHITE, |paint| colors.color(paint));
-        layout.style.color = readable(layout.style.color, behind);
-        colors.text = layout.style.color.unwrap_or(BLACK);
+        let look = self.presentation.look_of(slide);
+        let dark = look.is_dark();
+        let (layout, colors) = (look.layout, look.colors);
         // From here on the roles of the theme are the colors they are on this slide.
         let layout = layout.painted(&colors);
         let slide = &slide.painted(&colors);
@@ -95,6 +82,7 @@ impl Writer<'_> {
             layout: &layout,
             theme,
             colors: &colors,
+            dark,
             variables: None,
             prints_notes: true,
             draft: false,

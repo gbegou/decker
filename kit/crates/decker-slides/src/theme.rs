@@ -22,6 +22,7 @@ use crate::element::Element;
 use crate::geometry::{Rect, Size};
 use crate::style::Style;
 use crate::text::VerticalAlign;
+use crate::tone::toned;
 
 /// The style of the text of a placeholder. What is `None` comes from the theme's
 /// placeholder of the same kind (see [`PlaceholderStyle::over`]).
@@ -355,9 +356,13 @@ impl Layout {
             // Its style has the colors of the theme now, but for the background, which a style has not.
             if let Some(background) = old.background {
                 alone.each_paint(&mut |paint| {
-                    if *paint == Paint::Theme(Role::Background) {
-                        *paint = Paint::Fixed(background);
-                    }
+                    *paint = match *paint {
+                        Paint::Theme(Role::Background) => Paint::Fixed(background),
+                        Paint::Toned(tone) if tone.role == Role::Background => {
+                            Paint::Fixed(toned(background, tone.light))
+                        }
+                        other => other,
+                    };
                 });
             }
             return alone;

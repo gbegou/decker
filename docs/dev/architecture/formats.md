@@ -47,9 +47,16 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
   layout that changes them) is written with the colors themselves, as its roles would name those of the master.
 - A theme without colors is written with decker's own, under the name `decker`; read back, that name is no choice, and
   neither is `Office`.
-- On the way in, a color of the theme stays a role only when it is used as it is. One made lighter or darker
-  (`lumMod`, `tint`) is a fixed color, since decker has no such change. The names follow the mapping of the master
+- "Lighter 40%" and "Darker 25%" of PowerPoint (`lumMod`, `lumOff`) are `accent+40` and `accent-25`, both ways. Another change of
+  a color of the theme (`tint`, `shade`) makes it a fixed color, since decker has no such change. The names follow the mapping of the master
   (`p:clrMap`), so the text of a dark design is its text.
+- decker turns a text white or black by itself where it would not be read on its slide. PowerPoint does not, so the file says
+  that color (`pptx/looks.rs`); read back, it is dropped where decker would give it anyway.
+- The white plate of a picture on a [dark slide](themes.md#dark-slides-and-figures) is a white fill of the picture. An SVG on a
+  plate goes in as its PNG alone, since LibreOffice does not draw the fill behind an SVG. On the way in, a
+  picture without that fill on a dark slide has `plate = false`.
+- What a theme draws on every slide is on the master, in the colors of the master. On a slide with a dark background of its
+  own it keeps them, and may be hard to read there.
 
 Formulas have their own modules under `math`: `latex` and `omml` write a formula (Typst
 math) as LaTeX and as Word's math, `from_latex` and `from_omml` read them. Typst's own

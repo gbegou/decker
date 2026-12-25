@@ -53,6 +53,17 @@ impl CommonStyle {
     }
 }
 
+/// A text without the color it would have by itself (see [`Sheet::chosen`]).
+fn plainer(sheet: &Sheet, text: Text) -> Text {
+    let mut inlines = text.inlines().to_vec();
+    for inline in &mut inlines {
+        if let InlineKind::Run(run) = &mut inline.kind {
+            run.style.color = sheet.chosen(run.style.color);
+        }
+    }
+    Text::from_inlines(inlines)
+}
+
 impl Reader<'_> {
     /// A text body; `inherit` is the style of its placeholder, for what its paragraphs do
     /// not say.
@@ -74,7 +85,12 @@ impl Reader<'_> {
             }
         }
         for paragraph in paragraphs {
-            text.paragraphs.push(self.paragraph(sheet, paragraph, inherit));
+            let mut read = self.paragraph(sheet, paragraph, inherit);
+            // In a placeholder with a color, the color of the other texts is a choice.
+            if inherit.color.is_none() && sheet.plain.is_some() {
+                read.text = plainer(sheet, read.text);
+            }
+            text.paragraphs.push(read);
         }
         text
     }

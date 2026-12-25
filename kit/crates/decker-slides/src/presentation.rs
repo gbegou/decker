@@ -192,7 +192,12 @@ impl Presentation {
     /// `None` when it names none, or one that does not exist. A slide that names a theme
     /// uses the theme as a layout.
     pub fn layout_of(&self, slide: &Slide) -> Option<Layout> {
-        let name = slide.attrs.layout.as_deref()?;
+        self.layout_named(slide.attrs.layout.as_deref()?)
+    }
+
+    /// The layout of that name, or the theme used as one, put together with its theme; `None` when
+    /// there is neither.
+    pub fn layout_named(&self, name: &str) -> Option<Layout> {
         let layout = match self.layout(name) {
             Some(layout) => layout.clone(),
             None => self.theme(name)?.as_layout(),

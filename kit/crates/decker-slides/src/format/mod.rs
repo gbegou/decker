@@ -46,6 +46,7 @@
 //!
 //! | Table | Holds |
 //! |---|---|
+//! | `format`, the first line | the number of the format, when the first decker cannot read the file |
 //! | the top | the title block (as in `document.md`), `width`, `height`, `preamble`, `citation_style` |
 //! | `[[authors]]` | the authors |
 //! | `[[themes]]`, `[[layouts]]` | the themes and layouts, with their `placeholders` and `elements` |
@@ -103,6 +104,11 @@ pub use fields::{
 /// The name of the file of a presentation, in its folder.
 pub const FILE_NAME: &str = "presentation.toml";
 
+/// The highest number of the format this version reads: that of a presentation with colors of its theme
+/// (`format = 3`, the first line). One without them says no number, so that every decker reads it. A `.dks`
+/// file says the same number (see `decker-container`); a folder has only this line.
+pub const FORMAT: u32 = 3;
+
 /// Why a file could not be read or written.
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
@@ -110,13 +116,18 @@ pub enum FormatError {
     /// why.
     #[error("the presentation cannot be read: {0}")]
     Read(#[from] toml::de::Error),
+    /// The file was written by a newer decker than this one.
+    #[error(
+        "the presentation was saved by a newer version of decker (format {0}). Update decker, then open it again."
+    )]
+    TooNew(u32),
     /// The file could not be written.
     #[error("the presentation cannot be written: {0}")]
     Write(#[from] toml::ser::Error),
     /// A color is neither `#rrggbb` nor the name of a color of the theme.
     #[error(
         "the color {0:?} cannot be read: write #rrggbb, or text, background, accent, quiet, color1 to color5 for a \
-         color of the theme"
+         color of the theme (accent+40 is 40 % lighter, accent-25 is 25 % darker)"
     )]
     Color(String),
     /// A color a theme or a layout gives is not `#rrggbb`: it cannot be another of the theme's.
@@ -189,9 +200,22 @@ pub(crate) fn same_review(one: &Presentation, other: &Presentation) -> bool {
 /// A [`FormatError`] when the file is not valid TOML, has a field decker does not know,
 /// or a value that cannot be read (a color, the type of an element).
 pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Presentation, FormatError> {
-    let record = toml::from_str(source)?;
+    let record: records::FileRecord = toml::from_str(source).map_err(|error| {
+        // A newer file may have fields this version does not know: say that, not which.
+        too_new(source).map_or(FormatError::Read(error), FormatError::TooNew)
+    })?;
+    if let Some(number) = record.format.filter(|number| *number > FORMAT) {
+        return Err(FormatError::TooNew(number));
+    }
     // Slides have no labels to refer to: `@name` is an acronym or a citation.
     let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };
     let reader = read::Reader { names: &names, presentation: Presentation::new() };
     reader.file(record)
+}
+
+/// The number of the format a file says, when it is higher than the one this version reads.
+fn too_new(source: &str) -> Option<u32> {
+    let table: toml::Table = source.parse().ok()?;
+    let number = u32::try_from(table.get("format")?.as_integer()?).ok()?;
+    (number > FORMAT).then_some(number)
 }

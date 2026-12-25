@@ -9,7 +9,7 @@
 //! layouts and placeholders are PresentationML (`p:`).
 
 use decker_slides::{Rect, Stroke};
-use decker_text::{Color, Paint, Role};
+use decker_text::{Color, Paint, Role, Tone};
 
 pub(super) use crate::docx::markup::{emu, HEAD};
 pub(super) use crate::math::omml::xml;
@@ -81,6 +81,12 @@ pub(super) fn rgb(paint: impl Into<Paint>) -> String {
     match paint.into() {
         Paint::Fixed(color) => format!("<a:srgbClr val=\"{}\"/>", hex(color)),
         Paint::Theme(role) => format!("<a:schemeClr val=\"{}\"/>", slot(role)),
+        Paint::Toned(Tone { role, light }) => {
+            let part = |name: &str, percent: i8| format!("<a:{name} val=\"{}\"/>", i32::from(percent) * 1000);
+            let added = if light > 0 { part("lumOff", light) } else { String::new() };
+            let kept = 100 - light.abs();
+            format!("<a:schemeClr val=\"{}\">{}{added}</a:schemeClr>", slot(role), part("lumMod", kept))
+        }
     }
 }
 

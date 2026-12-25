@@ -162,9 +162,14 @@ impl Writer<'_> {
             Some(tag) => format!("<p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr>{tag}</p:nvPr>"),
             None => String::from("<p:cNvSpPr txBox=\"1\"/><p:nvPr/>"),
         };
-        let style = self.placeholder_style(part, text_box.placeholder.as_deref().unwrap_or_default());
+        let name = text_box.placeholder.as_deref().unwrap_or_default();
+        let style = self.placeholder_style(part, name);
         let body = aligned(&self.with_prefix(part, text_box), style.align, style.vertical);
+        // A placeholder has its color from its layout.
+        let own = if tag.is_some() { self.placeholder_text(part, name) } else { part.text };
+        let free = std::mem::replace(&mut part.text, own);
         let text = self.body(part, "p:txBody", &body);
+        part.text = free;
         format!(
             "<p:sp><p:nvSpPr>{}{kind}</p:nvSpPr><p:spPr>{}{}{}{}</p:spPr>{text}</p:sp>",
             placed.identity(""),

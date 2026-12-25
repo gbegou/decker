@@ -97,7 +97,9 @@ test("in a thesis typeset by chapters, a later chapter follows the numbers, and 
   page.once("dialog", (dialog) => dialog.accept(target));
   await page.keyboard.press("Control+Shift+E");
   await page.locator("[data-pdf-dialog]").getByRole("button", { name: "Export…" }).click();
-  const pdf = await until(() => readFile(target).catch(() => null), "the PDF file", 60000);
+  // The file is there, empty, before it is written: its last line says it is whole.
+  const whole = (bytes) => (bytes.subarray(-32).includes("%%EOF") ? bytes : null);
+  const pdf = await until(() => readFile(target).then(whole, () => null), "the PDF file", 60000);
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   // Every page, and the outline a whole document has.
   const words = pdf.toString("latin1");

@@ -2,7 +2,8 @@
 //!
 //! A picture (`p:pic`) names its file by a relationship of the part (`a:blip r:embed`),
 //! says what is cut off it (`a:srcRect`, in 100 000ths of the picture off each edge), and
-//! has a frame, flipped or not, and the shape it is cut to (`a:prstGeom`). decker
+//! has a frame, flipped or not, the shape it is cut to (`a:prstGeom`), and sometimes a fill
+//! behind it: white is decker's plate. decker
 //! measures a crop in points of the picture's natural size, read from the header of its
 //! file ([`crate::docx::pictures::size`]).
 //!
@@ -11,13 +12,25 @@
 //! `media/`.
 
 use decker_doc::{Crop, Picture};
-use decker_slides::{ElementKind, Mask, PictureBox, Play, Video};
+use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Video};
 use roxmltree::Node;
 
 use super::shapes::{frame, identity, Read, Space};
 use super::xml::{child, descendant, number, relation, A, P};
 use super::{Reader, Sheet};
 use crate::docx::pictures::size;
+
+/// On a dark slide decker puts a white plate behind a figure, and PowerPoint does not: a picture that has
+/// none in the file is told so, and one that has it is as usual.
+pub(super) fn plate_said(element: &mut Element) {
+    match &mut element.kind {
+        ElementKind::Picture(picture) => {
+            picture.plate = if picture.plate == Some(true) { None } else { Some(false) };
+        }
+        ElementKind::Group(group) => group.elements.iter_mut().for_each(plate_said),
+        _ => {}
+    }
+}
 
 impl Reader<'_> {
     /// A picture, or a video when it names a film; also a shape filled with a picture.
@@ -50,8 +63,15 @@ impl Reader<'_> {
             mask: properties.map(mask).unwrap_or_default(),
             flip_horizontal: orientation.flip_horizontal,
             flip_vertical: orientation.flip_vertical,
+            plate: self.is_on_white(sheet, properties).then_some(true),
         };
         Some(Read { id, attrs, kind: ElementKind::Picture(picture) })
+    }
+
+    /// Whether a picture is filled with white behind what it shows, as decker's plate is.
+    fn is_on_white(&self, sheet: &Sheet, properties: Option<Node<'_, '_>>) -> bool {
+        let fill = properties.and_then(|properties| child(properties, A, "solidFill"));
+        fill.and_then(|fill| sheet.scheme.color_in(fill)) == Some(decker_slides::WHITE)
     }
 
     /// The part a relationship of the sheet names inside the package.

@@ -2,8 +2,8 @@
   The panel of a layout or a theme being edited, when none of its elements is
   selected: its name, the theme a layout belongs to, the fonts and colors of its text and
   its background. A change sends the
-  whole layout or theme back (`ChangeLayout`, `ChangeTheme`); its elements are changed
-  on the canvas, as those of a slide.
+  fields that differ (`changeFields`); its elements are changed on the canvas, as those of
+  a slide.
 -->
 <script lang="ts">
   import type { Container } from "../../wire/Container";
@@ -11,6 +11,7 @@
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { Size } from "../../wire/Size";
   import type { Theme } from "../../wire/Theme";
+  import { changeFields } from "../../slides/changes";
   import { HIDES_THEME, LAYOUT_STYLE, THEME } from "../../slides/fields";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
@@ -31,10 +32,10 @@
   }
   let { container, design, themes, size, run }: Props = $props();
 
-  /** Sends the changed layout or theme back. */
+  /** Sends what changed in the layout or the theme. */
   function changed(after: SlideLayout | Theme): void {
-    if (container.type === "Layout") run({ type: "ChangeLayout", value: { name: design.name, layout: after as SlideLayout } });
-    else run({ type: "ChangeTheme", value: { name: design.name, theme: after as Theme } });
+    const command = changeFields({ type: container.type === "Layout" ? "Layout" : "Theme", value: design.name }, design, after);
+    if (command) run(command);
   }
 
   /** The layout edited; `null` while a theme is. */

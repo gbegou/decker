@@ -38,7 +38,7 @@
 
   /** Sends the picture cut to a shape. */
   function maskTo(mask: Mask): void {
-    run({ type: "ChangeElement", value: { type: "Picture", value: { ...box, mask } } });
+    run({ type: "ChangeFields", value: { of: { type: "Content" }, changes: [{ path: ["value", "mask"], value: mask }] } });
   }
 
   /** The mask a choice of the list stands for. */

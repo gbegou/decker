@@ -37,7 +37,7 @@ Four things stopped it from working. They are corrected (steps 2 to 4):
 | In a new presentation, change **Accent color** of the theme: only the header of a table changes. The bar of the title slide, the rule under titles and the section slides stay blue | The starting theme wrote the color itself in each layout and shape (`starter.rs`) | **Built**: [colors by role](#colors-by-role) |
 | Change **Text size** of the theme: nothing changed in the talk that was tried | Each layout repeated the size, the weight and the color of its title and text, though they are those of the theme | **Built.** The starting layouts, and those that are added, say only what differs; so do the places of the theme's titles and texts. In the panel of a layout, **Reset to theme** takes back what it changed |
 | Apply a theme whose titles are elsewhere: the titles of the slides stayed where they were | Each text box keeps a rectangle of its own; only **Layout** in the panel of a slide moved it | **Built.** A box still at the place its old layout gave it moves to the new one. A box the person moved stays, and **Reset to layout** puts it back |
-| On a dark background, the caption of a picture was black, and so are the axes of a figure with no background | A caption did not take the text color of the theme. The figure is a file, with colors of its own | **Built** for the caption. For figures, see [Dark slides](#dark-slides-and-figures) |
+| On a dark background, the caption of a picture was black, and so are the axes of a figure with no background | A caption did not take the text color of the theme. The figure is a file, with colors of its own | **Built.** The caption takes the color of the text; a figure stands on a white plate: see [Dark slides](#dark-slides-and-figures) |
 
 The first two rows were seen in the app, the third read in the code (`apply_design`), the fourth seen on slides drawn
 for this page.
@@ -69,15 +69,18 @@ fill = "accent"
 - **In the window**, a color field shows the theme's colors as small squares, then **Other color**. A new shape has the
   accent. The panel of a theme has **Quiet color** and **Other colors**; only the last color can be removed, since taking
   another would give its slides the next one.
+- **Lighter and darker**: `accent+40` is the accent 40 % lighter, `accent-25` is 25 % darker, as PowerPoint counts them. A
+  PowerPoint file brings them, and they follow the theme as the others do. decker does not offer to make one: the color
+  field shows the one in use beside the squares of the theme.
 - A word colored with a role follows the theme. A word given a fixed color keeps it, the same color included.
 - **The header of a table** is white on the accent; where that cannot be read, as on the light accent of a dark theme,
   the background or the text of the theme, whichever is read best.
 - **PowerPoint** has the same idea, and the roles go both ways: see [Formats](formats.md).
 - **Python** takes the names where it takes a color: `formula.color_at(3, "accent")`.
 - **An assistant** (MCP) gives them by name too: `edit_presentation` says which there are.
-- **Files written so far go on opening**: a fixed color stays valid. A `.dks` file with roles has a higher
-  [format number](files.md), so that an older decker says "saved by a newer version". A folder has no such number, and
-  the older decker only says that a color is wrong.
+- **Files written so far go on opening**: a fixed color stays valid. A presentation with roles starts with `format = 3`, the
+  [format number](files.md), in a folder as in a `.dks` file. A decker that knows the line, and not the number, says "saved by a
+  newer version". The versions before this line say that they do not know the field `format`.
 - **decker Write** has no theme: a color of one, in a text brought from slides, is no color there.
 
 In the code: `decker_text::Paint` (a color or a `Role`), and `decker_slides::Colors`, which says what each role is on the slides of
@@ -110,9 +113,17 @@ layouts…** is now. One undo takes it back.
 
 ### Dark slides and figures
 
-The picture above shows the trouble with **Night** (its last slide): the axes of the plot vanish, since the file has black lines and no
-background. decker cannot recolor a figure and be right. Proposed: a theme may say that pictures without a background
-stand on a white plate, with a check box in the panel of a picture to remove it.
+**Built** (step 6). A plot saved without a background has black axes, which vanish on a dark slide. decker cannot recolor a
+figure and be right, so on a dark slide a picture stands on a white plate (the last slide of **Night**, above):
+
+- **When**: the slide is dark when white is read on its background better than black is. The background is that of the slide, else of its
+  layout, else of its theme.
+- **The choice of the person** is the check box **White background** in the panel of the picture. It is `plate = true` or
+  `plate = false` in the file; with neither, the picture follows the slide, so another theme needs no work.
+- **Not on a layout or a theme**: a logo there was chosen for its background. Its check box is off until one checks it.
+- A picture with its own background gets a plate too, which is not seen behind it.
+- **PowerPoint** has the same plate, as the fill of the picture, both ways.
+
 In Python, the colors of the theme could be read, so that a script draws the figure for the talk.
 
 ## Why Write does not share them
@@ -139,11 +150,11 @@ What can be shared, without a shared theme:
 | 3 | A box follows its layout when the person did not move it | small, but changes how a talk behaves | **built** |
 | 4 | Colors by role: format, field, PowerPoint, Python | large | **built** |
 | 5 | **Change theme…** with four themes | medium | needs 2, 3 and 4 |
-| 6 | The white plate behind figures | small | with **Night** |
+| 6 | The white plate behind figures | small | **built** |
 
 ## To decide
 
-Steps 1 to 4 are built. Step 5 waits for the owner:
+Steps 1 to 4 and 6 are built. Step 5 waits for the owner:
 
 1. **The four themes**: their names, their colors, their number. The picture above is a first draft.
 2. **No themes in Write**, for the reasons above, unless the owner sees one.

@@ -28,6 +28,7 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
     let meta = &presentation.meta;
     let settings = &presentation.settings;
     FileRecord {
+        format: needs_newer(presentation).then_some(super::FORMAT),
         title: markdown::write_on_one_line(&meta.title),
         date: meta.date.clone(),
         language: meta.language.clone(),
@@ -51,6 +52,45 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         comments: review::comments(presentation),
         proposals: review::proposals(presentation),
     }
+}
+
+/// Whether a presentation has what the first decker does not know: colors of the theme by their role, or a
+/// choice about the plate of a picture.
+fn needs_newer(presentation: &Presentation) -> bool {
+    let (themes, layouts) = (presentation.themes(), presentation.layouts());
+    let of_theme = |theme: &Theme| {
+        theme.style.quiet.is_some()
+            || theme.elements.iter().any(is_newer)
+            || theme.placeholders.iter().any(|own| own.style.color.is_some_and(themed))
+    };
+    let of_layout = |layout: &Layout| {
+        layout.style.quiet.is_some()
+            || layout.background.is_some_and(themed)
+            || layout.elements.iter().any(is_newer)
+            || layout.placeholders.iter().any(|own| own.style.color.is_some_and(themed))
+    };
+    let of_slide = |slide: &Slide| slide.attrs.background.is_some_and(themed) || slide.elements.iter().any(is_newer);
+    themes.iter().any(of_theme) || layouts.iter().any(of_layout) || presentation.slides().iter().any(of_slide)
+}
+
+/// Whether a paint is a color of the theme.
+fn themed(paint: Paint) -> bool {
+    paint.role().is_some()
+}
+
+/// Whether an element has what [`needs_newer`] looks for.
+fn is_newer(element: &Element) -> bool {
+    let plated = match &element.kind {
+        ElementKind::Picture(one) => one.plate.is_some(),
+        ElementKind::Group(group) => group.elements.iter().any(is_newer),
+        _ => false,
+    };
+    let mut found = plated;
+    // On a copy: the walk is the one that changes colors.
+    if !plated {
+        element.clone().each_paint(&mut |paint| found |= themed(*paint));
+    }
+    found
 }
 
 /// A color as `#rrggbb`, or by its name in the theme.
@@ -257,6 +297,7 @@ fn picture_box(picture_box: &PictureBox, common: ElementRecord) -> ElementRecord
         radius,
         flip_horizontal: picture_box.flip_horizontal,
         flip_vertical: picture_box.flip_vertical,
+        plate: picture_box.plate,
         ..common
     }
 }

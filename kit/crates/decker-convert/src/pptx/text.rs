@@ -205,7 +205,7 @@ impl Writer<'_> {
             Script::Normal => {}
         }
         let mut children = String::new();
-        if let Some(color) = style.color.or(defaults.color) {
+        if let Some(color) = style.color.or(defaults.color).or(part.text.map(Paint::Fixed)) {
             children.push_str(&solid(color));
         }
         if let Some(color) = style.highlight {

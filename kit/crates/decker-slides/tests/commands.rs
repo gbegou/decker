@@ -4,7 +4,8 @@
 
 use decker_doc::{Align, Crop, Merge, Table};
 use decker_slides::edit::{
-    Change, Clipboard, Command, EditError, Editor, NewElement, ParagraphChange, Position, Selection, SlideChange, Stamp,
+    Change, Clipboard, Command, EditError, Editor, FieldChange, Fielded, NewElement, ParagraphChange, Position,
+    Selection, SlideChange, Stamp,
 };
 use decker_slides::{
     Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Paragraph, Part, PathNode, PictureBox,
@@ -12,6 +13,7 @@ use decker_slides::{
     TextBody, TextBox, Theme, Visibility,
 };
 use decker_text::{Color, StyleChange, Text};
+use serde_json::json;
 
 /// The ids of the sample.
 struct Ids {
@@ -476,16 +478,57 @@ fn a_layout_keeps_a_placeholder_its_theme_loses() {
     let (mut presentation, _) = sample();
     let theme = presentation.theme("Ocean").unwrap().clone();
     let lean = Layout { name: "Lean".into(), ..Layout::preset_of("Lean", Preset::Content, &theme, Size::default()) };
-    presentation.push_layout(lean.clone());
+    presentation.push_layout(lean);
     let nowhere = Selection::Nothing;
-    let bare = Theme { placeholders: Vec::new(), ..theme.clone() };
-    let change = Command::ChangeTheme { name: "Ocean".into(), theme: Box::new(bare) };
+    let names = ["title", "subtitle", "body"].map(|name| (vec!["placeholders", name], serde_json::Value::Null));
+    let change = fields(Fielded::Theme("Ocean".into()), names.to_vec());
     let (after, _) = run(&presentation, change, &nowhere);
     let kept = after.layout("Lean").unwrap();
     assert_eq!(kept.placeholder("title").unwrap().rect, theme.placeholder_for("title").unwrap().rect);
-    let change = Command::ChangeLayout { name: "Lean".into(), layout: Box::new(Layout { theme: None, ..lean }) };
+    let change = fields(Fielded::Layout("Lean".into()), vec![(vec!["theme"], serde_json::Value::Null)]);
     let (after, _) = run(&presentation, change, &nowhere);
     assert!(after.layout("Lean").unwrap().placeholders.iter().all(|one| one.rect.is_some()));
+}
+
+/// The command that gives fields other values.
+fn fields(of: Fielded, changes: Vec<(Vec<&str>, serde_json::Value)>) -> Command {
+    let change =
+        |(path, value): (Vec<&str>, _)| FieldChange { path: path.into_iter().map(String::from).collect(), value };
+    Command::ChangeFields { of, changes: changes.into_iter().map(change).collect() }
+}
+
+#[test]
+fn two_changes_made_from_the_same_view_do_not_undo_each_other() {
+    let (presentation, ids) = sample();
+    let ocean = || Fielded::Theme("Ocean".into());
+    let accent = fields(ocean(), vec![(vec!["style", "accent"], json!({"red": 1, "green": 2, "blue": 3}))]);
+    let size = fields(ocean(), vec![(vec!["placeholders", "title", "style", "size"], json!(50.0))]);
+    let (after, _) = run(&presentation, accent, &Selection::Nothing);
+    let (after, _) = run(&after, size, &Selection::Nothing);
+    let theme = after.theme("Ocean").unwrap();
+    assert_eq!(theme.style.accent, Some(Color { red: 1, green: 2, blue: 3 }));
+    assert_eq!(theme.placeholder_for("title").unwrap().style.size, Some(50.0));
+    // The same of an element: its content and its attributes.
+    let table = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.table]);
+    let (after, _) = run(&after, fields(Fielded::Content, vec![(vec!["value", "size"], json!(9.0))]), &table);
+    let rules = json!({"color": "accent", "width": 2.0});
+    let (after, _) = run(&after, fields(Fielded::Content, vec![(vec!["value", "stroke"], rules)]), &table);
+    let (after, _) = run(&after, fields(Fielded::Attributes, vec![(vec!["rect", "x"], json!(7.0))]), &table);
+    let element = after.element(ids.table).unwrap();
+    let ElementKind::Table(boxed) = &element.kind else { panic!("a table") };
+    assert_eq!((boxed.size, boxed.stroke.map(|line| line.width), element.attrs.rect.x), (Some(9.0), Some(2.0), 7.0));
+}
+
+#[test]
+fn a_field_that_is_gone_or_a_value_that_does_not_fit_is_refused() {
+    let (presentation, _) = sample();
+    for path in [vec!["placeholders", "nobody", "prefix"], vec!["nothing", "x"], vec![]] {
+        let change = fields(Fielded::Theme("Ocean".into()), vec![(path, json!("x"))]);
+        assert!(matches!(refused(&presentation, change, &Selection::Nothing), EditError::Unfit(_)));
+    }
+    let change = fields(Fielded::Theme("Ocean".into()), vec![(vec!["style", "accent"], json!("accent"))]);
+    let said = refused(&presentation, change, &Selection::Nothing);
+    assert_eq!(said, EditError::Unfit("This field cannot take this value."));
 }
 
 #[test]

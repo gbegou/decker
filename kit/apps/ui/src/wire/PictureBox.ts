@@ -22,4 +22,9 @@ flip_horizontal: boolean,
 /**
  * Drawn flipped, top to bottom.
  */
-flip_vertical: boolean, };
+flip_vertical: boolean, 
+/**
+ * Whether a white plate is behind it, for a figure made for a white page whose axes are not seen
+ * on a dark slide. `None`: there is one when the slide is dark (see [`PictureBox::has_plate`]).
+ */
+plate: boolean | null, };

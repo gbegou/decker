@@ -8210,6 +8210,22 @@
         }
       ]
     },
+    "FieldChange": {
+      "properties": {
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "value": {}
+      },
+      "required": [
+        "path",
+        "value"
+      ],
+      "type": "object"
+    },
     "FieldProposal": {
       "properties": {
         "name": {
@@ -8228,6 +8244,66 @@
         "value"
       ],
       "type": "object"
+    },
+    "Fielded": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Layout",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Theme",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Content",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Attributes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Figure": {
       "properties": {
@@ -13348,6 +13424,9 @@
         },
         {
           "$ref": "#/$defs/Role"
+        },
+        {
+          "$ref": "#/$defs/Tone"
         }
       ]
     },
@@ -13785,6 +13864,12 @@
         },
         "picture": {
           "$ref": "#/$defs/Picture"
+        },
+        "plate": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -18574,21 +18659,24 @@
         {
           "properties": {
             "type": {
-              "const": "ChangeLayout",
+              "const": "ChangeFields",
               "type": "string"
             },
             "value": {
               "properties": {
-                "layout": {
-                  "$ref": "#/$defs/SlideLayout"
+                "changes": {
+                  "items": {
+                    "$ref": "#/$defs/FieldChange"
+                  },
+                  "type": "array"
                 },
-                "name": {
-                  "type": "string"
+                "of": {
+                  "$ref": "#/$defs/Fielded"
                 }
               },
               "required": [
-                "name",
-                "layout"
+                "of",
+                "changes"
               ],
               "type": "object"
             }
@@ -18649,34 +18737,6 @@
               "required": [
                 "old",
                 "new"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "type",
-            "value"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "type": {
-              "const": "ChangeTheme",
-              "type": "string"
-            },
-            "value": {
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "theme": {
-                  "$ref": "#/$defs/Theme"
-                }
-              },
-              "required": [
-                "name",
-                "theme"
               ],
               "type": "object"
             }
@@ -20740,6 +20800,10 @@
           "type": "string"
         }
       ]
+    },
+    "Tone": {
+      "pattern": "^[a-z]+[1-5]?[+-][0-9]{1,2}$",
+      "type": "string"
     },
     "TrackedChange": {
       "properties": {

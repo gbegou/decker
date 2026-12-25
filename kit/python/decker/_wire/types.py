@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "e1b7a68c252221c0"
+SCHEMA_FINGERPRINT = "494d3e4fe97cde44"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2729,6 +2729,11 @@ class Field_Footer(t.TypedDict):
 Field = t.Union["Field_SlideNumber", "Field_Date", "Field_Footer"]
 
 
+class FieldChange(t.TypedDict):
+    path: t.List[str]
+    value: t.Any
+
+
 class _FieldProposal_Optional(t.TypedDict, total=False):
     now: str
 
@@ -2736,6 +2741,27 @@ class _FieldProposal_Optional(t.TypedDict, total=False):
 class FieldProposal(_FieldProposal_Optional):
     name: str
     value: str
+
+
+class Fielded_Layout(t.TypedDict):
+    type: t.Literal["Layout"]
+    value: str
+
+
+class Fielded_Theme(t.TypedDict):
+    type: t.Literal["Theme"]
+    value: str
+
+
+class Fielded_Content(t.TypedDict):
+    type: t.Literal["Content"]
+
+
+class Fielded_Attributes(t.TypedDict):
+    type: t.Literal["Attributes"]
+
+
+Fielded = t.Union["Fielded_Layout", "Fielded_Theme", "Fielded_Content", "Fielded_Attributes"]
 
 
 class _Figure_Optional(t.TypedDict, total=False):
@@ -4308,7 +4334,7 @@ class PageView(_PageView_Optional):
     width: float
 
 
-Paint = t.Union["Color", "Role"]
+Paint = t.Union["Color", "Role", "Tone"]
 
 
 class Paragraph(t.TypedDict):
@@ -4434,7 +4460,11 @@ class Picture(_Picture_Optional):
     source: str
 
 
-class PictureBox(t.TypedDict):
+class _PictureBox_Optional(t.TypedDict, total=False):
+    plate: t.Optional[bool]
+
+
+class PictureBox(_PictureBox_Optional):
     flip_horizontal: bool
     flip_vertical: bool
     mask: "Mask"
@@ -5894,14 +5924,14 @@ class SlideCommand_RenameLayout(t.TypedDict):
     value: "SlideCommand_RenameLayout_Value"
 
 
-class SlideCommand_ChangeLayout_Value(t.TypedDict):
-    layout: "SlideLayout"
-    name: str
+class SlideCommand_ChangeFields_Value(t.TypedDict):
+    changes: t.List["FieldChange"]
+    of: "Fielded"
 
 
-class SlideCommand_ChangeLayout(t.TypedDict):
-    type: t.Literal["ChangeLayout"]
-    value: "SlideCommand_ChangeLayout_Value"
+class SlideCommand_ChangeFields(t.TypedDict):
+    type: t.Literal["ChangeFields"]
+    value: "SlideCommand_ChangeFields_Value"
 
 
 class SlideCommand_AddTheme(t.TypedDict):
@@ -5924,16 +5954,6 @@ class SlideCommand_RenameTheme(t.TypedDict):
     value: "SlideCommand_RenameTheme_Value"
 
 
-class SlideCommand_ChangeTheme_Value(t.TypedDict):
-    name: str
-    theme: "Theme"
-
-
-class SlideCommand_ChangeTheme(t.TypedDict):
-    type: t.Literal["ChangeTheme"]
-    value: "SlideCommand_ChangeTheme_Value"
-
-
 class SlideCommand_SetSettings(t.TypedDict):
     type: t.Literal["SetSettings"]
     value: "Settings"
@@ -5949,7 +5969,7 @@ class SlideCommand_Review(t.TypedDict):
     value: "ReviewCommand"
 
 
-SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeLayout", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_ChangeTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata", "SlideCommand_Review"]
+SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeFields", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata", "SlideCommand_Review"]
 
 
 class SlideComment(t.TypedDict):
@@ -6517,6 +6537,9 @@ class Theorem(t.TypedDict):
 
 
 TitlePart = t.Literal["Title", "Authors", "Summary", "Keywords"]
+
+
+Tone = str
 
 
 class TrackedChange(t.TypedDict):

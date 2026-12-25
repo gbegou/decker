@@ -110,6 +110,7 @@ use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
 use decker_slides::{Presentation, Size};
+use decker_text::{Color, Paint};
 use roxmltree::Node;
 
 use crate::from_docx::package::{Package, Relationship};
@@ -166,6 +167,16 @@ struct Sheet {
     fallback: Vec<master::Spot>,
     /// The layout of a slide, which takes in the master's placeholders the slide fills.
     layout: Option<String>,
+    /// The color decker gives by itself to a text of the slide without one, when PowerPoint would give it
+    /// another: white on a dark slide of a light theme. A text of that color has none of its own.
+    plain: Option<Color>,
+}
+
+impl Sheet {
+    /// A color of a text, unless it is the one it has anyway.
+    fn chosen(&self, paint: Option<Paint>) -> Option<Paint> {
+        paint.filter(|paint| self.plain.map(Paint::Fixed) != Some(*paint))
+    }
 }
 
 /// Reads a PowerPoint file, given as its bytes, as a decker presentation.

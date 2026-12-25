@@ -2,7 +2,8 @@
 
 use decker_doc::Table;
 use decker_slides::{
-    Container, ElementAttrs, ElementKind, Layout, Presentation, Preset, Rect, Shape, Size, SlideAttrs, TableBox, Theme,
+    Container, ElementAttrs, ElementKind, Layout, PictureBox, Presentation, Preset, Rect, Shape, Size, SlideAttrs,
+    TableBox, Theme,
 };
 use decker_text::{CharStyle, Color, Paint, Role, Text};
 
@@ -66,4 +67,25 @@ fn the_header_of_a_table_is_read_on_a_light_accent() {
     theme.style.accent = Some(color("#1f4e8c"));
     presentation.push_theme(theme);
     assert!(!source(&presentation).contains("head: "), "white on a dark accent, as ever");
+}
+
+#[test]
+fn a_figure_stands_on_a_white_plate_on_a_dark_slide_unless_it_is_told_not_to() {
+    let plated = |dark: bool, plate: Option<bool>, on_slide: bool| {
+        let mut presentation = night();
+        if !dark {
+            let mut theme = presentation.themes()[0].clone();
+            theme.background = None;
+            presentation.push_theme(theme);
+        }
+        let picture = decker_doc::Picture { source: "tank.png".into(), ..Default::default() };
+        let picture = ElementKind::Picture(PictureBox { picture, plate, ..PictureBox::default() });
+        let place = Container::Slide(presentation.slides()[0].id);
+        let place = if on_slide { place } else { Container::Layout("Content".into()) };
+        presentation.push_element(&place, ElementAttrs::default(), picture);
+        source(&presentation).contains("plate: true")
+    };
+    assert!(plated(true, None, true) && !plated(false, None, true));
+    assert!(!plated(true, Some(false), true) && plated(false, Some(true), true));
+    assert!(!plated(true, None, false), "a logo of the layout was made for it");
 }

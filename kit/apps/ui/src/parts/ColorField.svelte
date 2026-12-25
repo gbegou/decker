@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { colorOf, hexOf, type Rgb } from "../document/fields";
-  import { providedColors, rolesOffered, shownColor } from "../slides/colors";
+  import { isTone, partsOf, providedColors, rolesOffered, shownColor, type Tone } from "../slides/colors";
   import type { Paint } from "../wire/Paint";
   import type { Role } from "../wire/Role";
   import { say } from "../words/words";
@@ -30,7 +30,11 @@
   const shown = $derived(shownColor(value, colors));
 
   /** What a color of the theme is called. */
-  const nameOf = (role: Role) => say(`color.${role}`);
+  function nameOf(paint: Role | Tone): string {
+    if (!isTone(paint)) return say(`color.${paint}`);
+    const { role, light } = partsOf(paint);
+    return say(light > 0 ? "color.lighter" : "color.darker", { color: say(`color.${role}`), percent: Math.abs(light) });
+  }
   const css = (color: Rgb) => hexOf(color);
 </script>
 
@@ -44,7 +48,7 @@
         aria-label={nameOf(role)}
         data-tip={nameOf(role)}
         aria-pressed={value === role}
-        style:background={css(colors[role])}
+        style:background={css(shownColor(role, colors))}
         onclick={() => onchange(role)}
       ></button>
     {/each}

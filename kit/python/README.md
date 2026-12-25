@@ -200,7 +200,7 @@ figure.reveal("steps", steps=3)            # a Typst figure reads its step in th
 table.reveal(None)                         # whole again
 ```
 
-Each call checks what it is given before anything is sent (a click from 1, a color `#rrggbb` or the name of one of the theme (`accent`, `quiet`, `text`, `background`, `color1` to `color5`), an easing among
+Each call checks what it is given before anything is sent (a click from 1, a color `#rrggbb` or the name of one of the theme (`accent`, `quiet`, `text`, `background`, `color1` to `color5`, or lighter and darker: `accent+40`, `accent-25`), an easing among
 `ease`, `linear`, `ease in`, `ease out`) and is one step of undo; inside `pres.step(...)`, a failure undoes the
 whole block. The macro `examples/macros/curves_one_per_click.py` makes a cetz-plot plot
 draw one curve more at each click (`if step >= 2 { plot.add(…) }`), in one element.

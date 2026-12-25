@@ -69,9 +69,10 @@ ROLES = ("text", "background", "accent", "quiet", "color1", "color2", "color3", 
 
 def color(value: str | tuple[int, int, int]) -> str | dict[str, int]:
     """A color as the program takes one, from ``"#d03030"``, ``(208, 48, 48)`` or the name of a
-    color of the theme (``"accent"``, see :data:`ROLES`)."""
-    if value in ROLES:
-        return str(value)
+    color of the theme (``"accent"``, see :data:`ROLES`), which may be made lighter or darker by a
+    percentage (``"accent+40"``, ``"accent-25"``)."""
+    if isinstance(value, str) and re.fullmatch(rf"(?:{'|'.join(ROLES)})(?:[+-][1-9][0-9]?)?", value):
+        return value
     if isinstance(value, str):
         found = re.fullmatch(r"#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", value.strip())
         if not found:
