@@ -107,8 +107,13 @@ short, and is a source of its own for Typst.
 **The table says no more than is asked.** A query gives whole elements, so a letter typed in a title would have every
 chapter that counts the titles laid out again. The table has the elements of the other parts without their words, and
 without the formulas in a sentence, which are not counted (`bare` in `table.rs`). The words of titles and captions are
-there only for the parts that print them: a table of contents, the title of the section in a running head. Citations
+there only for the parts that print them: all of them for a table of contents, those of the chapters for a running head. Citations
 are left whole: each depends on all the others, so a new one has every chapter that cites laid out again.
+
+**A chapter is not told of what cannot change it** (`apart.rs`). When formulas, or figures and tables, are numbered by
+chapter, a part is told only of those of the parts it names a label of, and of the part before when its own first title has no
+number, since its numbers then go on. Otherwise a formula added in chapter 5 would have chapter 2 laid out again, to find
+the same numbers. Lists have everything. When in doubt a part is told: that costs time, the contrary a wrong number.
 
 **The places are read by part too** (`geometry/by_part.rs`): what was read of a part is kept with it, and serves until
 its pages or its texts change.

@@ -293,6 +293,65 @@ formula / citation:
 Ten only moves the limit: more than ten runs elsewhere should have the same effect (not measured). Saving the memory
 without this would take counting the runs of each document apart, which Typst's memory does not offer.
 
+## A thesis of 300 pages, in ten chapters
+
+The documents above have a chapter each four pages, or none. This one is as theses are written: 305 pages, nine
+chapters of some 27 pages and an appendix, the Thesis layout (both sides of the sheet, numbers by chapter, running
+heads), the lists of contents, figures and tables, 300 numbered formulas, 120 figures each in a file of its own, 60
+tables, 600 notes, 1200 citations of 500 entries, 600 references to sections of any chapter before, and an index
+(`decker-corpus/src/long/book.rs`: `book` in one file, `book-files` with each chapter in its own). `decker check` finds
+nothing wrong in it, and the PDF is the same from one file or from eleven.
+
+Measured on 25 December 2026, a load of 1.4 to 6.6, two turns. Each figure is the median over the two turns and three
+places of the median of seven edits in a row; differences under a fifth mean nothing. Milliseconds, **the 250 ms the
+session waits after a key included** where it says "right".
+
+| | One file | Chapter files | One file, numbers wait | Chapter files, numbers wait | A chapter alone (26 pages) |
+|---|---|---|---|---|---|
+| Opening: first pages | 290 | 350 | 280 | 340 | 350 |
+| Opening: all pages (range) | 3600 to 6500 | 5400 to 6700 | 6200 to 6400 | 4400 to 5000 | 1000 |
+| Any key, until it is on its page | 14 to 24 | 15 to 23 | 16 to 24 | 16 to 24 | 16 to 24 |
+| Letter: all right | 570 | 580 | 580 | 540 | 360 |
+| New section: its chapter / all right | 970 / 2210 | 1050 / 2650 | 1030 | 970 | 670 |
+| Numbered formula: its chapter / all right | 770 / 1200 | 790 / 1150 | 830 | 840 | 520 |
+| Citation: its chapter / all right | 920 / 2280 | 890 / 2140 | 890 | 960 | 670 |
+| Update of the numbers after seven sections / formulas / citations | – | – | 1940 / 740 / 1240 | 1560 / 730 / 1760 | – |
+| Save, after a letter | 21 to 33 | 21 to 30 | 20 to 22 | 28 to 29 | 5 to 9 |
+| Memory once open, MB | 1030 | 1020 | 920 | 1030 | 150 |
+| The most while writing, MB | 1180 | 1260 | 1220 | 1180 | 420 |
+| After the 84 edits of the table, MB | 2670 | 2670 | 1420 | 1460 | 780 |
+
+"While writing" is three times fourteen letters, a formula, fourteen letters, a citation, in one place. In the
+browser, a letter takes 34 to 74 ms from the key to the frame painted with it, and the first page 0.8 to 1.1 s, the
+loading of the app included (one run each).
+
+What it says:
+
+- **Chapter files change nothing to the speed** of the whole: they are how it is kept, not how it is typeset.
+- **A chapter alone** opens in 1 s instead of 4 to 6, takes a third of the memory, and has nothing left to follow.
+- **Numbers that wait** halve what a section or a citation costs, and the memory of many edits.
+
+### What was too slow, and is not any more
+
+**A numbered formula had every chapter typeset again, though the numbers start again in each.** Typst counts by going
+through all the formulas there are, so a new one in chapter 5 was asked about by all. A chapter is now told of the
+formulas, figures and tables of the chapters it refers to only ([how](../architecture/typing.md#a-long-document-by-parts)).
+By turns with the version before, until all is right: 1930 before and 1200 after in one file, 2030 and 1150 in chapter
+files; a chapter is laid out 3 to 5 times in all, where it was 11 or 12. The pages and the PDF are compared with those of a whole
+run after each kind of edit (`tests/parts.rs`).
+
+It does nothing for a document whose formulas are numbered from the first page to the last: there every later number does
+change.
+
+### What is slow and stays
+
+| What | Why it stays |
+|---|---|
+| A new section, a citation: 2 to 2.7 s until the other chapters are right | they do depend on it: a section moves the numbers other chapters refer to, a citation those of all the works after it. The chapter in hand is right after 1 s, and the numbers can wait |
+| The chapter in hand: 0.8 to 1 s after something numbered | nearly every paragraph of the chapter prints a number that may have changed. It goes with the length of the chapter |
+| All pages after 4 to 6 s at the opening | the first ones are there after 0.3 s and can be typed in. The numbers take four rounds of the whole to settle, from nothing. Keeping them on the disk would save one round or two, and be one more file to go stale |
+| 2.7 GB after 84 edits all over the document | nobody writes so: with words between, it stays at 1.2 GB. It is what Typst remembers of ten runs, which [stay ten](#after-the-trials) |
+
 ## Faults found on the way
 
 Corrected since, each with a test (`kit/crates/decker-typeset/tests/chapters.rs`, `kit/crates/decker-host/tests/thesis.rs`):

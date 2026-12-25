@@ -20,6 +20,7 @@
 //! | File | What it does |
 //! |---|---|
 //! | `cut.rs` | cuts the source where the chapters start, or says that it cannot be |
+//! | `apart.rs` | says which formulas and figures of the others a part need not know |
 //! | `table.rs` | all that depends on how Typst works inside: **read it at an upgrade** |
 //! | `linked.rs` | makes one document of the parts, for a PDF: at an upgrade too |
 //! | this one | the rounds, and what is kept from one key to the next |
@@ -28,6 +29,7 @@
 //! the file a whole run gives. A document that cannot be cut, or whose parts do not settle, is
 //! typeset whole too.
 
+mod apart;
 mod cut;
 mod linked;
 mod table;
@@ -40,10 +42,11 @@ use typst::introspection::Introspector;
 use typst::layout::PagedDocument;
 use typst::syntax::{FileId, Source, Span, VirtualPath};
 
+pub(crate) use apart::Apart;
 pub(crate) use cut::can_be_cut;
 pub(crate) use cut::Cutting;
-use cut::{cut, Cut};
-use table::Laid;
+use cut::{cut, Cut, Titles};
+use table::{Laid, Told};
 
 use crate::engine::{CompileError, Compiled, Desk, Origin};
 use crate::geometry::{start_among, Piece};
@@ -85,6 +88,8 @@ struct Rounds<'a> {
     laid: Vec<Option<Arc<Laid>>>,
     /// Whether each part starts on a page on the right.
     odd: bool,
+    /// Whose numbers start again in each chapter.
+    apart: Apart,
     /// How many layouts there were.
     layouts: usize,
     /// The source of the whole.
@@ -105,9 +110,10 @@ pub(crate) fn compile(
     // A part is known by its first block, whatever is added or taken out before it.
     let kept: HashMap<u64, &Arc<Laid>> =
         before.iter().flat_map(|before| &before.parts).map(|(cut, laid)| (cut.key, laid)).collect();
-    let cuts = cut(written, cutting.shortest, |key| kept.contains_key(&key));
+    let cuts = cut(written, cutting, |key| kept.contains_key(&key));
     let laid = cuts.iter().map(|cut| kept.get(&cut.key).map(|laid| Arc::clone(laid))).collect();
-    let mut rounds = Rounds { desk, cuts, laid, odd: cutting.odd, layouts: 0, text: &written.source, due: false };
+    let Cutting { odd, apart, .. } = cutting;
+    let mut rounds = Rounds { desk, cuts, laid, odd, apart, layouts: 0, text: &written.source, due: false };
     // With no part of before to leave as it is, all are made.
     if cutting.hold && rounds.laid.iter().any(Option::is_some) {
         let held = roomy(|| rounds.settle_edited());
@@ -190,7 +196,15 @@ impl Rounds<'_> {
 
     /// The table for a part.
     fn table(&self, rank: usize) -> Introspector {
-        table::of(&self.laid, rank, self.cuts[rank].titles, self.odd)
+        let cut = &self.cuts[rank];
+        // A list has all the figures there are.
+        let apart = Some(self.apart).filter(|apart| apart.any() && cut.titles != Titles::All);
+        let without = apart.map(|apart| {
+            let named = |other: usize| self.laid[other].as_ref().is_some_and(|laid| laid.is_named(&cut.names));
+            let needed = apart::needed(self.cuts.len(), rank, named, |other| self.cuts[other].again);
+            (apart, needed)
+        });
+        table::of(&self.laid, rank, &Told { titles: cut.titles, without }, self.odd)
     }
 
     /// Lays some parts out, at the same time.

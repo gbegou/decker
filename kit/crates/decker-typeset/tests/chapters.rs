@@ -148,7 +148,7 @@ fn a_thesis_with_chapters_is_typeset_whole() {
         if name.ends_with(".bib") {
             options = options.with_bibliography(&content);
         }
-        files = files.with(name, content.into_bytes());
+        files = files.with(&name, content.into_bytes());
     }
     let done = typeset(&Engine::new(), &document, &files, &options).expect("typeset");
     assert!(done.failed.is_empty(), "{:?}", done.failed);

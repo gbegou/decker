@@ -14,7 +14,7 @@ use decker_doc::{BlockId, Document};
 
 use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
-use crate::parts::{can_be_cut, Cutting, Early};
+use crate::parts::{can_be_cut, Apart, Cutting, Early};
 use crate::source::Placed;
 use crate::write::{write, ByParts, Held, Options, Written, DEFINITIONS_FILE};
 
@@ -234,6 +234,8 @@ struct Way<'a> {
     whole: bool,
     /// Whether each chapter starts on a page on the right.
     odd: bool,
+    /// Whose numbers start again in each chapter.
+    apart: Apart,
     /// The pages of a moment ago.
     from: Option<&'a Compiled>,
 }
@@ -253,7 +255,7 @@ impl<'a> Way<'a> {
     fn new(document: &Document, before: Option<&'a Typeset>) -> Self {
         let from = before.map(|before| &before.compiled);
         let whole = from.is_some_and(|from| matches!(from.origin, Origin::Whole { only: true, .. }));
-        Self { whole, odd: chapters_on_the_right(document), from }
+        Self { whole, odd: chapters_on_the_right(document), apart: Apart::of(document), from }
     }
 
     /// Typesets the source, by parts when `parted` says how and when that can be done, else as one.
@@ -267,7 +269,7 @@ impl<'a> Way<'a> {
         parted: Option<Parted<'_>>,
     ) -> (Result<Compiled, CompileError>, bool) {
         if let Some(Parted { shortest, hold, early }) = parted {
-            let cutting = Cutting { odd: self.odd, shortest, hold };
+            let cutting = Cutting { odd: self.odd, shortest, hold, apart: self.apart };
             if let Some(done) = engine.compile_by_parts(written, files, modules, cutting, self.from, early) {
                 return (done, true);
             }

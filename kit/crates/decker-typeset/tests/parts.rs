@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 
 use decker_corpus::long::{Filling, Long};
 use decker_doc::Document;
-use decker_typeset::{typeset, typeset_after, ByParts, Engine, Files, Geometry, Moment, Options, Typeset};
+use decker_typeset::{
+    typeset, typeset_after, typeset_showing, ByParts, Engine, Files, Geometry, Moment, Options, Typeset,
+};
 
 /// Entries.
 const ENTRIES: &str = "@book{knuth1984, author = {Knuth, Donald}, title = {The Book}, publisher = {P}, year = 1984}\n\
@@ -22,10 +24,11 @@ struct Bench {
 }
 
 impl Bench {
-    fn new(files: Vec<(&str, String)>) -> Bench {
+    fn new<N: AsRef<str>>(files: Vec<(N, String)>) -> Bench {
         let mut bench =
             Bench { engine: Engine::new(), files: Files::none(), options: Options::default(), way: ByParts::Always };
         for (name, content) in files {
+            let name = name.as_ref();
             if name.ends_with(".bib") {
                 bench.options = bench.options.with_bibliography(&content);
             }
@@ -86,6 +89,11 @@ fn read(text: &str) -> Document {
 
 /// A small thesis with something of everything that a chapter takes from the others.
 fn thesis(layout: &str, more: &str) -> Document {
+    read(&thesis_text(layout, more))
+}
+
+/// The text of [`thesis`].
+fn thesis_text(layout: &str, more: &str) -> String {
     let words = "The water is deep and the tide is slow. ".repeat(60);
     let body = format!(
         "::: {{.contents}}\n:::\n\n# Preface {{-}}\n\nBefore all, see @sec:two.\n\n\
@@ -98,7 +106,20 @@ fn thesis(layout: &str, more: &str) -> Document {
          # More {{#sec:more .appendix}}\n\n$$ e = f $$ {{#eq:e}}\n\n{words}\n\n\
          # Last {{.appendix}}\n\nAfter @eq:e of @sec:more.\n"
     );
-    read(&format!("+++\ntitle = \"A thesis\"\nbibliography = [\"refs.bib\"]\n{layout}+++\n\n{body}"))
+    format!("+++\ntitle = \"A thesis\"\nbibliography = [\"refs.bib\"]\n{layout}+++\n\n{body}")
+}
+
+/// A document after an edit, from its text before and after: what was added has new names, and the rest
+/// those it had. Read again, every block after would have another name, and every part be a new one.
+fn added(before: &str, after: &str) -> Document {
+    let (mut document, after) = (read(before), read(after));
+    let same = document.blocks().iter().zip(after.blocks()).take_while(|(old, new)| old.kind == new.kind).count();
+    let more = after.blocks().len() - document.blocks().len();
+    for (rank, block) in after.blocks()[same..same + more].iter().enumerate() {
+        document.insert(same + rank, block.attrs.clone(), block.kind.clone());
+    }
+    assert!(document.blocks().iter().zip(after.blocks()).all(|(one, other)| one.kind == other.kind));
+    document
 }
 
 const CHAPTERS: &str = "[layout.headings]\nchapters = true\n";
@@ -145,6 +166,60 @@ fn after_each_edit_the_parts_are_those_of_the_whole() {
     }
 }
 
+/// Numbers that start again in each chapter are not told to the others (`parts/apart.rs`): what each
+/// prints must stay right, whoever names what, and after a chapter without a number.
+#[test]
+fn numbers_by_chapter_stay_right_after_each_edit() {
+    let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
+    let layout = format!(
+        "{CHAPTERS}[layout.numbering]\nequations_by_section = true\nfigures_by_section = true\n\
+         [layout.running.header]\nleft = \"{{section}}\"\n"
+    );
+    let table = |label: &str| format!("| a | b |\n|---|---|\n| c | d |\n\n: More. {{#tbl:{label}}}");
+    let edits = [
+        ("at first", String::new()),
+        ("a formula", "$$ x = y $$ {#eq:x}".to_string()),
+        ("one that others go on from", "# Aside {-}\n\n$$ x = y $$ {#eq:x}\n\n$$ y = z $$".to_string()),
+        ("nothing", String::new()),
+        ("named from its chapter", "# Aside {-}\n\nBy @eq:x and @eq:c.\n\n$$ x = y $$ {#eq:x}".to_string()),
+        ("a table", table("more")),
+        ("two tables", format!("{}\n\nWords, see @tbl:more.\n\n{}", table("more"), table("last"))),
+        ("a list of them", format!("::: {{.tables}}\n:::\n\n{}", table("more"))),
+        ("a chapter before", "# New\n\n$$ x = y $$\n\nWith @eq:e and @tbl:one.".to_string()),
+        ("raw", "```{=typst}\nBy @eq:a.\n```".to_string()),
+    ];
+    let mut last: Option<Typeset> = None;
+    for (what, more) in edits {
+        let document = added(&thesis_text(&layout, "Words."), &thesis_text(&layout, &format!("Words.\n\n{more}")));
+        last = Some(bench.same(&document, last.as_ref(), what));
+    }
+}
+
+/// Without a clock: the other chapters are laid out again only when the pages are first shown without
+/// them (`early`).
+#[test]
+fn a_formula_numbered_by_chapter_leaves_alone_the_chapters_that_do_not_name_its_own() {
+    let bench = Bench::new(Vec::<(&str, String)>::new());
+    let follows = |by_section: bool, named: &str| -> bool {
+        let of = |more: &str| {
+            format!(
+                "+++\ntitle = \"T\"\n{CHAPTERS}[layout.numbering]\nequations_by_section = {by_section}\n+++\n\n\
+                 # One\n\n$$ a = b $$ {{#eq:a}}\n\nWords.\n\n{more}\n\n# Two\n\n$$ c = d $$ {{#eq:c}}\n\nBy @{named}.\n"
+            )
+        };
+        let options = Options { by_parts: ByParts::Always, ..Options::default() };
+        let first = bench.parts(&read(&of("")), None);
+        let early = std::sync::atomic::AtomicBool::new(false);
+        let show = |_: Typeset| early.store(true, std::sync::atomic::Ordering::Relaxed);
+        let more = added(&of(""), &of("$$ x = y $$ {#eq:x}"));
+        typeset_showing(&bench.engine, &more, &bench.files, &options, Some(&first), Some(&show)).expect("pages");
+        early.into_inner()
+    };
+    assert!(!follows(true, "eq:c"), "the second chapter has the numbers it had");
+    assert!(follows(true, "eq:a"), "it names a formula of the first: it is asked for again");
+    assert!(follows(false, "eq:c"), "its formula has another number");
+}
+
 #[test]
 fn what_reaches_from_a_chapter_to_the_next_is_typeset_whole() {
     let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
@@ -172,8 +247,8 @@ fn a_file_that_changes_is_seen_by_the_chapters_that_use_it() {
 }
 
 /// The benchmark's thesis with chapters.
-fn long(pages: usize) -> (Bench, Document) {
-    let long = Long { filling: Filling::Thesis, pages };
+fn long(filling: Filling, pages: usize) -> (Bench, Document) {
+    let long = Long { filling, pages };
     let mut document = read(&long.document());
     document.layout.headings.chapters = true;
     (Bench::new(long.files()), document)
@@ -181,20 +256,29 @@ fn long(pages: usize) -> (Bench, Document) {
 
 #[test]
 fn the_benchmark_thesis_is_the_same_by_parts() {
-    let (bench, document) = long(if cfg!(debug_assertions) { 6 } else { 24 });
-    bench.same(&document, None, "the thesis");
+    for filling in [Filling::Thesis, Filling::Book] {
+        let (bench, document) = long(filling, if cfg!(debug_assertions) { 6 } else { 40 });
+        bench.same(&document, None, "the thesis");
+    }
 }
 
 /// Too long for every run of the tests: `cargo test --release -p decker-typeset --test parts -- --ignored`.
 #[test]
 #[ignore = "typesets more than two hundred pages, several times"]
 fn a_thesis_of_two_hundred_pages_is_the_same_by_parts_after_each_edit() {
-    let (mut bench, document) = long(270);
+    for filling in [Filling::Thesis, Filling::Book] {
+        edited(filling);
+    }
+}
+
+/// Edits a long thesis in the middle, and compares after each edit.
+fn edited(filling: Filling) {
+    let (mut bench, document) = long(filling, 270);
     // As in a window: chapters of four pages go together.
     bench.way = ByParts::WhenLong;
     let first = bench.same(&document, None, "at first");
     assert!(first.compiled.page_count() > 200, "{} pages", first.compiled.page_count());
-    let long = Long { filling: Filling::Thesis, pages: 270 };
+    let long = Long { filling, pages: 270 };
     let start = long.document();
     let middle = start.len() / 2 + start[start.len() / 2..].find("\n\n").expect("a paragraph");
     let mut last = first;

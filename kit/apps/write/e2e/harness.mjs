@@ -14,9 +14,9 @@
 //   DECKER_CHROMIUM  the Chromium to use (default: the one Playwright installed)
 
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { freePort, launch, servePage } from "../../ui/e2e/page.mjs";
 
@@ -65,7 +65,10 @@ export async function start() {
       const file = join(folder, "document.md");
       await writeFile(file, text);
       // The other files of the document: a bibliography, notations.
-      for (const [name, content] of Object.entries(others)) await writeFile(join(folder, name), content);
+      for (const [name, content] of Object.entries(others)) {
+        await mkdir(dirname(join(folder, name)), { recursive: true });
+        await writeFile(join(folder, name), content);
+      }
       // The page may read and write the clipboard, as the app may: copy and paste.
       const permissions = ["clipboard-read", "clipboard-write"];
       const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, permissions });

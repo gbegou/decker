@@ -5,6 +5,8 @@
 //! cargo run --release -p decker-session --example speed -- thesis 300         one of them
 //! cargo run --release -p decker-session --example speed -- places chapters 270   where the edit is
 //! cargo run --release -p decker-session --example speed -- places chapters 270 on-demand   its numbers wait
+//! cargo run --release -p decker-session --example speed -- places book-files 300 alone   one chapter, open alone
+//! cargo run --release -p decker-session --example speed -- writing book 300   words, then a formula, more words…: the memory
 //! cargo run --release -p decker-session --example speed -- talk 200           a talk of 200 slides
 //! cargo run --release -p decker-session --example speed -- write thesis 300 folder
 //! ```
@@ -40,8 +42,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let given: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     let long = |name: &str, pages: &str| -> Result<Long, Box<dyn Error>> {
-        let filling =
-            Filling::named(name).ok_or("plain, formulas, figures, citations, notations, thesis, chapters or talk")?;
+        let filling = Filling::named(name)
+            .ok_or("plain, formulas, figures, citations, notations, thesis, chapters, book, book-files or talk")?;
         Ok(Long { filling, pages: pages.parse()? })
     };
     if let ["write", "talk", slides, folder] = words[..] {
@@ -52,11 +54,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         std::fs::create_dir_all(folder)?;
         return Ok(long(name, pages)?.write_to(Path::new(folder))?);
     }
-    if let ["places", name, pages] = words[..] {
-        return places::measure(name, &long(name, pages)?, false);
+    if let [what @ ("places" | "writing"), name, pages, ref way @ ..] = words[..] {
+        let way = match way {
+            [] => places::Way::Follow,
+            ["on-demand"] => places::Way::OnDemand,
+            ["alone"] => places::Way::Alone,
+            _ => return Err("on-demand, alone or nothing".into()),
+        };
+        let run = if what == "places" { places::measure } else { places::writing };
+        return run(name, &long(name, pages)?, way);
     }
-    if let ["places", name, pages, "on-demand"] = words[..] {
-        return places::measure(name, &long(name, pages)?, true);
+    if let ["whole", folder] = words[..] {
+        return places::keep(Path::new(folder));
     }
     println!(
         "{:<11}{:>6}{:>8}{:>8}  {:<11}{:>9}{:>9}{:>9}{:>7}",
@@ -155,11 +164,16 @@ struct Opened {
 fn open(long: &Long) -> Result<Opened, Box<dyn Error>> {
     let folder = tempfile::tempdir()?;
     long.write_to(folder.path())?;
+    open_in(folder, "")
+}
+
+/// Opens a document of a folder, or the chapter of a file in it.
+fn open_in(folder: tempfile::TempDir, file: &str) -> Result<Opened, Box<dyn Error>> {
     // The fonts are read before: an app does it once, while its window opens.
     let engine = Arc::new(Engine::new());
     let (says, events) = channel();
     let start = Instant::now();
-    let (session, _) = Session::open(folder.path(), "speed", engine, move |event| {
+    let (session, _) = Session::open(&folder.path().join(file), "speed", engine, move |event| {
         let _ = says.send((Instant::now(), event));
     })?;
     // A window shows two pages or so.
@@ -215,7 +229,7 @@ fn actions(watched: &Watched, filling: Filling) -> Result<Vec<Timed>, Box<dyn Er
     watched.go(middle, 4);
     let formula = |rank: usize| Text::from_inlines(vec![Inline::math(&format!("x_{rank}"))]);
     done.push(("formula", (0..TIMES).map(|rank| watched.time(Input::Put(formula(rank)))).collect::<Result<_, _>>()?));
-    if matches!(filling, Filling::Citations | Filling::Thesis | Filling::Chapters) {
+    if matches!(filling, Filling::Citations | Filling::Thesis | Filling::Chapters | Filling::Book) {
         let cite = |rank: usize| {
             let citation = cited(&format!("work{}", rank * 31 + 7));
             Text::from_inlines(vec![Inline::new(InlineKind::Citation(citation))])

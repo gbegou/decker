@@ -11,6 +11,8 @@
 
 use std::fmt::Write as _;
 
+mod book;
+
 /// What fills the pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filling {
@@ -28,11 +30,16 @@ pub enum Filling {
     Thesis,
     /// The same thesis, each section of level 1 a chapter that starts a page.
     Chapters,
+    /// A thesis of ten long chapters, with its own layout, lists and an index (`long/book.rs`).
+    Book,
+    /// The same, each chapter in a file of its own.
+    BookInFiles,
 }
 
 impl Filling {
-    /// Every filling, with the name it has on a command line.
-    pub const ALL: [(&'static str, Filling); 7] = [
+    /// Every filling that is one text, with the name it has on a command line. [`Filling::BookInFiles`]
+    /// is not: it is read from its folder.
+    pub const ALL: [(&'static str, Filling); 8] = [
         ("plain", Filling::Plain),
         ("formulas", Filling::Formulas),
         ("figures", Filling::Figures),
@@ -40,11 +47,13 @@ impl Filling {
         ("notations", Filling::Notations),
         ("thesis", Filling::Thesis),
         ("chapters", Filling::Chapters),
+        ("book", Filling::Book),
     ];
 
     /// The filling of a name.
     pub fn named(name: &str) -> Option<Filling> {
-        Filling::ALL.iter().find(|(known, _)| *known == name).map(|(_, filling)| *filling)
+        let mut every = Filling::ALL.into_iter().chain([("book-files", Filling::BookInFiles)]);
+        every.find(|(known, _)| *known == name).map(|(_, filling)| filling)
     }
 }
 
@@ -100,6 +109,9 @@ impl Long {
 
     /// The text of the document (`document.md`).
     pub fn document(&self) -> String {
+        if matches!(self.filling, Filling::Book | Filling::BookInFiles) {
+            return book::document(self.pages, self.filling == Filling::BookInFiles);
+        }
         let mut dice = Dice(7);
         let mut text = String::from("+++\ntitle = \"Waves in a tank\"\n");
         if self.filling == Filling::Citations || self.is_thesis() {
@@ -153,6 +165,8 @@ impl Long {
                 0 => "in @cfd".to_string(),
                 _ => format!("$velocity_{} = norm(position) / time$", dice.roll(9)),
             }),
+            // The book writes its own pages.
+            Filling::Book | Filling::BookInFiles => {}
             Filling::Thesis | Filling::Chapters => {
                 paragraphs(2, 7, dice, text, |dice| match dice.roll(5) {
                     0 => format!("[@work{}]", dice.roll(ENTRIES)),
@@ -173,14 +187,20 @@ impl Long {
     }
 
     /// The other files of the document's folder, by name.
-    pub fn files(&self) -> Vec<(&'static str, String)> {
-        match self.filling {
+    pub fn files(&self) -> Vec<(String, String)> {
+        let files = match self.filling {
             Filling::Plain | Filling::Formulas => Vec::new(),
-            Filling::Figures => vec![("tank.svg", tank())],
+            Filling::Figures => vec![("tank.svg", tank(0))],
             Filling::Citations => vec![("works.bib", entries())],
             Filling::Notations => vec![("notations.toml", NOTATIONS.to_string())],
-            Filling::Thesis | Filling::Chapters => vec![("tank.svg", tank()), ("works.bib", entries())],
+            Filling::Thesis | Filling::Chapters => vec![("tank.svg", tank(0)), ("works.bib", entries())],
+            Filling::Book | Filling::BookInFiles => vec![("works.bib", entries())],
+        };
+        let mut files: Vec<(String, String)> = files.into_iter().map(|(name, text)| (name.to_string(), text)).collect();
+        if matches!(self.filling, Filling::Book | Filling::BookInFiles) {
+            files.extend(book::files(self.pages, self.filling == Filling::BookInFiles));
         }
+        files
     }
 
     /// Writes the document and its files in a folder, which must exist.
@@ -190,7 +210,11 @@ impl Long {
     /// When a file cannot be written.
     pub fn write_to(&self, folder: &std::path::Path) -> std::io::Result<()> {
         std::fs::write(folder.join("document.md"), self.document())?;
-        self.files().iter().try_for_each(|(name, text)| std::fs::write(folder.join(name), text))
+        self.files().iter().try_for_each(|(name, text)| {
+            let path = folder.join(name);
+            path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+            std::fs::write(path, text)
+        })
     }
 }
 
@@ -243,11 +267,11 @@ fn table(page: usize, dice: &mut Dice, text: &mut String) {
     let _ = write!(text, "\n: The runs of day {page}. {{#tab:t{page}}}\n\n");
 }
 
-/// A drawing with some detail, as a plotting program writes them.
-pub(crate) fn tank() -> String {
+/// A drawing with some detail, as a plotting program writes them; each `kind` has another curve.
+pub(crate) fn tank(kind: u32) -> String {
     let mut path = String::from("M0 50");
     for x in 0..400_u32 {
-        let _ = write!(path, " L{x} {}", 50 + (x * x) % 37);
+        let _ = write!(path, " L{x} {}", 50 + (x * x + kind * x) % 37);
     }
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 200\"><rect width=\"400\" height=\"200\" \

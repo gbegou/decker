@@ -8,10 +8,12 @@
 //!    appendices), without what they count: the counts are in the table;
 //! 3. its own stretch of the source, as it is.
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 use decker_doc::{BlockKind, Document};
 
+use super::apart::{names, starts_again, Apart};
 use crate::engine::Diagnostic;
 use crate::write::{Options, Written};
 
@@ -31,9 +33,22 @@ const REACHES_FURTHER: [&str; 8] = ["#set", "#show", "#let", "#import", "#includ
 /// words.
 const ASKS: &str = "query(";
 
-/// What the source says of a part that prints the titles of the others: a list of them, or the
-/// title of the section in a running head.
-const PRINTS_TITLES: [&str; 2] = ["decker.listing(", "(field: \"section\")"];
+/// What the source says of a part that prints a list of the titles or the captions of the others.
+const LISTS: &str = "decker.listing(";
+
+/// What it says of one that prints the title of the chapter in a running head.
+const RUNNING_TITLE: &str = "(field: \"section\")";
+
+/// The titles and captions of other parts that a part prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Titles {
+    /// None.
+    None,
+    /// The titles of the chapters, in running heads.
+    Chapters,
+    /// Any of them, in a list.
+    All,
+}
 
 /// A part of the source of a document.
 #[derive(Debug, Clone)]
@@ -44,8 +59,12 @@ pub(super) struct Cut {
     pub(super) text: String,
     /// Its first page is page 1 of the main matter.
     pub(super) restarts: bool,
-    /// It prints titles or captions of other parts.
-    pub(super) titles: bool,
+    /// The titles and captions of other parts that it prints.
+    pub(super) titles: Titles,
+    /// All that may be a label in its own stretch: those it names are among them.
+    pub(super) names: HashSet<String>,
+    /// The numbers of a chapter start again with it.
+    pub(super) again: bool,
     /// Its stretches that are in the source of the document, each with where it starts there.
     from: Vec<(Range<usize>, usize)>,
 }
@@ -95,6 +114,8 @@ pub(crate) struct Cutting {
     pub(crate) shortest: usize,
     /// The numbers wait to be updated: the parts that were not edited are left as they are.
     pub(crate) hold: bool,
+    /// Whose numbers start again in each chapter.
+    pub(crate) apart: Apart,
 }
 
 /// Where the parts of a document start, with the number each is known by. `known` says whether a
@@ -118,24 +139,27 @@ fn starts(written: &Written, shortest: usize, known: impl Fn(u64) -> bool) -> Ve
 }
 
 /// Cuts the source of a document where some of its chapters start.
-pub(super) fn cut(written: &Written, shortest: usize, known: impl Fn(u64) -> bool) -> Vec<Cut> {
+pub(super) fn cut(written: &Written, cutting: Cutting, known: impl Fn(u64) -> bool) -> Vec<Cut> {
     let source = written.source.as_str();
     let start_of_all = &source[..written.start];
-    let starts = starts(written, shortest, known);
+    let starts = starts(written, cutting.shortest, known);
     let mut cuts = Vec::new();
     let mut force = String::new();
     for (rank, (start, key)) in starts.iter().copied().enumerate() {
         let end = starts.get(rank + 1).map_or(source.len(), |(next, _)| *next);
         let own = &source[start..end];
+        let names =
+            if cutting.apart.any() { names(own).into_iter().map(String::from).collect() } else { HashSet::new() };
         cuts.push(if rank == 0 {
-            let titles = prints_titles(own);
-            Cut { key, text: own.to_string(), restarts: false, titles, from: vec![(0..own.len(), 0)] }
+            let (titles, from) = (prints_titles(own), vec![(0..own.len(), 0)]);
+            Cut { key, text: own.to_string(), restarts: false, titles, names, again: false, from }
         } else {
             // What is written before the first block acts on the first page.
             let first = written.blocks.partition_point(|(range, _)| range.start < start);
             let head = written.blocks.get(first).map_or(end, |(range, _)| range.start.min(end));
             let restarts = has_rule(&source[start..head], IN_FORCE[0].0);
-            part(key, start_of_all, &force, (own, start), restarts)
+            let again = starts_again(&source[head..end]);
+            Cut { names, restarts, again, ..part(key, start_of_all, &force, (own, start)) }
         });
         // The rules hold in the parts after this one, wherever they are in it.
         for (rule, in_force) in IN_FORCE {
@@ -147,9 +171,15 @@ pub(super) fn cut(written: &Written, shortest: usize, known: impl Fn(u64) -> boo
     cuts
 }
 
-/// Whether the source of a part has something that prints titles of others.
-fn prints_titles(text: &str) -> bool {
-    PRINTS_TITLES.iter().any(|call| text.contains(call))
+/// The titles of others that the source of a part prints.
+fn prints_titles(text: &str) -> Titles {
+    if text.contains(LISTS) {
+        Titles::All
+    } else if text.contains(RUNNING_TITLE) {
+        Titles::Chapters
+    } else {
+        Titles::None
+    }
 }
 
 /// Whether a rule is written in a stretch of the source: at the start of a line, where no text of
@@ -159,7 +189,7 @@ fn has_rule(source: &str, rule: &str) -> bool {
 }
 
 /// A part after the first. `own` is its stretch of the source, with where it starts.
-fn part(key: u64, start: &str, force: &str, own: (&str, usize), restarts: bool) -> Cut {
+fn part(key: u64, start: &str, force: &str, own: (&str, usize)) -> Cut {
     let (said, instead) = TITLE_BLOCK;
     let (before, after) = start.rsplit_once(said).unwrap_or((start, ""));
     let mut text = String::with_capacity(start.len() + force.len() + own.0.len());
@@ -177,12 +207,18 @@ fn part(key: u64, start: &str, force: &str, own: (&str, usize), restarts: bool) 
     add(&mut text, force, None);
     add(&mut text, own.0, Some(own.1));
     let titles = prints_titles(&text);
-    Cut { key, text, restarts, titles, from }
+    Cut { key, text, restarts: false, titles, names: HashSet::new(), again: false, from }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// How the tests cut: into parts of this length at least.
+    fn cutting(shortest: usize) -> Cutting {
+        Cutting { odd: false, shortest, hold: false, apart: Apart { equations: false, figures: false } }
+    }
+
     use crate::write::write;
 
     /// The source of chapters of these lengths, about, after a title and a line.
@@ -198,7 +234,7 @@ mod tests {
     #[test]
     fn a_place_of_a_part_leads_to_the_same_words_in_the_whole() {
         let written = chapters(&[10, 20, 30]);
-        let cuts = cut(&written, 0, |_| false);
+        let cuts = cut(&written, cutting(0), |_| false);
         assert_eq!(cuts.len(), 4);
         for cut in &cuts {
             let words = cut.text.find("www").or(cut.text.find("Before")).expect("its words");
@@ -213,7 +249,7 @@ mod tests {
     #[test]
     fn short_chapters_go_together_and_a_cut_stays_where_it_was() {
         let keys = |lengths: &[usize], known: &[u64]| -> Vec<u64> {
-            cut(&chapters(lengths), 3000, |key| known.contains(&key)).iter().map(|cut| cut.key).collect()
+            cut(&chapters(lengths), cutting(3000), |key| known.contains(&key)).iter().map(|cut| cut.key).collect()
         };
         let first = keys(&[4000, 4000, 1000, 4000], &[]);
         assert_eq!(first.len(), 3, "the third goes with the second: {first:?}");

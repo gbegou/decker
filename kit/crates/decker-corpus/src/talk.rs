@@ -49,7 +49,7 @@ pub fn presentation(slides: usize) -> String {
 ///
 /// When a file cannot be written.
 pub fn write_to(slides: usize, folder: &Path) -> std::io::Result<()> {
-    std::fs::write(folder.join("tank.svg"), tank())?;
+    std::fs::write(folder.join("tank.svg"), tank(0))?;
     std::fs::write(folder.join("presentation.toml"), presentation(slides))
 }
 

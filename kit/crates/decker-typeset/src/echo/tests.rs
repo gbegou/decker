@@ -46,7 +46,7 @@ impl Desk {
             if name.ends_with(".bib") {
                 options = options.with_bibliography(&content);
             }
-            files = files.with(name, content.into_bytes());
+            files = files.with(&name, content.into_bytes());
         }
         Desk::new(&long.document(), files, options)
     }

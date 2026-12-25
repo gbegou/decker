@@ -44,7 +44,7 @@ fn pages_and_pdf_do_not_depend_on_what_was_typeset_before() {
             if file.ends_with(".bib") {
                 options = options.with_bibliography(&content);
             }
-            files = files.with(file, content.into_bytes());
+            files = files.with(&file, content.into_bytes());
         }
         let engine = Engine::new();
         let start = long.document();

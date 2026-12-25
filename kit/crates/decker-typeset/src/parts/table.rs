@@ -26,21 +26,26 @@
 //! `tests/parts.rs` fails when one of them is no longer true: it compares the pages with those
 //! of the whole build, drawing by drawing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, OnceLock};
 
 use comemo::Track;
 use typst::engine::Sink;
-use typst::foundations::{Content, Label, NativeElement, Packed};
+use typst::foundations::{Content, Label, NativeElement, Packed, Smart, StyleChain};
 use typst::introspection::{Count, Introspector, IntrospectorBuilder, Location};
 use typst::layout::{Frame, Page, Position, Transform};
 use typst::math::EquationElem;
-use typst::model::{CiteElem, CiteGroup, DocumentInfo, FigureElem, FootnoteBody, FootnoteElem, HeadingElem};
+use typst::model::{
+    CiteElem, CiteGroup, DocumentInfo, FigureElem, FigureKind, FootnoteBody, FootnoteElem, HeadingElem, TableElem,
+};
 use typst::syntax::Source;
+use typst::visualize::ImageElem;
 use typst::World;
 
+use super::apart::Apart;
+use super::cut::Titles;
 use crate::compile;
 use crate::engine::{CompileError, Desk, Diagnostic};
 use crate::geometry::{span_starts, Kept};
@@ -80,8 +85,10 @@ struct Named {
     names: HashMap<Location, Location>,
     /// Without their words: what a count, a reference or a link asks for.
     bare: Vec<Placed>,
-    /// With the words of the titles and of the captions, which a table of contents prints.
+    /// The same ones with the words of the titles and of the captions, which a table of contents prints.
     titled: Vec<Placed>,
+    /// The labels of the formulas and of the figures.
+    labels: HashSet<String>,
 }
 
 impl Laid {
@@ -90,6 +97,11 @@ impl Laid {
         // One that is in no table is asked of by nobody: any name of its own will do.
         let other = || Location::new(typst::utils::hash128(&(self.key, place.hash())));
         self.named.names.get(&place).copied().unwrap_or_else(other)
+    }
+
+    /// Whether one of its formulas or figures has one of these labels.
+    pub(super) fn is_named(&self, names: &HashSet<String>) -> bool {
+        self.named.labels.iter().any(|label| names.contains(label))
     }
 
     /// Where the nodes of its source start (see [`span_starts`]).
@@ -174,7 +186,7 @@ fn named(pages: &[Page], key: u64) -> Named {
     // It is the table that puts what is out of the flow (a note, a figure at the top of a page)
     // where it is in the text.
     let table = builder.finalize(found);
-    let mut named = Named { names: HashMap::new(), bare: Vec::new(), titled: Vec::new() };
+    let mut named = Named { names: HashMap::new(), bare: Vec::new(), titled: Vec::new(), labels: HashSet::new() };
     let mut ranks: HashMap<(&str, Option<Label>), usize> = HashMap::new();
     for element in table.all() {
         let Some(place) = element.location() else { continue };
@@ -185,6 +197,8 @@ fn named(pages: &[Page], key: u64) -> Named {
         *rank += 1;
         let name = Location::new(typst::utils::hash128(&(key, what, *rank)));
         named.names.insert(place, name);
+        let counted = element.is::<EquationElem>() || element.is::<FigureElem>();
+        named.labels.extend(element.label().filter(|_| counted).map(|label| label.resolve().to_string()));
         let at = table.position(place);
         named.bare.push((bare.located(name), at));
         named.titled.extend(self::bare(element, true).map(|titled| (titled.located(name), at)));
@@ -243,10 +257,42 @@ fn afresh<T: NativeElement + Clone>(element: &Packed<T>, change: impl FnOnce(&mu
     }
 }
 
+/// What a part is told of the others.
+pub(super) struct Told {
+    /// The words of their titles it prints.
+    pub(super) titles: Titles,
+    /// The formulas or figures it is not told of, but for those of the parts it needs (`apart.rs`).
+    pub(super) without: Option<(Apart, Vec<bool>)>,
+}
+
+impl Told {
+    /// Whether it is told of an element of the part of a rank.
+    fn has(&self, rank: usize, element: &Content) -> bool {
+        let Some((apart, _)) = self.without.as_ref().filter(|(_, needed)| !needed[rank]) else { return true };
+        let figure = |figure: &Packed<FigureElem>| {
+            // Those that `decker.typ` counts by chapter; a listing or a theorem is counted through all.
+            let kind = figure.kind.get_ref(StyleChain::default());
+            !matches!(kind, Smart::Custom(FigureKind::Elem(kind)) if *kind == ImageElem::ELEM || *kind == TableElem::ELEM)
+        };
+        (!apart.equations || !element.is::<EquationElem>())
+            && (!apart.figures || element.to_packed::<FigureElem>().is_none_or(figure))
+    }
+
+    /// Whether it is told of the words of an element.
+    fn has_words(&self, element: &Content) -> bool {
+        match self.titles {
+            Titles::None => false,
+            Titles::Chapters => element
+                .to_packed::<HeadingElem>()
+                .is_some_and(|heading| heading.resolve_level(StyleChain::default()) == NonZeroUsize::MIN),
+            Titles::All => true,
+        }
+    }
+}
+
 /// The table for the part of rank `own`: its own elements under the names its layout gives them,
-/// those of the others under their other names. `titles`: with the words of their titles, for a
-/// part that prints them.
-pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, titles: bool, odd: bool) -> Introspector {
+/// those of the others that it is `told` of under their other names.
+pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, told: &Told, odd: bool) -> Introspector {
     let mut builder = IntrospectorBuilder::new();
     let mut all: Vec<Placed> = Vec::new();
     let mut last: Option<&Page> = None;
@@ -266,8 +312,9 @@ pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, titles: bool, odd: boo
             }
         }
         if rank != own {
-            let told = if titles { &part.named.titled } else { &part.named.bare };
-            all.extend(told.iter().map(|(element, place)| {
+            let elements = part.named.bare.iter().zip(&part.named.titled);
+            all.extend(elements.filter(|((element, _), _)| told.has(rank, element)).map(|(bare, titled)| {
+                let (element, place) = if told.has_words(&bare.0) { titled } else { bare };
                 (element.clone(), Position { page: number(first + place.page.get() - 1), point: place.point })
             }));
         }

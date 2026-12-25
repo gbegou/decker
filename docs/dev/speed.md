@@ -20,14 +20,17 @@ In `kit/`, always in a release build (without optimisation, the typesetter is so
 | `… --example speed -- thesis 300` | One document |
 | `… --example speed -- places chapters 270` | A letter, a new section, a numbered formula, a citation, each at the start, in the middle and at the end of a thesis: until it is shown, until its chapter is right, until all is |
 | `… --example speed -- places chapters 270 on-demand` | The same where the numbers wait, and what the update takes after seven edits |
+| `… --example speed -- places book-files 300 alone` | The same in one chapter, open alone |
+| `… --example speed -- writing book 300` | Words, a formula, words, a citation, three times: the memory. Also with `on-demand` or `alone` |
 | `… --example speed -- talk 200` | A talk: a letter, an element moved, another slide, a slide added, starting to present |
 | `… --example speed -- write thesis 300 folder` | Nothing: writes that document, to open it in the app |
 | `node e2e/speed.mjs` in `apps/write/` | A letter in the browser, from the key to the frame painted with it |
 
 The documents are made up, always the same (`decker-corpus/src/long.rs`, `talk.rs`): `plain` (text),
 `formulas` (five numbered equations a page, and references to them), `figures` (figures and tables), `citations`
-(a bibliography of 500 entries), `notations`, `thesis` (all of that), and `chapters` (the thesis, each of its
-parts a chapter that starts a page).
+(a bibliography of 500 entries), `notations`, `thesis` (all of that), `chapters` (the thesis, each of its
+parts a chapter that starts a page), and `book` (a thesis of ten long chapters, with its own layout, lists and an index;
+`book-files` keeps each in a file).
 
 **Compare two versions back to back, several times, by turns**: another program at work changes the times
 by half. To see where the time of one key goes, read the log of [the debug mode](diagnosing.md), or look
@@ -94,6 +97,14 @@ What it says:
 - A part has 15 000 bytes at least, and there are some twelve at most (`PART`, `PARTS`). With parts of 20 000 bytes in 226 pages
   (some 23) the chapter in hand came 0.1 s sooner, a citation later, and the memory was 2250 MB.
 
+### A thesis of 300 pages
+
+[Measured](audits/2026-12-long-documents.md#a-thesis-of-300-pages-in-ten-chapters) as `book`, on 25 December 2026: a key
+is on its page after some 20 ms, a letter is right everywhere after 0.6 s, a formula after 1.2 s, a section or a citation
+after 2 to 3 s (its own chapter after 1 s). All pages are there 4 to 6 s after the opening, the first after 0.3 s. A save
+takes 30 ms. The memory stays at some 1.2 GB. A chapter alone takes 1 s to open and 420 MB. Numbers there start again in each
+chapter, which the table above has not.
+
 ### Numbers that wait
 
 What a document gains when its numbers [wait until they are asked](architecture/typing.md#numbers-that-wait), measured
@@ -124,9 +135,10 @@ machine.
 | Test | Holds | Where |
 |---|---|---|
 | `decker-typeset`, `echo/tests.rs`: `what_is_typeset_for_a_key_does_not_grow_with_the_document` | what is typeset for a key, counted: no clock | everywhere |
+| `decker-typeset`, `tests/parts.rs`: `a_formula_numbered_by_chapter_leaves_alone_…` | a formula has only the chapters that need it typeset again: no clock | everywhere |
 | `decker-session`, `tests/long.rs` | the first pages before the others; a letter shown before the whole; only the pages looked at are drawn; a letter under 200 ms (2 s in a build for tests) | everywhere |
 | `decker-session`, `tests/long_talk.rs` | one page sent for a letter, for a slide added, at the opening; a letter under 150 ms (1.5 s) | everywhere |
-| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 1.5 s, a formula 4 s, the PDF 5 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
+| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 1.5 s, a formula 4 s, the PDF 5 s; one of 305 pages in chapter files: the same, a save 0.5 s, a chapter alone opened 5 s, a letter there 1 s, a formula 2 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
 | `write/e2e/speed.test.mjs` | in the browser, 30 pages: a letter under 700 ms, few pages drawn | the browser tests |
 | `write/e2e/chapters.test.mjs` | in the browser, a thesis typeset by chapters: a letter leaves a later chapter as it was, a formula changes its numbers, the PDF has every page | the browser tests |
 | `write/e2e/app.smoke.mjs` | in the real window, some fifty pages: prints the time of a letter, under 1 s | the CI, Linux and Windows |

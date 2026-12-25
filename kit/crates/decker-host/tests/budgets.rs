@@ -1,5 +1,6 @@
 //! What must stay fast as a document grows: a key in a paper of a hundred pages, opening it,
-//! a thesis of more than two hundred, and a talk of two hundred slides.
+//! a thesis of more than two hundred, one of three hundred in chapter files, and a talk of two
+//! hundred slides.
 //!
 //! Two times are held for a key: until it is **shown** (the first event that brings it, which must
 //! not depend on the length), and until the pages have **settled** (typeset whole).
@@ -156,6 +157,63 @@ fn letter(host: &Host, received: &Receiver<Value>, revision: u64) -> Duration {
     started.elapsed()
 }
 
+/// What was timed in a long document.
+struct Timed {
+    /// Its pages.
+    count: usize,
+    /// Until all of them are there.
+    opening: Duration,
+    /// Until a letter in the middle has settled, for five letters, the shortest time first.
+    letters: Vec<Duration>,
+    /// Until a formula there has.
+    formula: Duration,
+}
+
+/// Opens a document as a window does, types in the middle, and adds a formula there: every one after
+/// it has another number.
+fn timed(host: &Host, received: &Receiver<Value>, path: &std::path::Path) -> Timed {
+    let started = Instant::now();
+    call(host, "Open", json!({"path": path, "author": "Ana"}));
+    // As a window does: the pictures of the other pages are made when they are looked at.
+    call(host, "Look", json!({"session": 1, "first": 0, "last": 2}));
+    let whole = settled(received, 0);
+    let opening = started.elapsed();
+    let count = usize::try_from(whole["page_count"].as_u64().unwrap_or_default()).expect("a number");
+
+    // A letter in a chapter of the middle: no number changes.
+    let outline = call(host, "Outline", json!({"session": 1}));
+    let titles = outline["value"].as_array().expect("a list");
+    let block = titles[titles.len() / 2]["block"].as_u64().expect("a section") + 1;
+    let caret = json!({"block": block, "part": {"type": "Body"}, "offset": 4});
+    let select = json!({"type": "Select", "value": {"type": "Text", "value": {"anchor": caret, "focus": caret}}});
+    call(host, "Input", json!({"session": 1, "input": select}));
+    call(host, "Look", json!({"session": 1, "first": count / 2 - 1, "last": count / 2 + 1}));
+    let mut letters: Vec<Duration> = (1..=5).map(|revision| letter(host, received, revision)).collect();
+    letters.sort();
+
+    let equation =
+        decker_doc::Equation { source: String::from("z = 1"), numbered: true, ..decker_doc::Equation::default() };
+    let kind = Box::new(decker_doc::BlockKind::Equation(equation));
+    let command = Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false };
+    let started = Instant::now();
+    call(host, "Run", json!({"session": 1, "command": command, "before": null}));
+    settled(received, 6);
+    Timed { count, opening, letters, formula: started.elapsed() }
+}
+
+/// Holds a long document to the budgets of all.
+fn hold(timed: &Timed) {
+    let Timed { count, opening, letters, formula } = timed;
+    println!(
+        "{count} pages: all in {opening:?}; a letter settles in {:?} (longest {:?}), a formula in {formula:?}",
+        letters[2], letters[4]
+    );
+    assert!(*opening < budget(20_000, 90_000), "opening took {opening:?}");
+    // The pause that waits for the next key is counted (`typesetting.rs`): a quarter of a second.
+    assert!(letters[2] < budget(1_500, 15_000), "a letter took {:?} to settle", letters[2]);
+    assert!(*formula < budget(4_000, 30_000), "a formula took {formula:?} to settle");
+}
+
 #[test]
 fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     let _alone = alone();
@@ -163,53 +221,48 @@ fn a_thesis_of_two_hundred_pages_settles_within_the_budget_and_is_exported() {
     let long = Long { filling: Filling::Chapters, pages: size(270, 12) };
     long.write_to(place.path()).expect("written");
     let (host, received) = host();
-    let started = Instant::now();
-    call(&host, "Open", json!({"path": place.path(), "author": "Ana"}));
-    // As a window does: the pictures of the other pages are made when they are looked at.
-    call(&host, "Look", json!({"session": 1, "first": 0, "last": 2}));
-    let whole = settled(&received, 0);
-    let opening = started.elapsed();
-    let count = whole["page_count"].as_u64().unwrap_or_default();
-    assert!(count >= size(200, 12) as u64, "{count} pages");
-
-    // A letter in a chapter of the middle: no number changes.
-    let outline = call(&host, "Outline", json!({"session": 1}));
-    let titles = outline["value"].as_array().expect("a list");
-    let block = titles[titles.len() / 2]["block"].as_u64().expect("a section") + 1;
-    let caret = json!({"block": block, "part": {"type": "Body"}, "offset": 4});
-    let select = json!({"type": "Select", "value": {"type": "Text", "value": {"anchor": caret, "focus": caret}}});
-    call(&host, "Input", json!({"session": 1, "input": select}));
-    call(&host, "Look", json!({"session": 1, "first": count / 2 - 1, "last": count / 2 + 1}));
-    let mut letters: Vec<Duration> = (1..=5).map(|revision| letter(&host, &received, revision)).collect();
-    letters.sort();
-
-    // A formula there: every one after it has another number.
-    let equation =
-        decker_doc::Equation { source: String::from("z = 1"), numbered: true, ..decker_doc::Equation::default() };
-    let kind = Box::new(decker_doc::BlockKind::Equation(equation));
-    let command = Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false };
-    let started = Instant::now();
-    call(&host, "Run", json!({"session": 1, "command": command, "before": null}));
-    settled(&received, 6);
-    let formula = started.elapsed();
+    let timed = timed(&host, &received, place.path());
+    assert!(timed.count >= size(200, 12), "{} pages", timed.count);
+    hold(&timed);
 
     // The PDF is made of the pages of the window: nothing is typeset again.
     let started = Instant::now();
     let pdf = place.path().join("thesis.pdf");
     call(&host, "ExportPdf", json!({"session": 1, "path": pdf}));
     let export = started.elapsed();
-    let pdf = std::fs::read(&pdf).expect("the PDF");
-    assert!(pdf.starts_with(b"%PDF"));
-    println!(
-        "{count} pages: all in {opening:?}; a letter settles in {:?} (longest {:?}), a formula in {formula:?}; \
-         the PDF is written in {export:?}",
-        letters[2], letters[4]
-    );
-    assert!(opening < budget(20_000, 90_000), "opening took {opening:?}");
-    // The pause that waits for the next key is counted (`typesetting.rs`): a quarter of a second.
-    assert!(letters[2] < budget(1_500, 15_000), "a letter took {:?} to settle", letters[2]);
-    assert!(formula < budget(4_000, 30_000), "a formula took {formula:?} to settle");
+    assert!(std::fs::read(&pdf).expect("the PDF").starts_with(b"%PDF"));
+    println!("the PDF is written in {export:?}");
     assert!(export < budget(5_000, 90_000), "the PDF took {export:?}");
+}
+
+#[test]
+fn a_thesis_in_ten_chapter_files_settles_and_is_saved_within_the_budget_and_a_chapter_opens_alone() {
+    let _alone = alone();
+    let place = tempfile::tempdir().expect("a folder");
+    let long = Long { filling: Filling::BookInFiles, pages: size(300, 20) };
+    long.write_to(place.path()).expect("written");
+    let (first, received) = host();
+    let whole = timed(&first, &received, place.path());
+    assert!(whole.count >= size(280, 20), "{} pages", whole.count);
+    hold(&whole);
+
+    let started = Instant::now();
+    call(&first, "Save", json!({"session": 1}));
+    let saved = |push: Value| push["event"]["type"] == "Saved";
+    while !saved(received.recv_timeout(Duration::from_secs(60)).expect("the session pushes")) {}
+    let saving = started.elapsed();
+    settled(&received, 6);
+    assert!(place.path().join("chapters/.places").exists(), "where the chapters start is kept");
+
+    let (second, received) = host();
+    let alone = timed(&second, &received, &place.path().join("chapters/chapter-3.md"));
+    println!("saved in {saving:?}; a chapter alone, {} pages, is open in {:?}", alone.count, alone.opening);
+    assert!((1..whole.count / 4).contains(&alone.count), "{} pages alone", alone.count);
+    assert!(saving < budget(500, 5_000), "saving took {saving:?}");
+    assert!(alone.opening < budget(5_000, 45_000), "the chapter took {:?} to open", alone.opening);
+    // Its length does not count that of the others.
+    assert!(alone.letters[2] < budget(1_000, 10_000), "a letter alone took {:?}", alone.letters[2]);
+    assert!(alone.formula < budget(2_000, 20_000), "a formula alone took {:?}", alone.formula);
 }
 
 #[test]
