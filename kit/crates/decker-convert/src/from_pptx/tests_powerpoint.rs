@@ -362,7 +362,7 @@ fn powerpoint_s_shapes_pictures_and_groups_are_elements() {
     assert_eq!((picture.picture.source.as_str(), picture.picture.alt.as_str()), ("media/image1.png", "A dot"));
     assert_eq!(elements[2].attrs.name, "", "PowerPoint's own name is not kept");
     let ElementKind::Shape(rectangle) = &elements[3].kind else { panic!("a shape") };
-    assert_eq!(rectangle.fill, Some(color(0x44, 0x72, 0xC4)), "the fill of the theme's style");
+    assert_eq!(rectangle.fill, Some(color(0x44, 0x72, 0xC4).into()), "the fill of the theme's style");
     assert!(rectangle.stroke.is_some() && rectangle.body.paragraphs.is_empty());
     let ElementKind::Shape(arrow) = &elements[4].kind else { panic!("a shape") };
     assert_eq!((arrow.kind, arrow.flip, arrow.reverse), (ShapeKind::Arrow, true, true));

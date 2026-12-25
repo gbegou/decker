@@ -28,6 +28,9 @@ impl Writer<'_> {
     pub(super) fn slide_part(&mut self, plan: &Plan, rank: usize, slide: &Slide) -> WrittenSlide {
         let mut part = Part::new(format!("Slide {}", rank + 1), Some(rank));
         let layout_rank = plan.layout_of(slide);
+        // The roles of the theme are the master's: on a slide that has others, its own colors.
+        let resolved = self.presentation.layout_of(slide).unwrap_or_default();
+        let slide = &self.apart(&resolved).map_or_else(|| slide.clone(), |colors| slide.painted(&colors));
         part.relations.id("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", layout_rank + 1));
         if slide
             .attrs

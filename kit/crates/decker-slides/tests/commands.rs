@@ -316,11 +316,12 @@ fn tables_gain_and_lose_rows_and_their_colors_follow() {
     let (presentation, ids) = sample();
     let red = Color { red: 255, green: 0, blue: 0 };
     let in_cell = Selection::caret(Position { element: ids.table, part: Part::Cell { row: 1, column: 1 }, offset: 0 });
-    let (after, change) = run(&presentation, Command::FillCell { row: 1, column: 1, color: Some(red) }, &in_cell);
+    let (after, change) =
+        run(&presentation, Command::FillCell { row: 1, column: 1, color: Some(red.into()) }, &in_cell);
     assert_eq!(change.selection, in_cell, "the caret stays in its cell");
     let (after, _) = run(&after, Command::InsertRow { at: 0 }, &change.selection);
     let ElementKind::Table(table) = &after.element(ids.table).unwrap().kind else { panic!("a table") };
-    assert_eq!((table.table.rows.len(), table.fill(2, 1)), (3, Some(red)));
+    assert_eq!((table.table.rows.len(), table.fill(2, 1)), (3, Some(red.into())));
     assert_eq!(after.element(ids.table).unwrap().attrs.rect.height, 150.0, "rows keep their height");
     let (after, _) = run(&after, Command::RemoveColumn { column: 1 }, &change.selection);
     let ElementKind::Table(table) = &after.element(ids.table).unwrap().kind else { panic!("a table") };
@@ -426,7 +427,7 @@ fn slides_change_their_attributes_layout_and_notes() {
         let visibilities = after.slides().iter().map(|slide| slide.attrs.visibility).collect::<Vec<_>>();
         assert_eq!(visibilities, [visibility, Visibility::Everywhere]);
     }
-    let blue = Some(Color { red: 0, green: 0, blue: 255 });
+    let blue = Some(Color { red: 0, green: 0, blue: 255 }.into());
     let both = Selection::Slides(ids.slides.to_vec());
     let (after, _) = run(&presentation, Command::ChangeSlides(SlideChange::Background(blue)), &both);
     assert!(after.slides().iter().all(|slide| slide.attrs.background == blue));

@@ -116,10 +116,10 @@ fn marks_of(style: &CharStyle, inline: &Inline, code_as_class: bool) -> (Vec<Mar
         attrs.pair("lang", tag);
     }
     if let Some(color) = style.color {
-        attrs.pair("color", &color.to_hex());
+        attrs.pair("color", &color.to_string());
     }
     if let Some(color) = style.highlight {
-        attrs.pair("highlight", &color.to_hex());
+        attrs.pair("highlight", &color.to_string());
     }
     if !attrs.is_empty() {
         brackets.push(Mark::Span(attrs.write()));

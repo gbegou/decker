@@ -17,6 +17,7 @@ mod inline;
 pub mod markdown;
 mod marks;
 pub mod nesting;
+mod paint;
 mod revise;
 mod style;
 mod text;
@@ -25,5 +26,6 @@ pub use inline::{
     Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem, IndexMark, Inline, InlineKind, Math, Note,
     Reference, ReferenceForm, Revision, Run,
 };
+pub use paint::{Paint, Role};
 pub use style::{CharStyle, Color, Script, StyleChange};
 pub use text::{Text, TextError, ATOM};

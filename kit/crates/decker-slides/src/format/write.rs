@@ -5,7 +5,7 @@
 
 use decker_doc::{Author, Picture};
 use decker_text::markdown;
-use decker_text::Color;
+use decker_text::Paint;
 
 use super::records::{
     AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, NodeRecord, ParagraphRecord,
@@ -53,9 +53,9 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
     }
 }
 
-/// A color as `#rrggbb`.
-fn color(color: Option<Color>) -> Option<String> {
-    color.map(Color::to_hex)
+/// A color as `#rrggbb`, or by its name in the theme.
+fn color(color: Option<impl Into<Paint>>) -> Option<String> {
+    color.map(|color| color.into().to_string())
 }
 
 /// A rectangle as `[x, y, width, height]`.
@@ -70,7 +70,7 @@ fn point(point: Point) -> [f64; 2] {
 
 /// A line as written.
 fn stroke(stroke: &Option<Stroke>) -> Option<StrokeRecord> {
-    stroke.map(|stroke| StrokeRecord { color: stroke.color.to_hex(), width: stroke.width })
+    stroke.map(|stroke| StrokeRecord { color: stroke.color.to_string(), width: stroke.width })
 }
 
 /// An author as written.
@@ -92,6 +92,7 @@ fn style(style: &Style) -> StyleRecord {
         size: style.size,
         color: color(style.color),
         accent: color(style.accent),
+        quiet: color(style.quiet),
         palette: style.palette.iter().map(|own| own.to_hex()).collect(),
     }
 }
@@ -302,8 +303,11 @@ fn table_record(table_box: &TableBox, common: ElementRecord) -> ElementRecord {
     let table = &table_box.table;
     let row = |row: &Vec<decker_text::Text>| row.iter().map(markdown::write_on_one_line).collect();
     let column = |column: &decker_doc::Column| ColumnRecord { align: column.align, width: column.width };
-    let fill =
-        |fill: &crate::kinds::CellFill| FillRecord { row: fill.row, column: fill.column, color: fill.color.to_hex() };
+    let fill = |fill: &crate::kinds::CellFill| FillRecord {
+        row: fill.row,
+        column: fill.column,
+        color: fill.color.to_string(),
+    };
     ElementRecord {
         kind: "table".into(),
         rows: table.rows.iter().map(row).collect(),

@@ -14,7 +14,7 @@ use decker_slides::{
     Container, ElementAttrs, ElementKind, Layout, Paragraph, Placeholder, PlaceholderStyle, Presentation, Preset, Rect,
     Shape, ShapeKind, Size, Style, TextBody, TextBox, Theme, VerticalAlign,
 };
-use decker_text::{CharStyle, Color, Text};
+use decker_text::{CharStyle, Color, Paint, Role, Text};
 
 /// The layout of the first slide of a new presentation.
 pub(super) const TITLE_LAYOUT: &str = "Title slide";
@@ -24,15 +24,10 @@ const SECTION_LAYOUT: &str = "Section";
 
 /// The color of the text.
 const INK: Color = Color { red: 28, green: 33, blue: 48 };
-/// The accent, a deep blue: titles of tables, rules, the slides that open a section.
+/// The accent, a deep blue: headers of tables, rules, the slides that open a section.
 const ACCENT: Color = Color { red: 31, green: 78, blue: 140 };
 /// What is said quietly: the foot, a subtitle.
 const QUIET: Color = Color { red: 86, green: 94, blue: 112 };
-/// The subtitle of a section, on the accent.
-const PALE: Color = Color { red: 208, green: 221, blue: 240 };
-/// White, for text on the accent.
-const WHITE: Color = Color { red: 255, green: 255, blue: 255 };
-
 /// The size of the text, in points: of a body, a text box, a table, a formula.
 const TEXT_SIZE: f64 = 24.0;
 
@@ -68,16 +63,15 @@ pub(super) fn dress(presentation: &mut Presentation, name: &str) {
 /// The theme: its colors and the style of each kind of placeholder.
 fn theme(name: &str, size: Size) -> Theme {
     let palette = vec![
-        ACCENT,
         Color { red: 27, green: 122, blue: 116 },
         Color { red: 191, green: 115, blue: 12 },
         Color { red: 179, green: 50, blue: 44 },
         Color { red: 105, green: 78, blue: 158 },
-        QUIET,
     ];
     let mut theme = Theme::standard(name, size);
     let font = Some(decker_typeset::SLIDE_FONT.to_string());
-    theme.style = Style { font, color: Some(INK), accent: Some(ACCENT), palette, size: Some(TEXT_SIZE) };
+    theme.style =
+        Style { font, color: Some(INK), accent: Some(ACCENT), quiet: Some(QUIET), palette, size: Some(TEXT_SIZE) };
     for placeholder in &mut theme.placeholders {
         place(placeholder, Preset::Content, size);
         if placeholder.name == "subtitle" {
@@ -110,30 +104,32 @@ fn layout_of(name: &str, preset: Preset, theme: &str, size: Size) -> Layout {
     // The slides that open something have no foot, and an empty slide has nothing.
     layout.hide_theme_elements = matches!(preset, Preset::Title | Preset::Section | Preset::Blank);
     if preset == Preset::Section {
-        layout.background = Some(ACCENT);
+        layout.background = Some(Paint::Theme(Role::Accent));
     }
     layout
 }
 
 /// Where a placeholder stands in this theme, and its style, whole.
 fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
-    let style = |size: f64, bold: bool, color: Color, vertical: VerticalAlign| PlaceholderStyle {
+    let style = |size: f64, bold: bool, color: Role, vertical: VerticalAlign| PlaceholderStyle {
         size: Some(size),
         bold: Some(bold),
-        color: Some(color),
+        color: Some(Paint::Theme(color)),
         vertical: Some(vertical),
         align: Some(Align::Left),
         ..PlaceholderStyle::default()
     };
     let (fractions, style) = match (preset, placeholder.name.as_str()) {
-        (Preset::Title, "title") => ([0.08, 0.22, 0.82, 0.3], style(46.0, true, INK, VerticalAlign::Bottom)),
-        (Preset::Title, _) => ([0.08, 0.58, 0.82, 0.2], style(TEXT_SIZE, false, QUIET, VerticalAlign::Top)),
-        (Preset::Section, "title") => ([0.08, 0.3, 0.84, 0.24], style(42.0, true, WHITE, VerticalAlign::Bottom)),
-        (Preset::Section, _) => ([0.08, 0.56, 0.84, 0.2], style(22.0, false, PALE, VerticalAlign::Top)),
-        (_, "title") => ([0.05, 0.045, 0.9, 0.115], style(34.0, true, INK, VerticalAlign::Bottom)),
-        (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], style(TEXT_SIZE, false, QUIET, VerticalAlign::Top)),
-        (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, ACCENT, VerticalAlign::Bottom)),
-        (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, ACCENT, VerticalAlign::Bottom)),
+        (Preset::Title, "title") => ([0.08, 0.22, 0.82, 0.3], style(46.0, true, Role::Text, VerticalAlign::Bottom)),
+        (Preset::Title, _) => ([0.08, 0.58, 0.82, 0.2], style(TEXT_SIZE, false, Role::Quiet, VerticalAlign::Top)),
+        (Preset::Section, "title") => {
+            ([0.08, 0.3, 0.84, 0.24], style(42.0, true, Role::Background, VerticalAlign::Bottom))
+        }
+        (Preset::Section, _) => ([0.08, 0.56, 0.84, 0.2], style(22.0, false, Role::Background, VerticalAlign::Top)),
+        (_, "title") => ([0.05, 0.045, 0.9, 0.115], style(34.0, true, Role::Text, VerticalAlign::Bottom)),
+        (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], style(TEXT_SIZE, false, Role::Quiet, VerticalAlign::Top)),
+        (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, Role::Accent, VerticalAlign::Bottom)),
+        (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, Role::Accent, VerticalAlign::Bottom)),
         (Preset::TwoContents, name) => (column(name, 0.22), body()),
         (Preset::Comparison, name) => (column(name, 0.3), body()),
         _ => ([0.05, 0.22, 0.9, 0.68], body()),
@@ -164,12 +160,17 @@ fn at(rect: Rect) -> ElementAttrs {
 
 /// A rectangle of the accent color, without a line.
 fn filled() -> ElementKind {
-    ElementKind::Shape(Shape { kind: ShapeKind::Rectangle, fill: Some(ACCENT), stroke: None, ..Shape::default() })
+    ElementKind::Shape(Shape {
+        kind: ShapeKind::Rectangle,
+        fill: Some(Paint::Theme(Role::Accent)),
+        stroke: None,
+        ..Shape::default()
+    })
 }
 
 /// A small text of the foot, with its variables.
 fn foot(words: &str, align: Align) -> ElementKind {
-    let text = Text::styled(words, CharStyle { color: Some(QUIET), ..CharStyle::default() });
+    let text = Text::styled(words, CharStyle { color: Some(Paint::Theme(Role::Quiet)), ..CharStyle::default() });
     let paragraph = Paragraph { text, align, size: Some(13.0), ..Paragraph::default() };
     let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
     ElementKind::Text(TextBox { body, ..TextBox::default() })
@@ -225,7 +226,7 @@ mod tests {
     fn the_text_of_the_theme_reaches_every_slide_of_text() {
         let presentation = dressed();
         let mut theme = presentation.theme("Ocean").expect("the theme").clone();
-        (theme.style.size, theme.style.color) = (Some(18.0), Some(WHITE));
+        (theme.style.size, theme.style.color) = (Some(18.0), Some(ACCENT));
         for (name, _) in LAYOUTS.iter().filter(|(_, preset)| !matches!(preset, Preset::Title | Preset::Section)) {
             let layout = presentation.layout(name).expect("a starting layout").resolved(Some(&theme));
             assert_eq!(layout.style.size, Some(18.0));
@@ -233,6 +234,28 @@ mod tests {
                 assert_eq!((placeholder.style.size, placeholder.style.color), (None, None), "{name}");
             }
         }
+    }
+
+    #[test]
+    fn every_color_of_the_layouts_is_one_of_the_theme() {
+        let mut presentation = dressed();
+        let mut elements: Vec<_> = presentation.layouts().iter().flat_map(|layout| layout.elements.clone()).collect();
+        elements.extend(presentation.theme("Ocean").expect("the theme").elements.clone());
+        for element in &mut elements {
+            element.each_paint(&mut |paint| assert_eq!(paint.fixed(), None));
+        }
+        for layout in presentation.layouts() {
+            let own = layout.placeholders.iter().filter_map(|placeholder| placeholder.style.color);
+            assert!(own.chain(layout.background).all(|paint| paint.fixed().is_none()), "{}", layout.name);
+        }
+        // So another accent changes the slides that start a section.
+        let mut theme = presentation.theme("Ocean").expect("the theme").clone();
+        let red = Color { red: 160, green: 20, blue: 20 };
+        theme.style.accent = Some(red);
+        presentation.push_theme(theme.clone());
+        let section = presentation.layout(SECTION_LAYOUT).expect("the section").resolved(Some(&theme));
+        let colors = presentation.colors_of(&section);
+        assert_eq!(section.painted(&colors).background, Some(Paint::Fixed(red)));
     }
 
     #[test]

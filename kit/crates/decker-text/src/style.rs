@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::paint::Paint;
+
 /// A color, as its red, green and blue parts, each from 0 to 255.
 ///
 /// ```
@@ -84,9 +86,9 @@ pub struct CharStyle {
     /// On the line, raised or lowered.
     pub script: Script,
     /// The color of the characters; `None` is the color of the text around.
-    pub color: Option<Color>,
+    pub color: Option<Paint>,
     /// The color behind the characters, as a highlighter's; `None` is no highlight.
-    pub highlight: Option<Color>,
+    pub highlight: Option<Paint>,
     /// The name of a character style of the document ("Keyword", "Species"), whose style is
     /// defined once in the layout; `None` is no named style.
     pub named: Option<String>,
@@ -153,9 +155,9 @@ pub enum StyleChange {
     /// Puts the characters on the line, above or below.
     Script(Script),
     /// Sets the color, or removes it with `None`.
-    Color(Option<Color>),
+    Color(Option<Paint>),
     /// Sets the highlight, or removes it with `None`.
-    Highlight(Option<Color>),
+    Highlight(Option<Paint>),
     /// Sets the named style, or removes it with `None`.
     Named(Option<String>),
     /// Makes the characters a link to this address, or removes the link with `None`.

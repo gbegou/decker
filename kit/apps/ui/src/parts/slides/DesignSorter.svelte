@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { CommandId, Registry } from "../../commands/registry";
   import type { Container } from "../../wire/Container";
-  import { colorsOf } from "../../slides/model";
+  import { shownColors } from "../../slides/model";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { nothingIn, sameContainer } from "../../slides/selection";
   import { say } from "../../words/words";
@@ -34,7 +34,7 @@
       container: { type: "Theme", value: theme.name } as Container,
       kind: say("design.theme"),
       of: null as string | null,
-      colors: colorsOf(theme),
+      colors: shownColors(theme),
     }));
     const layouts = (model?.layouts ?? []).map((layout) => ({
       container: { type: "Layout", value: layout.name } as Container,

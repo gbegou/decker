@@ -57,6 +57,7 @@
 
 mod animation;
 mod apply;
+mod colors;
 mod compare;
 mod drawing;
 pub mod edit;
@@ -79,6 +80,7 @@ mod theme;
 mod visibility;
 
 pub use animation::{Appearance, Changes, Easing, Step, Trigger};
+pub use colors::{contrast, Colors, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
 pub use compare::{compare_slides, without_ids, SlidePair};
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};

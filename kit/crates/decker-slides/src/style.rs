@@ -1,7 +1,7 @@
 //! The style shared by many elements: lines around shapes, and the fonts and colors a
 //! theme gives the text.
 
-use decker_text::Color;
+use decker_text::{Color, Paint};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -9,7 +9,7 @@ use ts_rs::TS;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Stroke {
     /// Its color.
-    pub color: Color,
+    pub color: Paint,
     /// Its width, in points.
     pub width: f64,
 }
@@ -30,7 +30,10 @@ pub struct Style {
     /// The accent: the color of what stands out (the current section of an outline, the
     /// header of a table).
     pub accent: Option<Color>,
-    /// The colors offered by the color pickers, the accent first.
+    /// What is said quietly (the foot, a subtitle); `None` for a gray.
+    pub quiet: Option<Color>,
+    /// Other colors that go together, five at most: the roles `color1` to `color5` of what is
+    /// painted with the theme's colors (see [`crate::Colors`]).
     pub palette: Vec<Color>,
 }
 
@@ -68,6 +71,7 @@ impl Style {
             size: self.size.or(fallback.size),
             color: self.color.or(fallback.color),
             accent: self.accent.or(fallback.accent),
+            quiet: self.quiet.or(fallback.quiet),
             palette: if self.palette.is_empty() { fallback.palette.clone() } else { self.palette.clone() },
         }
     }

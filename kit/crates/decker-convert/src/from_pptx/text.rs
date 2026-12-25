@@ -202,8 +202,8 @@ impl Reader<'_> {
             } else {
                 Script::Normal
             },
-            color: child(properties, A, "solidFill").and_then(|fill| sheet.scheme.color_in(fill)),
-            highlight: child(properties, A, "highlight").and_then(|fill| sheet.scheme.color_in(fill)),
+            color: child(properties, A, "solidFill").and_then(|fill| sheet.scheme.paint_in(fill)),
+            highlight: child(properties, A, "highlight").and_then(|fill| sheet.scheme.paint_in(fill)),
             language: self.run_language(properties),
             ..CharStyle::default()
         };

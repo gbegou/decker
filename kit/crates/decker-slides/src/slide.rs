@@ -1,6 +1,6 @@
 //! Slides: their elements, their speaker notes, and what each slide may have.
 
-use decker_text::{Color, Text};
+use decker_text::{Paint, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -49,7 +49,7 @@ pub struct SlideAttrs {
     /// The slide starts a subsection of this name.
     pub subsection: Option<String>,
     /// Its background color; `None` for its layout's.
-    pub background: Option<Color>,
+    pub background: Option<Paint>,
     /// How it comes in.
     pub transition: Transition,
     /// Whether it is in the talk, the handout, both, or neither (a draft).

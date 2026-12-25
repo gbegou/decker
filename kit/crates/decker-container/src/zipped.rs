@@ -26,7 +26,9 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::ContainerError;
-use crate::kind::{header, names_chapters, read_header, Kind, FIRST_FORMAT, FORMAT, HEADER_ENTRY};
+use crate::kind::{
+    header, names_chapters, names_roles, read_header, Kind, CHAPTERS_FORMAT, FIRST_FORMAT, FORMAT, HEADER_ENTRY,
+};
 use crate::listing::{listing_with, CopiedText, Entry};
 use crate::recover::starts_as_ours;
 
@@ -218,14 +220,15 @@ fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, compress: bool,
 
 /// The format a folder needs. That of a document with chapters in files of their own is higher:
 /// a decker that knows no such files would open it without its chapters. The others stay at the
-/// first, so that every decker reads them.
+/// first, so that every decker reads them. That of slides painted with the colors of their theme is
+/// higher too.
 fn format_of(entries: &[Entry], kind: Kind) -> u32 {
-    let main = entries.iter().find(|entry| kind == Kind::Document && entry.name == kind.main());
+    let main = entries.iter().find(|entry| entry.name == kind.main());
     let text = main.and_then(|entry| entry.text.clone().or_else(|| std::fs::read_to_string(&entry.path).ok()));
-    if text.is_some_and(|text| names_chapters(&text)) {
-        FORMAT
-    } else {
-        FIRST_FORMAT
+    match text {
+        Some(text) if kind == Kind::Document && names_chapters(&text) => CHAPTERS_FORMAT,
+        Some(text) if kind != Kind::Document && names_roles(&text) => FORMAT,
+        _ => FIRST_FORMAT,
     }
 }
 
@@ -545,7 +548,29 @@ mod tests {
         zip.write_all(header(Kind::Document, FORMAT + 1).as_bytes()).expect("written");
         zip.finish().expect("written");
         let refused = peek(&file).expect_err("too new").to_string();
-        let why = "was saved by a newer version of decker (format 3). Update decker, then open the file again.";
+        let why = "was saved by a newer version of decker (format 4). Update decker, then open the file again.";
         assert!(refused.ends_with(why), "{refused}");
+    }
+
+    #[test]
+    fn a_presentation_painted_with_the_colors_of_its_theme_says_so() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        let (from, file) = (place.path().join("talk"), place.path().join("talk.dks"));
+        std::fs::create_dir(&from).expect("made");
+        let first = |text: &str| {
+            std::fs::write(from.join("presentation.toml"), text).expect("written");
+            pack(&from, &file, Kind::Presentation).expect("packed");
+            let mut archive = ZipArchive::new(File::open(&file).expect("opened")).expect("an archive");
+            let mut said = String::new();
+            archive.by_index(0).expect("the first entry").read_to_string(&mut said).expect("read");
+            said
+        };
+        for plain in ["fill = \"#1f4e8c\"", "text = \"the accent\"", "color = \"accents\""] {
+            assert_eq!(first(plain), "decker-file 1 presentation\n", "{plain}");
+        }
+        let roles = ["fill = \"accent\"", "stroke = { color = \"color2\", width = 1.0 }", "quiet = \"#565e70\""];
+        for named in roles.into_iter().chain(["text = \"[a]{color=\\\"text\\\"}\""]) {
+            assert_eq!(first(named), "decker-file 3 presentation\n", "{named}");
+        }
     }
 }

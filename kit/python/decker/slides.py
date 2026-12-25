@@ -215,7 +215,10 @@ class Element:
         seconds: float = 0.3,
     ) -> None:
         """Its text (or, with ``fill``, its fill) takes a color at click ``at``, the emphasis
-        of a slide; with ``back_at``, it takes its own color back at that later click."""
+        of a slide; with ``back_at``, it takes its own color back at that later click.
+
+        ``color`` is ``"#d03030"``, ``(208, 48, 48)``, or a color of the theme by its name:
+        ``"accent"``, ``"quiet"``, ``"text"``, ``"background"``, ``"color1"`` to ``"color5"``."""
         made = _builds.color(color)
         if back_at is not None and back_at <= at:
             raise ValueError("The click where the color ends must come after the click where it starts.")
@@ -243,13 +246,15 @@ class Element:
         made = _builds.reveal(by, start, steps, self.kind)
         self._act({"type": "SetReveal", "value": made})
 
-    def _own_color(self, fill: bool) -> dict[str, int]:
-        """The color an element has of itself (black for a text without one)."""
+    def _own_color(self, fill: bool) -> str | dict[str, int]:
+        """The color an element has of itself (the theme's, for one that has none)."""
         value = self._data()["kind"].get("value") or {}
         found = value.get("fill") if fill else value.get("color")
+        if isinstance(found, str):
+            return found
         if isinstance(found, dict) and {"red", "green", "blue"} <= set(found):
             return {"red": found["red"], "green": found["green"], "blue": found["blue"]}
-        return {"red": 0, "green": 0, "blue": 0}
+        return "background" if fill else "text"
 
     def _add_step(self, step: dict[str, Any]) -> None:
         """Queues one build; it is sent with the next read or at the end of the step."""

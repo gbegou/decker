@@ -110,7 +110,7 @@ fn style_lock_hide_and_slide_alignment_act_on_every_element_selected_in_one_step
     let on = Container::Slide(slide);
     let shape = |fill: u8| {
         ElementKind::Shape(Shape {
-            fill: Some(decker_text::Color { red: fill, green: 0, blue: 0 }),
+            fill: Some(decker_text::Color { red: fill, green: 0, blue: 0 }.into()),
             ..Shape::default()
         })
     };

@@ -425,6 +425,15 @@ const pictures = {
     await settle(page);
     return page;
   },
+  "stage-colors": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    await menu(page, "Insert", "insertRectangle");
+    const swatch = page.locator('[data-element-panel] [data-role="color1"]').first();
+    await swatch.click();
+    await settle(page);
+    return { page, clip: await around(page, [page.locator("[data-element-panel] fieldset", { has: page.locator('[data-role="color1"]') }).first()], 10) };
+  },
   "stage-insert": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
     await openMenu(page, "Insert");

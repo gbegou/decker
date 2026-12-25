@@ -3,7 +3,7 @@
 // timeline of the slide: one row a click, each listing what changes then; and the ways an
 // element can come part by part.
 
-import type { Color } from "../wire/Color";
+import type { Paint } from "../wire/Paint";
 import type { Element } from "../wire/Element";
 import type { ElementId } from "../wire/ElementId";
 import type { Rect } from "../wire/Rect";
@@ -32,7 +32,7 @@ export const made = {
   /** Fades out. */
   disappear: (at: number): Step => stepAt(at, { opacity: 0 }),
   /** Its text takes a color: the emphasis of a scientist's slide (`color_at`). */
-  emphasis: (at: number, color: Color): Step => stepAt(at, { color }),
+  emphasis: (at: number, color: Paint): Step => stepAt(at, { color }),
   /** Goes to a place: its own, moved right by a fifth of it, to be changed in the step's fields. */
   move: (at: number, rect: Rect): Step => stepAt(at, { rect: { ...rect, x: rect.x + Math.max(rect.width / 5, 20) } }),
   /** Rotates a quarter. */

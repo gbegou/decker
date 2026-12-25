@@ -7,7 +7,7 @@
 //! or removed makes the table taller or shorter, so that rows keep their height.
 
 use decker_doc::{Column, Merge};
-use decker_text::Color;
+use decker_text::Paint;
 
 use super::{transaction, Change, EditError, Editor, Position, Selection};
 use crate::element::{ElementAttrs, ElementId, ElementKind};
@@ -216,7 +216,7 @@ impl Editor<'_> {
         selection: &Selection,
         row: usize,
         column: usize,
-        color: Option<Color>,
+        color: Option<Paint>,
     ) -> Result<Change, EditError> {
         self.edit_table(selection, "Change cell color", |table| {
             if table.table.cell(row, column).is_none() {

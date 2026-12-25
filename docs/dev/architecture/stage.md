@@ -102,7 +102,8 @@ click, a rubber band, a drag, a nudge, an insert, a paste or a drop act on the
 layout's elements with the same commands. The strip on the left lists the themes and
 layouts, each by its picture (`DesignSorter.svelte`); with nothing chosen, the inspector shows the font,
 size, colors and background of the layout or theme (`DesignPanel.svelte`, sent back
-whole as `ChangeLayout` or `ChangeTheme`). The same command again goes back to the
+whole as `ChangeLayout` or `ChangeTheme`). A color field (`ColorField.svelte`) offers the colors of the theme
+where the person works first: `OpenPresentation.colors` gives them, by [their roles](themes.md#colors-by-role). The same command again goes back to the
 slide shown before. The texts of a layout's elements are not typed on the canvas (the
 letters are read from the slides' pages only); they are edited in the source. A click selects at once on screen
 (`OpenPresentation.select` is optimistic for elements and slides); the session's answer

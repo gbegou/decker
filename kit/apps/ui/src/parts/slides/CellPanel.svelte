@@ -4,13 +4,13 @@
   says how to get there.
 -->
 <script lang="ts">
-  import { colorOf, GREY, hexOf } from "../../document/fields";
-  import type { CellPlace } from "../../document/tables";
+    import type { CellPlace } from "../../document/tables";
   import { cellCommand, type CellAction } from "../../slides/tables";
   import type { Align } from "../../wire/Align";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { TableBox } from "../../wire/TableBox";
   import { say } from "../../words/words";
+  import ColorField from "../ColorField.svelte";
 
   interface Props {
     box: TableBox;
@@ -48,18 +48,14 @@
           type="checkbox"
           data-cell-filled
           checked={color !== null}
-          onchange={(event) => run({ type: "FillCell", value: { ...at, color: event.currentTarget.checked ? GREY : null } })}
+          onchange={(event) => run({ type: "FillCell", value: { ...at, color: event.currentTarget.checked ? "accent" : null } })}
         />
         {say("cell.color")}
       </label>
       {#if color}
-        <input
-          type="color"
-          data-cell-color
-          aria-label={say("cell.color")}
-          value={hexOf(color)}
-          onchange={(event) => run({ type: "FillCell", value: { ...at, color: colorOf(event.currentTarget.value) } })}
-        />
+        <span data-cell-color>
+          <ColorField value={color} label={say("cell.color")} onchange={(chosen) => run({ type: "FillCell", value: { ...at, color: chosen } })} />
+        </span>
       {/if}
     </div>
     <label class="field">
@@ -113,7 +109,9 @@
   .color {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 6px 8px;
     min-height: 26px;
   }
   .color label {

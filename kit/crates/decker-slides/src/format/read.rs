@@ -5,7 +5,7 @@
 
 use decker_doc::{Author, Column, Crop, Merge, Metadata, Picture, Table};
 use decker_text::markdown::{self, Names};
-use decker_text::{Color, Text};
+use decker_text::{Color, Paint, Text};
 
 use super::records::{
     AuthorRecord, ElementRecord, FileRecord, LayoutRecord, NodeRecord, ParagraphRecord, PlaceholderRecord,
@@ -37,11 +37,16 @@ pub(super) struct Reader<'a> {
     pub presentation: Presentation,
 }
 
-/// A color from `#rrggbb`.
-fn color(text: Option<String>) -> Result<Option<Color>, FormatError> {
+/// A color from `#rrggbb`, or a color of the theme by its name.
+fn color(text: Option<String>) -> Result<Option<Paint>, FormatError> {
     // `transpose` turns an `Option` of a `Result` into a `Result` of an `Option`, so that
     // `?` can stop at a color that cannot be read.
-    text.map(|text| Color::from_hex(&text).ok_or(FormatError::Color(text))).transpose()
+    text.map(|text| Paint::parse(&text).ok_or(FormatError::Color(text))).transpose()
+}
+
+/// A color a theme gives, from `#rrggbb`: it cannot be one of the theme's.
+fn given(text: Option<String>) -> Result<Option<Color>, FormatError> {
+    text.map(|text| Color::from_hex(&text).ok_or(FormatError::ThemeColor(text))).transpose()
 }
 
 /// A rectangle from `[x, y, width, height]`.
@@ -58,7 +63,7 @@ fn point(values: [f64; 2]) -> Point {
 /// A line from what is written.
 fn stroke(record: Option<StrokeRecord>) -> Result<Option<Stroke>, FormatError> {
     let Some(record) = record else { return Ok(None) };
-    let color = Color::from_hex(&record.color).ok_or(FormatError::Color(record.color))?;
+    let color = Paint::parse(&record.color).ok_or(FormatError::Color(record.color))?;
     Ok(Some(Stroke { color, width: record.width }))
 }
 
@@ -76,14 +81,15 @@ fn author(record: AuthorRecord) -> Author {
 
 /// Fonts and colors from what is written.
 fn style(record: StyleRecord) -> Result<Style, FormatError> {
-    let palette = record.palette.into_iter().map(|own| color(Some(own)));
+    let palette = record.palette.into_iter().map(|own| given(Some(own)));
     // Collecting into a `Result` stops at the first color that cannot be read.
     let palette: Vec<Option<Color>> = palette.collect::<Result<_, _>>()?;
     Ok(Style {
         font: record.font,
         size: record.size,
-        color: color(record.color)?,
-        accent: color(record.accent)?,
+        color: given(record.color)?,
+        accent: given(record.accent)?,
+        quiet: given(record.quiet)?,
         palette: palette.into_iter().flatten().collect(),
     })
 }
@@ -178,7 +184,7 @@ impl Reader<'_> {
         Ok(Theme {
             name: record.name,
             style: style(record.style)?,
-            background: color(record.background)?,
+            background: given(record.background)?,
             elements: self.elements(record.elements)?,
             placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
         })
@@ -330,7 +336,7 @@ impl Reader<'_> {
         let table = Table { columns, rows, header_rows: record.header_rows, merges, caption };
         let mut fills = Vec::new();
         for fill in record.fills {
-            let color = Color::from_hex(&fill.color).ok_or(FormatError::Color(fill.color))?;
+            let color = Paint::parse(&fill.color).ok_or(FormatError::Color(fill.color))?;
             fills.push(CellFill { row: fill.row, column: fill.column, color });
         }
         Ok(TableBox { table, fills, stroke: stroke(record.stroke)?, size: record.size })

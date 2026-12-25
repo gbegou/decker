@@ -154,10 +154,10 @@ fn run_html(text: &str, style: &CharStyle) -> String {
 fn colors(style: &CharStyle) -> Option<String> {
     let hex = |color: Color| color.to_hex();
     let mut css = Vec::new();
-    if let Some(color) = style.color {
+    if let Some(color) = style.color.and_then(decker_text::Paint::fixed) {
         css.push(format!("color:{}", hex(color)));
     }
-    if let Some(color) = style.highlight {
+    if let Some(color) = style.highlight.and_then(decker_text::Paint::fixed) {
         css.push(format!("background-color:{}", hex(color)));
     }
     if style.small_caps {

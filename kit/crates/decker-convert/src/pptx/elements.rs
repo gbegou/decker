@@ -17,7 +17,7 @@ use decker_slides::{
     Element, ElementKind, Formula, Group, Layout, Outline, Paragraph, PathNode, Rect, Shape, ShapeKind, TextBody,
     TextBox, TypstBox, VerticalAlign,
 };
-use decker_text::{CharStyle, Color, Text};
+use decker_text::{CharStyle, Color, Paint, Text};
 
 use super::looks::aligned;
 use super::markup::{emu, fill, frame, geometry, outline, xml, Orientation};
@@ -300,7 +300,7 @@ impl Writer<'_> {
         words: &str,
         description: &str,
     ) -> String {
-        let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
+        let grey = Paint::Fixed(Color { red: 0x80, green: 0x80, blue: 0x80 });
         let words = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
         let paragraph = Paragraph { text: words, align: decker_doc::Align::Center, ..Paragraph::default() };
         let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
@@ -319,7 +319,7 @@ impl Writer<'_> {
     fn outline(&mut self, part: &mut Part, placed: &Placed<'_>, outline: &Outline) -> String {
         self.once("pptx.outline", "The outline was converted to text: PowerPoint does not update it.");
         let (current, _) = part.slide.map_or((None, None), |rank| self.presentation.section_of(rank));
-        let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
+        let grey = Paint::Fixed(Color { red: 0x80, green: 0x80, blue: 0x80 });
         let mut paragraphs = Vec::new();
         let mut in_current = false;
         for section in self.presentation.outline() {
@@ -379,7 +379,7 @@ impl Writer<'_> {
     /// A framed placeholder with words in it, for what cannot be put in the file (a
     /// picture that is not there): it keeps the element's place.
     pub(super) fn stand_in(&mut self, part: &mut Part, placed: &Placed<'_>, words: &str) -> String {
-        let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
+        let grey = Paint::Fixed(Color { red: 0x80, green: 0x80, blue: 0x80 });
         let text = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
         let paragraph = Paragraph {
             text,

@@ -19,10 +19,12 @@
 //! (`a:lvl1pPr`), with only what decker sets.
 
 use decker_doc::Align;
-use decker_slides::{ElementKind, Layout, Placeholder, PlaceholderStyle, Slide, Style, Theme, VerticalAlign};
-use decker_text::Color;
+use decker_slides::{Colors, ElementKind, Layout, Placeholder, PlaceholderStyle, Slide, Style, Theme, VerticalAlign};
+use decker_text::{Paint, Role};
 
-use super::markup::{hundredths, solid, xml, Relations, DRAWING, HEAD, NAMESPACES, OFFICE, OFFICE_ACCENTS, TREE_START};
+use super::markup::{
+    hex, hundredths, slot, solid, xml, Relations, DRAWING, HEAD, NAMESPACES, OFFICE, OWN_COLORS, TREE_START,
+};
 use super::{Part, Writer};
 
 /// How the master's colors map to the names text and backgrounds use: as Office's.
@@ -134,6 +136,9 @@ impl Writer<'_> {
             for own in layout.placeholders.iter_mut().filter(|own| own.kind() == "subtitle") {
                 if let Some(base) = resolved.placeholder(&own.name) {
                     own.style = base.style.clone();
+                    if let Some(colors) = self.apart(&resolved) {
+                        own.style.color = own.style.color.map(|paint| Paint::Fixed(colors.color(paint)));
+                    }
                 }
             }
         }
@@ -143,6 +148,8 @@ impl Writer<'_> {
     /// folded in otherwise.
     fn as_written(&mut self, layout: &Layout, master: Option<&str>) -> Layout {
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
+        let apart = self.apart(&layout.clone().resolved(theme));
+        let paint = |layout: Layout| apart.as_ref().map_or_else(|| layout.clone(), |own| layout.clone().painted(own));
         match theme {
             Some(theme) if Some(theme.name.as_str()) != master => {
                 self.once(
@@ -150,11 +157,11 @@ impl Writer<'_> {
                     "The PowerPoint file has one slide master, made from the first theme. The \
                  layouts of other themes keep their formatting.",
                 );
-                let mut resolved = layout.resolved(Some(theme));
+                let mut resolved = paint(layout.resolved(Some(theme)));
                 resolved.theme = master.map(String::from);
                 resolved
             }
-            _ => layout.clone(),
+            _ => paint(layout.clone()),
         }
     }
 
@@ -170,7 +177,7 @@ impl Writer<'_> {
         }
         part.relations.id("theme", "../theme/theme1.xml");
         let background = match theme.background {
-            Some(color) => background(Some(color)),
+            Some(_) => background(Some(Paint::Theme(Role::Background))),
             None => String::from("<p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg>"),
         };
         let (elements, _) = self.shapes(&mut part, &self.constant(&theme.elements), decker_slides::Rect::UNIT, None);
@@ -240,23 +247,23 @@ impl Writer<'_> {
         out
     }
 
-    /// The theme part: the master theme's colors and fonts. A theme that chose none is
-    /// written with Office's, under Office's name, which the importer takes as no choice.
+    /// The theme part: the master theme's colors, each in the place of its role (the text and the
+    /// background, what is quiet as the second text, the accent and the palette as the six accents),
+    /// and its fonts. A theme that chose no color is written with decker's, under decker's name, and one
+    /// without fonts with Office's: the importer takes both as no choice.
     pub(super) fn theme_part(&self, theme: Option<&Theme>) -> String {
         let theme = theme.cloned().unwrap_or_default();
         let style = &theme.style;
-        let mut colors: Vec<Color> = style.palette.clone();
-        if colors.is_empty() {
-            colors.extend(style.accent);
-        }
-        let color_name = if colors.is_empty() { OFFICE.to_string() } else { theme.name.clone() };
-        let accents: String = (0..6)
-            .map(|rank| {
-                let value = colors.get(rank).map_or_else(|| OFFICE_ACCENTS[rank].to_string(), |color| hex(*color));
-                format!("<a:accent{n}><a:srgbClr val=\"{value}\"/></a:accent{n}>", n = rank + 1)
-            })
+        // The colors the roles have in the file, those that nobody chose included.
+        let chosen = style.accent.is_some() || style.quiet.is_some() || !style.palette.is_empty();
+        let color_name = if chosen { theme.name.as_str() } else { OWN_COLORS };
+        let colors = Colors::of(style, Some(&theme));
+        let role = |role: Role| hex(colors.role(role));
+        let accents: String = std::iter::once(Role::Accent)
+            .chain(Role::ALL.into_iter().filter(|role| role.in_palette().is_some()))
+            .map(|own| format!("<a:{name}><a:srgbClr val=\"{}\"/></a:{name}>", role(own), name = slot(own)))
             .collect();
-        let text = style.color.map_or_else(|| String::from("000000"), hex);
+        let (text, behind, quiet) = (role(Role::Text), role(Role::Background), role(Role::Quiet));
         let (font_name, major, minor) = match &style.font {
             Some(font) => (theme.name.clone(), font.clone(), font.clone()),
             None => (OFFICE.to_string(), String::from("Calibri Light"), String::from("Calibri")),
@@ -269,12 +276,12 @@ impl Writer<'_> {
         };
         format!(
             "{HEAD}<a:theme xmlns:a=\"{DRAWING}\" name=\"{}\"><a:themeElements><a:clrScheme name=\"{}\">\
-             <a:dk1><a:srgbClr val=\"{text}\"/></a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1>\
-             <a:dk2><a:srgbClr val=\"44546A\"/></a:dk2><a:lt2><a:srgbClr val=\"E7E6E6\"/></a:lt2>{accents}\
+             <a:dk1><a:srgbClr val=\"{text}\"/></a:dk1><a:lt1><a:srgbClr val=\"{behind}\"/></a:lt1>\
+             <a:dk2><a:srgbClr val=\"{quiet}\"/></a:dk2><a:lt2><a:srgbClr val=\"E7E6E6\"/></a:lt2>{accents}\
              <a:hlink><a:srgbClr val=\"0563C1\"/></a:hlink><a:folHlink><a:srgbClr val=\"954F72\"/></a:folHlink>\
              </a:clrScheme><a:fontScheme name=\"{}\">{}{}</a:fontScheme>{FORMATS}</a:themeElements></a:theme>",
             xml(&theme.name),
-            xml(&color_name),
+            xml(color_name),
             xml(&font_name),
             font("majorFont", &major),
             font("minorFont", &minor)
@@ -295,13 +302,8 @@ const FORMATS: &str =
      <a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>\
      </a:bgFillStyleLst></a:fmtScheme>";
 
-/// A color as six hexadecimal digits, as the theme part writes it.
-fn hex(color: Color) -> String {
-    crate::docx::markup::color(color)
-}
-
 /// The background of a slide, a layout or the master, when it has a color of its own.
-pub(super) fn background(color: Option<Color>) -> String {
+pub(super) fn background(color: Option<Paint>) -> String {
     color.map(|color| format!("<p:bg><p:bgPr>{}<a:effectLst/></p:bgPr></p:bg>", solid(color))).unwrap_or_default()
 }
 
@@ -372,7 +374,7 @@ pub(super) fn default_text(style: &Style) -> String {
 fn text_styles(style: &Style) -> String {
     let level = |theme_font: &str| {
         let size = style.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
-        let color = style.color.map(solid).unwrap_or_default();
+        let color = style.color.map(|_| solid(Paint::Theme(Role::Text))).unwrap_or_default();
         let font = style.font.as_deref().map_or_else(|| theme_font.to_string(), xml);
         let level = |level| {
             format!(

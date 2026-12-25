@@ -173,13 +173,13 @@ impl Writer<'_> {
         if no_proofing {
             out.push_str("<w:noProof/>");
         }
-        if let Some(value) = style.color {
+        if let Some(value) = style.color.and_then(decker_text::Paint::fixed) {
             out.push_str(&format!("<w:color w:val=\"{}\"/>", color(value)));
         }
         if style.underline {
             out.push_str("<w:u w:val=\"single\"/>");
         }
-        if let Some(value) = style.highlight {
+        if let Some(value) = style.highlight.and_then(decker_text::Paint::fixed) {
             // `w:highlight` knows sixteen colors only; a shading takes any.
             out.push_str(&format!("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{}\"/>", color(value)));
         }

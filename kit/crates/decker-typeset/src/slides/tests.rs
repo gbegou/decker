@@ -74,7 +74,7 @@ fn a_text_box_takes_the_style_of_its_placeholder() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Ocean", presentation.settings.size);
     theme.style.font = Some("Libertinus Serif".into());
-    theme.placeholders[0].style.color = Some(Color { red: 0, green: 51, blue: 102 });
+    theme.placeholders[0].style.color = Some(Color { red: 0, green: 51, blue: 102 }.into());
     presentation.push_theme(theme);
     let slide = presentation.push_slide(SlideAttrs { layout: Some("Ocean".into()), ..SlideAttrs::default() });
     let body = TextBody {
@@ -144,7 +144,7 @@ fn a_text_with_a_note_a_formula_and_a_missing_citation_is_written_as_in_a_docume
 
 #[test]
 fn shapes_of_every_kind_are_drawn() {
-    let black = Some(Stroke { color: Color { red: 0, green: 0, blue: 0 }, width: 2.0 });
+    let black = Some(Stroke { color: Color { red: 0, green: 0, blue: 0 }.into(), width: 2.0 });
     for kind in [ShapeKind::Rectangle, ShapeKind::Ellipse, ShapeKind::Line, ShapeKind::Arrow] {
         let shape = Shape { kind, stroke: black, body: TextBody::plain(&["Inside"]), flip: true, ..Shape::default() };
         let source = source_of(ElementKind::Shape(shape));
@@ -156,7 +156,7 @@ fn shapes_of_every_kind_are_drawn() {
         kind: ShapeKind::Path,
         path: vec![corner(0.0, 0.0), curved, corner(0.0, 1.0)],
         closed: true,
-        fill: Some(Color { red: 200, green: 0, blue: 0 }),
+        fill: Some(Color { red: 200, green: 0, blue: 0 }.into()),
         ..Shape::default()
     };
     let source = source_of(ElementKind::Shape(path));
@@ -199,7 +199,7 @@ fn a_table_has_its_cells_merges_and_colors() {
     table.rows[1][0] = Text::plain("merged");
     table.merges.push(decker_doc::Merge { row: 1, column: 0, rows: 1, columns: 2 });
     table.caption = Text::plain("Depths");
-    let fill = decker_slides::CellFill { row: 2, column: 1, color: Color { red: 255, green: 255, blue: 0 } };
+    let fill = decker_slides::CellFill { row: 2, column: 1, color: Color { red: 255, green: 255, blue: 0 }.into() };
     let boxed = TableBox { table, fills: vec![fill], size: Some(14.0), ..TableBox::default() };
     let source = source_of(ElementKind::Table(boxed));
     assert!(source.contains("\"colspan\": 2"), "{source}");
@@ -284,7 +284,7 @@ fn a_text_that_would_not_be_seen_on_a_dark_layout_is_white() {
     presentation.push_theme(theme);
     let on = |background| SlideAttrs { layout: Some("Sea".into()), background, ..SlideAttrs::default() };
     for (background, expected) in [(dark, "#ffffff"), (None, "#1b2a3a")] {
-        let slide = presentation.push_slide(on(background));
+        let slide = presentation.push_slide(on(background.map(Into::into)));
         let kind = ElementKind::Formula(decker_slides::Formula { source: "x".into(), ..Default::default() });
         presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..Default::default() }, kind);
         let source = sound(&presentation, &Options::default()).written.source;

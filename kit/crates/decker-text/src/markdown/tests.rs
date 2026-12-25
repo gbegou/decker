@@ -4,6 +4,7 @@
 use super::*;
 use crate::inline::{Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem};
 use crate::inline::{IndexMark, Inline, InlineKind, Reference, ReferenceForm, Revision};
+use crate::paint::{Paint, Role};
 use crate::style::{CharStyle, Color, Script, StyleChange};
 
 /// The names of the document the tests read in: one label, one acronym.
@@ -70,7 +71,7 @@ fn the_other_character_styles() {
     check(vec![run("a", &[StyleChange::Strike(true), StyleChange::Script(Script::Subscript)])], "~~~a~~~");
     check(vec![run("f(x) ", &[StyleChange::Code(true)])], "`f(x) `");
     check(vec![run("a`b", &[StyleChange::Code(true)])], r"[a\`b]{.code}");
-    let red = Some(Color { red: 0xc0, green: 0, blue: 0 });
+    let red = Some(Color { red: 0xc0, green: 0, blue: 0 }.into());
     check(
         vec![run("a b", &[StyleChange::Underline(true), StyleChange::SmallCaps(true), StyleChange::Color(red)])],
         r##"[a b]{.underline .smallcaps color="#c00000"}"##,
@@ -79,7 +80,7 @@ fn the_other_character_styles() {
     check(vec![plain("as "), run("la vie", &[StyleChange::Language(Some("fr".into()))])], r#"as [la vie]{lang="fr"}"#);
     check(vec![run("x", &[StyleChange::Language(Some("zxx".into())), BOLD])], r#"[**x**]{lang="zxx"}"#);
     check(
-        vec![run("a", &[StyleChange::Highlight(Some(Color { red: 255, green: 255, blue: 0 }))])],
+        vec![run("a", &[StyleChange::Highlight(Some(Color { red: 255, green: 255, blue: 0 }.into()))])],
         r##"[a]{highlight="#ffff00"}"##,
     );
 }
@@ -203,7 +204,7 @@ fn what_is_not_markup_is_kept() {
 fn forms_written_by_hand_or_by_older_files_are_read() {
     let underlined = read("[a]{underline} [b]{.mark} ``c`d``", &names());
     assert!(underlined.inlines()[0].as_run().unwrap().style.underline);
-    assert_eq!(underlined.inlines()[2].as_run().unwrap().style.highlight, Color::from_hex("#ffff00"));
+    assert_eq!(underlined.inlines()[2].as_run().unwrap().style.highlight, Paint::parse("#ffff00"));
     assert_eq!(underlined.inlines()[4].as_run().unwrap().text, "c`d");
     // An index mark around the word it lists.
     let marked = read("[waves]{.index}", &names());
@@ -225,4 +226,11 @@ fn spaces_at_the_edges_are_dropped_unless_they_do_not_break() {
     let text = Text::plain("\u{a0}a\n\u{a0}b\u{a0}");
     assert_eq!(write(&text), "[\u{a0}]{}a\\\n[\u{a0}]{}b[\u{a0}]{}");
     assert_eq!(read(&write(&text), &names()), text);
+}
+
+#[test]
+fn a_word_painted_with_a_color_of_the_theme_names_it() {
+    let accent = StyleChange::Color(Some(Paint::Theme(Role::Accent)));
+    let quiet = StyleChange::Highlight(Some(Paint::Theme(Role::Quiet)));
+    check(vec![run("tide", &[accent, quiet])], r#"[tide]{color="accent" highlight="quiet"}"#);
 }

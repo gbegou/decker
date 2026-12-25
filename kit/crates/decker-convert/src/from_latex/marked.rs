@@ -52,7 +52,7 @@ impl Importer<'_> {
                 }
             }
             "hl" => {
-                let marked = CharStyle { highlight: Some(HIGHLIGHT), ..style.clone() };
+                let marked = CharStyle { highlight: Some(HIGHLIGHT.into()), ..style.clone() };
                 self.inlines(argument(0), &marked, out);
             }
             "added" => self.changed(command, argument(0), Change::Inserted, style, out),

@@ -91,7 +91,7 @@ test("cells of a table are colored, widened, merged and split", async () => {
   await page.locator('[data-cell="0,0"]').waitFor();
 
   await page.locator("[data-cell-filled]").click();
-  await page.locator("[data-cell-color]").fill("#ffd966");
+  await page.locator("[data-cell-color] input").fill("#ffd966");
   await page.locator("[data-cell-width]").fill("60");
   await page.locator("[data-cell-width]").press("Enter");
   await page.locator('[data-cell-join="mergeRight"]').click();

@@ -42,8 +42,11 @@ export type Field =
   | (Common & { kind: "code"; rows: number })
   /** One of a few values; `null` may be one of them ("none"). */
   | (Common & { kind: "choice"; choices: { value: string | number | null; words: keyof Words }[] })
-  /** A color (`Color`), or none (`null`): a box to tick, and the color. */
-  | (Common & { kind: "color" })
+  /** A color (`Paint`: one of its own or one of the theme's), or none (`null`): a box to tick, and
+      the color. `own`: a color the theme itself gives, which cannot be another of the theme's. */
+  | (Common & { kind: "color"; own?: boolean })
+  /** The palette of a theme: a few colors, added and taken away at the end. */
+  | (Common & { kind: "palette" })
   /** A line (`Stroke`: a color and a width), or none (`null`). */
   | (Common & { kind: "stroke" });
 

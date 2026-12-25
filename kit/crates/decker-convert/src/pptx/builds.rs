@@ -35,7 +35,7 @@
 use std::borrow::Cow;
 
 use decker_slides::{Appearance, Easing, Effect, Element, Rect, RevealBy, Size, Slide, Step, Transition, Trigger};
-use decker_text::Color;
+use decker_text::Paint;
 
 use super::films::Film;
 use super::markup::{angle, rgb, share};
@@ -420,7 +420,7 @@ fn motion(clock: &mut Clock, before: Rect, after: Rect, duration: i64, target: &
 }
 
 /// A change of color: of the fill (`fillcolor`) or of the text (`style.color`).
-fn color_change(clock: &mut Clock, attribute: &str, color: Color, duration: i64, target: &str) -> String {
+fn color_change(clock: &mut Clock, attribute: &str, color: Paint, duration: i64, target: &str) -> String {
     // The color of text is that of the runs inside the shape.
     let children = if attribute == "style.color" { " override=\"childStyle\"" } else { "" };
     format!(

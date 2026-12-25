@@ -21,6 +21,8 @@ background = "#f4f8fb"
 [themes.style]
 color = "#1b2a3a"
 accent = "#0b6e99"
+quiet = "#5b6b7a"
+palette = ["#1b7a74", "#bf730c"]
 
 [[themes.placeholders]]
 name = "title"
@@ -46,7 +48,7 @@ size = 12.0
 [[themes.elements]]
 type = "shape"
 rect = [0.0, 0.0, 960.0, 8.0]
-fill = "#0b6e99"
+fill = "accent"
 
 [[layouts]]
 name = "Title and content"
@@ -62,7 +64,7 @@ background = "#0b3d5c"
 name = "title"
 rect = [96.0, 151.2, 768.0, 108.0]
 size = 48.0
-color = "#ffffff"
+color = "background"
 align = "Center"
 vertical = "Middle"
 
@@ -177,14 +179,14 @@ rect = [400.0, 130.0, 500.0, 150.0]
 header_rows = 1
 columns = [{ align = "Left" }, { align = "Right", width = 0.4 }]
 rows = [["Depth", "Speed"], ["1 m", "3.1 m/s"], ["10 m", "9.9 m/s"]]
-fills = [{ row = 2, column = 1, color = "#fff3b0" }]
+fills = [{ row = 2, column = 1, color = "color2" }]
 
 [[slides.elements]]
 type = "shape"
 rect = [400.0, 320.0, 160.0, 80.0]
 shape = "Ellipse"
 fill = "#d6e9f5"
-stroke = { color = "#0b6e99", width = 2.0 }
+stroke = { color = "accent", width = 2.0 }
 
 [[slides.elements.paragraphs]]
 text = "Crest"
@@ -194,7 +196,7 @@ text = "Crest"
 type = "shape"
 rect = [580.0, 320.0, 120.0, 80.0]
 shape = "Arrow"
-stroke = { color = "#0b3d5c", width = 3.0 }
+stroke = { color = "text", width = 3.0 }
 
 [[slides.elements]]
 type = "typst"
@@ -210,7 +212,7 @@ rotation = -5.0
 [[slides.elements.elements]]
 type = "shape"
 rect = [0.0, 0.0, 0.5, 1.0]
-fill = "#0b6e99"
+fill = "color1"
 
 [[slides.elements.elements]]
 type = "formula"

@@ -14,7 +14,7 @@ use decker_slides::{
     Changes, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder, Point, Rect, Shape,
     ShapeKind, Step, Stroke, TextBox, TypstBox,
 };
-use decker_text::Color;
+use decker_text::Paint;
 use roxmltree::Node;
 
 use super::master::{kind_of, placeholder_of, Spot};
@@ -228,7 +228,7 @@ impl Reader<'_> {
         let source = self.formula_source(sheet, display);
         let run = descendant(display, A, "rPr");
         let size = run.and_then(|run| number(run, "sz")).map(|size| size / 100.0);
-        let color = run.and_then(|run| child(run, A, "solidFill")).and_then(|fill| sheet.scheme.color_in(fill));
+        let color = run.and_then(|run| child(run, A, "solidFill")).and_then(|fill| sheet.scheme.paint_in(fill));
         Some(Formula { source, size, color, ..Formula::default() })
     }
 
@@ -316,21 +316,21 @@ impl Reader<'_> {
 
     /// The color inside a shape (`a:solidFill` in its properties, else the theme's fill
     /// its style names); `None` for none. A gradient is its first color.
-    pub(super) fn fill(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> Option<Color> {
+    pub(super) fn fill(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> Option<Paint> {
         let properties = node.children().find(|candidate| is(*candidate, P, "spPr") || is(*candidate, P, "grpSpPr"));
         if let Some(properties) = properties {
             for fill in properties.children().filter(Node::is_element) {
                 match fill.tag_name().name() {
                     "noFill" => return None,
-                    "solidFill" => return sheet.scheme.color_in(fill),
-                    "gradFill" => return descendant(fill, A, "gs").and_then(|stop| sheet.scheme.color_in(stop)),
+                    "solidFill" => return sheet.scheme.paint_in(fill),
+                    "gradFill" => return descendant(fill, A, "gs").and_then(|stop| sheet.scheme.paint_in(stop)),
                     "blipFill" | "pattFill" | "grpFill" => return None,
                     _ => {}
                 }
             }
         }
         let reference = child(child(node, P, "style")?, A, "fillRef")?;
-        (number(reference, "idx").unwrap_or(0.0) > 0.0).then(|| sheet.scheme.color_in(reference)).flatten()
+        (number(reference, "idx").unwrap_or(0.0) > 0.0).then(|| sheet.scheme.paint_in(reference)).flatten()
     }
 
     /// The outline of a shape (`a:ln`, else the theme's line its style names); `None`
@@ -343,14 +343,14 @@ impl Reader<'_> {
                 return None;
             }
             if let Some(fill) = child(line, A, "solidFill") {
-                return sheet.scheme.color_in(fill).map(|color| Stroke { color, width });
+                return sheet.scheme.paint_in(fill).map(|color| Stroke { color, width });
             }
         }
         let reference = child(child(node, P, "style")?, A, "lnRef")?;
         if number(reference, "idx").unwrap_or(0.0) <= 0.0 {
             return None;
         }
-        sheet.scheme.color_in(reference).map(|color| Stroke { color, width })
+        sheet.scheme.paint_in(reference).map(|color| Stroke { color, width })
     }
 
     /// A shape's own geometry (`a:custGeom`) as a path, in fractions of its rectangle:

@@ -4,9 +4,12 @@
   copy of the object with the new value.
 -->
 <script lang="ts" generics="T">
-  import { colorOf, decimalOf, GREY, type Group, hexOf, type Rgb, valueAt, withValue } from "../../document/fields";
+  import { decimalOf, GREY, type Group, type Rgb, valueAt, withValue } from "../../document/fields";
   import { fonts } from "../../document/fonts.svelte";
+  import { PALETTE_SIZE, providedColors } from "../../slides/colors";
+  import type { Paint } from "../../wire/Paint";
   import { say } from "../../words/words";
+  import ColorField from "../ColorField.svelte";
 
   interface Props {
     /** The object the fields show. */
@@ -29,7 +32,11 @@
   const unique = $props.id();
 
   /** A line as a stroke field shows it: a color and a width. */
-  type Line = { color: Rgb; width: number };
+  type Line = { color: Paint; width: number };
+
+  /** What a color starts with when its box is ticked: the accent of the theme, or a gray where there is none. */
+  const themed = providedColors();
+  const first = (own: boolean | undefined): Paint => (own || !themed() ? GREY : "accent");
 </script>
 
 {#if groups.some((group) => group.fields.some((field) => field.kind === "font"))}
@@ -99,24 +106,19 @@
           />
         </label>
       {:else if field.kind === "color"}
-        {@const color = value as Rgb | null}
+        {@const color = value as Paint | null}
         <div class="color">
           <label class="check">
             <input
               type="checkbox"
               data-field={field.path}
               checked={color !== null}
-              onchange={(event) => onchange(withValue(of, field.path, event.currentTarget.checked ? GREY : null))}
+              onchange={(event) => onchange(withValue(of, field.path, event.currentTarget.checked ? first(field.own) : null))}
             />
             <span>{say(field.words)}</span>
           </label>
           {#if color}
-            <input
-              type="color"
-              aria-label={say("fields.color")}
-              value={hexOf(color)}
-              onchange={(event) => onchange(withValue(of, field.path, colorOf(event.currentTarget.value) ?? color))}
-            />
+            <ColorField value={color} label={say("fields.color")} own={field.own} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
           {/if}
         </div>
       {:else if field.kind === "stroke"}
@@ -128,18 +130,12 @@
               data-field={field.path}
               checked={line !== null}
               onchange={(event) =>
-                onchange(withValue(of, field.path, event.currentTarget.checked ? { color: GREY, width: 1 } : null))}
+                onchange(withValue(of, field.path, event.currentTarget.checked ? { color: first(false), width: 1 } : null))}
             />
             <span>{say(field.words)}</span>
           </label>
           {#if line}
-            <input
-              type="color"
-              aria-label={say("fields.color")}
-              value={hexOf(line.color)}
-              onchange={(event) =>
-                onchange(withValue(of, field.path, { ...line, color: colorOf(event.currentTarget.value) ?? line.color }))}
-            />
+            <ColorField value={line.color} label={say("fields.color")} onchange={(color) => onchange(withValue(of, field.path, { ...line, color }))} />
             <input
               type="number"
               class="width"
@@ -153,6 +149,26 @@
               }}
             />
           {/if}
+        </div>
+      {:else if field.kind === "palette"}
+        {@const palette = value as Rgb[]}
+        <div class="palette" role="group" aria-label={say(field.words)} data-field={field.path}>
+          <span>{say(field.words)}</span>
+          {#each palette as color, rank}
+            <ColorField
+              value={color}
+              label={say(`color.color${(rank + 1) as 1 | 2 | 3 | 4 | 5}`)}
+              own
+              onchange={(chosen) => onchange(withValue(of, field.path, palette.with(rank, chosen as Rgb)))}
+            />
+          {/each}
+          <!-- The last one goes: taking another away would give its slides the color after it. -->
+          <button type="button" data-add-color disabled={palette.length >= PALETTE_SIZE} onclick={() => onchange(withValue(of, field.path, [...palette, GREY]))}>
+            {say("fields.addColor")}
+          </button>
+          <button type="button" data-remove-color disabled={palette.length === 0} onclick={() => onchange(withValue(of, field.path, palette.slice(0, -1)))}>
+            {say("fields.removeColor")}
+          </button>
         </div>
       {:else if field.kind === "code"}
         <label>
@@ -208,19 +224,24 @@
     font-size: var(--text-small);
   }
   /* A color: its box to tick and its color on one line. */
-  .color {
+  .color,
+  .palette {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
+  }
+  .palette > span {
+    flex-basis: 100%;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
   }
   .color .check {
     flex: 1;
   }
-  input[type="color"] {
-    width: 36px;
-  }
   input.width {
     width: 56px;
+    margin-left: auto;
   }
   fieldset > * {
     grid-column: 1 / -1;

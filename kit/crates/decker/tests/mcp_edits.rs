@@ -110,6 +110,25 @@ fn the_title_block_the_notes_and_the_design_are_changed_and_a_wrong_name_says_th
 }
 
 #[test]
+fn a_color_is_given_by_its_name_in_the_theme() {
+    let home = tempfile::tempdir().expect("a folder");
+    sample_talk(&home.path().join("talk"));
+    let mut server = Server::start(home.path(), &[]);
+    let slide = slides(&mut server)[1];
+    let shape = |fill: &str| {
+        let element = json!({"type": "shape", "shape": "Rectangle", "rect": [100, 100, 50, 40], "fill": fill});
+        json!([{"op": "add_elements", "slide": slide, "elements": [element]}])
+    };
+    edit(&mut server, shape("accent"));
+    server.text("save", json!({"document": "talk"}));
+    let written = std::fs::read_to_string(home.path().join("talk/presentation.toml")).expect("the file");
+    assert!(written.contains("fill = \"accent\""), "{written}");
+    let why = server.refusal("edit_presentation", json!({"document": "talk", "label": "x", "edits": shape("teal")}));
+    assert!(why.contains("accent"), "the names are said: {why}");
+    server.end();
+}
+
+#[test]
 fn what_a_document_can_refer_to_is_listed_and_a_notation_set_by_name_is_printed_and_exported() {
     let home = tempfile::tempdir().expect("a folder");
     let folder = home.path().join("paper");

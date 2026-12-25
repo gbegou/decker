@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, HashMap};
 use decker_slides::{
     Changes, Easing, Effect, Element, ElementId, Rect, Reveal, RevealBy, Size, Step, Transition, Trigger,
 };
-use decker_text::Color;
+use decker_text::Paint;
 use roxmltree::Node;
 
 use super::shapes::Read;
@@ -52,9 +52,9 @@ enum Change {
     /// The rotation, by this many degrees.
     Rotate(f64),
     /// The fill, to this color.
-    Fill(Color),
+    Fill(Paint),
     /// The color of the text, to this color.
-    Color(Color),
+    Color(Paint),
 }
 
 /// An effect read from the timing tree.
@@ -318,7 +318,7 @@ fn change(behaviour: Node<'_, '_>, scheme: &Scheme) -> Option<Change> {
             Some(Change::Move(*across, *down))
         }
         "animClr" => {
-            let color = scheme.color_in(child(behaviour, P, "to")?)?;
+            let color = scheme.paint_in(child(behaviour, P, "to")?)?;
             match attribute {
                 "fillcolor" | "fill.color" => Some(Change::Fill(color)),
                 "style.color" => Some(Change::Color(color)),

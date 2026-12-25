@@ -7,13 +7,14 @@
   `SetReveal`), so one step of undo.
 -->
 <script lang="ts">
-  import type { Rgb } from "../../document/fields";
   import { isStartHide, made, stepWord } from "../../slides/builds";
   import { STEP, stepChanges } from "../../slides/fields";
   import type { Element } from "../../wire/Element";
+  import type { Paint } from "../../wire/Paint";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { Step } from "../../wire/Step";
   import { say } from "../../words/words";
+  import ColorField from "../ColorField.svelte";
   import Fields from "../inspect/Fields.svelte";
   import Reveal from "./Reveal.svelte";
 
@@ -29,15 +30,12 @@
   /** The rank of the step opened, if one is. */
   let open = $state<number | null>(null);
   /** The color the emphasis button gives. */
-  let emphasis = $state<Rgb>({ red: 0xd0, green: 0x30, blue: 0x30 });
+  let emphasis = $state<Paint>({ red: 0xd0, green: 0x30, blue: 0x30 });
 
   /** Adds a step at the click after the last of the slide. */
   function addNext(step: Step): void {
     run({ type: "AddStep", value: step });
   }
-
-  /** The hex of a color, for the color field. */
-  const hex = (color: Rgb) => `#${[color.red, color.green, color.blue].map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 </script>
 
 <fieldset data-builds>
@@ -68,15 +66,7 @@
     <button type="button" data-build="spin" onclick={() => addNext(made.spin(clicks + 1, element.attrs.rotation))}>{say("builds.spinNext")}</button>
     <span class="emphasis">
       <button type="button" data-build="emphasis" onclick={() => addNext(made.emphasis(clicks + 1, emphasis))}>{say("builds.emphasisNext")}</button>
-      <input
-        type="color"
-        aria-label={say("builds.emphasisColor")}
-        value={hex(emphasis)}
-        onchange={(event) => {
-          const value = event.currentTarget.value;
-          emphasis = { red: parseInt(value.slice(1, 3), 16), green: parseInt(value.slice(3, 5), 16), blue: parseInt(value.slice(5, 7), 16) };
-        }}
-      />
+      <ColorField value={emphasis} label={say("builds.emphasisColor")} onchange={(chosen) => (emphasis = chosen)} />
     </span>
   </div>
 </fieldset>
@@ -114,11 +104,9 @@
   }
   .emphasis {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 2px;
-  }
-  input[type="color"] {
-    width: 28px;
+    gap: 4px;
   }
   p {
     color: var(--ink-soft);

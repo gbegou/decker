@@ -10,7 +10,7 @@
 
 use decker_doc::edit::Query;
 use decker_doc::{Column, Crop, Merge, Metadata};
-use decker_text::{Color, StyleChange, Text};
+use decker_text::{Paint, StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -151,7 +151,7 @@ pub enum Command {
         /// The column.
         column: usize,
         /// The color; `None` for none.
-        color: Option<Color>,
+        color: Option<Paint>,
     },
     /// [`Editor::crop_picture`].
     CropPicture {

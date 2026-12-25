@@ -22,8 +22,8 @@
 import type { Easing } from "../wire/Easing";
 import type { Element } from "../wire/Element";
 import type { ElementId } from "../wire/ElementId";
+import type { Paint } from "../wire/Paint";
 import type { Rect } from "../wire/Rect";
-import type { Rgb } from "../document/fields";
 import type { Slide } from "../wire/Slide";
 import type { Step } from "../wire/Step";
 
@@ -39,8 +39,8 @@ export interface Appearance {
   rect: Rect;
   rotation: number;
   opacity: number;
-  fill: Rgb | null;
-  color: Rgb | null;
+  fill: Paint | null;
+  color: Paint | null;
 }
 
 /** An appearance with the changes of a step made to it. */

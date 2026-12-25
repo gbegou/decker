@@ -15,7 +15,7 @@
 
 use decker_doc::Align;
 use decker_slides::{ElementId, Part, TextBody, TextBox, VerticalAlign};
-use decker_text::Color;
+use decker_text::Paint;
 
 use super::elements::Shown;
 use super::page::Scene;
@@ -30,7 +30,7 @@ pub(super) struct TextStyle {
     /// The font; `None` for the template's.
     pub(super) font: Option<String>,
     /// The color; `None` for black.
-    pub(super) color: Option<Color>,
+    pub(super) color: Option<Paint>,
     /// Whether the text is bold.
     pub(super) bold: bool,
     /// How paragraphs that keep the usual alignment are aligned.
@@ -54,7 +54,8 @@ pub(super) fn text_style(scene: &Scene, placeholder: Option<&str>) -> TextStyle 
     TextStyle {
         size: own.size.or(style.size),
         font: own.font.or_else(|| style.font.clone()),
-        color: own.color.or(style.color),
+        // The style of the theme itself may name a role still.
+        color: own.color.map(|paint| Paint::Fixed(scene.colors.color(paint))).or(style.color.map(Paint::Fixed)),
         bold: own.bold.unwrap_or(false),
         align: own.align,
         vertical: own.vertical,

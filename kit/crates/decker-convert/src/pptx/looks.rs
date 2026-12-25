@@ -5,13 +5,10 @@
 //! alignment written as asked for, so what decker works out is written.
 
 use decker_doc::Align;
-use decker_slides::{Layout, PlaceholderStyle, Slide, TextBody, VerticalAlign};
-use decker_text::Color;
+use decker_slides::{Colors, Layout, PlaceholderStyle, Slide, TextBody, VerticalAlign};
+use decker_text::{Paint, Role};
 
 use super::{Part, Writer};
-
-/// What stands out in a theme without an accent, as in the PDF.
-pub(crate) const DEFAULT_ACCENT: Color = Color { red: 0x1f, green: 0x4e, blue: 0x8c };
 
 /// A body with the alignments it does not give itself.
 pub(super) fn aligned(body: &TextBody, align: Option<Align>, vertical: Option<VerticalAlign>) -> TextBody {
@@ -42,10 +39,27 @@ impl Writer<'_> {
         layout.placeholder(name).or_else(of_theme).map(|found| found.style.clone()).unwrap_or_default()
     }
 
+    /// The colors of the slides of a layout put together with its theme, when they are not those of the
+    /// master: what is painted with a role of the theme is written with the colors themselves, as the
+    /// file has one master.
+    pub(super) fn apart(&self, resolved: &Layout) -> Option<Colors> {
+        let colors = self.presentation.colors_of(resolved);
+        (colors != self.colors).then_some(colors)
+    }
+
+    /// The colors of the slide being written; the master's in a layout.
+    fn colors_here(&self, part: &Part) -> Option<Colors> {
+        let slide: &Slide = self.presentation.slides().get(part.slide?)?;
+        self.apart(&self.presentation.layout_of(slide).unwrap_or_default())
+    }
+
     /// The color that stands out where the element is: the header of a table, the current section.
-    pub(super) fn accent(&self, part: &Part) -> Color {
-        let of_theme = || self.presentation.themes().first().and_then(|theme| theme.style.accent);
-        let of_slide = self.layout_here(part).map(|layout| layout.style.accent);
-        of_slide.unwrap_or_else(of_theme).unwrap_or(DEFAULT_ACCENT)
+    pub(super) fn accent(&self, part: &Part) -> Paint {
+        self.colors_here(part).map_or(Paint::Theme(Role::Accent), |colors| Paint::Fixed(colors.accent))
+    }
+
+    /// The color of a text on that one.
+    pub(super) fn on_accent(&self, part: &Part) -> Paint {
+        Paint::Fixed(self.colors_here(part).unwrap_or_else(|| self.colors.clone()).on_accent())
     }
 }

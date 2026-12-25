@@ -353,7 +353,7 @@
 
 // A table filling its box. `cells` are in reading order, each `(row:, colspan:, rowspan:,
 // fill:, body:, there:)` (a cell not `there` keeps its room, unseen); `widths` and `aligns` are per column; the first `header` rows take the
-// accent and bold white text, unless a cell has a color of its own.
+// accent and bold text of the color `head`, unless a cell has a color of its own.
 #let table-box(
   cells,
   columns: 1,
@@ -365,15 +365,16 @@
   size: none,
   color: none,
   accent: none,
+  head: white,
   caption: none,
 ) = {
   set text(size: size) if size != none
   set text(fill: color) if color != none
   let accent = if accent == none { default-accent } else { accent }
   let cell-of(cell) = {
-    let head = cell.row < header
-    let fill = if cell.fill != none { cell.fill } else if head { accent } else { none }
-    let body = if head { text(fill: white, weight: "bold", cell.body) } else { cell.body }
+    let is-head = cell.row < header
+    let fill = if cell.fill != none { cell.fill } else if is-head { accent } else { none }
+    let body = if is-head { text(fill: head, weight: "bold", cell.body) } else { cell.body }
     // Between two filled cells that touch, screens show a pale hair: a line of the same
     // color covers it, where the table has no lines of its own.
     let edge = if stroke == none and fill != none { (stroke: 0.5pt + fill) } else { (:) }

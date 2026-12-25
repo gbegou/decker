@@ -17,6 +17,7 @@
 import type { Query } from "../wire/Query";
 import type { SlideSpan } from "../wire/SlideSpan";
 import type { Backend } from "../backend/backend";
+import { colorsUnder, type ThemeColors } from "./colors";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { readLatex } from "../document/latex";
@@ -202,6 +203,13 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   /** The caret and the selected letters of a text being typed, as the session last said. */
   get text(): TextShown | null {
     return this.shown?.text ?? null;
+  }
+
+  /** The colors of the theme where the person works: on the slide shown, or the layout or theme edited. */
+  get colors(): ThemeColors {
+    const slide = this.design === null ? findSlide(this.model, this.slide)?.attrs.layout : null;
+    const design = this.design?.type === "Layout" || this.design?.type === "Theme" ? this.design.value : null;
+    return colorsUnder(this.model, slide ?? design);
   }
 
   /** The size of the slides, in points. */

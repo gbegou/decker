@@ -45,7 +45,7 @@ fn codes(diagnostics: &[Diagnostic]) -> Vec<&str> {
 
 #[test]
 fn a_text_box_has_its_runs_their_styles_its_lists_and_alignment() {
-    let bold = CharStyle { bold: true, color: Some(color(1, 2, 3)), ..CharStyle::default() };
+    let bold = CharStyle { bold: true, color: Some(color(1, 2, 3).into()), ..CharStyle::default() };
     let words = Text::from_inlines(vec![Inline::run("plain ", CharStyle::default()), Inline::run("bold", bold)]);
     let paragraphs = vec![
         Paragraph {
@@ -111,16 +111,19 @@ fn a_picture_powerpoint_cannot_show_is_a_stand_in_and_reported() {
 fn shapes_have_their_geometry_fill_and_outline() {
     let shape = Shape {
         kind: ShapeKind::Rectangle,
-        fill: Some(color(0xff, 0, 0)),
-        stroke: Some(Stroke { color: color(0, 0, 0xff), width: 3.0 }),
+        fill: Some(color(0xff, 0, 0).into()),
+        stroke: Some(Stroke { color: color(0, 0, 0xff).into(), width: 3.0 }),
         ..Shape::default()
     };
     let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(shape));
     assert!(slide.contains("<a:prstGeom prst=\"rect\">"), "{slide}");
     assert!(slide.contains("<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>"), "{slide}");
     assert!(slide.contains("<a:ln w=\"38100\"><a:solidFill><a:srgbClr val=\"0000FF\"/>"), "{slide}");
-    let line =
-        Shape { kind: ShapeKind::Line, stroke: Some(Stroke { color: color(0, 0, 0), width: 1.0 }), ..Shape::default() };
+    let line = Shape {
+        kind: ShapeKind::Line,
+        stroke: Some(Stroke { color: color(0, 0, 0).into(), width: 1.0 }),
+        ..Shape::default()
+    };
     let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(line));
     assert!(slide.contains("prst=\"line\""), "{slide}");
     assert!(!slide.contains("tailEnd"), "a line has no arrowhead: {slide}");
@@ -255,7 +258,7 @@ fn builds_are_animations_of_the_main_sequence() {
         },
         Step {
             at: 2,
-            changes: Changes { fill: Some(color(0, 0xff, 0)), ..Changes::default() },
+            changes: Changes { fill: Some(color(0, 0xff, 0).into()), ..Changes::default() },
             trigger: Trigger::After,
             order: 1,
             duration: 0.5,

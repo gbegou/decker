@@ -85,7 +85,7 @@ fn a_slide_with_builds_is_typeset_in_layers_from_back_to_front() {
     let moved = Rect::new(0.0, 0.0, 200.0, 100.0);
     let steps = vec![
         Step { at: 1, changes: Changes { rotation: Some(20.0), ..Changes::default() }, ..Step::default() },
-        Step { at: 2, changes: Changes { fill: Some(blue), ..Changes::default() }, ..Step::default() },
+        Step { at: 2, changes: Changes { fill: Some(blue.into()), ..Changes::default() }, ..Step::default() },
         Step { at: 3, changes: Changes { rect: Some(moved), ..Changes::default() }, ..Step::default() },
     ];
     let shape = ElementKind::Shape(Shape::default());

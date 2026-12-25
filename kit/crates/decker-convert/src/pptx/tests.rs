@@ -64,7 +64,7 @@ pub(crate) fn sample() -> (Presentation, tempfile::TempDir) {
     presentation.push_layout(title);
     let mut content = Layout::preset("Content", Preset::Content, size);
     content.theme = Some("Ocean".into());
-    content.background = Some(color(0xff, 0xff, 0xf0));
+    content.background = Some(color(0xff, 0xff, 0xf0).into());
     content.hide_theme_elements = true;
     presentation.push_layout(content);
     first_slide(&mut presentation);
@@ -89,7 +89,7 @@ fn first_slide(presentation: &mut Presentation) {
         Paragraph { text: Text::styled("Why the sea rises", bold), align: Align::Center, ..Paragraph::default() };
     let (attrs, kind) = placeholder_box("title", Rect::new(96.0, 151.2, 768.0, 108.0), vec![title]);
     presentation.push_element(&Container::Slide(slide), attrs, kind);
-    let italic = CharStyle { italic: true, color: Some(color(0x33, 0x66, 0x99)), ..CharStyle::default() };
+    let italic = CharStyle { italic: true, color: Some(color(0x33, 0x66, 0x99).into()), ..CharStyle::default() };
     let words = Text::from_inlines(vec![Inline::run("A talk on ", CharStyle::default()), Inline::run("tides", italic)]);
     let subtitle = Paragraph { text: words, align: Align::Center, size: Some(28.0), ..Paragraph::default() };
     let (attrs, kind) = placeholder_box("subtitle", Rect::new(144.0, 280.8, 672.0, 75.6), vec![subtitle]);
@@ -117,7 +117,7 @@ fn set_notes(presentation: &mut Presentation, rank: usize, notes: Text) {
 fn second_slide(presentation: &mut Presentation) {
     let attrs = SlideAttrs {
         layout: Some("Content".into()),
-        background: Some(color(0xee, 0xee, 0xee)),
+        background: Some(color(0xee, 0xee, 0xee).into()),
         ..SlideAttrs::default()
     };
     let slide = Container::Slide(presentation.push_slide(attrs));
@@ -169,15 +169,15 @@ fn figures(presentation: &mut Presentation, slide: &Container) {
     let mut table = Table::new(2, 2);
     table.rows = vec![vec![Text::plain("Run"), Text::plain("Depth")], vec![Text::plain("1"), Text::plain("0.4")]];
     table.columns[1].align = Align::Right;
-    let fills = vec![CellFill { row: 0, column: 0, color: color(0xdd, 0xee, 0xff) }];
-    let stroke = Some(Stroke { color: color(0, 0, 0), width: 1.0 });
+    let fills = vec![CellFill { row: 0, column: 0, color: color(0xdd, 0xee, 0xff).into() }];
+    let stroke = Some(Stroke { color: color(0, 0, 0).into(), width: 1.0 });
     let table = TableBox { table, fills, stroke, size: Some(18.0) };
     let attrs = ElementAttrs { rect: Rect::new(520.0, 260.0, 300.0, 80.0), ..ElementAttrs::default() };
     presentation.push_element(slide, attrs, ElementKind::Table(table));
     let formula = Formula {
         source: "integral_0^1 f(x) dif x".into(),
         size: Some(24.0),
-        color: Some(color(0, 0, 0x80)),
+        color: Some(color(0, 0, 0x80).into()),
         ..Formula::default()
     };
     let mut attrs = ElementAttrs { rect: Rect::new(520.0, 360.0, 300.0, 60.0), ..ElementAttrs::default() };
@@ -198,8 +198,8 @@ fn third_slide(presentation: &mut Presentation) {
     );
     let ellipse = Shape {
         kind: ShapeKind::Ellipse,
-        fill: Some(color(0x20, 0x60, 0xa0)),
-        stroke: Some(Stroke { color: color(0, 0, 0), width: 2.0 }),
+        fill: Some(color(0x20, 0x60, 0xa0).into()),
+        stroke: Some(Stroke { color: color(0, 0, 0).into(), width: 2.0 }),
         body: TextBody {
             paragraphs: vec![Paragraph { align: Align::Center, ..Paragraph::plain("Crest") }],
             align: VerticalAlign::Middle,
@@ -209,7 +209,7 @@ fn third_slide(presentation: &mut Presentation) {
     };
     let arrow = Shape {
         kind: ShapeKind::Arrow,
-        stroke: Some(Stroke { color: color(0x80, 0, 0), width: 1.5 }),
+        stroke: Some(Stroke { color: color(0x80, 0, 0).into(), width: 1.5 }),
         flip: true,
         ..Shape::default()
     };
@@ -220,7 +220,7 @@ fn third_slide(presentation: &mut Presentation) {
         kind: ShapeKind::Path,
         path: vec![node(0.0, 1.0), curve, node(1.0, 1.0)],
         closed: true,
-        fill: Some(color(0xa0, 0xc0, 0xe0)),
+        fill: Some(color(0xa0, 0xc0, 0xe0).into()),
         ..Shape::default()
     };
     let mut inside = Vec::new();
@@ -324,11 +324,12 @@ fn an_svg_goes_with_a_png_of_it() {
 fn the_master_and_the_layouts_come_from_the_theme_and_the_layouts() {
     let (_, parts) = written();
     let master = part(&parts, "ppt/slideMasters/slideMaster1.xml");
-    assert!(master.contains("<a:srgbClr val=\"F4F8FB\"/>"), "the background: {master}");
+    assert!(master.contains("<p:bgPr><a:solidFill><a:schemeClr val=\"bg1\"/>"), "the background: {master}");
     assert!(master.contains("type=\"slidenum\""), "the footer's number: {master}");
     assert!(master.contains("<a:latin typeface=\"Fira Sans\"/>"), "{master}");
     let theme = part(&parts, "ppt/theme/theme1.xml");
-    assert!(theme.contains("<a:accent2><a:srgbClr val=\"008000\"/></a:accent2>"), "{theme}");
+    assert!(theme.contains("<a:lt1><a:srgbClr val=\"F4F8FB\"/></a:lt1>"), "{theme}");
+    assert!(theme.contains("<a:accent3><a:srgbClr val=\"008000\"/></a:accent3>"), "the palette: {theme}");
     let title = part(&parts, "ppt/slideLayouts/slideLayout1.xml");
     assert!(title.contains("<p:cSld name=\"Title\">"), "{title}");
     assert!(title.contains("<p:ph type=\"subTitle\" idx=\"1\"/>"), "{title}");

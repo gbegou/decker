@@ -13,6 +13,8 @@ use decker_slides::{
     ShapeKind, Size, TableBox, TypstBox, VerticalAlign, Video,
 };
 
+use decker_text::Paint;
+
 use super::elements::Shown;
 use super::page::Scene;
 use super::text::{align_value, text_style, TextStyle};
@@ -168,6 +170,10 @@ impl Writer<'_> {
             .named("header", table.header_rows)
             .named("stroke", stroke(table_box.stroke))
             .named("accent", maybe_color(scene.layout.style.accent));
+        let head = scene.colors.on_accent();
+        if table.header_rows > 0 && head != decker_slides::WHITE {
+            call = call.named("head", color(head));
+        }
         if let Some(chosen) = scene.layout.style.color {
             call = call.named("color", color(chosen));
         }
@@ -265,7 +271,7 @@ pub(super) fn formula(scene: &Scene, formula: &Formula, appearance: &Appearance)
     if let Some(size) = formula.size.or(scene.layout.style.size) {
         call = call.named("size", Value::Pt(size));
     }
-    if let Some(chosen) = appearance.color.or(formula.color).or(scene.layout.style.color) {
+    if let Some(chosen) = appearance.color.or(formula.color).or(scene.layout.style.color.map(Paint::Fixed)) {
         call = call.named("color", color(chosen));
     }
     if !formula.alt.is_empty() {

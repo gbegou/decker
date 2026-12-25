@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use decker_slides::{Operation, SlideAttrs, Visibility};
+use decker_slides::{Colors, Operation, SlideAttrs, Style, Visibility};
 use decker_text::Text;
 use roxmltree::Node;
 
@@ -58,6 +58,11 @@ impl Reader<'_> {
             relationships.values().find(|found| found.kind == "notesSlide").map(|found| found.target.clone());
         let fallback = master.map(|master| master.spots).unwrap_or_default();
         let layout_name = layout.as_ref().and_then(|layout| layout.layout.clone());
+        let mut scheme = scheme;
+        // On the blank layout a slide has no theme, and its roles other colors.
+        if layout_name.is_none() {
+            scheme.roles = Some(Colors::of(&Style::default(), None));
+        }
         let sheet = Sheet { place, relationships, scheme, placeholders, fallback, layout: layout_name.clone() };
         let tree_node = child(root, P, "cSld");
         let attrs = SlideAttrs {

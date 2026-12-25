@@ -21,7 +21,7 @@ fn talk() -> Presentation {
     presentation.meta.title = Text::plain("Tides");
     let style = PlaceholderStyle {
         size: Some(40.0),
-        color: Some(BLUE),
+        color: Some(BLUE.into()),
         align: Some(Align::Center),
         vertical: Some(VerticalAlign::Middle),
         ..PlaceholderStyle::default()
@@ -109,7 +109,7 @@ fn the_header_of_a_table_has_the_accent_and_bold_white_text() {
     let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
     let (head, rest) = slide.split_once("Depth").expect("the header");
     assert!(head.contains(" b=\"1\"") && head.contains("<a:srgbClr val=\"FFFFFF\"/>"), "{head}");
-    assert!(rest.contains("<a:srgbClr val=\"0B6E99\"/></a:solidFill></a:tcPr>"), "{rest}");
+    assert!(rest.contains("<a:schemeClr val=\"accent1\"/></a:solidFill></a:tcPr>"), "{rest}");
     // It comes back as a header, without the color decker gives it by itself.
     let back = crate::from_pptx::read(&written.bytes).expect("read").presentation;
     let ElementKind::Table(table) = &back.slides()[1].elements.last().expect("the table").kind else {

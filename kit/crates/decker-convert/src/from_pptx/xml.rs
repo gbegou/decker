@@ -13,7 +13,8 @@
 
 use std::collections::HashMap;
 
-use decker_text::Color;
+use decker_slides::Colors;
+use decker_text::{Color, Paint, Role};
 use roxmltree::Node;
 
 /// PresentationML, PowerPoint's own namespace (`p:`).
@@ -121,6 +122,8 @@ pub(super) fn chosen<'a, 'input>(node: Node<'a, 'input>) -> Option<Node<'a, 'inp
 pub(super) struct Scheme {
     /// The colors, by name.
     colors: HashMap<String, Color>,
+    /// What the roles of the theme are where the scheme is used, once the theme is read.
+    pub roles: Option<Colors>,
 }
 
 impl Scheme {
@@ -133,13 +136,39 @@ impl Scheme {
                 colors.insert(entry.tag_name().name().to_string(), color);
             }
         }
-        // The names of Office's usual mapping (`p:clrMap`).
-        for (alias, name) in [("tx1", "dk1"), ("bg1", "lt1"), ("tx2", "dk2"), ("bg2", "lt2")] {
-            if let Some(color) = colors.get(name).copied() {
-                colors.insert(alias.to_string(), color);
-            }
-        }
-        Scheme { colors }
+        let mut scheme = Scheme { colors, roles: None };
+        // The names of Office's usual mapping, for a master that has none.
+        scheme.map([("tx1", "dk1"), ("bg1", "lt1"), ("tx2", "dk2"), ("bg2", "lt2")].into_iter());
+        scheme
+    }
+
+    /// Gives names to colors of the scheme, as the mapping of a master does (`p:clrMap`): a dark
+    /// design maps its background (`bg1`) to the dark color (`dk1`).
+    pub(super) fn map<'n>(&mut self, names: impl Iterator<Item = (&'n str, &'n str)>) {
+        let found: Vec<_> = names.filter_map(|(alias, name)| Some((alias.to_string(), self.named(name)?))).collect();
+        self.colors.extend(found);
+    }
+
+    /// As [`Scheme::color_in`], but a color of the theme that decker has a role for stays one: when it is
+    /// used as it is, and the role has that very color.
+    pub(super) fn paint_in(&self, holder: Node<'_, '_>) -> Option<Paint> {
+        let node = holder.children().filter(Node::is_element).find(|node| self.color(*node).is_some())?;
+        let color = self.color(node)?;
+        Some(self.role(node, color).map_or(Paint::Fixed(color), Paint::Theme))
+    }
+
+    /// The role a color node names, `color` being the color it means.
+    fn role(&self, node: Node<'_, '_>, color: Color) -> Option<Role> {
+        let roles = self.roles.as_ref()?;
+        let changes = node.children().any(|child| child.is_element());
+        let name = node.attribute("val").filter(|_| node.tag_name().name() == "schemeClr" && !changes)?;
+        let candidates = match name {
+            "tx1" | "dk1" => vec![Role::Text, Role::Background],
+            "bg1" | "lt1" => vec![Role::Background, Role::Text],
+            "tx2" | "dk2" => vec![Role::Quiet],
+            _ => Role::ALL.into_iter().filter(|role| crate::pptx::markup::slot(*role) == name).collect(),
+        };
+        candidates.into_iter().find(|role| roles.role(*role) == color)
     }
 
     /// A color of the scheme by its name.

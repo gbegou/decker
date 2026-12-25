@@ -5043,7 +5043,7 @@
     "CellFill": {
       "properties": {
         "color": {
-          "$ref": "#/$defs/Color"
+          "$ref": "#/$defs/Paint"
         },
         "column": {
           "format": "uint",
@@ -5080,7 +5080,7 @@
         "color": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -5090,7 +5090,7 @@
         "fill": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -5154,7 +5154,7 @@
         "color": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -5164,7 +5164,7 @@
         "highlight": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -8357,7 +8357,7 @@
         "color": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -13039,7 +13039,7 @@
         "color": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -13049,7 +13049,7 @@
         "highlight": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -13340,6 +13340,16 @@
         "svg"
       ],
       "type": "object"
+    },
+    "Paint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Color"
+        },
+        {
+          "$ref": "#/$defs/Role"
+        }
+      ]
     },
     "Paragraph": {
       "properties": {
@@ -14022,7 +14032,7 @@
         "color": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -16481,6 +16491,46 @@
       ],
       "type": "object"
     },
+    "Role": {
+      "oneOf": [
+        {
+          "const": "text",
+          "type": "string"
+        },
+        {
+          "const": "background",
+          "type": "string"
+        },
+        {
+          "const": "accent",
+          "type": "string"
+        },
+        {
+          "const": "quiet",
+          "type": "string"
+        },
+        {
+          "const": "color1",
+          "type": "string"
+        },
+        {
+          "const": "color2",
+          "type": "string"
+        },
+        {
+          "const": "color3",
+          "type": "string"
+        },
+        {
+          "const": "color4",
+          "type": "string"
+        },
+        {
+          "const": "color5",
+          "type": "string"
+        }
+      ]
+    },
     "Run": {
       "properties": {
         "style": {
@@ -17090,7 +17140,7 @@
         "background": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -17197,7 +17247,7 @@
             "value": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Color"
+                  "$ref": "#/$defs/Paint"
                 },
                 {
                   "type": "null"
@@ -17930,7 +17980,7 @@
                 "color": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/Color"
+                      "$ref": "#/$defs/Paint"
                     },
                     {
                       "type": "null"
@@ -19069,7 +19119,7 @@
         "background": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -19405,7 +19455,7 @@
         "fill": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"
@@ -20013,7 +20063,7 @@
     "Stroke": {
       "properties": {
         "color": {
-          "$ref": "#/$defs/Color"
+          "$ref": "#/$defs/Paint"
         },
         "width": {
           "format": "double",
@@ -20059,6 +20109,16 @@
             "$ref": "#/$defs/Color"
           },
           "type": "array"
+        },
+        "quiet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "size": {
           "format": "double",
@@ -20196,7 +20256,7 @@
             "value": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Color"
+                  "$ref": "#/$defs/Paint"
                 },
                 {
                   "type": "null"
@@ -20219,7 +20279,7 @@
             "value": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Color"
+                  "$ref": "#/$defs/Paint"
                 },
                 {
                   "type": "null"
@@ -20479,7 +20539,7 @@
         "fill": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"

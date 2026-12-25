@@ -90,6 +90,8 @@ mod xml;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_colors;
+#[cfg(test)]
 mod tests_languages;
 #[cfg(test)]
 mod tests_powerpoint;

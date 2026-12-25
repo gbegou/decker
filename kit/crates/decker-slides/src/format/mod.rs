@@ -6,7 +6,8 @@
 //!
 //! The file is TOML, which a person can read and which compares line by line between two
 //! versions. Texts are inline Markdown, as in `document.md` (see
-//! [`decker_text::markdown`]); colors are `#rrggbb`; rectangles are
+//! [`decker_text::markdown`]); colors are `#rrggbb`, or the name of a
+//! color of the theme (`accent`, see [`decker_text::Role`]); rectangles are
 //! `[x, y, width, height]` in points (in fractions of the group, inside a group). What is
 //! empty, false or usual is not written.
 //!
@@ -112,9 +113,15 @@ pub enum FormatError {
     /// The file could not be written.
     #[error("the presentation cannot be written: {0}")]
     Write(#[from] toml::ser::Error),
-    /// A color is not written `#rrggbb`.
-    #[error("the color {0:?} cannot be read: it is written #rrggbb")]
+    /// A color is neither `#rrggbb` nor the name of a color of the theme.
+    #[error(
+        "the color {0:?} cannot be read: write #rrggbb, or text, background, accent, quiet, color1 to color5 for a \
+         color of the theme"
+    )]
     Color(String),
+    /// A color a theme or a layout gives is not `#rrggbb`: it cannot be another of the theme's.
+    #[error("the color {0:?} of a theme or a layout cannot be read: it is written #rrggbb")]
+    ThemeColor(String),
     /// An element has a `type` decker does not know.
     #[error("an element has the type {0:?}, which decker does not know")]
     Kind(String),

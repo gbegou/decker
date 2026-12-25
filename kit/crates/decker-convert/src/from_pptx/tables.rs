@@ -6,15 +6,13 @@
 //! and its color. The header is the first row when the table says so (`firstRow`).
 
 use decker_doc::{Align, Merge, Table};
-use decker_slides::{CellFill, ElementKind, PlaceholderStyle, Stroke, TableBox};
-use decker_text::{Color, Inline, InlineKind, Text};
+use decker_slides::{CellFill, Colors, ElementKind, PlaceholderStyle, Stroke, Style, TableBox};
+use decker_text::{Inline, InlineKind, Text};
 use roxmltree::Node;
 
 use super::shapes::{frame, identity, Read, Space};
 use super::xml::{child, children, descendant, number, on, points, A, P};
 use super::{Reader, Sheet};
-use crate::pptx::looks::DEFAULT_ACCENT;
-use crate::pptx::markup::OFFICE_ACCENTS;
 
 /// A table being read: the grid of texts, what is merged, filled and aligned.
 #[derive(Debug, Default)]
@@ -55,7 +53,8 @@ impl Reader<'_> {
         let header = child(grid, A, "tblPr").and_then(|properties| on(properties, "firstRow"));
         table.header_rows = usize::from(header == Some(true) && !table.rows.is_empty());
         if table.header_rows > 0 {
-            plain_header(&mut table.rows[0], &mut cells.fills, header_color(sheet));
+            let colors = sheet.scheme.roles.clone().unwrap_or_else(|| Colors::of(&Style::default(), None));
+            plain_header(&mut table.rows[0], &mut cells.fills, &colors);
         }
         let total: f64 = widths.iter().sum();
         let alike = widths.windows(2).all(|pair| (pair[0] - pair[1]).abs() <= 1.0);
@@ -99,7 +98,7 @@ impl Reader<'_> {
             texts.push(Text::from_inlines(inlines));
             let properties = child(cell, A, "tcPr");
             if let Some(fill) = properties.and_then(|properties| child(properties, A, "solidFill")) {
-                if let Some(color) = sheet.scheme.color_in(fill) {
+                if let Some(color) = sheet.scheme.paint_in(fill) {
                     cells.fills.push(CellFill { row, column, color });
                 }
             }
@@ -113,21 +112,15 @@ impl Reader<'_> {
     }
 }
 
-/// The color decker gives the header of a table of this sheet: the theme's accent, or its own where the
-/// accent is Office's.
-fn header_color(sheet: &Sheet) -> Color {
-    let office = super::xml::hex(OFFICE_ACCENTS[0]);
-    sheet.scheme.named("accent1").filter(|color| Some(*color) != office).unwrap_or(DEFAULT_ACCENT)
-}
-
-/// Takes out of a header what decker draws by itself: cells of `color`, and bold white text.
-fn plain_header(texts: &mut [Text], fills: &mut Vec<CellFill>, color: Color) {
-    fills.retain(|fill| (fill.row, fill.color) != (0, color));
-    let white = Some(Color { red: 0xff, green: 0xff, blue: 0xff });
+/// Takes out of a header what decker draws by itself: cells of the accent, and bold text of the color
+/// read on it.
+fn plain_header(texts: &mut [Text], fills: &mut Vec<CellFill>, colors: &Colors) {
+    fills.retain(|fill| fill.row != 0 || colors.color(fill.color) != colors.accent);
+    let head = Some(colors.on_accent());
     for text in texts {
         let mut inlines = text.inlines().to_vec();
         let is_plain = inlines.iter_mut().all(|inline| match &mut inline.kind {
-            InlineKind::Run(run) if run.style.bold && run.style.color == white => {
+            InlineKind::Run(run) if run.style.bold && run.style.color.map(|paint| colors.color(paint)) == head => {
                 run.style.bold = false;
                 run.style.color = None;
                 true
@@ -145,7 +138,7 @@ fn plain_header(texts: &mut [Text], fills: &mut Vec<CellFill>, color: Color) {
 fn rule(properties: Node<'_, '_>, sheet: &Sheet) -> Option<Stroke> {
     ["lnL", "lnR", "lnT", "lnB"].iter().find_map(|side| {
         let line = child(properties, A, side)?;
-        let color = sheet.scheme.color_in(child(line, A, "solidFill")?)?;
+        let color = sheet.scheme.paint_in(child(line, A, "solidFill")?)?;
         Some(Stroke { color, width: number(line, "w").map_or(0.75, points) })
     })
 }

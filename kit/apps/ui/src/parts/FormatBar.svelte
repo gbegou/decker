@@ -8,11 +8,12 @@
 -->
 <script lang="ts">
   import { addressOf, type FormatMode, openable, RED } from "../document/format";
-  import { colorOf, hexOf } from "../document/fields";
-  import type { CharStyle } from "../wire/CharStyle";
+    import type { CharStyle } from "../wire/CharStyle";
+  import type { Paint } from "../wire/Paint";
   import type { StyleChange } from "../wire/StyleChange";
   import { say } from "../words/words";
   import Icon from "../icons/Icon.svelte";
+  import ColorField from "./ColorField.svelte";
 
   interface Props {
     /** The style at the selection, as the session last told. */
@@ -30,31 +31,35 @@
   /** What the field starts with: the value at the selection when the bar opens. */
   function startValue(): string {
     if (mode === "link") return style?.link ?? "";
-    if (mode === "color") return hexOf(style?.color ?? RED);
     return style?.named ?? "";
   }
   // The value at the selection when the bar opens; edited by the person from then on.
   // svelte-ignore state_referenced_locally
   let value = $state(startValue());
+  // The color, one of its own or of the theme's.
+  // svelte-ignore state_referenced_locally
+  let color = $state<Paint>(style?.color ?? RED);
   let field: HTMLInputElement | undefined = $state();
 
   // The field takes the keyboard as soon as the bar shows.
   $effect(() => field?.focus());
 
-  /** The change the field asks for; `null` when what is typed is not a value. */
-  function change(): StyleChange | null {
+  /** The change the field asks for. */
+  function change(): StyleChange {
     if (mode === "link") return { type: "Link", value: addressOf(value) };
-    if (mode === "color") {
-      const color = colorOf(value);
-      return color ? { type: "Color", value: color } : null;
-    }
+    if (mode === "color") return { type: "Color", value: color };
     return { type: "Named", value: value.trim() || null };
   }
 
   function apply(): void {
-    const asked = change();
-    if (asked) onchange(asked);
+    onchange(change());
     onclose();
+  }
+
+  /** Takes a color. One of the theme's is meant as it is: it is given at once. */
+  function choose(chosen: Paint): void {
+    color = chosen;
+    if (typeof chosen === "string") apply();
   }
 
   /** Takes the format away: the link, the color, the style of one's own. */
@@ -82,7 +87,7 @@
 <div class="bar" role="group" aria-label={say(titles[mode])}>
   <span>{say(titles[mode])}</span>
   {#if mode === "color"}
-    <input type="color" bind:this={field} bind:value aria-label={say("format.color")} onkeydown={keyDown} />
+    <ColorField bind:field value={color} label={say("format.color")} onchange={choose} onkeydown={keyDown} />
   {:else}
     <input
       bind:this={field}

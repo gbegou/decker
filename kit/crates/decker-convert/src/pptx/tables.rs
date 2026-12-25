@@ -10,7 +10,6 @@
 
 use decker_doc::Align;
 use decker_slides::TableBox;
-use decker_text::Color;
 
 use super::elements::Placed;
 use super::markup::{emu, frame, hundredths, solid, Orientation};
@@ -79,9 +78,9 @@ impl Writer<'_> {
             None => {}
         }
         let align = grid.columns.get(column).map(|own| own.align).unwrap_or(Align::Left);
-        // The header takes the accent of the theme and bold white text, unless a cell has a color of its own.
+        // The header takes the accent of the theme and bold text read on it, unless a cell has a color of its own.
         let is_head = row < grid.header_rows;
-        let color = is_head.then_some(Color { red: 0xff, green: 0xff, blue: 0xff });
+        let color = is_head.then(|| self.on_accent(part));
         let defaults = RunDefaults { size, font: None, color, bold: is_head };
         let accent = is_head.then(|| self.accent(part));
         let text = grid.cell(row, column).cloned().unwrap_or_default();

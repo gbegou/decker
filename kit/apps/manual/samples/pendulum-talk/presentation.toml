@@ -15,13 +15,15 @@ background = "#ffffff"
 [themes.style]
 color = "#1d2a35"
 accent = "#0b5c8a"
+quiet = "#5a6b78"
+palette = ["#c4571b", "#2a7f62"]
 
 [[themes.placeholders]]
 name = "title"
 rect = [57.6, 32.0, 844.8, 70.0]
 size = 36.0
 bold = true
-color = "#0b5c8a"
+color = "accent"
 vertical = "Middle"
 
 [[themes.placeholders]]
@@ -33,7 +35,7 @@ bullets = true
 [[themes.elements]]
 type = "shape"
 rect = [57.6, 106.0, 844.8, 2.0]
-fill = "#c4571b"
+fill = "color1"
 
 [[themes.elements]]
 type = "text"
@@ -54,7 +56,7 @@ background = "#0b3d5c"
 name = "title"
 rect = [96.0, 160.0, 768.0, 100.0]
 size = 50.0
-color = "#ffffff"
+color = "background"
 vertical = "Middle"
 
 [[layouts.placeholders]]
@@ -72,7 +74,7 @@ name = "title"
 rect = [57.6, 32.0, 844.8, 70.0]
 size = 36.0
 bold = true
-color = "#0b5c8a"
+color = "accent"
 vertical = "Middle"
 
 [[layouts.placeholders]]
@@ -164,7 +166,7 @@ type = "shape"
 rect = [280.0, 300.0, 400.0, 90.0]
 shape = "Rectangle"
 fill = "#fdf0e7"
-stroke = { color = "#c4571b", width = 2.0 }
+stroke = { color = "color1", width = 2.0 }
 
 [[slides.elements.paragraphs]]
 text = "At 90°: 18 % longer"

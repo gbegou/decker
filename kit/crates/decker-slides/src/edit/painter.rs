@@ -15,7 +15,7 @@ use crate::text::TextBody;
 #[derive(Default)]
 struct CopiedStyle {
     /// Its fill: `Some(None)` is "no fill".
-    fill: Option<Option<decker_text::Color>>,
+    fill: Option<Option<decker_text::Paint>>,
     /// Its outline: `Some(None)` is "no outline".
     stroke: Option<Option<crate::style::Stroke>>,
     /// Its text: where it sits, and its first paragraph for the alignment, size and font.
@@ -23,7 +23,7 @@ struct CopiedStyle {
     /// The size of its text, for formulas, tables and outlines.
     size: Option<Option<f64>>,
     /// The color of a formula or an outline.
-    color: Option<Option<decker_text::Color>>,
+    color: Option<Option<decker_text::Paint>>,
 }
 
 /// What an element of any kind gives to the format painter.

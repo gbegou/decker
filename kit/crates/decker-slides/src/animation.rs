@@ -6,7 +6,7 @@
 //! one. Making an element appear at click 2 is a step at 0 that hides it and a step at 2
 //! that shows it ([`Step::appear`]).
 
-use decker_text::Color;
+use decker_text::Paint;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -47,9 +47,9 @@ pub struct Changes {
     /// How visible it is: 0 is not at all, 1 fully.
     pub opacity: Option<f64>,
     /// The color inside it (a shape, a text box).
-    pub fill: Option<Color>,
+    pub fill: Option<Paint>,
     /// The color of all its text (PowerPoint's "font color" emphasis).
-    pub color: Option<Color>,
+    pub color: Option<Paint>,
 }
 
 /// A change of an element at a click.
@@ -96,9 +96,9 @@ pub struct Appearance {
     /// How visible it is, from 0 to 1.
     pub opacity: f64,
     /// The color inside it, when a step set one.
-    pub fill: Option<Color>,
+    pub fill: Option<Paint>,
     /// The color of its text, when a step set one.
-    pub color: Option<Color>,
+    pub color: Option<Paint>,
 }
 
 impl Appearance {

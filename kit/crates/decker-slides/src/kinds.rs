@@ -4,7 +4,7 @@
 //! [`decker_doc::Picture`]), with what a slide adds around them.
 
 use decker_doc::{Picture, Table};
-use decker_text::Color;
+use decker_text::Paint;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -22,7 +22,7 @@ pub struct TextBox {
     /// The text.
     pub body: TextBody,
     /// The color inside the box; `None` for none.
-    pub fill: Option<Color>,
+    pub fill: Option<Paint>,
     /// The line around the box; `None` for none.
     pub stroke: Option<Stroke>,
 }
@@ -91,7 +91,7 @@ pub struct CellFill {
     /// The column, from 0.
     pub column: usize,
     /// The color inside the cell.
-    pub color: Color,
+    pub color: Paint,
 }
 
 /// A table placed on a slide.
@@ -110,7 +110,7 @@ pub struct TableBox {
 
 impl TableBox {
     /// The color of a cell, if it has one.
-    pub fn fill(&self, row: usize, column: usize) -> Option<Color> {
+    pub fn fill(&self, row: usize, column: usize) -> Option<Paint> {
         let fill = self.fills.iter().find(|fill| fill.row == row && fill.column == column)?;
         Some(fill.color)
     }
@@ -124,7 +124,7 @@ pub struct Formula {
     /// Its size, in points; `None` for the theme's size of text.
     pub size: Option<f64>,
     /// Its color; `None` for the theme's color of text.
-    pub color: Option<Color>,
+    pub color: Option<Paint>,
     /// What it says, in words, for people who listen to the PDF; empty for the words decker
     /// makes from the formula.
     #[serde(default)]
@@ -146,9 +146,9 @@ pub struct Outline {
     /// The size of its text, in points; `None` for the theme's.
     pub size: Option<f64>,
     /// The color of the other sections; `None` for gray.
-    pub color: Option<Color>,
+    pub color: Option<Paint>,
     /// The color of the current section; `None` for the theme's accent.
-    pub highlight: Option<Color>,
+    pub highlight: Option<Paint>,
     /// Whether the subsections of the current section are listed under it.
     pub subsections: bool,
 }

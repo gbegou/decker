@@ -73,8 +73,10 @@ def test_builds_are_added_checked_and_undone_whole(pres: decker.Presentation):
     assert moved["easing"] == "Linear" and moved["duration"] == 1
     formula.color_at(3, "#d03030", back_at=4)
     assert [step["changes"]["color"] for step in formula.steps[-2:]] == [
-        {"red": 208, "green": 48, "blue": 48}, {"red": 0, "green": 0, "blue": 0},
+        {"red": 208, "green": 48, "blue": 48}, "text",
     ]
+    formula.color_at(5, "accent")
+    assert formula.steps[-1]["changes"]["color"] == "accent"
     formula.disappear(5, after=True)
     assert formula.steps[-1]["trigger"] == "After"
     count = len(formula.steps)

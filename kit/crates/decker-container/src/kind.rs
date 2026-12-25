@@ -21,9 +21,12 @@ pub const PRESENTATION_EXTENSION: &str = "dks";
 /// The extension of a file of layouts: the layouts and the themes of a presentation, without its slides.
 pub const LAYOUTS_EXTENSION: &str = "dkl";
 
-/// The highest format number this version of decker reads: a document whose chapters are in files
-/// of their own.
-pub const FORMAT: u32 = 2;
+/// The highest format number this version of decker reads: a presentation painted with the colors
+/// of its theme by their names.
+pub const FORMAT: u32 = 3;
+
+/// The format of a document whose chapters are in files of their own.
+pub(crate) const CHAPTERS_FORMAT: u32 = 2;
 
 /// The first format, which everything else is written in.
 pub(crate) const FIRST_FORMAT: u32 = 1;
@@ -105,6 +108,24 @@ pub(crate) fn header(kind: Kind, format: u32) -> String {
 /// that says the same costs no more than a format number that is too careful.
 pub(crate) fn names_chapters(text: &str) -> bool {
     text.lines().any(|line| line.starts_with(":::") && line.contains(".chapter") && line.contains("file="))
+}
+
+/// The names a color of the theme has in a presentation (`fill = "accent"`). A decker that does not
+/// know them says that a color is wrong.
+const ROLES: [&str; 9] = ["text", "background", "accent", "quiet", "color1", "color2", "color3", "color4", "color5"];
+
+/// Whether the text of a presentation names a color of its theme, or gives the theme one that the
+/// first decker does not know. Looked for in the letters, as [`names_chapters`] does.
+pub(crate) fn names_roles(text: &str) -> bool {
+    let named = |rest: &str| ROLES.iter().any(|role| rest.strip_prefix(role).is_some_and(|end| end.starts_with('"')));
+    text.lines().any(|line| {
+        // A color stands after a key (`fill = "accent"`), or in a text (`{color="accent"}`), where the
+        // quotes may be escaped.
+        let line = line.replace([' ', '\\'], "");
+        let key = |key: &str| line.match_indices(key).any(|(at, _)| named(&line[at + key.len()..]));
+        let painted = ["fill=\"", "color=\"", "highlight=\"", "background=\""];
+        line.starts_with("quiet=") || painted.iter().any(|one| key(one))
+    })
 }
 
 /// What a first entry says: the format number and the kind. `None` when it is not a decker

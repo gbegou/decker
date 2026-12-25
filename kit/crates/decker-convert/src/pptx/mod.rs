@@ -101,7 +101,7 @@ use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NotationSet;
-use decker_slides::Presentation;
+use decker_slides::{Colors, Presentation, Style};
 
 use crate::anonymous::Cleaner;
 use crate::docx::formula::Symbols;
@@ -123,6 +123,8 @@ pub struct Written {
 struct Writer<'a> {
     /// The presentation.
     presentation: &'a Presentation,
+    /// The colors of the master: what the roles of the theme are in the file.
+    colors: Colors,
     /// Its folder, where its pictures are read from.
     folder: &'a Path,
     /// Its notations, if it has some: the long and short forms of its acronyms.
@@ -220,6 +222,10 @@ pub fn write(
     let (bibliography, diagnostics) = cited::bibliography(presentation, folder);
     let mut writer = Writer {
         presentation,
+        colors: presentation
+            .themes()
+            .first()
+            .map_or_else(|| Colors::of(&Style::default(), None), |theme| Colors::of(&theme.style, Some(theme))),
         folder,
         notations,
         symbols: Symbols::new(notations, &presentation.meta.language),

@@ -103,8 +103,8 @@ export function layoutAfter(model: Presentation | null, slide: SlideId | null): 
   return model.layouts.find((one) => hasPlace(one, "title") && hasPlace(one, "body"))?.name ?? used;
 }
 
-/** The colors of a theme, to show it by: its text, its accent, its palette; each once. */
-export function colorsOf(theme: Theme): string[] {
-  const { color, accent, palette } = theme.style;
-  return [...new Set([color, accent, ...palette].filter((one) => one !== null).map(hexOf))];
+/** The colors of a theme, to show it by: its text, its accent, what is quiet, its palette; each once. */
+export function shownColors(theme: Theme): string[] {
+  const { color, accent, quiet, palette } = theme.style;
+  return [...new Set([color, accent, quiet, ...palette].filter((one) => one !== null).map(hexOf))];
 }

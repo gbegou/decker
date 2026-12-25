@@ -21,7 +21,7 @@
 
 use decker_doc::Align;
 use decker_slides::{Paragraph, TextBody, VerticalAlign};
-use decker_text::{AcronymForm, Change, CharStyle, Color, Inline, InlineKind, Script, Text};
+use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Paint, Script, Text};
 
 use super::markup::{emu, hundredths, solid, xml};
 use super::{Part, Writer};
@@ -44,7 +44,7 @@ pub(super) struct RunDefaults {
     /// Their font.
     pub font: Option<String>,
     /// Their color, for those without one of their own.
-    pub color: Option<Color>,
+    pub color: Option<Paint>,
     /// Whether they are bold.
     pub bold: bool,
 }

@@ -4,7 +4,7 @@
 //! The slides are those chosen in the sorter, or the slide shown (see
 //! [`Selection::slides`]).
 
-use decker_text::{Color, Text};
+use decker_text::{Paint, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -28,7 +28,7 @@ pub enum SlideChange {
     /// The subsection it starts, or none.
     Subsection(Option<String>),
     /// Its background color; `None` for its layout's.
-    Background(Option<Color>),
+    Background(Option<Paint>),
     /// How it comes in.
     Transition(Transition),
     /// Whether it is in the talk, the handout, both, or neither.

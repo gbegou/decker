@@ -17,14 +17,16 @@
 //! as the theme) and the blank layout without a name.
 
 use decker_doc::Align;
-use decker_slides::{Element, Layout, Placeholder, PlaceholderStyle, Rect, Style, Theme, VerticalAlign};
-use decker_text::Color;
+use decker_slides::{
+    Colors, Element, Layout, Placeholder, PlaceholderStyle, Rect, Style, Theme, VerticalAlign, DEFAULT_QUIET, WHITE,
+};
+use decker_text::{Color, Paint, Role};
 use roxmltree::Node;
 
 use super::shapes::Space;
 use super::xml::{child, children, descendant, number, on, relation, Scheme, A, P};
 use super::{Reader, Sheet};
-use crate::pptx::markup::{OFFICE, OFFICE_ACCENTS};
+use crate::pptx::markup::{OFFICE, OWN_COLORS};
 
 /// A placeholder as the slides find it: by its kind and index, with its decker name,
 /// where it stands and the style of its text, the master's under the layout's.
@@ -83,7 +85,11 @@ struct ThemePart {
     name: String,
     /// Its twelve colors.
     scheme: Scheme,
-    /// The accents chosen; empty when the theme has Office's colors.
+    /// The accent chosen, and what is quiet; `None` when the theme has Office's colors or decker's.
+    accent: Option<Color>,
+    /// The second color of text, which decker keeps for what is said quietly.
+    quiet: Option<Color>,
+    /// The other accents chosen.
     palette: Vec<Color>,
     /// The fonts chosen.
     fonts: Fonts,
@@ -109,15 +115,21 @@ impl Reader<'_> {
         let root = tree.root_element();
         let relationships = self.package.relationships(part);
         let theme_part = relationships.values().find(|found| found.kind == "theme").map(|found| found.target.clone());
-        let theme_part = theme_part.map(|name| self.theme_part(&name)).unwrap_or_default();
+        let mut theme_part = theme_part.map(|name| self.theme_part(&name)).unwrap_or_default();
+        if let Some(map) = child(root, P, "clrMap") {
+            theme_part.scheme.map(map.attributes().map(|one| (one.name(), one.value())));
+        }
         let styles = text_styles(root, &theme_part.scheme);
         // The master as a theme: its colors and fonts, its background, its placeholders, its elements.
         let mut theme = Theme { name: self.unique_theme(&theme_part.name), ..Theme::default() };
         theme.style = theme_style(&styles.other, &theme_part);
+        let slide_node = child(root, P, "cSld");
+        theme.background = slide_node.and_then(|node| master_background(node, &theme_part.scheme));
+        // From here on the colors of the theme are the roles they have in it.
+        theme_part.scheme.roles = Some(Colors::of(&theme.style, Some(&theme)));
+        let styles = text_styles(root, &theme_part.scheme);
         let sheet = Sheet { place, relationships, scheme: theme_part.scheme.clone(), ..Sheet::default() };
-        let tree_node = child(root, P, "cSld");
-        theme.background = tree_node.and_then(|node| background(node, &sheet.scheme));
-        let (spots, others) = self.spots(&sheet, tree_node, true);
+        let (spots, others) = self.spots(&sheet, slide_node, true);
         for spot in &spots {
             let base = match spot.kind.as_str() {
                 "title" => &styles.title,
@@ -265,7 +277,9 @@ impl Reader<'_> {
             ThemePart { name: root.attribute("name").unwrap_or("Theme").to_string(), ..ThemePart::default() };
         if let Some(colors) = descendant(root, A, "clrScheme") {
             found.scheme = Scheme::read(colors);
-            if colors.attribute("name") != Some(OFFICE) {
+            if !matches!(colors.attribute("name"), Some(OFFICE | OWN_COLORS)) {
+                found.accent = found.scheme.named("accent1");
+                found.quiet = found.scheme.named("dk2").filter(|quiet| *quiet != DEFAULT_QUIET);
                 found.palette = palette(&found.scheme);
             }
         }
@@ -303,18 +317,14 @@ fn unique(name: &str, taken: impl Fn(&str) -> bool) -> String {
     candidate
 }
 
-/// The accents of a theme's colors that are a choice: those after the last that
-/// differs from Office's are left out, as decker's export pads the palette with them.
+/// The palette of a theme's colors: the accents after the first. The last ones equal to the first are
+/// left out, as decker's export fills the places of a shorter palette with it.
 fn palette(scheme: &Scheme) -> Vec<Color> {
-    let mut accents: Vec<Color> = (1..=6).filter_map(|rank| scheme.named(&format!("accent{rank}"))).collect();
-    while let Some(last) = accents.last() {
-        let office = OFFICE_ACCENTS.get(accents.len() - 1).and_then(|value| super::xml::hex(value));
-        if Some(*last) != office {
-            break;
-        }
-        accents.pop();
+    let mut others: Vec<Color> = (2..=6).filter_map(|rank| scheme.named(&format!("accent{rank}"))).collect();
+    while others.last().is_some_and(|last| Some(*last) == scheme.named("accent1")) {
+        others.pop();
     }
-    accents
+    others
 }
 
 /// The `p:ph` of a shape, if it is a placeholder.
@@ -401,7 +411,7 @@ fn level_style(level: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
     if let Some(run) = child(level, A, "defRPr") {
         style.size = number(run, "sz").map(|size| size / 100.0);
         style.bold = on(run, "b");
-        style.color = child(run, A, "solidFill").and_then(|fill| scheme.color_in(fill));
+        style.color = child(run, A, "solidFill").and_then(|fill| scheme.paint_in(fill));
         style.font = child(run, A, "latin").and_then(|latin| latin.attribute("typeface")).map(String::from);
     }
     style
@@ -429,8 +439,9 @@ fn theme_style(other: &PlaceholderStyle, theme: &ThemePart) -> Style {
     Style {
         font,
         size: other.size,
-        color: other.color,
-        accent: theme.palette.first().copied(),
+        color: other.color.and_then(Paint::fixed),
+        accent: theme.accent,
+        quiet: theme.quiet,
         palette: theme.palette.clone(),
     }
 }
@@ -440,7 +451,7 @@ fn theme_style(other: &PlaceholderStyle, theme: &ThemePart) -> Style {
 fn minus(style: &PlaceholderStyle, theme: &Style) -> PlaceholderStyle {
     PlaceholderStyle {
         size: style.size.filter(|size| Some(*size) != theme.size),
-        color: style.color.filter(|color| Some(*color) != theme.color),
+        color: style.color.filter(|own| *own != Paint::Theme(Role::Text) && own.fixed() != theme.color),
         font: style.font.clone().filter(|font| !font.starts_with('+') && Some(font) != theme.font.as_ref()),
         ..style.clone()
     }
@@ -448,8 +459,18 @@ fn minus(style: &PlaceholderStyle, theme: &Style) -> PlaceholderStyle {
 
 /// The background color of a slide, a layout or a master (`p:bg` in `p:cSld`): one of
 /// its own (`p:bgPr`) only; a reference to the theme's backgrounds is none.
-pub(super) fn background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
+pub(super) fn background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Paint> {
     let properties = child(child(tree_node, P, "bg")?, P, "bgPr")?;
     let fill = child(properties, A, "solidFill")?;
-    scheme.color_in(fill)
+    scheme.paint_in(fill)
+}
+
+/// The background of a master. One that refers to the theme's backgrounds is that color; white, which
+/// slides have anyway, is none.
+fn master_background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
+    let referred = || {
+        let reference = child(child(tree_node, P, "bg")?, P, "bgRef")?;
+        scheme.color_in(reference).filter(|color| *color != WHITE)
+    };
+    background(tree_node, scheme).and_then(Paint::fixed).or_else(referred)
 }

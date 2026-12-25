@@ -7,6 +7,7 @@
 
 use crate::inline::{Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem};
 use crate::inline::{IndexMark, InlineKind, Reference, ReferenceForm, Revision};
+use crate::paint::Paint;
 use crate::style::{CharStyle, Color};
 
 use super::atoms::INDEX_LEVELS;
@@ -281,13 +282,13 @@ fn styled(mut style: CharStyle, attrs: &Attrs) -> CharStyle {
     style.code |= attrs.has("code");
     style.strike |= attrs.has("strike");
     if attrs.has("mark") {
-        style.highlight = Some(MARK);
+        style.highlight = Some(MARK.into());
     }
     // `and_then` goes on with the value if there is one: here, reads it as a color.
-    if let Some(color) = attrs.get("color").and_then(Color::from_hex) {
+    if let Some(color) = attrs.get("color").and_then(Paint::parse) {
         style.color = Some(color);
     }
-    if let Some(color) = attrs.get("highlight").and_then(Color::from_hex) {
+    if let Some(color) = attrs.get("highlight").and_then(Paint::parse) {
         style.highlight = Some(color);
     }
     if let Some(name) = attrs.get("style") {

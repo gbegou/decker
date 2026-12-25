@@ -42,6 +42,7 @@
   import SlideInspector from "$ui/parts/slides/SlideInspector.svelte";
   import Sorter from "$ui/parts/slides/Sorter.svelte";
   import { NEW_FORMULA, textWith } from "$ui/document/atoms";
+  import { provideColors } from "$ui/slides/colors";
   import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
   import { slidesPdf } from "$ui/document/pdfSubject";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
@@ -89,6 +90,9 @@
     onlayouts: () => void;
   }
   let { backend, presentation, fresh = false, onopen, oncreate, onopenat, onclose, onmoved, onimport, onsettings, onlayouts }: Props = $props();
+
+  // The color fields of the window offer the colors of the theme first.
+  provideColors(() => presentation.colors);
 
   /** The canvas, to give it the keyboard back after a click elsewhere. */
   let canvas: SlideCanvas | undefined = $state();

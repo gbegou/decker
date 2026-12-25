@@ -6,7 +6,7 @@
 //! gives its own rectangle.
 
 use decker_doc::{Picture, Table};
-use decker_text::Color;
+use decker_text::{Paint, Role};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -16,13 +16,9 @@ use crate::element::{ElementAttrs, ElementKind, Part};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{Formula, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
-use crate::presentation::{Container, Presentation};
 use crate::shape::{PathNode, Polygon, Shape, ShapeKind};
 use crate::style::Stroke;
 use crate::text::{Paragraph, TextBody};
-
-/// The color of a new shape when the theme has no accent: a calm blue.
-const BLUE: Color = Color { red: 0x3F, green: 0x74, blue: 0xE0 };
 
 /// The most rows and columns a new table is given: more is a table for a document.
 const LARGEST_TABLE: (usize, usize) = (30, 12);
@@ -84,24 +80,18 @@ fn part_of(size: Size, x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect::new(x * size.width, y * size.height, width * size.width, height * size.height)
 }
 
-/// The color that stands out on a slide: its theme's accent, else blue.
-pub(super) fn accent(presentation: &Presentation, container: &Container) -> Color {
-    let layout = match container {
-        Container::Slide(slide) => presentation.slide(*slide).and_then(|slide| presentation.layout_of(slide)),
-        _ => None,
-    };
-    layout.and_then(|layout| layout.style.accent).unwrap_or(BLUE)
-}
+/// What a new shape is painted with: the accent of the theme, whichever it is.
+pub(super) const ACCENT: Paint = Paint::Theme(Role::Accent);
 
 /// A shape of a kind: filled for a surface, a line for a line. A path starts as a
 /// triangle, to be reshaped.
-fn shape(kind: ShapeKind, size: Size, color: Color) -> (Rect, ElementKind) {
-    let filled = Shape { kind, fill: Some(color), ..Shape::default() };
+fn shape(kind: ShapeKind, size: Size) -> (Rect, ElementKind) {
+    let filled = Shape { kind, fill: Some(ACCENT), ..Shape::default() };
     let (rect, shape) = match kind {
         ShapeKind::Rectangle => (part_of(size, 0.35, 0.35, 0.3, 0.3), filled),
         ShapeKind::Ellipse => (part_of(size, 0.4, 0.35, 0.2, 0.3), filled),
         ShapeKind::Line | ShapeKind::Arrow => {
-            let line = Shape { kind, stroke: Some(Stroke { color, width: 3.0 }), ..Shape::default() };
+            let line = Shape { kind, stroke: Some(Stroke { color: ACCENT, width: 3.0 }), ..Shape::default() };
             (part_of(size, 0.35, 0.5, 0.3, 0.0), line)
         }
         ShapeKind::Path => {
@@ -126,19 +116,19 @@ fn table(rows: usize, columns: usize, size: Size) -> (Rect, ElementKind) {
 }
 
 /// The content of a new element and the rectangle it suits on a slide of a size.
-fn made(what: NewElement, size: Size, color: Color) -> (Rect, ElementKind) {
+fn made(what: NewElement, size: Size) -> (Rect, ElementKind) {
     match what {
         NewElement::Text => {
             let body = TextBody { paragraphs: vec![Paragraph::default()], ..TextBody::default() };
             (part_of(size, 0.1, 0.4, 0.8, 0.15), ElementKind::Text(TextBox { body, ..TextBox::default() }))
         }
-        NewElement::Shape(kind) => shape(kind, size, color),
+        NewElement::Shape(kind) => shape(kind, size),
         NewElement::Polygon(polygon) => {
             let outline = Shape {
                 kind: ShapeKind::Path,
                 path: polygon.path(),
                 closed: true,
-                fill: Some(color),
+                fill: Some(ACCENT),
                 ..Shape::default()
             };
             // A callout and an arrow are wider than tall; the others fit a square.
@@ -203,8 +193,7 @@ impl Editor<'_> {
             NewElement::Table { .. } => Some(Part::Cell { row: 0, column: 0 }),
             _ => None,
         };
-        let color = accent(self.presentation, &container);
-        let (suited, kind) = made(what, self.presentation.settings.size, color);
+        let (suited, kind) = made(what, self.presentation.settings.size);
         // A person or a program that chose a place gets it; else the new element looks for one.
         let (place, taken) =
             rect.map_or_else(|| room(self.presentation, &container, &kind, suited), |rect| (rect, None));

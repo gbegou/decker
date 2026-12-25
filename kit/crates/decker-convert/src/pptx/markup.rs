@@ -9,7 +9,7 @@
 //! layouts and placeholders are PresentationML (`p:`).
 
 use decker_slides::{Rect, Stroke};
-use decker_text::Color;
+use decker_text::{Color, Paint, Role};
 
 pub(super) use crate::docx::markup::{emu, HEAD};
 pub(super) use crate::math::omml::xml;
@@ -29,9 +29,9 @@ pub(super) const NAMESPACES: &str = "xmlns:a=\"http://schemas.openxmlformats.org
 /// The namespace of DrawingML alone, for the theme part.
 pub(super) const DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
-/// The colors of Office's own theme, `accent1` to `accent6`: a theme without colors
-/// of its own is written with them, and the importer takes them as no choice.
-pub(crate) const OFFICE_ACCENTS: [&str; 6] = ["4472C4", "ED7D31", "A5A5A5", "FFC000", "5B9BD5", "70AD47"];
+/// The name of the colors of a theme that chose none: decker's own, which the importer takes as no
+/// choice either.
+pub(crate) const OWN_COLORS: &str = "decker";
 
 /// The name Office gives its own colors and fonts in a theme: what is so named is not
 /// a choice of the presentation's (see `from_pptx`).
@@ -59,19 +59,44 @@ pub(super) fn share(fraction: f64) -> i64 {
     (fraction * 100_000.0).round() as i64
 }
 
-/// A color as DrawingML writes it: `<a:srgbClr val="1F4E79"/>`.
-pub(super) fn rgb(color: Color) -> String {
-    format!("<a:srgbClr val=\"{}\"/>", crate::docx::markup::color(color))
+/// The name DrawingML has for the color of a role: those of text and backgrounds are the names the
+/// master maps (`p:clrMap`), and the palette follows the accent.
+pub(crate) fn slot(role: Role) -> &'static str {
+    match role {
+        Role::Text => "tx1",
+        Role::Background => "bg1",
+        Role::Quiet => "tx2",
+        Role::Accent => "accent1",
+        Role::Color1 => "accent2",
+        Role::Color2 => "accent3",
+        Role::Color3 => "accent4",
+        Role::Color4 => "accent5",
+        Role::Color5 => "accent6",
+    }
+}
+
+/// A color as DrawingML writes it: `<a:srgbClr val="1F4E79"/>`, or `<a:schemeClr val="accent1"/>` for a
+/// color of the theme.
+pub(super) fn rgb(paint: impl Into<Paint>) -> String {
+    match paint.into() {
+        Paint::Fixed(color) => format!("<a:srgbClr val=\"{}\"/>", hex(color)),
+        Paint::Theme(role) => format!("<a:schemeClr val=\"{}\"/>", slot(role)),
+    }
+}
+
+/// A color as six hexadecimal digits.
+pub(super) fn hex(color: Color) -> String {
+    crate::docx::markup::color(color)
 }
 
 /// A fill of one color.
-pub(super) fn solid(color: Color) -> String {
+pub(super) fn solid(color: impl Into<Paint>) -> String {
     format!("<a:solidFill>{}</a:solidFill>", rgb(color))
 }
 
 /// The inside of a shape: a color, or nothing. "Nothing" is written, so that the shape
 /// does not take the style of the theme's shapes.
-pub(super) fn fill(color: Option<Color>) -> String {
+pub(super) fn fill(color: Option<Paint>) -> String {
     color.map_or_else(|| String::from("<a:noFill/>"), solid)
 }
 

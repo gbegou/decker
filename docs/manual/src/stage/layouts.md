@@ -19,8 +19,22 @@ slide made on that theme: "Title slide", "Title and content". Change one, and ev
 - Under **Style**: font, size, colors, background. The **Text size** of the theme is that of the texts and the
   formulas; tables are a quarter smaller; a title has its own, under **Placeholders**.
 
+## The colors of the theme
+
+A theme has a few colors: **Text color**, **Accent color**, **Quiet color** (the foot, a subtitle), **Background**, and up to
+five **Other colors**. Wherever you choose a color, on a slide or in a layout, they come first, as small squares:
+
+![The colors of the theme in the panel of a shape](../images/stage-colors.png)
+
+- What has one of these colors **follows the theme**: change the accent, and the shapes, the titles of sections and the
+  headers of tables change with it.
+- A color taken with **Other color**, after the squares, stays as you chose it.
+- They are also the colors of the theme in PowerPoint, in a file you export or import.
+
+## The font
+
 A new presentation is in **Fira Sans**, a font made to be read on a screen, and its formulas in Fira Math. To
-change it, click a theme in this view and choose another **Font**: the list has those that come with decker and those
+change it, click a theme among the layouts and themes and choose another **Font**: the list has those that come with decker and those
 of the `fonts` folder of the presentation.
 
 **New layout** and **New theme** start another.

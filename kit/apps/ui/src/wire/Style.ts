@@ -27,6 +27,11 @@ color: Color | null,
  */
 accent: Color | null, 
 /**
- * The colors offered by the color pickers, the accent first.
+ * What is said quietly (the foot, a subtitle); `None` for a gray.
+ */
+quiet: Color | null, 
+/**
+ * Other colors that go together, five at most: the roles `color1` to `color5` of what is
+ * painted with the theme's colors (see [`crate::Colors`]).
  */
 palette: Array<Color>, };

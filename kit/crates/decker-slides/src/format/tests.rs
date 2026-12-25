@@ -132,7 +132,7 @@ fn themes_and_layouts_come_back() {
     layout.hide_theme_elements = true;
     layout.placeholders[1].rect = None;
     layout.placeholders[1].style = PlaceholderStyle {
-        color: Some(color("#333333")),
+        color: Some(color("#333333").into()),
         vertical: Some(VerticalAlign::Middle),
         align: Some(Align::Right),
         ..PlaceholderStyle::default()
@@ -149,8 +149,8 @@ fn table_box() -> TableBox {
     table.columns[1].width = Some(0.25);
     table.merges.push(Merge { row: 1, column: 0, rows: 1, columns: 2 });
     table.caption = text("The runs");
-    let stroke = Some(Stroke { color: color("#000000"), width: 0.75 });
-    let fills = vec![CellFill { row: 0, column: 1, color: color("#eeeeee") }];
+    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
+    let fills = vec![CellFill { row: 0, column: 1, color: color("#eeeeee").into() }];
     TableBox { table, fills, stroke, size: Some(14.0) }
 }
 
@@ -168,7 +168,7 @@ fn body() -> TextBody {
 
 /// One element of each kind but groups, with most of their fields set.
 fn every_kind() -> Vec<ElementKind> {
-    let stroke = Some(Stroke { color: color("#000000"), width: 0.75 });
+    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
     let body = body();
     let picture = Picture {
         source: "figures/wave.png".into(),
@@ -182,7 +182,7 @@ fn every_kind() -> Vec<ElementKind> {
         ElementKind::Text(TextBox {
             placeholder: Some("body".into()),
             body: body.clone(),
-            fill: Some(color("#ffffff")),
+            fill: Some(color("#ffffff").into()),
             stroke,
         }),
         ElementKind::Picture(PictureBox {
@@ -202,7 +202,7 @@ fn every_kind() -> Vec<ElementKind> {
         }),
         ElementKind::Shape(Shape {
             kind: ShapeKind::Path,
-            fill: Some(color("#00ff00")),
+            fill: Some(color("#00ff00").into()),
             stroke,
             body,
             flip: true,
@@ -214,14 +214,14 @@ fn every_kind() -> Vec<ElementKind> {
         ElementKind::Formula(Formula {
             source: "E = m c^2".into(),
             size: Some(30.0),
-            color: Some(color("#123456")),
+            color: Some(color("#123456").into()),
             alt: "energy".into(),
         }),
         ElementKind::Typst(TypstBox { source: "#import \"@preview/cetz:0.3.4\"\n#cetz.canvas({})".into() }),
         ElementKind::Outline(Outline {
             size: Some(20.0),
             color: None,
-            highlight: Some(color("#ff0000")),
+            highlight: Some(color("#ff0000").into()),
             subsections: false,
         }),
         ElementKind::Outline(Outline::default()),
@@ -234,7 +234,7 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
     let transition = Transition { effect: Effect::Fade, duration: 0.5 };
     let slide = presentation.push_slide(SlideAttrs {
         name: "first".into(),
-        background: Some(color("#101010")),
+        background: Some(color("#101010").into()),
         transition,
         visibility: Visibility::TalkOnly,
         ..SlideAttrs::default()
@@ -245,8 +245,8 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
             rect: Some(Rect::new(1.0, 2.0, 3.0, 4.0)),
             rotation: Some(90.0),
             opacity: Some(0.5),
-            fill: Some(color("#ff00ff")),
-            color: Some(color("#00ffff")),
+            fill: Some(color("#ff00ff").into()),
+            color: Some(color("#00ffff").into()),
         },
         duration: 1.0,
         delay: 0.25,

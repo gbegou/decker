@@ -87,11 +87,11 @@ impl Writer<'_> {
         if style.underline || style.strike {
             self.packages.insert("ulem");
         }
-        if let Some(color) = style.color {
+        if let Some(color) = style.color.and_then(decker_text::Paint::fixed) {
             self.packages.insert("xcolor");
             out = format!("\\textcolor[HTML]{{{}}}{{{out}}}", hex(color));
         }
-        if let Some(color) = style.highlight {
+        if let Some(color) = style.highlight.and_then(decker_text::Paint::fixed) {
             self.packages.insert("xcolor");
             out = format!("\\colorbox[HTML]{{{}}}{{{out}}}", hex(color));
         }

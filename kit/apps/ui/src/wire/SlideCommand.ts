@@ -2,7 +2,6 @@
 import type { Alignment } from "./Alignment";
 import type { Axis } from "./Axis";
 import type { Clipboard } from "./Clipboard";
-import type { Color } from "./Color";
 import type { Column } from "./Column";
 import type { Crop } from "./Crop";
 import type { ElementAttrs } from "./ElementAttrs";
@@ -14,6 +13,7 @@ import type { Metadata } from "./Metadata";
 import type { NewElement } from "./NewElement";
 import type { NewSlide } from "./NewSlide";
 import type { Order } from "./Order";
+import type { Paint } from "./Paint";
 import type { ParagraphChange } from "./ParagraphChange";
 import type { PathNode } from "./PathNode";
 import type { Point } from "./Point";
@@ -92,7 +92,7 @@ column: number,
 /**
  * The color; `None` for none.
  */
-color: Color | null, } } | { "type": "CropPicture", "value": { 
+color: Paint | null, } } | { "type": "CropPicture", "value": { 
 /**
  * All that is cut off its edges.
  */

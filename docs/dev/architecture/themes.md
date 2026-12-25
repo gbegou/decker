@@ -8,13 +8,10 @@ one theme. [What is left to the owner](#to-decide) is at the end. How layouts an
 In short:
 
 1. **Show each layout as a picture**, where layouts are edited and where a slide takes one. Small, and useful at once.
-2. **Make a theme something one can change.** Today it is not: the colors of the starting theme are written in each
+2. **Make a theme something one can change.** It was not: the colors of the starting theme were written in each
    layout and each shape. This comes before any second theme.
 3. **Then offer four themes**, shown on the person's own slides.
 4. **Write does not get themes.** Its **Template** is that choice already.
-
-The picture below is a mock-up: the window is that of the app, and the slides in it were drawn by decker, from
-presentations written by hand for this page. Only their arrangement in the window is made up.
 
 ## Pictures of layouts
 
@@ -33,11 +30,11 @@ A theme is what one changes to give the same slides another appearance: fonts, c
 slide. The content stays, and so does the layout of each slide.
 
 The model has this (`Theme`, `Layout::resolved`), and **Apply layouts…** replaces a theme by that of another file.
-Four things stopped it from working. Three are corrected (steps 2 and 3):
+Four things stopped it from working. They are corrected (steps 2 to 4):
 
 | What happened | Why | What to do |
 |---|---|---|
-| In a new presentation, change **Accent color** of the theme: only the header of a table changes. The bar of the title slide, the rule under titles and the section slides stay blue | The starting theme writes the color itself in each layout and shape (`starter.rs`) | **Colors by role**, below |
+| In a new presentation, change **Accent color** of the theme: only the header of a table changes. The bar of the title slide, the rule under titles and the section slides stay blue | The starting theme wrote the color itself in each layout and shape (`starter.rs`) | **Built**: [colors by role](#colors-by-role) |
 | Change **Text size** of the theme: nothing changed in the talk that was tried | Each layout repeated the size, the weight and the color of its title and text, though they are those of the theme | **Built.** The starting layouts, and those that are added, say only what differs; so do the places of the theme's titles and texts. In the panel of a layout, **Reset to theme** takes back what it changed |
 | Apply a theme whose titles are elsewhere: the titles of the slides stayed where they were | Each text box keeps a rectangle of its own; only **Layout** in the panel of a slide moved it | **Built.** A box still at the place its old layout gave it moves to the new one. A box the person moved stays, and **Reset to layout** puts it back |
 | On a dark background, the caption of a picture was black, and so are the axes of a figure with no background | A caption did not take the text color of the theme. The figure is a file, with colors of its own | **Built** for the caption. For figures, see [Dark slides](#dark-slides-and-figures) |
@@ -47,34 +44,53 @@ for this page.
 
 ### Colors by role
 
-A color in a slide, a layout or a theme is either a fixed color or **one of the theme's**:
+**Built** (step 4). A color in a slide, a layout or a theme is either a fixed color or **one of the theme's**:
 
 ```toml
 [themes.style]
 color = "#1c2130"          # the role "text"
 accent = "#1f4e8c"
-quiet = "#565e70"          # new
+quiet = "#565e70"
 palette = ["#1b7a74", "#bf730c", "#b3322c", "#694e9e"]
 
 [[themes.elements]]
 type = "shape"
-fill = "accent"            # was "#1f4e8c"
+fill = "accent"
 ```
 
-- The roles: `text`, `background`, `accent`, `quiet` (the foot, a subtitle), and `color1` to `color4` of the palette.
-- The color field first offers the theme's colors, then **Other color…**. The palette is in the model today and shown
-  nowhere.
-- A word colored with a role follows the theme. A word given a fixed color keeps it.
-- PowerPoint has the same idea. Its theme colors are read as fixed ones today; they could stay roles both ways.
-- Files written so far go on opening: a fixed color stays valid. An older decker refuses a file with
-  roles. For a `.dks` file the number of its format goes up, so that it says "saved by a newer version"; a folder has no
-  such number, and the older decker would only say that a color is wrong.
+- **The roles**: `text`, `background`, `accent`, `quiet` (the foot, a subtitle), and `color1` to `color5` of the palette:
+  as many as PowerPoint has. In a text: `[tide]{color="accent"}`.
+- **What a role is**: what the layout of the slide says, else its theme, else black on white with decker's blue. A role the
+  palette is too short for is the accent, so that no word disappears when the theme changes. `background` is always that of the
+  theme, so that a title in `background` is read on a slide filled with the accent.
+- **What gives the roles** (the colors of a theme, and of a layout that changes them) is always a fixed color. Everything
+  else can be a role: text and highlight, fill and outline, cells, formulas, outlines, builds, the background of a slide or a
+  layout.
+- **In the window**, a color field shows the theme's colors as small squares, then **Other color**. A new shape has the
+  accent. The panel of a theme has **Quiet color** and **Other colors**; only the last color can be removed, since taking
+  another would give its slides the next one.
+- A word colored with a role follows the theme. A word given a fixed color keeps it, the same color included.
+- **The header of a table** is white on the accent; where that cannot be read, as on the light accent of a dark theme,
+  the background or the text of the theme, whichever is read best.
+- **PowerPoint** has the same idea, and the roles go both ways: see [Formats](formats.md).
+- **Python** takes the names where it takes a color: `formula.color_at(3, "accent")`.
+- **An assistant** (MCP) gives them by name too: `edit_presentation` says which there are.
+- **Files written so far go on opening**: a fixed color stays valid. A `.dks` file with roles has a higher
+  [format number](files.md), so that an older decker says "saved by a newer version". A folder has no such number, and
+  the older decker only says that a color is wrong.
+- **decker Write** has no theme: a color of one, in a text brought from slides, is no color there.
 
-This is the larger part of the work, because colors are in texts, shapes, tables, builds, the exporters and Python.
+In the code: `decker_text::Paint` (a color or a `Role`), and `decker_slides::Colors`, which says what each role is on the slides of
+a layout. The typesetter puts the colors in the place of the roles before it draws a slide (`Slide::painted`), so nothing after it
+knows them. The window does the same for its color fields in `slides/colors.ts`.
 
 ## The themes to offer
 
-![Four themes on the person's own slides](images/themes-themes.png)
+![Four themes on the slides of one talk](images/themes-themes.png)
+
+The picture is made with the real program: one talk, whose theme alone changes. **Night** and **Banner** also change a layout
+or two, so a theme is offered with its layouts, as in a `.dkl` file: the slides that start a section would dazzle in the light accent
+of **Night**, and the opening slide of **Banner** is in the color of the band.
 
 **Slide, Change theme…** shows each theme on three slides of the open talk: a choice made on one's own formulas and
 figures, not on a sample. **Open file…** takes the theme of a `.dkl` file or of another talk, and is what **Apply
@@ -94,11 +110,10 @@ layouts…** is now. One undo takes it back.
 
 ### Dark slides and figures
 
-The picture above shows the trouble with **Night**: the axes of the plot vanish, since the file has black lines and no
+The picture above shows the trouble with **Night** (its last slide): the axes of the plot vanish, since the file has black lines and no
 background. decker cannot recolor a figure and be right. Proposed: a theme may say that pictures without a background
 stand on a white plate, with a check box in the panel of a picture to remove it.
-In Python, the colors of the theme could be read (`pres.theme.palette`), so that a script draws the
-figure for the talk.
+In Python, the colors of the theme could be read, so that a script draws the figure for the talk.
 
 ## Why Write does not share them
 
@@ -122,15 +137,13 @@ What can be shared, without a shared theme:
 | 1 | Pictures of layouts, in the three places | small | **built** |
 | 2 | The starting layouts say only what differs; captions take the text color | small | **built** |
 | 3 | A box follows its layout when the person did not move it | small, but changes how a talk behaves | **built** |
-| 4 | Colors by role: format, field, PowerPoint, Python | large | yes: the accent color works |
+| 4 | Colors by role: format, field, PowerPoint, Python | large | **built** |
 | 5 | **Change theme…** with four themes | medium | needs 2, 3 and 4 |
 | 6 | The white plate behind figures | small | with **Night** |
 
 ## To decide
 
-Steps 1 to 4 are being built without waiting: they correct what is there, and nobody has a talk made with decker that an
-older one must open. Left to the owner:
+Steps 1 to 4 are built. Step 5 waits for the owner:
 
-1. **The four themes**: their names, their colors, their number. An institute's theme could be made with them as a first
-   test.
+1. **The four themes**: their names, their colors, their number. The picture above is a first draft.
 2. **No themes in Write**, for the reasons above, unless the owner sees one.

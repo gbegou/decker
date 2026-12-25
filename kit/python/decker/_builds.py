@@ -63,12 +63,19 @@ def filled(kind: dict[str, Any], rows: list[list[str]], header: bool) -> dict[st
     return kind
 
 
-def color(value: str | tuple[int, int, int]) -> dict[str, int]:
-    """A color as the program takes one, from ``"#d03030"`` or ``(208, 48, 48)``."""
+#: The colors of a theme, by what they are for: what takes one follows the theme.
+ROLES = ("text", "background", "accent", "quiet", "color1", "color2", "color3", "color4", "color5")
+
+
+def color(value: str | tuple[int, int, int]) -> str | dict[str, int]:
+    """A color as the program takes one, from ``"#d03030"``, ``(208, 48, 48)`` or the name of a
+    color of the theme (``"accent"``, see :data:`ROLES`)."""
+    if value in ROLES:
+        return str(value)
     if isinstance(value, str):
         found = re.fullmatch(r"#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", value.strip())
         if not found:
-            raise ValueError(f"{value!r} is not a color. Write it like '#d03030'.")
+            raise ValueError(f"{value!r} is not a color. Write it like '#d03030', or use one of: {', '.join(ROLES)}.")
         red, green, blue = (int(part, 16) for part in found.groups())
     else:
         red, green, blue = value

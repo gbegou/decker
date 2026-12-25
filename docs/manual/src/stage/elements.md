@@ -23,7 +23,8 @@ there. On a full slide it lands on top; drag it where you want it.
 ## The panel of an element
 
 A click selects an element. The panel shows its place and size in points (a slide is 960 by 540), its
-colors, and what is special to its kind.
+colors, and what is special to its kind. The first colors offered are
+[those of the theme](layouts.md#the-colors-of-the-theme).
 
 ![A shape and its panel](../images/stage-element.png)
 

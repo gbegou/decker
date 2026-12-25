@@ -34,6 +34,23 @@ written on the masters and layouts, so a file edited in PowerPoint keeps its the
 builds and transitions are PowerPoint's own. On the way in, what a theme or a layout
 already says is not repeated on the slide.
 
+A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) is a color of the theme in PowerPoint too, both ways:
+
+| In decker | In the theme part | On a slide |
+|---|---|---|
+| `text`, `background` | `dk1`, `lt1` | `tx1`, `bg1` |
+| `quiet` | `dk2` | `tx2` |
+| `accent` | `accent1` | `accent1` |
+| `color1` to `color5` | `accent2` to `accent6` | `accent2` to `accent6` |
+
+- The file has one slide master, made from the first theme. A layout or a slide with other colors (of another theme, or a
+  layout that changes them) is written with the colors themselves, as its roles would name those of the master.
+- A theme without colors is written with decker's own, under the name `decker`; read back, that name is no choice, and
+  neither is `Office`.
+- On the way in, a color of the theme stays a role only when it is used as it is. One made lighter or darker
+  (`lumMod`, `tint`) is a fixed color, since decker has no such change. The names follow the mapping of the master
+  (`p:clrMap`), so the text of a dark design is its text.
+
 Formulas have their own modules under `math`: `latex` and `omml` write a formula (Typst
 math) as LaTeX and as Word's math, `from_latex` and `from_omml` read them. Typst's own
 parser reads the formula, and Typst's own table of symbols (`math/symbols.rs`) names

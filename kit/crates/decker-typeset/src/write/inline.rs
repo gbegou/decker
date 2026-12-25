@@ -239,6 +239,8 @@ fn acronym_call(acronym: &Acronym) -> Call {
 /// Characters in their style: each trait of the style is a function around them.
 fn styled(mut content: Content, style: &CharStyle, defined: bool) -> Content {
     let color = |color: decker_text::Color| Call::new("rgb").arg(color.to_hex());
+    // A document has no theme: a color of one, pasted from slides, is none here. Those of slides
+    // were given their colors before.
     if style.code {
         content = content.inside("decker.code");
     }
@@ -258,7 +260,7 @@ fn styled(mut content: Content, style: &CharStyle, defined: bool) -> Content {
             content = content.inside(function);
         }
     }
-    if let Some(fill) = style.color {
+    if let Some(fill) = style.color.and_then(decker_text::Paint::fixed) {
         content = wrap(Call::new("text").named("fill", color(fill)), content);
     }
     // Lines over the text come after its color, so that they take it.
@@ -267,7 +269,7 @@ fn styled(mut content: Content, style: &CharStyle, defined: bool) -> Content {
             content = content.inside(function);
         }
     }
-    if let Some(fill) = style.highlight {
+    if let Some(fill) = style.highlight.and_then(decker_text::Paint::fixed) {
         content = wrap(Call::new("highlight").named("fill", color(fill)), content);
     }
     if let Some(address) = &style.link {

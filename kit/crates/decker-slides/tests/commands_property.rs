@@ -209,7 +209,7 @@ fn on_table(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
         4 => Command::MergeCells(Merge { row: 0, column: 0, rows: 1, columns: 2 }),
         5 => Command::UnmergeCells { row: 0, column },
         6 => Command::SetColumn { column, to: Column { align: Align::Center, width: Some(0.5) } },
-        _ => Command::FillCell { row, column, color: Some(Color { red: 1, green: 2, blue: 3 }) },
+        _ => Command::FillCell { row, column, color: Some(Color { red: 1, green: 2, blue: 3 }.into()) },
     };
     (command, selection)
 }

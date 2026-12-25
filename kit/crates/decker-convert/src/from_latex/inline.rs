@@ -146,7 +146,8 @@ impl Importer<'_> {
             }
             "textcolor" => {
                 let color = named_color(&trimmed(argument));
-                let colored = CharStyle { color: color.or(style.color), ..style.clone() };
+                let colored =
+                    CharStyle { color: color.map(decker_text::Paint::Fixed).or(style.color), ..style.clone() };
                 self.inlines(command.mandatory(1).unwrap_or_default(), &colored, out);
             }
             // What only places or sizes the text is left out; what it holds is kept.

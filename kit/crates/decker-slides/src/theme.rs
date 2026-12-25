@@ -14,7 +14,7 @@
 //! ([`Theme::as_layout`]).
 
 use decker_doc::Align;
-use decker_text::Color;
+use decker_text::{Color, Paint, Role};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -32,7 +32,7 @@ pub struct PlaceholderStyle {
     /// Whether the text is bold.
     pub bold: Option<bool>,
     /// The color of the text.
-    pub color: Option<Color>,
+    pub color: Option<Paint>,
     /// The font of the text.
     pub font: Option<String>,
     /// How the lines are aligned.
@@ -145,7 +145,7 @@ impl Theme {
     /// The theme's own fonts and colors, as the style of a text.
     fn plain_text(&self) -> PlaceholderStyle {
         let Style { font, size, color, .. } = self.style.clone();
-        PlaceholderStyle { font, size, color, ..PlaceholderStyle::default() }
+        PlaceholderStyle { font, size, color: color.map(|_| Paint::Theme(Role::Text)), ..PlaceholderStyle::default() }
     }
 
     /// The style the text of a placeholder has when its layout says nothing of it: the
@@ -212,7 +212,7 @@ pub struct Layout {
     /// The fonts and colors it changes in its theme.
     pub style: Style,
     /// Its background color; `None` for the theme's.
-    pub background: Option<Color>,
+    pub background: Option<Paint>,
     /// Its elements, drawn under the slide's own and over the theme's.
     pub elements: Vec<Element>,
     /// Its placeholders.
@@ -351,7 +351,16 @@ impl Layout {
     pub(crate) fn leaving(&self, old: &Theme, new: Option<&Theme>) -> Layout {
         let Some(new) = new else {
             let alone = self.resolved(Some(old));
-            return Layout { theme: None, elements: self.elements.clone(), ..alone };
+            let mut alone = Layout { theme: None, elements: self.elements.clone(), ..alone };
+            // Its style has the colors of the theme now, but for the background, which a style has not.
+            if let Some(background) = old.background {
+                alone.each_paint(&mut |paint| {
+                    if *paint == Paint::Theme(Role::Background) {
+                        *paint = Paint::Fixed(background);
+                    }
+                });
+            }
+            return alone;
         };
         let keep = |own: &Placeholder| {
             let before = own.over(old);
@@ -383,7 +392,7 @@ impl Layout {
             name: self.name.clone(),
             theme: self.theme.clone(),
             style: self.style.over(&theme.style),
-            background: self.background.or(theme.background),
+            background: self.background.or(theme.background.map(Paint::Fixed)),
             elements,
             placeholders: self.placeholders.iter().map(|placeholder| placeholder.over(theme)).collect(),
             hide_theme_elements: false,
@@ -406,7 +415,7 @@ mod tests {
         // The layout's body says nothing of its own: it is the theme's body.
         layout.placeholders[1].style = PlaceholderStyle { size: Some(30.0), ..PlaceholderStyle::default() };
         let resolved = layout.resolved(Some(&theme));
-        assert_eq!(resolved.background, theme.background);
+        assert_eq!(resolved.background, theme.background.map(Paint::Fixed));
         assert_eq!((resolved.style.font.as_deref(), resolved.style.size), (Some("Fira Sans"), Some(20.0)));
         let body = &resolved.placeholders[1].style;
         assert_eq!((body.size, body.bullets), (Some(30.0), Some(true)));

@@ -49,6 +49,8 @@ mod variables;
 mod tests;
 #[cfg(test)]
 mod tests_builds;
+#[cfg(test)]
+mod tests_colors;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -56,7 +58,7 @@ use std::ops::Range;
 use decker_doc::{BlockId, Document};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_slides::{ElementId, Output, Part, Presentation, Slide, SlideId, Stroke};
-use decker_text::Color;
+use decker_text::Paint;
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
 use crate::write::{language, region, TextWriter};
@@ -219,12 +221,15 @@ impl Writer<'_> {
 }
 
 /// A color as a Typst value: `rgb("#003366")`.
-fn color(color: Color) -> Value {
+///
+/// The roles of the theme were given their colors before (see `page.rs`): one left is black.
+fn color(paint: impl Into<Paint>) -> Value {
+    let color = paint.into().fixed().unwrap_or(decker_slides::BLACK);
     Value::Call(Call::new("rgb").arg(color.to_hex()))
 }
 
 /// A color that may be absent, as a Typst value: `none` when it is.
-fn maybe_color(maybe: Option<Color>) -> Value {
+fn maybe_color(maybe: Option<impl Into<Paint>>) -> Value {
     maybe.map_or(Value::None, color)
 }
 

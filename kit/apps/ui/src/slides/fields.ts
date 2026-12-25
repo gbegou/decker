@@ -3,7 +3,7 @@
 // gives back a changed copy of the object; the functions at the bottom turn that copy
 // into the commands the session takes.
 
-import type { Group } from "../document/fields";
+import type { Field, Group } from "../document/fields";
 import type { ParagraphChange } from "../wire/ParagraphChange";
 import type { SlideAttrs } from "../wire/SlideAttrs";
 import type { SlideChange } from "../wire/SlideChange";
@@ -192,21 +192,30 @@ export const PARAGRAPHS: Group[] = [
   },
 ];
 
-/**
- * A theme or a layout: the fonts and colors of its text and its background, fields of
- * `Theme` and `Layout` alike. In a layout, what is left empty comes from its theme.
- */
-export const DESIGN: Group[] = [
+/** The fonts and colors a theme gives, and a layout may change. */
+const STYLE: Field[] = [
+  { kind: "font", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
+  { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+  { kind: "color", path: "style.color", words: "inspect.textColor", own: true },
+  { kind: "color", path: "style.accent", words: "inspect.accent", own: true },
+  { kind: "color", path: "style.quiet", words: "inspect.quiet", own: true },
+];
+
+/** A theme: its fonts, its background and the colors that slides are painted with. */
+export const THEME: Group[] = [
   {
     title: "inspect.design",
     fields: [
-      { kind: "font", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
-      { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
-      { kind: "color", path: "style.color", words: "inspect.textColor" },
-      { kind: "color", path: "style.accent", words: "inspect.accent" },
-      { kind: "color", path: "background", words: "inspect.background" },
+      ...STYLE,
+      { kind: "color", path: "background", words: "inspect.background", own: true },
+      { kind: "palette", path: "style.palette", words: "inspect.palette" },
     ],
   },
+];
+
+/** A layout: what it changes of its theme. Its background can be one of the theme's colors. */
+export const LAYOUT_STYLE: Group[] = [
+  { title: "inspect.design", fields: [...STYLE, { kind: "color", path: "background", words: "inspect.background" }] },
 ];
 
 /** Where a placeholder of a layout stands: fields of `Placeholder`. */

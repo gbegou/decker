@@ -58,7 +58,8 @@ pub fn rect() -> impl Strategy<Value = Rect> {
 /// A line, or none.
 fn stroke() -> impl Strategy<Value = Option<Stroke>> {
     proptest::option::of((color(), number())).prop_map(|stroke| {
-        stroke.map(|(color, width)| Stroke { color: color.unwrap_or(Color { red: 0, green: 0, blue: 0 }), width })
+        stroke
+            .map(|(color, width)| Stroke { color: color.unwrap_or(Color { red: 0, green: 0, blue: 0 }).into(), width })
     })
 }
 
@@ -88,7 +89,7 @@ fn table() -> impl Strategy<Value = TableBox> {
             if merged && columns > 1 {
                 table.merges.push(Merge { row: 0, column: 0, rows: 1, columns: 2 });
             }
-            let fills = vec![CellFill { row: 0, column: 0, color: Color { red: 1, green: 2, blue: 3 } }];
+            let fills = vec![CellFill { row: 0, column: 0, color: Color { red: 1, green: 2, blue: 3 }.into() }];
             TableBox { table, fills, stroke, size: Some(12.0) }
         },
     )
@@ -125,7 +126,7 @@ fn shape() -> impl Strategy<Value = Shape> {
     (kind, color(), stroke(), body(), any::<(bool, bool, bool)>(), proptest::collection::vec(node, 0..3)).prop_map(
         |(kind, fill, stroke, body, (flip, reverse, closed), path)| Shape {
             kind,
-            fill,
+            fill: fill.map(Into::into),
             stroke,
             body,
             flip,
@@ -140,7 +141,12 @@ fn shape() -> impl Strategy<Value = Shape> {
 pub fn leaf() -> impl Strategy<Value = ElementKind> {
     prop_oneof![
         (proptest::option::of(one_of(&["title", "body2"])), body(), color(), stroke()).prop_map(
-            |(placeholder, body, fill, stroke)| ElementKind::Text(TextBox { placeholder, body, fill, stroke })
+            |(placeholder, body, fill, stroke)| ElementKind::Text(TextBox {
+                placeholder,
+                body,
+                fill: fill.map(Into::into),
+                stroke
+            })
         ),
         picture().prop_map(ElementKind::Picture),
         (one_of(&["clip.mp4", "a b.gif"]), any::<bool>()).prop_map(|(source, looping)| ElementKind::Video(Video {
@@ -154,13 +160,18 @@ pub fn leaf() -> impl Strategy<Value = ElementKind> {
         shape().prop_map(ElementKind::Shape),
         table().prop_map(ElementKind::Table),
         (one_of(&["E = m c^2", "", "\"q\" \\ x"]), proptest::option::of(number()), color()).prop_map(
-            |(source, size, color)| ElementKind::Formula(Formula { alt: source.clone(), source, size, color })
+            |(source, size, color)| ElementKind::Formula(Formula {
+                alt: source.clone(),
+                source,
+                size,
+                color: color.map(Into::into)
+            })
         ),
         one_of(&["#line()", "#let x = \"\"\"\n#x"]).prop_map(|source| ElementKind::Typst(TypstBox { source })),
         (any::<bool>(), color()).prop_map(|(subsections, highlight)| ElementKind::Outline(Outline {
             size: None,
             color: None,
-            highlight,
+            highlight: highlight.map(Into::into),
             subsections,
         })),
         proptest::option::of(number()).prop_map(|size| ElementKind::References(References { size })),
@@ -172,7 +183,7 @@ fn step() -> impl Strategy<Value = Step> {
     (0u32..4, proptest::option::of(rect()), proptest::option::of(number()), color(), any::<bool>()).prop_map(
         |(at, rect, opacity, fill, after)| Step {
             at,
-            changes: Changes { rect, rotation: None, opacity, fill, color: None },
+            changes: Changes { rect, rotation: None, opacity, fill: fill.map(Into::into), color: None },
             duration: 0.5,
             delay: 0.0,
             easing: if after { Easing::Linear } else { Easing::EaseInOut },
@@ -246,7 +257,7 @@ fn slide_attrs() -> impl Strategy<Value = SlideAttrs> {
             layout,
             section,
             subsection: None,
-            background,
+            background: background.map(Into::into),
             transition: if fade { Transition { effect: Effect::Fade, duration: 0.5 } } else { Transition::default() },
             visibility: VISIBILITIES[shown],
         },

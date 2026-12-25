@@ -95,7 +95,8 @@ pub(super) enum SlideEdit {
         /// The id of the slide.
         slide: u64,
         /// The elements, from the back to the front. Each has a `type` and a `rect`: `[x, y,
-        /// width, height]` in points from the top left corner.
+        /// width, height]` in points from the top left corner. A color is `#rrggbb` or one of the
+        /// theme: `text`, `background`, `accent`, `quiet`, `color1` to `color5`.
         elements: Vec<Fields>,
         /// Whether they go behind what is there.
         #[serde(default)]

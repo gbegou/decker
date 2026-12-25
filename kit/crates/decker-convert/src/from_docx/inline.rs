@@ -7,7 +7,7 @@
 //! bookmarks, and fields (see `fields.rs`). [`Importer::line`] reads all of it into a
 //! [`Line`]: the elements of a decker text, and beside them what is not text.
 
-use decker_text::{Change, CharStyle, Color, Inline, InlineKind, Revision, Run, Script, Text};
+use decker_text::{Change, CharStyle, Color, Inline, InlineKind, Paint, Revision, Run, Script, Text};
 use roxmltree::Node;
 
 use super::floats::Drawing;
@@ -279,8 +279,8 @@ impl Importer<'_> {
             },
             color: value(properties, "color")
                 .filter(|color| *color != "auto" && *color != "000000")
-                .and_then(|color| Color::from_hex(&format!("#{color}"))),
-            highlight: highlight(properties),
+                .and_then(|color| Color::from_hex(&format!("#{color}")).map(Paint::Fixed)),
+            highlight: highlight(properties).map(Paint::Fixed),
             named: own,
             link: self.link.clone(),
             language: self.run_language(properties).filter(|_| !code),

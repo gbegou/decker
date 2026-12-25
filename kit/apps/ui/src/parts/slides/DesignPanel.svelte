@@ -11,7 +11,7 @@
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { Size } from "../../wire/Size";
   import type { Theme } from "../../wire/Theme";
-  import { DESIGN, HIDES_THEME } from "../../slides/fields";
+  import { HIDES_THEME, LAYOUT_STYLE, THEME } from "../../slides/fields";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
   import Placeholders from "./Placeholders.svelte";
@@ -66,7 +66,7 @@
     </label>
   {/if}
   <p class="hint">{say("design.shown", { name: design.name })}</p>
-  <Fields of={design} groups={layout?.theme ? [...DESIGN, HIDES_THEME] : DESIGN} fallback={theme} onchange={changed} />
+  <Fields of={design} groups={layout ? [...LAYOUT_STYLE, ...(layout.theme ? [HIDES_THEME] : [])] : THEME} fallback={theme} onchange={changed} />
   <Placeholders {design} {theme} {size} onchange={changed} />
   <Variables {run} />
 </div>

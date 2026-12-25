@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "e516ea16a56c6a09"
+SCHEMA_FINGERPRINT = "e1b7a68c252221c0"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1741,7 +1741,7 @@ class Carried(t.TypedDict):
 
 
 class CellFill(t.TypedDict):
-    color: "Color"
+    color: "Paint"
     column: int
     row: int
 
@@ -1750,8 +1750,8 @@ Change = t.Literal["Inserted", "Deleted"]
 
 
 class _Changes_Optional(t.TypedDict, total=False):
-    color: t.Optional["Color"]
-    fill: t.Optional["Color"]
+    color: t.Optional["Paint"]
+    fill: t.Optional["Paint"]
     opacity: t.Optional[float]
     rect: t.Optional["Rect"]
     rotation: t.Optional[float]
@@ -1767,8 +1767,8 @@ class ChaptersKept(t.TypedDict):
 
 
 class _CharStyle_Optional(t.TypedDict, total=False):
-    color: t.Optional["Color"]
-    highlight: t.Optional["Color"]
+    color: t.Optional["Paint"]
+    highlight: t.Optional["Paint"]
     language: t.Optional[str]
     link: t.Optional[str]
     named: t.Optional[str]
@@ -2780,7 +2780,7 @@ class Followed(_Followed_Optional):
 
 class _Formula_Optional(t.TypedDict, total=False):
     alt: str
-    color: t.Optional["Color"]
+    color: t.Optional["Paint"]
     size: t.Optional[float]
 
 
@@ -4220,8 +4220,8 @@ Order = t.Literal["Front", "Back", "Forward", "Backward"]
 
 
 class _Outline_Optional(t.TypedDict, total=False):
-    color: t.Optional["Color"]
-    highlight: t.Optional["Color"]
+    color: t.Optional["Paint"]
+    highlight: t.Optional["Paint"]
     size: t.Optional[float]
 
 
@@ -4306,6 +4306,9 @@ class PageView(_PageView_Optional):
     index: int
     svg: str
     width: float
+
+
+Paint = t.Union["Color", "Role"]
 
 
 class Paragraph(t.TypedDict):
@@ -4516,7 +4519,7 @@ class _PlaceholderStyle_Optional(t.TypedDict, total=False):
     align: t.Optional["Align"]
     bold: t.Optional[bool]
     bullets: t.Optional[bool]
-    color: t.Optional["Color"]
+    color: t.Optional["Paint"]
     font: t.Optional[str]
     size: t.Optional[float]
     vertical: t.Optional["VerticalAlign"]
@@ -5249,6 +5252,9 @@ class RichCopy(t.TypedDict):
     source: str
 
 
+Role = t.Literal["text", "background", "accent", "quiet", "color1", "color2", "color3", "color4", "color5"]
+
+
 class Run(t.TypedDict):
     style: "CharStyle"
     text: str
@@ -5432,7 +5438,7 @@ class Slide(t.TypedDict):
 
 
 class _SlideAttrs_Optional(t.TypedDict, total=False):
-    background: t.Optional["Color"]
+    background: t.Optional["Paint"]
     layout: t.Optional[str]
     section: t.Optional[str]
     subsection: t.Optional[str]
@@ -5461,7 +5467,7 @@ class SlideChange_Subsection(t.TypedDict):
 
 class SlideChange_Background(t.TypedDict):
     type: t.Literal["Background"]
-    value: t.Optional["Color"]
+    value: t.Optional["Paint"]
 
 
 class SlideChange_Transition(t.TypedDict):
@@ -5693,7 +5699,7 @@ class SlideCommand_SetHeaderRows(t.TypedDict):
 
 
 class _SlideCommand_FillCell_Value_Optional(t.TypedDict, total=False):
-    color: t.Optional["Color"]
+    color: t.Optional["Paint"]
 
 
 class SlideCommand_FillCell_Value(_SlideCommand_FillCell_Value_Optional):
@@ -6061,7 +6067,7 @@ class SlideLayers(t.TypedDict):
 
 
 class _SlideLayout_Optional(t.TypedDict, total=False):
-    background: t.Optional["Color"]
+    background: t.Optional["Paint"]
     theme: t.Optional[str]
 
 
@@ -6160,7 +6166,7 @@ SlideSelection = t.Union["SlideSelection_Nothing", "SlideSelection_Slides", "Sli
 
 
 class _SlideShape_Optional(t.TypedDict, total=False):
-    fill: t.Optional["Color"]
+    fill: t.Optional["Paint"]
     stroke: t.Optional["Stroke"]
 
 
@@ -6324,7 +6330,7 @@ class Step(t.TypedDict):
 
 
 class Stroke(t.TypedDict):
-    color: "Color"
+    color: "Paint"
     width: float
 
 
@@ -6332,6 +6338,7 @@ class _Style_Optional(t.TypedDict, total=False):
     accent: t.Optional["Color"]
     color: t.Optional["Color"]
     font: t.Optional[str]
+    quiet: t.Optional["Color"]
     size: t.Optional[float]
 
 
@@ -6376,12 +6383,12 @@ class StyleChange_Script(t.TypedDict):
 
 class StyleChange_Color(t.TypedDict):
     type: t.Literal["Color"]
-    value: t.Optional["Color"]
+    value: t.Optional["Paint"]
 
 
 class StyleChange_Highlight(t.TypedDict):
     type: t.Literal["Highlight"]
-    value: t.Optional["Color"]
+    value: t.Optional["Paint"]
 
 
 class StyleChange_Named(t.TypedDict):
@@ -6456,7 +6463,7 @@ class TextBody(t.TypedDict):
 
 
 class _TextBox_Optional(t.TypedDict, total=False):
-    fill: t.Optional["Color"]
+    fill: t.Optional["Paint"]
     placeholder: t.Optional[str]
     stroke: t.Optional["Stroke"]
 

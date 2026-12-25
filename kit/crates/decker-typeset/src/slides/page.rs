@@ -4,7 +4,7 @@
 //! theme first, unless the layout hides them: see [`decker_slides::Layout::resolved`]),
 //! with their variables filled in, then the slide's own elements, the first at the back.
 
-use decker_slides::{Element, Layout, Slide, SlideId, Theme};
+use decker_slides::{contrast, Colors, Element, Layout, Slide, SlideId, Theme, BLACK, WHITE};
 use decker_text::{Color, Inline, InlineKind, Text};
 
 use super::variables::Variables;
@@ -30,6 +30,8 @@ pub(super) struct Scene<'s> {
     /// The layout's theme, when it has one: the style of a placeholder the layout does
     /// not have.
     pub(super) theme: Option<&'s Theme>,
+    /// The colors of the roles of the theme on this slide.
+    pub(super) colors: &'s Colors,
     /// The values of `{{slide}}`, `{{section}}`… while the elements of the layout are
     /// written; `None` for the slide's own elements, whose texts are written as they are.
     pub(super) variables: Option<&'s Variables>,
@@ -50,26 +52,14 @@ pub(super) fn notes_in(text: &Text) -> usize {
     text.inlines().iter().map(of).sum()
 }
 
-/// White and black, for a text that must be read on any background.
-const WHITE: Color = Color { red: 255, green: 255, blue: 255 };
-/// See [`WHITE`].
-const BLACK: Color = Color { red: 0, green: 0, blue: 0 };
-
 /// The color of a text on a background: the one chosen, unless it cannot be told from the
 /// background; then white or black. `None` stays `None` (black) where black is read.
 fn readable(chosen: Option<Color>, behind: Color) -> Option<Color> {
-    // The luminance and the contrast of the accessibility guidelines (WCAG 2). Below 2 to 1
-    // even large letters are lost; between 2 and 4.5 the choice of the person stands.
-    let light = |channel: u8| (f64::from(channel) / 255.0).powf(2.2);
-    let luminance = |color: Color| 0.2126 * light(color.red) + 0.7152 * light(color.green) + 0.0722 * light(color.blue);
-    let contrast = |color: Color| {
-        let (one, other) = (luminance(color) + 0.05, luminance(behind) + 0.05);
-        one.max(other) / one.min(other)
-    };
-    if contrast(chosen.unwrap_or(BLACK)) >= 2.0 {
+    // Below 2 to 1 even large letters are lost; between 2 and 4.5 the choice of the person stands.
+    if contrast(chosen.unwrap_or(BLACK), behind) >= 2.0 {
         return chosen;
     }
-    Some(if contrast(WHITE) > contrast(BLACK) { WHITE } else { BLACK })
+    Some(if contrast(WHITE, behind) > contrast(BLACK, behind) { WHITE } else { BLACK })
 }
 
 /// The call of a page with the font of its layout, which everything on it that names no
@@ -88,8 +78,13 @@ impl Writer<'_> {
         let mut layout = self.presentation.layout_of(slide).unwrap_or_default();
         // The text of a theme made for light slides is not seen on a dark layout, and black is
         // not either: what has no color of its own takes one that is read there.
-        let behind = slide.attrs.background.or(layout.background).unwrap_or(WHITE);
+        let mut colors = self.presentation.colors_of(&layout);
+        let behind = slide.attrs.background.or(layout.background).map_or(WHITE, |paint| colors.color(paint));
         layout.style.color = readable(layout.style.color, behind);
+        colors.text = layout.style.color.unwrap_or(BLACK);
+        // From here on the roles of the theme are the colors they are on this slide.
+        let layout = layout.painted(&colors);
+        let slide = &slide.painted(&colors);
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
         let variables = Variables::of(self.presentation, index, self.options.output);
         self.number_notes(&layout, slide);
@@ -99,6 +94,7 @@ impl Writer<'_> {
             click: None,
             layout: &layout,
             theme,
+            colors: &colors,
             variables: None,
             prints_notes: true,
             draft: false,

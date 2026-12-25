@@ -1,6 +1,6 @@
 //! Shapes: rectangles, ellipses, lines, arrows and paths, which may hold text.
 
-use decker_text::Color;
+use decker_text::Paint;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -51,7 +51,7 @@ pub struct Shape {
     /// What it is.
     pub kind: ShapeKind,
     /// The color inside it; `None` for none.
-    pub fill: Option<Color>,
+    pub fill: Option<Paint>,
     /// Its outline; `None` for none.
     pub stroke: Option<Stroke>,
     /// The text inside it; empty for none.

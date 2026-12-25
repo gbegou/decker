@@ -145,7 +145,10 @@ pub(super) struct StyleRecord {
     /// The color of what stands out: the current section of an outline, the header of a table.
     #[serde(skip_serializing_if = "is_default")]
     pub accent: Option<String>,
-    /// The colors the color pickers offer.
+    /// The color of what is said quietly: the foot, a subtitle.
+    #[serde(skip_serializing_if = "is_default")]
+    pub quiet: Option<String>,
+    /// Other colors of the theme, `color1` to `color5` for what is painted with them.
     #[serde(skip_serializing_if = "is_default")]
     pub palette: Vec<String>,
 }

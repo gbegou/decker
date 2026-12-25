@@ -126,7 +126,7 @@ fn builds_and_transitions_come_back() {
         Step { at: 1, changes: Changes { opacity: Some(0.5), ..Changes::default() }, duration: 0.4, ..Step::default() },
         Step {
             at: 2,
-            changes: Changes { rotation: Some(30.0), fill: Some(color(0, 0x80, 0)), ..Changes::default() },
+            changes: Changes { rotation: Some(30.0), fill: Some(color(0, 0x80, 0).into()), ..Changes::default() },
             duration: 1.0,
             easing: decker_slides::Easing::EaseOut,
             ..Step::default()
@@ -192,7 +192,7 @@ fn typst_elements_and_formulas_come_back() {
     let typst = TypstBox { source: "#circle(radius: 1cm)".into() };
     presentation.push_element(&slide, attrs.clone(), ElementKind::Typst(typst.clone()));
     let formula =
-        Formula { source: "x^2".into(), size: Some(30.0), color: Some(color(0x80, 0, 0)), ..Formula::default() };
+        Formula { source: "x^2".into(), size: Some(30.0), color: Some(color(0x80, 0, 0).into()), ..Formula::default() };
     presentation.push_element(&slide, attrs, ElementKind::Formula(formula.clone()));
     let imported = round_trip(&presentation, std::path::Path::new("."));
     let elements = &imported.presentation.slides()[0].elements;
