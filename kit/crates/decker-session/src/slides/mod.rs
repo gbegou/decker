@@ -48,6 +48,7 @@ mod worker;
 use std::path::Path;
 use std::time::{Instant, SystemTime};
 
+use decker_container::KeptWork;
 use decker_slides::edit::Selection;
 use decker_slides::{format, Container, Presentation};
 use decker_text::CharStyle;
@@ -143,10 +144,25 @@ impl OpenPresentation {
     ///
     /// [`FolderError`] when the file cannot be read or is not a presentation.
     pub fn open(path: &Path, author: &str) -> Result<(OpenPresentation, Option<String>), FolderError> {
+        OpenPresentation::open_keeping(path, author, None)
+    }
+
+    /// As [`OpenPresentation::open`], with the place where this computer keeps unsaved work: the recovery
+    /// copies are there, and not beside the presentation, where a co-author or another computer would
+    /// find them. The apps open so.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`OpenPresentation::open`].
+    pub fn open_keeping(
+        path: &Path,
+        author: &str,
+        place: Option<KeptWork>,
+    ) -> Result<(OpenPresentation, Option<String>), FolderError> {
         let folder = Folder::of_presentation(path);
         let (presentation, companions) = read(&folder)?;
         let saved = folder.read_text().unwrap_or_default();
-        let (saving, recovery) = Saving::opened(&folder, |copy| copy == saved);
+        let (saving, recovery) = Saving::opened(&folder, place, |copy| copy == saved);
         let folder_path = folder.path().to_path_buf();
         let mut open = OpenPresentation {
             selection: first_slide(&presentation),
@@ -239,7 +255,7 @@ impl OpenPresentation {
         if let Some(path) = self.changed_outside().filter(|_| !over) {
             return Err(FolderError::Changed { path });
         }
-        self.saving.save(&self.folder, self.revision, || self.folder.save_text(&text))?;
+        self.saving.save(self.revision, |_| self.folder.save_text(&text))?;
         self.seen = self.stamps();
         Ok(())
     }
@@ -252,7 +268,7 @@ impl OpenPresentation {
     /// [`FolderError`] when the copy cannot be written.
     pub fn keep_recovery(&mut self) -> Result<(), FolderError> {
         if self.saving.wants_copy(self.revision) {
-            self.saving.keep(&self.folder, self.revision, &self.text()?)?;
+            self.saving.keep(self.revision, &self.text()?)?;
         }
         Ok(())
     }
@@ -266,7 +282,7 @@ impl OpenPresentation {
     pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
         let recovered = parse(&self.folder, text, &self.companions)?;
         self.replace(recovered);
-        self.saving.taken(&self.folder, self.revision, text)
+        self.saving.taken(self.revision, text)
     }
 
     /// Drops the recovery copy: the person chose the saved file.
@@ -277,7 +293,7 @@ impl OpenPresentation {
     /// Notes that a copy of the state `revision` was made elsewhere and is the presentation from now
     /// on ("Save as"): this file stays as it was last saved.
     pub fn kept_elsewhere(&mut self, revision: u64) {
-        self.saving.kept_elsewhere(&self.folder, revision);
+        self.saving.kept_elsewhere(revision);
     }
 
     /// Goes on in the copy at `path`, just made of the state `revision` ("Save as"): the slides, what
@@ -285,7 +301,7 @@ impl OpenPresentation {
     /// made is unsaved there. The files beside the text are read again, from the copy.
     pub fn goes_on(&mut self, path: &Path, revision: u64) {
         let folder = Folder::of_presentation(path);
-        self.saving.goes_on(&self.folder, &folder, revision);
+        self.saving.goes_on(&folder, revision);
         self.folder = folder;
         self.companions.read_notations(&self.folder);
         self.companions.read_bibliography(&self.folder, &self.presentation.meta.bibliography);

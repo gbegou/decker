@@ -11,6 +11,8 @@ use decker_corpus::long::{Filling, Long};
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
 
+mod place;
+
 /// The layout of a thesis, as the panel of the document writes it.
 const LAYOUT: &str = "
 [layout.page]
@@ -40,7 +42,8 @@ fn a_thesis_is_opened_and_exported_as_pdf_with_nothing_set_aside() {
     let (pushes, received) = channel();
     let host = Host::new(move |push: Push| {
         let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
-    });
+    })
+    .with_area(place::away());
     let call = |call: Value| -> Value {
         let call: Call = serde_json::from_value(call).expect("a call the host knows");
         serde_json::to_value(host.call(call)).expect("a reply is JSON")

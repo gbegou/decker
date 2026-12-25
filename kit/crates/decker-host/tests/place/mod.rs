@@ -48,6 +48,17 @@ impl Place {
     }
 }
 
+thread_local! {
+    /// The folder of [`away`]: each test has a thread of its own, and the folder goes with it.
+    static AWAY: tempfile::TempDir = tempfile::tempdir().expect("a folder to write in");
+}
+
+/// A place for the working folders and the unsaved work of the test that asks, so that nothing is
+/// left among the person's.
+pub fn away() -> Area {
+    AWAY.with(|home| Area::at(&home.path().join("open")))
+}
+
 /// Makes a call given as JSON and gives the reply as JSON.
 pub fn call(host: &Host, call: Value) -> Value {
     let call: Call = serde_json::from_value(call).expect("a call the host knows");

@@ -13,6 +13,8 @@ use decker_host::{Call, Host, Push};
 use decker_session::{Event, MacroEnd, MacroEvent, MacroOutcome, Settings};
 use serde_json::{json, Value};
 
+mod place;
+
 /// What a test works with: the host, what it pushes, the folder of the document and the folder
 /// of the person's settings.
 struct Window {
@@ -51,7 +53,8 @@ fn window(fill: impl FnOnce(&std::path::Path)) -> Window {
         if let Event::Macro(event) = push.event {
             let _ = pushes.send(event);
         }
-    });
+    })
+    .with_area(place::away());
     host.set_macro_settings(Settings::at(Some(settings.path().to_path_buf())));
     let reply = call(&host, json!({"type": "Open", "value": {"path": folder.path(), "author": "Ana"}}));
     assert_eq!(reply["value"]["session"], 1, "{reply}");

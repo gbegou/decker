@@ -235,8 +235,9 @@ mod tests {
     fn a_program_calls_a_host_through_a_pipe_and_hears_the_sessions_it_follows() {
         let relay = Relay::default();
         let pushing = relay.clone();
-        let host = Host::new(move |push| pushing.send(&push));
         let place = tempfile::tempdir().unwrap();
+        let area = decker_container::Area::at(&place.path().join("open"));
+        let host = Host::new(move |push| pushing.send(&push)).with_area(area);
         let path = place.path().join("talk");
         let made = serde_json::from_value(
             json!({"type": "CreatePresentation", "value": {"path": path, "title": "T", "theme": "C"}}),

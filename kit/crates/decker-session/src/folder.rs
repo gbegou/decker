@@ -1,10 +1,10 @@
-//! The files of a document or a presentation: read, saved, and a recovery copy.
+//! The files of a document or a presentation: read and saved.
 //!
 //! A document is a folder (see `docs/dev/architecture/files.md`): `document.md`, and beside it
 //! what the text uses, the notations, the bibliography files, the pictures. A
 //! presentation is the same with `presentation.toml`. This module is the only place of
-//! the session that touches the disk; what it does with text (saving, the recovery
-//! copy, the pictures) serves both.
+//! the session that touches the disk; what it does with text (saving, the pictures)
+//! serves both.
 //!
 //! Two rules protect a person's work:
 //!
@@ -12,7 +12,7 @@
 //!   document, which then takes its place in one step of the system (a *rename*). A crash
 //!   or a full disk leaves the old file whole.
 //! - **Work that is not saved yet is not lost in a crash.** While a document has changes,
-//!   a recovery copy is written beside it now and then; it is removed by a save. A
+//!   a recovery copy is written now and then, on this computer; it is removed by a save. A
 //!   recovery copy found when opening means the last run did not end well, and the person
 //!   is offered its text (`recovery.rs`, and `saving.rs` for when).
 
@@ -26,6 +26,7 @@ use decker_text::Text;
 
 use crate::on_disk::OnDisk;
 use crate::put_whole::put_whole;
+use crate::recovery::Copies;
 
 /// The folder, in the folder of a document, where the pictures the person adds are
 /// copied.
@@ -249,7 +250,7 @@ impl Folder {
             .map_err(|source| FolderError::Format { path: self.file.display().to_string(), source })
     }
 
-    /// Writes a new document, and removes the recovery copy: nothing is unsaved any more. A file
+    /// Writes a new document. A file
     /// that is in the folder is not written over, but for the text of the document.
     ///
     /// # Errors
@@ -257,8 +258,10 @@ impl Folder {
     /// [`FolderError`] when the file cannot be written; the file that was there is then
     /// left as it was.
     pub fn save(&self, document: &Document) -> Result<(), FolderError> {
-        OnDisk::default().save(self, document, true)?;
-        self.forget_recovery();
+        // One stopped half way leaves a copy of the whole beside it, as every save does.
+        let mut copies = Copies::of(self, None);
+        OnDisk::default().save(self, document, true, &mut copies)?;
+        copies.forget();
         Ok(())
     }
 
@@ -272,8 +275,7 @@ impl Folder {
         std::fs::read_to_string(&self.file).map_err(|source| self.io(&self.file, source))
     }
 
-    /// Saves a text as the file, never leaving half of it (see the top of this module),
-    /// and removes the recovery copy. What a document and a presentation share.
+    /// Saves a text as the file, never leaving half of it (see the top of this module). What a document and a presentation share.
     ///
     /// # Errors
     ///
@@ -282,9 +284,7 @@ impl Folder {
     pub fn save_text(&self, text: &str) -> Result<(), FolderError> {
         // The folder may have been renamed or moved while the document is open.
         std::fs::create_dir_all(&self.folder).map_err(|source| self.io(&self.folder, source))?;
-        put_whole(&self.file, text.as_bytes(), true).map_err(|source| self.io(&self.file, source))?;
-        self.forget_recovery();
-        Ok(())
+        put_whole(&self.file, text.as_bytes(), true).map_err(|source| self.io(&self.file, source))
     }
 
     /// When the file of the text was last written, by this program or another; `None`

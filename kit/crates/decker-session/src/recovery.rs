@@ -1,45 +1,110 @@
-//! The recovery copies of a document or a presentation: its text as it was a moment ago, in a
-//! hidden file beside it, for when the program stops before a save.
+//! The recovery copies of a document or a presentation: its text as it was a moment ago, for when
+//! the program stops before a save.
 //!
-//! `document.md` has its copy in `.document.md.recovery`. A copy that an earlier run left, and
-//! that the person has not answered for when this run needs the name, gets a number:
-//! `.document.md.2.recovery`. `decker-container` knows these names too: a working folder that
-//! holds such work is never removed.
+//! They are in the data folder of this computer (`KeptWork` of `decker-container`), where neither a
+//! synchronizer nor a co-author finds them. They are beside the text when the program was not told
+//! of such a place, when that cannot be written, and for the text of a `.dkw` or `.dks` file, whose
+//! folder is on this computer already: hidden there by a dot, `.document.md.recovery`.
+//!
+//! A run never writes in a copy it did not make: it takes the first name that is free,
+//! `document.md.recovery` then `document.md.2.recovery`, so that work nobody answered for is there
+//! at the next opening. `decker-container` knows these names too: a working folder that holds such
+//! work is never removed.
 
 use std::path::{Path, PathBuf};
+
+use decker_container::{KeptPlace, KeptWork};
 
 use crate::folder::{Folder, FolderError};
 use crate::put_whole::put_whole;
 
-impl Folder {
-    /// Writes a text as the recovery copy: what a document and a presentation share.
+/// The copies of one text, and the one this run writes.
+#[derive(Debug)]
+pub(crate) struct Copies {
+    /// The file of the text.
+    file: PathBuf,
+    /// Where the copies are on this computer; `None` when they are beside the text.
+    kept: Option<KeptPlace>,
+    /// The copy this run wrote, if it did.
+    own: Option<PathBuf>,
+}
+
+impl Copies {
+    /// The copies of the text of a folder, kept in `kept` when there is such a place.
+    pub fn of(folder: &Folder, kept: Option<&KeptWork>) -> Copies {
+        let file = folder.file().to_path_buf();
+        Copies { kept: kept.and_then(|kept| kept.place_of(&file)), file, own: None }
+    }
+
+    /// Writes a text as the copy of this run.
     ///
     /// # Errors
     ///
     /// [`FolderError::Io`] when it cannot be written.
-    pub fn keep_recovery_text(&self, text: &str) -> Result<(), FolderError> {
-        let copy = self.recovery_copy();
+    pub fn keep(&mut self, text: &str) -> Result<(), FolderError> {
         // Written every few seconds: it does not wait for the disk.
-        put_whole(&copy, text.as_bytes(), false).map_err(|source| self.io(&copy, source))
+        self.write(text, false).map_err(|(copy, source)| refused(&copy, source))
     }
 
-    /// Writes the recovery copy before a save that touches several files, and waits until the disk
-    /// has it: a save that is stopped half way is made whole from it.
+    /// Writes the copy before a save that touches several files, and waits until the disk has it: a
+    /// save that is stopped half way is made whole from it.
     ///
     /// # Errors
     ///
     /// [`FolderError::Io`] when it cannot be written. It is said of the document: the person never
     /// heard of the copy, and it is the document that is not saved.
-    pub(crate) fn keep_recovery_surely(&self, text: &str) -> Result<(), FolderError> {
-        put_whole(&self.recovery_copy(), text.as_bytes(), true).map_err(|source| self.io(self.file(), source))
+    pub fn keep_surely(&mut self, text: &str) -> Result<(), FolderError> {
+        self.write(text, true).map_err(|(_, source)| refused(&self.file, source))
     }
 
-    /// The latest recovery copy that differs from what is saved, and its text: the work an
-    /// earlier run did not save. The others wait for the next opening. `is_saved` says whether a
-    /// text is the one that was just read from the disk.
-    pub(crate) fn recovery(&self, is_saved: impl Fn(&str) -> bool) -> Option<(PathBuf, String)> {
+    /// Writes the copy of this run on this computer, or beside the text when that cannot be. Gives
+    /// the file that could not be written, and why.
+    fn write(&mut self, text: &str, surely: bool) -> Result<(), (PathBuf, std::io::Error)> {
+        if let Some(place) = self.kept.as_ref().map(|kept| kept.path().to_path_buf()) {
+            let copy = self.name_in(&place, "");
+            let ready = self.kept.as_mut().map_or(Ok(()), KeptPlace::prepare);
+            match ready.and_then(|()| put_whole(&copy, text.as_bytes(), surely)) {
+                Ok(()) => {
+                    self.is_now(copy);
+                    return Ok(());
+                }
+                Err(error) => log::warn!("{} is not written, but beside the text: {error}", copy.display()),
+            }
+        }
+        let copy = self.name_in(self.folder(), ".");
+        put_whole(&copy, text.as_bytes(), surely).map_err(|error| (copy.clone(), error))?;
+        self.is_now(copy);
+        Ok(())
+    }
+
+    /// Notes which copy has the work of this run. The one before, in the other place, has less.
+    fn is_now(&mut self, copy: PathBuf) {
+        if let Some(before) = self.own.replace(copy).filter(|before| Some(before) != self.own.as_ref()) {
+            let _ = std::fs::remove_file(before);
+        }
+    }
+
+    /// The latest copy that differs from what is saved, and its text: the work an earlier run did
+    /// not save. The others wait for the next opening. `is_saved` says whether a text is the one
+    /// that was just read from the disk.
+    ///
+    /// When there is none, the work of this text from when its folder had another path is looked
+    /// for.
+    pub fn latest(&self, is_saved: impl Fn(&str) -> bool) -> Option<(PathBuf, String)> {
+        let found = self.latest_here(&is_saved).or_else(|| {
+            let moved = self.kept.as_ref().is_some_and(KeptPlace::take_moved);
+            moved.then(|| self.latest_here(&is_saved)).flatten()
+        });
+        if found.is_none() {
+            self.tidy();
+        }
+        found
+    }
+
+    /// As [`Copies::latest`], of the copies that are where they should be.
+    fn latest_here(&self, is_saved: impl Fn(&str) -> bool) -> Option<(PathBuf, String)> {
         let mut found = Vec::new();
-        for copy in self.recovery_copies() {
+        for copy in self.all() {
             let Ok(text) = std::fs::read_to_string(&copy) else { continue };
             if !is_saved(&text) {
                 let written = std::fs::metadata(&copy).and_then(|data| data.modified()).ok();
@@ -52,34 +117,51 @@ impl Folder {
         found.into_iter().max_by_key(|(written, ..)| *written).map(|(_, copy, text)| (copy, text))
     }
 
-    /// Removes the recovery copy of this run, if there is one.
-    pub fn forget_recovery(&self) {
-        // Nothing to do about a failure: the copy is looked at again at the next opening.
-        let _ = std::fs::remove_file(self.recovery_copy());
-    }
-
-    /// Where this run keeps its recovery copy: `document.md` gives `.document.md.recovery`. The
-    /// dot hides it in file listings.
-    pub(crate) fn recovery_copy(&self) -> PathBuf {
-        self.file().with_file_name(format!(".{}.recovery", self.name()))
-    }
-
-    /// Gives a copy of an earlier run a name of its own, when it has the one this run writes
-    /// under. Gives where it is now.
-    pub(crate) fn set_recovery_aside(&self, copy: &Path) -> Result<PathBuf, FolderError> {
-        if copy != self.recovery_copy() || !copy.exists() {
-            return Ok(copy.to_path_buf());
+    /// Removes the copy of this run, if there is one.
+    pub fn forget(&mut self) {
+        if let Some(own) = self.own.take() {
+            self.remove(&own);
         }
-        let numbered = |number: u32| self.file().with_file_name(format!(".{}.{number}.recovery", self.name()));
-        let free = (2..).map(numbered).find(|path| !path.exists()).unwrap_or_else(|| copy.to_path_buf());
-        std::fs::rename(copy, &free).map_err(|source| self.io(copy, source))?;
-        Ok(free)
     }
 
-    /// Every recovery copy of the file, this run's and those with a number.
-    fn recovery_copies(&self) -> Vec<PathBuf> {
-        let Ok(entries) = std::fs::read_dir(self.path()) else { return Vec::new() };
-        let start = format!(".{}.", self.name());
+    /// Removes a copy that was answered for.
+    pub fn remove(&self, copy: &Path) {
+        // Nothing to do about a failure: the copy is looked at again at the next opening.
+        let _ = std::fs::remove_file(copy);
+        self.tidy();
+    }
+
+    /// Leaves nothing on this computer for a text without unsaved work.
+    fn tidy(&self) {
+        if let Some(kept) = &self.kept {
+            kept.tidy();
+        }
+    }
+
+    /// The copy of this run in a folder: the one it wrote there, or the first name that is free.
+    /// `hidden` is what the name starts with.
+    fn name_in(&self, folder: &Path, hidden: &str) -> PathBuf {
+        if let Some(own) = self.own.as_ref().filter(|own| own.parent() == Some(folder)) {
+            return own.clone();
+        }
+        let name = self.name();
+        let first = folder.join(format!("{hidden}{name}.recovery"));
+        let numbered = |number: u32| folder.join(format!("{hidden}{name}.{number}.recovery"));
+        let mut names = std::iter::once(first.clone()).chain((2..).map(numbered));
+        names.find(|path| !path.exists()).unwrap_or(first)
+    }
+
+    /// Every copy of the text, of this run and of others, on this computer and beside it.
+    fn all(&self) -> Vec<PathBuf> {
+        let mut found = self.all_in(self.folder(), ".");
+        found.extend(self.kept.iter().flat_map(|kept| self.all_in(kept.path(), "")));
+        found
+    }
+
+    /// The copies of the text in a folder. `hidden` is what their names start with.
+    fn all_in(&self, folder: &Path, hidden: &str) -> Vec<PathBuf> {
+        let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+        let start = format!("{hidden}{}.", self.name());
         let is_copy = |entry: &std::fs::DirEntry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             let Some(end) = name.strip_prefix(&start) else { return false };
@@ -89,63 +171,101 @@ impl Folder {
         entries.flatten().filter(is_copy).map(|entry| entry.path()).collect()
     }
 
+    /// The folder of the text.
+    fn folder(&self) -> &Path {
+        self.file.parent().unwrap_or(Path::new("."))
+    }
+
     /// The name of the file of the text.
     fn name(&self) -> String {
-        self.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+        self.file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
     }
+}
+
+/// What is said when the system refused a file.
+fn refused(path: &Path, source: std::io::Error) -> FolderError {
+    FolderError::Io { path: path.display().to_string(), source }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use decker_container::Area;
 
-    /// What a folder offers.
-    fn recovery(folder: &Folder) -> Option<(PathBuf, String)> {
-        let saved = folder.read_text().expect("the text");
-        folder.recovery(|text| text == saved)
-    }
-
-    /// A folder with a saved text.
-    fn saved(place: &tempfile::TempDir, text: &str) -> Folder {
-        let folder = Folder::at(place.path());
+    /// A folder with a saved text, and the place of the work of this computer, in `computer/`.
+    fn saved(home: &tempfile::TempDir, text: &str) -> (Folder, KeptWork) {
+        std::fs::create_dir_all(home.path().join("paper")).expect("made");
+        let folder = Folder::at(&home.path().join("paper"));
         folder.save_text(text).expect("it is saved");
-        folder
+        (folder, KeptWork::beside(&Area::at(&home.path().join("computer/open"))))
     }
 
-    #[test]
-    fn a_recovery_copy_is_found_until_the_document_is_saved() {
-        let place = tempfile::tempdir().expect("a folder to write in");
-        let folder = saved(&place, "Saved.\n");
-        let found = || recovery(&folder).map(|(_, text)| text);
-        assert_eq!(found(), None);
-        folder.keep_recovery_text("Saved.\nAnd more.\n").expect("the copy is written");
-        assert_eq!(found().as_deref(), Some("Saved.\nAnd more.\n"));
-        // A copy that says the same as the file is no work to recover.
-        folder.keep_recovery_text("Saved.\n").expect("the copy is written");
-        assert_eq!(found(), None);
-        folder.keep_recovery_text("Unsaved.\n").expect("the copy is written");
-        folder.save_text("Saved again.\n").expect("it is saved");
-        assert_eq!(found(), None);
+    /// What a new run offers.
+    fn offered(folder: &Folder, kept: &KeptWork) -> Option<(PathBuf, String)> {
+        let saved = folder.read_text().expect("the text");
+        Copies::of(folder, Some(kept)).latest(|text| text == saved)
     }
 
-    #[test]
-    fn a_copy_nobody_answered_for_is_set_aside_and_offered_until_it_is_saved() {
-        let place = tempfile::tempdir().expect("a folder to write in");
-        let folder = saved(&place, "Saved.\n");
-        folder.keep_recovery_text("Of the first run.\n").expect("written");
-        let (copy, _) = recovery(&folder).expect("it is offered");
-        let aside = folder.set_recovery_aside(&copy).expect("set aside");
-        assert_ne!(aside, copy);
-        assert_eq!(folder.set_recovery_aside(&aside).expect("nothing to do"), aside);
-        assert_eq!(recovery(&folder), Some((aside.clone(), "Of the first run.\n".to_string())));
-        // The one of the second run is later: it is offered first, and the other waits.
+    /// Has a run keep a text and stop.
+    fn stopped(folder: &Folder, kept: &KeptWork, text: &str) {
+        Copies::of(folder, Some(kept)).keep(text).expect("the copy is written");
+        // Two copies are told apart by their dates.
         std::thread::sleep(std::time::Duration::from_millis(20));
-        folder.keep_recovery_text("Of the second run.\n").expect("written");
-        assert_eq!(recovery(&folder).map(|(_, text)| text).as_deref(), Some("Of the second run.\n"));
-        folder.save_text("Of the first run.\n").expect("saved");
-        assert_eq!(recovery(&folder), None);
+    }
+
+    /// The files of a folder.
+    fn files(folder: &Folder) -> usize {
+        std::fs::read_dir(folder.path()).expect("listed").count()
+    }
+
+    #[test]
+    fn a_run_writes_one_copy_away_from_the_folder_and_removes_it() {
+        let home = tempfile::tempdir().expect("a folder to write in");
+        let (folder, kept) = saved(&home, "Saved.\n");
+        let mut copies = Copies::of(&folder, Some(&kept));
+        copies.keep("One.\n").expect("written");
+        copies.keep_surely("Two.\n").expect("written");
+        let (copy, text) = offered(&folder, &kept).expect("offered");
+        assert_eq!((copy.file_name(), text.as_str()), (Some("document.md.recovery".as_ref()), "Two.\n"));
+        assert!(copy.starts_with(home.path().join("computer/kept")), "{copy:?}");
+        assert_eq!(files(&folder), 1);
+        copies.forget();
+        assert_eq!(offered(&folder, &kept), None);
+        assert_eq!(std::fs::read_dir(home.path().join("computer/kept")).expect("listed").count(), 0);
+    }
+
+    #[test]
+    fn a_copy_that_says_what_is_saved_is_no_work_and_goes() {
+        let home = tempfile::tempdir().expect("a folder to write in");
+        let (folder, kept) = saved(&home, "Saved.\n");
+        stopped(&folder, &kept, "First.\n");
+        stopped(&folder, &kept, "Second.\n");
+        assert_eq!(offered(&folder, &kept).map(|(_, text)| text).as_deref(), Some("Second.\n"));
+        folder.save_text("Second.\n").expect("saved");
+        assert_eq!(offered(&folder, &kept).map(|(_, text)| text).as_deref(), Some("First.\n"));
+        folder.save_text("First.\n").expect("saved");
+        assert_eq!(offered(&folder, &kept), None);
         folder.save_text("Something later.\n").expect("saved");
-        assert_eq!(recovery(&folder), None, "what was saved once is not offered as lost work");
-        assert!(!aside.exists());
+        assert_eq!(offered(&folder, &kept), None, "what was saved once is not offered as lost work");
+    }
+
+    #[test]
+    fn when_the_place_cannot_be_written_the_copy_is_beside_the_text_and_found_there() {
+        let home = tempfile::tempdir().expect("a folder to write in");
+        let (folder, kept) = saved(&home, "Saved.\n");
+        std::fs::write(home.path().join("computer"), "a file where the folder should be").expect("written");
+        stopped(&folder, &kept, "Work.\n");
+        assert!(folder.path().join(".document.md.recovery").is_file());
+        std::fs::remove_file(home.path().join("computer")).expect("removed");
+        assert_eq!(offered(&folder, &kept).map(|(_, text)| text).as_deref(), Some("Work.\n"));
+        // The place comes back while a run is at work: the copy beside the text goes.
+        std::fs::remove_file(folder.path().join(".document.md.recovery")).expect("removed");
+        std::fs::write(home.path().join("computer"), "again").expect("written");
+        let mut copies = Copies::of(&folder, Some(&kept));
+        copies.keep("One.\n").expect("written");
+        std::fs::remove_file(home.path().join("computer")).expect("removed");
+        copies.keep("Two.\n").expect("written");
+        assert_eq!(files(&folder), 1);
+        assert_eq!(offered(&folder, &kept).map(|(_, text)| text).as_deref(), Some("Two.\n"));
     }
 }

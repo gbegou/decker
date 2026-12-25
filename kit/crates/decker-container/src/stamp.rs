@@ -26,6 +26,13 @@ impl Fnv {
     }
 }
 
+/// The number of some bytes: another as soon as they are.
+pub(crate) fn bytes_stamp(bytes: &[u8]) -> u64 {
+    let mut hash = Fnv::new();
+    hash.write(bytes);
+    hash.0
+}
+
 /// A number that changes when the names, sizes or dates of the files of a folder do: quick
 /// to compute, and it says "nothing changed" for sure when it is the same as before.
 pub(crate) fn quick_stamp(folder: &Path) -> Result<u64, ContainerError> {

@@ -90,23 +90,30 @@ is a bug, not a choice.
 
 **The recovery copy**
 
-- While there is unsaved work, a copy of the text is written beside it every 15 seconds, also while the person
+- While there is unsaved work, a copy of the text is written every 15 seconds, also while the person
   types without a pause. At worst, a crash or a power cut loses 15 seconds.
+- **Unsaved work stays on the computer where it was typed.** The copy is in the data folder of decker on this computer,
+  not in the folder of the document: it is never offered on another computer, a synchronizer does not carry it, and
+  nobody else can drop it. When the data folder cannot be written, the copy is beside the text, which is better than
+  none: it then goes where the folder goes. A copy found beside the text is offered like the others.
 - Closing with unsaved work asks nothing and loses nothing: a last copy is written.
 - At the next opening, the work is offered. Taking it back leaves it unsaved, and it is offered again until it
   is saved. Dropping it gives the document as it was saved.
-- An offer nobody answered is never erased: the copy gets a number (`.document.md.2.recovery`) when this run
-  needs the name, and is offered at a later opening. The latest is offered first.
+- An offer nobody answered is never erased: this run writes its own copy under another name
+  (`document.md.2.recovery`), and the first is offered at a later opening. The latest is offered first.
+- Unsaved work is kept as long as its document is there, however old. When the document is gone, it is kept for **180
+  days** after decker first found it gone (it looks once per run), then removed.
 - For a `.dkw` or `.dks` file, pictures and notations added and not saved are kept and offered too.
 
 **The file renamed or moved outside decker**
 
-- After a crash or a closing: a `.dkw` or `.dks` opened under its new name offers its unsaved work, as long as
+- After a crash or a closing: a `.dkw`, a `.dks` or a folder opened under its new name offers its unsaved work, as long as
   its contents are those the work started from, and nothing is left at the old place. A copy does not take the
   work of its original, also when a co-author changed the original since. When another file was put in the old
   place, the renamed one is known by the number its disk gives it (`mark.rs`), which a rename keeps and a copy does
   not, together with the date it was made: Linux gives the number of a deleted file to the next one.
-  A folder carries its recovery copy with it.
+  For a folder, the number is that of the folder itself, since each save makes another file of the text; it is enough by
+  itself, whatever the text has become. All this on one computer: a copy sent to another offers nothing.
 - While it is open: Save makes it again under the old name, and says so. decker does not guess where it went.
 
 **The file changed by someone else** (a synchronizer, another program)
@@ -133,23 +140,34 @@ is a bug, not a choice.
 - Nothing is read or written through a link that leads out of the folder.
 
 **What is not promised**: undo across a closing; merging two versions by itself (that is what
-[sharing](sharing.md) is for), nor two versions of one chapter; the last 15 seconds before a power cut. Nor, for a `.dkw` or `.dks` file:
+[sharing](sharing.md) is for), nor two versions of one chapter; the last 15 seconds before a power cut. Nor:
 
-- After a crash, a file moved to another disk while a different file took its old place is not offered its unsaved
+- After a crash, a document on a USB stick or another disk that is opened on another computer does not offer the unsaved
+  work, since that is on the first computer. It is offered there at the next opening.
+- After a crash, a `.dkw` or `.dks` file moved to another disk while a different file took its old place is not offered its unsaved
   work: the work stays with the old place.
+- The same for a folder moved to another disk while its text was changed or another document took its place.
 - The same on a disk that gives its files no lasting numbers (some network shares, memory cards), wherever the file
   was moved. The work is never given to a wrong file there, and opening the file at the old place offers it.
-- A file on a disk that is unplugged looks like one that is gone, so a copy of it opened meanwhile can be offered its
-  unsaved work.
+- A file or a folder on a disk that is unplugged looks like one that is gone. A copy of it opened meanwhile can be offered
+  its unsaved work, and when the disk stays away for 180 days, the unsaved work of a folder on it is removed.
+- Two new documents with the same title and nothing else in them hold the same text. If the first is removed with unsaved
+  work, the second can be offered it.
 
 **How it is kept.** `decker-session/src/saving.rs` holds what is saved, kept aside and offered, for documents and
 presentations alike; `on_disk.rs` which files the text of a document is in, what they held when read, and the order they
-are saved in; `open/outside.rs` what is done when they change; `recovery.rs` the names of the copies; `put_whole.rs` a write that is whole or not at all.
+are saved in; `open/outside.rs` what is done when they change; `recovery.rs` the copies, their names and where they are; `put_whole.rs` a write that is whole or not at all.
+`decker-container/src/kept.rs` keeps the copies of folders, in `kept/` beside the `open/` of the working folders: a
+folder for each text, named by a number made of its full path, with the copies and `kept.json`, which says what the text
+and its folder were. The host tells the session of that place (`Session::open_keeping`); the commands that only read
+do not. The copies of a `.dkw` or `.dks` file stay in its working folder, which is on this computer already.
 For files, `decker-container/src/working.rs` and `earlier.rs` (finding the work of a file that was renamed), and
 `decker-host/src/saving.rs` (Save as, the question, reading the version of someone else) and `going_on.rs` (the session that goes on with its
 copy).
 
-**The tests.** `decker-container/src/tests_faults.rs` (every write failing in turn) and `tests/promise.rs` (renames, a
+**The tests.** `decker-session/tests/kept.rs` (two computers with one folder, a folder renamed, moved and copied);
+`decker-container/src/kept.rs` and `mark.rs` (what is found again, what is removed and when);
+`decker-container/src/tests_faults.rs` (every write failing in turn) and `tests/promise.rs` (renames, a
 stop between two steps); `decker-session/tests/open.rs`; `decker-session/tests/chapters.rs` (a stop after each file of a save, a chapter
 changed, missing, or not ours); `decker-host/tests/promise.rs`, each line for a document, one with chapters in files and
 a presentation, as a file and as a folder; and `rescue.test.mjs` of Write and Stage, where

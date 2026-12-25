@@ -54,6 +54,25 @@ Each person has a copy of the whole thesis, and writes in their own chapter.
 When a chapter file changes while the thesis is open, decker reads that chapter again and leaves alone what you are
 writing in the others. If you were writing in that very chapter, it asks, and names it.
 
+## Keep the thesis in a synchronized folder
+
+**One person, two computers.** The folder of the thesis, or its `.dkw` file, can be in a folder that a program copies from
+one computer to the other. Before you change computers, save, and let that program finish. If the thesis is still open on
+the first computer when you come back to it, decker reads there what you saved on the other.
+
+What you have not saved stays on the computer where you typed it. After a crash, it is offered when you open the thesis on
+that computer, not on the other.
+
+**Two people at once.** With a folder, this works as long as you write in different chapters, since each save writes only
+the chapters that changed. (A `.dkw` is one file: share it another way.) In the same chapter, it depends on what has arrived:
+
+- if the file of the other person is there when you save, decker asks before it replaces anything;
+- if you both save before the files are copied, decker cannot know. The program that copies them keeps one of the two, and
+  usually puts the other beside it under another name. decker does not read that one: the changes in it are for you to
+  bring over.
+
+To write in the same chapters, use Send and Receive changes, which bring the changes of both together.
+
 ## When a chapter cannot be read
 
 If a file is missing, was moved, or is damaged, the thesis opens all the same. **Chapter not read** stands in the place
@@ -62,16 +81,5 @@ back by itself; or remove the title that stands for it if the chapter is no more
 
 ## With an older decker
 
-An older decker, one without the command **Keep chapters in files**, does not know such documents:
-
-- **A `.dkw` file** with chapters in files does not open there: it says that the file was saved by a newer version. Nothing
-  is changed. Documents without such chapters still open.
-- **A folder does open, and must not be saved there**: the chapters are empty, and a save takes the names of their files
-  out of `document.md`. The chapter files are not touched.
-
-Before you send a thesis to someone who has an older decker, choose **Keep chapters in files** again, which puts the
-chapters back in the main file, and save.
-
-If an older decker did save the folder, open it with the new one. In **View, Source**, each chapter is left as
-`::: {.chapter}`: write the name of its file again, `::: {.chapter file="chapters/tank.md"}`, save, and open the
-document again.
+An older decker, one without the command **Keep chapters in files**, does not read such documents. Before you send a
+thesis to someone who has one, choose the command again, which puts the chapters back in the main file, and save.

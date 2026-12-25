@@ -9,6 +9,7 @@ use decker_doc::{same_file_key, Document};
 use super::{chapter_path, texts_of, Kept, OnDisk};
 use crate::folder::{Folder, FolderError};
 use crate::put_whole::put_whole;
+use crate::recovery::Copies;
 
 /// What a save has to do.
 struct Plan {
@@ -47,7 +48,13 @@ impl OnDisk {
     /// [`FolderError::NotRead`] for a file that is not to be written at all. Then
     /// [`FolderError::Io`] when a file cannot be written: those before it are, and the recovery
     /// copy has the whole.
-    pub fn save(&mut self, folder: &Folder, document: &Document, over: bool) -> Result<Vec<String>, FolderError> {
+    pub fn save(
+        &mut self,
+        folder: &Folder,
+        document: &Document,
+        over: bool,
+        copies: &mut Copies,
+    ) -> Result<Vec<String>, FolderError> {
         let texts = texts_of(folder, document)?;
         let plan = self.plan(folder, document, texts, over);
         self.refuse(folder, &plan, over)?;
@@ -56,7 +63,7 @@ impl OnDisk {
         made(folder.path())?;
         if plan.steps() > 1 {
             let whole = decker_doc::format::write(document).map_err(|source| super::not_written(folder, source))?;
-            folder.keep_recovery_surely(&whole)?;
+            copies.keep_surely(&whole)?;
         }
         for (name, text) in plan.write {
             let path = folder.path().join(&name);

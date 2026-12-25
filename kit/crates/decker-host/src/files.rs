@@ -17,7 +17,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_container::{recover, recovered_name, ContainerError, Home, Kind, Working};
+use decker_container::{recover, recovered_name, ContainerError, Home, KeptWork, Kind, Working};
 use decker_history::Access;
 use decker_session::{create_presentation_with, Folder};
 
@@ -60,7 +60,14 @@ impl Host {
     pub(crate) fn file_call(&self, call: Call) -> Result<Reply, Call> {
         let is_file = |path: &str| Home::of(Path::new(path)).is_file();
         let reply = match call {
-            Call::Open { path, author } if is_file(&path) => self.open_file(Path::new(&path), &author),
+            Call::Open { path, author } if is_file(&path) => {
+                self.tidy_once();
+                self.open_file(Path::new(&path), &author)
+            }
+            Call::Open { path, author } => {
+                self.tidy_once();
+                return Err(Call::Open { path, author });
+            }
             Call::Create { path, title, locale } if is_file(&path) => {
                 let starting = decker_layout::starting_for(&locale);
                 self.make_file(&path, Kind::Document, |folder| {
@@ -108,12 +115,23 @@ impl Host {
         }
     }
 
-    /// Opens a `.dkw` or `.dks` file: unpacks it, and opens the session on the working folder.
-    fn open_file(&self, file: &Path, author: &str) -> Reply {
-        // Working folders a crash left, with nothing unsaved in them, are removed once per run.
+    /// Once per run, removes the working folders a crash left with nothing unsaved in them, and the
+    /// unsaved work of documents that have been gone for long.
+    fn tidy_once(&self) {
         if !self.swept.swap(true, std::sync::atomic::Ordering::Relaxed) {
             self.area.sweep();
+            KeptWork::beside(&self.area).sweep();
         }
+    }
+
+    /// Where the unsaved work of documents that are folders is kept; `None` for an app that only
+    /// looks at files, which has none and takes none.
+    pub(crate) fn kept_work(&self) -> Option<KeptWork> {
+        (!self.viewing).then(|| KeptWork::beside(&self.area))
+    }
+
+    /// Opens a `.dkw` or `.dks` file: unpacks it, and opens the session on the working folder.
+    fn open_file(&self, file: &Path, author: &str) -> Reply {
         let working = if self.viewing { Working::view(&self.area, file) } else { Working::open(&self.area, file) };
         let mut working = match working {
             Ok(working) => working,

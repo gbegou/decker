@@ -7,13 +7,16 @@ use std::time::Duration;
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
 
+mod place;
+
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {
     let (pushes, received) = channel();
     let host = Host::new(move |push: Push| {
         // The test may have stopped listening.
         let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
-    });
+    })
+    .with_area(place::away());
     (host, received)
 }
 

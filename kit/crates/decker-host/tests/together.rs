@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
 
+mod place;
+
 /// How many times each types.
 const TIMES: usize = 40;
 
@@ -25,7 +27,8 @@ fn host() -> (Arc<Host>, Receiver<Value>) {
     let (pushes, received) = channel();
     let host = Host::new(move |push: Push| {
         let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
-    });
+    })
+    .with_area(place::away());
     (Arc::new(host), received)
 }
 

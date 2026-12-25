@@ -8,6 +8,8 @@ use std::time::Duration;
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
 
+mod place;
+
 /// Makes a call given as JSON and gives the reply as JSON.
 fn call(host: &Host, call: Value) -> Value {
     let call: Call = serde_json::from_value(call).expect("a call the host knows");
@@ -42,7 +44,8 @@ fn a_word_file_that_comes_back_is_merged_as_tracked_changes() {
     let (pushes, received) = channel();
     let host = Host::new(move |push: Push| {
         let _ = pushes.send(push);
-    });
+    })
+    .with_area(place::away());
     call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
 
     // Ana sends the document as a Word file; Ben changes the last paragraph in Word.

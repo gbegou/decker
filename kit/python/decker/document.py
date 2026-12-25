@@ -115,8 +115,8 @@ class Document:
     # --- life ---------------------------------------------------------------------
 
     def close(self) -> None:
-        """Closes the document. Changes that were not saved stay as a recovery copy beside
-        the document, which the next opening offers (and :func:`decker.open` drops, unless
+        """Closes the document. Changes that were not saved stay as a recovery copy on this
+        computer, which the next opening offers (and :func:`decker.open` drops, unless
         asked to ``recover``)."""
         if self._closed:
             return

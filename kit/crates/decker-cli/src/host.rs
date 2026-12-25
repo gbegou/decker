@@ -17,7 +17,7 @@
 //! answer to the call that made it happen (a session pushes its pages as soon as it has
 //! them), so a client must keep what it hears until it asks. When standard input is
 //! closed, the script has ended: the sessions are closed, and what was not saved stays as a
-//! recovery copy beside the document.
+//! recovery copy on this computer, which the next opening offers.
 
 use std::io::{BufRead, Write};
 use std::sync::{Arc, Mutex, PoisonError};

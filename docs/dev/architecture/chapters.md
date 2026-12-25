@@ -134,7 +134,8 @@ The code is in `on_disk.rs` and `open/outside.rs` of `decker-session`.
 `OpenDocument` opens with a *scope*: the whole, or one chapter. In the second case:
 
 - its document has the title block and the layout of the main one, to be read only, and the blocks of the chapter;
-- it saves one file, and its recovery copy is beside that file;
+- it saves one file, and its recovery copy is kept on this computer as that of the whole is (`kept/`, see
+  [files.md](files.md));
 - notations, bibliography, macros and spelling are those of the folder, and can be changed there. The window of the
   main document sees that as it sees any change outside, and so with the chapter;
 - the list after **@** offers the labels of the whole. A label is checked against all, and renaming one that other

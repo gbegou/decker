@@ -16,6 +16,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use decker_container::KeptWork;
 use decker_slides::edit::{Command, Selection};
 use decker_typeset::Engine;
 
@@ -112,7 +113,23 @@ impl SlideSession {
         engine: Arc<Engine>,
         listener: impl FnMut(Event) + Send + 'static,
     ) -> Result<(SlideSession, Option<String>), FolderError> {
-        let (mut open, recovery) = OpenPresentation::open(path, author)?;
+        SlideSession::open_keeping(path, author, None, engine, listener)
+    }
+
+    /// As [`SlideSession::open`], with the place where this computer keeps unsaved work (see
+    /// [`OpenPresentation::open_keeping`]).
+    ///
+    /// # Errors
+    ///
+    /// The same as [`SlideSession::open`].
+    pub fn open_keeping(
+        path: &Path,
+        author: &str,
+        place: Option<KeptWork>,
+        engine: Arc<Engine>,
+        listener: impl FnMut(Event) + Send + 'static,
+    ) -> Result<(SlideSession, Option<String>), FolderError> {
+        let (mut open, recovery) = OpenPresentation::open_keeping(path, author, place)?;
         let (requests, received) = channel();
         let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new(), old_numbers: false };
         // The first page does not wait for the spell checking.

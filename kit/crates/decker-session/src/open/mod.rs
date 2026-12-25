@@ -14,6 +14,7 @@ use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
 use ts_rs::TS;
 
+use decker_container::KeptWork;
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Document, Position};
 use decker_typeset::{Compiled, Engine, Moment, PdfError, PdfRequest};
@@ -170,6 +171,21 @@ impl OpenDocument {
     ///
     /// [`FolderError`] when the document cannot be read.
     pub fn open(path: &Path, author: &str) -> Result<(OpenDocument, Option<String>), FolderError> {
+        OpenDocument::open_keeping(path, author, None)
+    }
+
+    /// As [`OpenDocument::open`], with the place where this computer keeps unsaved work: the recovery
+    /// copies are there, and not beside the document, where a co-author or another computer would
+    /// find them. The apps open so.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`OpenDocument::open`].
+    pub fn open_keeping(
+        path: &Path,
+        author: &str,
+        place: Option<KeptWork>,
+    ) -> Result<(OpenDocument, Option<String>), FolderError> {
         let folder = Folder::at(path);
         let mut companions = Companions::of(&folder);
         let (text, mut disk) = OnDisk::read(&folder)?;
@@ -178,7 +194,7 @@ impl OpenDocument {
         companions.read_bibliography(&folder, &document.meta.bibliography);
         // A copy that says the same in the words of decker is no work either.
         let is_same = |copy: &str| decker_doc::format::write(&document).is_ok_and(|written| written == copy);
-        let (saving, recovery) = Saving::opened(&folder, |copy| copy == text || is_same(copy));
+        let (saving, recovery) = Saving::opened(&folder, place, |copy| copy == text || is_same(copy));
         let spelling = Spelling::new(folder.path());
         let mut open = OpenDocument {
             folder,
@@ -408,7 +424,7 @@ impl OpenDocument {
             self.take_quiet();
         }
         let (disk, folder, document) = (&mut self.disk, &self.folder, &self.document);
-        let saved = self.saving.save(folder, self.revision, || disk.save(folder, document, over));
+        let saved = self.saving.save(self.revision, |copies| disk.save(folder, document, over, copies));
         // Also when it stopped half way: what was written is not someone else's. What someone
         // else wrote in a chapter with no work here was left alone: it is read at the next look.
         if self.disk.changed(&self.folder).is_empty() {
@@ -427,7 +443,7 @@ impl OpenDocument {
     /// [`FolderError`] when the copy cannot be written.
     pub fn keep_recovery(&mut self) -> Result<(), FolderError> {
         if self.saving.wants_copy(self.revision) {
-            self.saving.keep(&self.folder, self.revision, &self.text()?)?;
+            self.saving.keep(self.revision, &self.text()?)?;
         }
         Ok(())
     }
@@ -442,7 +458,7 @@ impl OpenDocument {
         let recovered = self.folder.parse(text, &self.companions.acronyms())?;
         self.replace(recovered);
         self.disk.adopt(&self.folder, &self.document);
-        self.saving.taken(&self.folder, self.revision, text)
+        self.saving.taken(self.revision, text)
     }
 
     /// Drops the recovery copy: the person chose the saved file.
@@ -453,7 +469,7 @@ impl OpenDocument {
     /// Notes that a copy of the state `revision` was made elsewhere and is the document from now
     /// on ("Save as"): this file stays as it was last saved.
     pub fn kept_elsewhere(&mut self, revision: u64) {
-        self.saving.kept_elsewhere(&self.folder, revision);
+        self.saving.kept_elsewhere(revision);
     }
 
     /// Goes on in the copy at `path`, just made of the state `revision` ("Save as"): the text, what
@@ -461,7 +477,7 @@ impl OpenDocument {
     /// made is unsaved there. The files beside the text are read again, from the copy.
     pub fn goes_on(&mut self, path: &Path, revision: u64) {
         let folder = Folder::at(path);
-        self.saving.goes_on(&self.folder, &folder, revision);
+        self.saving.goes_on(&folder, revision);
         self.folder = folder;
         self.disk = self.of_copy().unwrap_or_default();
         self.companions.read_notations(&self.folder);

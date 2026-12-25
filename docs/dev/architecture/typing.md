@@ -210,7 +210,8 @@ holds every call after it. Nothing may fail in silence, then:
 
 | File | What it holds |
 |---|---|
-| `folder.rs` | The files: reading, saving without ever leaving half a file, the recovery copy |
+| `folder.rs` | The files: reading, saving without ever leaving half a file |
+| `recovery.rs` | The recovery copies, on this computer and not in the folder |
 | `companions.rs` | The notations and bibliography files of the document |
 | `history.rs` | Undo and redo |
 | `view.rs` | The pages, and which of them changed |

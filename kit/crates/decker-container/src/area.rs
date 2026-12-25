@@ -16,6 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::stamp::bytes_stamp;
 use crate::working::{read_note, unsaved};
 
 /// The name of the folder of the working folders, in the data folder of decker.
@@ -67,16 +68,7 @@ impl Area {
     /// The folder of the file `source`, which must be a full path: the same file always
     /// has the same one.
     pub(crate) fn folder_of(&self, source: &Path) -> PathBuf {
-        let mut key = source.to_string_lossy().into_owned();
-        // Windows does not tell `C:\Docs\A.dkw` from `c:\docs\a.dkw`.
-        if cfg!(target_os = "windows") {
-            key = key.to_lowercase();
-        }
-        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-        for byte in key.bytes() {
-            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
-        }
-        self.root.join(format!("{hash:016x}"))
+        self.root.join(name_for(source))
     }
 
     /// A new folder for something that is not tied to a file: a private copy to look at, or
@@ -101,6 +93,17 @@ impl Area {
         log::debug!("{removed} idle working folders removed from {}", self.root.display());
         removed
     }
+}
+
+/// The name of the folder of a file, given by its full path: a number made of it, the same each
+/// time. `open/` and `kept/` (`kept.rs`) both name their folders so.
+pub(crate) fn name_for(source: &Path) -> String {
+    let mut key = source.to_string_lossy().into_owned();
+    // Windows does not tell `C:\Docs\A.dkw` from `c:\docs\a.dkw`.
+    if cfg!(target_os = "windows") {
+        key = key.to_lowercase();
+    }
+    format!("{:016x}", bytes_stamp(key.as_bytes()))
 }
 
 /// Removes the folder of a file when nobody uses it and it holds nothing unsaved. Says

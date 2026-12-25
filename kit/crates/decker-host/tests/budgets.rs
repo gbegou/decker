@@ -20,6 +20,8 @@ use decker_doc::edit::Command;
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
 
+mod place;
+
 /// One test at a time: two that measure together would measure each other.
 static ALONE: Mutex<()> = Mutex::new(());
 
@@ -55,7 +57,8 @@ fn host() -> (Host, Receiver<Value>) {
     let (pushes, received) = channel();
     let host = Host::new(move |push: Push| {
         let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
-    });
+    })
+    .with_area(place::away());
     (host, received)
 }
 

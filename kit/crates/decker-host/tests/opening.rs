@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
 
+mod place;
+
 /// The longest the first key may take to show. What a person notices is a tenth of a second,
 /// and a release build is far under it. A build for tests is several times slower, on machines
 /// that do other things at the same time: its budget only catches what is out of all proportion.
@@ -40,7 +42,8 @@ fn the_first_key_after_a_cold_opening_shows_within_the_budget() {
     let (pushes, received) = channel();
     let host = Host::new(move |push: Push| {
         let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
-    });
+    })
+    .with_area(place::away());
 
     let started = Instant::now();
     call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));

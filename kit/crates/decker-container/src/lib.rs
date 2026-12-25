@@ -13,6 +13,7 @@
 //! | what a path names: a folder or a file | [`Home`] |
 //! | a file that is open: unpacked in a working folder, locked, packed again on save | [`Working`] |
 //! | where the working folders are, and their cleaning | [`Area`] |
+//! | where the unsaved work of a document that is a folder is kept, away from the folder | [`KeptWork`] |
 //! | what is whole in a damaged file, as a new file | [`recover()`] |
 //! | the zip itself | [`pack`], [`unpack`], [`peek`] |
 //!
@@ -49,6 +50,7 @@ mod earlier;
 mod error;
 mod full_path;
 mod home;
+mod kept;
 mod kind;
 mod listing;
 mod mark;
@@ -66,6 +68,7 @@ pub use copy::{copy_folder, make_folder_of};
 pub use error::ContainerError;
 pub use full_path::{existing_path, full_path};
 pub use home::Home;
+pub use kept::{KeptPlace, KeptWork};
 pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION_EXTENSION};
 pub use listing::CopiedText;
 pub use recover::{recover, recovered_name, Recovered};

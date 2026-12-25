@@ -18,20 +18,24 @@ struct Host {
     next: u64,
     /// Every push heard while waiting for an answer.
     pushes: Vec<Value>,
+    /// The folder of its settings and of what it keeps, not the person's.
+    _settings: tempfile::TempDir,
 }
 
 impl Host {
     /// Starts the program.
     fn start() -> Host {
+        let settings = tempfile::tempdir().expect("a folder to write in");
         let mut child = Command::new(env!("CARGO_BIN_EXE_decker"))
             .arg("host")
+            .env("DECKER_SETTINGS_FOLDER", settings.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
             .expect("the program starts");
         let input = child.stdin.take();
         let output = BufReader::new(child.stdout.take().expect("a pipe"));
-        Host { child, input, output, next: 1, pushes: Vec::new() }
+        Host { child, input, output, next: 1, pushes: Vec::new(), _settings: settings }
     }
 
     /// Writes one line.

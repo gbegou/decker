@@ -35,6 +35,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use decker_container::KeptWork;
 use decker_typeset::Engine;
 
 use crate::folder::FolderError;
@@ -93,9 +94,25 @@ impl Session {
         engine: Arc<Engine>,
         listener: impl FnMut(Event) + Send + 'static,
     ) -> Result<(Session, Option<String>), FolderError> {
+        Session::open_keeping(path, author, None, engine, listener)
+    }
+
+    /// As [`Session::open`], with the place where this computer keeps unsaved work (see
+    /// [`OpenDocument::open_keeping`]).
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Session::open`].
+    pub fn open_keeping(
+        path: &Path,
+        author: &str,
+        place: Option<KeptWork>,
+        engine: Arc<Engine>,
+        listener: impl FnMut(Event) + Send + 'static,
+    ) -> Result<(Session, Option<String>), FolderError> {
         // The file is read here, on the caller's thread, so that the error comes back
         // as a plain result.
-        let (mut open, recovery) = OpenDocument::open(path, author)?;
+        let (mut open, recovery) = OpenDocument::open_keeping(path, author, place)?;
         let (requests, received) = channel();
         // The thread also sends to itself, what is typeset on another.
         let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());

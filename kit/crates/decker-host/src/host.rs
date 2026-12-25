@@ -345,7 +345,7 @@ impl Host {
         // number to what it says.
         let pusher = Arc::clone(&self.pusher);
         let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
-        match Session::open(Path::new(path), author, Arc::clone(&self.engine), listener) {
+        match Session::open_keeping(Path::new(path), author, self.kept_work(), Arc::clone(&self.engine), listener) {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
                 self.sessions().insert(id, Opened { session, recovery });

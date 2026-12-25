@@ -285,7 +285,7 @@ fn a_document_open_in_an_app_is_worked_on_there() {
     let home = tempfile::tempdir().expect("a folder");
     std::fs::write(home.path().join("tides.md"), "The tide rises.\n").expect("written");
     // An app: a host with the document open, its door in the folder the server looks in.
-    let host = Host::new(|_| {});
+    let host = Host::new(|_| {}).with_area(decker_host::Area::at(&home.path().join("decker/open")));
     let path = home.path().join("tides.md").display().to_string();
     let Reply::Opened { session, .. } = host.call(Call::Open { path, author: "Ana".into() }) else { panic!("opened") };
     let door = door::open_in(&host, &home.path().join("decker/run")).expect("opened");

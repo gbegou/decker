@@ -66,6 +66,7 @@ test("work typed without a pause is kept aside: when the program dies, it is off
   await rig.crash();
   await page.close();
   assert.equal(await readFile(file, "utf8"), TEXT, "nothing was saved");
+  assert.deepEqual((await readdir(folder)).filter((name) => name.includes("recovery")), [], "the work is not in the folder, where others would find it");
 
   const again = await rig.openAt(folder);
   await again.locator("[data-answer=take]").click();
@@ -76,6 +77,7 @@ test("work typed without a pause is kept aside: when the program dies, it is off
 
 test("work taken back and lost again before a save is offered again; dropped, it is not", async () => {
   const { page, file, folder } = await rig.open(TEXT);
+  // Beside the text, where a copy is when the data folder of this computer cannot be written.
   await writeFile(join(folder, ".document.md.recovery"), "Work of the last time.\n");
   await page.close();
   // Taken back, and the program dies at once.

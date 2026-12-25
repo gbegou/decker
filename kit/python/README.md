@@ -125,8 +125,8 @@ doc.page_count
 ```
 
 Nothing is saved unless you call `save()`. Closing a document (the end of a `with` block)
-without saving keeps your changes as a recovery copy in the document's working folder, which Write offers
-the next time it opens it; `decker.open` drops it unless you ask for `recover=True`.
+without saving keeps your changes as a recovery copy on this computer, which Write offers
+the next time it opens it here; `decker.open` drops it unless you ask for `recover=True`.
 
 ## Macros
 

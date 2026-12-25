@@ -105,7 +105,9 @@ impl SlideView {
         self.state = Some(whole.state);
         self.said = whole.said;
         let Some(SlidesLaid { typeset, mut reported, pages }) = whole.laid else { return true };
-        self.shown_alone.retain(|_, revision| *revision > whole.state.revision);
+        // One the window lost since has nothing newer to keep: the page of the run is sent.
+        let known = &self.reported;
+        self.shown_alone.retain(|slide, revision| *revision > whole.state.revision && known.contains_key(slide));
         for slide in self.shown_alone.keys() {
             if let Some(newer) = self.reported.get(slide) {
                 reported.insert(*slide, *newer);
@@ -119,8 +121,11 @@ impl SlideView {
             self.state = None;
         }
         self.reported = reported;
-        self.fresh.retain(|page| self.shown_alone.contains_key(&page.slide));
-        self.fresh.extend(pages.into_iter().filter(|page| !self.shown_alone.contains_key(&page.slide)));
+        // A page of the run before that was not sent yet, and that this run found unchanged, is
+        // still to be sent: the run took it for known.
+        let pages: Vec<_> = pages.into_iter().filter(|page| !self.shown_alone.contains_key(&page.slide)).collect();
+        self.fresh.retain(|page| pages.iter().all(|newer| newer.slide != page.slide));
+        self.fresh.extend(pages);
         self.failed = failed_in(&typeset, &whole.presentation);
         self.typeset = Some(typeset);
         self.letters = None;
@@ -462,5 +467,66 @@ impl Played {
             Entry::Occupied(kept) => Ok(kept.into_mut()),
             Entry::Vacant(place) => Ok(place.insert(asked.typeset(&Options { only: Some(slide), ..options })?)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::slides::{OpenPresentation, SlideInput};
+    use decker_slides::edit::{Position, Selection};
+
+    /// A presentation of six slides, all shown, with its folder.
+    fn talk(engine: &Engine) -> (tempfile::TempDir, OpenPresentation) {
+        let folder = tempfile::tempdir().unwrap();
+        decker_corpus::talk::write_to(6, folder.path()).unwrap();
+        let (mut open, _) = OpenPresentation::open(folder.path(), "Ana").unwrap();
+        assert_eq!(open.refresh(engine).pages.len(), 6);
+        (folder, open)
+    }
+
+    /// Types a letter on a slide, by its rank, and gives the slide.
+    fn letter(open: &mut OpenPresentation, rank: usize) -> SlideId {
+        let (slide, text) = {
+            let slide = &open.presentation().slides()[rank];
+            (slide.id, slide.elements[1].id)
+        };
+        open.select(&Selection::caret(Position::paragraph(text, 0, 4)));
+        open.input(SlideInput::Type("x".into())).unwrap();
+        slide
+    }
+
+    #[test]
+    fn a_page_not_sent_yet_is_not_forgotten_when_the_next_run_finds_it_unchanged() {
+        let engine = Engine::new();
+        let (_folder, mut open) = talk(&engine);
+        let one = letter(&mut open, 1);
+        let whole = open.job().run(&engine);
+        assert!(open.take(whole));
+        // Nothing is shown in between: no slide is selected, and the person went on.
+        let two = letter(&mut open, 2);
+        let whole = open.job().run(&engine);
+        assert!(open.take(whole));
+        let sent: Vec<SlideId> = open.refresh(&engine).pages.iter().map(|page| page.slide).collect();
+        assert_eq!(sent, [one, two]);
+    }
+
+    #[test]
+    fn a_window_that_opens_while_a_run_is_on_its_way_gets_every_page() {
+        let engine = Engine::new();
+        let (_folder, mut open) = talk(&engine);
+        letter(&mut open, 1);
+        let on_its_way = open.job();
+        letter(&mut open, 2);
+        let text = open.presentation().slides()[1].elements[1].id;
+        open.select(&Selection::caret(Position::paragraph(text, 0, 0)));
+        assert_eq!(open.first(&engine).map(|delta| delta.pages.len()), Some(1));
+        open.forget_reported();
+        open.take(on_its_way.run(&engine));
+        let mut sent: HashSet<SlideId> = HashSet::new();
+        for _ in 0..2 {
+            sent.extend(open.refresh(&engine).pages.iter().map(|page| page.slide));
+        }
+        assert_eq!(sent.len(), 6);
     }
 }

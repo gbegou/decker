@@ -8,7 +8,10 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use decker_container::KeptWork;
+
 use crate::folder::{Folder, FolderError};
+use crate::recovery::Copies;
 
 /// A function called now and then, before the folder is looked at, with whether there is unsaved
 /// work: the host brings the folder up to date with the `.dkw` file it was unpacked from.
@@ -20,6 +23,11 @@ pub(crate) struct Saving {
     saved: u64,
     /// The revision that is in the recovery copy.
     kept: u64,
+    /// The recovery copies: this run's, and those of earlier ones.
+    copies: Copies,
+    /// Where this computer keeps the copies of documents that are folders, for the document the
+    /// session goes on with after "Save as".
+    place: Option<KeptWork>,
     /// The recovery copy an earlier run left, until the person says what to do with it.
     offered: Option<PathBuf>,
     /// The revision a copy was made of elsewhere ("Save as"): it needs no recovery copy.
@@ -40,10 +48,23 @@ impl std::fmt::Debug for Saving {
 
 impl Saving {
     /// What a file just opened starts with, and the work an earlier run left, if it left some.
-    /// `is_saved` says whether a text is what the disk holds: that is no work to offer.
-    pub fn opened(folder: &Folder, is_saved: impl Fn(&str) -> bool) -> (Saving, Option<String>) {
-        let (offered, text) = folder.recovery(is_saved).unzip();
-        (Saving { saved: 0, kept: 0, offered, elsewhere: None, told: Vec::new(), watch: None }, text)
+    /// `place` is where this computer keeps such work, if it is not beside the text. `is_saved` says
+    /// whether a text is what the disk holds: that is no work to offer.
+    pub fn opened(
+        folder: &Folder,
+        place: Option<KeptWork>,
+        is_saved: impl Fn(&str) -> bool,
+    ) -> (Saving, Option<String>) {
+        let mut saving = Saving::fresh(folder, place);
+        let (offered, text) = saving.copies.latest(is_saved).unzip();
+        saving.offered = offered;
+        (saving, text)
+    }
+
+    /// What a file starts with when no work is waiting for it.
+    fn fresh(folder: &Folder, place: Option<KeptWork>) -> Saving {
+        let copies = Copies::of(folder, place.as_ref());
+        Saving { saved: 0, kept: 0, copies, place, offered: None, elsewhere: None, told: Vec::new(), watch: None }
     }
 
     /// Whether the state `revision` is not in the file.
@@ -57,17 +78,15 @@ impl Saving {
     }
 
     /// Saves the state `revision`: `write` puts it in the files and gives what it has to say, and
-    /// refuses when someone else's version would be lost. The recovery copy goes last: until
-    /// then, it has the work.
+    /// refuses when someone else's version would be lost. It is given the recovery copies, for a
+    /// save of several files. The copy of this run goes last: until then, it has the work.
     pub fn save<T>(
         &mut self,
-        folder: &Folder,
         revision: u64,
-        write: impl FnOnce() -> Result<T, FolderError>,
+        write: impl FnOnce(&mut Copies) -> Result<T, FolderError>,
     ) -> Result<T, FolderError> {
-        self.set_aside(folder)?;
-        let done = write()?;
-        folder.forget_recovery();
+        let done = write(&mut self.copies)?;
+        self.copies.forget();
         self.was_read(revision);
         Ok(done)
     }
@@ -78,61 +97,44 @@ impl Saving {
     }
 
     /// Writes `text`, the state `revision`, in the recovery copy.
-    pub fn keep(&mut self, folder: &Folder, revision: u64, text: &str) -> Result<(), FolderError> {
-        self.set_aside(folder)?;
-        folder.keep_recovery_text(text)?;
+    pub fn keep(&mut self, revision: u64, text: &str) -> Result<(), FolderError> {
+        self.copies.keep(text)?;
         self.kept = revision;
-        Ok(())
-    }
-
-    /// Gives the copy of an earlier run a name of its own before this run writes one: a person who
-    /// types before answering must not lose what they are asked about.
-    fn set_aside(&mut self, folder: &Folder) -> Result<(), FolderError> {
-        if let Some(offered) = &mut self.offered {
-            *offered = folder.set_recovery_aside(offered)?;
-        }
         Ok(())
     }
 
     /// The person took the work of the earlier run, which is now `text`, the state `revision`: it
     /// is this run's to keep.
-    pub fn taken(&mut self, folder: &Folder, revision: u64, text: &str) -> Result<(), FolderError> {
+    pub fn taken(&mut self, revision: u64, text: &str) -> Result<(), FolderError> {
         // The copy is written before the one it comes from goes.
-        let from = self.offered.take();
-        folder.keep_recovery_text(text)?;
-        self.kept = revision;
-        if let Some(from) = from.filter(|from| *from != folder.recovery_copy()) {
-            let _ = std::fs::remove_file(from);
-        }
+        self.keep(revision, text)?;
+        self.dropped();
         Ok(())
     }
 
     /// The person dropped the work of the earlier run.
     pub fn dropped(&mut self) {
         if let Some(copy) = self.offered.take() {
-            // Nothing to do about a failure: it is offered again at the next opening.
-            let _ = std::fs::remove_file(copy);
+            self.copies.remove(&copy);
         }
     }
 
     /// Notes that a copy of the state `revision` was made elsewhere, and is the document from now
     /// on: this file stays as it was last saved, and has no work to offer at its next opening.
     /// What is typed here after that is kept as ever.
-    pub fn kept_elsewhere(&mut self, folder: &Folder, revision: u64) {
+    /// The copy an earlier run left stays: it is not this work, and nobody answered for it.
+    pub fn kept_elsewhere(&mut self, revision: u64) {
         self.elsewhere = Some(revision);
-        // The copy an earlier run left is not this work: nobody answered for it.
-        if self.offered.as_ref().is_none_or(|offered| *offered != folder.recovery_copy()) {
-            folder.forget_recovery();
-            self.kept = self.saved;
-        }
+        self.copies.forget();
+        self.kept = self.saved;
     }
 
     /// Goes on in `folder`, the copy that was made of the state `revision` ("Save as"): that state
-    /// is what is saved there. `from` is the folder the work came from, which keeps nothing of it.
-    pub fn goes_on(&mut self, from: &Folder, folder: &Folder, revision: u64) {
-        self.kept_elsewhere(from, revision);
+    /// is what is saved there. The folder the work came from keeps nothing of it.
+    pub fn goes_on(&mut self, folder: &Folder, revision: u64) {
+        self.kept_elsewhere(revision);
         // A copy has no recovery copy: there is nothing to offer.
-        (*self, _) = Saving::opened(folder, |_| true);
+        *self = Saving::fresh(folder, self.place.take());
         self.was_read(revision);
     }
 

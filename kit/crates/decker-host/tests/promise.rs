@@ -192,6 +192,38 @@ fn unsaved_work_is_found_after_the_file_is_renamed_and_dropping_it_gives_the_fil
 }
 
 #[test]
+fn unsaved_work_of_a_folder_stays_on_its_computer_and_an_app_that_only_looks_leaves_it() {
+    for (name, making) in KINDS.into_iter().filter(|(name, _)| !name.contains('.')) {
+        let (ana, ben) = (Place::new(), Place::new());
+        let ((host, _received), (other, _heard)) = (ana.host(), ben.host());
+        let path = made(&ana, &host, name, making);
+        let files = |path: &Path| {
+            let entries = std::fs::read_dir(path).expect("listed").flatten();
+            entries.map(|entry| entry.file_name()).collect::<std::collections::BTreeSet<_>>()
+        };
+        let before = files(&path);
+        let session = open(&host, &path);
+        let work = type_in(&host, session, "new");
+        close(&host, session);
+        assert_eq!(files(&path), before, "{name}: nothing of it is in the folder");
+
+        // The folder is copied to the computer of Ben, who is asked nothing.
+        let there = ben.path(name);
+        decker_container::copy_folder(&path, &there, &[]).expect("copied");
+        assert!(!offered(&other, &there).0, "{name}");
+
+        let viewer = Host::new(|_| {}).with_area(ana.area()).for_viewing();
+        let (asked, looked) = offered(&viewer, &path);
+        assert!(!asked, "{name}: there is nothing to decide in an app that only looks");
+        close(&viewer, looked);
+        let (asked, session) = offered(&host, &path);
+        assert!(asked, "{name}");
+        call(&host, json!({"type": "Recover", "value": {"session": session, "take": true}}));
+        assert_eq!(source(&host, session), work, "{name}");
+    }
+}
+
+#[test]
 fn what_someone_else_wrote_is_read_when_nothing_is_lost_and_asked_about_otherwise() {
     for (name, making) in KINDS {
         let place = Place::new();

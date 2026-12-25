@@ -11,13 +11,16 @@ use decker_slides::Presentation;
 use decker_text::Text;
 use serde_json::{json, Value};
 
+mod place;
+
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {
     let (pushes, received) = channel();
     let host = Host::new(move |push: Push| {
         // The test may have stopped listening.
         let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
-    });
+    })
+    .with_area(place::away());
     (host, received)
 }
 

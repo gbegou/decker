@@ -141,7 +141,7 @@ parts wherever they are not about documents:
 
 | Shared with documents | Its own |
 |---|---|
-| `folder.rs`: saving without half a file, the recovery copy, pictures taken into the folder, the dates of the files | the file is `presentation.toml`, read and written by `decker_slides::format` |
+| `folder.rs` and `recovery.rs`: saving without half a file, the recovery copy, pictures taken into the folder, the dates of the files | the file is `presentation.toml`, read and written by `decker_slides::format` |
 | `companions.rs`: the notations and the bibliography | the selection is `decker_slides::edit::Selection` (slides, elements, or text) |
 | the clock, the pause that ends a run of typing, `Outside` | undo and redo of the presentation's transactions (`slides/history.rs`) |
 | the shape of the thread: requests, showing what changed when the queue is empty, recovery now and then; when the whole is typeset (`typesetting.rs`) | `slides/view.rs`: pages reported **by slide**; `slides/whole.rs`: the whole, on another thread |

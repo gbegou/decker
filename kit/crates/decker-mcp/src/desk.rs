@@ -324,7 +324,7 @@ mod tests {
         let home = tempfile::tempdir().expect("a folder");
         let path = home.path().join("tides.md");
         std::fs::write(&path, "The tide rises.\n").expect("written");
-        let host = Host::new(|_| {});
+        let host = Host::new(|_| {}).with_area(decker_host::Area::at(&home.path().join("open")));
         let open = Call::Open { path: path.display().to_string(), author: "Ana".into() };
         let Reply::Opened { session, .. } = host.call(open) else { panic!("opened") };
         // The document is busy until the test lets it go, as with pages that take minutes.
