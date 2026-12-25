@@ -115,6 +115,7 @@ impl Host {
                 self.question(session, Box::new(|open| Reply::Selection(open.selection().clone())))
             }
             Call::Settle { session } => self.settle(session),
+            Call::LookOutside { session } => self.look_outside(session),
             Call::InsertMarkdown { session, after, markdown } => {
                 self.step_call(session, move |open| match open.insert_markdown(after, &markdown) {
                     Ok((done, blocks)) => (Reply::Inserted(blocks), Some(done)),
@@ -208,6 +209,16 @@ impl Host {
             self.send(session, decker_session::Request::Refresh);
         }
         reply
+    }
+
+    /// Has the files of a document or a presentation looked at, and waits until what someone else wrote
+    /// is read ([`Call::LookOutside`]).
+    pub fn look_outside(&self, session: SessionId) -> Reply {
+        let document = self.look_at_document_later(session);
+        let looked =
+            document.or_else(|| self.presentations().get(&session).and_then(|opened| opened.session().look_later()));
+        // The lists of what is open are free again before the wait.
+        looked.and_then(|looked| looked.recv().ok()).map_or_else(|| unknown(session), |()| Reply::Done)
     }
 
     /// Waits until the typesetter has caught up with a document or a presentation.

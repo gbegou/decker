@@ -69,6 +69,7 @@ class Presentation:
         # A macro is inside the step the app opened for it (see ``Document``).
         self._attached = attached
         self._step_depth = 1 if attached else 0
+        self._saves_seen = shared.saves
         self._cache: dict[str, Any] | None = None
         if not attached:
             shared.listen(session, self._heard)
@@ -100,23 +101,24 @@ class Presentation:
     @property
     def slide_ids(self) -> list[int]:
         """The identities of the slides, in order."""
+        self._look()
         return self._slide_ids()
 
     @property
     def slide_count(self) -> int:
         """How many slides there are."""
-        return len(self._slide_ids())
+        return len(self.slide_ids)
 
     @property
     def slides(self) -> list[Slide]:
         """The slides, in order."""
-        return [Slide(self, slide_id) for slide_id in self._slide_ids()]
+        return [Slide(self, slide_id) for slide_id in self.slide_ids]
 
     def slide(self, key: int | str) -> Slide:
         """A slide by its identity (a number) or by its name (the one the person gave it, or
         its title). Raises ``KeyError`` when there is none."""
         if isinstance(key, int):
-            if key not in self._slide_ids():
+            if key not in self.slide_ids:
                 raise KeyError(key)
             return Slide(self, key)
         for one in self.slides:
@@ -127,13 +129,13 @@ class Presentation:
     @property
     def layouts(self) -> list[str]:
         """The names of the layouts a slide can use (themes can be used as layouts too)."""
-        model = self._model()
+        model = self.model
         return [layout["name"] for layout in model["layouts"]] + [theme["name"] for theme in model["themes"]]
 
     @property
     def title(self) -> str:
         """The title of the presentation, as plain words. Settable."""
-        return plain(self._model()["meta"]["title"])
+        return plain(self.metadata["title"])
 
     @title.setter
     def title(self, words: str) -> None:
@@ -142,7 +144,7 @@ class Presentation:
     @property
     def metadata(self) -> dict[str, Any]:
         """The title block as the program has it (a copy): see :attr:`decker.Document.metadata`."""
-        return copy.deepcopy(self._model()["meta"])
+        return copy.deepcopy(self.model["meta"])
 
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields of the title block: see :meth:`decker.Document.set_metadata`."""
@@ -154,13 +156,14 @@ class Presentation:
     @property
     def model(self) -> dict[str, Any]:
         """The presentation as the program has it, whole (a read-only dict)."""
+        self._look()
         return dict(self._model())
 
     @property
     def selection(self) -> Selection:
         """What is selected: in a macro, what the person selected in decker Stage. A
         presentation opened by a script has nothing selected."""
-        self._flush()
+        self._look()
         found = self._call("SlidesSelection")["value"]
         kind = found["type"]
         if kind == "Slides":
@@ -257,7 +260,7 @@ class Presentation:
     def settle(self) -> dict[str, Any]:
         """Waits until the slides are typeset; says how it came out (``revision``,
         ``page_count``, ``diagnostics``)."""
-        self._flush()
+        self._look()
         return dict(self._call("Settle")["value"])
 
     def diagnostics(self) -> list[Diagnostic]:
@@ -271,6 +274,7 @@ class Presentation:
         :class:`Refused` says so; ``overwrite=True`` replaces their version with yours."""
         self._flush()
         self._call("SaveOver" if overwrite else "Save")
+        shared.saves += 1
         self.settle()
         if self._refused:
             why, self._refused = self._refused[0], []
@@ -296,7 +300,7 @@ class Presentation:
         the presentation says, what is given is for this file only."""
         if of not in _PDFS:
             raise ValueError(f"of must be one of: {', '.join(_PDFS)}")
-        self._flush()
+        self._look()
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
         self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=_PDFS[of], choices=asked)
 
@@ -312,7 +316,7 @@ class Presentation:
     ) -> list[Diagnostic]:
         """What keeps the presentation from being the PDF these options ask for: see
         :meth:`decker.Document.check_pdf`."""
-        self._flush()
+        self._look()
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
@@ -327,7 +331,7 @@ class Presentation:
         folder). Gives what could not be written as it is."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
-        self._flush()
+        self._look()
         reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
         return [Diagnostic.of(one) for one in reply["value"]]
 
@@ -384,8 +388,19 @@ class Presentation:
             self._invalidate()
             raise Refused(replies[-1]["value"])
 
+    def _look(self) -> None:
+        """Before the presentation is read: has the program look at the files, as a document does (see
+        :class:`decker.Document`)."""
+        self._flush()
+        if self._step_depth == 0:
+            self._saves_seen = shared.saves
+            self._call("LookOutside")
+
     def _model(self) -> dict[str, Any]:
-        """The presentation as the program has it now."""
+        """The presentation as the program has it now; the files are looked at only when something was
+        saved by this script."""
+        if self._saves_seen != shared.saves:
+            self._look()
         self._flush()
         if self._cache is None:
             self._cache = self._call("SlidesModel")["value"]
@@ -424,9 +439,12 @@ class Presentation:
         return str(self._call("PutPicture", name=name, data=encoded)["value"])
 
     def _heard(self, event: dict[str, Any]) -> None:
-        """Keeps the sentence of a refusal; what was sent without waiting raises it later."""
+        """Keeps the sentence of a refusal, which what was sent without waiting raises later, and
+        forgets what was read when the files were read again."""
         if event["type"] == "Refused":
             self._refused.append(str(event["value"]))
+        elif event["type"] == "Outside":
+            self._invalidate()
 
     def __repr__(self) -> str:
         return f"<Presentation {self.path} session {self._session}>"

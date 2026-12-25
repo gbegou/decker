@@ -6,6 +6,7 @@ December 2026](../../../docs/dev/audits/2026-12-tests-2.md) says what this found
 
 - `paper/` and `talk/` hold a bit of everything decker writes: formulas, merged tables, sub-figures, an SVG, an index,
   notations, tracked changes, Japanese and Arabic; a video, a formula in the notes, animations.
+- `thesis/` has its chapters in files of their own, which Typst (`#include`) and LaTeX (`\include`) get as files too.
 - `run.sh` says at its top what each check needs. In CI they run on Linux.
 
 When you add something that an export writes, add it to `paper/` or `talk/`.

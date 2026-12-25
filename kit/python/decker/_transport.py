@@ -245,6 +245,8 @@ class _Shared:
         self._lock = threading.Lock()
         self._host: Host | None = None
         self._users = 0
+        self.saves = 0
+        """How many times this script saved something: what is open beside may show it."""
         self._listeners: dict[int, Callable[[dict[str, Any]], None]] = {}
 
     def acquire(self) -> Host:

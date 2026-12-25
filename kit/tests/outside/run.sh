@@ -70,6 +70,17 @@ same_pages() {
   pdftoppm -r 80 "$1.pdf" "$1-pages/p" && pdftoppm -r 80 "$2.pdf" "$2-pages/p" && diff -rq "$1-pages" "$2-pages"
 }
 
+# Whether each chapter of the thesis that has a file has one in a folder that decker wrote, named in the
+# main file by a line made with the pattern.
+in_files() {
+  local name
+  for name in tank theory details; do
+    [ -f "$1/chapters/$name.$3" ] || { echo "no $1/chapters/$name.$3"; return 1; }
+    # shellcheck disable=SC2059
+    grep -qF "$(printf "$2" "$name")" "$1/main.$3" || { cat "$1/main.$3"; return 1; }
+  done
+}
+
 typst() {
   # With the fonts Typst and decker both carry, on every machine: a letter that has none is an empty box
   # in both. Typst has an option for that. decker borrows a font of the computer (`borrowed.rs`), and
@@ -77,12 +88,14 @@ typst() {
   local what no_fonts="$work/no-fonts.conf"
   mkdir -p "$work/no-fonts"
   echo "<fontconfig><dir>$work/no-fonts</dir></fontconfig>" > "$no_fonts"
-  for what in paper talk; do
+  for what in paper thesis talk; do
     try "decker writes the $what as a Typst project" env FONTCONFIG_FILE="$no_fonts" "$decker" export "$here/$what" --to typst -o "$work/typst-$what"
     try "typst compiles the $what" command typst compile --ignore-system-fonts "$work/typst-$what/main.typ" "$work/typst-$what.pdf"
     try "decker typesets the $what" env FONTCONFIG_FILE="$no_fonts" "$decker" typeset "$here/$what" -o "$work/decker-$what.pdf"
     try "the pages of the $what are the same" same_pages "$work/typst-$what" "$work/decker-$what"
   done
+  # Not all in one file, which is what decker falls back on when the pages differ.
+  try "the chapters of the thesis are in files" in_files "$work/typst-thesis" '#include "chapters/%s.typ"' typ
 }
 
 verapdf() {
@@ -112,7 +125,14 @@ latex() {
   try "decker writes a LaTeX folder" "$decker" export "$here/paper" --to latex -o "$work/latex"
   # The paper holds Japanese, Arabic and an emoji: it is for LuaLaTeX.
   try "lualatex typesets it" latexmk_makes "$work/latex"
-  # Without them, in the layouts of the journals: a class, then the layouts that ask for it.
+  # A thesis with its chapters in files, whole, then from the window of one of them.
+  try "decker writes a thesis" "$decker" export "$here/thesis" --to latex -o "$work/thesis"
+  try "its chapters are in files" in_files "$work/thesis" '\\include{chapters/%s}' tex
+  try "pdflatex typesets it" latexmk_makes "$work/thesis"
+  try "decker writes one chapter of it" "$decker" export "$here/thesis/chapters/theory.md" --to latex -o "$work/one-chapter"
+  try "the others are left out" grep -F '\includeonly{chapters/theory}' "$work/one-chapter/main.tex"
+  try "pdflatex typesets it alone" latexmk_makes "$work/one-chapter"
+  # The paper without them, in the layouts of the journals: a class, then the layouts that ask for it.
   while IFS=: read -r class layout; do
     if ! kpsewhich "$class.cls" > /dev/null; then echo "skip  $layout: $class.cls is not installed"; continue; fi
     local name="${layout// /-}"

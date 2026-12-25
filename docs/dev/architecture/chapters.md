@@ -227,6 +227,9 @@ With plain git, two people in two chapters never meet: that is the case it is ma
 - **Assistants**: `chapter` in `open_document`, which answers with the path of the chapter, and in the PDF options of
   `export`; the file beside each chapter in `outline`; the edit `keep_chapters`. A chapter whose header names a document
   outside the folders given is asked about, since that document is read with it.
+- A window looks at its files when nothing was asked for half a second. An assistant's tool and a read in Python have
+  them looked at first (`Call::LookOutside`): a chapter just saved is in the whole that is read next. In Python a block
+  read before says what was read then, unless the script itself saved something since.
 - Python and assistants find the path to open with `Call::ChapterPath`. A draft of a chapter alone that changes what is
   of the whole document is refused (`OpenDocument::take_draft`), as the commands are.
 

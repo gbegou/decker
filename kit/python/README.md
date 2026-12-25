@@ -49,6 +49,7 @@ doc.title                             # "Tank runs, March"
 doc.blocks                            # every block, in order
 doc.headings(), doc.figures(), doc.tables(), doc.paragraphs()
 doc.chapters                          # the title, the file and the blocks of each
+# What another program, or another document of the script, just wrote is read at once, except inside a step.
 doc.keep_in_files(), doc.keep_in_main()   # all the chapters, or those given
 doc.block("fig:tank")                 # by label, or by number
 doc.references()                      # [Reference(label="fig:tank", block=...)]

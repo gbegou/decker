@@ -76,6 +76,9 @@ pub enum SlideRequest {
     /// Typeset now if the presentation changed, and say how it came out: made by
     /// [`SlideSession::settle`].
     Settle(Sender<Settled>),
+    /// Look at the files now and read again what someone else wrote, when nothing is lost by it, then
+    /// say so: made by [`SlideSession::look_later`].
+    LookOutside(Sender<()>),
     /// The presentation was typeset whole on another thread: made by the session itself.
     /// `None` when that failed by a mistake of decker.
     Typeset(Option<Box<TypesetSlides>>),
@@ -207,6 +210,13 @@ impl SlideSession {
     pub fn settle_later(&self) -> Option<Receiver<Settled>> {
         let (answer, answered) = channel();
         self.requests.send(SlideRequest::Settle(answer)).ok()?;
+        Some(answered)
+    }
+
+    /// Looks at the files now, as [`crate::Session::look_later`] does.
+    pub fn look_later(&self) -> Option<Receiver<()>> {
+        let (answer, answered) = channel();
+        self.requests.send(SlideRequest::LookOutside(answer)).ok()?;
         Some(answered)
     }
 }
@@ -346,6 +356,7 @@ impl Worker {
                 // The script may have stopped waiting.
                 let _ = answer.send(self.settled.clone());
             }
+            SlideRequest::LookOutside(answer) => self.look_now(&answer),
             // Taken by `work` before it gets here.
             SlideRequest::Close => {}
         }
@@ -467,6 +478,14 @@ impl Worker {
             self.stale = true;
             self.emit(Event::Outside(outside));
         }
+    }
+
+    /// Looks at the files because a program is about to read, and tells it when that is done.
+    fn look_now(&mut self, answer: &Sender<()>) {
+        if !self.open.in_step() {
+            self.look_after();
+        }
+        let _ = answer.send(());
     }
 
     /// Sends an event to the app.

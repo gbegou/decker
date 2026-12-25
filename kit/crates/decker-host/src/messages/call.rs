@@ -914,6 +914,14 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
+    /// Look at the files now, and read again what someone else wrote when no unsaved work is lost by
+    /// it: a script or an assistant asks before it reads. By itself decker looks only when nothing was
+    /// asked for half a second. What was read again is told by events, before the answer. Answered by
+    /// [`Reply::Done`]. Nothing is looked at while a step is open.
+    LookOutside {
+        /// The session of the document or the presentation.
+        session: SessionId,
+    },
     /// Read Markdown as blocks, as `document.md` is read, and put them after a block, or at
     /// the start, as one step of undo. Answered by [`Reply::Inserted`].
     InsertMarkdown {

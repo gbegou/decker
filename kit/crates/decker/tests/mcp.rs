@@ -445,6 +445,12 @@ fn a_thesis_in_files_is_worked_on_chapter_by_chapter() {
     server.text("save", json!({"document": chapter}));
     let tank = std::fs::read_to_string(given.join("thesis/chapters/tank.md")).expect("the chapter");
     assert!(tank.contains("Very deep."), "{tank}");
+    let read = server.text("read", json!({"document": "thesis"}));
+    assert!(read.contains("Very deep."), "the whole, open too, has it at once: {read}");
+    // So does a chapter, of what another program writes.
+    std::fs::write(given.join("thesis/chapters/tank.md"), tank.replace("Very deep.", "Shallow.")).expect("written");
+    let read = server.text("read", json!({"document": chapter}));
+    assert!(read.contains("Shallow."), "{read}");
     server.text("close_document", json!({"document": chapter}));
 
     let pdf = json!({"document": "thesis", "format": "pdf", "to": "tank.pdf", "pdf": {"chapter": "tank"}});
@@ -472,12 +478,9 @@ fn a_chapter_in_one_file_is_opened_alone_and_none_brings_in_a_document_from_else
     let edits = json!([{"op": "replace_text", "find": "Deep.", "with": "Very deep."}]);
     server.data("edit_document", json!({"document": chapter, "label": "Edit", "edits": edits}));
     server.text("save", json!({"document": chapter}));
-    // The whole, open too, looks at its files when nothing was asked of it for half a second.
-    let since = std::time::Instant::now();
-    while !server.text("read", json!({"document": "one.dkw"})).contains("Very deep.") {
-        assert!(since.elapsed().as_secs() < 20, "the whole is read again");
-        std::thread::sleep(std::time::Duration::from_millis(900));
-    }
+    // The whole, open too, has it at once.
+    let read = server.text("read", json!({"document": "one.dkw"}));
+    assert!(read.contains("Very deep."), "{read}");
 
     // A chapter that says its document is out of the folder given does not bring it in.
     std::fs::write(home.path().join("document.md"), "::: {.chapter file=\"given/a.md\"}\n:::\n\n# Secret\n")

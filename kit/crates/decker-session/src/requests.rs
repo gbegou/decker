@@ -118,6 +118,9 @@ pub enum Request {
     /// Typeset now if the document changed, and say how it came out: made by
     /// [`Session::settle`].
     Settle(Sender<Settled>),
+    /// Look at the files now and read again what someone else wrote, when nothing is lost by it, then
+    /// say so: made by [`Session::look_later`].
+    LookOutside(Sender<()>),
     /// Say something to the windows of this session once everything asked before is done
     /// (and typeset, if the document changed): a window asks the others for something
     /// that must come after the edits it just sent (see [`WindowRequest`]).

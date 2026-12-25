@@ -191,3 +191,15 @@ fn a_thesis_and_a_book_have_a_page_for_the_title_and_heads_only_where_no_chapter
         assert!(pages[first + 1].contains("One"), "{base}: {}", pages[first + 1]);
     }
 }
+
+#[test]
+fn a_reference_to_a_chapter_says_so_in_the_readable_export_too() {
+    // `= Two` is read by Typst another way than `#heading(level: 1)[Two]`, which decker writes for itself.
+    let document =
+        read("[layout.headings]\nchapters = true\n", "# One {#one}\n\nSee @two.\n\n# Two {#two}\n\nAnd @one.\n");
+    let exported = decker_typeset::typeset_for_export(&Engine::new(), &document, &Files::none(), &Options::default())
+        .expect("typeset");
+    assert!(exported.readable && exported.source.contains("= Two <two>"), "{}", exported.source);
+    let pages = pages(&made(&document));
+    assert!(pages.iter().any(|page| page.contains("See Chapter 2")), "{pages:#?}");
+}

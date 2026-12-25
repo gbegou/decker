@@ -106,6 +106,7 @@ class Document:
         self._attached = attached
         self._step_depth = 1 if attached else 0
         self._edits = 0
+        self._saves_seen = shared.saves
         self._cache: tuple[list[int], dict[int, dict[str, Any]]] | None = None
         self._refused: list[str] = []
         self._closed = False
@@ -154,6 +155,7 @@ class Document:
         replaces their version with yours."""
         self._flush()
         self._call("SaveOver" if overwrite else "Save")
+        shared.saves += 1
         self._settle_checked()
 
     def reload(self) -> None:
@@ -168,6 +170,7 @@ class Document:
     @property
     def blocks(self) -> list[Block]:
         """All the blocks, in order."""
+        self._look()
         order, _ = self._model()
         return [self._handle(block_id) for block_id in order]
 
@@ -257,14 +260,14 @@ class Document:
     @property
     def source(self) -> str:
         """The document as the program writes it in ``document.md``."""
-        self._flush()
+        self._look()
         return str(self._call("Source")["value"])
 
     @property
     def metadata(self) -> dict[str, Any]:
         """The title block as the program has it (a copy): ``title``, ``authors``, ``date``,
         ``keywords``… the title and the summary are rich texts; see :attr:`title`."""
-        self._flush()
+        self._look()
         return copy.deepcopy(self._call("Whole")["value"]["meta"])
 
     @property
@@ -288,14 +291,14 @@ class Document:
 
     def measures(self) -> Measures:
         """The sizes of the page and the text, in points."""
-        self._flush()
+        self._look()
         found = self._call("Measures")["value"]
         return Measures(**found)
 
     @property
     def selection(self) -> Selection:
         """What is selected. A document opened by a script has nothing selected."""
-        self._flush()
+        self._look()
         value = self._call("Selection")["value"]
         if value["type"] == "Nothing":
             return Selection("nothing", None, None, None)
@@ -311,7 +314,7 @@ class Document:
         ``case=True`` makes capitals count; ``whole_words=True`` leaves out places inside
         longer words.
         """
-        self._flush()
+        self._look()
         query = {"words": words, "match_case": case, "whole_words": whole_words}
         found = self._call("Find", query=query)["value"]
         matches = []
@@ -322,7 +325,7 @@ class Document:
     def entries(self) -> list[Entry]:
         """The entries of the bibliography files of the document (read only), in the order of
         the files."""
-        self._flush()
+        self._look()
         found = self._call("BibEntries")["value"]["entries"]
         return [
             Entry(one["key"], one["kind"], one["title"], list(one["authors"]), one["year"], bool(one["uses"]))
@@ -332,7 +335,7 @@ class Document:
     def notations(self) -> list[dict[str, Any]]:
         """The notations and acronyms of the document (read only): the program's record of
         each entry, as a dict."""
-        self._flush()
+        self._look()
         return [dict(row["entry"]) for row in self._call("Notations")["value"]["rows"]]
 
     def diagnostics(self) -> list[Diagnostic]:
@@ -349,7 +352,7 @@ class Document:
         """Waits until the pages are typeset as the document is now, and says how it
         came out: ``revision``, ``page_count`` and ``diagnostics`` (the wire's records;
         :meth:`diagnostics` gives them as objects)."""
-        self._flush()
+        self._look()
         return dict(self._call("Settle")["value"])
 
     def update_numbers(self) -> None:
@@ -529,7 +532,7 @@ class Document:
         written as the document has it."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
-        self._flush()
+        self._look()
         reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
         return [Diagnostic.of(one) for one in reply["value"]]
 
@@ -585,8 +588,22 @@ class Document:
             self._invalidate()
             raise Refused(replies[-1]["value"])
 
+    def _look(self) -> None:
+        """Before the document is read: sends what is queued, then has the program look at the files, so
+        that what another document of this script, or another program, just wrote is there. Not inside a
+        step, whose changes must stay together."""
+        self._flush()
+        if self._step_depth == 0:
+            self._saves_seen = shared.saves
+            # What it reads again comes as an event before the answer, and drops the blocks kept here.
+            self._call("LookOutside")
+
     def _model(self) -> tuple[list[int], dict[int, dict[str, Any]]]:
-        """The blocks as the program has them now: their order, and each by its identity."""
+        """The blocks as the program has them now: their order, and each by its identity. What a block
+        says of itself comes from here: asking the program each time would make a loop over the blocks
+        slow, so the files are looked at only when something was saved by this script."""
+        if self._saves_seen != shared.saves:
+            self._look()
         self._flush()
         if self._cache is None:
             blocks = self._call("Blocks")["value"]["blocks"]

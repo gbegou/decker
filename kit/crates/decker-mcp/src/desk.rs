@@ -122,6 +122,9 @@ impl Desk {
             access::permit(caller, &main, "work on")?;
         }
         if let Some(opened) = self.open_at(&path) {
+            // What was just written (a chapter saved from its own session, a file another program
+            // changed) is in what the tool reads.
+            self.host.look_outside(opened.session);
             return Ok(Found { opened, fresh: false });
         }
         if !self.opens {

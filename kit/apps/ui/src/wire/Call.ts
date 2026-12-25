@@ -861,6 +861,10 @@ session: SessionId, } } | { "type": "Settle", "value": {
 /**
  * The session.
  */
+session: SessionId, } } | { "type": "LookOutside", "value": { 
+/**
+ * The session of the document or the presentation.
+ */
 session: SessionId, } } | { "type": "InsertMarkdown", "value": { 
 /**
  * The session of the document.

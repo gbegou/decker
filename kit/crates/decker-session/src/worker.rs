@@ -213,6 +213,16 @@ impl Session {
         Some(answered)
     }
 
+    /// Looks at the files now, for a program that reads the document right after a file was written:
+    /// the look that is made when nothing is asked may be half a second away, or further when much
+    /// is asked. The channel says when it is done; what was read again comes as events, before. Not
+    /// in the middle of a step, which must stay one that can be taken back.
+    pub fn look_later(&self) -> Option<Receiver<()>> {
+        let (answer, answered) = channel();
+        self.requests.send(Request::LookOutside(answer)).ok()?;
+        Some(answered)
+    }
+
     /// Stops the thread and waits for it. If the document has unsaved changes, a
     /// recovery copy is written first.
     pub fn close(mut self) {
@@ -355,6 +365,7 @@ impl Worker {
                 }
             }
             Request::Settle(answer) => self.settle(&answer),
+            Request::LookOutside(answer) => self.look_now(&answer),
             Request::Say(event) => self.say(*event),
             Request::ShowChangesSince(earlier) => {
                 // Without a difference nothing changes: the panel that asked says that there is none.
@@ -585,6 +596,14 @@ impl Worker {
             self.stale = true;
             self.emit(Event::Outside(outside));
         }
+    }
+
+    /// Looks at the files because a program is about to read, and tells it when that is done.
+    fn look_now(&mut self, answer: &Sender<()>) {
+        if !self.open.in_step() {
+            self.look_after();
+        }
+        let _ = answer.send(());
     }
 
     /// Sends an event to the app.

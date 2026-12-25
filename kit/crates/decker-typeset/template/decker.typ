@@ -623,8 +623,13 @@
   // Headings. A reference to one says what it is with the words of the Word file.
   set heading(
     numbering: headings.numbering,
-    // The level decker writes; the titles of lists, which nothing refers to, have none yet here.
-    supplement: it => if headings.chapters and it.at("level", default: auto) == 1 { words.chapter } else { words.section },
+    // `heading(level: 1)` has its level here already, `= Theory` its depth only. The titles of
+    // lists, which nothing refers to, may have neither yet.
+    supplement: it => {
+      let level = it.at("level", default: auto)
+      if level == auto { level = it.at("depth", default: 0) }
+      if headings.chapters and level == 1 { words.chapter } else { words.section }
+    },
   )
   // The number over a heading: all its levels, or its own only (`A.` in section II).
   let heading-number(it) = if type(it.numbering) == function { (it.numbering)() } else if headings.own-numbers.len() > 0 and not in-appendix.get() {

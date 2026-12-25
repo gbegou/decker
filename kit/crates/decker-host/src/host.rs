@@ -495,6 +495,11 @@ impl Host {
         self.sessions().get(&id).and_then(|opened| opened.session.settle_later())
     }
 
+    /// Has the files of a document looked at now, without waiting, as [`Host::look_outside`] does.
+    pub(crate) fn look_at_document_later(&self, id: SessionId) -> Option<Receiver<()>> {
+        self.sessions().get(&id).and_then(|opened| opened.session.look_later())
+    }
+
     /// Runs a function that changes the open document of a session, and waits for its
     /// answer: `None` when no such session is open.
     pub(crate) fn change_for<T: Send + 'static>(

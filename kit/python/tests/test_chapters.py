@@ -86,3 +86,28 @@ def test_a_pdf_of_one_chapter(thesis: Path, tmp_path: Path):
             doc.export_pdf(tmp_path / "theory.pdf", chapter="theory")
         with pytest.raises(ValueError):
             doc.export_pdf(tmp_path / "x.pdf", chapter="tank", pages="1")
+
+
+def test_what_was_just_saved_or_written_is_read_at_once(thesis: Path):
+    with decker.open(thesis) as whole, decker.open(thesis, chapter="tank") as tank:
+        words, size = whole.block("ch:tank"), whole.paragraphs()[2]
+        assert size.text == "Long."
+        for text in ("One.", "Two.", "Three."):
+            tank.paragraphs()[-1].text = text
+            tank.save()
+            assert size.text == text, "a block read before"
+            assert text in whole.source and text in whole.text
+        assert words.text == "The tank"
+        if thesis.suffix:
+            return
+        # Another program writes the file.
+        file = thesis / "chapters" / "tank.md"
+        for text in ("Four.", "Five."):
+            file.write_text(file.read_text(encoding="utf-8").replace(tank.paragraphs()[-1].text, text), encoding="utf-8")
+            assert text in whole.text and text in tank.source
+        # Not inside a step, which can be taken back whole.
+        with whole.step("Edit"):
+            whole.append_paragraph("An end.")
+            file.write_text(file.read_text(encoding="utf-8").replace("Five.", "Six."), encoding="utf-8")
+            assert "Five." in whole.text
+        assert "Six." in whole.text and "An end." in whole.text

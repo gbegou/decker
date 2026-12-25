@@ -67,3 +67,13 @@ def test_a_presentation_file_and_a_folder_are_opened_the_same_way(tmp_path: Path
     folder = tmp_path / "talk"
     with decker.create_presentation(folder, title="Folder") as talk:
         assert talk.path == folder.resolve() == talk.folder
+
+
+def test_a_presentation_written_by_someone_else_is_read_at_once(tmp_path: Path, program: str):
+    folder = tmp_path / "talk"
+    with decker.create_presentation(folder, title="La mer", author="Test") as talk:
+        talk.save()
+        assert talk.title == "La mer"
+        file = folder / "presentation.toml"
+        file.write_text(file.read_text(encoding="utf-8").replace("La mer", "Le vent"), encoding="utf-8")
+        assert talk.title == "Le vent"
