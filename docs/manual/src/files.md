@@ -11,12 +11,14 @@
 Each holds everything it needs: send that one file and nothing is missing.
 
 While a file is open, decker keeps a working copy of it on your computer. If the computer stops, that copy is
-offered when you open the file again. The same file cannot be opened in two windows at once: decker says that it is
+offered when you open the file again. If somebody else changed the file meanwhile, decker asks before it writes over
+their version. Unsaved work in a drawing is offered when you open the drawing: **View, Problems** says which. The same file cannot be opened in two windows at once: decker says that it is
 already open.
 
 **File, Close** (**Ctrl+W**) goes back to the start screen. When the file has unsaved changes, decker asks what to do with
 them; it asks too before it opens or makes another file in the same window. With **Don't save** they are lost: they are not
-offered again.
+offered again. **File, Quit** (**Ctrl+Q**, **Cmd+Q** on a Mac) closes all the windows of the document, and asks in each that has
+unsaved changes.
 
 ## A folder instead of a file
 

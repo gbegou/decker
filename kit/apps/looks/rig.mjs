@@ -19,7 +19,10 @@ export const VIEWS = {
   light: { width: 1440, height: 900, scale: 1, scheme: "light" },
   dark: { width: 1440, height: 900, scale: 1, scheme: "dark" },
   small: { width: 1280, height: 720, scale: 1, scheme: "light" },
+  /** The smallest window the app lets a person make. */
+  tiny: { width: 800, height: 500, scale: 1, scheme: "light" },
   large: { width: 1920, height: 1080, scale: 1, scheme: "light" },
+  largedark: { width: 1920, height: 1080, scale: 1, scheme: "dark" },
   fine: { width: 1280, height: 720, scale: 2, scheme: "light" },
   finedark: { width: 1280, height: 720, scale: 2, scheme: "dark" },
 };

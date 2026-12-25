@@ -19,6 +19,7 @@ use tauri::{Emitter, Manager, State, WebviewWindow};
 
 use crate::apps::present;
 use crate::handed;
+use crate::quitting;
 use crate::shell;
 use decker_mode::{App, Start};
 
@@ -89,6 +90,9 @@ pub fn run(asked: Start) {
             start_document,
             handed::take_handed,
             handed::open_another,
+            quitting::quit,
+            quitting::holds_unsaved,
+            quitting::stay,
             present::present_with_talk
         ]);
     shell::run(App::Stage, app);

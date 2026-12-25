@@ -11,13 +11,14 @@ use std::time::SystemTime;
 
 use decker_doc::edit::{Editor, Stamp};
 use decker_doc::format::Texts;
-use decker_doc::{Diagnostic, Place};
+use decker_doc::{BlockId, BlockKind, Diagnostic, Place};
 
 use super::{OpenDocument, Outside, SourceError};
 use crate::companions::Companions;
 use crate::folder::{Folder, FolderError};
 use crate::history::History;
 use crate::on_disk::{Changed, OnDisk};
+use crate::slides::drawing_folder;
 
 /// The state of the document and of its files when the person was last asked about them.
 pub(super) type Asked = (u64, Vec<Option<SystemTime>>);
@@ -56,7 +57,8 @@ impl OpenDocument {
         self.disk.gone(&self.document)
     }
 
-    /// What there is to say of the chapters whose files could not be read.
+    /// What there is to say of the chapters whose files could not be read, and of what has unsaved work
+    /// elsewhere.
     pub fn chapter_problems(&self) -> Vec<Diagnostic> {
         let mut found = self.disk.diagnostics(&self.document);
         found.extend(self.left_alone.iter().map(|file| {
@@ -65,11 +67,29 @@ impl OpenDocument {
             Diagnostic::warning("chapter.unsaved", place, message)
                 .with_hint("It was typed in the window of that chapter. Open the chapter to get it back.")
         }));
+        found.extend(self.drawings().filter(|(_, source)| self.drawings_left.contains(source)).map(
+            |(block, source)| {
+                let message = format!("The drawing {source} has unsaved work that is not shown here.");
+                Diagnostic::warning("drawing.unsaved", Place::Block(block), message)
+                    .with_hint("decker closed before it was saved. Open the drawing to get it back.")
+            },
+        ));
         found
     }
 
-    /// Looks whether the window of a chapter left unsaved work: here it is not offered, since it is
-    /// the text of that chapter only, but the person is told of it.
+    /// The drawings of the document: the figure of each, and the name it gives it.
+    fn drawings(&self) -> impl Iterator<Item = (BlockId, &String)> {
+        self.document.blocks().iter().flat_map(|block| {
+            let pictures = match &block.kind {
+                BlockKind::Figure(figure) => figure.pictures.as_slice(),
+                _ => &[],
+            };
+            pictures.iter().filter(|picture| picture.is_drawing()).map(|picture| (block.id, &picture.source))
+        })
+    }
+
+    /// Looks whether the window of a chapter, or a drawing, left unsaved work: here it is not
+    /// offered, since it is of that chapter or that drawing only, but the person is told of it.
     pub(super) fn look_for_work_left(&mut self) {
         let files = self.document.chapter_files().into_iter().map(|chapter| chapter.file.to_string());
         let left = files.filter(|file| {
@@ -77,6 +97,18 @@ impl OpenDocument {
             self.alone.is_none() && self.disk.raw(file).is_some_and(|raw| self.saving.has_work_of(&folder, raw))
         });
         self.left_alone = left.collect();
+        self.look_for_drawings_left();
+    }
+
+    /// Looks which drawings have unsaved work: also once one was edited, since its work was then
+    /// taken back or dropped.
+    pub(super) fn look_for_drawings_left(&mut self) {
+        let has_work = |source: &String| {
+            let folder = Folder::of_presentation(&drawing_folder(&self.folder, source)?);
+            Some(self.saving.has_work_of(&folder, &folder.read_text().ok()?))
+        };
+        let left = self.drawings().filter(|(_, source)| has_work(source) == Some(true));
+        self.drawings_left = left.map(|(_, source)| source.clone()).collect();
     }
 
     /// Looks whether the files changed outside decker, and reads again what can be
@@ -213,6 +245,25 @@ impl OpenDocument {
     pub(super) fn mark_seen(&mut self, all: bool) {
         self.asked = None;
         self.seen = if all { self.stamps() } else { Vec::new() };
+        if all {
+            self.starts_here();
+        }
+    }
+
+    /// Notes that what is typed from now on starts from the files as they are.
+    pub(super) fn starts_here(&mut self) {
+        // Of a chapter open alone, the text is its own file, and the others are not its work.
+        let names = if self.alone.is_some() { Vec::new() } else { self.disk.names() };
+        self.saving.starts_from(&names);
+    }
+
+    /// The work of an earlier run was taken, and these files have changed since it started: they are
+    /// someone else's version. The next look asks the person, and until then nothing is saved.
+    pub(super) fn others_changed(&mut self, files: &[String]) {
+        if !files.is_empty() {
+            self.disk.not_ours(&self.folder, files);
+            self.mark_seen(false);
+        }
     }
 
     /// Takes the version of someone else of the chapters they changed, and drops the unsaved work

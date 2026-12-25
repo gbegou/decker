@@ -318,7 +318,10 @@ impl OpenDocument {
         let read = self.read_alone(file, Some(text))?;
         self.replace(read.document);
         self.take_around(read.alone, read.disk);
-        self.saving.taken(self.revision, text)
+        if !self.saving.taken(self.revision, text)?.is_empty() {
+            self.others_changed(&[file.to_string()]);
+        }
+        Ok(())
     }
 
     /// The chapter that a text of its file describes, for [`OpenDocument::set_source`]. What is

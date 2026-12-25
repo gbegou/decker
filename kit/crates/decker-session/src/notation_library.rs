@@ -24,10 +24,10 @@ pub struct LibraryNotation {
     pub name: String,
     /// What it is.
     pub kind: EntryKind,
-    /// The symbol in Typst, or the short and long forms of an acronym, in the default
-    /// language of the library file.
+    /// The symbol in Typst, or the short and long forms of an acronym, in the
+    /// language of the document, else the default one of the library file.
     pub summary: String,
-    /// What it stands for, in the default language.
+    /// What it stands for, in the same language.
     pub description: String,
     /// The key of its group; empty for none.
     pub group: String,
@@ -73,11 +73,10 @@ pub struct NotationLibrary {
     file: LibraryFile<LibraryNotations>,
 }
 
-/// The summary of an entry: its symbol, or its short and long forms.
-fn summary(entry: &Entry, set: &NotationSet) -> String {
-    let language = set.default_language();
+/// The summary of an entry in a language: its symbol, or its short and long forms.
+fn summary(entry: &Entry, set: &NotationSet, language: &str) -> String {
     let said = |text: &decker_science::notations::Translated| {
-        text.resolve(language, language).map(|rendered| rendered.typst.clone()).unwrap_or_default()
+        set.text_in(text, language).map(|rendered| rendered.typst.clone()).unwrap_or_default()
     };
     match entry {
         Entry::Notation(notation) => said(&notation.symbol),
@@ -118,8 +117,8 @@ impl NotationLibrary {
     }
 
     /// The file for the panel, read again when `reload` is asked. `document` is the
-    /// document's own set, to tell which entries it has.
-    pub fn view(&mut self, reload: bool, document: Option<&NotationSet>) -> NotationLibraryView {
+    /// document's own set, to tell which entries it has, and `language` its language, which the entries are shown in.
+    pub fn view(&mut self, reload: bool, document: Option<&NotationSet>, language: &str) -> NotationLibraryView {
         self.load(reload);
         let path = self.file.path_text();
         let Some(parsed) = self.file.parsed() else {
@@ -129,6 +128,7 @@ impl NotationLibrary {
             Ok(set) => set,
             Err(error) => return NotationLibraryView { path, error: Some(error.clone()), ..Default::default() },
         };
+        let language = set.language_at(None, language);
         let empty = NotationSet::default();
         let mine = document.unwrap_or(&empty);
         let all =
@@ -145,12 +145,11 @@ impl NotationLibrary {
                     }
                     Entry::Style(_) => return None,
                 };
-                let language = set.default_language();
                 Some(LibraryNotation {
                     name: entry.name().to_string(),
                     kind,
-                    summary: summary(&entry, set),
-                    description: description.resolve(language, language).map(|r| r.typst.clone()).unwrap_or_default(),
+                    summary: summary(&entry, set, language),
+                    description: set.text_in(description, language).map(|r| r.typst.clone()).unwrap_or_default(),
                     group: group.clone(),
                     tags: tags.clone(),
                     presence,

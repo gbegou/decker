@@ -47,16 +47,21 @@ export class Drawings {
     });
   }
 
-  /** Saves the drawing, closes its session and goes back to the text. */
-  async close(): Promise<void> {
+  /**
+   * Saves the drawing, closes its session and goes back to the text. Gives whether it could be
+   * saved: it stays on the canvas otherwise, which says why.
+   */
+  async close(): Promise<boolean> {
     const closing = this.open;
-    if (!closing) return;
+    if (!closing) return true;
+    if (!(await closing.saveNow())) return false;
+    // Asked twice in a row, it is closed once.
+    if (this.open !== closing) return true;
     this.open = null;
-    closing.save();
-    // The session saves before it closes: the pages are typeset again after both.
     await closing.close();
     this.document.refresh();
     this.back();
+    return true;
   }
 
   /** A double click on the pages: the drawing selected by it is opened, now or once the session has said which. */

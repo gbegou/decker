@@ -49,9 +49,9 @@ export function withText(words: Words[], language: string, text: string, languag
   return languages.flatMap((one) => all.filter((entry) => entry.language === one));
 }
 
-/** The first text there is, in the order of the languages: what a row shows of a field. */
-export function firstText(words: Words[]): string {
-  return words.find((one) => one.text !== "")?.text ?? "";
+/** The text a document in `language` prints, else the first there is: what a row shows of a field. */
+export function firstText(words: Words[], language = ""): string {
+  return textIn(words, language) || (words.find((one) => one.text !== "")?.text ?? "");
 }
 
 /** The symbol written for exactly `language`. */
@@ -147,11 +147,11 @@ export interface Section {
 }
 
 /** The rows in the order of the groups, then the rows in no group; a group without rows is left out. */
-export function sectionsOf(rows: NotationRow[], groups: GroupRow[]): Section[] {
+export function sectionsOf(rows: NotationRow[], groups: GroupRow[], language = ""): Section[] {
   const sections: Section[] = [];
   for (const group of groups) {
     const own = rows.filter((row) => row.entry.group === group.key);
-    if (own.length > 0) sections.push({ key: group.key, title: firstText(group.title) || group.key, depth: group.key.split(".").length - 1, rows: own });
+    if (own.length > 0) sections.push({ key: group.key, title: firstText(group.title, language) || group.key, depth: group.key.split(".").length - 1, rows: own });
   }
   const known = new Set(groups.map((group) => group.key));
   const loose = rows.filter((row) => row.entry.group === "" || !known.has(row.entry.group));
@@ -159,19 +159,24 @@ export function sectionsOf(rows: NotationRow[], groups: GroupRow[]): Section[] {
   return sections;
 }
 
-/** What the symbol of an entry is, as the row shows it: the Typst, else the long form. */
-export function symbolLine(entry: EntryEdit): string {
-  if (entry.kind === "Notation") return entry.symbol[0]?.typst ?? "";
-  const [short, long] = [firstText(entry.short), firstText(entry.long)];
+/** The symbol a document in `language` prints: its own, else that of the default language, the first. */
+function printed(symbol: Spelled[], language: string): Spelled | undefined {
+  return spellingIn(symbol, language) ?? symbol[0];
+}
+
+/** What an entry is in `language`, as its row says it: the Typst of the symbol, or the short and long forms. */
+export function symbolLine(entry: EntryEdit, language = ""): string {
+  if (entry.kind === "Notation") return printed(entry.symbol, language)?.typst ?? "";
+  const [short, long] = [firstText(entry.short, language), firstText(entry.long, language)];
   return long ? `${short} — ${long}` : short;
 }
 
 /** The letters put for the arguments of a notation where it is shown. */
 const LETTERS = ["x", "y", "z", "u", "v", "w", "p", "q", "r"];
 
-/** The symbol of a notation as it can be drawn: letters for its arguments; `null` without one. */
-export function sampleOf(entry: Pick<EntryEdit, "symbol" | "arguments">): Spelled | null {
-  const symbol = entry.symbol[0];
+/** The symbol of a notation in `language` as it can be drawn: letters for its arguments; `null` without one. */
+export function sampleOf(entry: Pick<EntryEdit, "symbol" | "arguments">, language = ""): Spelled | null {
+  const symbol = printed(entry.symbol, language);
   if (!symbol || (symbol.typst.trim() === "" && symbol.latex.trim() === "")) return null;
   const filled = (form: string) => form.replace(/#(\d)/g, (_, rank: string) => LETTERS[Number(rank) - 1] ?? "x");
   return { language: symbol.language, typst: filled(symbol.typst), latex: filled(symbol.latex) };
@@ -290,12 +295,12 @@ export interface LibrarySection {
 }
 
 /** The library's entries in the order of its groups, then those in no group. */
-export function librarySections(entries: LibraryNotation[], groups: GroupRow[]): LibrarySection[] {
+export function librarySections(entries: LibraryNotation[], groups: GroupRow[], language = ""): LibrarySection[] {
   const sections: LibrarySection[] = [];
   const known = new Set(groups.map((group) => group.key));
   for (const group of groups) {
     const own = entries.filter((entry) => entry.group === group.key);
-    if (own.length > 0) sections.push({ key: group.key, title: firstText(group.title) || group.key, depth: group.key.split(".").length - 1, entries: own });
+    if (own.length > 0) sections.push({ key: group.key, title: firstText(group.title, language) || group.key, depth: group.key.split(".").length - 1, entries: own });
   }
   const loose = entries.filter((entry) => entry.group === "" || !known.has(entry.group));
   if (loose.length > 0) sections.push({ key: "", title: "", depth: 0, entries: loose });

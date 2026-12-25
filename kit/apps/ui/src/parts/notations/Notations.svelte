@@ -107,8 +107,9 @@
     if (inDocument) library = await inDocument.notationLibrary(reload);
     found = await document.notations();
   }
-  // The library is read when the panel opens.
+  // The library is read when the panel opens, and again when the document changes its language.
   $effect(() => {
+    void language;
     void refresh(false);
   });
 
@@ -127,8 +128,10 @@
   });
 
   const rows = $derived(found?.rows ?? []);
+  /** The language the document prints, whose forms are shown. */
+  const language = $derived(found?.language ?? "");
   const names = $derived(namesOf(rows));
-  const sections = $derived(sectionsOf(filterRows(rows, query), found?.groups ?? []));
+  const sections = $derived(sectionsOf(filterRows(rows, query), found?.groups ?? [], language));
   const shownLibrary = $derived(filterLibrary(library?.entries ?? [], query));
   const languages = $derived(found?.languages?.length ? found.languages : ["en"]);
   const tagChoices = $derived(allTags(found));
@@ -257,7 +260,7 @@
   }
 
   function exportRows(): void {
-    const groups = sectionsOf(rows, found?.groups ?? []).filter((section) => section.key !== "");
+    const groups = sectionsOf(rows, found?.groups ?? [], language).filter((section) => section.key !== "");
     onexport?.(
       filterRows(rows, query).map((row) => row.entry.name),
       names,
@@ -333,6 +336,7 @@
       libraryGroups={found?.library_groups ?? []}
       {tagChoices}
       {languages}
+      {language}
       styles={found?.styles ?? []}
       onsave={(entry) => void save(entry)}
       oncancel={() => ((leaving = null), (editing = null))}
@@ -376,13 +380,14 @@
   {/each}
   <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
   {#if source === "library" && inDocument}
-    <NotationLibraryList document={inDocument} {library} shown={shownLibrary} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
+    <NotationLibraryList document={inDocument} {library} shown={shownLibrary} {language} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
   {:else}
     {#each sections as section (section.key)}
       <h3 style:padding-left="{section.depth * 10}px">{section.key === "" ? say("notations.ungrouped") : section.title}</h3>
       {#each section.rows as row (row.entry.name)}
         <NotationItem
           {row}
+          {language}
           draw={(symbols) => document.drawSymbols(symbols)}
           oninsert={inDocument || mayUse ? () => insert(row) : undefined}
           alone={!inDocument}

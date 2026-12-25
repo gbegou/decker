@@ -16,6 +16,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { pngOf } from "$ui/backend/clipboard";
 import { exportFilter, fileFilter, folderFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
 import { inPlace } from "$ui/backend/aside";
+import { Closing } from "$ui/backend/closing";
 import type { HandedFiles } from "$ui/backend/handed";
 import { Pushes } from "$ui/backend/pushes";
 import { say } from "$ui/words/words";
@@ -24,6 +25,9 @@ import { say } from "$ui/words/words";
 export class TauriBackend implements Backend {
   /** What the host pushes, heard once for the whole window (`backend/pushes.ts`). */
   private readonly pushes = new Pushes((hear) => listen<Push>("push", (event) => hear(event.payload)));
+
+  /** Asks before the window closes, or the app quits. */
+  private readonly closing = new Closing({ onCloseRequested: (heard) => getCurrentWindow().onCloseRequested(heard), invoke });
 
   /**
    * `call` is the one command the Rust side has; the name of what is asked is inside the
@@ -49,10 +53,11 @@ export class TauriBackend implements Backend {
   }
 
   onCloseAsked(ask: () => Promise<boolean>): () => void {
-    const listening = getCurrentWindow().onCloseRequested(async (event) => {
-      if (!(await ask())) event.preventDefault();
-    });
-    return () => void listening.then((stop) => stop());
+    return this.closing.listen(ask);
+  }
+
+  quit(): void {
+    this.closing.quit();
   }
 
   /** What a Mac hands over while the app runs (kit/crates/decker/src/handed.rs). */

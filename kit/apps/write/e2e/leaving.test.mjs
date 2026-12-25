@@ -183,17 +183,54 @@ test("a Typst project asks too", async () => {
   await page.close();
 });
 
-test("a drawing that is open is part of the document that is closed", async () => {
+test("a drawing that is open is part of the document that is left, and asking writes nothing", async () => {
   const { page, folder } = await rig.open(TEXT);
+  const drawing = page.locator("[data-testid=drawing]");
+  const file = join(folder, "figures", "drawing-1.drawing", "presentation.toml");
+  const drawn = () => drawing.locator("rect.frame[data-element]").count();
   await page.getByRole("menuitem", { name: "Insert", exact: true }).click();
   await page.locator("[data-menu-command=insertDrawing]").click();
+  await drawing.locator(".sheet img").waitFor();
+  const empty = await readFile(file, "utf8");
+  await drawing.locator("[data-command=insertRectangle]").click();
+  await until(async () => (await drawn()) === 1, "the rectangle");
+
+  // The keys of the file work from the drawing. Cancel leaves everything as it was, the drawing open.
+  await page.keyboard.press("Control+w");
+  await question(page).getByRole("button", { name: "Cancel" }).click();
+  await until(async () => (await question(page).count()) === 0, "the question to go");
+  assert.equal(await drawn(), 1);
+  assert.equal(await readFile(file, "utf8"), empty, "asking wrote nothing");
+  assert.equal(await readFile(join(folder, "document.md"), "utf8"), TEXT);
+
+  await drawing.locator("[data-command=closeDrawing]").click();
+  await drawing.waitFor({ state: "detached" });
+  await page.keyboard.press("Control+s");
+  await until(async () => (await status(page, "saved")) === "Saved", "the document to be saved");
+  const saved = await readFile(file, "utf8");
+  assert.match(saved, /type = "shape"/);
+
+  // Only the drawing is changed now: it is asked about all the same, and dropped for good.
+  await page.getByRole("menuitem", { name: "Insert", exact: true }).click();
+  await page.locator("[data-menu-command=editDrawing]").click();
+  await drawing.locator(".sheet img").waitFor();
+  await drawing.locator("[data-command=insertEllipse]").click();
+  await until(async () => (await drawn()) === 2, "the ellipse");
+  await page.keyboard.press("Control+w");
+  await question(page).getByRole("button", { name: "Don't save" }).click();
+  await startScreen(page).waitFor();
+  assert.equal(await readFile(file, "utf8"), saved);
+  await page.close();
+});
+
+test("Save writes the drawing that is open too", async () => {
+  const { page, folder } = await rig.open(TEXT);
   const drawing = page.locator("[data-testid=drawing]");
+  await page.getByRole("menuitem", { name: "Insert", exact: true }).click();
+  await page.locator("[data-menu-command=insertDrawing]").click();
   await drawing.locator(".sheet img").waitFor();
   await drawing.locator("[data-command=insertRectangle]").click();
-  await drawing.locator("rect.frame[data-element]").first().waitFor({ state: "attached" });
-  // The keys are the drawing's own meanwhile: the menu closes the document.
-  await page.getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.locator("[data-menu-command=closeFile]").click();
+  await page.keyboard.press("Control+w");
   await question(page).getByRole("button", { name: "Save", exact: true }).click();
   await startScreen(page).waitFor();
   assert.match(await readFile(join(folder, "document.md"), "utf8"), /!\[\]\(figures\/drawing-1\.drawing\)/);

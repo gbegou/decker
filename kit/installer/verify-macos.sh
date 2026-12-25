@@ -80,4 +80,16 @@ stop_all
 "$HOME/Applications/decker Write.app/Contents/MacOS/decker" write "$work/four.dkw" &
 opened "$work/four.dkw" "a document named in a terminal"
 [ "$(running write)" = 0 ] || fail "$(running write) more programs of Write"
+stop_all
+# Cmd+Q comes to the app, which asks about unsaved work; the usual Quit of a Mac ends it unheard. The
+# system lets a script press keys only where it was allowed to.
+open -a "$HOME/Applications/decker Write.app"; sleep 8
+if osascript -e 'tell application "decker Write" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "q" using command down'; then
+  sleep 4
+  grep -qF "asked to quit" "$log" || fail "Cmd+Q did not come to the app"
+  [ "$(running write)" = 0 ] || fail "Write runs after Cmd+Q with nothing unsaved"
+  echo "ok: Cmd+Q asks the app"
+else
+  echo "not checked: Cmd+Q (keys cannot be pressed from here)"
+fi
 echo "All passed"

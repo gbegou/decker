@@ -1,0 +1,47 @@
+import { expect, test } from "vitest";
+import { Closing } from "./closing";
+
+/** A window that notes what it is told. */
+function fake() {
+  const told: string[] = [];
+  let heard: ((event: { preventDefault(): void }) => Promise<void>) | null = null;
+  const closing = new Closing({
+    onCloseRequested: async (hear) => {
+      // Listening takes a moment, as in the app.
+      await new Promise((resolve) => setTimeout(resolve));
+      heard = hear;
+      told.push("listens");
+      return () => void told.push("stops");
+    },
+    invoke: async (command, values) => void told.push(values ? `${command} ${values.unsaved}` : command),
+  });
+  /** Asks the window to close: whether it may. */
+  const ask = async () => {
+    let stays = false;
+    await heard?.({ preventDefault: () => (stays = true) });
+    return !stays;
+  };
+  return { closing, told, ask };
+}
+
+const later = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test("a window says that it holds unsaved work once it can ask, in order", async () => {
+  const { closing, told } = fake();
+  closing.listen(async () => true)();
+  closing.listen(async () => true);
+  await later();
+  expect(told).toEqual(["listens", "holds_unsaved true", "holds_unsaved false", "stops", "listens", "holds_unsaved true"]);
+});
+
+test("a person who stays stops the quitting", async () => {
+  const { closing, told, ask } = fake();
+  let answer = false;
+  closing.listen(async () => answer);
+  await later();
+  expect(await ask()).toBe(false);
+  expect(told.at(-1)).toBe("stay");
+  answer = true;
+  expect(await ask()).toBe(true);
+  expect(told.filter((one) => one === "stay")).toHaveLength(1);
+});

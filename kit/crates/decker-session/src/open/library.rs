@@ -52,7 +52,8 @@ impl OpenDocument {
     /// the setting changed; else as last read.
     pub fn notation_library_view(&mut self, reload: bool) -> NotationLibraryView {
         let mine = self.companions.notations.clone();
-        self.notation_library.view(reload, mine.as_ref())
+        let language = self.document().meta.language.clone();
+        self.notation_library.view(reload, mine.as_ref(), &language)
     }
 
     /// Chooses a library file, or clears the setting (`path` is `None`), and reads it.

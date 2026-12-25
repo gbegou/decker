@@ -29,6 +29,11 @@ class ClientMessage(ctypes.Structure):
     ]
 
 
+def said(*arguments):
+    """What xdotool answers; nothing for a window that went meanwhile."""
+    return subprocess.run(["xdotool", *arguments], capture_output=True, text=True, check=False).stdout
+
+
 def main(title):
     x11 = ctypes.CDLL("libX11.so.6")
     x11.XOpenDisplay.restype = ctypes.c_void_p
@@ -36,8 +41,11 @@ def main(title):
     display = ctypes.c_void_p(x11.XOpenDisplay(None))
     protocols = x11.XInternAtom(display, b"WM_PROTOCOLS", 0)
     delete = x11.XInternAtom(display, b"WM_DELETE_WINDOW", 0)
-    search = ["xdotool", "search", "--onlyvisible", "--name", title]
-    found = subprocess.run(search, capture_output=True, text=True, check=True).stdout.split()
+    # `search --name` looks at the older of a window's two names, which has no room for a dash.
+    windows = said("search", "--onlyvisible", "--name", "").split()
+    found = [window for window in windows if title in said("getwindowname", window)]
+    if not found:
+        sys.exit(f"no window is called {title}")
     for window in map(int, found):
         message = ClientMessage(type=CLIENT_MESSAGE, window=window, message_type=protocols, format=32)
         message.data[0] = delete

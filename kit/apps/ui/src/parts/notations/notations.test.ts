@@ -8,6 +8,7 @@ import {
   complete,
   emptyEntry,
   filterRows,
+  firstText,
   formulaUse,
   filterLibrary,
   insertionOf,
@@ -24,6 +25,7 @@ import {
   itemsOf,
   moveTarget,
   nameProblem,
+  sampleOf,
   sectionsOf,
   symbolLine,
   tagsOf,
@@ -98,6 +100,14 @@ describe("what an entry says and puts in the text", () => {
     const acronym = row("dns", { kind: "Acronym", short: said(["en", "DNS"]), long: said(["en", "direct numerical simulation"]) }).entry;
     expect(insertionOf(acronym).kind).toEqual({ type: "Acronym", value: { key: "dns", form: "Auto" } });
     expect(symbolLine(acronym)).toBe("DNS — direct numerical simulation");
+  });
+
+  it("is shown in the language of the document, else in that of the file", () => {
+    const tangent = { ...emptyEntry(), symbol: [{ language: "en", latex: "", typst: "tan" }, { language: "fr", latex: "", typst: "tg" }] };
+    expect([symbolLine(tangent), symbolLine(tangent, "fr"), symbolLine(tangent, "de")]).toEqual(["tan", "tg", "tan"]);
+    expect(sampleOf(tangent, "fr")?.typst).toBe("tg");
+    const both = said(["en", "Speed"], ["fr", "Vitesse"]);
+    expect([firstText(both), firstText(both, "fr"), firstText(both, "de")]).toEqual(["Speed", "Vitesse", "Speed"]);
   });
 
   it("is complete with a symbol, or a short form for a word", () => {

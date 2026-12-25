@@ -13,8 +13,8 @@ export interface Elsewhere {
   open: (path: string) => void;
   /** Notes that the file goes on at another path: a copy was just made there. */
   moved: (path: string) => void;
-  /** Ends what is open inside the file (a drawing), before a copy of it is made. */
-  settle?: () => Promise<void>;
+  /** Ends what is open inside the file (a drawing), before a copy of it is made; whether it could. */
+  settle?: () => Promise<boolean>;
 }
 
 /** The files a window reads and writes for the person, beside the one that is open. */
@@ -64,7 +64,7 @@ export class FileWork {
     const path = await (asFolder ? this.backend.chooseNewFolder() : this.backend.chooseNewDocument());
     if (!path) return;
     await this.attempt(async () => {
-      await this.elsewhere.settle?.();
+      if ((await this.elsewhere.settle?.()) === false) return;
       await this.file.saveAs(path);
       this.elsewhere.moved(path);
     });

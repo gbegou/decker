@@ -26,6 +26,8 @@ mod handed;
 #[cfg(feature = "apps")]
 mod identity;
 #[cfg(feature = "apps")]
+mod quitting;
+#[cfg(feature = "apps")]
 mod shell;
 
 #[cfg(feature = "apps")]

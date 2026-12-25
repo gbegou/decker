@@ -12631,6 +12631,9 @@
           },
           "type": "array"
         },
+        "language": {
+          "type": "string"
+        },
         "languages": {
           "items": {
             "type": "string"
@@ -12688,6 +12691,7 @@
         "groups",
         "styles",
         "languages",
+        "language",
         "unused",
         "missing",
         "library_groups",

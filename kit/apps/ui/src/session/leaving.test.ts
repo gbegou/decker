@@ -8,8 +8,9 @@ function fake({ unsaved = true, saves = true } = {}) {
   const note = (what: string) => async () => void done.push(what);
   const file = {
     name: "tides",
+    inside: () => null,
     isUnsaved: async () => unsaved,
-    saveNow: async () => (done.push("save"), saves),
+    saveWhole: async () => (done.push("save"), saves),
     dropChanges: note("drop"),
     close: note("close"),
   } as unknown as OpenFile;

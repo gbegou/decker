@@ -53,7 +53,7 @@
   import type { DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
   import Boxes from "./Boxes.svelte";
-  import { commandsOf, type Window } from "./commands";
+  import { commandsOf, OF_THE_FILE, type Window } from "./commands";
   import { gotoBlock, gotoChange, gotoMisspelt } from "./goto";
   import { FileWork } from "$ui/session/fileWork.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
@@ -114,11 +114,13 @@
   // svelte-ignore state_referenced_locally
   const work = new FileWork(backend, document, { open: (path) => onopenat(path), moved: (path) => onmoved(path), settle: closeDrawing });
   /** Ends the drawing that is open: a copy of the document is made with what it holds. */
-  function closeDrawing(): Promise<void> {
+  function closeDrawing(): Promise<boolean> {
     return drawings.close();
   }
   // svelte-ignore state_referenced_locally
   document.settle = closeDrawing;
+  // svelte-ignore state_referenced_locally
+  document.inside = () => drawings.open;
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
@@ -162,6 +164,8 @@
     saveAsFolder: () => void work.saveAs(true),
     openFolder: () => void work.openFolder(),
     close: () => onclose(),
+    // svelte-ignore state_referenced_locally
+    quit: backend.quit ? () => backend.quit?.() : null,
     find: false,
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: textWith(NEW_FORMULA) }, true),
@@ -306,7 +310,7 @@
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
   function keyDown(event: KeyboardEvent): void {
-    // While a drawing is edited, the keys are its own (see Drawing.svelte).
+    // While a drawing is edited, the keys are its own; those it has no use for come back (`onkey`).
     if (drawings.open) return;
     const target = event.target as HTMLElement;
     // The hidden field of the pages is the document itself; any other field (of a
@@ -315,6 +319,11 @@
     work.dismiss(event);
     if (commands.press(event, onMac(), inField)) event.preventDefault();
     else if (leavesPane(event)) pages?.focus();
+  }
+
+  /** A key that means nothing to the drawing on the canvas: what is about the whole file is done. */
+  function keyPastDrawing(event: KeyboardEvent): void {
+    if (commands.press(event, onMac(), true, OF_THE_FILE)) event.preventDefault();
   }
 
   // The diagnostics describe this document while it is open.
@@ -486,7 +495,7 @@
   <FileNews file={document} {work} copies={!document.chapter} />
 
   {#if drawings.open}
-    <div class="middle"><Drawing {backend} drawing={drawings.open} onclose={() => void drawings.close()} /></div>
+    <div class="middle"><Drawing {backend} drawing={drawings.open} onkey={keyPastDrawing} onclose={() => void drawings.close()} /></div>
   {:else}
   <div class="middle">
     {#if view.outline && !document.sourceOnly}

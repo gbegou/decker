@@ -69,7 +69,7 @@ pub use copy::{copy_folder, make_folder_of};
 pub use error::ContainerError;
 pub use full_path::{existing_path, full_path};
 pub use home::Home;
-pub use kept::{KeptPlace, KeptWork};
+pub use kept::{Held, KeptPlace, KeptWork};
 pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION_EXTENSION};
 pub use listing::CopiedText;
 pub use recover::{recover, recovered_name, Recovered};

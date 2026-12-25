@@ -88,10 +88,10 @@
     if (!presentation) window.document.title = say("stage.title");
   });
 
-  // The button that closes the window of the app asks too. It is listened to only while there is
+  // The button that closes the window of the app asks too, and so does quitting. It is listened to only while there is
   // something to ask: a page that does not answer must not keep its window open.
   $effect(() => {
-    if (!presentation?.modified) return;
+    if (!presentation?.unsaved) return;
     return backend.onCloseAsked?.(async () => {
       await close();
       return presentation === null;
@@ -211,7 +211,7 @@
 <!-- A warning from the browser before the window closes on unsaved work. -->
 <svelte:window
   onbeforeunload={(event) => {
-    if (presentation?.modified) event.preventDefault();
+    if (presentation?.unsaved) event.preventDefault();
   }}
 />
 

@@ -142,6 +142,9 @@ impl OpenDocument {
     /// a file was written outside.
     pub(crate) fn files_changed(&mut self) {
         self.refreshed += 1;
+        if !self.drawings_left.is_empty() {
+            self.look_for_drawings_left();
+        }
     }
 
     /// The state of the document and of its files.

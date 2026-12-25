@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { latePages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
+import { menu } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -95,8 +96,64 @@ test("work taken back and lost again before a save is offered again; dropped, it
   await again.close();
   again = await rig.openAt(folder);
   assert.equal(await again.locator("[data-answer=take]").count(), 0, "it is not offered any more");
+  // Taken back, then left by "Don't save": not offered either.
+  await again.close();
+  await writeFile(join(folder, ".document.md.recovery"), "Work of the last time.\n");
+  again = await rig.openAt(folder);
+  await again.locator("[data-answer=take]").click();
+  await until(async () => (await status(again, "words")) === "5 words", "the work of the last time, again");
+  await menu(again, "File", "closeFile");
+  await again.getByRole("button", { name: "Don't save" }).click();
+  await again.getByRole("button", { name: /New document/ }).waitFor();
+  await again.close();
+  again = await rig.openAt(folder);
+  assert.equal(await again.locator("[data-answer=take]").count(), 0, "what was dropped is not offered");
   await again.close();
   assert.equal(await readFile(file, "utf8"), TEXT);
+});
+
+test("work taken back over a file someone else changed since is asked about before it is saved", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  await type(page, " Sand too.");
+  await page.close();
+  const kept = async () => (await readdir(join(rig.settingsFolder, "kept"), { recursive: true }).catch(() => [])).some((name) => name.endsWith(".recovery"));
+  await until(kept, "the copy of the work");
+  await rig.crash();
+  const theirs = `${TEXT}\nBy a co-author.\n`;
+  await writeFile(file, theirs);
+  const again = await rig.openAt(folder);
+  await again.locator("[data-answer=take]").click();
+  await again.locator("[data-question=file-changed]").waitFor();
+  await again.keyboard.press("Control+s");
+  await again.waitForTimeout(600);
+  assert.equal(await readFile(file, "utf8"), theirs, "nothing is written before the answer");
+  await again.locator("[data-answer=replace]").click();
+  await until(async () => (await readFile(file, "utf8")).includes("Sand too."), "the work in the file");
+  await again.close();
+});
+
+test("the work of a drawing that was open is told of, and taken back in the drawing", async () => {
+  const { page, folder } = await rig.open(TEXT);
+  await menu(page, "Insert", "insertDrawing");
+  const drawing = page.locator("[data-testid=drawing]");
+  await drawing.locator("[data-command=insertRectangle]").click();
+  await drawing.locator("rect.frame[data-element]").waitFor();
+  const copies = async () => (await readdir(join(rig.settingsFolder, "kept"), { recursive: true }).catch(() => [])).filter((name) => name.endsWith(".recovery"));
+  await until(async () => (await copies()).some((name) => name.endsWith("presentation.toml.recovery")) && (await copies()).some((name) => name.endsWith("document.md.recovery")), "the copies of both", 40000);
+  await rig.crash();
+  await page.close();
+
+  const again = await rig.openAt(folder);
+  await again.locator("[data-answer=take]").click();
+  await menu(again, "View", "toggleProblems");
+  const problem = again.locator("[data-pane=problems]").getByText("figures/drawing-1.drawing has unsaved work");
+  await problem.click();
+  await menu(again, "Insert", "editDrawing");
+  await again.locator("[data-testid=drawing]").getByRole("button", { name: "Recover" }).click();
+  await again.locator("[data-testid=drawing] rect.frame[data-element]").waitFor();
+  await again.locator("[data-testid=drawing] [data-command=closeDrawing]").click();
+  await problem.waitFor({ state: "detached" });
+  await again.close();
 });
 
 test("a file changed outside is read again when nothing was typed here", async () => {

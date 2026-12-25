@@ -5,16 +5,18 @@
 <script lang="ts">
   import type { EntryEdit } from "../../wire/EntryEdit";
   import type { Spelled } from "../../wire/Spelled";
-  import { sampleOf } from "./notations";
+  import { sampleOf, spellingIn } from "./notations";
 
   interface Props {
     entry: Pick<EntryEdit, "symbol" | "arguments">;
+    /** The language it is drawn in; that of the file without one. */
+    language?: string;
     /** Draws symbols: an SVG for each, `null` for one that is refused. */
     draw: (symbols: Spelled[]) => Promise<(string | null)[]>;
   }
-  let { entry, draw }: Props = $props();
+  let { entry, language = "", draw }: Props = $props();
 
-  const sample = $derived(sampleOf(entry));
+  const sample = $derived(sampleOf(entry, language));
   /** The drawing, and what it is a drawing of: another symbol typed since is not it. */
   let drawn = $state.raw<{ of: string; svg: string | null } | null>(null);
   $effect(() => {
@@ -26,7 +28,8 @@
     return () => clearTimeout(timer);
   });
   const svg = $derived(drawn && sample && drawn.of === JSON.stringify(sample) ? drawn.svg : null);
-  const source = $derived(entry.symbol[0]?.typst || entry.symbol[0]?.latex || "");
+  const spelled = $derived(spellingIn(entry.symbol, language) ?? entry.symbol[0]);
+  const source = $derived(spelled?.typst || spelled?.latex || "");
 </script>
 
 {#if svg}

@@ -13,7 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_container::{KeptPlace, KeptWork};
+use decker_container::{Held, KeptPlace, KeptWork};
 
 use crate::folder::{Folder, FolderError};
 use crate::put_whole::put_whole;
@@ -82,6 +82,26 @@ impl Copies {
         if let Some(before) = self.own.replace(copy).filter(|before| Some(before) != self.own.as_ref()) {
             let _ = std::fs::remove_file(before);
         }
+    }
+
+    /// Notes that the text and `others`, the files of its chapters, were read or written: what is
+    /// typed from now on starts from them.
+    pub fn look(&mut self, others: &[String]) {
+        if let Some(kept) = &mut self.kept {
+            kept.look(others);
+        }
+    }
+
+    /// What the files held when the work of an earlier run started; `None` for a copy beside the
+    /// text, of which nobody noted it.
+    pub fn earlier(&self) -> Option<Held> {
+        self.kept.as_ref().and_then(KeptPlace::earlier)
+    }
+
+    /// The work of an earlier run, which started from `held`, is this run's now. Gives the names of
+    /// the files that someone else changed since.
+    pub fn goes_on_from(&mut self, held: Held) -> Vec<String> {
+        self.kept.as_mut().map(|kept| kept.goes_on_from(held)).unwrap_or_default()
     }
 
     /// The latest copy that differs from what is saved, and its text: the work an earlier run did

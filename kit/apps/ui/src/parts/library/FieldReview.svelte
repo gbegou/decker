@@ -106,7 +106,8 @@
   .field.off > input,
   .field.off > textarea,
   .field.off > .preview {
-    opacity: 0.65;
+    background: transparent;
+    color: var(--ink-soft);
   }
   .take {
     display: flex;

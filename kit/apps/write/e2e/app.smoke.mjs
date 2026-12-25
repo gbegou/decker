@@ -24,6 +24,8 @@
 //    goes on when the first window is closed, and saves in the file.
 // 8. Started for a folder, a word typed and the window closed by its own button: the app asks
 //    what becomes of the word, and closes once it is saved.
+// 9. Started for a folder with chapters in files, one in a window of its own, with unsaved work in
+//    both: Quit asks in each, and ends the app once both have answered.
 //
 // How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
@@ -36,7 +38,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import * as desktop from "../../ui/smoke/desktop.mjs";
 import { INVOKE, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
 import { assistantSees, copiesDiagnostics, menu } from "../../ui/smoke/steps.mjs";
@@ -310,16 +312,17 @@ async function closingRun() {
     await app.type("textarea", "New ");
     await app.until(`${WORDS} === 4`, "the typed word");
     const asked = "document.querySelector('[role=alertdialog]') !== null";
-    desktop.closeWindow("decker Write");
+    // By the name of the document: the window of the run before may not be gone yet.
+    desktop.closeWindow(basename(folder));
     await app.until(`return ${asked}`, "the question");
     await shot(app, "closing");
     await app.click("[data-answer=stay]");
     await app.until(`return !${asked}`, "the question to go");
-    desktop.closeWindow("decker Write");
+    desktop.closeWindow(basename(folder));
     await app.until(`return ${asked}`, "the question, again");
     // The window goes with the answer, sometimes before the driver has said that it clicked.
     await app.click("[data-answer=save]").catch(() => {});
-    await until(async () => !desktop.windowTitled("decker Write"), "the window to close");
+    await until(async () => !desktop.windowTitled(basename(folder)), "the window to close");
     assert.match(await readFile(file, "utf8"), /^# New Title/m);
   } finally {
     await app.stop();
@@ -348,14 +351,26 @@ async function longRun() {
   }
 }
 
-/** Run 7: a chapter in a window of its own, that outlives the window of the whole document. */
-async function chapterRun() {
-  const folder = join(await mkdtemp(join(tmpdir(), "decker-write-chapter-")), "Thèse été");
+/** Writes a document of two chapters, each in a file, in a folder. */
+async function writeThesis(folder) {
   const header = '+++\nmain = "../document.md"\n+++\n\n';
   await mkdir(join(folder, "chapters"), { recursive: true });
   await writeFile(join(folder, "document.md"), '::: {.chapter file="chapters/theory.md"}\n:::\n\n::: {.chapter file="chapters/tank.md"}\n:::\n');
   await writeFile(join(folder, "chapters", "theory.md"), `${header}# Theory\n\nLong waves.\n`);
   await writeFile(join(folder, "chapters", "tank.md"), `${header}# Tank\n\nDeep.\n`);
+}
+
+/** Opens the last chapter of that document in a window of its own, from the outline. */
+async function openTank(app) {
+  await app.run("[...document.querySelectorAll('nav.outline button')].at(-1).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))");
+  await app.until("return document.querySelector('[role=menu] [role=menuitem]') !== null", "the menu of the chapter");
+  await app.run("[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((line) => line.innerText.includes('Open chapter alone')).click()");
+}
+
+/** Run 7: a chapter in a window of its own, that outlives the window of the whole document. */
+async function chapterRun() {
+  const folder = join(await mkdtemp(join(tmpdir(), "decker-write-chapter-")), "Thèse été");
+  await writeThesis(folder);
   const file = `${folder}.dkw`;
   const page = "return document.querySelector('.sheet img')?.naturalWidth > 0";
   let app = await startApp("write", [folder]);
@@ -373,15 +388,10 @@ async function chapterRun() {
     await app.watch();
     await app.until(page, "the page of the file");
     const [main] = await app.windows();
-    const openTank = async () => {
-      await app.run("[...document.querySelectorAll('nav.outline button')].at(-1).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))");
-      await app.until("return document.querySelector('[role=menu] [role=menuitem]') !== null", "the menu of the chapter");
-      await app.run("[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((line) => line.innerText.includes('Open chapter alone')).click()");
-    };
-    await openTank();
+    await openTank(app);
     await until(async () => (await app.windows()).length === 2, "the window of the chapter");
     // Asked again, it is the same window that comes to the front.
-    await openTank();
+    await openTank(app);
     await new Promise((resolve) => setTimeout(resolve, 1000));
     const all = await app.windows();
     assert.equal(all.length, 2, "one window for a chapter");
@@ -410,11 +420,68 @@ async function chapterRun() {
   }
 }
 
+/** Run 9: quitting with unsaved work in two windows. */
+async function quitRun() {
+  const folder = await mkdtemp(join(tmpdir(), "decker-write-quit-"));
+  await writeThesis(folder);
+  const texts = () => Promise.all(["document.md", "chapters/theory.md", "chapters/tank.md"].map((name) => readFile(join(folder, name), "utf8")));
+  const before = await texts();
+  const page = "return document.querySelector('.sheet img')?.naturalWidth > 0";
+  const asked = "document.querySelector('[role=alertdialog]') !== null";
+  const app = await startApp("write", [folder]);
+  /** Types a word in the first heading of the window driven. */
+  const type = async () => {
+    await app.click("nav.outline button");
+    await app.until("return document.querySelector('.caret') !== null", "the caret");
+    await app.type("textarea", "New ");
+    await app.until("return document.querySelector('[data-status=saved]')?.innerText === 'Not saved'", "the typed word");
+    // The app is told a moment after the page knows.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  };
+  try {
+    await app.until(page, "the page");
+    const [main] = await app.windows();
+    await openTank(app);
+    await until(async () => (await app.windows()).length === 2, "the window of the chapter");
+    const chapter = (await app.windows()).find((handle) => handle !== main);
+    await type();
+    await app.switchTo(chapter);
+    await app.until(page, "the page of the chapter");
+    await type();
+
+    // The chapter is asked first; to stay in it is not to quit, for the other window either.
+    await menu(app, "File", "quit");
+    await app.until(`return ${asked}`, "the question of the chapter");
+    await app.click("[data-answer=stay]");
+    await app.until(`return !${asked}`, "the question to go");
+    await app.switchTo(main);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(await app.run(`return ${asked}`), false, "the other window is not asked");
+    assert.equal((await app.windows()).length, 2);
+
+    // Quit from the other window: the chapter is asked again, and then it.
+    await menu(app, "File", "quit");
+    await app.switchTo(chapter);
+    await app.until(`return ${asked}`, "the question of the chapter, again");
+    await app.click("[data-answer=drop]").catch(() => {});
+    await app.switchTo(main);
+    await app.until(`return ${asked}`, "the question of the whole document");
+    assert.equal((await app.windows()).length, 1, "the chapter is closed");
+    await app.click("[data-answer=drop]").catch(() => {});
+    await until(async () => (await app.windows().catch(() => [])).length === 0, "the app to end");
+    assert.deepEqual(await texts(), before, "nothing was written");
+  } finally {
+    await app.stop();
+  }
+}
+
 if (!onAScreen()) {
   await folderRun();
   console.log("ok: decker Write starts, shows, edits and saves in its own window");
   await chapterRun();
   console.log("ok: a chapter has a window of its own, which goes on without that of the whole");
+  await quitRun();
+  console.log("ok: quitting asks in every window that has unsaved changes");
   await firstKeyRun();
   await longRun();
   if (desktop.available) {

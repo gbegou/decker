@@ -123,6 +123,9 @@ pub struct Notations {
     pub styles: Vec<String>,
     /// The languages of the file, the default first.
     pub languages: Vec<String>,
+    /// The one of these languages the document prints, whose forms the window shows: a French
+    /// paper that uses an English file with French forms prints these.
+    pub language: String,
     /// The names of the entries that are never used.
     pub unused: Vec<String>,
     /// The entries the text uses that the file lacks and the library file has.
@@ -133,7 +136,8 @@ pub struct Notations {
     pub library_tags: Vec<String>,
     /// The acronyms the text uses that the file does not define.
     pub undefined: Vec<String>,
-    /// The names that share one symbol and mean different things, group by group.
+    /// The names that share one symbol and mean different things, group by group, in the
+    /// language of the document.
     pub conflicts: Vec<Vec<String>>,
     /// Whether the folder has a notation file that can be read.
     pub readable: bool,
@@ -447,7 +451,13 @@ pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option
     let mut known: BTreeSet<&str> = mine.notations.iter().map(|notation| notation.name.as_str()).collect();
     known.extend(theirs.iter().flat_map(|set| set.notations.iter().map(|notation| notation.name.as_str())));
     let uses = document.notation_uses(&|word| known.contains(word));
-    let mut found = Notations { readable: set.is_some(), languages: mine.languages.clone(), ..Notations::default() };
+    let language = mine.language_at(None, &document.meta.language);
+    let mut found = Notations {
+        readable: set.is_some(),
+        languages: mine.languages.clone(),
+        language: language.to_string(),
+        ..Notations::default()
+    };
     let entries = mine.notations.iter().cloned().map(Entry::Notation);
     for entry in entries.chain(mine.acronyms.iter().cloned().map(Entry::Acronym)) {
         let Some(edit) = EntryEdit::of(&entry, mine) else { continue };
@@ -469,7 +479,7 @@ pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option
         .map(|used| used.name.as_str())
         .collect();
     found.undefined = missing.into_iter().map(str::to_string).collect();
-    found.conflicts = conflicts(mine);
+    found.conflicts = conflicts(mine, language);
     if let Some(library) = theirs {
         found.missing = missing_from(mine, library, &uses);
         found.library_groups = library
@@ -482,14 +492,13 @@ pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option
     found
 }
 
-/// The notations of a set that are written with the same symbol, in its default language: a
-/// reader cannot tell them apart. Notations that take arguments are left out, since what is
+/// The notations of a set that are written with the same symbol in a language: a reader cannot
+/// tell them apart. Notations that take arguments are left out, since what is
 /// written depends on these.
-fn conflicts(set: &NotationSet) -> Vec<Vec<String>> {
-    let language = set.default_language();
+fn conflicts(set: &NotationSet, language: &str) -> Vec<Vec<String>> {
     let mut by_symbol: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for notation in set.notations.iter().filter(|notation| notation.arguments == 0) {
-        let Some(symbol) = notation.symbol.resolve(language, language) else { continue };
+        let Some(symbol) = set.text_in(&notation.symbol, language) else { continue };
         let written: String = symbol.typst.split_whitespace().collect::<Vec<_>>().join(" ");
         if !written.is_empty() {
             by_symbol.entry(written).or_default().push(notation.name.clone());

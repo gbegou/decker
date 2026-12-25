@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "9337af3bb702202b"
+SCHEMA_FINGERPRINT = "5fcca6a7dce3f04a"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4103,6 +4103,7 @@ class NotationUse(t.TypedDict):
 class Notations(t.TypedDict):
     conflicts: t.List[t.List[str]]
     groups: t.List["GroupRow"]
+    language: str
     languages: t.List[str]
     library_groups: t.List["GroupRow"]
     library_tags: t.List[str]

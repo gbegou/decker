@@ -43,7 +43,6 @@
   }
   .fallback {
     font-style: normal;
-    opacity: 0.8;
   }
   input {
     font-size: var(--text);

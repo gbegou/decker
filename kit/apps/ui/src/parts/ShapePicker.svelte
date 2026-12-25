@@ -58,7 +58,6 @@
     min-height: var(--control);
     min-width: 136px;
     margin: 0 6px 0 4px;
-    border-color: var(--line-button);
     background-color: var(--button);
   }
 </style>

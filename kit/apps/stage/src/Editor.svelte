@@ -134,6 +134,8 @@
     open: () => onopen(),
     openFolder: () => void work.openFolder(),
     close: () => onclose(),
+    // svelte-ignore state_referenced_locally
+    quit: backend.quit ? () => backend.quit?.() : null,
     saveAs: () => void work.saveAs(),
     saveAsFolder: () => void work.saveAs(true),
     create: () => oncreate(),

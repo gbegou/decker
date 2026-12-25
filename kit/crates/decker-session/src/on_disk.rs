@@ -253,6 +253,23 @@ impl OnDisk {
         self.chapters.keys().chain(self.unread.keys()).map(|name| folder.written(name))
     }
 
+    /// The names of the files of the chapters that were read or written here.
+    pub fn names(&self) -> Vec<String> {
+        self.chapters.keys().cloned().collect()
+    }
+
+    /// Notes that these files are someone else's version, though they were just read: the work here
+    /// started from an earlier one.
+    pub fn not_ours(&mut self, folder: &Folder, files: &[String]) {
+        for name in files {
+            if *name == main_name(folder) {
+                self.main.stamp = None;
+            } else if let Some(kept) = self.chapters.get_mut(name) {
+                kept.stamp = None;
+            }
+        }
+    }
+
     /// The files someone else wrote since. One that is gone is no version of anybody: what was
     /// read of it is still here, and saving makes it again.
     pub fn changed(&self, folder: &Folder) -> Changed {

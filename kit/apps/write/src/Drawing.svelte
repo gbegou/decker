@@ -24,8 +24,10 @@
     drawing: OpenPresentation;
     /** The person is done: the drawing is to be saved and closed. */
     onclose: () => void;
+    /** A key the drawing has no use for. */
+    onkey: (event: KeyboardEvent) => void;
   }
-  let { backend, drawing, onclose }: Props = $props();
+  let { backend, drawing, onclose, onkey }: Props = $props();
 
   /** The canvas, to give it the keyboard. */
   let canvas: Canvas | undefined = $state();
@@ -47,12 +49,22 @@
     canvas?.focus();
   }
 
+  /** Saves over what someone else made of the drawing meanwhile: the person chose so. */
+  async function replaceTheirs(): Promise<void> {
+    try {
+      await drawing.saveOver();
+    } catch (error) {
+      drawing.refused = String(error instanceof Error ? error.message : error);
+    }
+  }
+
   /** The shortcuts of the drawing work in the whole window while it is open. */
   function keyDown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
     // The hidden field of the canvas takes the keys of a text: shortcuts work there.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     if (commands.press(event, onMac(), inField)) event.preventDefault();
+    else onkey(event);
   }
 
   onMount(() => canvas?.focus());
@@ -78,6 +90,13 @@
       {say("recovery.question")}
       <button type="button" onclick={() => drawing.recover(true)}>{say("recovery.take")}</button>
       <button type="button" onclick={() => drawing.recover(false)}>{say("recovery.drop")}</button>
+    </div>
+  {/if}
+  {#if drawing.fileChanged}
+    <div class="question" role="alert" data-question="drawing-changed">
+      {say("fileChanged.question")}
+      <button type="button" data-answer="replace" onclick={() => void replaceTheirs()}>{say("fileChanged.replace")}</button>
+      <button type="button" data-answer="reload" onclick={() => drawing.reload()}>{say("outside.reload")}</button>
     </div>
   {/if}
   {#if drawing.refused}

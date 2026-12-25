@@ -184,7 +184,7 @@ impl OpenPresentation {
             library: Library::new(Settings::standard()),
             spelling: SlideSpelling::new(folder_path.as_path()),
         };
-        open.seen = open.stamps();
+        open.see();
         Ok((open, recovery))
     }
 
@@ -257,7 +257,7 @@ impl OpenPresentation {
             return Err(FolderError::Changed { path });
         }
         self.saving.save(self.revision, |_| self.folder.save_text(&text))?;
-        self.seen = self.stamps();
+        self.see();
         Ok(())
     }
 
@@ -283,7 +283,11 @@ impl OpenPresentation {
     pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
         let recovered = parse(&self.folder, text, &self.companions)?;
         self.replace(recovered);
-        self.saving.taken(self.revision, text)
+        if !self.saving.taken(self.revision, text)?.is_empty() {
+            // Someone else's version since: the next look asks, and until then nothing is saved.
+            self.seen = vec![None];
+        }
+        Ok(())
     }
 
     /// Drops the recovery copy: the person chose the saved file.
@@ -308,13 +312,19 @@ impl OpenPresentation {
         self.companions.read_bibliography(&self.folder, &self.presentation.meta.bibliography);
         self.files_changed();
         self.spelling.goes_on(self.folder.path());
-        self.seen = self.stamps();
+        self.see();
     }
 
     /// Has a function called now and then, before the folder is looked at, with whether there is
     /// unsaved work: the host uses it to bring the folder up to date with a `.dks` file.
     pub fn watch(&mut self, watch: impl FnMut(bool) + Send + 'static) {
         self.saving.set_watch(watch);
+    }
+
+    /// Notes the files as they are: what is done from now on starts from them.
+    fn see(&mut self) {
+        self.seen = self.stamps();
+        self.saving.starts_from(&[]);
     }
 
     /// Looks whether the files changed outside decker, and reads again what can be
@@ -365,7 +375,7 @@ impl OpenPresentation {
         self.replace(presentation);
         self.view.forget_failed();
         self.saving.was_read(self.revision);
-        self.seen = self.stamps();
+        self.see();
         Ok(())
     }
 

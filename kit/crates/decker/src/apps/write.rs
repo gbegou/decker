@@ -19,6 +19,7 @@ use tauri::{Emitter, Manager, State, WebviewWindow};
 use crate::apps::documents::{self, Asked, Windows};
 use crate::apps::panels;
 use crate::handed;
+use crate::quitting;
 use crate::shell;
 use decker_mode::{App, Start};
 
@@ -92,6 +93,9 @@ pub fn run(asked: Start) {
             start_document,
             handed::take_handed,
             handed::open_another,
+            quitting::quit,
+            quitting::holds_unsaved,
+            quitting::stay,
             documents::open_window,
             documents::show_window,
             panels::open_panel,

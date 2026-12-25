@@ -37,7 +37,7 @@ index too: `period_0` becomes `T_0` when `period` becomes `T`.
 
 A thesis in French and a paper in English can share their notations. **Languages** adds a language; each
 notation then has a field for each: "Period" and "Période". The language of the document decides which is
-printed. A text left empty takes that of the first language.
+printed, and which the list shows. A text left empty takes that of the first language.
 
 ## From LaTeX
 

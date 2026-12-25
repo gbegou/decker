@@ -69,6 +69,25 @@ fn the_library_is_listed_with_what_the_document_has() {
 }
 
 #[test]
+fn a_french_document_sees_the_french_forms_of_the_library() {
+    let place = tempfile::tempdir().expect("a folder");
+    let shelf = tempfile::tempdir().expect("a folder");
+    let config = tempfile::tempdir().expect("a folder");
+    std::fs::write(place.path().join(DOCUMENT_FILE), format!("+++\nlanguage = \"fr-CA\"\n+++\n\n{TEXT}"))
+        .expect("written");
+    std::fs::write(shelf.path().join("notations.toml"), LIBRARY).expect("written");
+    let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
+    open.use_settings_folder(Some(config.path().to_path_buf()));
+    let path = shelf.path().join("notations.toml").to_string_lossy().into_owned();
+    open.choose_library(LibraryKind::Notations, Some(&path)).expect("chosen");
+    let view = open.notation_library_view(false);
+    assert_eq!(view.entries[1].description, "Nombre de Reynolds");
+    assert_eq!(view.entries[2].summary, "M");
+    // Without a French form, the default one, as on the page.
+    assert_eq!(view.entries[3].summary, "CFD — computational fluid dynamics");
+}
+
+#[test]
 fn an_entry_comes_with_its_dependencies_in_one_step_of_undo() {
     let mut rig = rig(OWN);
     let done = rig

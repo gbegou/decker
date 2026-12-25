@@ -244,7 +244,12 @@ impl OpenLibrary {
     #[must_use]
     pub fn notations_view(&self) -> Notations {
         let Content::Notations(library) = &self.content else { return Notations::default() };
-        notations(&Document::default(), library.set.as_ref().ok(), None)
+        // No document: the forms shown are those of the default language of the file.
+        let mut alone = Document::default();
+        if let Ok(set) = &library.set {
+            alone.meta.language = set.default_language().to_string();
+        }
+        notations(&alone, library.set.as_ref().ok(), None)
     }
 
     /// Reads the file again when something else wrote it. Says whether anything changed.

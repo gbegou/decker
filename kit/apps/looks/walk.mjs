@@ -2,16 +2,17 @@
 // the looks can be compared before and after a change. Nothing is checked: a person looks.
 //
 //   node looks/walk.mjs <folder for the pictures> [--apps write,stage,talk,library]
-//                       [--views light,dark,small,large,fine,finedark] [--only words]
+//                       [--views light,dark,tiny,small,large,largedark,fine,finedark] [--only words] [--contrast]
 //
 // Run it in kit/apps, after `cargo build -p decker`. DECKER_CHROMIUM names the browser,
 // as for the end-to-end tests. `--only` keeps the scenes whose name contains one of the
-// words (separated by commas). A step that fails is told and the walk goes on. Write the
+// words (separated by commas). `--contrast` also says what has too little of it (`contrast.mjs`). A step that fails is told and the walk goes on. Write the
 // pictures outside the repository.
 
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { start } from "./rig.mjs";
+import { weakOf } from "./contrast.mjs";
 import { libraryScenes } from "./library.mjs";
 import { stageScenes } from "./stage.mjs";
 import { talkScenes } from "./talk.mjs";
@@ -30,6 +31,8 @@ function option(name, usual) {
 const names = option("apps", ["write", "stage", "talk", "library"]);
 const views = option("views", ["light", "dark"]);
 const only = option("only", null);
+/** What was found too weak, with the picture where it was seen first. */
+const weak = rest.includes("--contrast") ? new Map() : null;
 const scenes = { write: writeScenes, stage: stageScenes, talk: talkScenes, library: libraryScenes };
 
 const rig = await start(names);
@@ -46,6 +49,9 @@ for (const app of names) {
       const shot = async (label, target = page) => {
         await target.waitForTimeout(350);
         count += 1;
+        for (const found of weak ? await weakOf(target) : []) {
+          if (!weak.has(`${view} ${found}`)) weak.set(`${view} ${found}`, `${app}-${name} ${label}`);
+        }
         await target.screenshot({ path: join(into, `${app}-${name}-${String(count).padStart(2, "0")}-${label}.png`) });
       };
       const open = async (path, stored) => (page = await rig.page(app, view, path, stored));
@@ -72,5 +78,6 @@ for (const app of names) {
   }
 }
 await rig.stop();
+for (const [found, where] of weak ?? []) console.log(`WEAK ${found} (${where})`);
 console.log(failed === 0 ? "done" : `done, ${failed} steps failed`);
 process.exit(0);

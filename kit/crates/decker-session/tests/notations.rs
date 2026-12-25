@@ -86,6 +86,23 @@ fn the_uses_are_listed_and_the_unused_are_known() {
 }
 
 #[test]
+fn the_language_of_the_document_is_told_and_symbols_are_compared_in_it() {
+    let file = "languages = ['en', 'fr']\n\n[notations.speed]\nsymbol = { en = 'u', fr = 'v' }\n\n[notations.volume]\nsymbol = 'v'\n";
+    let found = |header: &str| {
+        let place = folder(&format!("{header}Here $speed$.\n"), Some(file));
+        let open = open(place.path());
+        notations(open.document(), open.companions().notations.as_ref(), None)
+    };
+    let english = found("");
+    assert_eq!((english.language.as_str(), english.conflicts.len()), ("en", 0));
+    let french = found("+++\nlanguage = \"fr\"\n+++\n\n");
+    assert_eq!(
+        (french.language.as_str(), french.conflicts),
+        ("fr", vec![vec!["speed".to_string(), "volume".to_string()]])
+    );
+}
+
+#[test]
 fn renaming_changes_the_file_the_formulas_and_the_acronyms_in_one_step() {
     let place = folder(TEXT, Some(FILE));
     let mut open = open(place.path());

@@ -230,6 +230,8 @@ export async function startApp(name, args = [], beside = null) {
     },
     /** Clicks with the mouse on the element a CSS selector finds, as a person does. */
     async click(selector) {
+      // The panels come a moment after the page.
+      await app.until(`return document.querySelector(${JSON.stringify(selector)}) !== null`, `${selector} to click`);
       await request("POST", `${session}/element/${await app.element(selector)}/click`, {});
     },
     /** Presses and releases a key in the window driven; `key` is a WebDriver key (`KEYS`). */

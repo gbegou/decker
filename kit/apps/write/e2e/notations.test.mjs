@@ -142,6 +142,14 @@ test("a symbol written for each language typesets differently in a French docume
   const french = await rig.open(text, { "notations.toml": notations });
   const english = await rig.open(text.replace("fr", "en"), { "notations.toml": notations });
   await until(async () => (await glyphs(french.page)) > (await glyphs(english.page)), "more glyphs for the French symbol");
+  // The manager shows what each document prints, and the form both.
+  for (const [page, printed] of [[french.page, "alpha + beta + gamma"], [english.page, "u"]]) {
+    await menu(page, "View", "toggleNotations");
+    const panel = page.getByRole("region", { name: "Notations" });
+    await panel.getByRole("article", { name: "speed" }).getByRole("img", { name: printed, exact: true }).waitFor();
+    await panel.getByRole("article", { name: "speed" }).getByRole("button", { name: "Edit" }).click();
+    await until(async () => (await panel.getByRole("group", { name: "Preview" }).getByRole("img").count()) === 2, "both symbols in the form");
+  }
   await french.page.close();
   await english.page.close();
 });

@@ -107,7 +107,7 @@
     height: 24px;
     border-radius: var(--radius);
     color: var(--ink-soft);
-    opacity: 0.6;
+    opacity: 0.8;
   }
   label:hover {
     background: var(--hover);

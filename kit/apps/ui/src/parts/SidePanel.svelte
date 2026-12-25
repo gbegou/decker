@@ -1,10 +1,10 @@
 <!--
   One panel of the right side of a window, with the button that closes it. How the panels
   share the height is in `controls.css` (`.side-panels`): each takes what it needs, and the
-  long ones share what is left.
+  long ones share what is left, and none is less than its title and a few lines.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import Icon from "../icons/Icon.svelte";
   import { say } from "../words/words";
 
@@ -16,9 +16,13 @@
     children: Snippet;
   }
   let { name, onclose, children }: Props = $props();
+
+  let panel: HTMLElement | undefined = $state();
+  // Opened among many in a small window, it may be past the foot of the column.
+  onMount(() => panel?.scrollIntoView({ block: "nearest" }));
 </script>
 
-<div class="side-panel" data-pane={name}>
+<div class="side-panel" data-pane={name} bind:this={panel}>
   {@render children()}
   <!-- After the panel, so that Tab and F6 come to what the panel holds first. -->
   <button type="button" class="quiet icon" data-close-panel data-tip={say("panel.close")} aria-label={say("panel.close")} onclick={onclose}>
@@ -29,7 +33,7 @@
 <style>
   .side-panel {
     position: relative;
-    min-height: 0;
+    min-height: 120px;
   }
   button {
     position: absolute;

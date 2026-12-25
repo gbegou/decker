@@ -30,6 +30,7 @@ Ctrl and **⌥** for Alt.
 | Export as pandoc Markdown… |  | Save a folder with Markdown for pandoc, which converts it to Word, HTML or EPUB. |
 | Merge Word file… |  | Bring in a co-author's edits of the Word file you exported, as tracked changes. |
 | Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
+| Quit | `Ctrl+Q` | Close every window opened from this one, and this one. Unsaved changes are asked about first. |
 
 ### Edit
 
@@ -205,6 +206,7 @@ Ctrl and **⌥** for Alt.
 | Present from current slide | `Shift+F5` | Present with decker Talk from the current slide. |
 | Present in window | `Ctrl+Enter` | Present in this window from the current slide. Click or press an arrow key to go on, Escape to end. |
 | Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
+| Quit | `Ctrl+Q` | Close every window opened from this one, and this one. Unsaved changes are asked about first. |
 
 ### Edit
 

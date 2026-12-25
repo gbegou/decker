@@ -25,6 +25,8 @@
   interface Props {
     document: OpenDocument;
     library: NotationLibraryView | null;
+    /** The language of the document, for the titles of the groups. */
+    language: string;
     /** The entries to list: searched by the panel. */
     shown: LibraryNotation[];
     /** Runs a change, saying what it did or why it failed; gives whether it worked. */
@@ -35,14 +37,14 @@
     /** Puts a use of an entry the document has at the caret. */
     oninsertexisting: (name: string) => void;
   }
-  let { document, library, shown, run, refresh, onwent, oninsertexisting }: Props = $props();
+  let { document, library, language, shown, run, refresh, onwent, oninsertexisting }: Props = $props();
 
   let limit = $state(PAGE);
   let selected = $state<string[]>([]);
   /** Names that could not be copied because the document has them with other content. */
   let clash: { names: string[]; insert: boolean; all: string[] } | null = $state(null);
 
-  const sections = $derived(librarySections(shown.slice(0, limit), library?.groups ?? []));
+  const sections = $derived(librarySections(shown.slice(0, limit), library?.groups ?? [], language));
 
   /** Copies entries into the document, and puts the first in the text when asked: one step of undo. */
   async function copy(names: string[], insert: boolean, replace = false): Promise<void> {

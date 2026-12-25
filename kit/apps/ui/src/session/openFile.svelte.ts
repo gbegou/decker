@@ -217,14 +217,26 @@ export abstract class OpenFile {
     });
   }
 
-  /** Ends what is open inside it (a drawing), whose work is then in it; set by its window. */
-  settle: () => Promise<void> = async () => {};
+  /** What is open inside it, in a session of its own (a drawing), `null` when nothing is; set by its window. */
+  inside = $state.raw<() => OpenFile | null>(() => null);
+  /** Saves and closes what is open inside it. Gives whether it could: it stays open otherwise. Set by its window. */
+  settle: () => Promise<boolean> = async () => true;
 
-  /** Whether it holds work that is not in its file, what was typed a moment ago included. */
+  /** Whether it has changes that are not saved, or what is open inside it has. */
+  get unsaved(): boolean {
+    return this.modified || (this.inside()?.modified ?? false);
+  }
+
+  /** Whether it holds work that is not in its file, what was typed a moment ago included. Nothing is written. */
   async isUnsaved(): Promise<boolean> {
-    await this.settle();
+    if (await this.inside()?.isUnsaved()) return true;
     await this.catchUp();
     return this.modified;
+  }
+
+  /** Saves what is open inside it, then itself. Gives whether the files hold the work now. */
+  async saveWhole(): Promise<boolean> {
+    return (await this.settle()) && this.saveNow();
   }
 
   /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
@@ -232,6 +244,7 @@ export abstract class OpenFile {
 
   /** Drops what is not saved, with its recovery copy: it is closed next, and is not asked about again. */
   async dropChanges(): Promise<void> {
+    await this.inside()?.dropChanges();
     await this.backend.call({ type: "Reload", value: { session: this.session } });
   }
 

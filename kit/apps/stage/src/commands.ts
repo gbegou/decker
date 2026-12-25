@@ -66,6 +66,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   openFolder: () => void;
   /** Closes the file, once its changes are saved or dropped, and shows the start screen. */
   close: () => void;
+  /** Quits the app; `null` where there is none to quit, in a browser. */
+  quit: (() => void) | null;
   /** Asks where and keeps a copy of the presentation there (a file), opened instead of this one. */
   saveAs: () => void;
   /** Asks where and keeps a copy as a folder, opened instead of this one. */
@@ -187,6 +189,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "openPresentation", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importPowerPoint", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
+    { id: "quit", shortcut: "Mod+Q", run: () => window.quit?.(), enabled: () => window.quit !== null, everywhere: true },
     { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
     { id: "exportPowerPoint", run: window.exportPowerPoint },
     { id: "exportPng", run: window.exportPng },

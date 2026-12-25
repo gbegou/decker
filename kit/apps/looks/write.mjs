@@ -216,6 +216,7 @@ export const writeScenes = {
       await page.getByRole("textbox", { name: "Comment", exact: true }).fill("Should this say which series were discarded, and why?");
       await page.keyboard.press("Enter");
     });
+    await step("resolved", () => page.getByRole("button", { name: "Resolve" }).click());
     await step("versions", async () => {
       await choose(page, "View", "toggleReview");
       await choose(page, "File", "toggleVersions");
@@ -229,6 +230,15 @@ export const writeScenes = {
     await step("four-panels", async () => {
       for (const one of ["toggleReview", "toggleDocument", "toggleProblems"]) await choose(page, "View", one);
     });
+  },
+  /** Every panel of the right side at once: the most a window ever holds (see the view "tiny"). */
+  async panels({ open, step }) {
+    const page = await paper(open);
+    await step("six", async () => {
+      for (const one of ["toggleInspector", "toggleDocument", "toggleReview", "toggleMacros", "toggleProblems"]) await choose(page, one === "toggleMacros" ? "Macros" : "View", one);
+      await choose(page, "File", "toggleVersions");
+    });
+    await step("table", () => goTo(page, "Results"));
   },
   async spelling({ open, step }) {
     const page = await paper(open, (text) => text.replace("Their breaking supplies", "Their braeking supplies"));

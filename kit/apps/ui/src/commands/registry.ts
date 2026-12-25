@@ -108,13 +108,13 @@ export class Registry {
    * Runs the command a key press asks for, if any. Returns whether there was one,
    * so that the caller can stop the browser from doing its own thing with the key.
    * `inField` says the keyboard is in a field of a panel or in the source editor:
-   * only the commands marked `everywhere` run then.
+   * only the commands marked `everywhere` run then. `among` keeps to a few commands.
    */
-  press(pressed: Pressed, mac: boolean, inField = false): boolean {
+  press(pressed: Pressed, mac: boolean, inField = false, among?: readonly CommandId[]): boolean {
     const shortcut = shortcutOf(pressed, mac);
     if (!shortcut) return false;
     const command = this.all().find((candidate) => candidate.shortcut === shortcut || candidate.also?.includes(shortcut));
-    if (!command || (inField && !command.everywhere)) return false;
+    if (!command || among?.includes(command.id) === false || (inField && !command.everywhere)) return false;
     // Whether it can be done is asked then too: a letter typed just now can be undone.
     if (command.enabled?.() !== false) command.before?.();
     this.order.run(() => {

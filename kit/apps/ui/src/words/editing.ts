@@ -204,6 +204,8 @@ export const editing = {
   "newDocument.help": help("Create a document. Its pictures and its versions are kept in the same file."),
   "settings": command("Settings…"),
   "settings.help": help("Set the name shown on your tracked changes and comments."),
+  "quit": command("Quit"),
+  "quit.help": help("Close every window opened from this one, and this one. Unsaved changes are asked about first."),
   "settings.title": heading("Settings"),
   "settings.name": label("Your name"),
   "settings.lead": hint("Shown on your tracked changes and comments."),

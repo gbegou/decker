@@ -20,6 +20,9 @@ import { libraryCommands } from "$ui/library/commands";
 import { insertCommands, type InsertWindow } from "./insertCommands";
 import { languageCommands, type LanguageWindow } from "./languageCommands";
 
+/** The commands about the file itself: their keys work while a drawing is on the canvas too. */
+export const OF_THE_FILE = ["closeFile", "quit", "newDocument", "open"] as const satisfies readonly CommandId[];
+
 /** What the commands need from the window besides the document. */
 export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   /** The zoom the person chose; `null` until then: `fits`. */
@@ -98,6 +101,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   openFolder: () => void;
   /** Closes the file, once its changes are saved or dropped, and shows the start screen. */
   close: () => void;
+  /** Quits the app; `null` where there is none to quit, in a browser. */
+  quit: (() => void) | null;
   /** Opens the box that asks how, then where, and writes the PDF. */
   exportPdf: () => void;
   /** Asks where and writes the document as a Typst project. */
@@ -209,6 +214,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importFile", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
+    { id: "quit", shortcut: "Mod+Q", run: () => window.quit?.(), enabled: () => window.quit !== null, everywhere: true },
     { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
     { id: "exportTypst", run: window.exportTypst },
     { id: "exportLatex", run: window.exportLatex },

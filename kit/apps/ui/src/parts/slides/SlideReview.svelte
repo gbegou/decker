@@ -187,7 +187,8 @@
     border-left-color: var(--warning);
   }
   article.resolved {
-    opacity: 0.6;
+    border-left-color: var(--line);
+    color: var(--ink-soft);
   }
   .said {
     white-space: pre-wrap;

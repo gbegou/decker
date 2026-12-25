@@ -112,7 +112,7 @@ Who asked the system for less movement gets none.
 
 ```sh
 cd kit && cargo build -p decker && cd apps
-node looks/walk.mjs /tmp/looks --views light,dark,small
+node looks/walk.mjs /tmp/looks --views light,dark,small --contrast
 ```
 
 This opens the four apps, goes through their menus, panels and dialogs, and writes a picture

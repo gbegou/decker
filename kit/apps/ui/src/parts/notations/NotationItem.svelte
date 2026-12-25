@@ -13,6 +13,8 @@
 
   interface Props {
     row: NotationRow;
+    /** The language of the document, whose forms are shown. */
+    language: string;
     /** Draws symbols as they print. */
     draw: (symbols: Spelled[]) => Promise<(string | null)[]>;
     /** Puts it in the text; without it there is no text to put it in. */
@@ -33,7 +35,7 @@
     /** Writes this entry into the library file. Offered when a library file is set. */
     onsend?: () => void;
   }
-  let { row, draw, oninsert, alone = false, usedIn = null, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();
+  let { row, language, draw, oninsert, alone = false, usedIn = null, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();
 
   let showing = $state(false);
 </script>
@@ -48,9 +50,9 @@
     {#if row.in_library === false}<span class="note">{say("library.notInLibrary")}</span>{/if}
   </div>
   <p class="symbol">
-    {#if row.entry.kind === "Notation"}<Symbol entry={row.entry} {draw} />{:else}{symbolLine(row.entry)}{/if}
+    {#if row.entry.kind === "Notation"}<Symbol entry={row.entry} {language} {draw} />{:else}{symbolLine(row.entry, language)}{/if}
   </p>
-  {#if firstText(row.entry.description)}<p class="line">{firstText(row.entry.description)}</p>{/if}
+  {#if firstText(row.entry.description, language)}<p class="line">{firstText(row.entry.description, language)}</p>{/if}
   <div class="row">
     {#if oninsert}<button type="button" onclick={oninsert}>{say("notations.insert")}</button>{/if}
     <button type="button" onclick={onedit}>{say("notations.edit")}</button>

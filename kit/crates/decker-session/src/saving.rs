@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use decker_container::KeptWork;
+use decker_container::{Held, KeptWork};
 
 use crate::folder::{Folder, FolderError};
 use crate::recovery::Copies;
@@ -30,6 +30,8 @@ pub(crate) struct Saving {
     place: Option<KeptWork>,
     /// The recovery copy an earlier run left, until the person says what to do with it.
     offered: Option<PathBuf>,
+    /// What the files held when that work started.
+    held: Option<Held>,
     /// The revision a copy was made of elsewhere ("Save as"): it needs no recovery copy.
     elsewhere: Option<u64>,
     /// The files someone else wrote that were reported already, with their dates, not to say it
@@ -57,6 +59,7 @@ impl Saving {
     ) -> (Saving, Option<String>) {
         let mut saving = Saving::fresh(folder, place);
         let (offered, text) = saving.copies.latest(is_saved).unzip();
+        saving.held = offered.as_ref().and_then(|_| saving.copies.earlier());
         saving.offered = offered;
         (saving, text)
     }
@@ -64,7 +67,17 @@ impl Saving {
     /// What a file starts with when no work is waiting for it.
     fn fresh(folder: &Folder, place: Option<KeptWork>) -> Saving {
         let copies = Copies::of(folder, place.as_ref());
-        Saving { saved: 0, kept: 0, copies, place, offered: None, elsewhere: None, told: Vec::new(), watch: None }
+        Saving {
+            saved: 0,
+            kept: 0,
+            copies,
+            place,
+            offered: None,
+            held: None,
+            elsewhere: None,
+            told: Vec::new(),
+            watch: None,
+        }
     }
 
     /// Whether an earlier run left unsaved work of another text, `folder`, whose file holds `saved`.
@@ -77,8 +90,16 @@ impl Saving {
         revision != self.saved
     }
 
-    /// Notes that the file was read as the state `revision`.
+    /// Notes that the text and `others`, the files of its chapters by their names from its folder,
+    /// were read or written here: what is typed from now on starts from them.
+    pub fn starts_from(&mut self, others: &[String]) {
+        self.copies.look(others);
+    }
+
+    /// Notes that the file was read as the state `revision`. What this run had kept aside was in
+    /// the file already, or the person dropped it: it is not offered later.
     pub fn was_read(&mut self, revision: u64) {
+        self.copies.forget();
         (self.saved, self.kept, self.told) = (revision, revision, Vec::new());
     }
 
@@ -91,7 +112,6 @@ impl Saving {
         write: impl FnOnce(&mut Copies) -> Result<T, FolderError>,
     ) -> Result<T, FolderError> {
         let done = write(&mut self.copies)?;
-        self.copies.forget();
         self.was_read(revision);
         Ok(done)
     }
@@ -109,12 +129,14 @@ impl Saving {
     }
 
     /// The person took the work of the earlier run, which is now `text`, the state `revision`: it
-    /// is this run's to keep.
-    pub fn taken(&mut self, revision: u64, text: &str) -> Result<(), FolderError> {
+    /// is this run's to keep. Gives the names of the files that someone else changed since that work
+    /// started: saving it would undo what they did.
+    pub fn taken(&mut self, revision: u64, text: &str) -> Result<Vec<String>, FolderError> {
+        let changed = self.held.take().map(|held| self.copies.goes_on_from(held)).unwrap_or_default();
         // The copy is written before the one it comes from goes.
         self.keep(revision, text)?;
         self.dropped();
-        Ok(())
+        Ok(changed)
     }
 
     /// The person dropped the work of the earlier run.

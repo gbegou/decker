@@ -15,7 +15,7 @@ export function menusOf(macros: Macros): Menu[] {
       title: "menu.file",
       items: [
         "newPresentation", "newFromLayouts", "openPresentation", "openFolder", "closeFile", "importPowerPoint", "save", "saveAs", "saveAsFolder", "toggleVersions", "|",
-        "exportPdf", "exportPowerPoint", "exportPng", "exportSvg", "exportTypst", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
+        "exportPdf", "exportPowerPoint", "exportPng", "exportSvg", "exportTypst", "|", "presentTalk", "presentTalkHere", "present", "|", "settings", "quit",
       ],
     },
     {

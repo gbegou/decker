@@ -247,7 +247,9 @@
 :where(.side-panels) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(0, max-content);
+  grid-auto-rows: minmax(auto, max-content);
+  /* Each keeps its title and a few lines (SidePanel.svelte): when that is too much for the window, they scroll. */
+  overflow-y: auto;
   background: var(--panel);
 }
 :where(.side-panels:has(> [data-pane="inspector"])) {

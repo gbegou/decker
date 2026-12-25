@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::failure;
 use crate::handed::{self, FromSystem, Handed};
 use crate::identity;
+use crate::quitting::{self, Quitting};
 use decker_host::diagnosis::{self, debug_is_on, Frame, Platform, Start, AFTER_CRASH};
 use decker_mode::{App, Start as Asked};
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
@@ -185,7 +186,8 @@ fn inspect(app: &AppHandle, label: &str) -> Result<(), String> {
     }
 }
 
-/// Writes the events of the windows to the log: the keyboard given or taken (a page can only
+/// What every app does at the events of its windows: it goes on quitting when one is gone
+/// (`quitting.rs`), and writes them to the log: the keyboard given or taken (a page can only
 /// hear keys while its window has it), the size, the screen, the closing.
 pub fn window_event(window: &Window, event: &WindowEvent) {
     let label = window.label();
@@ -193,7 +195,10 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         WindowEvent::Focused(has) => log::debug!("window {label}: {} the keyboard", if *has { "has" } else { "lost" }),
         WindowEvent::ScaleFactorChanged { scale_factor, .. } => log::info!("window {label}: scale {scale_factor}"),
         WindowEvent::CloseRequested { .. } => log::info!("window {label}: asked to close"),
-        WindowEvent::Destroyed => log::info!("window {label}: closed"),
+        WindowEvent::Destroyed => {
+            log::info!("window {label}: closed");
+            quitting::window_gone(window.app_handle(), label);
+        }
         WindowEvent::Resized(size) => log::trace!("window {label}: {}x{}", size.width, size.height),
         WindowEvent::Moved(place) => log::trace!("window {label}: at {},{}", place.x, place.y),
         // Files dragged: how many, never which.
@@ -212,6 +217,7 @@ pub fn run(app: App, builder: tauri::Builder<tauri::Wry>) {
 /// Runs the app as [`run`] does, and tells it which files the system hands over while it runs:
 /// macOS gives a program the files to open that way, never on its command line.
 pub fn run_opening(app: App, builder: tauri::Builder<tauri::Wry>, open: impl Fn(&AppHandle, PathBuf) + 'static) {
+    let builder = quitting::with_menu(builder.manage(Quitting::default()));
     match builder.build(configured(identity::context(app))) {
         Ok(app) => {
             let open = move |app: &AppHandle, file: PathBuf| {
@@ -221,6 +227,12 @@ pub fn run_opening(app: App, builder: tauri::Builder<tauri::Wry>, open: impl Fn(
             let mut files = FromSystem::new(std::env::args_os().skip(1));
             app.run(move |app, event| match event {
                 RunEvent::Exit => diagnosis::end(),
+                // Without a code, the last window is gone: there is nothing left to ask.
+                RunEvent::ExitRequested { code: Some(_), api, .. } => {
+                    if quitting::asked_to_exit(app) {
+                        api.prevent_exit();
+                    }
+                }
                 RunEvent::Ready => files.ready().into_iter().for_each(|file| open(app, file)),
                 // It comes before `Ready` when the app is started for a file.
                 #[cfg(target_os = "macos")]

@@ -37,6 +37,7 @@ export class Leaving {
   /** Closes the file the window leaves, without its changes when the person dropped them. */
   async close(file: OpenFile | null): Promise<void> {
     if (this.drops) await file?.dropChanges();
+    await file?.inside()?.close();
     await file?.close();
   }
 
@@ -47,7 +48,7 @@ export class Leaving {
    */
   async saved(file: OpenFile): Promise<boolean> {
     if (!(await file.isUnsaved())) return true;
-    return !this.asked && (await this.ask(file, true)) === "save" && file.saveNow();
+    return !this.asked && (await this.ask(file, true)) === "save" && file.saveWhole();
   }
 
   /** Whether the file may be left: it holds nothing unsaved, or the person said what to do with it. */
@@ -55,7 +56,7 @@ export class Leaving {
     if (!(await file.isUnsaved())) return true;
     const answer = await this.ask(file, false);
     this.drops = answer === "drop";
-    return answer === "save" ? file.saveNow() : this.drops;
+    return answer === "save" ? file.saveWhole() : this.drops;
   }
 
   /** Asks the person, and waits for the answer. */

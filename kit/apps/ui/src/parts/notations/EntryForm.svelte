@@ -20,7 +20,7 @@
   import PerLanguage from "./PerLanguage.svelte";
   import Symbol from "./Symbol.svelte";
   import SymbolFields from "./SymbolFields.svelte";
-  import { allGroups, complete, emptyEntry, firstText, isWord, nameProblem, sampleOf, tagsOf } from "./notations";
+  import { allGroups, complete, emptyEntry, firstText, isPerLanguage, isWord, nameProblem, sampleOf, tagsOf } from "./notations";
 
   interface Props {
     /** The entry being edited; the form works on a copy and gives it back on save. */
@@ -36,13 +36,15 @@
     tagChoices?: string[];
     /** The languages of the file, the default first. */
     languages: string[];
+    /** The one the document prints. */
+    language: string;
     styles: string[];
     /** Draws symbols as they print. */
     draw: (symbols: Spelled[]) => Promise<(string | null)[]>;
     onsave: (entry: EntryEdit) => void;
     oncancel: () => void;
   }
-  let { entry, old, taken, groups, libraryGroups = [], tagChoices = [], languages, styles, draw, onsave, oncancel }: Props = $props();
+  let { entry, old, taken, groups, libraryGroups = [], tagChoices = [], languages, language, styles, draw, onsave, oncancel }: Props = $props();
 
   const KINDS: EntryKind[] = ["Notation", "Acronym", "Abbreviation"];
 
@@ -98,7 +100,11 @@
   {:else}
     <SymbolFields symbol={edit.symbol} {languages} onchange={(symbol) => (edit.symbol = symbol)} />
     {#if sampleOf(edit)}
-      <div class="preview" role="group" aria-label={say("notations.preview")}><Symbol entry={edit} {draw} /></div>
+      <div class="preview" role="group" aria-label={say("notations.preview")}>
+        {#each edit.symbol as { language } (language)}
+          {#if sampleOf(edit, language)}<span class="one">{#if isPerLanguage(edit.symbol)}<small>{language}</small>{/if}<Symbol entry={edit} {language} {draw} /></span>{/if}
+        {/each}
+      </div>
     {/if}
     <label>
       <span>{say("notations.arguments")}</span>
@@ -121,7 +127,7 @@
     <select bind:value={edit.group}>
       <option value="">{say("notations.noGroup")}</option>
       {#each choices as { group, fromLibrary } (group.key)}
-        <option value={group.key}>{firstText(group.title) || group.key}{fromLibrary ? ` (${say("notations.fromLibrary")})` : ""}</option>
+        <option value={group.key}>{firstText(group.title, language) || group.key}{fromLibrary ? ` (${say("notations.fromLibrary")})` : ""}</option>
       {/each}
     </select>
   </label>
@@ -167,6 +173,16 @@
     border-radius: var(--radius);
     background: var(--panel);
     font-family: var(--mono);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  /* A symbol, after the code of its language when there are several. */
+  .one {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-soft);
   }
   label > select,
   label > input {

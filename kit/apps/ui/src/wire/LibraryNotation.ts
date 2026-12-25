@@ -14,12 +14,12 @@ name: string,
  */
 kind: EntryKind, 
 /**
- * The symbol in Typst, or the short and long forms of an acronym, in the default
- * language of the library file.
+ * The symbol in Typst, or the short and long forms of an acronym, in the
+ * language of the document, else the default one of the library file.
  */
 summary: string, 
 /**
- * What it stands for, in the default language.
+ * What it stands for, in the same language.
  */
 description: string, 
 /**

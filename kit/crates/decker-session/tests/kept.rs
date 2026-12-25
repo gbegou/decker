@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use decker_container::{Area, KeptWork};
-use decker_session::{OpenDocument, OpenPresentation};
+use decker_session::{OpenDocument, OpenPresentation, Outside};
 
 /// A computer: its data folder and the folder of a document, all in a temporary folder.
 struct Computer {
@@ -172,8 +172,109 @@ fn the_work_of_a_presentation_stays_on_its_computer_too() {
     let renamed = ana.home.path().join("renamed");
     std::fs::rename(&talk, &renamed).expect("renamed");
     let (mut again, offered) = open(&renamed);
+    let offered = offered.expect("offered");
+    again.use_recovery(&offered).expect("taken");
+    assert_eq!(again.look_outside(), Outside::Nothing);
+    drop(again);
+    // Someone else changes the file before the program is started again.
+    let file = renamed.join("presentation.toml");
+    let theirs = std::fs::read_to_string(&file).expect("read").replace("Title", "Their title");
+    std::fs::write(&file, &theirs).expect("written");
+    let (mut again, offered) = open(&renamed);
     again.use_recovery(&offered.expect("offered")).expect("taken");
-    again.save().expect("saved");
+    assert_eq!(again.look_outside(), Outside::Conflict);
+    assert!(again.save().is_err());
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), theirs);
+    again.save_over().expect("saved");
     assert!(std::fs::read_to_string(renamed.join("presentation.toml")).expect("read").contains("Another title"));
     assert_eq!((files(&renamed).len(), ana.kept_works()), (before.len(), 0));
+}
+
+#[test]
+fn work_taken_back_over_a_file_someone_else_changed_since_is_asked_about_before_it_is_saved() {
+    let ana = Computer::new();
+    let file = ana.paper().join("document.md");
+    ana.stopped_with(&ana.paper(), "Saved.\n\nBy Ana.\n");
+    std::fs::write(&file, "Saved.\n\nBy Ben.\n").expect("written");
+    // Also when the program stops again before she answered.
+    for _ in 0..2 {
+        let (mut open, offered) = ana.open(&ana.paper());
+        open.use_recovery(&offered.expect("offered")).expect("taken");
+        assert_eq!(open.look_outside(), Outside::Conflict);
+        assert_eq!(open.look_outside(), Outside::Nothing, "it is asked once");
+        assert!(open.save().is_err());
+    }
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), "Saved.\n\nBy Ben.\n");
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect("taken");
+    open.save_over().expect("saved");
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), "Saved.\n\nBy Ana.\n");
+    assert_eq!((open.look_outside(), ana.kept_works()), (Outside::Nothing, 0));
+
+    // Nobody changed anything: nothing is asked.
+    ana.stopped_with(&ana.paper(), "Saved.\n\nMore.\n");
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect("taken");
+    assert_eq!(open.look_outside(), Outside::Nothing);
+    open.save().expect("saved");
+}
+
+#[test]
+fn of_a_document_in_several_files_the_question_is_about_the_chapter_that_changed() {
+    let ana = Computer::new();
+    let main = "# One\n\nFirst.\n\n::: {.chapter file=\"two.md\"}\n:::\n";
+    std::fs::write(ana.paper().join("document.md"), main).expect("written");
+    std::fs::write(ana.paper().join("two.md"), "# Two\n\nSecond.\n").expect("written");
+    let (open, _) = ana.open(&ana.paper());
+    let whole = open.text().expect("written");
+    assert!(whole.contains("Second."), "{whole}");
+    drop(open);
+    ana.stopped_with(&ana.paper(), &whole.replace("First.", "First, by Ana.").replace("Second.", "Second, by Ana."));
+    std::fs::write(ana.paper().join("two.md"), "# Two\n\nSecond, by Ben.\n").expect("written");
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect("taken");
+    assert_eq!(open.look_outside(), Outside::Conflict);
+    assert_eq!(open.chapters_changed(), ["two.md"]);
+}
+
+#[test]
+fn work_that_was_dropped_is_not_offered_again() {
+    let ana = Computer::new();
+    for taken in [false, true] {
+        ana.stopped_with(&ana.paper(), "Unsaved.\n");
+        let (mut open, offered) = ana.open(&ana.paper());
+        if taken {
+            open.use_recovery(&offered.expect("offered")).expect("taken");
+        } else {
+            open.forget_recovery();
+            open.set_source("Typed again.\n").expect("read");
+        }
+        open.keep_recovery().expect("kept");
+        open.reload().expect("read again");
+        drop(open);
+        assert_eq!((ana.open(&ana.paper()).1, ana.kept_works()), (None, 0));
+    }
+}
+
+#[test]
+fn a_drawing_with_unsaved_work_is_told_of_in_its_document() {
+    let ana = Computer::new();
+    let drawing = decker_session::create_drawing(&decker_session::Folder::at(&ana.paper())).expect("made");
+    std::fs::write(ana.paper().join("document.md"), format!("One.\n\n![A pump.]({drawing})\n")).expect("written");
+    let edit = || OpenPresentation::open_keeping(&ana.paper().join(&drawing), "Ana", ana.kept()).expect("it opens");
+    let told = |open: &OpenDocument| open.chapter_problems().len();
+    assert_eq!(told(&ana.open(&ana.paper()).0), 0);
+    let (mut first, _) = edit();
+    let text =
+        first.text().expect("written") + "\n[[slides.elements]]\ntype = \"shape\"\nrect = [1.0, 1.0, 9.0, 9.0]\n";
+    first.use_recovery(&text).expect("changed");
+    drop(first);
+    let (mut open, offered) = ana.open(&ana.paper());
+    assert_eq!((offered, told(&open)), (None, 1));
+    // Taken back and saved: nothing is said any more.
+    let (mut again, offered) = edit();
+    again.use_recovery(&offered.expect("offered")).expect("taken");
+    again.save().expect("saved");
+    open.reload().expect("read again");
+    assert_eq!(told(&open), 0);
 }

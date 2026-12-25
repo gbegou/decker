@@ -143,6 +143,8 @@ pub struct OpenDocument {
     disk: OnDisk,
     /// The files of the chapters whose own window left unsaved work, as seen at the opening.
     left_alone: Vec<String>,
+    /// The drawings with unsaved work of an earlier run, by the names the figures give them.
+    drawings_left: Vec<String>,
     /// The last command, when it was typing.
     typing: Option<Typing>,
     /// What is selected.
@@ -246,6 +248,7 @@ impl OpenDocument {
             revision: 0,
             saving,
             left_alone: Vec::new(),
+            drawings_left: Vec::new(),
             disk,
             typing: None,
             selection: Selection::Nothing,
@@ -263,6 +266,7 @@ impl OpenDocument {
         };
         open.seen = open.stamps();
         open.look_for_work_left();
+        open.starts_here();
         Ok((open, recovery))
     }
 
@@ -519,7 +523,10 @@ impl OpenDocument {
         let recovered = self.folder.parse(text, &self.companions.acronyms())?;
         self.replace(recovered);
         self.disk.adopt(&self.folder, &self.document);
-        self.saving.taken(self.revision, text)
+        let changed = self.saving.taken(self.revision, text)?;
+        self.others_changed(&changed);
+        self.look_for_work_left();
+        Ok(())
     }
 
     /// Drops the recovery copy: the person chose the saved file.
@@ -545,7 +552,7 @@ impl OpenDocument {
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.files_changed();
         self.spelling.goes_on(self.folder.path());
-        self.seen = self.stamps();
+        self.mark_seen(true);
     }
 
     /// What the files of the copy the document goes on in hold.

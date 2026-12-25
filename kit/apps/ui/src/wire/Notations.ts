@@ -23,6 +23,11 @@ styles: Array<string>,
  */
 languages: Array<string>, 
 /**
+ * The one of these languages the document prints, whose forms the window shows: a French
+ * paper that uses an English file with French forms prints these.
+ */
+language: string, 
+/**
  * The names of the entries that are never used.
  */
 unused: Array<string>, 
@@ -43,7 +48,8 @@ library_tags: Array<string>,
  */
 undefined: Array<string>, 
 /**
- * The names that share one symbol and mean different things, group by group.
+ * The names that share one symbol and mean different things, group by group, in the
+ * language of the document.
  */
 conflicts: Array<Array<string>>, 
 /**
