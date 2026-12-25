@@ -71,7 +71,8 @@ pub(super) fn can_stand_alone(blocks: &[Block], layout: &ResolvedLayout) -> bool
             BlockKind::Figure(figure) => !figure.pictures.iter().any(decker_doc::Picture::is_drawing),
             _ => true,
         };
-        kind && !block.attrs.landscape && !block.attrs.wide
+        let floats = layout.figures_top && matches!(block.kind, BlockKind::Figure(_) | BlockKind::Table(_));
+        kind && !floats && !block.attrs.landscape && !block.attrs.wide
     })
 }
 

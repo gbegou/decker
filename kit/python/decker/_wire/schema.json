@@ -8346,6 +8346,16 @@
       ],
       "type": "object"
     },
+    "Figures": {
+      "additionalProperties": false,
+      "properties": {
+        "top": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "FileDate": {
       "type": "string"
     },
@@ -9713,6 +9723,12 @@
           "$ref": "#/$defs/Citations",
           "default": {
             "style": ""
+          }
+        },
+        "figures": {
+          "$ref": "#/$defs/Figures",
+          "default": {
+            "top": false
           }
         },
         "headings": {

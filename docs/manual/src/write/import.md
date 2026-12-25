@@ -23,6 +23,11 @@ formula one number, and the cross-reference leads to it.
 A thesis cut with `\include` (LaTeX) or `#include` (Typst) keeps [a file for each chapter](chapters.md), with the same
 names.
 
+The commands a LaTeX paper defines for its formulas (`\newcommand{\Rey}{\mathrm{Re}}`), in its preamble or in a
+`.sty` file of its own beside it, become [notations](notations.md): change the symbol once, and every formula follows.
+Figures and tables go to the top of the pages, as LaTeX puts them, unless the paper keeps them in place with `[h]`
+or `[H]`: see [Layout](layout.md).
+
 What usually needs a look after a LaTeX import: commands of your own that do something unusual, figures
 drawn in LaTeX (TikZ), and tables with much hand-made spacing.
 

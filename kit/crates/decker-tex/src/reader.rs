@@ -10,7 +10,8 @@
 //! [`read`] and [`read_document`] do the same with the built-in tables.
 
 use crate::document::{cut_after_document, split, Document};
-use crate::expand::{expand, Limits};
+use crate::expand::{expand_keeping, Limits};
+use crate::kept::Kept;
 use crate::macros::MacroTable;
 use crate::parse::build;
 use crate::problem::Problem;
@@ -50,6 +51,9 @@ pub struct Reader {
     /// Macros known before reading (from a notations file, say). The text's own
     /// definitions are added to a copy, given back in [`Parsed::macros`].
     pub macros: MacroTable,
+    /// The macros that stay in formulas by their name, with their arguments, instead of being
+    /// replaced by their body (see [`Kept`]).
+    pub kept: Kept,
     /// How far expansion and nesting may go.
     pub limits: Limits,
 }
@@ -57,7 +61,12 @@ pub struct Reader {
 impl Reader {
     /// A reader with the built-in signatures, no macros, and the default limits.
     pub fn new() -> Reader {
-        Reader { signatures: Signatures::builtin(), macros: MacroTable::new(), limits: Limits::default() }
+        Reader {
+            signatures: Signatures::builtin(),
+            macros: MacroTable::new(),
+            kept: Kept::new(),
+            limits: Limits::default(),
+        }
     }
 
     /// Reads a text: a fragment, a formula, or a whole document read as one tree.
@@ -90,8 +99,16 @@ impl Reader {
     /// Expands the tokens and builds the tree.
     fn finish(&self, tokens: Vec<crate::token::Token>, problems: &mut Vec<Problem>) -> Parsed {
         let mut macros = self.macros.clone();
-        let tokens = expand(tokens, &mut macros, &self.limits, problems);
-        let nodes = build(tokens, &self.signatures, self.limits.nesting, problems);
+        let tokens = expand_keeping(tokens, &mut macros, &self.limits, (&self.kept, &self.signatures), problems);
+        // Only now are the macros of the source itself known.
+        let mut signatures = std::borrow::Cow::Borrowed(&self.signatures);
+        for name in self.kept.keys() {
+            // Its arguments go with it: groups, or single tokens.
+            let count = macros.get(name).map_or(0, |definition| definition.parameters);
+            // `m` is a letter of signatures: this cannot fail.
+            let _ = signatures.to_mut().add_command(name, &"m".repeat(count));
+        }
+        let nodes = build(tokens, &signatures, self.limits.nesting, problems);
         // A stable sort keeps problems at the same place in the order they were found.
         problems.sort_by_key(|problem| problem.span.start);
         Parsed { nodes, macros, problems: std::mem::take(problems) }

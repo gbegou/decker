@@ -48,6 +48,8 @@ impl Writer<'_> {
                     let written = self.acronym(acronym, block);
                     out.push_str(&self.atom_in(language, written, block));
                 }
+                // LaTeX has no line to end where nothing is written yet, and stops.
+                InlineKind::LineBreak if out.trim().is_empty() => {}
                 InlineKind::LineBreak => out.push_str("\\newline\n"),
             }
         }

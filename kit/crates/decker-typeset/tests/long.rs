@@ -8,7 +8,12 @@ use decker_typeset::{typeset, Engine, Files, Options};
 
 /// The words of each page of a document whose table starts after so many lines.
 fn pages(lines: usize, after: &str) -> Vec<String> {
-    let text = format!("+++\ntitle = \"T\"\n+++\n\n{}{after}", "Line.\n\n".repeat(lines));
+    pages_of("", lines, after)
+}
+
+/// As [`pages`], with something more in the header of the document.
+fn pages_of(header: &str, lines: usize, after: &str) -> Vec<String> {
+    let text = format!("+++\ntitle = \"T\"\n{header}+++\n\n{}{after}", "Line.\n\n".repeat(lines));
     let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("a document");
     let done = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).expect("typeset");
     assert!(done.failed.is_empty(), "{:?}", done.failed);
@@ -52,9 +57,67 @@ fn a_short_table_is_not_cut_and_a_caption_stays_with_its_first_rows() {
 }
 
 #[test]
+fn a_wide_table_of_two_columns_floats_whole_while_a_page_can_hold_it() {
+    let header = "\n[layout]\nbase = \"Two-column article\"\nbase_version = 1\n";
+    let wide = CAPTION.replace("#tab:runs", "#tab:runs .wide");
+    let pages = |rows: usize| pages_of(header, 5, &table(rows, &wide));
+    // More than half a page, which would cut a table of one column.
+    let whole = pages(28);
+    assert!(whole.iter().any(|page| page.matches(';').count() == 28), "{whole:#?}");
+    let cut = pages(130);
+    assert!(cut.len() > 1 && cut.iter().all(|page| page.contains("Head")), "{cut:#?}");
+    assert_eq!(cut.concat().matches(';').count(), 130);
+}
+
+#[test]
 fn a_listing_longer_than_a_page_goes_on_the_next_one() {
     let code = format!("```python\n{}```\n\n: The program. {{#lst:a}}\n", "step;\n".repeat(120));
     let pages = pages(2, &code);
     assert!(pages.len() > 2 && pages.iter().all(|page| page.matches(';').count() < 75), "{pages:#?}");
     assert_eq!(pages.concat().matches(';').count(), 120);
+}
+
+/// A picture with its caption, and attributes for it.
+fn picture(name: &str, attributes: &str) -> String {
+    format!("![{name} caption.]({name}.svg){{{attributes}}}\n\n")
+}
+
+/// The pages of a text with the pictures `w` (across the columns) and `n`, by their captions.
+fn pages_with_pictures(header: &str, text: &str) -> Vec<String> {
+    let text = format!("+++\ntitle = \"T\"\n{header}+++\n\n{text}");
+    let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("a document");
+    let mut files = Files::none();
+    for (name, height) in [("w", 60), ("n", 220)] {
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"{height}\" viewBox=\"0 0 100 {height}\">\
+             <rect width=\"100\" height=\"{height}\"/></svg>"
+        );
+        files = files.with(&format!("{name}.svg"), svg.into_bytes());
+    }
+    let done = typeset(&Engine::new(), &document, &files, &Options::default()).expect("typeset");
+    assert!(done.failed.is_empty(), "{:?}", done.failed);
+    (0..done.compiled.page_count()).map(|page| done.compiled.page_text(page).expect("a page")).collect()
+}
+
+#[test]
+fn a_figure_too_high_for_a_column_under_a_spanning_one_goes_to_the_next_page() {
+    let header = "[layout.page]\ncolumns = 2\n[layout.figures]\ntop = true\n";
+    let text = picture("w", ".wide width=\"100%\"") + "Words.\n\n" + &picture("n", "width=\"100%\"") + "After.\n";
+    let pages = pages_with_pictures(header, &text);
+    assert!(pages[0].contains("w caption."), "{pages:#?}");
+    // Printed over the foot, its caption would be on the first page, or on none.
+    assert!(pages[1].contains("n caption."), "{pages:#?}");
+}
+
+#[test]
+fn figures_go_to_the_top_of_a_page_when_the_layout_says_so() {
+    let text = "First words.\n\n".to_string() + &picture("n", "width=\"30%\"") + "After.\n";
+    let at = |header: &str| {
+        let pages = pages_with_pictures(header, &text);
+        (pages[0].find("n caption.").expect("the caption"), pages[0].find("First words.").expect("the words"))
+    };
+    let (caption, words) = at("");
+    assert!(words < caption);
+    let (caption, words) = at("[layout.figures]\ntop = true\n");
+    assert!(caption < words);
 }

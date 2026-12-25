@@ -33,10 +33,9 @@ would now be there as fast.
   `unpack`, the notations' commands.
 - Leftovers of the importers: Word's shapes drawn by hand (their text is read), its charts
   of the kinds of Office 2016 (read as pictures) and its EMF pictures (nothing here draws
-  them); PowerPoint's table styles and symbol fonts (Wingdings); LaTeX's formula macros as notations, a paper's own
-  `.sty` files, `longtable` on export.
-- Length of imported journal papers: figures stay where they are written (LaTeX floats
-  them to the top of a column), which costs a page or two in two columns.
+  them); PowerPoint's table styles and symbol fonts (Wingdings).
+- Figures at the top of a column, in a document where another spans the columns: they stay where
+  they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `epl2` was written from the journal's template, not tried with the class, which is not
   in TeX Live.
 

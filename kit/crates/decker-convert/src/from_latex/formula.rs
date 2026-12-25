@@ -4,7 +4,7 @@
 
 use decker_tex::{Math, Node};
 
-use crate::math::from_latex::math_to_typst;
+use crate::math::from_latex::math_with;
 
 use super::Importer;
 
@@ -23,7 +23,7 @@ impl Importer<'_> {
     /// place of what cannot be converted. Each problem is reported, with the name of
     /// the command when it is one that is not known (once for each name).
     pub(super) fn formula(&mut self, math: &Math, node: &Node) -> Formula {
-        let converted = math_to_typst(math);
+        let converted = math_with(math, self.symbols.names());
         for problem in converted.problems {
             // The place the conversion gives is in the source when the formula was
             // written there, and nowhere when it comes from a macro: the formula

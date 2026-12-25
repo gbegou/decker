@@ -6,7 +6,7 @@
 //! `\newcommand`, `\renewcommand`, `\providecommand`, `\def`, `\DeclareMathOperator`), and
 //! the body of each is converted as a formula, with the arguments (`#1`) kept.
 
-use decker_tex::{read, Token, TokenKind};
+use decker_tex::{expand, read, Limits, Macro, MacroTable, Token};
 
 use crate::math::from_latex::to_typst;
 
@@ -37,30 +37,20 @@ pub struct ReadAcronym {
     pub long: String,
 }
 
+/// How far the body of a macro is expanded: no symbol an author names takes more.
+const BODY: Limits = Limits { expansions: 1_000, tokens: 10_000, nesting: 100 };
+
+/// The body of a macro with the macros of `table` it uses expanded, so that it stands by itself;
+/// `None` when that has no end, or a macro in it lacks an argument.
+pub(super) fn expanded(body: &[Token], table: &MacroTable) -> Option<Vec<Token>> {
+    let mut problems = Vec::new();
+    let tokens = expand(body.to_vec(), &mut table.clone(), &BODY, &mut problems);
+    problems.is_empty().then_some(tokens)
+}
+
 /// The LaTeX text of a body made of tokens.
-fn latex_of(tokens: &[Token]) -> String {
-    let mut out = String::new();
-    for token in tokens {
-        match &token.kind {
-            TokenKind::Command(name) => {
-                out.push('\\');
-                out.push_str(name);
-            }
-            TokenKind::BeginGroup => out.push('{'),
-            TokenKind::EndGroup => out.push('}'),
-            TokenKind::MathShift => out.push('$'),
-            TokenKind::DisplayMathShift => out.push_str("$$"),
-            TokenKind::AlignmentTab => out.push('&'),
-            TokenKind::Parameter(number) => out.push_str(&format!("#{number}")),
-            TokenKind::Superscript => out.push('^'),
-            TokenKind::Subscript => out.push('_'),
-            TokenKind::Tie => out.push('~'),
-            TokenKind::Text(text) | TokenKind::Verbatim(text) => out.push_str(text),
-            TokenKind::Space => out.push(' '),
-            TokenKind::ParagraphBreak => out.push_str("\n\n"),
-        }
-    }
-    out.trim().to_string()
+pub(super) fn latex_of(tokens: &[Token]) -> String {
+    decker_tex::untokenize(tokens).trim().to_string()
 }
 
 /// The letters that stand for the arguments while the body is converted: a letter that
@@ -71,7 +61,7 @@ fn stand_ins(latex: &str, count: usize) -> Vec<char> {
 
 /// The Typst math of a macro body, with its arguments kept as `#1`…, or why it cannot be
 /// had.
-fn typst_of(latex: &str, parameters: usize) -> Result<String, String> {
+pub(super) fn typst_of(latex: &str, parameters: usize) -> Result<String, String> {
     let letters = stand_ins(latex, parameters);
     if letters.len() < parameters {
         return Err("The body uses too many letters to tell the arguments apart.".to_string());
@@ -131,7 +121,9 @@ pub fn read_macros(source: &str) -> Vec<ReadMacro> {
     macros.sort_by_key(|definition| definition.span.start);
     let mut found = Vec::new();
     for definition in macros {
-        let latex = latex_of(&definition.body);
+        // One macro often uses another (`\\vect` in `\\velocity`): alone, it would mean nothing.
+        let alone = |one: &Macro| expanded(&one.body, &parsed.macros).unwrap_or_else(|| one.body.clone());
+        let latex = latex_of(&if definition.rescan { alone(definition) } else { definition.body.clone() });
         let mut item = ReadMacro {
             name: definition.name.clone(),
             parameters: definition.parameters,
@@ -225,6 +217,14 @@ mod tests {
         assert_eq!((found[0].parameters, found[0].typst.as_str()), (1, "upright(bold(#1))"));
         assert_eq!(found[1].typst, "#1/#2");
         assert_eq!(found[1].latex, "\\frac{#1}{#2}");
+    }
+
+    #[test]
+    fn a_macro_made_of_others_stands_by_itself() {
+        let found = read_macros("\\newcommand{\\vect}[1]{\\mathbf{#1}}\\newcommand{\\speed}{\\vect{u}_0}");
+        assert_eq!((found[1].latex.as_str(), found[1].typst.as_str()), ("\\mathbf{u}_0", "upright(bold(u))_0"));
+        let endless = read_macros("\\def\\loop{\\loop x}");
+        assert!(endless[0].problem.is_some(), "{endless:?}");
     }
 
     #[test]

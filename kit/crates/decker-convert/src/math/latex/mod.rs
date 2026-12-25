@@ -54,8 +54,6 @@ mod tests;
 
 use std::collections::BTreeSet;
 
-use typst_syntax::SyntaxKind;
-
 use converter::Converter;
 
 /// The packages every converted formula may need.
@@ -183,14 +181,8 @@ fn run(source: &str, notation: Notations) -> Result<Converted, MathError> {
         // `mid` outside of delimiters: there is nothing to scale to.
         out.tex = out.tex.replace("\\middle", "");
     }
-    // Only the top level counts: the lines of a matrix are not those of the formula.
-    let has = |kind| root.children().any(|child| child.kind() == kind);
+    // The lines of a matrix are not those of the formula; those between two brackets are.
     let mut packages = PACKAGES.to_vec();
     packages.extend(converter.packages);
-    Ok(Converted {
-        latex: out.tex,
-        multiline: has(SyntaxKind::Linebreak),
-        aligned: has(SyntaxKind::MathAlignPoint),
-        packages,
-    })
+    Ok(Converted { latex: out.tex, multiline: out.lines, aligned: out.aligns, packages })
 }

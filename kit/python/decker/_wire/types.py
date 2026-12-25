@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "05c2ecac995c0baf"
+SCHEMA_FINGERPRINT = "e3c8273a975c61c1"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2782,6 +2782,14 @@ class Figure(_Figure_Optional):
     pictures: t.List["Picture"]
 
 
+class _Figures_Optional(t.TypedDict, total=False):
+    top: bool
+
+
+class Figures(_Figures_Optional):
+    pass
+
+
 FileDate = str
 
 
@@ -3196,6 +3204,7 @@ class _Layout_Optional(t.TypedDict, total=False):
     base_version: int
     captions: "Captions"
     citations: "Citations"
+    figures: "Figures"
     headings: "Headings"
     lists: "Lists"
     notes: "Notes"

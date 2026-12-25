@@ -1,6 +1,6 @@
 //! Tables.
 
-use decker_doc::{Align, Block, Part, Table};
+use decker_doc::{Align, Block, BlockKind, Document, Part, Table};
 use decker_layout::ResolvedLayout;
 
 use super::Writer;
@@ -56,8 +56,9 @@ impl Writer<'_> {
             .named("captioned", !caption.is_empty() || block.attrs.label.is_some())
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
             .named("wide", block.attrs.wide)
+            .named("top", self.layout.figures_top)
             .named("grid-lines", self.layout.table_grid)
-            .named("long", is_long(table, &self.layout))
+            .named("long", is_long(table, block.attrs.wide, &self.layout))
     }
 }
 
@@ -71,14 +72,26 @@ pub(super) fn is_much(height: f64, layout: &ResolvedLayout) -> bool {
     height > LONG * (page.height - page.top - page.bottom)
 }
 
-/// Whether a table may be too long for a page. Its height is guessed from its letters, on the
-/// high side: a table kept whole that is higher than a page would be printed over its foot.
-pub fn is_long(table: &Table, layout: &ResolvedLayout) -> bool {
+/// Whether a figure or a table spans the columns of a page: there is one, and there are columns.
+pub(super) fn has_spanning(document: &Document, layout: &ResolvedLayout) -> bool {
+    let floats = |block: &Block| matches!(block.kind, BlockKind::Figure(_) | BlockKind::Table(_));
+    layout.page.columns > 1 && document.blocks().iter().any(|block| block.attrs.wide && floats(block))
+}
+
+/// Whether a table is to go on the next page, `wide` being whether it spans the columns. Its
+/// height is guessed from its letters, on the high side: a table kept whole that is higher than a
+/// page would be printed over its foot.
+///
+/// A table that spans two columns or more is long only when no page can hold it: cut, it would have
+/// to stand in one of them.
+pub fn is_long(table: &Table, wide: bool, layout: &ResolvedLayout) -> bool {
     let (size, page) = (layout.text.size, &layout.page);
+    let spans = wide && page.columns > 1;
+    let width = if spans { page.text_width } else { page.column_width };
     let even = 1.0 / table.columns.len().max(1) as f64;
     let lines_of = |column: usize, text: &str| {
         let share = table.columns.get(column).and_then(|column| column.width).unwrap_or(even);
-        let room = (page.column_width * share - 1.4 * size).max(size);
+        let room = (width * share - 1.4 * size).max(size);
         let letters = |line: &str| line.chars().count() as f64 * 0.55 * size;
         text.split('\n').map(|line| (letters(line) / room).ceil().max(1.0)).sum::<f64>()
     };
@@ -86,5 +99,10 @@ pub fn is_long(table: &Table, layout: &ResolvedLayout) -> bool {
         let lines = texts.iter().enumerate().map(|(column, text)| lines_of(column, &text.to_plain()));
         lines.fold(1.0, f64::max) * (1.0 + layout.text.leading) * size + 0.9 * size
     });
-    is_much(rows.sum(), layout)
+    let height = rows.sum();
+    if spans {
+        height > page.height - page.top - page.bottom
+    } else {
+        is_much(height, layout)
+    }
 }

@@ -45,6 +45,9 @@ Useful ones:
 - **Watermark**: "Draft".
 - **Chapter headings**: each heading of level 1 starts a page, under "Chapter 1".
 - **Separate title page**: the title alone on the first page, which has no number.
+- **Floating figures**: each figure and table with a caption moves to the top of its page, or of its column,
+  as in most journals, and the text fills the place it left. Unchecked, they stay where you put them. In a document
+  of two columns or more where a figure or a table spans the columns, only those that span them move.
 - **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
   chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
   The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,

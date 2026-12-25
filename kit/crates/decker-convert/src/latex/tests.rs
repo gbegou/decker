@@ -329,6 +329,9 @@ fn a_table_longer_than_a_page_goes_on_the_next_one() {
     }
     // A short one floats, as before.
     assert!(written(&long("", 4)).tex.contains("\\begin{table}[htbp]"));
+    // At the top of a page only, when the layout moves them there.
+    let top = written(&long("[layout.figures]\ntop = true\n", 4)).tex;
+    assert!(top.contains("\\begin{table}[tbp]"), "{top}");
 }
 
 #[test]
@@ -358,4 +361,17 @@ fn what_is_still_being_discussed_is_said_to_be_left_out() {
     assert!(!written.tex.contains("Sure?"), "{}", written.tex);
     let said: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
     assert_eq!(said, ["latex.review"]);
+}
+
+#[test]
+fn a_text_does_not_start_with_the_end_of_a_line() {
+    let tex = written("\\\nOne\\\nand two.\n").tex;
+    assert!(tex.contains("\nOne\\newline\nand two.") && tex.matches("newline").count() == 1, "{tex}");
+}
+
+#[test]
+fn a_formula_in_a_heading_has_plain_words_for_the_bookmarks() {
+    let tex = written("# The bed $bold(K)_0$\n").tex;
+    assert!(tex.contains("\\section{\\texorpdfstring{The bed $"), "{tex}");
+    assert!(tex.contains("}{The bed bold(K)\\_0}}"), "{tex}");
 }

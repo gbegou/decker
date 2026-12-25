@@ -219,6 +219,7 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "captions.table_name", words: "layout.tableName" },
       { kind: "check", path: "captions.table_above", words: "layout.tableAbove" },
       { kind: "check", path: "tables.grid", words: "layout.tableGrid" },
+      { kind: "check", path: "figures.top", words: "layout.figuresTop" },
     ],
   },
   {

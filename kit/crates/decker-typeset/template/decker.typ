@@ -219,8 +219,17 @@
 }
 
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
-// panels (a), (b)… with their own captions and labels.
-#let figure-block(pictures, caption: none, width: auto, panels: (), wide: false, number: none) = {
+// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, and
+// moves to the top of a page or a column when `top`.
+#let figure-block(
+  pictures,
+  caption: none,
+  width: auto,
+  panels: (),
+  wide: false,
+  top: false,
+  number: none,
+) = {
   let body = if pictures.len() == 1 { block(width: width, pictures.first()) } else {
     block(width: width, grid(
       columns: pictures.len(),
@@ -253,7 +262,7 @@
     body,
     caption: caption,
     kind: image,
-    placement: if wide { top } else { none },
+    placement: if wide or top { std.top } else { none },
     scope: if wide { "parent" } else { "column" },
     ..held-number(number),
   )
@@ -282,6 +291,7 @@
   header: 0,
   caption: none,
   wide: false,
+  top: false,
   captioned: true,
   grid-lines: false,
   long: false,
@@ -309,8 +319,9 @@
     made,
     caption: caption,
     kind: table,
-    placement: if wide and not long { top } else { none },
-    scope: if wide { "parent" } else { "column" },
+    // Only what floats can span the columns of a page, and what floats is never cut.
+    placement: if (wide or top) and not long { std.top } else { none },
+    scope: if wide and not long { "parent" } else { "column" },
     ..held-number(number),
   )
 }
@@ -709,6 +720,18 @@
   // Typst keeps a figure on one page, and prints what is too long for it over the foot.
   show figure.where(kind: table): set block(breakable: true)
   show figure.where(kind: raw): set block(breakable: true)
+  // Where a figure spans the columns, it shortens them, and Typst cuts the frame of a block higher
+  // than what is left instead of moving it: it would be printed over the foot. A block whose height
+  // is said moves. Not a table of more than half a page, which is to break.
+  show figure.where(placement: none): it => {
+    if not layout.at("spanned", default: false) or it.kind not in (image, table, raw) { return it }
+    set block(breakable: true)
+    std.layout(room => {
+      let height = measure(it, width: room.width).height
+      if it.kind != image and height > (sheet.height - sheet.top - sheet.bottom) / 2 { return it }
+      block(breakable: false, width: 100%, height: height, it)
+    })
+  }
   // Theorems are figures of a kind of their own, printed as paragraphs.
   show figure: it => if type(it.kind) == str and it.kind.starts-with("decker-") and it.kind != "decker-panel" {
     theorem-shown(it)

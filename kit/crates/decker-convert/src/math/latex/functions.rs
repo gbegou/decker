@@ -7,7 +7,7 @@ use typst_syntax::SyntaxNode;
 
 use super::arguments::Arguments;
 use super::converter::Converter;
-use super::output::{escape_text, is_command, is_delimiter, is_single, notation_command, Out};
+use super::output::{escape_text, is_delimiter, is_single, notation_command, takes_limits, Out};
 use super::symbols::resolve;
 use super::tables::accent_commands;
 use super::{Arity, MathError};
@@ -364,7 +364,7 @@ impl Converter<'_> {
         let arguments = Arguments::read(&name, arguments)?;
         arguments.allow(&name, &["inline"])?;
         let mut body = self.group(arguments.one(&name)?)?;
-        body.tex = match (name.as_str(), is_command(&body.tex)) {
+        body.tex = match (name.as_str(), takes_limits(&body.tex)) {
             ("limits", true) => format!("{}\\limits", body.tex),
             ("limits", false) => format!("\\mathop{{{}}}\\limits", body.tex),
             (_, true) => format!("{}\\nolimits", body.tex),

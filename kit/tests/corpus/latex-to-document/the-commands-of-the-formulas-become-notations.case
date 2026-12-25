@@ -45,6 +45,6 @@ above = "14.94pt"
 below = "9.96pt"
 +++
 
-A flow, e.g. a jet, at $italic("Re") = 10^4$ in $RR^3$, by @dns.
+A flow, e.g. a jet, at $Rey = 10^4$ in $RR^3$, by @dns.
 
-$$ (partial bold(u))/(partial t) = 0 $$
+$$ pd(bu, t) = 0 $$

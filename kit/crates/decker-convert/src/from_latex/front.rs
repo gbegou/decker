@@ -71,6 +71,7 @@ impl Importer<'_> {
         if let Some(stretch) = page::line_stretch(&preamble, nominal) {
             page::stretch_lines(&mut self.document.layout, stretch);
         }
+        self.document.layout.figures.top = super::floats::float(&tree.body);
         journal
     }
 

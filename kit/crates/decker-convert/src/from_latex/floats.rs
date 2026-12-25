@@ -13,6 +13,23 @@ use decker_text::Text;
 use super::blocks::{label_of, Inside};
 use super::{trimmed, Importer};
 
+/// Whether most figures and tables of a body move to the top of a page, which is LaTeX's way
+/// unless `[h]` or `[H]` asks for the place where they are written. One answer for all of them: a
+/// document of decker has no other.
+pub(super) fn float(body: &[Node]) -> bool {
+    let floats = find_all(body, &|node| {
+        node.as_environment().is_some_and(|one| matches!(one.name.trim_end_matches('*'), "figure" | "table"))
+    });
+    let here = |node: &&Node| {
+        let places = node.as_environment().and_then(|one| one.arguments.first()).and_then(|one| one.value.as_deref());
+        // `figure*` never stands where it is written.
+        let whole = node.as_environment().is_some_and(|one| one.name.ends_with('*'));
+        !whole && places.is_some_and(|places| trimmed(places).contains(['h', 'H']))
+    };
+    let kept = floats.iter().filter(|node| here(node)).count();
+    kept * 2 < floats.len()
+}
+
 impl Importer<'_> {
     /// A figure: its pictures (each `subfigure` one, with its own caption), and the
     /// caption and the label of the whole.

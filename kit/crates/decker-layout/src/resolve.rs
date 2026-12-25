@@ -33,6 +33,8 @@ pub struct ResolvedLayout {
     pub captions: ResolvedCaptions,
     /// Whether tables are ruled around every cell.
     pub table_grid: bool,
+    /// Whether figures and tables with a caption move to the top of a page or a column.
+    pub figures_top: bool,
     /// The head of every page but the first.
     pub header: ResolvedHeads,
     /// The foot of every page.
@@ -262,6 +264,7 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
             table: name(&layout.captions.table_name, &words.table),
         },
         table_grid: layout.tables.grid,
+        figures_top: layout.figures.top,
         header: heads(&layout.running.header),
         footer,
         notes: ResolvedNotes {

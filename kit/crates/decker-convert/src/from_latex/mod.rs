@@ -1,7 +1,8 @@
 //! A LaTeX document read as a decker document.
 //!
 //! `decker-tex` reads the source into a tree (groups, commands with their arguments,
-//! environments, formulas), with the author's macros already expanded. This module
+//! environments, formulas), with the author's macros already expanded, but those that
+//! are symbols of formulas, which become notations. This module
 //! says what that tree means: `\section{…}` is a heading, `figure` an environment
 //! that holds pictures and a caption, `\citep{…}` a citation.
 //!
@@ -23,6 +24,9 @@
 //! | `formula.rs` | formulas, given to `crate::math` |
 //! | `listed.rs` | the entries cited, when the source lists them itself (`thebibliography`) |
 //! | `biblatex.rs` | the entries of a `.bbl` file biblatex made, as a `.bib` file |
+//! | `macros.rs` | the macros and acronyms of a preamble, for the manager of notations |
+//! | `notations.rs` | the macros of formulas kept as notations of the document |
+//! | `styles.rs` | the macros of the author's own `.sty` files |
 //! | `checks.rs` | the labels and the entries the text names, checked at the end |
 //!
 //! Reading never fails: LaTeX is a programming language and nobody reads all of it.
@@ -43,15 +47,19 @@ mod languages;
 mod listed;
 mod macros;
 mod marked;
+mod notations;
 mod page;
 mod plain_front;
 mod preamble;
+mod styles;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
 use decker_tex::{inline_inputs, Node, NodeKind, Reader, Span};
+
+use styles::Styles;
 
 use crate::chapters::{Chapters, Put};
 use crate::ConvertError;
@@ -101,6 +109,8 @@ struct Importer<'a> {
     references: BTreeMap<String, Span>,
     /// The keys of the entries cited, each with the place of its first citation.
     citations: BTreeMap<String, Span>,
+    /// The macros of formulas kept as notations.
+    symbols: notations::Symbols,
     /// The acronyms the source defines, by name.
     acronyms: BTreeSet<String>,
     /// The names of the people who made the tracked changes, by the short name the changes
@@ -160,7 +170,37 @@ struct Beside<'a> {
 
 /// Reads LaTeX source as [`read`] does, with the files beside it.
 fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
-    let tree = reader_for(source).read_document(source);
+    let mut reader = reader_for(source);
+    let mut tree = reader.read_document(source);
+    let own = Styles::of(&tree.packages, beside.file);
+    // Read a first time to see which commands nothing knows, when a style may know them.
+    let unknown = || {
+        let mut names = interpret(source, file, beside, &tree, notations::Symbols::default()).1;
+        // Known as commands of packages, but a style that defines them means its own.
+        names.extend(notations::OF_PACKAGES.map(str::to_string));
+        names
+    };
+    if !own.is_empty() && own.lend(&unknown(), &mut reader) {
+        tree = reader.read_document(source);
+    }
+    let (symbols, kept) = notations::Symbols::of(&tree, &reader, source);
+    if !kept.is_empty() {
+        reader.kept = kept;
+        tree = reader.read_document(source);
+    }
+    styles::add_theorems(&own, &mut tree);
+    interpret(source, file, beside, &tree, symbols).0
+}
+
+/// Says what the tree of a source means. Gives the document, and the names of the commands nothing
+/// knows.
+fn interpret(
+    source: &str,
+    file: &str,
+    beside: &Beside,
+    tree: &decker_tex::Document,
+    symbols: notations::Symbols,
+) -> (Imported, BTreeSet<String>) {
     let mut importer = Importer {
         source,
         file,
@@ -176,8 +216,9 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         aliases: BTreeMap::new(),
         references: BTreeMap::new(),
         citations: BTreeMap::new(),
+        symbols,
         acronyms: BTreeSet::new(),
-        reviewers: marked::reviewers(&tree),
+        reviewers: marked::reviewers(tree),
         beside,
         chapters: Chapters::of(beside.included),
         unknown_environments: BTreeSet::new(),
@@ -189,8 +230,8 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         importer.report(problem.kind.code(), problem.span, problem.message.clone());
     }
     // Before the texts, which use the acronyms.
-    let notations = importer.acronym_file();
-    importer.front(&tree);
+    let notations = importer.notation_file(tree);
+    importer.front(tree);
     importer.body(&tree.body);
     importer.keyword_line();
     match beside.bbl {
@@ -218,7 +259,8 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     files.retain(|name| seen.insert(name.clone()));
     // The files the import makes are not copied from beside the source.
     files.retain(|name| !made.iter().any(|(made, _): &(String, String)| made == name));
-    Imported { document: importer.document, files, made, diagnostics: importer.diagnostics }
+    let unknown = importer.unknown.iter().map(|name| name.trim_start_matches("math ").to_string()).collect();
+    (Imported { document: importer.document, files, made, diagnostics: importer.diagnostics }, unknown)
 }
 
 /// Reads the LaTeX file `from`, with the files it reads with `\input`, and writes the
@@ -510,3 +552,5 @@ fn on_disk(folder: &Path, name: &str, any_capitals: bool) -> Option<String> {
 mod tests;
 #[cfg(test)]
 mod tests_languages;
+#[cfg(test)]
+mod tests_notations;

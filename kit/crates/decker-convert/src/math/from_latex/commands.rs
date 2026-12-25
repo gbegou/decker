@@ -68,6 +68,17 @@ impl Converter {
     pub(super) fn command(&mut self, nodes: &[Node], index: usize, items: &mut Vec<Item>) -> usize {
         let node = &nodes[index];
         let Some(command) = node.as_command() else { return index + 1 };
+        if self.notations.contains(&command.name) {
+            let arguments: Vec<&[Node]> =
+                command.arguments.iter().map(|argument| argument.value.as_deref().unwrap_or_default()).collect();
+            let named = if arguments.is_empty() {
+                Item::atom(command.name.clone())
+            } else {
+                self.call(&command.name, &arguments)
+            };
+            items.push(named);
+            return index + 1;
+        }
         match command.name.as_str() {
             "left" => return self.left_right(nodes, index, items),
             "overbrace" | "underbrace" => return self.brace(nodes, index, items),

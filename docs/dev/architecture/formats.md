@@ -64,6 +64,14 @@ math) as LaTeX and as Word's math, `from_latex` and `from_omml` read them. Typst
 parser reads the formula, and Typst's own table of symbols (`math/symbols.rs`) names
 them, so that nothing about Typst math is written twice.
 
+### The macros of a LaTeX paper
+
+A macro whose body is the symbol of a formula becomes a notation (`from_latex/notations.rs`): the source is read a
+second time with those names kept (`decker_tex::Kept`), and they stay names in the formulas. What only LaTeX can work
+out is expanded as before: a delimiter without its pair, a script alone, an optional argument, a name that Typst or
+LaTeX has already. `from_latex/styles.rs` reads the macros of the `.sty` files beside the source, for the commands that
+nothing else knows.
+
 ### The Typst that is exported
 
 decker typesets its own pages from a Typst source full of marks: they tell which letter was clicked. The Typst

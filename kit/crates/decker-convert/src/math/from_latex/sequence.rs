@@ -6,6 +6,9 @@
 //! followed by a superscript node holding `2`. So the walk builds a list of
 //! [`Item`]s, and a script is attached to the last item built.
 
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
 use decker_tex::{Command, Node, NodeKind, Span};
 use decker_text::nesting::DEEPEST_FORMULA;
 
@@ -24,6 +27,8 @@ pub(super) struct Converter {
     pub(super) tag: Option<String>,
     /// Whether the line being converted holds `\nonumber` or `\notag`.
     pub(super) unnumbered: bool,
+    /// The commands that are notations of the document: written by their name.
+    pub(super) notations: Rc<BTreeSet<String>>,
 }
 
 /// The commands that put two halves of a group over each other, as `{a \over b}`, and

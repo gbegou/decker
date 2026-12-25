@@ -3,7 +3,7 @@
 //! are in `floats`.
 
 use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Equation, Heading, ListItem, Listing, Place, Theorem};
-use decker_text::Change;
+use decker_text::{Change, InlineKind, Text};
 
 use super::formula::formula;
 use super::{escape, Writer};
@@ -140,7 +140,11 @@ impl Writer<'_> {
             self.opener.clone_from(&out);
         }
         let star = if heading.numbered { "" } else { "*" };
-        let title = self.text(&heading.text, block.id);
+        let mut title = self.text(&heading.text, block.id);
+        if heading.text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Math(_))) {
+            // The bookmarks of the PDF are plain letters: some commands of a formula (`\bm`) stop LaTeX there.
+            title = format!("\\texorpdfstring{{{title}}}{{{}}}", escape(&bookmark(&heading.text)));
+        }
         out.push_str(&format!("\\{command}{star}{{{title}}}{}", label(&block.attrs)));
         out
     }
@@ -332,4 +336,14 @@ pub(super) fn environment_name(kind: &str, defined: &[String]) -> String {
     } else {
         letters.to_lowercase()
     }
+}
+
+/// The words of a heading for the bookmarks of the PDF: a formula as it is typed.
+fn bookmark(text: &Text) -> String {
+    let words = text.inlines().iter().map(|inline| match &inline.kind {
+        InlineKind::Run(run) => run.text.as_str(),
+        InlineKind::Math(math) => math.source.as_str(),
+        _ => "",
+    });
+    words.collect()
 }

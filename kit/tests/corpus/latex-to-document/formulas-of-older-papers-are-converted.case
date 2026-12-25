@@ -35,4 +35,4 @@ above = "14.94pt"
 below = "9.96pt"
 +++
 
-Sets $T = {alpha : alpha " is valid"}$, $q in \(0, 1\]$, $1/2 hat(S)$, $upright(bold(y)) in cal(R)$, $caron(theta) compose g$, $sqrt(sup_f chevron.l a"," f chevron.r)$, $binom(n, k)$, $sup_x (x)$.
+Sets $T = {alpha : alpha " is valid"}$, $q in \(0, 1\]$, $1/2 hat(S)$, $upright(bold(y)) in cal(R)$, $caron(theta) compose g$, $sqrt(sup_f ldot(a, f))$, $binom(n, k)$, $sup_x (x)$.

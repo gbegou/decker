@@ -16,7 +16,7 @@ impl Writer<'_> {
         self.packages.insert("graphicx");
         // With a star the figure spans both columns of a page that has two.
         let environment = if block.attrs.wide { "figure*" } else { "figure" };
-        let mut out = format!("\\begin{{{environment}}}[htbp]\n  \\centering\n");
+        let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places());
         let width = figure.width.unwrap_or(1.0);
         if let [picture] = figure.pictures.as_slice() {
             // A picture alone with no width keeps its own size, up to that of the text.
@@ -113,6 +113,15 @@ impl Writer<'_> {
         format!("  \\caption{{{text}}}{}\n", label(&block.attrs))
     }
 
+    /// Where LaTeX may put a figure: where it is written too, unless the layout moves them all.
+    fn places(&self) -> &'static str {
+        if self.layout.figures_top {
+            "tbp"
+        } else {
+            "htbp"
+        }
+    }
+
     /// A block that the document turns on its side is put on a page of its own, turned.
     fn turned(&mut self, block: &Block, written: String) -> String {
         if !block.attrs.landscape {
@@ -125,7 +134,7 @@ impl Writer<'_> {
     /// A table, ruled as `booktabs` does: a line above, one under the header, one below.
     pub(super) fn table(&mut self, block: &Block, table: &Table) -> String {
         self.packages.insert("booktabs");
-        if decker_typeset::is_long(table, &self.layout) {
+        if decker_typeset::is_long(table, block.attrs.wide, &self.layout) {
             if self.layout.page.columns == 1 {
                 return self.long_table(block, table);
             }
@@ -137,7 +146,7 @@ impl Writer<'_> {
         let environment = if block.attrs.wide { "table*" } else { "table" };
         let caption = self.caption(block, &table.caption);
         let above = self.layout.captions.table_above;
-        let mut out = format!("\\begin{{{environment}}}[htbp]\n  \\centering\n");
+        let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places());
         if above {
             out.push_str(&caption);
         }

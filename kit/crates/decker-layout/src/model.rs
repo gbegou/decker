@@ -42,6 +42,8 @@ pub struct Layout {
     pub captions: Captions,
     /// The rules of tables.
     pub tables: Tables,
+    /// Where figures and tables stand.
+    pub figures: Figures,
     /// What is printed at the head and the foot of pages.
     pub running: Running,
     /// Footnotes and endnotes.
@@ -65,6 +67,7 @@ impl Default for Layout {
             lists: Lists::default(),
             captions: Captions::default(),
             tables: Tables::default(),
+            figures: Figures::default(),
             running: Running::default(),
             notes: Notes::default(),
             citations: Citations::default(),
@@ -306,6 +309,16 @@ pub struct Citations {
 pub struct Tables {
     /// Ruled around every cell, rather than above, below and under the header only.
     pub grid: bool,
+}
+
+/// Where figures and tables stand.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Figures {
+    /// Those with a caption move to the top of a page or of a column, as LaTeX and most journals
+    /// print them, and the text fills the place they left. Otherwise they stand where they are
+    /// written.
+    pub top: bool,
 }
 
 /// What is printed at the head or at the foot of a page: three texts, at the left, the

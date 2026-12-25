@@ -127,6 +127,7 @@ fn layout(writer: &Writer) -> Value {
         ("list-numbering", layout.list_numbering.to_string().into()),
         ("captions", captions),
         ("table-grid", layout.table_grid.into()),
+        ("spanned", writer.spanned.into()),
         ("header", heads(&layout.header)),
         ("footer", heads(&layout.footer)),
         ("notes", notes),

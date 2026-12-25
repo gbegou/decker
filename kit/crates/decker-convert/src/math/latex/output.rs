@@ -14,6 +14,10 @@ pub(super) struct Out {
     pub(super) tall: bool,
     /// Whether the piece holds a `\middle`, which needs scaled delimiters.
     pub(super) mid: bool,
+    /// Whether a line of the formula ends inside the piece.
+    pub(super) lines: bool,
+    /// Whether the piece holds a point where lines are aligned (`&`).
+    pub(super) aligns: bool,
 }
 
 impl Out {
@@ -38,6 +42,8 @@ impl Out {
         self.push(&other.tex);
         self.tall |= other.tall;
         self.mid |= other.mid;
+        self.lines |= other.lines;
+        self.aligns |= other.aligns;
     }
 
     /// The piece without the spaces at its ends, which a group does not keep.
@@ -91,6 +97,21 @@ pub(super) fn has_limits(tex: &str) -> bool {
     const LIMITS: &[&str] =
         &["\\lim", "\\liminf", "\\limsup", "\\max", "\\min", "\\sup", "\\inf", "\\det", "\\gcd", "\\Pr"];
     LIMITS.contains(&tex) || tex.starts_with("\\operatorname*") || tex.ends_with("\\limits")
+}
+
+/// Whether LaTeX lets `\limits` and `\nolimits` follow this: after anything but an operator, an
+/// arrow for one, it stops with an error.
+pub(super) fn takes_limits(tex: &str) -> bool {
+    is_big(tex) || has_limits(tex)
+}
+
+/// Whether this is one of LaTeX's operators with a name (`\max`, `\sin`): each is several tokens, so
+/// that one alone as a script needs braces.
+pub(super) fn is_operator_name(tex: &str) -> bool {
+    /// Those that take no limits; `has_limits` knows the others.
+    const NAMES: &str =
+        "arccos arcsin arctan arg cos cosh cot coth csc deg dim exp hom ker lg ln log sec sin sinh tan tanh";
+    has_limits(tex) || tex.strip_prefix('\\').is_some_and(|name| NAMES.split(' ').any(|known| known == name))
 }
 
 /// Whether this is an operator written in upright letters (`\sin`,

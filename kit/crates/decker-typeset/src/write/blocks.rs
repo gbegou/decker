@@ -273,12 +273,14 @@ impl Writer<'_> {
         }
         let number = self.text_number(block.id, Part::Caption);
         let caption = self.text(&figure.caption, number);
+        let captioned = !caption.is_empty() || block.attrs.label.is_some();
         Call::new("decker.figure-block")
             .arg(pictures)
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
             .named("width", figure.width.map_or(Value::Auto, |share| Value::Percent(share * 100.0)))
             .named("panels", panels)
             .named("wide", block.attrs.wide)
+            .named("top", self.layout.figures_top && captioned)
     }
 
     /// The call that prints a listing of code.

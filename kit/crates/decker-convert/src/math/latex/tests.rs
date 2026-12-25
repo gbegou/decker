@@ -72,7 +72,11 @@ const CASES: &[(&str, &str)] = &[
         ("tr A + sinc x", "\\operatorname{tr} A + \\operatorname{sinc} x"),
         ("limits(integral)_a^b f", "\\int\\limits_a^b f"),
         ("scripts(sum)_i a_i", "\\sum\\nolimits_i a_i"),
+        ("x_max^alpha", "x_{\\max}^\\alpha"),
         ("limits(A)^n", "\\mathop{A}\\limits^n"),
+        // An arrow takes none by itself: LaTeX would stop.
+        ("limits(arrow.r)^n", "\\mathop{\\rightarrow}\\limits^n"),
+        ("scripts(arrow.r)^n", "{\\rightarrow}^n"),
         ("sum_(i=1)^n i = (n(n+1))/2", "\\sum_{i=1}^n i = \\frac{n(n+1)}{2}"),
         ("product_(k=1)^n k", "\\prod_{k=1}^n k"),
         ("integral_0^oo e^(-x^2) dif x = sqrt(pi)/2", "\\int_0^\\infty e^{-x^2} \\,\\mathrm{d} x = \\frac{\\sqrt{\\pi}}{2}"),
@@ -363,4 +367,15 @@ fn the_latex_compiles_with_pdflatex() {
     assert!(compiled, "{}", end.into_iter().rev().collect::<Vec<_>>().join("\n"));
     assert!(warnings.is_empty(), "{warnings:?}");
     assert!(log.contains("Output written on formulas.pdf"), "{log}");
+}
+
+#[test]
+fn brackets_that_a_line_break_parts_have_a_size_of_their_own() {
+    let done = convert("a & = {(b/c) + d \\\n& + e/f}", &|_| None).expect("a formula");
+    assert!(done.multiline && done.aligned);
+    assert!(done.latex.contains("\\biggl\\{ \\left( \\frac{b}{c} \\right)"), "{}", done.latex);
+    assert!(done.latex.ends_with("\\biggr\\}"), "{}", done.latex);
+    // The lines of a matrix are its own.
+    let matrix = convert("(mat(a, b; c, d))", &|_| None).expect("a formula");
+    assert!(!matrix.multiline && !matrix.aligned && matrix.latex.contains("\\left("), "{}", matrix.latex);
 }

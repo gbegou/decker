@@ -16,7 +16,7 @@
 use std::collections::BTreeSet;
 
 use decker_science::notations::{flat_name, Notation, NotationSet, Rendered};
-use decker_tex::{expand, tokenize, untokenize, Limits, MacroTable};
+use decker_tex::{expand, tokenize, untokenize, Limits, MacroTable, TokenKind};
 
 /// The number of arguments of a notation, as the formula converter asks it: `None` for a
 /// name that is not a notation of `set`.
@@ -39,6 +39,35 @@ pub(crate) struct Spelled {
     pub problems: Vec<String>,
 }
 
+/// The packages of commands an author's own LaTeX form may use, besides those of `amsmath` and
+/// `amssymb`: an imported paper loaded them itself, and the export writes its own preamble.
+const PACKAGES: [(&str, &str); 14] = [
+    ("bm", "bm"),
+    ("mathscr", "mathrsfs"),
+    ("mathds", "dsfont"),
+    ("mathbbm", "bbm"),
+    ("slashed", "slashed"),
+    ("cancel", "cancel"),
+    ("bcancel", "cancel"),
+    ("xcancel", "cancel"),
+    ("nicefrac", "nicefrac"),
+    ("textcolor", "xcolor"),
+    ("color", "xcolor"),
+    ("coloneqq", "mathtools"),
+    ("prescript", "mathtools"),
+    ("llbracket", "stmaryrd"),
+];
+
+/// The packages that a LaTeX form needs, by the commands in it.
+fn needed(latex: &str) -> impl Iterator<Item = &'static str> {
+    let tokens = tokenize(latex, &mut Vec::new());
+    let names: BTreeSet<String> = tokens
+        .into_iter()
+        .filter_map(|token| if let TokenKind::Command(name) = token.kind { Some(name) } else { None })
+        .collect();
+    PACKAGES.into_iter().filter(move |(command, _)| names.contains(*command)).map(|(_, package)| package)
+}
+
 /// Gives a LaTeX form to each symbol and style written once for both formats. A file may say only
 /// `symbol = 'lr(|| #1 ||)'`: that is a formula of decker, so Typst, and LaTeX would print it letter for
 /// letter. A text with a backslash is LaTeX already, and is left as it is.
@@ -46,6 +75,7 @@ pub(crate) fn spelled(set: &NotationSet) -> Spelled {
     let mut out = Spelled { set: set.clone(), packages: BTreeSet::new(), problems: Vec::new() };
     let mut told = |name: &str, form: &mut Rendered| {
         let given = !form.latex.trim().is_empty() && form.latex != form.typst;
+        out.packages.extend(needed(&form.latex));
         if given || form.typst.trim().is_empty() || form.typst.contains('\\') {
             return;
         }
@@ -148,6 +178,11 @@ pub(crate) fn in_language(set: &NotationSet, latex: &str, place: &str, document:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_packages_of_an_authors_own_latex_are_asked_for() {
+        assert_eq!(needed("\\bm{u} + \\mathscr{L} + \\bmod").collect::<Vec<_>>(), ["bm", "mathrsfs"]);
+    }
 
     /// Notations in English and French: a style, a symbol that differs, one that does not,
     /// and one of an argument that differs.

@@ -50,6 +50,9 @@ mod symbols;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
 use decker_tex::{Math, MathDelimiter, Node, Span};
 
 use environments::rows;
@@ -169,7 +172,13 @@ pub fn nodes_to_typst(nodes: &[Node]) -> Converted {
 /// assert!(converted.display && !converted.numbered);
 /// ```
 pub fn math_to_typst(math: &Math) -> Converted {
-    let mut converter = Converter::default();
+    math_with(math, &Rc::default())
+}
+
+/// As [`math_to_typst`], the commands of `notations` being names of the document's own: `\velocity`
+/// is written `velocity`, `\norm{x}` is `norm(x)`.
+pub(crate) fn math_with(math: &Math, notations: &Rc<BTreeSet<String>>) -> Converted {
+    let mut converter = Converter { notations: Rc::clone(notations), ..Converter::default() };
     let (typst, numbered_lines) = formula(&mut converter, &math.body);
     let numbering = match &math.delimiter {
         MathDelimiter::Environment(name) => NUMBERED.contains(&name.as_str()),
@@ -177,6 +186,14 @@ pub fn math_to_typst(math: &Math) -> Converted {
     };
     let numbered = (numbering && numbered_lines) || converter.tag.is_some();
     finish(converter, typst, math.display, numbered)
+}
+
+/// Whether a command is one this conversion has a meaning for by its name alone: a symbol, an operator.
+pub(crate) fn is_known(command: &str) -> bool {
+    symbols::symbol(command).is_some()
+        || symbols::OPERATORS.contains(&command)
+        || symbols::delimiter_command(command).is_some()
+        || symbols::SPACES.iter().any(|(name, _)| *name == command)
 }
 
 /// The Typst of a whole formula, line by line, and whether a line of it is not marked

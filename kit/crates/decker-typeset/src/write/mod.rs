@@ -264,6 +264,8 @@ struct Writer<'a> {
     document: &'a Document,
     /// Its layout, worked out.
     layout: ResolvedLayout,
+    /// Whether a figure or a table spans the columns of a page, and shortens them.
+    spanned: bool,
     /// What was asked.
     options: &'a Options,
     /// The labels a cross-reference can name: those of numbered things.
@@ -445,12 +447,17 @@ pub(crate) fn imports(options: &Options) -> String {
 impl<'a> Writer<'a> {
     /// A writer at the start of a document, with nothing written yet.
     fn new(document: &'a Document, options: &'a Options) -> Writer<'a> {
-        let layout = resolve(&document.layout, &document.meta.language);
+        let mut layout = resolve(&document.layout, &document.meta.language);
+        let spanned = tables::has_spanning(document, &layout);
+        // Typst prints what floats in a column shortened by a figure over them all past the foot of
+        // the page when it is higher than that column: there, only what spans the columns floats.
+        layout.figures_top &= !spanned;
         let labels = blocks::referable_labels(document, &options.failed);
         let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
         Writer {
             document,
             layout,
+            spanned,
             options,
             labels,
             labelled,

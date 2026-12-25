@@ -16,7 +16,8 @@ use typst_syntax::ast::{self, AstNode};
 use typst_syntax::{SyntaxKind, SyntaxNode};
 
 use super::output::{
-    has_limits, is_big, is_command, is_delimiter, is_operator, notation_command, sole, text_command, Out,
+    has_limits, is_big, is_command, is_delimiter, is_operator, is_operator_name, notation_command, sole, text_command,
+    Out,
 };
 use super::symbols::{resolve, symbols};
 use super::tables::{builtin, FUNCTIONS};
@@ -107,10 +108,14 @@ impl Converter<'_> {
                 self.character(escape.get(), out)?;
             }
             SyntaxKind::Str => out.push(&text_command(node, false, false)),
-            SyntaxKind::MathAlignPoint => out.push("&"),
+            SyntaxKind::MathAlignPoint => {
+                out.aligns = true;
+                out.push("&");
+            }
             SyntaxKind::Linebreak => {
                 out.tex.truncate(out.tex.trim_end().len());
                 out.tex.push_str(" \\\\\n");
+                out.lines = true;
             }
             SyntaxKind::MathPrimes => {
                 // A prime needs something to stand on.
@@ -247,11 +252,17 @@ impl Converter<'_> {
     }
 
     /// Opening and closing delimiters around a body, scaled when the body is tall (or
-    /// when `scale` says so) and LaTeX can scale them.
+    /// when `scale` says so) and LaTeX can scale them. It cannot when a line ends or is aligned
+    /// between them (`\left` and `\right` have to be in one cell): they then have a size of their own.
     pub(super) fn fence(&mut self, open: &str, mut body: Out, close: &str, scale: bool, out: &mut Out) {
         if (scale || body.tall || body.mid) && is_delimiter(open) && is_delimiter(close) {
             let inside = if body.tex.is_empty() { " ".to_string() } else { format!(" {} ", body.tex) };
-            out.push(&format!("\\left{open}{inside}\\right{close}"));
+            if body.lines || body.aligns {
+                let inside = inside.replace("\\middle", "\\bigg");
+                out.push(&format!("\\biggl{open}{inside}\\biggr{close}"));
+            } else {
+                out.push(&format!("\\left{open}{inside}\\right{close}"));
+            }
         } else {
             // `\middle` is only allowed between `\left` and `\right`.
             if body.mid {
@@ -265,6 +276,8 @@ impl Converter<'_> {
             out.push(close);
         }
         out.tall |= body.tall;
+        out.lines |= body.lines;
+        out.aligns |= body.aligns;
     }
 
     /// A matched pair of delimiters and what is between them: `(a + b)`, `[a, b)`.
@@ -387,7 +400,8 @@ impl Converter<'_> {
         let one = matches!((chars.next(), chars.next()), (Some(c), None) if c.is_ascii_alphanumeric());
         // A notation may be more than one token once LaTeX expands it.
         let notation = self.is_notation(sole(node));
-        if one || (is_command(tex) && !notation) {
+        // Neither is an operator (`\max`) one: LaTeX stops where it has no braces.
+        if one || (is_command(tex) && !notation && !is_operator_name(tex)) {
             tex.to_string()
         } else {
             format!("{{{tex}}}")

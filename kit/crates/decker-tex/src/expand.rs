@@ -23,8 +23,10 @@
 //! goes over its [`Limits`] it reports [`ProblemKind::ExpansionLimit`] and stops
 //! expanding: what is left goes into the tree as it is.
 
+use crate::kept::{Kept, Modes};
 use crate::macros::{Macro, MacroTable};
 use crate::problem::{Problem, ProblemKind, Span};
+use crate::signatures::Signatures;
 use crate::token::{Token, TokenKind};
 
 /// How far reading goes before it gives up on a part of the source.
@@ -60,12 +62,34 @@ impl Default for Limits {
 /// assert!(table.contains("twice"));
 /// ```
 pub fn expand(tokens: Vec<Token>, table: &mut MacroTable, limits: &Limits, problems: &mut Vec<Problem>) -> Vec<Token> {
+    expand_keeping(tokens, table, limits, (&Kept::new(), &Signatures::empty()), problems)
+}
+
+/// As [`expand`], but the macros of `kept` stay in formulas (see `kept.rs`); the signatures say
+/// which environments are formulas.
+pub(crate) fn expand_keeping(
+    tokens: Vec<Token>,
+    table: &mut MacroTable,
+    limits: &Limits,
+    (kept, signatures): (&Kept, &Signatures),
+    problems: &mut Vec<Problem>,
+) -> Vec<Token> {
     // The tokens to read are kept in reverse order, so that taking the next one
     // (`pop`) and putting an expansion back in front (`extend` of its reverse) are both
     // cheap operations at the end of the list.
     let pending: Vec<Token> = tokens.into_iter().rev().collect();
-    let mut expander =
-        Expander { pending, output: Vec::new(), table, limits: *limits, problems, expansions: 0, stopped: false };
+    let mut expander = Expander {
+        pending,
+        output: Vec::new(),
+        table,
+        kept,
+        signatures,
+        modes: Modes::default(),
+        limits: *limits,
+        problems,
+        expansions: 0,
+        stopped: false,
+    };
     expander.run();
     expander.output
 }
@@ -78,6 +102,12 @@ pub(crate) struct Expander<'a> {
     pub(crate) output: Vec<Token>,
     /// The macros known.
     pub(crate) table: &'a mut MacroTable,
+    /// The macros that stay in formulas.
+    kept: &'a Kept,
+    /// Which environments are formulas.
+    signatures: &'a Signatures,
+    /// Whether the token being read is in a formula.
+    modes: Modes,
     /// The bounds of the expansion.
     limits: Limits,
     /// Where problems go.
@@ -93,23 +123,55 @@ impl Expander<'_> {
     fn run(&mut self) {
         while let Some(token) = self.pending.pop() {
             let TokenKind::Command(name) = &token.kind else {
-                self.output.push(token);
+                self.put(token);
                 continue;
             };
             let name = name.clone();
             if self.definition(&name, &token) {
                 continue;
             }
-            if (name == "begin" || name == "end") && self.environment(name == "begin", &token) {
+            if name == "begin" || name == "end" {
+                if self.environment(name == "begin", &token) {
+                    continue;
+                }
+                if let Some((environment, _)) = self.peek_name() {
+                    self.modes.environment(name == "begin", &environment, self.signatures);
+                }
+            }
+            if self.keep(&name, &token) {
                 continue;
             }
             // `.cloned()` copies the definition out of the table, so that the table may be
             // changed while it is used (a macro may define another).
             match self.table.get(&name).cloned() {
                 Some(definition) if !self.limit_reached(token.span) => self.use_macro(&definition, &token),
-                _ => self.output.push(token),
+                _ => self.put(token),
             }
         }
+    }
+
+    /// Lets a token out.
+    fn put(&mut self, token: Token) {
+        self.modes.note(&token);
+        self.output.push(token);
+    }
+
+    /// Lets the use of a macro out as it is when it is one to keep, in a formula. Whether it did.
+    fn keep(&mut self, name: &str, token: &Token) -> bool {
+        let Some(anywhere) = self.kept.get(name).filter(|_| self.table.contains(name)) else { return false };
+        if self.modes.in_formula() {
+            self.put(token.clone());
+        } else if *anywhere {
+            let with = |kind| Token::new(kind, token.span);
+            let name = TokenKind::Command(name.to_string());
+            // Straight out: read again, it would be put in `\ensuremath` for ever.
+            for kind in [TokenKind::Command("ensuremath".into()), TokenKind::BeginGroup, name, TokenKind::EndGroup] {
+                self.put(with(kind));
+            }
+        } else {
+            return false;
+        }
+        true
     }
 
     /// Counts one expansion; whether a limit is (or was already) reached. The first time,

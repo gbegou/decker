@@ -84,9 +84,9 @@ impl Importer<'_> {
         }
     }
 
-    /// The acronyms the source defines, as a notation file; `None` when it defines none.
+    /// The acronyms the source defines and its symbols, as a notation file; `None` when it has none.
     /// Their names are kept, for the texts that use them: call it before reading the body.
-    pub(super) fn acronym_file(&mut self) -> Option<(String, String)> {
+    pub(super) fn notation_file(&mut self, tree: &decker_tex::Document) -> Option<(String, String)> {
         let mut file = NotationSource::parse("");
         for found in defined(self.source) {
             let mut plain = |latex: &str| {
@@ -100,7 +100,8 @@ impl Importer<'_> {
                 self.acronyms.insert(found.name);
             }
         }
-        (!self.acronyms.is_empty()).then(|| (NOTATIONS_FILE.to_string(), file.text().to_string()))
+        self.symbols.write(tree, &mut file);
+        (!file.text().trim().is_empty()).then(|| (NOTATIONS_FILE.to_string(), file.text().to_string()))
     }
 }
 
