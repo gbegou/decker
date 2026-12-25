@@ -383,6 +383,15 @@ jobs:
             if (Test-Path $left) { throw "still there after uninstall: $left" }
           }
 
+      # The times are printed and nothing fails: the limits were set on Linux, and are to be set here from what
+      # these runs say (docs/dev/speed.md, "The budgets").
+      - name: Speed (printed only)
+        if: success() || failure()
+        continue-on-error: true
+        timeout-minutes: 30
+        working-directory: kit
+        run: cargo test --release -p decker-host --test budgets -- --nocapture
+
   app-linux:
     name: app (Linux package, smoke and browser tests)
     runs-on: ubuntu-24.04
@@ -507,6 +516,14 @@ jobs:
           name: decker-installer-macos
           path: kit/target/installer/*.dmg
           if-no-files-found: ignore
+      # The times are printed and nothing fails: the limits were set on Linux, and are to be set here from what
+      # these runs say (docs/dev/speed.md, "The budgets").
+      - name: Speed (printed only)
+        if: success() || failure()
+        continue-on-error: true
+        timeout-minutes: 30
+        working-directory: kit
+        run: cargo test --release -p decker-host --test budgets -- --nocapture
 
   check-msvc:
     name: check (Windows, MSVC)

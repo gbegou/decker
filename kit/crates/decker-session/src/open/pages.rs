@@ -148,7 +148,7 @@ impl OpenDocument {
     }
 
     /// The state of the document and of its files.
-    fn state(&self) -> State {
+    pub(crate) fn state(&self) -> State {
         let files = (self.refreshed, self.companions.reads());
         State { revision: self.revision, files, numbers: self.updates_asked() }
     }

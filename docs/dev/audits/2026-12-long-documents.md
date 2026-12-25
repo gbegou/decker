@@ -309,7 +309,7 @@ session waits after a key included** where it says "right".
 | | One file | Chapter files | One file, numbers wait | Chapter files, numbers wait | A chapter alone (26 pages) |
 |---|---|---|---|---|---|
 | Opening: first pages | 290 | 350 | 280 | 340 | 350 |
-| Opening: all pages (range) | 3600 to 6500 | 5400 to 6700 | 6200 to 6400 | 4400 to 5000 | 1000 |
+| Opening: all pages (range), [too much by a third](#why-the-opening-took-36-to-65-s) | 3600 to 6500 | 5400 to 6700 | 6200 to 6400 | 4400 to 5000 | 1000 |
 | Any key, until it is on its page | 14 to 24 | 15 to 23 | 16 to 24 | 16 to 24 | 16 to 24 |
 | Letter: all right | 570 | 580 | 580 | 540 | 360 |
 | New section: its chapter / all right | 970 / 2210 | 1050 / 2650 | 1030 | 970 | 670 |
@@ -328,7 +328,7 @@ loading of the app included (one run each).
 What it says:
 
 - **Chapter files change nothing to the speed** of the whole: they are how it is kept, not how it is typeset.
-- **A chapter alone** opens in 1 s instead of 4 to 6, takes a third of the memory, and has nothing left to follow.
+- **A chapter alone** opens in 1 s instead of some 4, takes a third of the memory, and has nothing left to follow.
 - **Numbers that wait** halve what a section or a citation costs, and the memory of many edits.
 
 ### What was too slow, and is not any more
@@ -349,8 +349,69 @@ change.
 |---|---|
 | A new section, a citation: 2 to 2.7 s until the other chapters are right | they do depend on it: a section moves the numbers other chapters refer to, a citation those of all the works after it. The chapter in hand is right after 1 s, and the numbers can wait |
 | The chapter in hand: 0.8 to 1 s after something numbered | nearly every paragraph of the chapter prints a number that may have changed. It goes with the length of the chapter |
-| All pages after 4 to 6 s at the opening | the first ones are there after 0.3 s and can be typed in. The numbers take four rounds of the whole to settle, from nothing. Keeping them on the disk would save one round or two, and be one more file to go stale |
-| 2.7 GB after 84 edits all over the document | nobody writes so: with words between, it stays at 1.2 GB. It is what Typst remembers of ten runs, which [stay ten](#after-the-trials) |
+| All pages after some 4 s at the opening | the first ones are there after 0.3 s and can be typed in. The numbers take four rounds of the whole to settle, from nothing: see [what could be kept](#could-a-second-opening-use-the-first) |
+| 2.7 GB after 84 edits all over the document | nobody writes so: with words between, it stays at 1.2 GB. See [the memory](#the-memory-after-many-edits) |
+
+### Why the opening took 3.6 to 6.5 s
+
+Two causes, the first of them a fault, now corrected.
+
+- **The whole was typeset twice at the same time.** A program that waits for the pages (a script, an export to PDF, the
+  measure itself) had the session typeset them on its own thread, though another thread was at it already. Both shared the
+  processors and each took longer. The session now waits for the run that is going on, when it is of the document as it is
+  (`worker/pages.rs`, `queue.rs`; `tests/settle.rs` counts the runs). A window that only opens a document never paid it:
+  the PDF asked for in the first seconds after an opening or an edit did, and so did the table above.
+- **The other programs of the machine.** The work is the same each time: 7.8 to 9.3 s of processor in every run, whatever
+  the time on the clock.
+
+| All pages, 305 pages | Time |
+|---|---|
+| before, a load of 6 to 8 | 4.9 and 5.8 s (two runs) |
+| after, a load of 4 to 6 | 3.5 to 4.8 s in 19 runs of 21, half of them under 3.9 s; the two others 5.3 and 6.4 s. Four of the 21 were given a higher priority than the other programs, and were no faster |
+| the CI's machine, which has nothing else to do (4 cores; the test of the budgets, which does not wait that way) | 3.3 s |
+| the same test on the machine of the other lines, after, a load of 7 to 9 | 6.8 to 8.4 s (five runs) |
+| after, held to one core | 8.3 s |
+
+**The chapters do run at the same time**: ten layouts of 200 to 290 ms each, 2 to 2.9 s in a row, take 0.7 to 1.3 s on four
+cores. A round ends with its longest chapter, and what comes before and after the rounds (some 0.6 s) is done in a row, so
+four cores give 2 to 2.5 times one.
+
+### Could a second opening use the first?
+
+Looked at and **not built**. The rounds, on one core, take 2.1, 2.9, 2.0 and 0.3 s: nothing is known in the first, the
+second has the references and the works, the third the pages that moved, the last what is left.
+
+| What would be kept in the data folder | What it would save | Why not |
+|---|---|---|
+| The pages of each chapter as Typst has them, by its text and its settings | all four rounds | Typst has no way to write its pages to a file and read them back. It would be a format of decker's, to redo at each version of Typst |
+| The pictures of the pages | the pages could be looked at after 0.3 s | 151 MB for these 305 pages. Nothing can be clicked or typed in on a picture, and the four rounds are still to be done before a key is right |
+| How many pages each chapter had | the third round, perhaps: a quarter of the work, under 1 s (estimated, not tried) | the least of the three to build. It would be a file more that can be wrong, for a second nobody waits for: the first pages are there and can be typed in |
+
+If somebody misses it, the thing to try first is another: to lay out the chapter the person goes to before the others. It
+keeps nothing on the disk.
+
+### The memory after many edits
+
+Measured after the 84 edits of the table, in the same program (one run of each; "used" is what the program asked for and
+did not give back, "held" what the system counts for it):
+
+| | Used, MB | Held, MB |
+|---|---|---|
+| Opened | 910 | 920 |
+| After the 84 edits | 2140 | 2770 |
+| After a pause of 3 s; after a save | 2140; 2030 | 2770 |
+| After 4, 8 and 12 letters more | 1520, 990, 850 | 2770 |
+| The free memory asked back from the allocator (`malloc_trim`) | 850 | 1550 |
+
+- **What decker uses comes back down**, below that of the opening, but by runs and not by time: Typst forgets what ten
+  runs did not use. A pause forgets nothing, on purpose: the next letter would cost as much as an opening.
+- **What Linux counts does not come down**: the allocator of the system keeps the freed memory to use it again. It does not grow
+  either: twelve more edits took nothing more.
+- **Once closed**, and all that Typst remembers forgotten, 510 MB stay used, where a document opened and closed without an
+  edit leaves 220. What holds the difference was not found.
+- With another allocator (mimalloc, tried for these measures only), the same twelve letters brought it from 2790 to
+  1610, and the edits took some 10 to 20 % less time (one run). It held 1170 to 1190 once open, against 920. Not adopted: it is a library in C, and what
+  matters is how it does on Windows, where the system's allocator is another. That was not measured.
 
 ## Faults found on the way
 

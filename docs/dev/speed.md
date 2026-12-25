@@ -101,8 +101,8 @@ What it says:
 
 [Measured](audits/2026-12-long-documents.md#a-thesis-of-300-pages-in-ten-chapters) as `book`, on 25 December 2026: a key
 is on its page after some 20 ms, a letter is right everywhere after 0.6 s, a formula after 1.2 s, a section or a citation
-after 2 to 3 s (its own chapter after 1 s). All pages are there 4 to 6 s after the opening, the first after 0.3 s. A save
-takes 30 ms. The memory stays at some 1.2 GB. A chapter alone takes 1 s to open and 420 MB. Numbers there start again in each
+after 2 to 3 s (its own chapter after 1 s). All pages are there some 4 s after the opening, the first after 0.3 s. A save
+takes 30 ms. The memory stays at some 1.2 GB; what [many scattered edits](audits/2026-12-long-documents.md#the-memory-after-many-edits) take is not given back to Linux. A chapter alone takes 1 s to open and 420 MB. Numbers there start again in each
 chapter, which the table above has not.
 
 ### Numbers that wait
@@ -139,9 +139,15 @@ machine.
 | `decker-session`, `tests/long.rs` | the first pages before the others; a letter shown before the whole; only the pages looked at are drawn; a letter under 200 ms (2 s in a build for tests) | everywhere |
 | `decker-session`, `tests/long_talk.rs` | one page sent for a letter, for a slide added, at the opening; a letter under 150 ms (1.5 s) | everywhere |
 | `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 1.5 s, a formula 4 s, the PDF 5 s; one of 305 pages in chapter files: the same, a save 0.5 s, a chapter alone opened 5 s, a letter there 1 s, a formula 2 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
+| `decker-session`, `tests/settle.rs` | a program that waits for pages being typeset does not have them typeset twice: runs counted, no clock | everywhere |
 | `write/e2e/speed.test.mjs` | in the browser, 30 pages: a letter under 700 ms, few pages drawn | the browser tests |
 | `write/e2e/chapters.test.mjs` | in the browser, a thesis typeset by chapters: a letter leaves a later chapter as it was, a formula changes its numbers, the PDF has every page | the browser tests |
 | `write/e2e/app.smoke.mjs` | in the real window, some fifty pages: prints the time of a letter, under 1 s | the CI, Linux and Windows |
+
+**On Windows and macOS the limits of a release build are not set yet.** The CI runs `budgets.rs` there in a release build and
+prints the times (the step "Speed (printed only)" of the Windows installer job and of the macOS job); nothing fails on
+them. They are to be set once a few runs have said what is usual there. The limits of a build for tests hold on all
+three.
 
 What must stay true whatever is made faster: the pages after any edits are those of a document just opened
 (`tests/after.rs` for the pages and the PDF, `tests/parts.rs` by parts, `tests/long.rs` and `long_talk.rs` through the session).

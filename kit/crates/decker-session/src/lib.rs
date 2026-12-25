@@ -67,6 +67,7 @@ pub mod pdf_notes;
 mod places;
 mod project;
 mod put_whole;
+mod queue;
 mod recovery;
 mod requests;
 mod room;

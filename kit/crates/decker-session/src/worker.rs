@@ -26,7 +26,8 @@
 //!   requests ([`Request::Typeset`]). When keys came in the meantime, their echo is made again
 //!   on the new pages, and the whole is typeset again later: work is never piled up.
 //!
-//! Everything the thread does is a call to [`OpenDocument`], where the logic is.
+//! Everything the thread does is a call to [`OpenDocument`], where the logic is. How the pages are
+//! made and sent is in `worker/pages.rs`.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -40,9 +41,12 @@ use decker_typeset::Engine;
 
 use crate::folder::FolderError;
 use crate::open::{Done, OpenDocument, Outside};
-use crate::requests::Begun;
-use crate::requests::{Change, Event, Question, Request, Settled, Typeset};
+use crate::queue::Queue;
+use crate::requests::{Change, Event, Question, Request, Settled};
 use crate::typesetting::Typesetting;
+use crate::whole::State;
+
+mod pages;
 
 /// How long the thread waits for a request before looking after the files.
 pub(crate) const TICK: Duration = Duration::from_millis(500);
@@ -120,17 +124,19 @@ impl Session {
         // The first page does not wait for the spell checking.
         open.read_dictionaries_aside();
         let worker = Worker {
+            requests: Queue::new(received),
             open,
             engine,
             listener: Box::new(listener),
             stale: true,
             typesetting,
+            apart: None,
             kept: Instant::now(),
             settled,
         };
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
-        let thread = crate::room::spawn(move || worker.work(&received));
+        let thread = crate::room::spawn(move || worker.work());
         Ok((Session { requests, thread: Some(thread) }, recovery))
     }
 
@@ -250,6 +256,8 @@ impl Drop for Session {
 
 /// What lives on the thread.
 struct Worker {
+    /// What it is asked to do.
+    requests: Queue<Request>,
     /// The open document.
     open: OpenDocument,
     /// The typesetter.
@@ -260,6 +268,8 @@ struct Worker {
     stale: bool,
     /// When the whole document is typeset.
     typesetting: Typesetting<Request>,
+    /// The state of the document that another thread is typesetting, or was last.
+    apart: Option<State>,
     /// When a recovery copy was last looked after.
     kept: Instant,
     /// How the last typesetting came out, for [`Session::settle`].
@@ -269,19 +279,15 @@ struct Worker {
 impl Worker {
     /// The life of the thread: do what is asked; when nothing is, show what changed, have the
     /// whole typeset when it is time, and look after the files.
-    fn work(mut self, received: &Receiver<Request>) {
+    fn work(mut self) {
         loop {
             // With work waiting to be shown, only take what is already in the queue;
             // otherwise sleep until a request comes or it is time to look around.
             let dictionaries = self.open.awaits_dictionaries();
             let due = self.typesetting.due();
-            let next = if self.stale {
-                received.try_recv().map_err(|_| RecvTimeoutError::Timeout)
-            } else {
-                let rest = if dictionaries { SOON } else { TICK };
-                received.recv_timeout(due.map_or(rest, |due| due.min(rest)))
-            };
-            match next {
+            let rest = if dictionaries { SOON } else { TICK };
+            let wait = if self.stale { Duration::ZERO } else { due.map_or(rest, |due| due.min(rest)) };
+            match self.requests.next(wait) {
                 Ok(Request::Close) => break,
                 Ok(request) => self.guarded(|worker| worker.handle(request)),
                 Err(RecvTimeoutError::Timeout) if self.stale => self.guarded(Worker::show),
@@ -434,22 +440,6 @@ impl Worker {
         }
     }
 
-    /// Has the pages show the document as it is, typeset whole, before anything else is done.
-    fn catch_up(&mut self) {
-        if !self.open.is_settled() {
-            self.typeset_now();
-        } else if self.stale {
-            self.show_whole();
-        }
-    }
-
-    /// Typesets if the document changed, and tells a script how it came out.
-    fn settle(&mut self, answer: &Sender<Settled>) {
-        self.catch_up();
-        // The script may have stopped waiting.
-        let _ = answer.send(self.settled.clone());
-    }
-
     /// Tells what a command, an undo or a redo did.
     fn did(&mut self, done: Result<Option<Done>, String>) {
         match done {
@@ -469,101 +459,6 @@ impl Worker {
             Ok(()) => self.stale = true,
             Err(error) => self.emit(Event::Refused(error.to_string())),
         }
-    }
-
-    /// Shows what changed, as fast as it can be: see the start of this file.
-    fn show(&mut self) {
-        if self.open.is_settled() {
-            // Nothing to typeset: a save, a dictionary that came.
-            return self.show_whole();
-        }
-        if self.open.view().is_short() {
-            return self.typeset_now();
-        }
-        let started = Instant::now();
-        let first = self.open.view().geometry().is_none();
-        let echo = if first { self.open.preview(&self.engine) } else { self.open.echo(&self.engine) };
-        self.stale = false;
-        match echo {
-            Some(echo) => {
-                let took = started.elapsed().as_secs_f64() * 1e3;
-                log::debug!("echo shown: revision {}, {} patches, {took:.1} ms", echo.revision, echo.patches.len());
-                self.typesetting.changed(first);
-                self.emit(Event::Echo(echo));
-                self.emit_shown();
-            }
-            // A short document just opened.
-            None if first => self.typeset_now(),
-            // Nothing shows the change until the whole does.
-            None => self.typesetting.changed(true),
-        }
-    }
-
-    /// Typesets the document whole on this thread, and sends what changed.
-    fn typeset_now(&mut self) {
-        let whole = self.open.job().run(&self.engine);
-        self.open.take(whole);
-        self.show_whole();
-    }
-
-    /// Has the document as it is now typeset whole on another thread.
-    fn typeset_apart(&mut self) {
-        let job = self.open.job();
-        let sent = |whole: Option<_>| Request::Typeset(whole.map(|whole| Box::new(Typeset(whole))));
-        let run = move |engine: &Engine, session: &Sender<Request>| {
-            // The document may have been closed meanwhile: nobody receives.
-            let early = |early| drop(session.send(Request::Begun(Box::new(Begun(early)))));
-            job.run_showing(engine, Some(&early))
-        };
-        self.typesetting.start(run, sent);
-    }
-
-    /// Shows what the other thread has typeset so far: the chapter that was edited. The others
-    /// come when it is done.
-    fn begun(&mut self, begun: Begun) {
-        if self.open.take_early(begun.0) {
-            self.show();
-        }
-    }
-
-    /// Takes the pages typeset on the other thread.
-    fn typeset(&mut self, typeset: Option<Box<Typeset>>) {
-        self.typesetting.ended();
-        let Some(typeset) = typeset else { return self.failed() };
-        // Pages typeset on this thread since are newer.
-        if !self.open.take(typeset.0) {
-            return;
-        }
-        if self.open.is_settled() {
-            self.show_whole();
-        } else {
-            // Keys came in the meantime: they are shown on the new pages.
-            self.show();
-        }
-    }
-
-    /// Sends the pages as typeset whole, with everything there is to say about the document.
-    fn show_whole(&mut self) {
-        let started = Instant::now();
-        let delta = self.open.delta();
-        self.stale = false;
-        self.typesetting.settled();
-        log::debug!("document shown: revision {}, {:.1} ms", delta.revision, started.elapsed().as_secs_f64() * 1e3);
-        self.settled = Settled {
-            revision: delta.revision,
-            page_count: delta.page_count,
-            diagnostics: delta.diagnostics.clone(),
-            old_numbers: delta.old_numbers,
-        };
-        self.emit(Event::Delta(delta));
-        self.emit_shown();
-        self.open.keep_places();
-    }
-
-    /// Sends what to draw of the selection.
-    fn emit_shown(&mut self) {
-        let shown = self.open.shown();
-        self.emit(Event::Shown(shown));
     }
 
     /// Asks whether the dictionaries being read have come. When one has, the pages are sent

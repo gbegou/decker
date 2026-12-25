@@ -71,6 +71,11 @@ impl<R: Send + 'static> Typesetting<R> {
         self.running = false;
     }
 
+    /// Whether a run is going on.
+    pub(crate) fn is_running(&self) -> bool {
+        self.running
+    }
+
     /// How long until a run is to be started; `None` when none is.
     pub(crate) fn due(&self) -> Option<Duration> {
         let waiting = self.waiting.filter(|_| !self.running)?;

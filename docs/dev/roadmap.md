@@ -16,7 +16,9 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 A thesis of 300 pages was [measured](audits/2026-12-long-documents.md#a-thesis-of-300-pages-in-ten-chapters), whole and
 by its [chapter files](architecture/chapters.md). Left, if somebody misses it: a new section or a new citation in one
-chapter has the others typeset again (2 to 3 s, behind the person's back).
+chapter has the others typeset again (2 to 3 s, behind the person's back). To do: set the
+[limits for Windows and macOS](speed.md#the-budgets) from the times the CI prints, and see on Windows what becomes of
+[the memory after many edits](audits/2026-12-long-documents.md#the-memory-after-many-edits).
 
 ### Working with an AI agent: what is left
 

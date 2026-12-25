@@ -68,7 +68,8 @@ mistakes do not add up. What it cannot show (the layout, a page break, the text 
 line numbers or a template of its own) has none: the whole starts at once.
 
 **What reads the pages waits for the whole.** `Session::settle` typesets the document as it is on
-the spot; the export to PDF and the scripts go through it. An echo is only ever a drawing on the screen.
+the spot, or waits for the run that is going on when it is of the same document; the export to PDF and the scripts go
+through it. An echo is only ever a drawing on the screen.
 
 **The whole starts from the pages before** (`typeset_after`): the source keeps the numbers Typst knows its
 parts by, the labels do not depend on what comes before them, and the layout starts from the numbers of
@@ -227,7 +228,8 @@ holds every call after it. Nothing may fail in silence, then:
 | `open/pages.rs` | The pages of an `OpenDocument`: whole, echoed, looked at |
 | `open/input.rs`, `input/keys.rs`, `input/mouse.rs` | The selection, and what each key and click does |
 | `requests.rs` | What goes between an app and the thread: `Request`, `Event` |
-| `worker.rs` | `Session`: the thread, which only carries messages to an `OpenDocument` |
+| `worker.rs`, `queue.rs` | `Session`: the thread, which only carries messages to an `OpenDocument`; what it is asked, in order |
+| `worker/pages.rs` | How the thread has the pages made and sends them |
 | `project.rs` | A Typst project ([files](files.md#typst-projects)) |
 | `slides/` | A presentation: `OpenPresentation` and `SlideSession` ([slides](stage.md#the-session-of-a-presentation)) |
 
