@@ -53,6 +53,11 @@ impl Line {
     }
 }
 
+/// Whether words of a color would be lost on white paper.
+fn is_light(color: Color) -> bool {
+    [color.red, color.green, color.blue].iter().all(|part| *part > 0xC0)
+}
+
 impl Importer<'_> {
     /// Reads a paragraph, or any element that holds runs, into a new line.
     pub(super) fn line(&mut self, node: Node<'_, '_>) -> Line {
@@ -177,6 +182,10 @@ impl Importer<'_> {
                 self.math(element, line);
                 continue;
             }
+            if super::graphics::is_choice(element) {
+                self.flush(line, &mut characters, &style);
+                self.choice(element, line);
+            }
             if element.tag_name().namespace() != Some(W) {
                 continue;
             }
@@ -216,7 +225,7 @@ impl Importer<'_> {
     }
 
     /// What a run holds besides characters: a field's parts, a note's mark, a drawing.
-    fn atom(&mut self, node: Node<'_, '_>, line: &mut Line) {
+    pub(super) fn atom(&mut self, node: Node<'_, '_>, line: &mut Line) {
         match node.tag_name().name() {
             "fldChar" => self.field_character(node, line),
             "instrText" | "delInstrText" => {
@@ -279,7 +288,9 @@ impl Importer<'_> {
             },
             color: value(properties, "color")
                 .filter(|color| *color != "auto" && *color != "000000")
-                .and_then(|color| Color::from_hex(&format!("#{color}")).map(Paint::Fixed)),
+                .and_then(|color| Color::from_hex(&format!("#{color}")))
+                .filter(|color| !(self.in_box && is_light(*color)))
+                .map(Paint::Fixed),
             highlight: highlight(properties).map(Paint::Fixed),
             named: own,
             link: self.link.clone(),

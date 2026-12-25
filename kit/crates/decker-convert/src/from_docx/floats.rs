@@ -14,8 +14,9 @@ use decker_doc::{BlockAttrs, BlockKind, Code, Crop, Equation, Figure, Paragraph,
 use decker_text::{Inline, InlineKind, Text};
 use roxmltree::Node;
 
+use super::graphics::is_boxed;
 use super::inline::Line;
-use super::package::{A, PIC, R, V, WP};
+use super::package::{is, A, PIC, R, V, WP};
 use super::{text, File, Importer};
 
 /// The resolution of a picture that does not say its own, as decker's export takes it.
@@ -30,8 +31,8 @@ const POINTS_PER_EMU: f64 = 1.0 / 12_700.0;
 /// A picture of the text, as Word draws it.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Drawing {
-    /// The part of the package that holds its file: `word/media/image1.png`.
-    pub part: String,
+    /// Where its file is.
+    pub source: Source,
     /// Its width on the page, in points, when the file says.
     pub width: Option<f64>,
     /// Its description, for who cannot see it.
@@ -40,6 +41,20 @@ pub(super) struct Drawing {
     pub name: String,
     /// What is cut off each edge, as shares of the picture: left, top, right, bottom.
     pub crop: [f64; 4],
+}
+
+/// Where the file of a picture is.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Source {
+    /// In a part of the package: `word/media/image1.png`.
+    Part(String),
+    /// Among the files to write already: a drawing made of a chart or a diagram.
+    Made {
+        /// Its folder: `figures/chart1.drawing`.
+        drawing: String,
+        /// Its natural width, in points.
+        width: f64,
+    },
 }
 
 /// A caption read, waiting for its figure, table or listing.
@@ -56,19 +71,21 @@ pub(super) struct Caption {
 }
 
 impl Importer<'_> {
-    /// A DrawingML drawing (`<w:drawing>`): its file, size, description and crop.
+    /// A DrawingML drawing (`<w:drawing>`): its file, size, description and crop. `None` for
+    /// one that is not a picture, a chart or a diagram, which is said unless it is a text box,
+    /// whose paragraphs are read with those of the text.
     pub(super) fn drawing(&mut self, node: Node<'_, '_>) -> Option<Drawing> {
-        let blip = node.descendants().find(|inner| inner.has_tag_name((A, "blip")));
+        let own = |inner: &Node<'_, '_>| inner.has_tag_name((A, "blip")) && !is_boxed(*inner, node);
+        let blip = node.descendants().find(own);
         let id = blip.and_then(|blip| blip.attribute((R, "embed")).or_else(|| blip.attribute((R, "link"))));
         let Some(part) = id.and_then(|id| self.relationships.get(id)).filter(|link| !link.external) else {
-            let what = if node.descendants().any(|inner| inner.tag_name().name() == "chart") {
-                "Some charts were left out. In Word, paste them as pictures, then import again."
-            } else {
-                "Some drawings (shapes or SmartArt) were left out. In Word, paste them as pictures, then import \
-                 again."
-            };
-            self.once("docx.drawing", what);
-            return None;
+            let graphic = self.graphic(node);
+            if graphic.is_none() && !node.descendants().any(|inner| is(inner, "txbxContent")) {
+                let what = "Some shapes, or charts of a kind decker does not read, were left out. In Word, paste them \
+                            as pictures, then import again.";
+                self.once("docx.drawing", what);
+            }
+            return graphic;
         };
         let extent = node.descendants().find(|inner| inner.has_tag_name((WP, "extent")));
         let width = extent.and_then(|extent| extent.attribute("cx")).and_then(|cx| cx.parse::<f64>().ok());
@@ -80,7 +97,7 @@ impl Importer<'_> {
             value.unwrap_or(0.0) / 100_000.0
         };
         Some(Drawing {
-            part: part.target.clone(),
+            source: Source::Part(part.target.clone()),
             width: width.map(|cx| cx * POINTS_PER_EMU),
             description: properties.and_then(|node| node.attribute("descr")).unwrap_or_default().trim().to_string(),
             name: name.and_then(|node| node.attribute("name")).unwrap_or_default().to_string(),
@@ -90,12 +107,13 @@ impl Importer<'_> {
 
     /// A picture of VML (`<w:pict>`, `<w:object>`), as older files have.
     pub(super) fn vml(&mut self, node: Node<'_, '_>) -> Option<Drawing> {
-        let data = node.descendants().find(|inner| inner.has_tag_name((V, "imagedata")))?;
+        let own = |inner: &Node<'_, '_>| inner.has_tag_name((V, "imagedata")) && !is_boxed(*inner, node);
+        let data = node.descendants().find(own)?;
         let id = data.attribute((R, "id"))?;
         let part = self.relationships.get(id)?.target.clone();
         let title = data.attribute((attr_namespace(), "title")).or_else(|| data.attribute("title"));
         Some(Drawing {
-            part,
+            source: Source::Part(part),
             width: None,
             description: title.unwrap_or_default().to_string(),
             name: String::new(),
@@ -106,7 +124,15 @@ impl Importer<'_> {
     /// The picture of a drawing, its file written beside the document, and its natural
     /// width in points; `None` when its file is not in the package.
     pub(super) fn picture(&mut self, drawing: &Drawing) -> Option<(Picture, f64)> {
-        let Some(bytes) = self.package.bytes(&drawing.part).map(<[u8]>::to_vec) else {
+        let part = match &drawing.source {
+            Source::Part(part) => part.clone(),
+            Source::Made { drawing: source, width } => {
+                let picture =
+                    Picture { source: source.clone(), alt: drawing.description.clone(), ..Picture::default() };
+                return Some((picture, *width));
+            }
+        };
+        let Some(bytes) = self.package.bytes(&part).map(<[u8]>::to_vec) else {
             self.once("docx.picture", "Some pictures are missing: the file only links to them.");
             return None;
         };
@@ -114,11 +140,18 @@ impl Importer<'_> {
         if let Some(name) = self.kept.pictures.get(&crc32fast::hash(&bytes)) {
             drawing.name.clone_from(name);
         }
-        let source = match self.written.get(&drawing.part) {
+        if matches!(extension(&part).as_deref(), Some("emf" | "wmf")) {
+            self.once(
+                "docx.metafile",
+                "Some pictures are in a format of Windows (EMF or WMF) that decker does not show. In Word, save them as \
+                 PNG or SVG pictures, and insert those in their place.",
+            );
+        }
+        let source = match self.written.get(&part) {
             Some(name) => name.clone(),
             None => {
-                let name = self.file_name(&drawing);
-                self.written.insert(drawing.part.clone(), name.clone());
+                let name = self.file_name(&drawing.name, &part);
+                self.written.insert(part, name.clone());
                 self.files.push(File { name: name.clone(), content: bytes.clone() });
                 name
             }
@@ -145,22 +178,17 @@ impl Importer<'_> {
     /// The name to write a picture's file under: its own name when decker's export gave
     /// it one (a path inside the folder, with the extension of the file), else the name
     /// of its part in `media/`.
-    fn file_name(&self, drawing: &Drawing) -> String {
-        // A JPEG's extension is written two ways.
-        let extension = |name: &str| {
-            let found = name.rsplit_once('.').map(|(_, extension)| extension.to_lowercase());
-            found.map(|extension| if extension == "jpeg" { String::from("jpg") } else { extension })
-        };
-        let own = drawing.name.trim();
+    fn file_name(&self, own: &str, part: &str) -> String {
+        let own = own.trim();
         let inside = !own.starts_with('/')
             && !own.contains(['\\', ':'])
             && own.split('/').all(|part| !part.is_empty() && part != "." && part != "..");
-        let safe = inside && extension(own).is_some() && extension(own) == extension(&drawing.part);
+        let safe = inside && extension(own).is_some() && extension(own) == extension(part);
         let taken = |name: &str| self.files.iter().any(|file| file.name == name);
         if safe && !taken(own) {
             return own.to_string();
         }
-        let file = drawing.part.rsplit('/').next().unwrap_or("picture");
+        let file = part.rsplit('/').next().unwrap_or("picture");
         let mut name = format!("media/{file}");
         let mut rank = 2;
         while taken(&name) {
@@ -323,6 +351,12 @@ impl Importer<'_> {
 /// The namespace of Office's attributes on VML (`o:title`).
 fn attr_namespace() -> &'static str {
     "urn:schemas-microsoft-com:office:office"
+}
+
+/// The extension of a name, in lower case; `jpg` for a JPEG, which is written two ways.
+fn extension(name: &str) -> Option<String> {
+    let found = name.rsplit_once('.').map(|(_, extension)| extension.to_lowercase());
+    found.map(|extension| if extension == "jpeg" { String::from("jpg") } else { extension })
 }
 
 /// A length in points rounded to hundredths.

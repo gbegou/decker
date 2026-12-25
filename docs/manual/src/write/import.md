@@ -26,6 +26,15 @@ names.
 What usually needs a look after a LaTeX import: commands of your own that do something unusual, figures
 drawn in LaTeX (TikZ), and tables with much hand-made spacing.
 
+From a Word file:
+
+- a **chart** becomes a drawing. Double-click it, then select the chart: its numbers are in a table at the top of
+  its Typst source. The worksheet behind the chart is not kept. The newer kinds of charts (waterfall, treemap,
+  sunburst…) come as pictures;
+- **SmartArt** becomes a drawing made of shapes, each with its text;
+- the text of a **text box** is placed after the paragraph the box stood beside;
+- other shapes drawn in Word are left out, and the message says so. Paste them as pictures in Word first.
+
 PowerPoint files are imported in [decker Stage](../stage/reuse.md#from-powerpoint).
 
 To import many files, use the [command line](../command-line.md):

@@ -19,11 +19,12 @@
 //! drawn shape a [`decker_slides::Shape`] (rectangles, ellipses, lines, arrows, paths),
 //! a picture a [`decker_slides::PictureBox`] with its crop, mask and flipping, a table a
 //! [`decker_slides::TableBox`], a group a [`decker_slides::Group`], a text box of one
-//! formula a [`decker_slides::Formula`]. Formulas are read from Office math
+//! formula a [`decker_slides::Formula`], a chart a [`decker_slides::TypstBox`], a SmartArt
+//! diagram the group of its shapes. Formulas are read from Office math
 //! ([`crate::math::from_omml`]); the slide number field is `{{number}}`.
 //!
-//! Reading never fails on what PowerPoint wrote: what is not understood (charts,
-//! SmartArt, embedded objects, ink, sound) is left out and said, as a [`Diagnostic`]
+//! Reading never fails on what PowerPoint wrote: what is not understood
+//! (embedded objects, ink, sound) is left out and said, as a [`Diagnostic`]
 //! whose code starts with `pptx.` and whose message names the slide.
 //!
 //! # What comes back different from decker's own export
@@ -76,13 +77,21 @@
 //! | `text.rs` | text bodies: paragraphs, runs, fields, formulas |
 //! | `pictures.rs` | pictures, videos and their files |
 //! | `tables.rs` | tables |
+//! | `presets.rs` | the outlines of ready-made shapes, as paths |
+//! | `charts/` | charts, as Typst; Word's too |
+//! | `smartart.rs` | SmartArt, as the shapes it was drawn with; Word's too |
+//! | `outline.rs` | SmartArt without its shapes, as Typst |
 //! | `builds.rs` | animations as builds, and transitions |
 
 mod builds;
+mod charts;
 mod master;
+mod outline;
 mod pictures;
+mod presets;
 mod shapes;
 mod slides;
+pub(crate) mod smartart;
 mod tables;
 mod text;
 mod xml;
@@ -190,16 +199,7 @@ pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
         .ok_or_else(|| ConvertError::NotPowerPoint(String::from("it has no ppt/presentation.xml")))?;
     let tree = roxmltree::Document::parse(&text)
         .map_err(|error| ConvertError::NotPowerPoint(format!("ppt/presentation.xml is not well formed: {error}")))?;
-    let mut reader = Reader {
-        package: &package,
-        presentation: Presentation::new(),
-        masters: HashMap::new(),
-        layouts: HashMap::new(),
-        files: Vec::new(),
-        written: HashMap::new(),
-        diagnostics: Vec::new(),
-        said: BTreeSet::new(),
-    };
+    let mut reader = Reader::new(&package);
     // The properties come first: the language of the presentation tells which runs have a
     // language of their own.
     reader.properties();
@@ -228,7 +228,29 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     Ok(imported)
 }
 
-impl Reader<'_> {
+/// The colors of a part of theme; none when it is not there.
+fn scheme_of(package: &Package, theme: Option<&str>) -> Scheme {
+    let text = theme.and_then(|part| package.text(part)).unwrap_or_default();
+    let Ok(tree) = roxmltree::Document::parse(&text) else { return Scheme::default() };
+    let colors = xml::descendant(tree.root_element(), xml::A, "clrScheme");
+    colors.map(Scheme::read).unwrap_or_default()
+}
+
+impl<'p> Reader<'p> {
+    /// A reader of a package, with nothing read.
+    fn new(package: &'p Package) -> Reader<'p> {
+        Reader {
+            package,
+            presentation: Presentation::new(),
+            masters: HashMap::new(),
+            layouts: HashMap::new(),
+            files: Vec::new(),
+            written: HashMap::new(),
+            diagnostics: Vec::new(),
+            said: BTreeSet::new(),
+        }
+    }
+
     /// Reports something about a place of the presentation ("Slide 3").
     fn warn(&mut self, place: &str, code: &'static str, message: &str) {
         self.diagnostics.push(Diagnostic::warning(code, Place::Document, format!("{place}: {message}")));

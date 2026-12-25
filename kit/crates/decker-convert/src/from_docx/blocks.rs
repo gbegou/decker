@@ -89,6 +89,7 @@ impl Importer<'_> {
         } else if !in_contents && !matches!(role, Role::ContentsEntry | Role::ContentsTitle) {
             self.paragraph_with_breaks(node, role, line);
         }
+        self.boxed(node);
         if let Some(section) = properties.and_then(|properties| child(properties, "sectPr")) {
             self.section_end(section);
         }

@@ -74,7 +74,7 @@
 //!
 //! # What is not read
 //!
-//! Charts and SmartArt (said, and left out), text boxes and shapes, the layout of a
+//! Shapes that are not in a SmartArt diagram (said, and left out), the layout of a
 //! co-author's file (page, margins, fonts, columns, numbering patterns), and a list of
 //! entries typed as text, which stays text.
 //!
@@ -95,6 +95,7 @@
 //! | `citations.rs` | the citations of decker's export, gathered with their brackets |
 //! | `bibliography.rs` | the entries of reference managers, as BibTeX |
 //! | `floats.rs` | figures, pictures, captions and displayed formulas |
+//! | `graphics.rs` | charts and SmartArt as drawings; text boxes |
 //! | `tables.rs` | tables, and the tables that hold a formula or panels |
 //! | `comments.rs` | `word/comments.xml` and the threads of replies |
 //! | `labels.rs` | bookmarks made labels, and references pointed at them |
@@ -108,6 +109,7 @@ mod comments;
 mod fields;
 mod floats;
 mod front;
+mod graphics;
 mod heads;
 mod inline;
 mod kept;
@@ -227,6 +229,8 @@ struct Importer<'p> {
     /// The rank in [`Importer::blocks`] of the last figure, table or listing, while it
     /// may still take a caption.
     last_float: Option<usize>,
+    /// Whether the text read is that of a text box, whose light words were on a dark ground.
+    in_box: bool,
     /// The files to write beside the document.
     files: Vec<File>,
     /// The name each part of the package was written under, by the part's name.
@@ -334,6 +338,7 @@ impl<'p> Importer<'p> {
             notes: HashMap::new(),
             pending_caption: None,
             last_float: None,
+            in_box: false,
             files: Vec::new(),
             written: HashMap::new(),
             text_width: USUAL_TEXT_WIDTH,
@@ -500,6 +505,8 @@ impl<'p> Importer<'p> {
 mod tests;
 #[cfg(test)]
 mod tests_back;
+#[cfg(test)]
+mod tests_graphics;
 #[cfg(test)]
 mod tests_languages;
 #[cfg(test)]

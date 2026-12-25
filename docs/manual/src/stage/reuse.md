@@ -16,3 +16,6 @@ The pictures, the notations and the entries they cite come too.
 
 **Import PowerPoint…**, on the start screen or in the File menu, makes a new presentation from a `.pptx`, with its
 layouts, notes, builds and transitions. A message lists what could not be imported.
+
+A chart becomes a Typst element: its numbers are in a table at the top of its source. SmartArt becomes a group of
+shapes, each with its text.

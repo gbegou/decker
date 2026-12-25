@@ -3,8 +3,8 @@
 //! A shape tree (`p:spTree`) lists, from the back: `p:sp` (a text box, a placeholder or
 //! a drawn shape, with its text), `p:cxnSp` (a connector, read as a line or an arrow),
 //! `p:pic` (a picture or a video, `pictures.rs`), `p:graphicFrame` (a table, `tables.rs`;
-//! a chart, a diagram or an embedded object, which are reported) and `p:grpSp` (a group
-//! and its own tree).
+//! a chart or a SmartArt diagram, `charts/` and `smartart.rs`; an embedded object, reported)
+//! and `p:grpSp` (a group and its own tree).
 //!
 //! Each has a frame (`a:xfrm`) in English Metric Units: on a slide they become points;
 //! inside a group they are in the group's own space (`a:chOff`, `a:chExt`) and become
@@ -19,7 +19,7 @@ use roxmltree::Node;
 
 use super::master::{kind_of, placeholder_of, Spot};
 use super::xml::{child, children, descendant, is, number, on, A, P};
-use super::{Reader, Sheet};
+use super::{presets, Reader, Sheet};
 
 /// The words decker's export writes in the placeholder of a Typst element.
 const TYPST_WORDS: &str = "Typst drawing";
@@ -248,6 +248,16 @@ impl Reader<'_> {
             "ellipse" => ShapeKind::Ellipse,
             "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "curvedConnector3" => ShapeKind::Line,
             other => {
+                let drawn = properties.and_then(|properties| {
+                    let (width, height) = presets::frame_size(properties);
+                    presets::outline(properties, width, height)
+                });
+                if let Some(path) = drawn {
+                    shape.path = path;
+                    shape.closed = true;
+                    shape.kind = ShapeKind::Path;
+                    return shape;
+                }
                 let message = format!("An unsupported shape ({other}) was converted to a rectangle.");
                 self.warn(&sheet.place, "pptx.geometry", &message);
                 ShapeKind::Rectangle
@@ -293,16 +303,31 @@ impl Reader<'_> {
         Some(Read { id, attrs, kind: ElementKind::Group(Group { elements }) })
     }
 
-    /// A graphic frame: a table, or what decker does not read (a chart, a diagram, an
-    /// embedded object), reported.
+    /// A graphic frame: a table, a chart, a SmartArt diagram, or what decker does not read
+    /// (an embedded object), reported.
     fn graphic_frame(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
         let data = descendant(node, A, "graphicData");
         let uri = data.and_then(|data| data.attribute("uri")).unwrap_or_default();
         if uri.ends_with("/table") {
             return self.table(sheet, node, space);
         }
+        let place = child(node, P, "xfrm");
+        // Its size on the slide: that of the frame in a group is in the units of the group.
+        let (own, _) = place.map(|xfrm| frame(xfrm, &Space::SLIDE)).unwrap_or_default();
+        let read = data.and_then(|data| self.chart_or_diagram(sheet, data, (own.width, own.height)));
+        if let Some(kind) = read {
+            let (id, mut attrs, _) = identity(node);
+            attrs.rect = place.map(|xfrm| frame(xfrm, space).0).unwrap_or_default();
+            if uri.ends_with("/chart") {
+                let message =
+                    "Charts were converted to Typst elements: their numbers are in their source, no longer in \
+                               a worksheet.";
+                self.once(&sheet.place, "pptx.chart", message);
+            }
+            return Some(Read { id, attrs, kind });
+        }
         let what = if uri.contains("chart") {
-            "A chart"
+            "A chart of a kind decker does not read"
         } else if uri.contains("diagram") {
             "A SmartArt diagram"
         } else if uri.contains("ole") {
@@ -310,7 +335,8 @@ impl Reader<'_> {
         } else {
             "An unsupported graphic"
         };
-        self.warn(&sheet.place, "pptx.graphic", &format!("{what} is left out."));
+        let message = format!("{what} was left out. In PowerPoint, paste it as a picture, then import again.");
+        self.warn(&sheet.place, "pptx.graphic", &message);
         None
     }
 

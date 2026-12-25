@@ -30,8 +30,9 @@ chapter has the others typeset again (2 to 3 s, behind the person's back). To do
 
 - `decker copy` (slides from one presentation into another), `decker pack` and
   `unpack`, the notations' commands.
-- Leftovers of the importers: Word's charts and SmartArt; PowerPoint's table styles
-  and symbol fonts (Wingdings); LaTeX's formula macros as notations, a paper's own
+- Leftovers of the importers: Word's shapes drawn by hand (their text is read), its charts
+  of the kinds of Office 2016 (read as pictures) and its EMF pictures (nothing here draws
+  them); PowerPoint's table styles and symbol fonts (Wingdings); LaTeX's formula macros as notations, a paper's own
   `.sty` files, `longtable` on export.
 - Length of imported journal papers: figures stay where they are written (LaTeX floats
   them to the top of a column), which costs a page or two in two columns.

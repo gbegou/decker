@@ -123,6 +123,16 @@ Two things are particular to Word, because Word is where co-authors are:
   (`docx/kept.rs`), which Word carries along when it saves, and the importer reads it
   (`from_docx/kept.rs`).
 
+Charts and SmartArt are the same parts in a Word and in a PowerPoint file, so one code reads
+both (`from_pptx/charts/`, `from_pptx/smartart.rs`). A chart becomes the source of a Typst element
+drawn by cetz-plot, its numbers in a table at the top; a SmartArt diagram becomes the shapes
+Office drew it with last, which the file holds. In a document each is a drawing
+(`figures/chart1.drawing`). Shapes, not a picture: a person who imports a file goes on
+working on it. On a slide, a color of SmartArt that the file
+names as the theme's own stays one (its words, most often; Office writes the fills with a change of
+hue, which makes them fixed). Charts, and all that comes from Word, have fixed colors. The worksheet behind a
+chart is not kept.
+
 The LaTeX importer is checked on real papers: `kit/tests/arxiv/` holds the list of
 papers, the results of the code the Kit replaces, and `run.sh`, which makes the same
 table with the Kit.

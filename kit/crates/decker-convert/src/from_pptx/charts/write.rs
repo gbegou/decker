@@ -1,0 +1,472 @@
+//! The Typst of charts with axes: columns and bars, lines, areas, points.
+//!
+//! The source starts with what a person would change: the names of the series, their colors
+//! and the numbers, in a table with a row for each category. The drawing under it takes all it
+//! shows from there, so that a number, or a row, can be changed alone.
+
+use std::fmt::Write as _;
+
+use decker_text::Color;
+
+use super::{Axis, Chart, Grouping, Kind, Plot, Series};
+
+/// Points in a centimeter, the unit of cetz.
+pub(super) const CENTIMETER: f64 = 28.35;
+
+/// The size of the words the other sizes here are given for, in points.
+pub(super) const WORDS: f64 = 9.0;
+
+/// The width of a character of that size, in points, on the average.
+const CHARACTER: f64 = 4.7;
+
+/// The height of a line of words, in points.
+const LINE: f64 = 11.0;
+
+/// The room of the numbers under or beside an axis, in points.
+const NUMBERS: f64 = 16.0;
+
+/// The smallest side a plot is drawn with, in centimeters.
+const SMALLEST: f64 = 1.5;
+
+/// The source of a chart with axes, in a box of `size` points.
+pub(super) fn axes(chart: &Chart, size: (f64, f64)) -> String {
+    let mut plots = chart.plots.clone();
+    // Bars first: they take their colors by their rank in the plot, and lines are drawn over them.
+    plots.sort_by_key(|plot| plot.kind != Kind::Bars);
+    let points = plots.iter().all(|plot| plot.kind == Kind::Points);
+    let mut out = head("plot", chart.words);
+    let series: Vec<&Series> = plots.iter().flat_map(|plot| &plot.series).collect();
+    let names: Vec<String> = series.iter().map(|series| series.name.clone()).collect();
+    names_and_colors(&mut out, &names, &series.iter().map(|series| series.color).collect::<Vec<_>>());
+    if points {
+        pairs(&mut out, &series);
+    } else {
+        rows(&mut out, &series);
+        helpers(&mut out, &plots);
+    }
+    out.push_str(STEP);
+    let legend = chart.legend && names.iter().any(|name| !name.is_empty());
+    out.push_str("#align(center)[\n");
+    title(&mut out, &chart.title);
+    out.push_str("  #canvas({\n    draw.set-style(axes: (stroke: 0.5pt + gray, grid: (stroke: 0.4pt + silver)))\n");
+    out.push_str("    plot.plot(\n");
+    options(&mut out, chart, &plots, room(chart, &series, size, legend), points);
+    out.push_str("      {\n");
+    let mut rank = 1;
+    for plot in &plots {
+        if points {
+            dots(&mut out, plot, &mut rank);
+        } else {
+            drawn(&mut out, plot, &mut rank);
+        }
+    }
+    out.push_str("      },\n    )\n  })\n");
+    if legend {
+        out.push_str(LEGEND);
+    }
+    out.push_str("]\n");
+    out
+}
+
+/// The legend, under the chart: a square of its color before the name of each series.
+pub(super) const LEGEND: &str = "\n  #for (name, color) in names.zip(colors) [#box(width: 0.7em, height: 0.7em, \
+     fill: color)~#name#h(1.2em, weak: true)]\n";
+
+/// The function that chooses the distance between the marks of an axis.
+const STEP: &str = "\
+// The distance between the marks of an axis with `values` and room for `marks` marks: 1, 2 or 5
+// times a power of ten.
+#let step(values, marks) = {
+  let least = (calc.max(..values) - calc.min(..values)) / marks
+  if least <= 0 { return auto }
+  let power = calc.pow(10.0, calc.floor(calc.log(least)))
+  (1, 2, 5, 10).map(times => times * power).find(step => step >= least * 0.999)
+}
+";
+
+/// The start of every source: what it is, the packages, the size of the words in points. `parts`
+/// are the parts of cetz-plot used.
+pub(super) fn head(parts: &str, words: f64) -> String {
+    format!(
+        "// A chart, read from an Office file. Its numbers are below: change them, and the drawing follows.\n\
+         #import \"@preview/cetz:0.5.2\": canvas, draw\n#import \"@preview/cetz-plot:0.1.4\": {parts}\n\
+         #set text(size: {words}pt)\n#set par(justify: false, \
+         spacing: 0.8em, leading: 0.45em)\n"
+    )
+}
+
+/// The lists of the names of the series and of their colors.
+pub(super) fn names_and_colors(out: &mut String, names: &[String], colors: &[Color]) {
+    let names: String = names.iter().map(|name| format!("{}, ", string(name))).collect();
+    let colors: String = colors.iter().map(|color| format!("rgb(\"{}\"), ", color.to_hex())).collect();
+    let _ = writeln!(out, "#let names = ({})\n#let colors = ({})", names.trim_end(), colors.trim_end());
+}
+
+/// The title of a chart, on a line of its own.
+pub(super) fn title(out: &mut String, title: &str) {
+    if !title.is_empty() {
+        let _ = writeln!(out, "  #text(size: 1.2em, weight: \"bold\", {})\n", string(title));
+    }
+}
+
+/// The table of the numbers: the name of each category, then its value in each series.
+fn rows(out: &mut String, series: &[&Series]) {
+    let count = series.iter().map(|series| series.values.len()).max().unwrap_or(0);
+    out.push_str(
+        "// A row for each category: its name, then its value in each series (none: no value).\n#let data = (\n",
+    );
+    for at in 0..count {
+        let name = series.iter().find_map(|series| series.labels.get(at).filter(|name| !name.is_empty()));
+        // Categories without names are counted, as Office does.
+        let name = name.cloned().unwrap_or_else(|| (at + 1).to_string());
+        let _ = write!(out, "  ({}", string(&name));
+        for series in series {
+            let _ = write!(out, ", {}", number(series.values.get(at).copied().flatten()));
+        }
+        out.push_str("),\n");
+    }
+    out.push_str(")\n");
+}
+
+/// The points of a chart of points: a list of pairs for each series.
+fn pairs(out: &mut String, series: &[&Series]) {
+    out.push_str("// The points of each series: across, then up.\n#let data = (\n");
+    for series in series {
+        // Without a number across, points are counted, as Office does.
+        let counted = series.places.iter().all(Option::is_none);
+        out.push_str("  (");
+        for (at, value) in series.values.iter().enumerate() {
+            let place = if counted { Some((at + 1) as f64) } else { series.places.get(at).copied().flatten() };
+            if let (Some(place), Some(value)) = (place, value) {
+                let _ = write!(out, "({}, {}), ", number(Some(place)), number(Some(*value)));
+            }
+        }
+        out.push_str("),\n");
+    }
+    out.push_str(")\n");
+}
+
+/// The functions that take the points of a line, the heights of bars and the tops of stacked
+/// series out of the table; only those the chart uses.
+fn helpers(out: &mut String, plots: &[Plot]) {
+    let lines = |plot: &Plot| plot.kind != Kind::Bars;
+    if plots.iter().any(|plot| lines(plot) && plot.grouping == Grouping::Apart) {
+        out.push_str(
+            "// The points of the series in column `k` of the table.\n#let points(k) = data.enumerate().filter(((i, row)) \
+             => row.at(k) != none).map(((i, row)) => (i, row.at(k)))\n",
+        );
+    }
+    if plots.iter().any(|plot| plot.grouping == Grouping::Apart) {
+        out.push_str(
+            "// All the values of the columns `from` to `to`.\n#let values(from, to) = data.map(row => row.slice(from, to + \
+             1).filter(v => v != none)).flatten()\n",
+        );
+    }
+    if plots.iter().any(|plot| plot.grouping == Grouping::Stacked) {
+        out.push_str(
+            "// The sum of the columns `from` to `to`, row by row.\n#let sums(from, to) = data.map(row => row.slice(from, to + \
+             1).filter(v => v != none).sum(default: 0))\n",
+        );
+    }
+    if plots.iter().any(|plot| plot.kind == Kind::Bars) {
+        out.push_str(
+            "// The values of the columns `from` to `to` of the table, for bars.\n#let bars(from, to) = \
+             data.enumerate().map(((i, row)) => (i, ..row.slice(from, to + 1).map(v => if v == none { 0 } else { v })))\n",
+        );
+    }
+    if plots.iter().any(|plot| lines(plot) && plot.grouping != Grouping::Apart) {
+        out.push_str(
+            "// The points of the series in column `k`, on top of those from column `from`; `of` columns are the whole.\n\
+             #let stacked(from, k, of: none) = data.enumerate().map(((i, row)) => {\n  let sum(to) = row.slice(from, to + \
+             1).filter(v => v != none).sum(default: 0)\n  (i, if of == none { sum(k) } else { 100 * sum(k) / calc.max(sum(of), \
+             1e-9) })\n})\n",
+        );
+    }
+}
+
+/// The room left for the plot itself, in centimeters, once the words around it have theirs;
+/// and how wide the name of a category may be, in centimeters.
+struct Room {
+    /// The width of the plot.
+    width: f64,
+    /// The height of the plot.
+    height: f64,
+    /// The width of the name of a category.
+    name: f64,
+    /// One name in so many is written.
+    every: usize,
+    /// About how many marks the axis of the values has room for.
+    marks: usize,
+    /// About how many marks the horizontal axis of a chart of points has room for.
+    marks_along: usize,
+}
+
+/// Works out the room of the plot in a box of `size` points.
+fn room(chart: &Chart, series: &[&Series], size: (f64, f64), legend: bool) -> Room {
+    // The words are measured at one size: the box is made smaller for larger words.
+    let scale = chart.words / WORDS;
+    let (width, height) = (size.0 / scale, size.1 / scale);
+    let across = chart.plots.first().is_some_and(|plot| plot.across);
+    let points = chart.plots.iter().all(|plot| plot.kind == Kind::Points);
+    let count = series.iter().map(|series| series.values.len()).max().unwrap_or(1).max(1);
+    let longest = series.iter().flat_map(|series| &series.labels).map(|name| name.chars().count()).max().unwrap_or(1);
+    let longest = longest as f64 * CHARACTER;
+    // The longest word cannot be cut: names are left out until those that stay have its room.
+    let words = series.iter().flat_map(|series| &series.labels).flat_map(|name| name.split_whitespace());
+    let word = words.map(|word| word.chars().count()).max().unwrap_or(1) as f64 * CHARACTER;
+    let titled = |axis: &Axis| if axis.title.is_empty() { 0.0 } else { LINE + 3.0 };
+    let (beside, under) = if across { (&chart.along, &chart.values) } else { (&chart.values, &chart.along) };
+    // Beside: the numbers of the values, or the names of bars.
+    let names = if across { longest.min(width * 0.35) } else { 2.0 * NUMBERS };
+    let second = chart.second.as_ref().map_or(8.0, |axis| 2.0 * NUMBERS + titled(axis));
+    let plot_width = (width - names - titled(beside) - 6.0 - second).max(SMALLEST * CENTIMETER);
+    let one = plot_width / count as f64;
+    let every = if across || points { 1 } else { ((word / one).ceil() as usize).clamp(1, count) };
+    let slot = one * every as f64;
+    let lines = if across || points { 1.0 } else { (longest / slot.max(CHARACTER)).ceil().clamp(1.0, 3.0) };
+    let heading = if chart.title.is_empty() { 0.0 } else { LINE * 1.2 + 6.0 };
+    let key = if legend { LINE + 8.0 } else { 0.0 };
+    let plot_height = height - heading - key - titled(under) - lines * LINE - 8.0;
+    Room {
+        width: plot_width / CENTIMETER * scale,
+        height: (plot_height / CENTIMETER).max(SMALLEST) * scale,
+        name: if across { names } else { slot * 0.95 } / CENTIMETER * scale,
+        every,
+        marks: if across { marks(plot_width, longest_number(chart, series)) } else { marks(plot_height, 1.6 * LINE) },
+        marks_along: marks(plot_width, 2.0 * NUMBERS),
+    }
+}
+
+/// The options of the plot: its size, its axes, the colors of bars.
+fn options(out: &mut String, chart: &Chart, plots: &[Plot], room: Room, points: bool) {
+    let (width, height) = (round(room.width), round(room.height));
+    let _ = writeln!(
+        out,
+        "      size: ({width}, {height}),\n      axis-style: \"scientific-auto\",\n      legend: none, fill-below: \
+         false,"
+    );
+    out.push_str("      plot-style: i => (stroke: none, fill: colors.at(calc.rem(i, colors.len()))),\n");
+    let across = plots.first().is_some_and(|plot| plot.across);
+    let (along, values) = if across { ("y", "x") } else { ("x", "y") };
+    if points {
+        let mut places = chart.along.clone();
+        let along_values =
+            || plots.iter().flat_map(|plot| &plot.series).flat_map(|series| series.places.iter().flatten());
+        settle(&mut places, false, limits(along_values().copied()));
+        let spread =
+            format!("step(({}..data.join().map(point => point.at(0)),), {})", known(&places), room.marks_along);
+        axis(out, along, &places, false, &spread);
+    } else {
+        let _ = writeln!(out, "      {along}-label: {},", label(&chart.along.title));
+        let (from, to) = ("-0.6", "data.len() - 0.4");
+        let (from, to) = if chart.along.reversed { (to, from) } else { (from, to) };
+        let _ = writeln!(out, "      {along}-min: {from}, {along}-max: {to}, {along}-tick-step: none,");
+        let side = if across { "right" } else { "center" };
+        let some = if room.every > 1 {
+            format!(".filter(((i, row)) => calc.rem(i, {}) == 0)", room.every)
+        } else {
+            String::new()
+        };
+        let name = round(room.name);
+        let _ = writeln!(
+            out,
+            "      {along}-ticks: data.enumerate(){some}.map(((i, row)) => (i, box(width: {name}cm, align({side}, row.first())))),"
+        );
+    }
+    for (second, own, name) in
+        [(false, Some(&chart.values), values.to_string()), (true, chart.second.as_ref(), format!("{values}2"))]
+    {
+        let Some(own) = own else { continue };
+        let read_there: Vec<&Plot> = plots.iter().filter(|plot| plot.second == second).collect();
+        let shares = read_there.iter().any(|plot| plot.grouping == Grouping::Shares);
+        let mut own = own.clone();
+        let all = read_there.iter().flat_map(|plot| &plot.series).flat_map(|series| series.values.iter().flatten());
+        let limits = limits(all.copied());
+        let filled = read_there.iter().any(|plot| matches!(plot.kind, Kind::Bars | Kind::Areas));
+        settle(&mut own, limits.0 >= 0.0 && (filled || limits.1 - limits.0 > limits.1 / 6.0), limits);
+        // The lines of the first axis are enough.
+        own.grid &= !second;
+        let spread = spread(&own, &read_there, plots, room.marks, points);
+        axis(out, &name, &own, shares, &spread);
+    }
+}
+
+/// The lowest and the highest of some numbers.
+fn limits(values: impl Iterator<Item = f64>) -> (f64, f64) {
+    values.fold((f64::MAX, f64::MIN), |(low, high), value| (low.min(value), high.max(value)))
+}
+
+/// The limits the person chose for an axis, as the start of a list of Typst.
+fn known(axis: &Axis) -> String {
+    [axis.minimum, axis.maximum].into_iter().flatten().map(|limit| format!("{limit}, ")).collect()
+}
+
+/// The distance between the marks of the axis of the values of `plots`, some of `all`: worked
+/// out by the source from its numbers, so that it follows them when they are changed.
+fn spread(axis: &Axis, plots: &[&Plot], all: &[Plot], marks: usize, points: bool) -> String {
+    if plots.iter().any(|plot| plot.grouping == Grouping::Shares) {
+        return format!("step((0, 100), {marks})");
+    }
+    let mut lists = known(axis);
+    if points {
+        lists.push_str("..data.join().map(point => point.at(1)), ");
+    } else {
+        let mut first = 1;
+        for plot in all {
+            let last = first + plot.series.len() - 1;
+            if plots.contains(&plot) {
+                let what = if plot.grouping == Grouping::Apart { "values" } else { "sums" };
+                let _ = write!(lists, "..{what}({first}, {last}), ");
+            }
+            first = last + 1;
+        }
+    }
+    format!("step(({}), {marks})", lists.trim_end())
+}
+
+/// About how many marks fit a side of `length` points, each `mark` points wide.
+fn marks(length: f64, mark: f64) -> usize {
+    ((length / mark) as usize).clamp(3, 8)
+}
+
+/// The room of the widest number under the axis of bars that run across the page, in points.
+fn longest_number(chart: &Chart, series: &[&Series]) -> f64 {
+    let shares = chart.plots.iter().any(|plot| plot.grouping == Grouping::Shares);
+    let whole = |value: &f64| format!("{value:.0}").len() + 2;
+    let values = series.iter().flat_map(|series| series.values.iter().flatten());
+    let longest = if shares { 4 } else { values.map(whole).max().unwrap_or(1).max(4) };
+    longest as f64 * CHARACTER * 1.8
+}
+
+/// Gives an axis the start Office gives it when the person chose none: 0, when `from_nothing`
+/// (bars and areas above 0, and lines whose values spread over more than a sixth of the
+/// highest). An axis that runs backwards needs both its ends: they are those of its values.
+fn settle(axis: &mut Axis, from_nothing: bool, (low, high): (f64, f64)) {
+    if from_nothing && axis.minimum.is_none() && !(axis.logarithmic && low > 0.0) {
+        axis.minimum = Some(0.0);
+    }
+    // A power of ten is never 0: Office refuses such an axis too.
+    axis.logarithmic &= low > 0.0;
+    if axis.reversed && low <= high {
+        axis.minimum = axis.minimum.or(Some(low));
+        axis.maximum = axis.maximum.or(Some(high));
+    }
+}
+
+/// The options of an axis of numbers, `name` being its name for cetz-plot; `shares`: its
+/// values are drawn as shares of a hundred; `step`: the distance between its marks, in Typst,
+/// when the person chose none.
+fn axis(out: &mut String, name: &str, axis: &Axis, shares: bool, step: &str) {
+    let _ = writeln!(out, "      {name}-label: {},", label(&axis.title));
+    // Shares are drawn out of a hundred, and Office keeps their limits out of one.
+    let scale = if shares { 100.0 } else { 1.0 };
+    let (low, high) = if axis.reversed { ("max", "min") } else { ("min", "max") };
+    let maximum = if shares { axis.maximum.or(Some(1.0)) } else { axis.maximum };
+    if axis.step.is_none() && !axis.logarithmic {
+        let _ = writeln!(out, "      {name}-tick-step: {step},");
+    }
+    for (option, value) in [(low, axis.minimum), (high, maximum), ("tick-step", axis.step)] {
+        if let Some(value) = value {
+            let _ = writeln!(out, "      {name}-{option}: {},", number(Some(value * scale)));
+        }
+    }
+    if axis.logarithmic {
+        let _ = writeln!(out, "      {name}-mode: \"log\", {name}-base: 10,");
+    }
+    if shares {
+        let _ = writeln!(out, "      {name}-format: v => [#calc.round(v, digits: 1)%],");
+    } else if axis.percent {
+        let _ = writeln!(out, "      {name}-format: v => [#calc.round(v * 100, digits: 1)%],");
+    }
+    let _ = writeln!(out, "      {name}-grid: {},", axis.grid);
+}
+
+/// The series of a plot, drawn from the table; `rank` is the column of the first, and is
+/// left at that of the next plot.
+fn drawn(out: &mut String, plot: &Plot, rank: &mut usize) {
+    let first = *rank;
+    let last = first + plot.series.len() - 1;
+    *rank = last + 1;
+    let values = if plot.second { "2" } else { "" };
+    let axes = if plot.across { format!("(\"y\", \"x{values}\")") } else { format!("(\"x\", \"y{values}\")") };
+    if plot.kind == Kind::Bars {
+        let mode = match plot.grouping {
+            Grouping::Apart => "clustered",
+            Grouping::Stacked => "stacked",
+            Grouping::Shares => "stacked100",
+        };
+        let _ = writeln!(
+            out,
+            "        plot.add-bar(bars({first}, {last}), mode: \"{mode}\", bar-width: 0.7, axes: {axes})"
+        );
+        return;
+    }
+    let whole = if plot.grouping == Grouping::Shares { format!(", of: {last}") } else { String::new() };
+    let mut series: Vec<(usize, &Series)> = plot.series.iter().enumerate().collect();
+    if plot.grouping != Grouping::Apart || plot.kind == Kind::Areas {
+        // The one on top is drawn first: those under it cover the rest of its area.
+        series.reverse();
+    }
+    for (at, series) in series {
+        let column = first + at;
+        let points = match plot.grouping {
+            Grouping::Apart => format!("points({column})"),
+            _ => format!("stacked({first}, {column}{whole})"),
+        };
+        line(out, &points, series, column - 1, plot.kind == Kind::Areas, &axes);
+    }
+}
+
+/// The series of a chart of points.
+fn dots(out: &mut String, plot: &Plot, rank: &mut usize) {
+    let axes = if plot.second { "(\"x\", \"y2\")" } else { "(\"x\", \"y\")" };
+    for series in &plot.series {
+        let at = *rank - 1;
+        *rank += 1;
+        line(out, &format!("data.at({at})"), series, at, false, axes);
+    }
+}
+
+/// A line through `points`, in the color of rank `rank`, filled to the axis or not.
+fn line(out: &mut String, points: &str, series: &Series, rank: usize, filled: bool, axes: &str) {
+    let color = format!("colors.at({rank})");
+    let stroke = if series.line { format!("1.5pt + {color}") } else { String::from("none") };
+    let _ = write!(out, "        plot.add({points}, axes: {axes}, style: (stroke: {stroke}, fill: {color})");
+    if filled {
+        out.push_str(", fill: true");
+    }
+    if series.smooth && series.line {
+        out.push_str(", line: \"spline\"");
+    }
+    if series.marks && !filled {
+        let _ = write!(out, ", mark: \"o\", mark-size: 0.18, mark-style: (stroke: none, fill: {color})");
+    }
+    out.push_str(")\n");
+}
+
+/// The title of an axis; `none` for one without, which cetz-plot would name "x" or "y".
+fn label(title: &str) -> String {
+    if title.is_empty() {
+        String::from("none")
+    } else {
+        string(title)
+    }
+}
+
+/// A number of Typst; `none` for one that is missing. As in Office it has fifteen digits at
+/// most: the last ones a computer keeps are not in what the person typed (`8.200000000000001`).
+pub(super) fn number(value: Option<f64>) -> String {
+    let Some(value) = value else { return String::from("none") };
+    let shown: f64 = format!("{value:.14e}").parse().unwrap_or(value);
+    format!("{shown}")
+}
+
+/// A length rounded to hundredths, for a source a person reads.
+pub(super) fn round(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+/// A string of Typst.
+pub(super) fn string(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"").replace(['\n', '\r', '\t'], " "))
+}
