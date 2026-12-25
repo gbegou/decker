@@ -307,7 +307,8 @@ class Slide:
 
     @property
     def layout(self) -> str | None:
-        """The layout it uses. Settable (a name from ``presentation.layouts``)."""
+        """The layout it uses. Settable (a name from ``presentation.layouts``): its boxes go to
+        their new places, except those that were moved; the layout it has, set again, puts them all back."""
         found = self._data()["attrs"]["layout"]
         return None if found is None else str(found)
 

@@ -6,6 +6,7 @@ import type { Container } from "../wire/Container";
 import type { Placeholder } from "../wire/Placeholder";
 import type { Presentation } from "../wire/Presentation";
 import type { Rect } from "../wire/Rect";
+import type { Slide } from "../wire/Slide";
 import type { Size } from "../wire/Size";
 import type { SlideLayout } from "../wire/SlideLayout";
 import type { Theme } from "../wire/Theme";
@@ -80,6 +81,22 @@ export function placeholdersOf(model: Presentation | null, design: Container | n
   return placeholders.flatMap(({ name, rect }) => {
     const where = rect ?? baseOf(theme, name)?.rect ?? null;
     return where ? [{ name, rect: where }] : [];
+  });
+}
+
+/** Whether a text box of a slide is not where the layout of the slide puts it: it was moved by hand. */
+export function isOffLayout(model: Presentation | null, slide: Slide): boolean {
+  const name = slide.attrs.layout;
+  if (!model || name === null) return false;
+  const design: Container = { type: model.layouts.some((one) => one.name === name) ? "Layout" : "Theme", value: name };
+  const places = placeholdersOf(model, design);
+  // As close as the session takes for the same place (`edit/follow.rs`).
+  const apart = (one: number, other: number) => Math.abs(one - other) >= 0.1;
+  return slide.elements.some(({ kind, attrs }) => {
+    const place = kind.type === "Text" ? places.find((one) => one.name === kind.value.placeholder)?.rect : undefined;
+    if (!place) return false;
+    const { x, y, width, height } = attrs.rect;
+    return apart(x, place.x) || apart(y, place.y) || apart(width, place.width) || apart(height, place.height);
   });
 }
 

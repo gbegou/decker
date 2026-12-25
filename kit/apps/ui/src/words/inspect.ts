@@ -125,6 +125,7 @@ export const inspect = {
   "inspect.visibility": label("Visibility"),
   "inspect.layout": label("Layout"),
   "inspect.noLayout": option("None"),
+  "inspect.resetLayout": command("Reset to layout"),
   "inspect.themeAsLayout": option("{name} (theme)"),
   "inspect.transition": heading("Transition"),
   "inspect.effect": label("Effect"),

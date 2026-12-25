@@ -252,6 +252,19 @@ fn a_caption_is_in_the_color_of_the_slides_text() {
 }
 
 #[test]
+fn a_table_is_in_smaller_letters_than_the_text() {
+    let mut presentation = Presentation::new();
+    presentation.push_theme(Theme::standard("Sea", presentation.settings.size));
+    let slide = presentation.push_slide(SlideAttrs { layout: Some("Sea".into()), ..SlideAttrs::default() });
+    for size in [None, Some(30.0)] {
+        let kind = ElementKind::Table(TableBox { table: Table::new(1, 1), size, ..TableBox::default() });
+        presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..Default::default() }, kind);
+    }
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(source.contains("size: 18pt") && source.contains("size: 30pt"), "{source}");
+}
+
+#[test]
 fn a_damaged_picture_is_set_aside_and_the_other_elements_stay() {
     let (presentation, _, id) = one(ElementKind::Picture(PictureBox {
         picture: Picture { source: "cut.png".into(), ..Picture::default() },

@@ -136,3 +136,64 @@ test("a layout is chosen by its picture: in the list, in the panel of a slide, f
   await until(async () => (await picture.getAttribute("src")) !== before, "the picture to follow the layout");
   await page.close();
 });
+
+test("the texts of a slide follow its layout, except one moved by hand, which can be put back", async () => {
+  const places = ["title", "body1"].map((name) => `\n[[layouts.placeholders]]\nname = "${name}"\n`).join("");
+  const { page } = await rig.open(1, undefined, (toml) => toml.replace('name = "Title and content"\ntheme = "Ocean"\n', `$&${places}`));
+  // Two new slides of one layout; the title of the second is moved.
+  const add = async (count) => {
+    await menu(page, "Slide", "newSlide");
+    await until(async () => (await page.locator("[data-slide-item]").count()) === count, "the new slide");
+  };
+  const field = page.locator("[data-slide-panel] [data-field=layout]");
+  await field.press("Enter");
+  await page.locator('[data-layout-choice="Title and content"]').click();
+  await until(async () => (await field.innerText()) === "Title and content", "the layout to be taken");
+  await add(4);
+  await add(5);
+  const title = page.locator("rect.frame[data-element]").first();
+  const y = async () => Number(await title.getAttribute("y"));
+  await until(async () => (await elements(page)).length === 2, "the places of the new slide");
+  const start = await y();
+  const reset = page.locator("[data-layout-reset]");
+  assert.equal(await reset.count(), 0, "every text is at its place");
+  const box = await title.boundingBox();
+  await page.keyboard.press("Escape");
+  await page.mouse.click(box.x + 2, box.y + 1);
+  await page.locator("[data-element-panel]").waitFor();
+  const top = page.locator('[data-element-panel] [data-field="rect.y"]');
+  await top.fill("200");
+  await top.press("Enter");
+  await until(async () => (await y()) === 200, "the title to move");
+
+  // The layout puts its title lower: that of the first new slide follows, the other stays.
+  await menu(page, "Slide", "editLayouts");
+  const place = page.locator('[data-design-panel="Title and content"] [data-placeholder="title"]');
+  await place.locator("summary").click();
+  await place.locator('[data-field="rect.y"]').fill("90");
+  await place.locator('[data-field="rect.y"]').press("Enter");
+  await until(async () => (await page.locator('[data-placeholder-outline="title"]').getAttribute("y")) === "90", "the place to move");
+  const show = async (rank) => {
+    const leave = page.locator("[data-design-leave]");
+    if (await leave.count()) await leave.click();
+    await page.locator("[data-slide-item]").nth(rank).click();
+  };
+  // The slide after the first is the last added: it is the one whose title was moved.
+  await show(2);
+  await until(async () => (await y()) === 200, "the title moved by hand to stay");
+  await show(1);
+  await until(async () => (await y()) === 90, "the title to follow its layout");
+  // One undo takes back the layout and the slide; it shows the layout, where the change was made.
+  await page.keyboard.press("Control+z");
+  await page.locator("[data-design-leave]").waitFor();
+  await show(1);
+  await until(async () => (await y()) === start, "the title to come back");
+  await page.keyboard.press("Control+Shift+z");
+  await until(async () => (await y()) === 90, "the title to follow again");
+  await show(2);
+  await page.keyboard.press("Escape");
+  await reset.click();
+  await until(async () => (await y()) === 90, "the title to be put at its place");
+  await reset.waitFor({ state: "detached" });
+  await page.close();
+});

@@ -171,7 +171,7 @@ impl Writer<'_> {
         if let Some(chosen) = scene.layout.style.color {
             call = call.named("color", color(chosen));
         }
-        if let Some(size) = table_box.size.or(scene.layout.style.size) {
+        if let Some(size) = table_box.size.or(scene.layout.style.table_size()) {
             call = call.named("size", Value::Pt(size));
         }
         if !table.caption.is_empty() {

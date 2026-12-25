@@ -11,13 +11,13 @@ slide made on that theme: "Title slide", "Title and content". Change one, and ev
 - What you put on a **theme** or a **layout** (a logo, a line, a text) shows on all its slides, behind what is on
   them.
 - The dashed boxes are **placeholders**: where the title and the text of a slide go. Their places are
-  set in the panel, under **Placeholders**, for the slides you add next; the slides already there keep theirs.
+  set in the panel, under **Placeholders**. The slides follow, except for a text you moved yourself.
   **+ Title**, **+ Subtitle** and **+ Text** add one.
 - A layout starts with the formatting and the places of its theme. What you set in the layout itself is its own from then on;
   **Reset to theme**, in a placeholder, takes it back.
 - The **variables** are filled in on each slide: `{{slide}}` is its number, `{{section}}` its section.
-- Under **Style**: font, size, colors, background. The **Text size** of the theme is that of the texts, the tables and the
-  formulas; a title has its own, under **Placeholders**.
+- Under **Style**: font, size, colors, background. The **Text size** of the theme is that of the texts and the
+  formulas; tables are a quarter smaller; a title has its own, under **Placeholders**.
 
 A new presentation is in **Fira Sans**, a font made to be read on a screen, and its formulas in Fira Math. To
 change it, click a theme in this view and choose another **Font**: the list has those that come with decker and those
@@ -29,7 +29,7 @@ of the `fonts` folder of the presentation.
 
 **Layout**, at the top of the panel of a slide, shows the layouts as pictures: click one. With the keyboard, the arrows go
 from one to the next, and the first letter of a name goes to it. The texts of the slide go to their places in the new
-layout.
+layout; one you moved yourself stays. **Reset to layout**, under **Layout**, puts them all back.
 
 ![The layout of a slide, chosen among pictures](../images/stage-layout-choice.png)
 
@@ -39,7 +39,8 @@ The menu of a slide (its **⋯** button) shows the same pictures, under **New sl
 
 **Slide, Save layouts…** writes a `.dkl` file: the layouts of your laboratory, without slides.
 **Apply layouts…** applies them to the open presentation; it also reads any other presentation, so
-you can use the layouts of a colleague's talk.
+you can use the layouts of a colleague's talk. The slides keep their content, and their texts go to the places of the new
+layouts, except for those you moved.
 
 On the start screen, **New from layouts…** begins a talk with such a file. So does opening a
 `.dkl` with **Open…**.

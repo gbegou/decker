@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use super::follow::{follow, with_followers};
 use super::slides::refresh;
 use super::{transaction, Change, EditError, Editor, Selection};
 use crate::element::{Element, ElementId, ElementKind};
@@ -148,6 +149,17 @@ fn taking_ours(presentation: &mut Presentation, brought: &Brought) -> Arrived {
     arrived
 }
 
+/// Makes an element of a slide that is not in the presentation yet follow its layout.
+fn follow_in(element: &mut Element, old: &Layout, new: &Layout) {
+    for operation in follow(element, old, new) {
+        match operation {
+            Operation::SetElementAttrs { attrs, .. } => element.attrs = attrs,
+            Operation::SetKind { kind, .. } => element.kind = kind,
+            _ => {}
+        }
+    }
+}
+
 /// The theme most layouts of a presentation belong to, else its first theme.
 fn main_theme(presentation: &Presentation) -> Option<String> {
     let layouts = |theme: &Theme| {
@@ -189,17 +201,26 @@ impl Editor<'_> {
         let chosen = selection.slides(self.presentation);
         let ranks = chosen.iter().filter_map(|id| self.presentation.slide_index(*id));
         let index = ranks.max().map_or(self.presentation.slides().len(), |rank| rank + 1);
+        // Their slides as they were, and our layouts with those that come: where their boxes stood,
+        // and where they go.
+        let theirs = Brought { slides: Vec::new(), ..brought.clone() }.into_presentation();
+        let mut ours = self.presentation.clone();
+        ours.apply_all(transaction("", arrived.operations.clone()))?;
         let mut operations = arrived.operations;
         operations.extend(self.naming(brought.bibliography.take()));
         let mut ids = Vec::new();
         for (offset, mut slide) in brought.slides.into_iter().enumerate() {
             slide.id = SlideId(self.presentation.fresh_id());
+            let old = theirs.layout_of(&slide);
             refresh(self.presentation, &mut slide.elements);
             // They continue the section they are put in, as a copy of a slide does: a section
             // of theirs would take the slides after them out of ours.
             slide.attrs.section = None;
             slide.attrs.subsection = None;
             slide.attrs.layout = slide.attrs.layout.map(|name| arrived.names.get(&name).cloned().unwrap_or(name));
+            if let (Some(old), Some(new)) = (old, ours.layout_of(&slide)) {
+                slide.elements.iter_mut().for_each(|element| follow_in(element, &old, &new));
+            }
             ids.push(slide.id);
             operations.push(Operation::InsertSlide { index: index + offset, slide });
         }
@@ -209,7 +230,8 @@ impl Editor<'_> {
     /// Gives the presentation the layouts and themes of another, or of a file of layouts.
     /// Those of the same name are replaced, those it lacks are added; its other layouts stay,
     /// in the first theme brought; the themes nothing uses any more go. So every slide
-    /// takes the new formatting, and keeps its content.
+    /// takes the new formatting, and keeps its content; its boxes go to the places of the new
+    /// layouts, but for those the person moved.
     ///
     /// # Errors
     ///
@@ -256,6 +278,7 @@ impl Editor<'_> {
                 operations.push(Operation::SetSlideAttrs { slide: slide.id, attrs });
             }
         }
+        let operations = with_followers(self.presentation, operations)?;
         self.commit(transaction("Apply layouts", operations), selection.clone())
     }
 }

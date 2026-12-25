@@ -179,13 +179,17 @@ fn slides_change_layout_and_follow_a_renamed_one() {
     let (adding, new) = edit::add_slide(&mut presentation, 1, Some("Content")).unwrap();
     presentation.apply_all(adding).unwrap();
     let title = presentation.slide(new).unwrap().elements[0].id;
-    // The title box is moved away; going to the theme as a layout puts it at the theme's
-    // title.
+    // The title goes where the theme used as a layout puts it. Moved by hand, it stays; the same
+    // layout again puts it back.
+    let ocean = undone(&presentation, edit::use_layout(&presentation, &[slide, new], Some("Ocean")).unwrap());
+    let theme_title = ocean.theme("Ocean").unwrap().placeholders[0].rect.unwrap();
+    assert_eq!(rect(&ocean, title), theme_title);
     let moved = edit::place(&presentation, &[(title, Rect::new(0.0, 0.0, 1.0, 1.0))]).unwrap();
     presentation.apply_all(moved).unwrap();
-    let after = undone(&presentation, edit::use_layout(&presentation, &[slide, new], Some("Ocean")).unwrap());
+    let mut after = undone(&presentation, edit::use_layout(&presentation, &[slide, new], Some("Ocean")).unwrap());
+    assert_eq!(rect(&after, title), Rect::new(0.0, 0.0, 1.0, 1.0), "the person put it there");
+    after.apply_all(edit::use_layout(&after, &[new], Some("Ocean")).unwrap()).unwrap();
     assert_eq!(after.slide(slide).unwrap().attrs.layout.as_deref(), Some("Ocean"));
-    let theme_title = after.theme("Ocean").unwrap().placeholders[0].rect.unwrap();
     assert_eq!(rect(&after, title), theme_title);
     let after = undone(&presentation, edit::rename_layout(&presentation, "Content", "Main").unwrap());
     assert_eq!(after.slide(new).unwrap().attrs.layout.as_deref(), Some("Main"));

@@ -34,11 +34,12 @@ impl Writer<'_> {
             .collect();
         let rows = table.table.rows.len().max(1);
         let height = emu(placed.rect.height / rows as f64);
+        let size = table.size.or_else(|| self.layout_here(part)?.style.table_size());
         let mut body = String::new();
         for row in 0..table.table.rows.len() {
             body.push_str(&format!("<a:tr h=\"{height}\">"));
             for column in 0..table.table.columns.len() {
-                body.push_str(&self.cell(part, table, row, column));
+                body.push_str(&self.cell(part, table, size, row, column));
             }
             body.push_str("</a:tr>");
         }
@@ -54,8 +55,8 @@ impl Writer<'_> {
         )
     }
 
-    /// One cell: its text, aligned as its column, then its borders and color.
-    fn cell(&mut self, part: &mut Part, table: &TableBox, row: usize, column: usize) -> String {
+    /// One cell: its text of a size, aligned as its column, then its borders and color.
+    fn cell(&mut self, part: &mut Part, table: &TableBox, size: Option<f64>, row: usize, column: usize) -> String {
         let grid = &table.table;
         let mut attributes = String::new();
         match grid.merge_at(row, column) {
@@ -81,11 +82,11 @@ impl Writer<'_> {
         // The header takes the accent of the theme and bold white text, unless a cell has a color of its own.
         let is_head = row < grid.header_rows;
         let color = is_head.then_some(Color { red: 0xff, green: 0xff, blue: 0xff });
-        let defaults = RunDefaults { size: table.size, font: None, color, bold: is_head };
+        let defaults = RunDefaults { size, font: None, color, bold: is_head };
         let accent = is_head.then(|| self.accent(part));
         let text = grid.cell(row, column).cloned().unwrap_or_default();
         let runs = self.runs(part, &text, &defaults);
-        let size = table.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
+        let size = size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
         let end = format!("<a:endParaRPr{size}/>");
         let mut properties = String::new();
         // A border that is not there is written too: LibreOffice draws a black one otherwise.

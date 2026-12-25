@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { Presentation } from "../wire/Presentation";
+import type { Slide } from "../wire/Slide";
 import type { SlideLayout } from "../wire/SlideLayout";
-import { asTheme, baseOf, changedFrom, hasOwn, kindOf, placeholdersOf, shownOver, withPlaceholder } from "./placeholders";
+import { asTheme, baseOf, changedFrom, hasOwn, isOffLayout, kindOf, placeholdersOf, shownOver, withPlaceholder } from "./placeholders";
 
 const rect = (x: number) => ({ x, y: 0, width: 10, height: 10 });
 const model = {
@@ -41,4 +42,12 @@ test("the fields of a placeholder show what its theme gives, and only what is ch
   // A heading is of no kind the theme has: it cannot be the theme's.
   expect(baseOf(model.themes[0], "heading1")).toBe(null);
   expect(hasOwn({ ...own, name: "heading1" }, null)).toBe(false);
+});
+
+test("a slide says whether a text of it was moved from the place its layout gives", () => {
+  const slide = (x: number, layout: string | null = "Two") =>
+    ({ attrs: { layout }, elements: [{ attrs: { rect: rect(x) }, kind: { type: "Text", value: { placeholder: "title" } } }] }) as unknown as Slide;
+  expect(isOffLayout(model, slide(1.04))).toBe(false);
+  expect(isOffLayout(model, slide(3))).toBe(true);
+  expect(isOffLayout(model, slide(3, null))).toBe(false);
 });

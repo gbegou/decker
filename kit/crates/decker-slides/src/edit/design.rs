@@ -8,6 +8,7 @@
 
 use decker_doc::Metadata;
 
+use super::follow::with_followers;
 use super::{rename_layout, transaction, Change, EditError, Editor, Selection};
 use crate::operation::Operation;
 use crate::presentation::{Container, Settings};
@@ -81,6 +82,7 @@ impl Editor<'_> {
         let theme = layout.theme.clone().filter(|theme| self.presentation.theme(theme).is_some());
         let mut operations = self.slides_follow(name, theme.as_deref());
         operations.push(Operation::RemoveLayout { name: name.to_string() });
+        let operations = with_followers(self.presentation, operations)?;
         self.commit(transaction("Delete layout", operations), selection.clone())
     }
 
@@ -101,7 +103,8 @@ impl Editor<'_> {
 
     /// Replaces a layout with a changed one: its style, its placeholders, as the
     /// inspector of the layout changes them. Its elements are changed as elements are,
-    /// with the layout shown; its name with [`Editor::rename_layout`].
+    /// with the layout shown; its name with [`Editor::rename_layout`]. The boxes of its slides
+    /// follow the places changed, but for those the person moved.
     ///
     /// # Errors
     ///
@@ -110,6 +113,7 @@ impl Editor<'_> {
     pub fn change_layout(&mut self, selection: &Selection, name: &str, layout: Layout) -> Result<Change, EditError> {
         let layout = self.in_place(name, layout);
         let operations = vec![Operation::SetLayout { name: name.to_string(), layout }];
+        let operations = with_followers(self.presentation, operations)?;
         self.commit(transaction("Change layout", operations), selection.clone())
     }
 
@@ -188,7 +192,7 @@ impl Editor<'_> {
     /// Replaces a theme with a changed one: its fonts, colors, background, the style of
     /// its placeholders. Its elements are changed as elements are; its name with
     /// [`Editor::rename_theme`]. A layout that counted on a placeholder removed from the theme
-    /// keeps it, where it was.
+    /// keeps it, where it was. The boxes of the slides follow, as with [`Editor::change_layout`].
     ///
     /// # Errors
     ///
@@ -206,6 +210,7 @@ impl Editor<'_> {
         }
         let mut operations = vec![Operation::SetTheme { name: name.to_string(), theme }];
         operations.extend(layouts);
+        let operations = with_followers(self.presentation, operations)?;
         self.commit(transaction("Change theme", operations), selection.clone())
     }
 

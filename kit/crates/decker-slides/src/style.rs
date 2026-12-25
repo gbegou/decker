@@ -34,7 +34,22 @@ pub struct Style {
     pub palette: Vec<Color>,
 }
 
+/// The text of a table, as a share of that of the slide.
+const OF_TABLES: f64 = 0.75;
+
 impl Style {
+    /// The size of the text of a table with none of its own: smaller than that of the slide, as
+    /// a table holds more in the same room.
+    ///
+    /// ```
+    /// use decker_slides::Style;
+    ///
+    /// assert_eq!(Style { size: Some(24.0), ..Style::default() }.table_size(), Some(18.0));
+    /// ```
+    pub fn table_size(&self) -> Option<f64> {
+        self.size.map(|size| size * OF_TABLES)
+    }
+
     /// This style, with what it leaves unset taken from `fallback`.
     ///
     /// ```

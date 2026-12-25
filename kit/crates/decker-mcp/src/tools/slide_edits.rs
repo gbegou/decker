@@ -196,7 +196,8 @@ impl Drafting {
         self.change_element(element.id.0, set)
     }
 
-    /// Changes the fields of a slide. A new layout moves its text boxes too, as in the app.
+    /// Changes the fields of a slide. A new layout moves its text boxes too, as in the app:
+    /// those that were not moved from the places of the old one.
     fn change_slide(&mut self, id: u64, mut set: Fields) -> Result<(), String> {
         self.slide(id)?;
         if let Some(layout) = set.remove("layout") {

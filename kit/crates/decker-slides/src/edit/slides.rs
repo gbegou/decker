@@ -1,12 +1,13 @@
 //! Commands on whole slides: a new slide from a layout, a copy of a slide, the layout
 //! slides use.
 
+use super::follow::{follow, reset};
 use super::{transaction, EditError};
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::kinds::TextBox;
 use crate::operation::{Operation, Transaction};
 use crate::presentation::Presentation;
-use crate::slide::{SlideAttrs, SlideId};
+use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::text::{Paragraph, TextBody};
 use crate::theme::{Layout, Placeholder};
 
@@ -89,8 +90,9 @@ pub fn duplicate_slide(presentation: &mut Presentation, id: SlideId) -> Result<(
     Ok((transaction("Duplicate slide", operations), new))
 }
 
-/// Makes slides use a layout (or a theme, or none). The text boxes that fill a
-/// placeholder the new layout has move to where it puts that placeholder; the others stay.
+/// Makes slides use a layout (or a theme, or none). The boxes that are where their layout put
+/// them move to where the new one puts them; those the person moved stay. A slide that had no
+/// layout, or that is given the one it has, gets every box at its place.
 ///
 /// # Errors
 ///
@@ -106,28 +108,18 @@ pub fn use_layout(
     for id in slides {
         let slide = presentation.slide(*id).ok_or(EditError::NoSlide(*id))?;
         let attrs = SlideAttrs { layout: name.map(String::from), ..slide.attrs.clone() };
-        let mut changed = slide.clone();
-        changed.attrs = attrs.clone();
-        let layout = presentation.layout_of(&changed).unwrap_or_default();
+        let changed = Slide { attrs: attrs.clone(), ..slide.clone() };
+        let new = presentation.layout_of(&changed).unwrap_or_default();
+        let old = presentation.layout_of(slide).filter(|_| slide.attrs.layout.as_deref() != name);
         operations.push(Operation::SetSlideAttrs { slide: *id, attrs });
         for element in &slide.elements {
-            operations.extend(fit_to(element, &layout));
+            operations.extend(match &old {
+                Some(old) => follow(element, old, &new),
+                None => reset(element, &new),
+            });
         }
     }
     Ok(transaction("Change layout", operations))
-}
-
-/// The operation that puts a text box where the layout puts its placeholder, if it fills
-/// one the layout places.
-fn fit_to(element: &Element, layout: &Layout) -> Option<Operation> {
-    let ElementKind::Text(text_box) = &element.kind else { return None };
-    let placeholder = layout.placeholder(text_box.placeholder.as_deref()?)?;
-    let rect = placeholder.rect?;
-    if rect == element.attrs.rect {
-        return None;
-    }
-    let attrs = ElementAttrs { rect, ..element.attrs.clone() };
-    Some(Operation::SetElementAttrs { element: element.id, attrs })
 }
 
 /// Renames a layout, and the slides that use it follow.

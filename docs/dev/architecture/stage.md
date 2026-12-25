@@ -410,5 +410,11 @@ nothing, and makes its own only the field that is changed (`changedFrom` in `ui/
 theme is deleted, or loses a placeholder, keeps what it had from it (`Layout::leaving`).
 
 While a layout is edited, the places of its slides are outlined on the canvas
-(`ui/src/slides/placeholders.ts`) and set in the panel. Moving one changes the slides added after, not
-those that are there, whose boxes have places of their own.
+(`ui/src/slides/placeholders.ts`) and set in the panel. Moving one moves the boxes of the slides too.
+
+**A box follows its layout until it is moved by hand** (`decker-slides/src/edit/follow.rs`). Each box has a rectangle of
+its own in the file, and nothing says there whether a person chose it: a box was moved when it is not where its layout puts
+it. So a change of a layout, a theme, the design, or the layout of a slide compares the places before and after, and moves
+the boxes that were at the old ones, in the same transaction: one undo takes back both. A picture or a table put in place of
+the text follows too. A box that a build moves about stays. Giving a slide the layout it has puts every box back
+(**Reset to layout**).
