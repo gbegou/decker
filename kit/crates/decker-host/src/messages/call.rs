@@ -106,6 +106,13 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
+    /// Read again the chapters in files of their own that someone else changed while they had
+    /// unsaved changes here (the names of `Event::FileChanged`), dropping the unsaved changes of
+    /// those chapters only.
+    ReloadChapters {
+        /// The session.
+        session: SessionId,
+    },
     /// Take the recovery copy as the document (`true`), or drop the copy.
     Recover {
         /// The session.

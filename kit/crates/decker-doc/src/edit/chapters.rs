@@ -25,11 +25,14 @@ pub enum ChapterFileError {
     /// Another chapter has the file.
     #[error("Could not rename the file: another chapter is in \"{0}\". Choose another name.")]
     Taken(String),
+    /// The folder has a file of this name that is no chapter of the document.
+    #[error("Could not rename the file: \"{0}\" is already in the folder. Choose another name.")]
+    InFolder(String),
 }
 
 impl Editor<'_> {
     /// Keeps chapters in files of their own, each named after the label or the title of its
-    /// heading. One that has a file keeps it. An empty list means every chapter, but for a
+    /// heading, and as no file in the folder ([`Editor::beside`]). One that has a file keeps it. An empty list means every chapter, but for a
     /// title that only announces the lists that close the document.
     ///
     /// ```
@@ -48,7 +51,7 @@ impl Editor<'_> {
     /// [`ChapterFileError::NotAChapter`] when a block is not the heading of a chapter;
     /// [`EditError::NoBlock`] when the document has no such block.
     pub fn keep_in_files(&mut self, chapters: &[BlockId]) -> Result<Change, EditError> {
-        let mut taken = self.files_named();
+        let mut taken: BTreeSet<String> = self.files_named().union(&self.beside).cloned().collect();
         let mut operations = Vec::new();
         for (block, heading) in self.chapter_headings(chapters, true)? {
             if heading.file.is_none() {
@@ -77,8 +80,8 @@ impl Editor<'_> {
     ///
     /// # Errors
     ///
-    /// [`ChapterFileError`] when the chapter has no file, the name cannot be used or another
-    /// chapter has it; [`EditError::NoBlock`] when the document has no such block.
+    /// [`ChapterFileError`] when the chapter has no file, the name cannot be used, or another
+    /// chapter or another file of the folder has it; [`EditError::NoBlock`] when the document has no such block.
     pub fn rename_chapter_file(&mut self, chapter: BlockId, file: &str) -> Result<Change, EditError> {
         let found = self.chapter_headings(&[chapter], false)?.into_iter().next();
         let (block, heading) = found.ok_or(ChapterFileError::NotAChapter)?;
@@ -90,6 +93,9 @@ impl Editor<'_> {
         let own = same_file_key(&old) == same_file_key(file);
         if !own && self.files_named().contains(&same_file_key(file)) {
             return Err(ChapterFileError::Taken(file.to_string()).into());
+        }
+        if !own && self.beside.contains(&same_file_key(file)) {
+            return Err(ChapterFileError::InFolder(file.to_string()).into());
         }
         self.commit("Rename chapter file", vec![with_file(&block, heading, Some(file.to_string()))], None)
     }
@@ -198,6 +204,18 @@ mod tests {
             let refused = run(&mut document, Command::KeepInFiles { chapters: vec![block] }).unwrap_err();
             assert_eq!(refused, ChapterFileError::NotAChapter.into());
         }
+    }
+
+    #[test]
+    fn a_file_that_is_in_the_folder_and_is_no_chapter_is_never_named() {
+        let mut document = read(THESIS);
+        let ids: Vec<_> = document.blocks().iter().map(|block| block.id).collect();
+        let there = ["chapters/Tank.md", "notes.md"];
+        let mut beside = |command| Editor::new(&mut document, Stamp::default()).beside(there).run(command);
+        beside(Command::KeepInFiles { chapters: vec![ids[1]] }).expect("kept in a file");
+        let rename = Command::RenameChapterFile { chapter: ids[1], file: "notes.md".into() };
+        assert_eq!(beside(rename).unwrap_err(), ChapterFileError::InFolder("notes.md".into()).into());
+        assert_eq!(files(&document), ["chapters/tank-2.md"]);
     }
 
     #[test]

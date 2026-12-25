@@ -25,7 +25,7 @@
 use std::borrow::Cow;
 
 use super::{align, alike, exact, Step};
-use crate::block::{Block, BlockKind};
+use crate::block::{Block, BlockId, BlockKind};
 use crate::comment_ids::SharedIds;
 use crate::document::Document;
 use crate::meta::Metadata;
@@ -39,7 +39,14 @@ pub struct Merged {
     /// How many places both sides changed in different ways. Their wording was taken
     /// there.
     pub conflicts: usize,
+    /// The files of the chapters those places are in, each once: with many chapters, a number
+    /// alone does not say where to look.
+    pub conflict_files: Vec<String>,
 }
+
+/// The first block of a place both sides changed, in ours and in theirs. A side that removed
+/// it has none.
+type Conflict = (Option<BlockId>, Option<BlockId>);
 
 /// How strictly blocks are matched.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -87,7 +94,7 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
     // pick among them without copying any.
     let (b, o, t): (Vec<&Block>, Vec<&Block>, Vec<&Block>) =
         (base.blocks().iter().collect(), ours.blocks().iter().collect(), theirs.blocks().iter().collect());
-    let mut conflicts = 0;
+    let mut conflicts = Vec::new();
     let blocks = three_way(&b, &o, &t, Level::Exact, &mut conflicts);
 
     let mut document = Document::new();
@@ -104,7 +111,20 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
         // Putting a comment cannot fail.
         let _ = document.apply(Operation::PutComment { comment: comment.clone() });
     }
-    Merged { document, conflicts }
+    let mut conflict_files: Vec<String> = Vec::new();
+    for (in_ours, in_theirs) in &conflicts {
+        let file = in_theirs.and_then(|id| kept_in(theirs, id)).or_else(|| in_ours.and_then(|id| kept_in(ours, id)));
+        if let Some(file) = file.filter(|file| !conflict_files.iter().any(|known| known == file)) {
+            conflict_files.push(file.to_string());
+        }
+    }
+    Merged { document, conflicts: conflicts.len(), conflict_files }
+}
+
+/// The file of the chapter a block is in, when that chapter has one.
+fn kept_in(document: &Document, block: BlockId) -> Option<&str> {
+    let rank = document.index_of(block)?;
+    document.chapter_files().into_iter().find(|chapter| chapter.blocks.contains(&rank)).map(|chapter| chapter.file)
 }
 
 /// The title block, field by field. A co-author who works in Word sees neither the choices of the
@@ -167,7 +187,7 @@ fn three_way<'a>(
     ours: &[&'a Block],
     theirs: &[&'a Block],
     level: Level,
-    conflicts: &mut usize,
+    conflicts: &mut Vec<Conflict>,
 ) -> Vec<Cow<'a, Block>> {
     let (in_ours, in_theirs) = (matched(base, ours, level), matched(base, theirs, level));
     let mut merged = Vec::new();
@@ -194,13 +214,13 @@ fn file_of(block: &Block) -> Option<&String> {
 
 /// The merged form of one block that the three documents have. `Cow` ("clone on write") is a
 /// block of one of them, or a new one made of two.
-fn one<'a>(base: &Block, ours: &'a Block, theirs: &'a Block, conflicts: &mut usize) -> Cow<'a, Block> {
+fn one<'a>(base: &Block, ours: &'a Block, theirs: &'a Block, conflicts: &mut Vec<Conflict>) -> Cow<'a, Block> {
     let taken = if exact(theirs, base) {
         ours
     } else {
         if !exact(ours, base) && !exact(ours, theirs) {
             // Both edited it, differently.
-            *conflicts += 1;
+            conflicts.push((Some(ours.id), Some(theirs.id)));
         }
         theirs
     };
@@ -254,7 +274,7 @@ fn stretch<'a>(
     ours: &[&'a Block],
     theirs: &[&'a Block],
     level: Level,
-    conflicts: &mut usize,
+    conflicts: &mut Vec<Conflict>,
 ) -> Vec<Cow<'a, Block>> {
     if all_same(theirs, base, level) {
         return as_they_are(ours);
@@ -269,7 +289,7 @@ fn stretch<'a>(
         // added blocks here: all are kept.
         Level::Alike if base.is_empty() => [as_they_are(ours), as_they_are(theirs)].concat(),
         Level::Alike => {
-            *conflicts += 1;
+            conflicts.push((ours.first().map(|block| block.id), theirs.first().map(|block| block.id)));
             taken_from_them(base, ours, theirs)
         }
     }
@@ -401,6 +421,21 @@ mod tests {
         let (ours, theirs) = (read(&said(1, "Deep?", "One.")), read(&said(4, "Deep?", "One.")));
         let merged = merge(&theirs, &ours, &theirs);
         assert_eq!((merged.conflicts, &merged.document), (0, &ours));
+    }
+
+    #[test]
+    fn a_conflict_says_in_which_chapter_file_it_is() {
+        let text = |tank: &str, tides: &str| {
+            format!(
+                "::: {{.chapter file=\"a.md\"}}\n# Tank\n\n{tank}\n:::\n\n::: {{.chapter file=\"b.md\"}}\n# Tides\n\n{tides}\n:::\n"
+            )
+        };
+        let read =
+            |tank, tides| crate::format::read(&text(tank, tides), &std::collections::BTreeSet::new()).expect("read");
+        let ours = read("The water is deep there.", "The sea rises twice a day here.");
+        let theirs = read("The water is deep.", "The sea rises twice a day there.");
+        let merged = merge(&read("The water is deep.", "The sea rises twice a day."), &ours, &theirs);
+        assert_eq!((merged.conflicts, merged.conflict_files), (1, vec!["b.md".to_string()]));
     }
 
     #[test]

@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::edit::{Editor, Stamp};
-use decker_doc::format::{join, read, write, write_files};
+use decker_doc::format::{join, read, write, write_files, ChapterFault};
 use decker_doc::{
     Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Crop, Document, Equation, Figure,
     FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation, Paragraph, Picture, Quote,
@@ -301,7 +301,7 @@ fn a_sample_with_its_chapters_in_files_is_the_same_document() {
         let texts = write_files(&document).expect("written");
         assert!(!texts.chapters.is_empty(), "{sample}");
         let files: BTreeMap<String, String> = texts.chapters.iter().cloned().collect();
-        let joined = join(&texts.main, |name| files.get(name).cloned());
+        let joined = join(&texts.main, |name| files.get(name).cloned().ok_or(ChapterFault::NotFound));
         assert_eq!(joined.faults, [], "{sample}");
         let back = read(&joined.text, &BTreeSet::new()).expect(sample);
         let without_ids = |document: &Document| write(&document.in_one_file()).expect("written");
@@ -337,7 +337,7 @@ proptest! {
         let texts = write_files(&document).expect("written");
         prop_assert_eq!(texts.chapters.len(), document.chapter_files().len());
         let files: BTreeMap<String, String> = texts.chapters.iter().cloned().collect();
-        let joined = join(&texts.main, |name| files.get(name).cloned());
+        let joined = join(&texts.main, |name| files.get(name).cloned().ok_or(ChapterFault::NotFound));
         prop_assert_eq!(&joined.faults, &[], "the files:\n{:#?}", texts);
         prop_assert_eq!(&joined.text, &write(&document).expect("written"), "the files:\n{:#?}", texts);
         let back = read(&joined.text, &BTreeSet::new()).expect("read");
@@ -371,7 +371,7 @@ proptest! {
         }
         let texts = write_files(&document).expect("written");
         let files: BTreeMap<String, String> = texts.chapters.iter().cloned().collect();
-        let joined = join(&texts.main, |name| files.get(name).cloned());
+        let joined = join(&texts.main, |name| files.get(name).cloned().ok_or(ChapterFault::NotFound));
         prop_assert_eq!(&joined.faults, &[], "the files:\n{:#?}", texts);
         let back = read(&joined.text, &BTreeSet::new()).expect("read");
         prop_assert_eq!(said(&back), said(&document), "the files:\n{:#?}", texts);
@@ -381,7 +381,7 @@ proptest! {
     #[test]
     fn joining_never_mixes_two_chapters(first in "[ab \n>|:`$#*{}.-]{0,60}") {
         let main = "::: {.chapter file=\"a.md\"}\n:::\n\n::: {.chapter file=\"b.md\"}\n:::\n";
-        let joined = join(main, |name| Some(if name == "a.md" { format!("# A\n{first}") } else { "# Last\n".into() }));
+        let joined = join(main, |name| Ok(if name == "a.md" { format!("# A\n{first}") } else { "# Last\n".into() }));
         let document = read(&joined.text, &BTreeSet::new()).expect("read");
         let files: Vec<_> = document.chapter_files().into_iter().map(|one| (one.file, one.blocks.len())).collect();
         prop_assert_eq!(files.len(), 2, "{}", joined.text);

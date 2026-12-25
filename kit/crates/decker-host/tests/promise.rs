@@ -10,22 +10,46 @@ mod place;
 
 use place::{call, close, next, open, source, write, Place};
 
-/// A document and a presentation, as a file and as a folder: the name, and the call that makes it.
-const KINDS: [(&str, &str); 4] =
-    [("notes.dkw", "Create"), ("notes", "Create"), ("talk.dks", "CreatePresentation"), ("talk", "CreatePresentation")];
+/// A document, one with chapters in files of their own ([`THESIS`]) and a presentation, as a file and
+/// as a folder: the name, and the call that makes it.
+const KINDS: [(&str, &str); 6] = [
+    ("notes.dkw", "Create"),
+    ("notes", "Create"),
+    ("thesis.dkw", "Create"),
+    ("thesis", "Create"),
+    ("talk.dks", "CreatePresentation"),
+    ("talk", "CreatePresentation"),
+];
+
+/// What a document called a thesis holds: what is typed in it goes in its first chapter.
+const THESIS: &str = "::: {.chapter file=\"chapters/tank.md\"}\n# The Title\n\nDeep.\n:::\n\n\
+                      ::: {.chapter file=\"chapters/tides.md\"}\n# Tides\n\nThe sea rises twice a day.\n:::\n";
 
 /// Makes one of [`KINDS`] and gives its path.
 fn made(place: &Place, host: &Host, name: &str, making: &str) -> PathBuf {
     let path = place.path(name);
     let reply = call(host, json!({"type": making, "value": {"path": path, "title": "Title", "theme": ""}}));
     assert_eq!(reply, json!({"type": "Done"}), "{name}");
+    if name.contains("thesis") {
+        let session = open(host, &path);
+        let text = format!("{}\n{THESIS}", source(host, session));
+        assert_eq!(write(host, session, &text), json!({"type": "Done"}), "{name}");
+        close(host, session);
+    }
     path
+}
+
+/// What a file or a folder holds: the text, and the chapters in files of their own.
+fn bytes(path: &Path) -> Vec<Vec<u8>> {
+    let files = [text_file(path), path.join("chapters/tank.md"), path.join("chapters/tides.md")];
+    files.iter().filter_map(|file| std::fs::read(file).ok()).collect()
 }
 
 /// Changes the open text without saving, and gives what it then is.
 fn type_in(host: &Host, session: u64, word: &str) -> String {
     let before = source(host, session);
-    let after = before.replacen("Title", &format!("Title {word}"), 1);
+    let title = if before.contains("The Title") { "The Title" } else { "Title" };
+    let after = before.replacen(title, &format!("{title} {word}"), 1);
     assert_ne!(after, before);
     let set = call(host, json!({"type": "SetSource", "value": {"session": session, "text": after}}));
     assert_ne!(set["type"], "Failed", "{set}");
@@ -50,10 +74,15 @@ fn text_file(path: &Path) -> PathBuf {
 
 /// Writes in a file what another program wrote, with a date of its own.
 fn arrives(from: &Path, at: &Path) {
-    std::fs::copy(text_file(from), text_file(at)).expect("it arrives");
     let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
-    let file = std::fs::File::options().write(true).open(text_file(at)).expect("opened");
-    file.set_modified(later).expect("dated");
+    let chapter = |path: &Path| path.join("chapters/tank.md");
+    for (from, to) in [(chapter(from), chapter(at)), (text_file(from), text_file(at))] {
+        if from.exists() {
+            std::fs::copy(from, &to).expect("it arrives");
+            let file = std::fs::File::options().write(true).open(to).expect("opened");
+            file.set_modified(later).expect("dated");
+        }
+    }
 }
 
 #[test]
@@ -63,14 +92,14 @@ fn save_as_takes_the_unsaved_work_along_and_leaves_the_original_as_it_was_saved(
         let (host, _received) = place.host();
         let path = made(&place, &host, name, making);
         let session = open(&host, &path);
-        let before = std::fs::read(text_file(&path)).expect("read");
+        let before = bytes(&path);
         let work = type_in(&host, session, "new");
         let copy = place.path(&format!("copy {name}"));
         let saved = call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": copy}}));
         assert_eq!(saved, json!({"type": "Done"}), "{name}");
-        assert_eq!(std::fs::read(text_file(&path)).expect("read"), before, "{name}: the original did not change");
+        assert_eq!(bytes(&path), before, "{name}: the original did not change");
         close(&host, session);
-        assert_eq!(std::fs::read(text_file(&path)).expect("read"), before, "{name}");
+        assert_eq!(bytes(&path), before, "{name}");
         let (asked, original) = offered(&host, &path);
         assert!(!asked, "{name}: the work is in the copy");
         assert!(!source(&host, original).contains("Title new"), "{name}");
@@ -183,11 +212,7 @@ fn what_someone_else_wrote_is_read_when_nothing_is_lost_and_asked_about_otherwis
         assert_eq!(refused["type"], "Failed", "{name}");
         assert!(refused["value"].as_str().unwrap_or_default().contains("changed on disk"), "{refused}");
         assert_eq!(source(&host, session), mine, "{name}: nothing is lost here");
-        assert_eq!(
-            std::fs::read(text_file(&path)).expect("read"),
-            std::fs::read(text_file(&theirs)).expect("read"),
-            "{name}: nor there"
-        );
+        assert_eq!(bytes(&path), bytes(&theirs), "{name}: nor there");
         // Their version, or this one.
         let read = call(&host, json!({"type": "Reload", "value": {"session": session}}));
         assert_ne!(read["type"], "Failed", "{name}: {read}");
@@ -333,4 +358,99 @@ fn a_save_is_answered_once_the_text_is_on_the_disk() {
             }
         }
     }
+}
+
+#[test]
+fn a_chapter_changed_on_both_sides_is_asked_about_and_read_alone() {
+    let place = Place::new();
+    let (host, received) = place.host();
+    let path = made(&place, &host, "thesis", "Create");
+    let session = open(&host, &path);
+    let text = source(&host, session).replace("Deep.", "Deeper.").replace("twice", "two times");
+    call(&host, json!({"type": "SetSource", "value": {"session": session, "text": text}}));
+    let theirs = "+++\nmain = \"../document.md\"\n+++\n\n# The Title\n\nTheirs.\n";
+    std::fs::write(path.join("chapters/tank.md"), theirs).expect("written");
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    let file = std::fs::File::options().write(true).open(path.join("chapters/tank.md")).expect("opened");
+    file.set_modified(later).expect("dated");
+    assert_eq!(next(&received, "FileChanged"), json!(["chapters/tank.md"]));
+    let refused = call(&host, json!({"type": "Save", "value": {"session": session}}));
+    let said = refused["value"].as_str().unwrap_or_default();
+    assert!(said.contains("tank.md has changed on disk"), "{said}");
+    call(&host, json!({"type": "ReloadChapters", "value": {"session": session}}));
+    let now = source(&host, session);
+    assert!(now.contains("Theirs.") && now.contains("two times"), "{now}");
+    let saved = call(&host, json!({"type": "Save", "value": {"session": session}}));
+    assert_eq!(saved, json!({"type": "Done"}));
+}
+
+/// The words of a text, without the files of its chapters: which chapter is in a file is no change
+/// that can be rejected.
+fn words(text: &str) -> Vec<&str> {
+    text.lines().filter(|line| !line.is_empty() && !line.starts_with(":::")).collect()
+}
+
+#[test]
+fn versions_are_compared_brought_back_and_received_with_their_chapters() {
+    let place = Place::new();
+    let (host, _received) = place.host();
+    let path = made(&place, &host, "thesis", "Create");
+    let (key, signer) = (json!({"name": "", "secret": ""}), json!({"name": "Ana", "email": ""}));
+    let ana = open(&host, &path);
+    let shared = place.path("shared");
+    call(&host, json!({"type": "ShareWith", "value": {"session": ana, "place": shared}}));
+    let send = |session: u64| {
+        call(&host, json!({"type": "Send", "value": {"session": session, "key": key, "signer": signer}}))
+    };
+    let receive = |session: u64| {
+        call(&host, json!({"type": "Receive", "value": {"session": session, "key": key, "signer": signer}}))["value"]
+            .clone()
+    };
+    let sent = send(ana);
+    assert_eq!(sent["type"], "Versions", "{sent}");
+    let first = sent["value"]["versions"][0]["id"].clone();
+    let start = source(&host, ana);
+
+    // Ben moves a paragraph to the other chapter and adds one in a file of its own.
+    let folder = place.path("ben");
+    call(&host, json!({"type": "Join", "value": {"place": shared, "path": folder, "key": key}}));
+    let ben = open(&host, &folder);
+    let late = "\n::: {.chapter file=\"chapters/late.md\"}\n# Late\n\nLast.\n:::\n";
+    let theirs = start.replace("Deep.\n", "Deep.\n\nA paragraph about the depth of the tank.\n") + late;
+    write(&host, ben, &theirs);
+    assert_eq!(send(ben)["type"], "Versions");
+
+    // Ana has changed the other chapter: both files are kept, and nothing is said to clash.
+    let mine = start.replace("twice", "two times");
+    write(&host, ana, &mine);
+    let received = receive(ana);
+    assert_eq!((&received["conflicts"], &received["kept"]), (&json!(0), &json!([])), "{received}");
+    let accept = json!({"type": "Decide", "value": {"scope": {"type": "All"}, "decision": "Accept"}});
+    call(&host, json!({"type": "Run", "value": {"session": ana, "command": accept, "before": null}}));
+    assert_eq!(source(&host, ana), theirs.replace("twice", "two times"));
+    call(&host, json!({"type": "Save", "value": {"session": ana}}));
+    assert!(path.join("chapters/late.md").is_file());
+
+    // Both change one chapter: it is named.
+    assert_eq!(send(ana)["type"], "Versions");
+    receive(ben);
+    call(&host, json!({"type": "Run", "value": {"session": ben, "command": accept, "before": null}}));
+    for (session, words) in [(ben, "The last paragraph, by Ben."), (ana, "The last paragraph, by Ana.")] {
+        let text = source(&host, session).replace("A paragraph about the depth of the tank.", words);
+        write(&host, session, &text);
+    }
+    let sent = send(ben);
+    assert_eq!(sent["type"], "Versions", "{sent}");
+    let received = receive(ana);
+    assert_eq!((&received["conflicts"], &received["conflict_files"]), (&json!(1), &json!(["chapters/tank.md"])));
+
+    // The first version, whole: compared, and brought back without the file it did not have.
+    call(&host, json!({"type": "CompareVersion", "value": {"session": ana, "version": first}}));
+    let reject = json!({"type": "Decide", "value": {"scope": {"type": "All"}, "decision": "Reject"}});
+    call(&host, json!({"type": "Run", "value": {"session": ana, "command": reject, "before": null}}));
+    assert_eq!(words(&source(&host, ana)), words(&start));
+    let back = json!({"type": "RestoreVersion", "value": {"session": ana, "version": first, "signer": signer}});
+    assert_eq!(call(&host, back)["type"], "Versions");
+    assert_eq!(source(&host, ana), start);
+    assert!(!path.join("chapters/late.md").exists());
 }

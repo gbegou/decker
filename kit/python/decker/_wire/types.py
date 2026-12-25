@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "506cb5947495188c"
+SCHEMA_FINGERPRINT = "1fa3840349bc9452"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -472,6 +472,15 @@ class Call_Reload_Value(t.TypedDict):
 class Call_Reload(t.TypedDict):
     type: t.Literal["Reload"]
     value: "Call_Reload_Value"
+
+
+class Call_ReloadChapters_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_ReloadChapters(t.TypedDict):
+    type: t.Literal["ReloadChapters"]
+    value: "Call_ReloadChapters_Value"
 
 
 class Call_Recover_Value(t.TypedDict):
@@ -1649,7 +1658,7 @@ class Call_PdfSetNote(t.TypedDict):
     value: "Call_PdfSetNote_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_Fonts", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_Outline", "Call_Block", "Call_LabelHints", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SetSource", "Call_Find", "Call_FoundBoxes", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_NextChange", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_UpdateNumbers", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_SayFormula", "Call_PdfCheck", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_BibEntries", "Call_ChangeBibEntries", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_Fonts", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_ReloadChapters", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_Outline", "Call_Block", "Call_LabelHints", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SetSource", "Call_Find", "Call_FoundBoxes", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_NextChange", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_UpdateNumbers", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_SayFormula", "Call_PdfCheck", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_BibEntries", "Call_ChangeBibEntries", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
 
 
 class Candidate(t.TypedDict):
@@ -2625,6 +2634,12 @@ class Event_Closed(t.TypedDict):
 
 class Event_FileChanged(t.TypedDict):
     type: t.Literal["FileChanged"]
+    value: t.List[str]
+
+
+class Event_LeftBehind(t.TypedDict):
+    type: t.Literal["LeftBehind"]
+    value: t.List[str]
 
 
 class Event_MadeAgain(t.TypedDict):
@@ -2632,7 +2647,7 @@ class Event_MadeAgain(t.TypedDict):
     value: str
 
 
-Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Library", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged", "Event_MadeAgain"]
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Library", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged", "Event_LeftBehind", "Event_MadeAgain"]
 
 
 ExportForm = t.Literal["Bibtex", "BibtexWhole", "Notations", "LatexPreamble", "TypstModule", "LatexTable", "TypstTable"]
@@ -4145,7 +4160,7 @@ class Output(_Output_Optional):
     pass
 
 
-Outside = t.Literal["Nothing", "Companions", "Reloaded", "Conflict"]
+Outside = t.Literal["Nothing", "Companions", "Reloaded", "Chapters", "Conflict"]
 
 
 class _OverviewSlide_Optional(t.TypedDict, total=False):
@@ -4608,6 +4623,7 @@ _Received_Optional = t.TypedDict("_Received_Optional", {"from": t.Optional[str]}
 
 
 class Received(_Received_Optional):
+    conflict_files: t.List[str]
     conflicts: int
     kept: t.List[str]
 

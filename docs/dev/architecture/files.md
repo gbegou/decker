@@ -14,7 +14,8 @@ the command line and Python use only it ("where the document lives").
 **The file** is a zip of exactly the folder's contents, `.git` included, so versions and
 sharing travel with it. The first entry is `.decker`, stored, a line like
 `decker-file 1 document`: it names the kind and the format version (a higher number is
-refused as "made by a newer decker"). Entries are sorted and dated 1980, so the same folder
+refused as saved by a newer version of decker). It is 1, and 2 for a document with
+[chapters in files of their own](chapters.md), which an older decker would show empty. Entries are sorted and dated 1980, so the same folder
 always gives the same bytes. Pictures, fonts, PDFs and git objects are stored; the rest is
 deflated. Left out of the zip: recovery copies, temporary files, `.DS_Store`, git lock files,
 symlinks.
@@ -116,8 +117,23 @@ is a bug, not a choice.
   here), or keep working.
 - A `.dkw` that is still arriving, and is not whole, changes nothing until it is.
 
+**Chapters in files of their own.** All the above holds for the set of files of a document, with this to add:
+
+- A save writes the files whose text changed, and no other. When there are several, a copy of the whole is written
+  first and removed last: after a crash between two files, the work is offered.
+- Each file is the old one or the new one. The files of chapters are written before `document.md`, so the document
+  never names a chapter that is not there.
+- A file decker did not read is never written over: not one that is missing or that cannot be read (its chapter says so,
+  and Problems too), nor another file of the folder that has the name of a new chapter.
+- A chapter changed by someone else is read again alone, also when there is unsaved work in the others, and what can be
+  undone in the others stays. With unsaved work in that chapter, the question names it, and reading the file again
+  drops the unsaved work of that chapter only.
+- The file of a chapter that is no more is removed by the save, unless someone else changed it: then it stays, and the
+  person is told.
+- Nothing is read or written through a link that leads out of the folder.
+
 **What is not promised**: undo across a closing; merging two versions by itself (that is what
-[sharing](sharing.md) is for); the last 15 seconds before a power cut. Nor, for a `.dkw` or `.dks` file:
+[sharing](sharing.md) is for), nor two versions of one chapter; the last 15 seconds before a power cut. Nor, for a `.dkw` or `.dks` file:
 
 - After a crash, a file moved to another disk while a different file took its old place is not offered its unsaved
   work: the work stays with the old place.
@@ -127,14 +143,16 @@ is a bug, not a choice.
   unsaved work.
 
 **How it is kept.** `decker-session/src/saving.rs` holds what is saved, kept aside and offered, for documents and
-presentations alike; `recovery.rs` the names of the copies; `put_whole.rs` a write that is whole or not at all.
+presentations alike; `on_disk.rs` which files the text of a document is in, what they held when read, and the order they
+are saved in; `open/outside.rs` what is done when they change; `recovery.rs` the names of the copies; `put_whole.rs` a write that is whole or not at all.
 For files, `decker-container/src/working.rs` and `earlier.rs` (finding the work of a file that was renamed), and
 `decker-host/src/saving.rs` (Save as, the question, reading the version of someone else) and `going_on.rs` (the session that goes on with its
 copy).
 
 **The tests.** `decker-container/src/tests_faults.rs` (every write failing in turn) and `tests/promise.rs` (renames, a
-stop between two steps); `decker-session/tests/open.rs`; `decker-host/tests/promise.rs`, each line for
-a document and a presentation, as a file and as a folder; and `rescue.test.mjs` of Write and Stage, where
+stop between two steps); `decker-session/tests/open.rs`; `decker-session/tests/chapters.rs` (a stop after each file of a save, a chapter
+changed, missing, or not ours); `decker-host/tests/promise.rs`, each line for a document, one with chapters in files and
+a presentation, as a file and as a folder; and `rescue.test.mjs` of Write and Stage, where
 the program is really killed.
 
 ## The files of a document
@@ -144,6 +162,7 @@ A document is a folder (or, packed, a `.dkw` file of it: see above):
 ```text
 my-paper/
   document.md      the text: a TOML header, then Markdown, one sentence per line
+  chapters/        the chapters kept in files of their own, if any (see chapters.md)
   references.bib   the bibliography
   notations.toml   the notations and acronyms
   definitions.typ  Typst definitions: `#let`s for formulas, functions that style

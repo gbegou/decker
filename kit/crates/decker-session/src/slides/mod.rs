@@ -145,7 +145,8 @@ impl OpenPresentation {
     pub fn open(path: &Path, author: &str) -> Result<(OpenPresentation, Option<String>), FolderError> {
         let folder = Folder::of_presentation(path);
         let (presentation, companions) = read(&folder)?;
-        let (saving, recovery) = Saving::opened(&folder);
+        let saved = folder.read_text().unwrap_or_default();
+        let (saving, recovery) = Saving::opened(&folder, |copy| copy == saved);
         let folder_path = folder.path().to_path_buf();
         let mut open = OpenPresentation {
             selection: first_slide(&presentation),
@@ -205,11 +206,12 @@ impl OpenPresentation {
         self.author = author.to_string();
     }
 
-    /// Whether someone else wrote the file since it was read or written here. A file that is gone
+    /// The file, when someone else wrote it since it was read or written here. A file that is gone
     /// is no version of someone else's: saving makes it again.
-    pub fn is_changed_outside(&self) -> bool {
+    pub fn changed_outside(&self) -> Option<String> {
         let now = self.folder.changed();
-        now.is_some() && now != self.seen.first().copied().flatten()
+        let changed = now.is_some() && now != self.seen.first().copied().flatten();
+        changed.then(|| self.folder.file().display().to_string())
     }
 
     /// Saves the presentation.
@@ -233,8 +235,11 @@ impl OpenPresentation {
 
     /// Does the work of [`OpenPresentation::save`] and [`OpenPresentation::save_over`].
     fn save_it(&mut self, over: bool) -> Result<(), FolderError> {
-        let (text, seen) = (self.text()?, self.seen.first().copied().flatten());
-        self.saving.save(&self.folder, self.revision, &text, seen, over)?;
+        let text = self.text()?;
+        if let Some(path) = self.changed_outside().filter(|_| !over) {
+            return Err(FolderError::Changed { path });
+        }
+        self.saving.save(&self.folder, self.revision, || self.folder.save_text(&text))?;
         self.seen = self.stamps();
         Ok(())
     }
@@ -312,7 +317,11 @@ impl OpenPresentation {
         let written = now.first().copied().flatten();
         let file_changed = written.is_some() && now.first() != self.seen.first();
         if file_changed && self.is_modified() {
-            return if self.saving.is_news(written) { Outside::Conflict } else { Outside::Nothing };
+            return if self.saving.is_news(vec![(String::new(), written)]) {
+                Outside::Conflict
+            } else {
+                Outside::Nothing
+            };
         }
         if file_changed && self.reload().is_ok() {
             return Outside::Reloaded;

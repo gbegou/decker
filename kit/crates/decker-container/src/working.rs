@@ -113,7 +113,9 @@ fn recovery_copies(tree: &Path) -> Vec<(PathBuf, String)> {
 }
 
 /// Whether the folder has a recovery copy that differs from the file it is the copy of: work
-/// the last run did not save.
+/// the last run did not save. The copy of a document with chapters in files of their own has the
+/// chapters in it, and always differs: the folder is then kept once too often, and never lost,
+/// and the session, which knows such files, tells whether there is work to offer.
 pub(crate) fn has_recovery(tree: &Path) -> bool {
     recovery_copies(tree).into_iter().any(|(copy, of)| match (std::fs::read(copy), std::fs::read(tree.join(of))) {
         (Ok(copy), Ok(saved)) => copy != saved,
@@ -370,7 +372,7 @@ impl Working {
         // in it meanwhile may not be in the file, and must count as unsaved. The other way
         // round, closing would remove a folder that holds the only copy of that work.
         let before = Note::of(&self.source, &self.tree)?;
-        crate::zipped::pack_through(&self.tree, &self.source, self.kind, None, |file| {
+        crate::zipped::pack_through(&self.tree, &self.source, self.kind, &[], |file| {
             meanwhile();
             file
         })?;

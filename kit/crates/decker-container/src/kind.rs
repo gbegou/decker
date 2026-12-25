@@ -21,8 +21,12 @@ pub const PRESENTATION_EXTENSION: &str = "dks";
 /// The extension of a file of layouts: the layouts and the themes of a presentation, without its slides.
 pub const LAYOUTS_EXTENSION: &str = "dkl";
 
-/// The format number this version of decker writes, and the highest it reads.
-pub const FORMAT: u32 = 1;
+/// The highest format number this version of decker reads: a document whose chapters are in files
+/// of their own.
+pub const FORMAT: u32 = 2;
+
+/// The first format, which everything else is written in.
+pub(crate) const FIRST_FORMAT: u32 = 1;
 
 /// The name of the first entry of the archive.
 pub(crate) const HEADER_ENTRY: &str = ".decker";
@@ -91,9 +95,16 @@ impl Kind {
     }
 }
 
-/// The text of the first entry for a kind.
-pub(crate) fn header(kind: Kind) -> String {
-    format!("{MAGIC} {FORMAT} {}\n", kind.word())
+/// The text of the first entry for a kind, in a format.
+pub(crate) fn header(kind: Kind, format: u32) -> String {
+    format!("{MAGIC} {format} {}\n", kind.word())
+}
+
+/// Whether the text of a document names files of chapters: `::: {.chapter file="tank.md"}`. It is
+/// only looked for in the letters: this crate does not read documents, and a formula or a program
+/// that says the same costs no more than a format number that is too careful.
+pub(crate) fn names_chapters(text: &str) -> bool {
+    text.lines().any(|line| line.starts_with(":::") && line.contains(".chapter") && line.contains("file="))
 }
 
 /// What a first entry says: the format number and the kind. `None` when it is not a decker
@@ -119,8 +130,8 @@ mod tests {
 
     #[test]
     fn a_header_is_read_back_and_later_words_are_ignored() {
-        assert_eq!(read_header(&header(Kind::Presentation)), Some((FORMAT, Kind::Presentation)));
-        assert_eq!(read_header(&header(Kind::Layouts)), Some((FORMAT, Kind::Layouts)));
+        assert_eq!(read_header(&header(Kind::Presentation, FORMAT)), Some((FORMAT, Kind::Presentation)));
+        assert_eq!(read_header(&header(Kind::Layouts, FORMAT)), Some((FORMAT, Kind::Layouts)));
         assert_eq!(read_header("decker-file 2 document and more\n"), Some((2, Kind::Document)));
         assert_eq!(read_header("PK 1 document"), None);
         assert_eq!(read_header("decker-file one document"), None);

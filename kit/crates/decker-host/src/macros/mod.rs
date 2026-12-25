@@ -276,6 +276,7 @@ fn edited_session(call: &Call) -> Option<SessionId> {
         | Call::Run { session, .. }
         | Call::SetSource { session, .. }
         | Call::Reload { session }
+        | Call::ReloadChapters { session }
         | Call::Recover { session, .. }
         | Call::Save { session }
         | Call::SaveAs { session, .. }

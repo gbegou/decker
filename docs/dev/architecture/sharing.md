@@ -24,7 +24,9 @@ Two things are worth knowing before changing any of it:
 - **git never merges `document.md`.** When both sides changed the document,
   `decker_doc::merge` (`diff/merge.rs`) brings their changes into ours block by block;
   where both changed the same paragraph, theirs is shown as a change to ours. Other
-  files (pictures) are copied from them unless we changed the same file.
+  files (pictures) are copied from them unless we changed the same file. A document with
+  [chapters in files of their own](chapters.md#versions-and-sharing) is compared and merged as
+  one text, the files of the version joined.
 
 Talking to the shared place is done on the thread of the call, around questions put
 to the session: the session itself never waits for the network.

@@ -26,8 +26,8 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::ContainerError;
-use crate::kind::{header, read_header, Kind, FORMAT, HEADER_ENTRY};
-use crate::listing::{listing_with, Entry, MainText};
+use crate::kind::{header, names_chapters, read_header, Kind, FIRST_FORMAT, FORMAT, HEADER_ENTRY};
+use crate::listing::{listing_with, CopiedText, Entry};
 use crate::recover::starts_as_ours;
 
 /// The endings of files that are compressed already: stored as they are.
@@ -84,16 +84,16 @@ fn beside(target: &Path) -> PathBuf {
 /// [`ContainerError::Io`] when the folder cannot be read or the file cannot be written; the
 /// file that was there is then left as it was.
 pub fn pack(folder: &Path, target: &Path, kind: Kind) -> Result<(), ContainerError> {
-    pack_through(folder, target, kind, None, |file| file)
+    pack_through(folder, target, kind, &[], |file| file)
 }
 
-/// [`pack`], with the text of the person in the place of the one in the folder: "Save as".
+/// [`pack`], with the texts of the person in the place of those in the folder: "Save as".
 ///
 /// # Errors
 ///
 /// As [`pack`].
-pub fn pack_with(folder: &Path, target: &Path, kind: Kind, main: &MainText) -> Result<(), ContainerError> {
-    pack_through(folder, target, kind, Some(main), |file| file)
+pub fn pack_with(folder: &Path, target: &Path, kind: Kind, texts: &[CopiedText]) -> Result<(), ContainerError> {
+    pack_through(folder, target, kind, texts, |file| file)
 }
 
 /// [`pack`], with the written bytes passing through `wrap` on their way to the file: the
@@ -102,13 +102,13 @@ pub(crate) fn pack_through<W: Write + Seek>(
     folder: &Path,
     target: &Path,
     kind: Kind,
-    main: Option<&MainText>,
+    texts: &[CopiedText],
     wrap: impl FnOnce(File) -> W,
 ) -> Result<(), ContainerError> {
     let temporary = beside(target);
     let started = std::time::Instant::now();
     let done =
-        listing_with(folder, main).and_then(|entries| write_and_replace(&entries, target, &temporary, kind, wrap));
+        listing_with(folder, texts).and_then(|entries| write_and_replace(&entries, target, &temporary, kind, wrap));
     if done.is_err() {
         // Nothing more to do if even this fails: the stray file is hidden and is replaced
         // by the next save.
@@ -193,7 +193,7 @@ fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, compress: bool,
     let mut zip = ZipWriter::new(out);
     let plain = SimpleFileOptions::default();
     zip.start_file(HEADER_ENTRY, plain.compression_method(CompressionMethod::Stored)).map_err(failed)?;
-    zip.write_all(header(kind).as_bytes()).map_err(io)?;
+    zip.write_all(header(kind, format_of(entries, kind)).as_bytes()).map_err(io)?;
     for entry in entries {
         if entry.is_dir {
             zip.add_directory(format!("{}/", entry.name), plain).map_err(failed)?;
@@ -214,6 +214,19 @@ fn write_archive<W: Write + Seek>(entries: &[Entry], kind: Kind, compress: bool,
     }
     zip.finish().map_err(failed)?;
     Ok(())
+}
+
+/// The format a folder needs. That of a document with chapters in files of their own is higher:
+/// a decker that knows no such files would open it without its chapters. The others stay at the
+/// first, so that every decker reads them.
+fn format_of(entries: &[Entry], kind: Kind) -> u32 {
+    let main = entries.iter().find(|entry| kind == Kind::Document && entry.name == kind.main());
+    let text = main.and_then(|entry| entry.text.clone().or_else(|| std::fs::read_to_string(&entry.path).ok()));
+    if text.is_some_and(|text| names_chapters(&text)) {
+        FORMAT
+    } else {
+        FIRST_FORMAT
+    }
 }
 
 /// What to say of a file whose list of members cannot be read: the list is at the end, so a file that
@@ -455,7 +468,7 @@ mod tests {
         let evil = place.path().join("evil.dkw");
         let mut zip = ZipWriter::new(File::create(&evil).expect("create"));
         zip.start_file(HEADER_ENTRY, SimpleFileOptions::default()).expect("start");
-        zip.write_all(header(Kind::Document).as_bytes()).expect("write");
+        zip.write_all(header(Kind::Document, crate::kind::FIRST_FORMAT).as_bytes()).expect("write");
         zip.start_file("../outside.txt", SimpleFileOptions::default()).expect("start");
         zip.write_all(b"x").expect("write");
         zip.finish().expect("finish");
@@ -501,11 +514,38 @@ mod tests {
         let before = std::fs::read(&file).expect("read");
         std::fs::write(from.path().join("document.md"), "Other words.\n").expect("changed");
 
-        let failed = pack_through(from.path(), &file, Kind::Document, None, |inner| Failing { inner, left: 150 });
+        let failed = pack_through(from.path(), &file, Kind::Document, &[], |inner| Failing { inner, left: 150 });
         assert!(failed.is_err());
         assert_eq!(std::fs::read(&file).expect("read"), before, "the old file is whole");
         let names: Vec<_> = std::fs::read_dir(place.path()).expect("dir").flatten().collect();
         assert_eq!(names.len(), 1, "no half file is left beside it: {names:?}");
         peek(&file).expect("and it still opens");
+    }
+
+    #[test]
+    fn a_document_with_chapters_in_files_says_so_to_a_decker_that_knows_none() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        let (from, file) = (place.path().join("thesis"), place.path().join("thesis.dkw"));
+        std::fs::create_dir(&from).expect("made");
+        let first = |text: &str| {
+            std::fs::write(from.join("document.md"), text).expect("written");
+            pack(&from, &file, Kind::Document).expect("packed");
+            let mut archive = ZipArchive::new(File::open(&file).expect("opened")).expect("an archive");
+            let mut said = String::new();
+            archive.by_index(0).expect("the first entry").read_to_string(&mut said).expect("read");
+            said
+        };
+        assert_eq!(first("# Tank\n"), "decker-file 1 document\n");
+        assert_eq!(first("::: {.chapter file=\"chapters/tank.md\"}\n:::\n"), "decker-file 2 document\n");
+        assert_eq!(peek(&file).expect("read"), Kind::Document);
+
+        // What an older version says of it, and this one of the next.
+        let mut zip = ZipWriter::new(File::create(&file).expect("made"));
+        zip.start_file(HEADER_ENTRY, SimpleFileOptions::default()).expect("started");
+        zip.write_all(header(Kind::Document, FORMAT + 1).as_bytes()).expect("written");
+        zip.finish().expect("written");
+        let refused = peek(&file).expect_err("too new").to_string();
+        let why = "was saved by a newer version of decker (format 3). Update decker, then open the file again.";
+        assert!(refused.ends_with(why), "{refused}");
     }
 }

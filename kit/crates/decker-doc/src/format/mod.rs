@@ -81,7 +81,7 @@ use crate::document::Document;
 use crate::operation::Operation;
 
 use blocks::{read_blocks, write_blocks, Draft, Reader};
-pub use files::{join, write_files, ChapterFault, Joined, Texts};
+pub use files::{join, read_again, write_files, ChapterFault, Joined, Texts};
 
 /// Why a file could not be read or written.
 #[derive(Debug, thiserror::Error)]

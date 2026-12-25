@@ -20,10 +20,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use decker_doc::format::FormatError;
+use decker_doc::format::{ChapterFault, FormatError};
 use decker_doc::{BlockKind, Document, Paragraph};
 use decker_text::Text;
 
+use crate::on_disk::OnDisk;
 use crate::put_whole::put_whole;
 
 /// The folder, in the folder of a document, where the pictures the person adds are
@@ -80,6 +81,27 @@ pub enum FolderError {
     Changed {
         /// The file.
         path: String,
+    },
+    /// A chapter was to be written in a file that decker did not read: what is in it would be
+    /// lost.
+    #[error(
+        "Could not save: {path} is in the folder already, and is no chapter of this document. Give the \
+         chapter's file another name, or move that file, then save again."
+    )]
+    NotOurs {
+        /// The file.
+        path: String,
+    },
+    /// Something was typed in the place of a chapter whose file could not be read.
+    #[error(
+        "Could not save: {path} {fault}, so nothing can be written in it. Put the file right, or keep the \
+         chapter in another file, then save again."
+    )]
+    NotRead {
+        /// The file.
+        path: String,
+        /// Why it was not read.
+        fault: ChapterFault,
     },
     /// The file is there but is not a document decker can read.
     #[error("{path}: {source}")]
@@ -205,14 +227,14 @@ impl Folder {
         &self.file
     }
 
-    /// Reads the document. `acronyms` are the names of the acronyms of its notations:
+    /// Reads the document, with the chapters that are in files of their own. `acronyms` are the names of the acronyms of its notations:
     /// they tell `@dns` the acronym from `@dns` the work cited.
     ///
     /// # Errors
     ///
     /// [`FolderError`] when the file cannot be read or is not a document.
     pub fn read(&self, acronyms: &BTreeSet<String>) -> Result<Document, FolderError> {
-        let text = std::fs::read_to_string(&self.file).map_err(|source| self.io(&self.file, source))?;
+        let (text, _) = OnDisk::read(self)?;
         self.parse(&text, acronyms)
     }
 
@@ -227,20 +249,21 @@ impl Folder {
             .map_err(|source| FolderError::Format { path: self.file.display().to_string(), source })
     }
 
-    /// Saves the document, and removes the recovery copy: nothing is unsaved any more.
+    /// Writes a new document, and removes the recovery copy: nothing is unsaved any more. A file
+    /// that is in the folder is not written over, but for the text of the document.
     ///
     /// # Errors
     ///
     /// [`FolderError`] when the file cannot be written; the file that was there is then
     /// left as it was.
     pub fn save(&self, document: &Document) -> Result<(), FolderError> {
-        let text = decker_doc::format::write(document)
-            .map_err(|source| FolderError::Format { path: self.file.display().to_string(), source })?;
-        self.save_text(&text)
+        OnDisk::default().save(self, document, true)?;
+        self.forget_recovery();
+        Ok(())
     }
 
     /// Reads the text of the file, whatever it holds: a presentation reads its own this
-    /// way.
+    /// way. That of a document has not the chapters that are in files of their own.
     ///
     /// # Errors
     ///
@@ -271,14 +294,18 @@ impl Folder {
         std::fs::metadata(&self.file).and_then(|metadata| metadata.modified()).ok()
     }
 
+    /// When a file of the folder was last written; `None` when there is none.
+    pub(crate) fn written(&self, name: &str) -> Option<SystemTime> {
+        std::fs::metadata(self.folder.join(name)).and_then(|metadata| metadata.modified()).ok()
+    }
+
     /// When each file a document or a presentation reads was last written, as the
     /// system says: its own file, the notations, then the bibliography files named,
     /// the Typst definitions, the font files of `fonts/`
     /// (`None` for a file that is not there). Two of these lists that differ tell that
     /// something changed outside decker.
     pub fn stamps(&self, bibliography: &[String]) -> Vec<Option<SystemTime>> {
-        let written =
-            |name: &str| std::fs::metadata(self.folder.join(name)).and_then(|metadata| metadata.modified()).ok();
+        let written = |name: &str| self.written(name);
         let mut stamps = vec![self.changed(), written(decker_science::notations::NOTATIONS_FILE)];
         stamps.extend(bibliography.iter().map(|name| written(name)));
         // The Typst definitions, and the font files: a change of either typesets the

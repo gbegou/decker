@@ -356,7 +356,7 @@ impl Worker {
                 self.stale = true;
             }
             // The window asks the person what to do.
-            Err(FolderError::Changed { .. }) => self.emit(Event::FileChanged),
+            Err(FolderError::Changed { .. }) => self.emit(Event::FileChanged(Vec::new())),
             Err(error) => self.emit(Event::Refused(error.to_string())),
         }
     }
@@ -445,7 +445,7 @@ impl Worker {
         if outside != Outside::Nothing {
             if outside == Outside::Conflict {
                 // It changes nothing here: the window asks the person.
-                return self.emit(Event::FileChanged);
+                return self.emit(Event::FileChanged(Vec::new()));
             }
             self.stale = true;
             self.emit(Event::Outside(outside));

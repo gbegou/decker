@@ -23,17 +23,28 @@ impl Folder {
         put_whole(&copy, text.as_bytes(), false).map_err(|source| self.io(&copy, source))
     }
 
-    /// The latest recovery copy that differs from the saved file, and its text: the work an
-    /// earlier run did not save. The others wait for the next opening.
-    pub fn recovery(&self) -> Option<(PathBuf, String)> {
-        let saved = std::fs::read_to_string(self.file()).unwrap_or_default();
+    /// Writes the recovery copy before a save that touches several files, and waits until the disk
+    /// has it: a save that is stopped half way is made whole from it.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when it cannot be written. It is said of the document: the person never
+    /// heard of the copy, and it is the document that is not saved.
+    pub(crate) fn keep_recovery_surely(&self, text: &str) -> Result<(), FolderError> {
+        put_whole(&self.recovery_copy(), text.as_bytes(), true).map_err(|source| self.io(self.file(), source))
+    }
+
+    /// The latest recovery copy that differs from what is saved, and its text: the work an
+    /// earlier run did not save. The others wait for the next opening. `is_saved` says whether a
+    /// text is the one that was just read from the disk.
+    pub(crate) fn recovery(&self, is_saved: impl Fn(&str) -> bool) -> Option<(PathBuf, String)> {
         let mut found = Vec::new();
         for copy in self.recovery_copies() {
             let Ok(text) = std::fs::read_to_string(&copy) else { continue };
-            if text != saved {
+            if !is_saved(&text) {
                 let written = std::fs::metadata(&copy).and_then(|data| data.modified()).ok();
                 found.push((written, copy, text));
-            } else if copy != self.recovery_copy() {
+            } else {
                 // It was saved after all: later, it would differ from the file and be taken for work.
                 let _ = std::fs::remove_file(&copy);
             }
@@ -88,6 +99,12 @@ impl Folder {
 mod tests {
     use super::*;
 
+    /// What a folder offers.
+    fn recovery(folder: &Folder) -> Option<(PathBuf, String)> {
+        let saved = folder.read_text().expect("the text");
+        folder.recovery(|text| text == saved)
+    }
+
     /// A folder with a saved text.
     fn saved(place: &tempfile::TempDir, text: &str) -> Folder {
         let folder = Folder::at(place.path());
@@ -99,7 +116,7 @@ mod tests {
     fn a_recovery_copy_is_found_until_the_document_is_saved() {
         let place = tempfile::tempdir().expect("a folder to write in");
         let folder = saved(&place, "Saved.\n");
-        let found = || folder.recovery().map(|(_, text)| text);
+        let found = || recovery(&folder).map(|(_, text)| text);
         assert_eq!(found(), None);
         folder.keep_recovery_text("Saved.\nAnd more.\n").expect("the copy is written");
         assert_eq!(found().as_deref(), Some("Saved.\nAnd more.\n"));
@@ -116,19 +133,19 @@ mod tests {
         let place = tempfile::tempdir().expect("a folder to write in");
         let folder = saved(&place, "Saved.\n");
         folder.keep_recovery_text("Of the first run.\n").expect("written");
-        let (copy, _) = folder.recovery().expect("it is offered");
+        let (copy, _) = recovery(&folder).expect("it is offered");
         let aside = folder.set_recovery_aside(&copy).expect("set aside");
         assert_ne!(aside, copy);
         assert_eq!(folder.set_recovery_aside(&aside).expect("nothing to do"), aside);
-        assert_eq!(folder.recovery(), Some((aside.clone(), "Of the first run.\n".to_string())));
+        assert_eq!(recovery(&folder), Some((aside.clone(), "Of the first run.\n".to_string())));
         // The one of the second run is later: it is offered first, and the other waits.
         std::thread::sleep(std::time::Duration::from_millis(20));
         folder.keep_recovery_text("Of the second run.\n").expect("written");
-        assert_eq!(folder.recovery().map(|(_, text)| text).as_deref(), Some("Of the second run.\n"));
+        assert_eq!(recovery(&folder).map(|(_, text)| text).as_deref(), Some("Of the second run.\n"));
         folder.save_text("Of the first run.\n").expect("saved");
-        assert_eq!(folder.recovery(), None);
+        assert_eq!(recovery(&folder), None);
         folder.save_text("Something later.\n").expect("saved");
-        assert_eq!(folder.recovery(), None, "what was saved once is not offered as lost work");
+        assert_eq!(recovery(&folder), None, "what was saved once is not offered as lost work");
         assert!(!aside.exists());
     }
 }

@@ -133,7 +133,12 @@
   {:else if outcome}
     <p role="status">{say("sharing.received", { name: outcome.from ?? "" })}</p>
     {#if outcome.conflicts > 0}
-      <p class="soft">{say("sharing.conflicts", { count: outcome.conflicts })}</p>
+      <p class="soft">
+        {say("sharing.conflicts", { count: outcome.conflicts })}
+        {#if outcome.conflict_files.length > 0}
+          {say("sharing.conflictFiles", { files: outcome.conflict_files.join(", ") })}
+        {/if}
+      </p>
     {/if}
     {#if outcome.kept.length > 0}
       <p class="soft">{say("sharing.kept", { files: outcome.kept.join(", ") })}</p>

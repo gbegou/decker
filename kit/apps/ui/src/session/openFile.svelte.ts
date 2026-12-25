@@ -100,6 +100,8 @@ export abstract class OpenFile {
   outside = $state<Outside>("Nothing");
   /** Whether someone else changed the file since it was opened here, with unsaved work here: saving does not write it. */
   fileChanged = $state(false);
+  /** The files of the chapters that question is about; none when it is about the whole. */
+  chaptersChanged = $state<string[]>([]);
 
   /** What its fields hold back until a pause in the typing. */
   readonly unsent = new Unsent();
@@ -230,10 +232,14 @@ export abstract class OpenFile {
     this.refused = null;
   }
 
-  /** Reads it again from its file, dropping what was not saved. */
+  /**
+   * Reads it again from its file, dropping what was not saved. When the question is about some
+   * chapters, only they are read again, and what is not saved in the others stays.
+   */
   reload(): void {
     this.outside = "Nothing";
-    this.ask({ type: "Reload", value: { session: this.session } }, () => (this.fileChanged = this.unwritten = false));
+    const type = this.fileChanged && this.chaptersChanged.length > 0 ? "ReloadChapters" : "Reload";
+    this.ask({ type, value: { session: this.session } }, () => (this.fileChanged = this.unwritten = false));
   }
 
   /** Takes the recovered work, or drops it. */
@@ -366,8 +372,12 @@ export abstract class OpenFile {
       case "MadeAgain":
         this.told = say("outside.madeAgain", { path: event.value });
         break;
+      case "LeftBehind":
+        this.told = say("outside.leftBehind", { files: event.value.join(", ") });
+        break;
       case "FileChanged":
         this.fileChanged = true;
+        this.chaptersChanged = event.value;
         this.unwritten = true;
         // What a save just said of it: the question says it, and what to do.
         this.refused = null;

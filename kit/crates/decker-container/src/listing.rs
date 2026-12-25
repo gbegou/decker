@@ -13,22 +13,22 @@ pub(crate) struct Entry {
     pub path: PathBuf,
     /// Whether it is a folder.
     pub is_dir: bool,
-    /// What it holds, when that is not what is on the disk: see [`MainText`].
+    /// What it holds, when that is not what is on the disk: see [`CopiedText`].
     pub text: Option<String>,
 }
 
-/// The text of a document or a presentation as the person sees it, to put in a copy in the place of
-/// the text on the disk. "Save as" copies work that was never saved this way, and writes
-/// nothing where the document came from.
+/// A text of a document or a presentation as the person sees it, to put in a copy in the place of
+/// the one on the disk: the main one, or that of a chapter kept in a file of its own. "Save as"
+/// copies work that was never saved this way, and writes nothing where the document came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MainText {
+pub struct CopiedText {
     /// The file of the text in the folder that is copied (`document.md`; a folder may name it
-    /// otherwise, `chapter.md`). It stays out of the copy.
+    /// otherwise, `chapter.md`), from that folder. It stays out of the copy.
     pub read_from: String,
-    /// The name of the file of the text in the copy: the one an opening looks for.
+    /// The file of the text in the copy: for the main one, the one an opening looks for.
     pub name: String,
-    /// The text.
-    pub text: String,
+    /// The text; `None` for a chapter that is in no file any more, which the copy is not to have.
+    pub text: Option<String>,
 }
 
 impl Entry {
@@ -66,19 +66,36 @@ pub(crate) fn listing(folder: &Path) -> Result<Vec<Entry>, ContainerError> {
     Ok(found)
 }
 
-/// The [`listing`] of a folder to copy, with the text of the person in the place of the one on
+/// The [`listing`] of a folder to copy, with the texts of the person in the place of those on
 /// the disk.
-pub(crate) fn listing_with(folder: &Path, main: Option<&MainText>) -> Result<Vec<Entry>, ContainerError> {
+pub(crate) fn listing_with(folder: &Path, texts: &[CopiedText]) -> Result<Vec<Entry>, ContainerError> {
     // The folder may have been moved away under the program: the text is still worth a copy.
-    let mut entries = if main.is_some() && !folder.exists() { Vec::new() } else { listing(folder)? };
-    if let Some(main) = main {
-        entries.retain(|entry| entry.name != main.read_from && entry.name != main.name);
-        // Where the sorted order has it, so that saving the copy later gives the same bytes.
-        let first = |entry: &Entry| entry.name.split('/').next().unwrap_or_default().to_string();
-        let rank = entries.iter().position(|entry| first(entry) > main.name).unwrap_or(entries.len());
-        let path = folder.join(&main.name);
-        entries.insert(rank, Entry { name: main.name.clone(), path, is_dir: false, text: Some(main.text.clone()) });
+    let mut entries = if !texts.is_empty() && !folder.exists() { Vec::new() } else { listing(folder)? };
+    if texts.is_empty() {
+        return Ok(entries);
     }
+    entries.retain(|entry| texts.iter().all(|text| entry.name != text.read_from && entry.name != text.name));
+    for CopiedText { read_from, name, text } in texts {
+        let Some(text) = text else {
+            // The folder of the last chapter that left it goes too, as it does when saving.
+            let above = read_from.rsplit_once('/').map(|(above, _)| above);
+            let holds = |above: &str| entries.iter().any(|entry| entry.name.starts_with(&format!("{above}/")));
+            if let Some(above) = above.filter(|above| !holds(above)) {
+                entries.retain(|entry| entry.name != above);
+            }
+            continue;
+        };
+        // The folders on the way to it: `chapters` may not be there yet.
+        for (end, _) in name.match_indices('/') {
+            let above = &name[..end];
+            if !entries.iter().any(|entry| entry.name == above) {
+                entries.push(Entry { name: above.to_string(), path: folder.join(above), is_dir: true, text: None });
+            }
+        }
+        entries.push(Entry { name: name.clone(), path: folder.join(name), is_dir: false, text: Some(text.clone()) });
+    }
+    // In the order of `walk`, so that saving the copy later gives the same bytes.
+    entries.sort_by(|a, b| a.name.split('/').cmp(b.name.split('/')));
     Ok(entries)
 }
 

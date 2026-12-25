@@ -69,4 +69,4 @@ pub use notations::completed as completed_notations;
 pub use scripting::{fingerprint, schema_fingerprint, Measures, PROTOCOL};
 pub use sharing::Received;
 pub use talk::PdfTalk;
-pub use versions::VersionList;
+pub use versions::{text_in, TextIn, VersionList};

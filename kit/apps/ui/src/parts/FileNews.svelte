@@ -35,16 +35,20 @@
 {/if}
 {#if file.fileChanged}
   <div class="question" role="alert" data-question="file-changed">
-    {say("fileChanged.question")}
+    {#if file.chaptersChanged.length > 0}
+      {say("fileChanged.chapters", { files: file.chaptersChanged.join(", ") })}
+    {:else}
+      {say("fileChanged.question")}
+    {/if}
     <button type="button" data-answer="replace" onclick={() => void work.replaceTheirVersion()}>{say("fileChanged.replace")}</button>
     <button type="button" data-answer="copy" onclick={() => void work.saveAs()}>{say("fileChanged.copy")}</button>
     <button type="button" data-answer="reload" onclick={() => file.reload()}>{say("outside.reload")}</button>
     <button type="button" data-answer="keep" onclick={() => (file.fileChanged = false)}>{say("fileChanged.keep")}</button>
   </div>
 {/if}
-{#if file.outside === "Reloaded"}
+{#if file.outside === "Reloaded" || file.outside === "Chapters"}
   <div class="question">
-    {say("outside.reloaded")}
+    {say(file.outside === "Chapters" ? "outside.chapters" : "outside.reloaded")}
     <button type="button" onclick={() => (file.outside = "Nothing")}>{say("news.close")}</button>
   </div>
 {/if}

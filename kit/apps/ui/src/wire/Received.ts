@@ -15,6 +15,10 @@ from: string | null,
  */
 conflicts: number, 
 /**
+ * The files of the chapters those places are in, for a document that has some.
+ */
+conflict_files: Array<string>, 
+/**
  * The files, other than the text, that both sides changed: ours were kept.
  */
 kept: Array<string>, };

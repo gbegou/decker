@@ -161,6 +161,7 @@ impl OpenDocument {
     pub(crate) fn delta(&mut self) -> Delta {
         let checked = Checked { document: &self.document, companions: &self.companions, folder: Some(&self.folder) };
         let mut diagnostics: Vec<Diagnostic> = self.companions.diagnostics().cloned().collect();
+        diagnostics.extend(self.chapter_problems());
         diagnostics.extend(self.view.said().iter().cloned());
         diagnostics.extend(check(&checked));
         // A stable sort keeps the order of the document among equals.

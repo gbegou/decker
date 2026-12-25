@@ -84,7 +84,7 @@ impl Document { pub fn chapter_files(&self) -> Vec<ChapterFile<'_>> }
 /// format/files.rs
 pub struct Texts { pub main: String, pub chapters: Vec<(String, String)> }
 pub fn write_files(document: &Document) -> Result<Texts, FormatError>;
-pub fn join(main: &str, read: impl FnMut(&str) -> Option<String>) -> Joined; // the text, and what is wrong with a file
+pub fn join(main: &str, read: impl FnMut(&str) -> Result<String, ChapterFault>) -> Joined; // the text, and what is wrong with a file
 ```
 
 - **On the heading, not on each block.** A paragraph typed, moved or pasted needs no care: it is in the file of the
@@ -116,11 +116,15 @@ pub fn join(main: &str, read: impl FnMut(&str) -> Option<String>) -> Joined; // 
 | A save of several files | the recovery copy, whole, is written first. Then the chapters, then `document.md`, then the files no longer named go. The copy goes last: a crash between two files offers the work back |
 | A file no longer named | it is removed only when it still holds what decker wrote. Otherwise it stays, and the person is told |
 | Someone else changed a chapter that has no unsaved work here | that chapter alone is read again, also with unsaved work in another |
-| Someone else changed a chapter that has unsaved work here | the question of today, which names the chapter |
+| Someone else changed a chapter that has unsaved work here | the question of today, which names the chapter. "Reload from disk" reads that chapter again (`Call::ReloadChapters`), and the unsaved work of the others stays |
+| Someone else changed `document.md` | it is read again when its own text has no unsaved work here, chapters with unsaved work or not. Otherwise the question of today. Until it is answered no chapter is saved: their `document.md` may no longer name it, and the work would be in a file nobody reads |
 | A chapter file is missing or cannot be read | the document opens. The chapter shows "Chapter not read" and the name of its file, **Problems** says so, and **its file is never written** until it is there again or the chapter is deleted |
-| Save as, `.dkw` to folder and back | nothing to do: they copy the folder. The unsaved chapters go with `MainText`, which becomes a list |
+| A new chapter whose file name is in the folder already | the command takes another name (`-2`). Should the file come later, the save is refused and says which |
+| A file that is a link out of the folder | it is neither read nor written: the chapter is one that cannot be read |
+| Save as, `.dkw` to folder and back | they copy the folder. The unsaved chapters go with it, as a list of `CopiedText`, and the files no chapter has any more stay out of the copy |
 
-Undo still ends at a reload for the chapter that was read again; it goes on for the others.
+Undo still ends at a reload for the chapter that was read again; it goes on for the others (`history/follow.rs`).
+The code is in `on_disk.rs` and `open/outside.rs` of `decker-session`.
 
 ## A chapter alone
 
@@ -162,8 +166,9 @@ A version stays the whole folder. What reads *the* text of a document reads the 
 |---|---|---|
 | Compare with a version | the text of `document.md` | the files of that version, joined. A version from before the split compares too: the blocks are the same |
 | Restore | the folder | the same. From the window of a chapter, that chapter's file only |
-| Receive | merges `document.md` by blocks, copies other files | merges the joined texts the same way, so a paragraph they moved to another chapter follows. `take_files` leaves alone every file that is a chapter on either side |
-| Conflicts | counted | counted, and named by chapter |
+| Receive | merges `document.md` by blocks, copies other files | merges the joined texts the same way (`text_in` of `decker-host/src/versions.rs`), so a paragraph they moved to another chapter follows. `take_files` leaves alone every file that is a chapter on either side |
+| Receive a version that lacks one of its chapter files | | refused, with the name of the file: merged, the chapter would seem emptied by them |
+| Conflicts | counted | counted, with the files of the chapters they are in |
 | Which side keeps a chapter in a file | | theirs if they changed it, apart from the rest of the heading. It is not a tracked change: nothing printed differs |
 | Send, Receive in the window of a chapter | | done on the whole, in the session of the main document, which is opened unseen when no window has it |
 
@@ -195,7 +200,7 @@ With plain git, two people in two chapters never meet: that is the case it is ma
 
 1. **The model and the text**: the field, `chapter_files`, `write_files`, `join`, the commands, their tests. *Built.*
 2. **The disk**: saving, looking outside, recovery, missing files, `.dkw`, versions and sharing. The tests of the
-   promises run again with chapters in files.
+   promises run again with chapters in files. *Built.*
 3. **The main window**: the commands, the outline, Problems, the manual. *Useful by itself from here.*
 4. **A chapter alone**: the scope, the numbers, `.places`, the window.
 5. **LaTeX and Typst, the command line, Python, assistants.**

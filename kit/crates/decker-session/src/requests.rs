@@ -82,6 +82,8 @@ pub enum Request {
     SaveOver,
     /// Read the document again from its file, dropping unsaved changes.
     Reload,
+    /// Read again the chapters someone else changed, dropping the unsaved changes of those only.
+    ReloadChapters,
     /// Take the text of the recovery copy as the document.
     UseRecovery(String),
     /// Drop the recovery copy.
@@ -187,7 +189,13 @@ pub enum Event {
     /// here: saving does not write it. The window asks the person: replace their version (the
     /// host's `SaveOver` call), save a copy elsewhere, read the file again (`Reload`), or keep
     /// working. Sent by the session for a folder, by the host for a `.dkw` or `.dks` file.
-    FileChanged,
+    ///
+    /// With names, it is only about these files of chapters (`ReloadChapters` then reads them
+    /// again, and nothing else).
+    FileChanged(Vec<String>),
+    /// The document was saved, and these files of chapters it has no more were left in the
+    /// folder: someone else changed them.
+    LeftBehind(Vec<String>),
     /// A save found no file under the name the document was opened by, and made it again: the
     /// person may have renamed or moved it, and has two now. The path of the file.
     MadeAgain(String),

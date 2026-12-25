@@ -1486,6 +1486,30 @@
         {
           "properties": {
             "type": {
+              "const": "ReloadChapters",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Recover",
               "type": "string"
             },
@@ -7853,10 +7877,36 @@
             "type": {
               "const": "FileChanged",
               "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
-            "type"
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LeftBehind",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
           ],
           "type": "object"
         },
@@ -12820,6 +12870,10 @@
           "type": "string"
         },
         {
+          "const": "Chapters",
+          "type": "string"
+        },
+        {
           "const": "Conflict",
           "type": "string"
         }
@@ -14309,6 +14363,12 @@
     },
     "Received": {
       "properties": {
+        "conflict_files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "conflicts": {
           "format": "uint",
           "minimum": 0,
@@ -14329,6 +14389,7 @@
       },
       "required": [
         "conflicts",
+        "conflict_files",
         "kept"
       ],
       "type": "object"

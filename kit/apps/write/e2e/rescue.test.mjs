@@ -4,7 +4,7 @@
 // What a person can lose here is their text: each test ends by reading the file on the disk.
 
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -129,6 +129,29 @@ test("a file changed outside while something is typed here: mine is kept, or the
     }
     await page.close();
   }
+});
+
+test("a chapter in a file of its own, changed on both sides, is asked about by its name and read alone", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "decker-e2e-rescue-"));
+  await mkdir(join(folder, "chapters"));
+  const line = (name) => `::: {.chapter file="chapters/${name}.md"}\n:::\n`;
+  await writeFile(join(folder, "document.md"), `${line("tank")}\n${line("tides")}`);
+  const chapter = (title, text) => `+++\nmain = "../document.md"\n+++\n\n# ${title}\n\n${text}\n`;
+  const [tank, tides] = ["tank", "tides"].map((name) => join(folder, "chapters", `${name}.md`));
+  await writeFile(tank, chapter("Tank", "Deep."));
+  await writeFile(tides, chapter("Tides", "Long."));
+  const page = await rig.openAt(folder);
+  await type(page, " More.");
+  await writeFile(tides, chapter("Tides", "Long, says Ben."));
+  const question = page.locator("[data-question=file-changed]");
+  await question.waitFor();
+  assert.match(await question.innerText(), /chapters\/tides\.md/);
+  await page.locator("[data-answer=reload]").click();
+  await question.waitFor({ state: "detached" });
+  await until(async () => (await status(page, "saved")) === "Saved", "the chapter to be read again");
+  assert.equal(await readFile(tides, "utf8"), chapter("Tides", "Long, says Ben."));
+  assert.equal(await readFile(tank, "utf8"), chapter("Tank", "Deep."));
+  await page.close();
 });
 
 /** Makes a document file with the text, by the program itself, and gives its path. */

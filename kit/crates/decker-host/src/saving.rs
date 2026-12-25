@@ -13,9 +13,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use decker_container::{full_path, make_folder_of, ContainerError, Home, Kind, MainText, Saved, Working};
+use decker_container::{full_path, make_folder_of, ContainerError, CopiedText, Home, Kind, Saved, Working};
 use decker_session::{
-    Done, Event, Folder, FolderError, OpenPresentation, Request, SlideRequest, DOCUMENT_FILE, PRESENTATION_FILE,
+    Done, Event, Folder, FolderError, OpenDocument, OpenPresentation, Request, SlideRequest, DOCUMENT_FILE,
+    PRESENTATION_FILE,
 };
 
 use crate::files::{locked, wrong_ending};
@@ -51,40 +52,60 @@ struct Work {
     folder: PathBuf,
     /// What it is.
     kind: Kind,
-    /// Its text, unsaved changes included.
-    main: MainText,
+    /// Its text, whole, unsaved changes included.
+    whole: String,
+    /// The texts of its files: the main one, and those of the chapters that have one.
+    texts: Vec<CopiedText>,
     /// The state of the session this is.
     revision: u64,
 }
 
 impl Work {
-    /// The work of a session, from its folder, its text and the number of its state.
-    fn of(folder: &Folder, kind: Kind, text: String, revision: u64) -> Work {
-        // A copy has the usual name, where the opening of a file or a folder looks for it.
-        let name = if kind == Kind::Document { DOCUMENT_FILE } else { PRESENTATION_FILE };
-        let read_from = folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-        let main = MainText { read_from, name: name.to_string(), text };
-        Work { folder: folder.path().to_path_buf(), kind, main, revision }
+    /// The work of a document.
+    fn of_document(open: &OpenDocument) -> Result<Work, FolderError> {
+        let texts = open.texts()?;
+        let mut copied = vec![main_text(open.folder(), DOCUMENT_FILE, texts.main)];
+        copied.extend(texts.chapters.into_iter().map(|(name, text)| CopiedText {
+            read_from: name.clone(),
+            name,
+            text: Some(text),
+        }));
+        // The files of chapters that are no more: the original keeps them until it is saved.
+        copied.extend(open.chapters_gone().into_iter().map(|name| CopiedText {
+            read_from: name.clone(),
+            name,
+            text: None,
+        }));
+        let folder = open.folder().path().to_path_buf();
+        Ok(Work { folder, kind: Kind::Document, whole: open.text()?, texts: copied, revision: open.revision() })
     }
+
+    /// The work of a presentation.
+    fn of_slides(open: &OpenPresentation) -> Result<Work, FolderError> {
+        let (folder, whole) = (open.folder(), open.text()?);
+        let texts = vec![main_text(folder, PRESENTATION_FILE, whole.clone())];
+        let (kind, revision) = (Kind::Presentation, open.revision());
+        Ok(Work { folder: folder.path().to_path_buf(), kind, whole, texts, revision })
+    }
+}
+
+/// The main text of a copy, which has the usual name: the opening of a file or a folder looks for
+/// it there.
+fn main_text(folder: &Folder, name: &str, text: String) -> CopiedText {
+    let read_from = folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    CopiedText { read_from, name: name.to_string(), text: Some(text) }
 }
 
 impl Host {
     /// Why a session that was asked to save did not, `None` when it did. It is asked once it has
     /// done what it was sent before: whatever is still not on the disk is a save that failed.
     fn unsaved(&self, session: SessionId) -> Option<Reply> {
-        /// What is said of an open document or presentation: whether it has unsaved work, and its
-        /// file when someone else wrote it.
-        type Left = (bool, Option<String>);
-        let left = |modified, changed: bool, folder: &Folder| -> Left {
-            (modified, changed.then(|| folder.file().display().to_string()))
-        };
+        // Whether there is unsaved work, and the file someone else wrote, when that is why.
         let slides = || {
-            let asked =
-                move |open: &mut OpenPresentation| left(open.is_modified(), open.is_changed_outside(), open.folder());
+            let asked = move |open: &mut OpenPresentation| (open.is_modified(), open.changed_outside());
             self.ask_slides_later(session, asked)?.recv().ok()
         };
-        let document =
-            self.ask_for(session, move |open| left(open.is_modified(), open.is_changed_outside(), open.folder()));
+        let document = self.ask_for(session, |open| (open.is_modified(), open.changed_outside()));
         match document.or_else(slides) {
             Some((true, Some(path))) => Some(Reply::Failed(ContainerError::Changed { path }.to_string())),
             Some((true, None)) => Some(not_saved()),
@@ -106,7 +127,7 @@ impl Host {
         if matches!(saved, Err(ContainerError::Changed { .. })) {
             // The window asks the person what to do; the reply says it too, for the
             // callers that have no window (a script).
-            (self.pusher)(Push { session: owner, event: Event::FileChanged });
+            (self.pusher)(Push { session: owner, event: Event::FileChanged(Vec::new()) });
         }
         self.packed(owner, &working, saved).unwrap_or(reply)
     }
@@ -168,7 +189,7 @@ impl Host {
                 return Reply::Failed(wrong_ending(&path.display().to_string(), work.kind).unwrap_or_default());
             }
             Home::File { path, .. } => self.copy_to_file(session, &work, &path),
-            Home::Folder(path) => decker_container::copy_folder(&work.folder, &path, Some(&work.main)),
+            Home::Folder(path) => decker_container::copy_folder(&work.folder, &path, &work.texts),
         };
         if let Err(error) = copied {
             return Reply::Failed(error.on_saving());
@@ -192,15 +213,9 @@ impl Host {
     /// The work of a session as it is now; an error when it cannot be written as text, `None`
     /// when no such document or presentation is open.
     fn work_of(&self, session: SessionId) -> Option<Result<Work, String>> {
-        let made = |folder: &Folder, kind, text: Result<String, FolderError>, revision| {
-            text.map(|text| Work::of(folder, kind, text, revision)).map_err(|error| error.to_string())
-        };
-        let document =
-            self.ask_for(session, move |open| made(open.folder(), Kind::Document, open.text(), open.revision()));
+        let document = self.ask_for(session, |open| Work::of_document(open).map_err(|error| error.to_string()));
         document.or_else(|| {
-            let asked = move |open: &mut OpenPresentation| {
-                made(open.folder(), Kind::Presentation, open.text(), open.revision())
-            };
+            let asked = |open: &mut OpenPresentation| Work::of_slides(open).map_err(|error| error.to_string());
             self.ask_slides_later(session, asked)?.recv().ok()
         })
     }
@@ -216,7 +231,7 @@ impl Host {
             }
         }
         make_folder_of(target)?;
-        decker_container::pack_with(&work.folder, target, work.kind, &work.main)
+        decker_container::pack_with(&work.folder, target, work.kind, &work.texts)
     }
 
     /// Reads a document or a presentation again from the disk, dropping unsaved changes: for a
@@ -258,8 +273,8 @@ impl Host {
     pub(crate) fn offer_folder(&self, session: SessionId) -> bool {
         let Some(Ok(work)) = self.work_of(session) else { return false };
         match work.kind {
-            Kind::Document => self.offer(session, work.main.text),
-            _ => self.offer_slides(session, work.main.text),
+            Kind::Document => self.offer(session, work.whole),
+            _ => self.offer_slides(session, work.whole),
         }
         true
     }
@@ -278,7 +293,7 @@ impl Host {
                 let drawing = locked(&drawings).values().any(|owner| *owner == session);
                 if modified || drawing || file.is_unsaved() {
                     told = true;
-                    pusher(Push { session, event: Event::FileChanged });
+                    pusher(Push { session, event: Event::FileChanged(Vec::new()) });
                 } else if let Err(error) = file.reread() {
                     // It may be on its way, half written: it is tried again at the next look.
                     log::debug!("the version of someone else cannot be read yet: {error}");

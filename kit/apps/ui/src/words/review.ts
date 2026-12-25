@@ -44,6 +44,7 @@ export const review = {
   "sharing.nothingNew": status("No new changes"),
   "sharing.received": status("Received the changes from {name}. They show as tracked changes: accept or reject them, then send."),
   "sharing.conflicts": status("{count} {count|passage|passages} changed on both sides. The tracked change there is the wording received: reject it to keep yours."),
+  "sharing.conflictFiles": status("In: {files}"),
   "sharing.kept": status("Changed on both sides, your version kept: {files}"),
   "sharing.needsKey": error("The shared repository needs you to sign in. Enter your user name and an access token, then try again."),
   "sharing.user": label("User name"),

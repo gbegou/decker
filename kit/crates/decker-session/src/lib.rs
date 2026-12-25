@@ -53,6 +53,7 @@ mod macros;
 mod manager;
 mod notation_library;
 mod notations;
+mod on_disk;
 mod open;
 mod pdf_check;
 mod pdf_choices;

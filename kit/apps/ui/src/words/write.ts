@@ -56,6 +56,7 @@ export const write = {
   "properties.chip": command("Show properties (F4)"),
   "source.title": heading("Document source"),
   "fileChanged.question": question("Someone else changed this file since you opened it. Replace it with your version?"),
+  "fileChanged.chapters": question("Someone else changed {files} since you opened it. Replace it with your version?"),
   "fileChanged.replace": command("Replace"),
   "fileChanged.copy": command("Save copy…"),
   "fileChanged.keep": command("Cancel"),
@@ -224,6 +225,8 @@ export const write = {
   "recovery.take": command("Recover"),
   "recovery.drop": command("Discard"),
   "outside.reloaded": status("Reloaded: the document changed on disk"),
+  "outside.chapters": status("Reloaded: a chapter changed on disk"),
+  "outside.leftBehind": status("Left in the folder because someone else changed it: {files}. No chapter of the document uses it any more."),
   "outside.madeAgain": status("Saved again as {path} because the file was gone. If you moved it, you now have two copies."),
   "outside.reload": command("Reload from disk"),
 } satisfies Table;

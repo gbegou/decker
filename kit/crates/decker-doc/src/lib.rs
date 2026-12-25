@@ -47,7 +47,7 @@ pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,
 };
-pub use chapter_files::{is_chapter_file_name, ChapterFile};
+pub use chapter_files::{is_chapter_file_name, same_file_key, ChapterFile};
 pub use citations::CitationUse;
 pub use comment::{Comment, CommentId, Message};
 pub use diagnostic::{Diagnostic, Place, Severity};

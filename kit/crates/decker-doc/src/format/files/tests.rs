@@ -18,7 +18,7 @@ const THEORY: &str = "+++\nmain = \"document.md\"\n\n[[comments]]\nid = 1\ntext 
 /// Joins `main` with these files.
 fn joined(main: &str, files: &[(&str, &str)]) -> Joined {
     let files: BTreeMap<&str, &str> = files.iter().copied().collect();
-    join(main, |name| files.get(name).map(ToString::to_string))
+    join(main, |name| files.get(name).map(ToString::to_string).ok_or(ChapterFault::NotFound))
 }
 
 /// Reads a joined text.
@@ -115,7 +115,41 @@ fn a_comment_on_two_chapters_goes_with_each_and_one_on_nothing_stays() {
     let texts = write_files(&document(source)).expect("written");
     assert!(texts.main.contains("id = 7") && !texts.main.contains("id = 2"), "{}", texts.main);
     let files: BTreeMap<_, _> = texts.chapters.iter().cloned().collect();
-    let whole = document(&join(&texts.main, |name| files.get(name).cloned()).text);
+    let whole = document(&join(&texts.main, |name| files.get(name).cloned().ok_or(ChapterFault::NotFound)).text);
     let notes: Vec<_> = whole.comments.iter().map(|one| (one.id.0, one.note.text.as_str())).collect();
     assert_eq!(notes, [(7, "Lost."), (8, "Both."), (9, "Both.")]);
+}
+
+#[test]
+fn a_chapter_read_again_leaves_the_others_and_their_comments_as_they_are() {
+    let whole = document(&joined(MAIN, &[("chapters/tank.md", TANK), ("theory.md", THEORY)]).text);
+    let files = BTreeSet::from(["theory.md".to_string()]);
+    let theirs = THEORY.replace("See", "Look at");
+    let mut asked = Vec::new();
+    let again = read_again(&whole, &files, |name| {
+        asked.push(name.to_string());
+        Ok(theirs.clone())
+    });
+    let again = again.expect("written");
+    assert_eq!((asked, again.faults), (vec!["theory.md".to_string()], vec![]));
+    let texts = write_files(&document(&again.text)).expect("written");
+    assert_eq!(texts.main, MAIN);
+    assert_eq!(texts.chapters, [("chapters/tank.md".into(), TANK.into()), ("theory.md".into(), theirs)]);
+    // The comments of the others keep their numbers: what can be undone names them.
+    let numbers = |text: &str| document(text).comments.iter().map(|one| one.id.0).collect::<Vec<_>>();
+    assert_eq!(numbers(&again.text)[..2], [4, 5]);
+}
+
+#[test]
+fn the_title_of_a_chapter_not_read_may_be_marked_as_removed_and_its_file_is_still_not_written() {
+    let mut whole = document(&joined(MAIN, &[("theory.md", THEORY)]).text);
+    whole.meta.track_changes = true;
+    let ranks = whole.chapter_files()[0].blocks.clone();
+    let id = whole.blocks()[ranks.start].id;
+    let stamp = crate::edit::Stamp { author: "Ana".into(), date: String::new() };
+    crate::edit::Editor::new(&mut whole, stamp).remove_block(id).expect("marked");
+    assert!(whole.chapter_files()[0].unread);
+    whole.meta.track_changes = false;
+    let texts = write_files(&whole).expect("written");
+    assert_eq!((texts.main.as_str(), texts.chapters.len()), (MAIN, 1));
 }

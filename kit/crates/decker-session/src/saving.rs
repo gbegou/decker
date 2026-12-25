@@ -24,9 +24,9 @@ pub(crate) struct Saving {
     offered: Option<PathBuf>,
     /// The revision a copy was made of elsewhere ("Save as"): it needs no recovery copy.
     elsewhere: Option<u64>,
-    /// The date of the file someone else wrote that was reported already, not to say it again at
-    /// every look.
-    told: Option<SystemTime>,
+    /// The files someone else wrote that were reported already, with their dates, not to say it
+    /// again at every look.
+    told: Vec<(String, Option<SystemTime>)>,
     /// See [`Watch`].
     watch: Option<Watch>,
 }
@@ -40,9 +40,10 @@ impl std::fmt::Debug for Saving {
 
 impl Saving {
     /// What a file just opened starts with, and the work an earlier run left, if it left some.
-    pub fn opened(folder: &Folder) -> (Saving, Option<String>) {
-        let (offered, text) = folder.recovery().unzip();
-        (Saving { saved: 0, kept: 0, offered, elsewhere: None, told: None, watch: None }, text)
+    /// `is_saved` says whether a text is what the disk holds: that is no work to offer.
+    pub fn opened(folder: &Folder, is_saved: impl Fn(&str) -> bool) -> (Saving, Option<String>) {
+        let (offered, text) = folder.recovery(is_saved).unzip();
+        (Saving { saved: 0, kept: 0, offered, elsewhere: None, told: Vec::new(), watch: None }, text)
     }
 
     /// Whether the state `revision` is not in the file.
@@ -52,28 +53,23 @@ impl Saving {
 
     /// Notes that the file was read as the state `revision`.
     pub fn was_read(&mut self, revision: u64) {
-        (self.saved, self.kept, self.told) = (revision, revision, None);
+        (self.saved, self.kept, self.told) = (revision, revision, Vec::new());
     }
 
-    /// Writes `text`, the state `revision`, in the file. `seen` is the date the file had when it
-    /// was last read or written here: someone else's later version is not written over, unless
-    /// the person said so (`over`).
-    pub fn save(
+    /// Saves the state `revision`: `write` puts it in the files and gives what it has to say, and
+    /// refuses when someone else's version would be lost. The recovery copy goes last: until
+    /// then, it has the work.
+    pub fn save<T>(
         &mut self,
         folder: &Folder,
         revision: u64,
-        text: &str,
-        seen: Option<SystemTime>,
-        over: bool,
-    ) -> Result<(), FolderError> {
-        let now = folder.changed();
-        if !over && now.is_some() && now != seen {
-            return Err(FolderError::Changed { path: folder.file().display().to_string() });
-        }
+        write: impl FnOnce() -> Result<T, FolderError>,
+    ) -> Result<T, FolderError> {
         self.set_aside(folder)?;
-        folder.save_text(text)?;
+        let done = write()?;
+        folder.forget_recovery();
         self.was_read(revision);
-        Ok(())
+        Ok(done)
     }
 
     /// Whether the state `revision` is to be written in the recovery copy.
@@ -136,7 +132,7 @@ impl Saving {
     pub fn goes_on(&mut self, from: &Folder, folder: &Folder, revision: u64) {
         self.kept_elsewhere(from, revision);
         // A copy has no recovery copy: there is nothing to offer.
-        (*self, _) = Saving::opened(folder);
+        (*self, _) = Saving::opened(folder, |_| true);
         self.was_read(revision);
     }
 
@@ -153,9 +149,11 @@ impl Saving {
         }
     }
 
-    /// Whether the version someone else wrote at `now`, while there is unsaved work here, is still
-    /// to be reported.
-    pub fn is_news(&mut self, now: Option<SystemTime>) -> bool {
-        std::mem::replace(&mut self.told, now) != now
+    /// Whether the versions someone else wrote, files with their dates, while there is unsaved work
+    /// here, are still to be reported.
+    pub fn is_news(&mut self, now: Vec<(String, Option<SystemTime>)>) -> bool {
+        let is_news = self.told != now;
+        self.told = now;
+        is_news
     }
 }

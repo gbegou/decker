@@ -9,9 +9,10 @@
 //! Talking to the shared place can take seconds. It is done on the thread that makes
 //! the call, never on the thread of the session: the person can keep typing.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use decker_history::{Access, HistoryError, Incoming, Signer, Versions};
+use decker_history::{Access, HistoryError, Signer, Version, Versions};
 use decker_session::{OpenDocument, Request};
 use serde::Serialize;
 use ts_rs::TS;
@@ -21,7 +22,7 @@ use crate::messages::{Reply, SessionId};
 use crate::versions;
 
 /// What receiving brought.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Received {
     /// The name of who saved the latest version received; `None` when the others had
     /// nothing new.
@@ -29,14 +30,20 @@ pub struct Received {
     /// How many places both sides had changed: their wording shows there as a change,
     /// and rejecting it keeps ours.
     pub conflicts: usize,
+    /// The files of the chapters those places are in, for a document that has some.
+    pub conflict_files: Vec<String>,
     /// The files, other than the text, that both sides changed: ours were kept.
     pub kept: Vec<String>,
 }
 
 /// What a session found when asked what the others have.
 struct Found {
-    /// What they have that we do not.
-    incoming: Incoming,
+    /// Their latest version.
+    version: Version,
+    /// The text both copies started from.
+    base: String,
+    /// Their text.
+    theirs: String,
     /// What receiving it brought, to tell the window.
     received: Received,
 }
@@ -72,11 +79,11 @@ impl Host {
         }
         let found = match self.ask_for(session, found) {
             Some(Ok(Some(found))) => found,
-            Some(Ok(None)) => return Reply::Received(Received { from: None, conflicts: 0, kept: Vec::new() }),
+            Some(Ok(None)) => return Reply::Received(Received::default()),
             Some(Err(why)) => return Reply::Failed(why),
             None => return unknown(session),
         };
-        let Incoming { version, base, theirs, .. } = found.incoming;
+        let Found { version, base, theirs, received } = found;
         // Their changes show in the document; it is saved, and the version that says
         // "received" is made of it.
         self.send(session, Request::Receive { base, theirs, author: version.author.clone() });
@@ -90,7 +97,7 @@ impl Host {
             versions.conclude(&version.id, &note, &signer).map_err(|error| error.to_string())
         });
         match concluded {
-            Some(Ok(_)) => Reply::Received(found.received),
+            Some(Ok(_)) => Reply::Received(received),
             Some(Err(why)) => Reply::Failed(why),
             None => unknown(session),
         }
@@ -127,15 +134,31 @@ pub(crate) fn join(place: &str, path: &str, key: &Access) -> Reply {
 fn found(open: &OpenDocument) -> Result<Option<Found>, String> {
     let said = |error: HistoryError| error.to_string();
     let folder = open.folder();
-    let file = folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let file = versions::name_of(folder);
     let versions = Versions::start(folder.path()).map_err(said)?;
-    let Some(incoming) = versions.incoming(&file).map_err(said)? else { return Ok(None) };
+    let Some(incoming) = versions.incoming().map_err(said)? else { return Ok(None) };
+    let text = |id| versions::text_in(&versions, id, &file).map(Option::unwrap_or_default).map_err(said);
+    let (base, theirs) = (text(&incoming.common)?, text(&incoming.version.id)?);
+    if let Some(missing) = theirs.missing.difference(&base.missing).next() {
+        // Merged, the chapter would seem to have been emptied by them.
+        return Err(format!(
+            "Could not receive the changes: the version of {} has no readable {missing}. Ask them to put it \
+             right and to send it again.",
+            incoming.version.author
+        ));
+    }
     // Their text is read before any file is touched: one that cannot be read is
     // refused whole.
-    let merged = open.with_theirs(&incoming.base, &incoming.theirs).map_err(|error| error.to_string())?;
-    let kept = versions.take_files(&incoming, &file).map_err(said)?;
-    let received = Received { from: Some(incoming.version.author.clone()), conflicts: merged.conflicts, kept };
-    Ok(Some(Found { incoming, received }))
+    let merged = open.with_theirs(&base.text, &theirs.text).map_err(|error| error.to_string())?;
+    // The files of the text, on either side: what is in them is in the texts just merged.
+    let ours = open.texts().map_err(|error| error.to_string())?.chapters.into_iter().map(|(name, _)| name);
+    let mut texts: BTreeSet<String> = ours.chain(open.chapters_gone()).chain([file]).collect();
+    texts.extend(base.chapters);
+    texts.extend(theirs.chapters);
+    let kept = versions.take_files(&incoming, &texts).map_err(said)?;
+    let (from, conflicts) = (Some(incoming.version.author.clone()), merged.conflicts);
+    let received = Received { from, conflicts, conflict_files: merged.conflict_files, kept };
+    Ok(Some(Found { version: incoming.version, base: base.text, theirs: theirs.text, received }))
 }
 
 /// Why something about sharing could not be done, as a reply: a place that asks for a

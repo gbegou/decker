@@ -6,13 +6,14 @@
 //!
 //! 1. [`Versions::fetch`] brings the versions of the others into the folder's history,
 //!    without touching the files.
-//! 2. [`Versions::incoming`] says whether they have something we do not, and gives the
-//!    texts needed to show it as tracked changes.
+//! 2. [`Versions::incoming`] says whether they have something we do not, and since which
+//!    version: the texts of the two are what shows it as tracked changes.
 //! 3. [`Versions::take_files`] brings their pictures and other files.
 //! 4. Once the document shows their changes, [`Versions::conclude`] saves a version
 //!    that has both histories behind it.
 //! 5. [`Versions::send`] gives the result to the others.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use git2::{AutotagOption, Cred, CredentialType, Delta, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks};
@@ -43,12 +44,7 @@ pub struct Access {
 pub struct Incoming {
     /// Their latest version.
     pub version: Version,
-    /// The text of the document in the last version both sides have: where the two
-    /// copies started to differ. Empty if that version had no document.
-    pub base: String,
-    /// The text of the document in their latest version.
-    pub theirs: String,
-    /// The id of the last version both sides have.
+    /// The id of the last version both sides have: where the two copies started to differ.
     pub common: VersionId,
 }
 
@@ -103,14 +99,13 @@ impl Versions {
     }
 
     /// What the others have that we do not, as of the last [`Versions::fetch`]; `None`
-    /// when they have nothing new. `file` is the name of the document's file in the
-    /// folder.
+    /// when they have nothing new.
     ///
     /// # Errors
     ///
     /// [`HistoryError::NothingYet`] before our first version;
     /// [`HistoryError::Unrelated`] when their document is not ours.
-    pub fn incoming(&self, file: &str) -> Result<Option<Incoming>, HistoryError> {
+    pub fn incoming(&self) -> Result<Option<Incoming>, HistoryError> {
         let ours = self.latest()?;
         let Some(theirs) = self.their_latest()? else { return Ok(None) };
         // They have nothing new when their latest version is ours or is behind it.
@@ -118,27 +113,21 @@ impl Versions {
             return Ok(None);
         }
         let common = self.repository.merge_base(ours, theirs).map_err(|_| HistoryError::Unrelated)?;
-        let text = |id: Oid| -> Result<String, HistoryError> {
-            let bytes = self.file_at(&VersionId(id.to_string()), file)?.unwrap_or_default();
-            Ok(String::from_utf8_lossy(&bytes).into_owned())
-        };
         Ok(Some(Incoming {
             version: version_of(&self.repository.find_commit(theirs)?),
-            base: text(common)?,
-            theirs: text(theirs)?,
             common: VersionId(common.to_string()),
         }))
     }
 
     /// Brings into the folder the files the others changed, added or removed since the
-    /// version both sides have, except `document` (its changes are shown as tracked
-    /// changes instead). A file that we changed too is left as we have it; the names
+    /// version both sides have, except the files in `texts`: the document and its chapters,
+    /// whose changes are shown as tracked changes instead. A file that we changed too is left as we have it; the names
     /// of those files are returned.
     ///
     /// # Errors
     ///
     /// [`HistoryError::Io`] when a file cannot be written.
-    pub fn take_files(&self, incoming: &Incoming, document: &str) -> Result<Vec<String>, HistoryError> {
+    pub fn take_files(&self, incoming: &Incoming, texts: &BTreeSet<String>) -> Result<Vec<String>, HistoryError> {
         let base = self.commit(&incoming.common)?.tree()?;
         let theirs = self.commit(&incoming.version.id)?.tree()?;
         let ours = self.repository.find_commit(self.latest()?)?.tree()?;
@@ -148,7 +137,7 @@ impl Versions {
         for change in changes.deltas() {
             let Some(path) = change.new_file().path().or(change.old_file().path()) else { continue };
             let name = path.to_string_lossy().replace('\\', "/");
-            if name == document {
+            if texts.contains(&name) {
                 continue;
             }
             // The id of a file's content is the same in two versions when the file is.
@@ -407,25 +396,30 @@ mod tests {
         assert!(matches!(ana.send(&key), Err(HistoryError::Behind)));
 
         ana.fetch(&key).expect("fetched");
-        let incoming = ana.incoming("document.md").expect("compared").expect("Ben has something");
+        let incoming = ana.incoming().expect("compared").expect("Ben has something");
         assert_eq!(incoming.version.author, "Ben");
-        assert_eq!((incoming.base.as_str(), incoming.theirs.as_str()), ("One.\n", "One.\n\nTwo, by Ben.\n"));
+        let text = |id| String::from_utf8(ana.file_at(id, "document.md").expect("read").expect("there")).expect("text");
+        assert_eq!(
+            (text(&incoming.common), text(&incoming.version.id)),
+            ("One.\n".into(), "One.\n\nTwo, by Ben.\n".into())
+        );
+        let texts = std::collections::BTreeSet::from(["document.md".to_string()]);
         // The picture comes; the document is left to the caller.
-        assert_eq!(ana.take_files(&incoming, "document.md").expect("taken"), Vec::<String>::new());
+        assert_eq!(ana.take_files(&incoming, &texts).expect("taken"), Vec::<String>::new());
         assert_eq!(std::fs::read(ana_folder.join("figures/plot.png")).expect("read"), b"a picture");
         assert_eq!(std::fs::read_to_string(ana_folder.join("document.md")).expect("read"), "One, by Ana.\n");
 
         // The caller writes the merged document; the version has both behind it.
         write(&ana_folder, "One, by Ana.\n\nTwo, by Ben.\n");
         ana.conclude(&incoming.version.id, "Received from Ben", &signer("Ana")).expect("concluded");
-        assert_eq!(ana.incoming("document.md").expect("compared"), None);
+        assert_eq!(ana.incoming().expect("compared"), None);
         assert_eq!(ana.list().expect("listed").len(), 4);
         ana.send(&key).expect("sent");
 
         // Ben receives it all: he had nothing new, so there is nothing to choose.
         ben.fetch(&key).expect("fetched");
-        let back = ben.incoming("document.md").expect("compared").expect("Ana has something");
-        assert_eq!(back.theirs, "One, by Ana.\n\nTwo, by Ben.\n");
-        assert_eq!(back.base, "One.\n\nTwo, by Ben.\n");
+        let back = ben.incoming().expect("compared").expect("Ana has something");
+        assert_eq!(text(&back.version.id), "One, by Ana.\n\nTwo, by Ben.\n");
+        assert_eq!(text(&back.common), "One.\n\nTwo, by Ben.\n");
     }
 }

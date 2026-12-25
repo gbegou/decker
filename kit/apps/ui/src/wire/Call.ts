@@ -104,6 +104,10 @@ session: SessionId, } } | { "type": "Reload", "value": {
 /**
  * The session.
  */
+session: SessionId, } } | { "type": "ReloadChapters", "value": { 
+/**
+ * The session.
+ */
 session: SessionId, } } | { "type": "Recover", "value": { 
 /**
  * The session.

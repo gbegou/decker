@@ -266,6 +266,7 @@ impl Host {
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),
+            Call::ReloadChapters { session } => self.send(session, Request::ReloadChapters),
             Call::ShowAll { session } => self.send(session, Request::ShowAll),
             Call::Look { session, first, last } => {
                 self.send(session, Request::Look { first, last });

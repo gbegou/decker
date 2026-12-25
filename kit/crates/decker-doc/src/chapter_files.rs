@@ -69,7 +69,13 @@ pub fn is_chapter_file_name(name: &str) -> bool {
 
 /// The key two names share when they are one file on a disk that does not tell capitals
 /// apart, as those of Windows and macOS.
-pub(crate) fn same_file_key(name: &str) -> String {
+///
+/// ```
+/// use decker_doc::same_file_key;
+///
+/// assert_eq!(same_file_key("chapters/Tank.md"), same_file_key("chapters/tank.md"));
+/// ```
+pub fn same_file_key(name: &str) -> String {
     name.to_lowercase()
 }
 
@@ -79,10 +85,16 @@ pub(crate) fn unread_heading(file: &str) -> Heading {
     Heading { text: Text::plain(&format!("{UNREAD}{file}")), file: Some(file.to_string()), ..Heading::default() }
 }
 
-/// Whether blocks are only the title that stands for a chapter that could not be read.
+/// Whether blocks are only the title that stands for a chapter that could not be read. A title
+/// marked as removed, when changes are tracked, still is that title: nothing of the chapter was
+/// here to be removed.
 fn is_unread(blocks: &[Block], file: &str) -> bool {
     let [Block { attrs, kind: BlockKind::Heading(heading), .. }] = blocks else { return false };
-    *attrs == BlockAttrs::default() && *heading == unread_heading(file)
+    let title = unread_heading(file);
+    let unmarked = BlockAttrs { revision: None, ..attrs.clone() };
+    unmarked == BlockAttrs::default()
+        && heading.text.to_plain() == title.text.to_plain()
+        && *heading == Heading { text: heading.text.clone(), ..title }
 }
 
 /// The ranks of the blocks that are inside no other, as they are written in the file.

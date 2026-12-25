@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::error::ContainerError;
-use crate::listing::{listing_with, MainText};
+use crate::listing::{listing_with, CopiedText};
 
 /// Makes the folder a new file goes in, when it is not there yet.
 ///
@@ -23,15 +23,15 @@ pub fn make_folder_of(file: &Path) -> Result<(), ContainerError> {
 /// Copies the folder of a document, with everything a file would carry (the versions
 /// included; see `zipped.rs` for what stays out), to a place that does not exist yet or is
 /// an empty folder. Used by "Save as" when the copy is a folder; when it is a file, the
-/// folder is packed instead. `main` is the text of the person, put in the place of the one on
-/// the disk.
+/// folder is packed instead. `texts` are those of the person, put in the place of those on the
+/// disk.
 ///
 /// # Errors
 ///
 /// [`ContainerError::Taken`] when the place holds something, [`ContainerError::Inside`]
 /// when it is inside the folder copied, [`ContainerError::Io`] when a file cannot be read
 /// or written (what was copied so far is then removed).
-pub fn copy_folder(from: &Path, to: &Path, main: Option<&MainText>) -> Result<(), ContainerError> {
+pub fn copy_folder(from: &Path, to: &Path, texts: &[CopiedText]) -> Result<(), ContainerError> {
     let (full_from, full_to) = (from.canonicalize(), to.canonicalize());
     if matches!((&full_from, &full_to), (Ok(from), Ok(to)) if to.starts_with(from)) || to.starts_with(from) {
         return Err(ContainerError::Inside { path: to.display().to_string() });
@@ -41,7 +41,7 @@ pub fn copy_folder(from: &Path, to: &Path, main: Option<&MainText>) -> Result<()
         return Err(ContainerError::Taken { path: to.display().to_string() });
     }
     let existed = to.exists();
-    let copied = copy_all(from, to, main);
+    let copied = copy_all(from, to, texts);
     if copied.is_err() && !existed {
         let _ = std::fs::remove_dir_all(to);
     }
@@ -49,9 +49,9 @@ pub fn copy_folder(from: &Path, to: &Path, main: Option<&MainText>) -> Result<()
 }
 
 /// Does the work of [`copy_folder`].
-fn copy_all(from: &Path, to: &Path, main: Option<&MainText>) -> Result<(), ContainerError> {
+fn copy_all(from: &Path, to: &Path, texts: &[CopiedText]) -> Result<(), ContainerError> {
     std::fs::create_dir_all(to).map_err(|source| ContainerError::io(to, source))?;
-    for entry in listing_with(from, main)? {
+    for entry in listing_with(from, texts)? {
         let target = to.join(&entry.name);
         let done = if entry.is_dir {
             std::fs::create_dir_all(&target)
@@ -79,13 +79,13 @@ mod tests {
         std::fs::write(from.join(".document.md.recovery"), "unsaved").expect("recovery");
         std::fs::write(from.join("figures").join("x.svg"), "<svg/>").expect("a picture");
         std::fs::write(from.join(".git/HEAD"), "ref: refs/heads/main\n").expect("history");
-        copy_folder(&from, &to, None).expect("copied");
+        copy_folder(&from, &to, &[]).expect("copied");
         assert!(to.join("figures").join("x.svg").is_file());
         assert!(to.join(".git/HEAD").is_file(), "the versions travel");
         assert!(!to.join(".document.md.recovery").exists(), "the recovery copy does not");
         // The place is taken now, and a folder is not copied into itself.
-        assert!(matches!(copy_folder(&from, &to, None), Err(ContainerError::Taken { .. })));
-        assert!(matches!(copy_folder(&from, &from.join("inside"), None), Err(ContainerError::Inside { .. })));
+        assert!(matches!(copy_folder(&from, &to, &[]), Err(ContainerError::Taken { .. })));
+        assert!(matches!(copy_folder(&from, &from.join("inside"), &[]), Err(ContainerError::Inside { .. })));
     }
 
     #[test]
@@ -95,12 +95,12 @@ mod tests {
         std::fs::create_dir_all(&from).expect("folder");
         std::fs::write(from.join("chapter.md"), "Saved.\n").expect("the text");
         std::fs::write(from.join("refs.bib"), "@book{a}\n").expect("the entries");
-        let main = MainText {
+        let main = [CopiedText {
             read_from: "chapter.md".to_string(),
             name: "document.md".to_string(),
-            text: "Not saved.\n".to_string(),
-        };
-        copy_folder(&from, &to, Some(&main)).expect("copied");
+            text: Some("Not saved.\n".to_string()),
+        }];
+        copy_folder(&from, &to, &main).expect("copied");
         let read = |path: std::path::PathBuf| std::fs::read_to_string(path).expect("read");
         assert_eq!(read(to.join("document.md")), "Not saved.\n");
         assert!(!to.join("chapter.md").exists(), "the text is not there twice");
@@ -112,5 +112,32 @@ mod tests {
         crate::unpack(&file, &place.path().join("c")).expect("unpacked");
         assert_eq!(read(place.path().join("c/document.md")), "Not saved.\n");
         assert!(!place.path().join("c/chapter.md").exists());
+    }
+
+    #[test]
+    fn chapters_go_with_the_text_and_those_that_are_no_more_stay_behind() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        let from = place.path().join("a");
+        std::fs::create_dir_all(from.join("old")).expect("folder");
+        std::fs::write(from.join("document.md"), "Saved.\n").expect("the text");
+        std::fs::write(from.join("old/tank.md"), "# Tank\n").expect("a chapter");
+        std::fs::write(from.join("chapters.txt"), "Notes.\n").expect("a file");
+        let main = "::: {.chapter file=\"chapters/tank.md\"}\n:::\n";
+        let text = |name: &str, text: Option<&str>| CopiedText {
+            read_from: name.to_string(),
+            name: name.to_string(),
+            text: text.map(str::to_string),
+        };
+        let texts =
+            [text("document.md", Some(main)), text("chapters/tank.md", Some("# Tank\n")), text("old/tank.md", None)];
+        let (to, file) = (place.path().join("b"), place.path().join("b.dkw"));
+        copy_folder(&from, &to, &texts).expect("copied");
+        assert_eq!(std::fs::read_to_string(to.join("chapters/tank.md")).expect("read"), "# Tank\n");
+        assert!(!to.join("old").exists() && from.join("old/tank.md").exists());
+        // Packed with these texts, or from the copy that has them: the same bytes.
+        crate::pack_with(&from, &file, crate::Kind::Document, &texts).expect("packed");
+        let again = place.path().join("again.dkw");
+        crate::pack(&to, &again, crate::Kind::Document).expect("packed");
+        assert_eq!(std::fs::read(&file).expect("read"), std::fs::read(&again).expect("read"));
     }
 }

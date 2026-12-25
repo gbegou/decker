@@ -23,6 +23,7 @@ use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
+use crate::on_disk::OnDisk;
 use crate::pdf_choices::PdfChoices;
 use crate::saving::Saving;
 use crate::settings::Settings;
@@ -40,6 +41,7 @@ mod labels;
 mod library;
 mod notations;
 mod numbers;
+mod outside;
 mod pages;
 mod script;
 mod source;
@@ -78,8 +80,11 @@ pub enum Outside {
     Companions,
     /// The text changed and the open document had no unsaved change: it was read again.
     Reloaded,
-    /// The text changed and the open document has unsaved changes: the person must
-    /// choose which to keep. Nothing was read.
+    /// Chapters kept in files of their own changed, and had no unsaved change here: they were
+    /// read again. The rest is as it was, unsaved changes included.
+    Chapters,
+    /// A file changed that has unsaved changes here: the person must choose which to keep.
+    /// Nothing was read.
     Conflict,
 }
 
@@ -109,8 +114,10 @@ pub struct OpenDocument {
     author: String,
     /// The number of the present state: up by one with every change.
     revision: u64,
-    /// What of it is on the disk.
+    /// Which state of it is on the disk.
     saving: Saving,
+    /// What its files hold.
+    disk: OnDisk,
     /// The last command, when it was typing.
     typing: Option<Typing>,
     /// What is selected.
@@ -121,8 +128,10 @@ pub struct OpenDocument {
     /// being pressed.
     column: Option<f64>,
     /// When each file was last written, as last seen: the text, the notations, then
-    /// the bibliography files.
+    /// the bibliography files and the chapters.
     seen: Vec<Option<SystemTime>>,
+    /// See [`outside::Asked`].
+    asked: Option<outside::Asked>,
     /// The spell checking: what was found, and what the window was told.
     spelling: Spelling,
     /// The person's library of entries, as last read.
@@ -161,9 +170,13 @@ impl OpenDocument {
     pub fn open(path: &Path, author: &str) -> Result<(OpenDocument, Option<String>), FolderError> {
         let folder = Folder::at(path);
         let mut companions = Companions::of(&folder);
-        let document = folder.read(&companions.acronyms())?;
+        let (text, mut disk) = OnDisk::read(&folder)?;
+        let document = folder.parse(&text, &companions.acronyms())?;
+        disk.says(&folder, &document, true, None);
         companions.read_bibliography(&folder, &document.meta.bibliography);
-        let (saving, recovery) = Saving::opened(&folder);
+        // A copy that says the same in the words of decker is no work either.
+        let is_same = |copy: &str| decker_doc::format::write(&document).is_ok_and(|written| written == copy);
+        let (saving, recovery) = Saving::opened(&folder, |copy| copy == text || is_same(copy));
         let spelling = Spelling::new(folder.path());
         let mut open = OpenDocument {
             folder,
@@ -174,11 +187,13 @@ impl OpenDocument {
             author: author.to_string(),
             revision: 0,
             saving,
+            disk,
             typing: None,
             selection: Selection::Nothing,
             title_part: None,
             column: None,
             seen: Vec::new(),
+            asked: None,
             spelling,
             library: Library::new(Settings::standard()),
             step: None,
@@ -240,7 +255,9 @@ impl OpenDocument {
         let continues =
             typing && self.typing.as_ref().is_some_and(|last| last.caret == before && last.at.elapsed() < TYPING_PAUSE);
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
-        let change = Editor::new(&mut self.document, stamp).run(command)?;
+        let taken = self.names_taken(&command);
+        let mut editor = Editor::new(&mut self.document, stamp).beside(taken.iter().map(String::as_str));
+        let change = editor.run(command)?;
         let before = self.selected_at(before);
         self.history.did(change.undo, before, continues);
         let done = self.changed(change.caret);
@@ -248,6 +265,15 @@ impl OpenDocument {
         // one.
         self.typing = typing.then(|| Typing { caret: done.caret.clone(), at: Instant::now() });
         Ok(done)
+    }
+
+    /// The files of the folder a command must not give to a chapter: decker did not read them.
+    fn names_taken(&self, command: &Command) -> Vec<String> {
+        match command {
+            Command::KeepInFiles { .. } => self.disk.names_taken(&self.folder, None),
+            Command::RenameChapterFile { file, .. } => self.disk.names_taken(&self.folder, Some(file)),
+            _ => Vec::new(),
+        }
     }
 
     /// Undoes the last command, and selects again what was selected before it. `caret` is where
@@ -354,20 +380,14 @@ impl OpenDocument {
         self.companions.say_formula(engine, &self.folder, &self.document.meta.language, source)
     }
 
-    /// Whether someone else wrote the file since it was read or written here. A file that is gone
-    /// is no version of someone else's: saving makes it again.
-    pub fn is_changed_outside(&self) -> bool {
-        let now = self.folder.changed();
-        now.is_some() && now != self.seen.first().copied().flatten()
-    }
-
-    /// Saves the document.
+    /// Saves the document in its files. Gives the files of chapters that are no more and that stay
+    /// in the folder, because someone else changed them: the person is told.
     ///
     /// # Errors
     ///
-    /// [`FolderError::Changed`] when someone else wrote the file since it was read or written here,
-    /// another [`FolderError`] when it cannot be written; the document stays modified.
-    pub fn save(&mut self) -> Result<(), FolderError> {
+    /// [`FolderError::Changed`] when someone else wrote a file since it was read or written here,
+    /// another [`FolderError`] when one cannot be written; the document stays modified.
+    pub fn save(&mut self) -> Result<Vec<String>, FolderError> {
         self.save_it(false)
     }
 
@@ -376,16 +396,25 @@ impl OpenDocument {
     /// # Errors
     ///
     /// [`FolderError`] when the file cannot be written; the document stays modified.
-    pub fn save_over(&mut self) -> Result<(), FolderError> {
+    pub fn save_over(&mut self) -> Result<Vec<String>, FolderError> {
         self.save_it(true)
     }
 
     /// Does the work of [`OpenDocument::save`] and [`OpenDocument::save_over`].
-    fn save_it(&mut self, over: bool) -> Result<(), FolderError> {
-        let (text, seen) = (self.text()?, self.seen.first().copied().flatten());
-        self.saving.save(&self.folder, self.revision, &text, seen, over)?;
-        self.seen = self.stamps();
-        Ok(())
+    fn save_it(&mut self, over: bool) -> Result<Vec<String>, FolderError> {
+        if !over {
+            self.take_quiet();
+        }
+        let (disk, folder, document) = (&mut self.disk, &self.folder, &self.document);
+        let saved = self.saving.save(folder, self.revision, || disk.save(folder, document, over));
+        // Also when it stopped half way: what was written is not someone else's. What someone
+        // else wrote in a chapter with no work here was left alone: it is read at the next look.
+        if self.disk.changed(&self.folder).is_empty() {
+            self.mark_seen(true);
+        } else if saved.is_ok() {
+            self.mark_seen(false);
+        }
+        saved
     }
 
     /// Writes the recovery copy, if the document changed since the last one. Meant to
@@ -410,6 +439,7 @@ impl OpenDocument {
     pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
         let recovered = self.folder.parse(text, &self.companions.acronyms())?;
         self.replace(recovered);
+        self.disk.adopt(&self.folder, &self.document);
         self.saving.taken(&self.folder, self.revision, text)
     }
 
@@ -431,6 +461,7 @@ impl OpenDocument {
         let folder = Folder::at(path);
         self.saving.goes_on(&self.folder, &folder, revision);
         self.folder = folder;
+        self.disk = self.of_copy().unwrap_or_default();
         self.companions.read_notations(&self.folder);
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.files_changed();
@@ -438,59 +469,18 @@ impl OpenDocument {
         self.seen = self.stamps();
     }
 
+    /// What the files of the copy the document goes on in hold.
+    fn of_copy(&self) -> Result<OnDisk, FolderError> {
+        let (text, mut disk) = OnDisk::read(&self.folder)?;
+        let document = self.folder.parse(&text, &self.companions.acronyms())?;
+        disk.says(&self.folder, &document, true, None);
+        Ok(disk)
+    }
+
     /// Has a function called now and then, before the folder is looked at, with whether there is
     /// unsaved work: the host uses it to bring the folder up to date with a `.dkw` file.
     pub fn watch(&mut self, watch: impl FnMut(bool) + Send + 'static) {
         self.saving.set_watch(watch);
-    }
-
-    /// Looks whether the files changed outside decker, and reads again what can be
-    /// read without losing work. Meant to be called now and then.
-    pub fn look_outside(&mut self) -> Outside {
-        self.saving.before_look(self.revision);
-        if !self.folder.path().exists() {
-            // Renamed or moved away while it is open: what was read is still good.
-            return Outside::Nothing;
-        }
-        let now = self.stamps();
-        if now == self.seen {
-            return Outside::Nothing;
-        }
-        // The first stamp is that of the text; the others are the companions'.
-        // A file that is gone is no version of someone else's: saving makes it again.
-        let written = now.first().copied().flatten();
-        let text_changed = written.is_some() && now.first() != self.seen.first();
-        if text_changed && self.is_modified() {
-            // What was seen is left as it was: the conflict stays until a save or a reload
-            // settles it. It is said once.
-            return if self.saving.is_news(written) { Outside::Conflict } else { Outside::Nothing };
-        }
-        if text_changed && self.reload().is_ok() {
-            return Outside::Reloaded;
-        }
-        self.companions.read_notations(&self.folder);
-        self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
-        self.seen = now;
-        Outside::Companions
-    }
-
-    /// Reads the document and its companions again from the files, dropping unsaved
-    /// changes and the undo history.
-    ///
-    /// # Errors
-    ///
-    /// [`FolderError`] when the file cannot be read; the open document is unchanged.
-    pub fn reload(&mut self) -> Result<(), FolderError> {
-        let mut companions = Companions::of(&self.folder);
-        let document = self.folder.read(&companions.acronyms())?;
-        companions.read_bibliography(&self.folder, &document.meta.bibliography);
-        self.companions = companions;
-        self.files_changed();
-        self.spelling.read_lists();
-        self.replace(document);
-        self.saving.was_read(self.revision);
-        self.seen = self.stamps();
-        Ok(())
     }
 
     /// Puts another document in the place of the open one. The undo history is about
@@ -514,8 +504,10 @@ impl OpenDocument {
     }
 
     /// When each file was last written: the text, the notations, the bibliography
-    /// files.
+    /// files, the chapters.
     fn stamps(&self) -> Vec<Option<SystemTime>> {
-        self.folder.stamps(&self.document.meta.bibliography)
+        let mut stamps = self.folder.stamps(&self.document.meta.bibliography);
+        stamps.extend(self.disk.stamps(&self.folder));
+        stamps
     }
 }

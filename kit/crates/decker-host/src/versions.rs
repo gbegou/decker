@@ -5,6 +5,10 @@
 //! session (through [`Session::ask`](decker_session::Session::ask)), after the document
 //! was saved: the files they read are the document as the person sees it.
 
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use decker_doc::format::{join, ChapterFault};
 use decker_history::{HistoryError, Signer, Version, VersionId, Versions};
 use decker_session::{is_presentation, Folder};
 use serde::Serialize;
@@ -56,13 +60,52 @@ pub fn restore(folder: &Folder, version: &VersionId, signer: &Signer) -> Reply {
     reply(restored(folder, version, signer).and_then(|()| list(folder)))
 }
 
+/// The text of a document or a presentation as it was in a version.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TextIn {
+    /// The text, with the chapters that were in files of their own.
+    pub text: String,
+    /// The files of those chapters.
+    pub chapters: BTreeSet<String>,
+    /// Those that the version does not have, or that cannot be read.
+    pub missing: BTreeSet<String>,
+}
+
+/// The text of a document or a presentation as it was in a version, whole; `None` when the version
+/// has no file of the name `file`.
+///
+/// # Errors
+///
+/// [`HistoryError`] when the version cannot be read.
+pub fn text_in(versions: &Versions, version: &VersionId, file: &str) -> Result<Option<TextIn>, HistoryError> {
+    let read = |name: &str| -> Result<Option<String>, HistoryError> {
+        let bytes = versions.file_at(version, name)?;
+        Ok(bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
+    };
+    let Some(main) = read(file)? else { return Ok(None) };
+    let (mut chapters, mut missing) = (BTreeSet::new(), BTreeSet::new());
+    if is_presentation(Path::new(file)) {
+        return Ok(Some(TextIn { text: main, chapters, missing }));
+    }
+    let joined = join(&main, |name| {
+        chapters.insert(name.to_string());
+        read(name).ok().flatten().ok_or(ChapterFault::NotFound)
+    });
+    let unread = joined.faults.into_iter().filter(|(_, fault)| *fault != ChapterFault::InPlace);
+    missing.extend(unread.map(|(name, _)| name));
+    Ok(Some(TextIn { text: joined.text, chapters, missing }))
+}
+
+/// The name of the file of the text in its folder: `document.md`.
+pub(crate) fn name_of(folder: &Folder) -> String {
+    folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
 /// The text of the document as it was in a version, as [`Reply::Source`].
 pub fn text_at(folder: &Folder, version: &VersionId) -> Reply {
-    // The name of the document's file inside its folder: `document.md`.
-    let name = folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let text = Versions::start(folder.path()).and_then(|versions| versions.file_at(version, &name));
+    let text = Versions::start(folder.path()).and_then(|versions| text_in(&versions, version, &name_of(folder)));
     match text {
-        Ok(Some(bytes)) => Reply::Source(String::from_utf8_lossy(&bytes).into_owned()),
+        Ok(Some(found)) => Reply::Source(found.text),
         Ok(None) => Reply::Failed("This version has no document.".to_string()),
         Err(error) => Reply::Failed(error.to_string()),
     }

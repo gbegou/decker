@@ -9,9 +9,14 @@
 //! letter by letter. The session says when a command continues the one before
 //! ([`History::did`], `continues`).
 
+use std::collections::BTreeSet;
+
 use decker_doc::{Document, OperationError, Transaction};
 
 use crate::open::Selection;
+use follow::Follower;
+
+mod follow;
 
 /// A change to a file beside the document (a bibliography) that goes with a step: undoing
 /// the step writes `before` in the file, redoing it writes `after`. `None` is "no file".
@@ -150,6 +155,26 @@ impl History {
     /// As [`History::undo`].
     pub fn redo(&mut self, document: &mut Document, selection: Selection) -> Result<Option<Stepped>, OperationError> {
         step(&mut self.redo, &mut self.undo, document, selection, false)
+    }
+}
+
+impl History {
+    /// Follows the document when the chapters of these files were put in it anew, which is no step
+    /// to undo: `before` is the document as it was, `after` as it is. What can be undone in the
+    /// other chapters stays. The steps in the chapters replaced go, with those before them: they
+    /// speak of words that are no more.
+    pub(crate) fn chapters_replaced(&mut self, before: &Document, after: &Document, files: &BTreeSet<String>) {
+        for stack in [&mut self.undo, &mut self.redo] {
+            let mut follower = Follower::new(before, after, files);
+            // From the last on, as undoing goes.
+            let steps = std::mem::take(stack).into_iter().rev();
+            let kept = steps.map_while(|step| {
+                let transaction = follower.follow(step.transaction)?;
+                Some(Step { transaction, ..step })
+            });
+            *stack = kept.collect();
+            stack.reverse();
+        }
     }
 }
 

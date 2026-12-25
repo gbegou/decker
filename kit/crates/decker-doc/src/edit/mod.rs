@@ -62,6 +62,8 @@ mod tables;
 mod typing;
 mod whole;
 
+use std::collections::BTreeSet;
+
 use decker_text::{Change as Tracked, Revision, Text, TextError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -202,12 +204,24 @@ pub struct Editor<'a> {
     document: &'a mut Document,
     /// Who is editing, and when.
     stamp: Stamp,
+    /// The files that are in the folder and are no chapter of the document: see
+    /// [`Editor::beside`].
+    beside: BTreeSet<String>,
 }
 
 impl<'a> Editor<'a> {
     /// An editor of a document, for a person at a time.
     pub fn new(document: &'a mut Document, stamp: Stamp) -> Editor<'a> {
-        Editor { document, stamp }
+        Editor { document, stamp, beside: BTreeSet::new() }
+    }
+
+    /// The same editor, told which files are in the folder and are no chapter of the document.
+    /// The commands that name the file of a chapter then keep away from them: the document
+    /// does not know the disk, and saving over a file nobody read would lose what is in it.
+    #[must_use]
+    pub fn beside<'n>(mut self, files: impl IntoIterator<Item = &'n str>) -> Editor<'a> {
+        self.beside = files.into_iter().map(crate::same_file_key).collect();
+        self
     }
 
     /// Whether changes are tracked.

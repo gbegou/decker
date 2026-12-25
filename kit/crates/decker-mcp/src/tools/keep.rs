@@ -329,9 +329,8 @@ fn changes(desk: &Desk, opened: &OpenedPlace, version: VersionId) -> Answer {
     let kept = Versions::open(&folder).map_err(said)?.ok_or_else(|| refuse("No version is kept yet."))?;
     let slides = opened.kind == OpenedKind::Presentation;
     let name = if slides { decker_session::PRESENTATION_FILE } else { decker_session::DOCUMENT_FILE };
-    let earlier = kept.file_at(&version, name).map_err(said)?;
-    let earlier = earlier.ok_or_else(|| refuse("There is no such version: `versions` lists them."))?;
-    let earlier = String::from_utf8_lossy(&earlier).into_owned();
+    let earlier = decker_host::text_in(&kept, &version, name).map_err(said)?;
+    let earlier = earlier.ok_or_else(|| refuse("There is no such version: `versions` lists them."))?.text;
     let text = if slides {
         desk.read_presentation(opened.session, move |open| {
             let acronyms = open.companions().acronyms();

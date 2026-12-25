@@ -308,6 +308,7 @@ impl Worker {
             Request::Save => self.save(false),
             Request::SaveOver => self.save(true),
             Request::Reload => self.replaced(|open| open.reload()),
+            Request::ReloadChapters => self.replaced(|open| open.reload_chapters()),
             Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
             Request::ForgetRecovery => self.open.forget_recovery(),
             Request::SetAuthor(author) => self.open.set_author(&author),
@@ -387,17 +388,20 @@ impl Worker {
         let started = Instant::now();
         let there = self.open.folder().file().exists();
         match if over { self.open.save_over() } else { self.open.save() } {
-            Ok(()) => {
+            Ok(left) => {
                 log::debug!("text written in {:.1} ms", started.elapsed().as_secs_f64() * 1e3);
                 self.emit(Event::Saved);
                 if !there {
                     self.emit(Event::MadeAgain(self.open.folder().file().display().to_string()));
                 }
+                if !left.is_empty() {
+                    self.emit(Event::LeftBehind(left));
+                }
                 // The delta says whether the document is modified.
                 self.stale = true;
             }
             // The window asks the person what to do.
-            Err(FolderError::Changed { .. }) => self.emit(Event::FileChanged),
+            Err(FolderError::Changed { .. }) => self.emit(Event::FileChanged(self.open.chapters_changed())),
             Err(error) => self.emit(Event::Refused(error.to_string())),
         }
     }
@@ -557,7 +561,7 @@ impl Worker {
         if outside != Outside::Nothing {
             if outside == Outside::Conflict {
                 // It changes nothing here: the window asks the person.
-                return self.emit(Event::FileChanged);
+                return self.emit(Event::FileChanged(self.open.chapters_changed()));
             }
             self.open.files_changed();
             self.stale = true;

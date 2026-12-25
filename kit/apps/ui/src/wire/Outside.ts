@@ -4,4 +4,4 @@
  * What happened to the files of the document outside decker (another program wrote
  * them, a synchronized folder brought a newer copy).
  */
-export type Outside = "Nothing" | "Companions" | "Reloaded" | "Conflict";
+export type Outside = "Nothing" | "Companions" | "Reloaded" | "Chapters" | "Conflict";
