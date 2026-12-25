@@ -237,6 +237,21 @@ fn typst_markup_is_in_the_color_of_the_slides_text() {
 }
 
 #[test]
+fn a_caption_is_in_the_color_of_the_slides_text() {
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Night", presentation.settings.size);
+    theme.background = Some(Color { red: 16, green: 20, blue: 32 });
+    theme.style.color = Some(Color { red: 230, green: 235, blue: 245 });
+    presentation.push_theme(theme);
+    let slide = presentation.push_slide(SlideAttrs { layout: Some("Night".into()), ..SlideAttrs::default() });
+    let picture = Picture { source: "tank.png".into(), caption: Text::plain("The tank"), ..Picture::default() };
+    let kind = ElementKind::Picture(PictureBox { picture, ..PictureBox::default() });
+    presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..ElementAttrs::default() }, kind);
+    let source = write(&presentation, &Options::default()).source;
+    assert!(source.contains("caption: [The tank], color: rgb(\"#e6ebf5\")"), "{source}");
+}
+
+#[test]
 fn a_damaged_picture_is_set_aside_and_the_other_elements_stay() {
     let (presentation, _, id) = one(ElementKind::Picture(PictureBox {
         picture: Picture { source: "cut.png".into(), ..Picture::default() },

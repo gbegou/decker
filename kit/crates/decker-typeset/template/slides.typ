@@ -332,8 +332,9 @@
   })
 }
 
-// A picture with its caption under it, when it has one.
-#let captioned(body, caption: none) = if caption == none { body } else {
+// A picture with its caption under it, when it has one, in the `color` of the layout's text.
+#let captioned(body, caption: none, color: none) = if caption == none { body } else {
+  set text(fill: color) if color != none
   grid(rows: (1fr, auto), row-gutter: 4pt, body, align(center, text(size: 0.7em, caption)))
 }
 

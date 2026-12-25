@@ -56,6 +56,20 @@ impl PlaceholderStyle {
             vertical: self.vertical.or(fallback.vertical),
         }
     }
+
+    /// This style without what `fallback` says already: what is left is its own. Where the
+    /// fallback says nothing, a text is plain, at the left and at the top.
+    fn without(&self, fallback: &PlaceholderStyle) -> PlaceholderStyle {
+        PlaceholderStyle {
+            size: self.size.filter(|size| Some(*size) != fallback.size),
+            bold: self.bold.filter(|bold| *bold != fallback.bold.unwrap_or_default()),
+            color: self.color.filter(|color| Some(*color) != fallback.color),
+            font: self.font.clone().filter(|font| Some(font) != fallback.font.as_ref()),
+            align: self.align.filter(|align| *align != fallback.align.unwrap_or_default()),
+            bullets: self.bullets.filter(|bullets| *bullets != fallback.bullets.unwrap_or_default()),
+            vertical: self.vertical.filter(|vertical| *vertical != fallback.vertical.unwrap_or_default()),
+        }
+    }
 }
 
 /// A named placeholder of a layout, `title` or `body2`, with the style its text starts with.
@@ -116,6 +130,9 @@ pub struct Theme {
     pub placeholders: Vec<Placeholder>,
 }
 
+/// The size of the text of a new theme, in points: that of a body.
+const TEXT_SIZE: f64 = 24.0;
+
 impl Theme {
     /// The theme's placeholder for a placeholder of a layout: of the same name, else of
     /// the same kind.
@@ -123,6 +140,29 @@ impl Theme {
         let kind = Placeholder { name: name.to_string(), ..Placeholder::default() };
         let same_name = self.placeholders.iter().find(|own| own.name == name);
         same_name.or_else(|| self.placeholders.iter().find(|own| own.kind() == kind.kind()))
+    }
+
+    /// The theme's own fonts and colors, as the style of a text.
+    fn plain_text(&self) -> PlaceholderStyle {
+        let Style { font, size, color, .. } = self.style.clone();
+        PlaceholderStyle { font, size, color, ..PlaceholderStyle::default() }
+    }
+
+    /// The style the text of a placeholder has when its layout says nothing of it: the
+    /// theme's for its name or kind, over the theme's own fonts and colors.
+    fn text_of(&self, name: &str) -> PlaceholderStyle {
+        let text = self.plain_text();
+        self.placeholder_for(name).map_or_else(|| text.clone(), |own| own.style.over(&text))
+    }
+
+    /// The theme with placeholders that say only what differs from its fonts and colors, so
+    /// that a change of its text size or color reaches them.
+    pub fn concise(mut self) -> Theme {
+        let text = self.plain_text();
+        for placeholder in &mut self.placeholders {
+            placeholder.style = placeholder.style.without(&text);
+        }
+        self
     }
 
     /// The theme used as a layout, as PowerPoint uses a slide master: its placeholders that
@@ -153,7 +193,8 @@ impl Theme {
             let rect = if placed { placeholder.rect } else { None };
             placeholders.push(Placeholder { name: placeholder.kind().to_string(), rect, ..placeholder.clone() });
         }
-        Theme { name: name.to_string(), placeholders, ..Theme::default() }
+        let style = Style { size: Some(TEXT_SIZE), ..Style::default() };
+        Theme { name: name.to_string(), style, placeholders, ..Theme::default() }.concise()
     }
 }
 
@@ -257,6 +298,70 @@ impl Layout {
             Preset::Blank => Vec::new(),
         };
         Layout { name: name.to_string(), placeholders, ..Layout::default() }
+    }
+
+    /// A layout of a preset that belongs to a theme: its title and its texts have the look
+    /// and the place the theme gives them, and columns share the place of the theme's text.
+    ///
+    /// ```
+    /// use decker_slides::{Layout, Preset, Size, Theme};
+    ///
+    /// let theme = Theme::standard("Ocean", Size::default());
+    /// let layout = Layout::preset_of("Two", Preset::TwoContents, &theme, Size::default());
+    /// // Nothing of its own: the title follows the theme's wherever that one is moved.
+    /// assert_eq!(layout.placeholders[0].rect, None);
+    /// ```
+    pub fn preset_of(name: &str, preset: Preset, theme: &Theme, size: Size) -> Layout {
+        let mut layout = Layout { theme: Some(theme.name.clone()), ..Layout::preset(name, preset, size) };
+        // The slides that open something have a title and a text apart.
+        if !matches!(preset, Preset::Title | Preset::Section) {
+            let usual = Layout::preset("", Preset::Content, size).placeholders.pop().and_then(|body| body.rect);
+            let text = theme.placeholder_for("body").and_then(|body| body.rect);
+            for placeholder in &mut layout.placeholders {
+                if matches!(placeholder.kind(), "title" | "body") && theme.placeholder_for(&placeholder.name).is_some()
+                {
+                    placeholder.style = PlaceholderStyle::default();
+                }
+                if placeholder.name == "title" {
+                    let placed = theme.placeholder_for("title").and_then(|title| title.rect);
+                    placeholder.rect = placed.or(placeholder.rect);
+                } else if let (Some(rect), Some(usual), Some(text)) = (placeholder.rect, usual, text) {
+                    // The whole place exactly, not as computed, so that it is seen to be the theme's.
+                    placeholder.rect = Some(if rect == usual { text } else { rect.inside(&usual).outside(&text) });
+                }
+            }
+        }
+        layout.concise(theme)
+    }
+
+    /// The layout without what its theme says already: the places and the styles of its
+    /// placeholders that are the theme's own, so that a change of the theme reaches them.
+    pub fn concise(mut self, theme: &Theme) -> Layout {
+        for placeholder in &mut self.placeholders {
+            let base = theme.placeholder_for(&placeholder.name).and_then(|base| base.rect);
+            placeholder.rect = placeholder.rect.filter(|rect| Some(*rect) != base);
+            placeholder.style = placeholder.style.without(&theme.text_of(&placeholder.name));
+        }
+        self
+    }
+
+    /// The layout when its theme `old` changes to `new`: a placeholder that would have no
+    /// place any more keeps the place and the style `old` gave it. Without a new theme the
+    /// layout stands alone, and takes with it all it had from the old one but the elements.
+    pub(crate) fn leaving(&self, old: &Theme, new: Option<&Theme>) -> Layout {
+        let Some(new) = new else {
+            let alone = self.resolved(Some(old));
+            return Layout { theme: None, elements: self.elements.clone(), ..alone };
+        };
+        let keep = |own: &Placeholder| {
+            let before = own.over(old);
+            if own.over(new).rect.is_none() && before.rect.is_some() {
+                before
+            } else {
+                own.clone()
+            }
+        };
+        Layout { placeholders: self.placeholders.iter().map(keep).collect(), ..self.clone() }
     }
 
     /// A placeholder by its name.

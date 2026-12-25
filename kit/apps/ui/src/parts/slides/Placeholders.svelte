@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { PLACEHOLDER_FIELDS, PLACEHOLDER_RECT } from "../../slides/fields";
-  import { PLACEHOLDER_KINDS, placeholderName, withPlaceholder } from "../../slides/placeholders";
+  import { asTheme, baseOf, changedFrom, hasOwn, PLACEHOLDER_KINDS, placeholderName, shownOver, withPlaceholder } from "../../slides/placeholders";
   import type { Placeholder } from "../../wire/Placeholder";
   import type { Size } from "../../wire/Size";
   import type { SlideLayout } from "../../wire/SlideLayout";
@@ -16,12 +16,20 @@
   interface Props {
     /** The layout or the theme. */
     design: SlideLayout | Theme;
+    /** The theme of a layout, for what its placeholders leave to it; `null` for none. */
+    theme: Theme | null;
     /** The size of the slides. */
     size: Size;
     /** Gives the layout or the theme with its placeholders changed. */
     onchange: (after: SlideLayout | Theme) => void;
   }
-  let { design, size, onchange }: Props = $props();
+  let { design, theme, size, onchange }: Props = $props();
+
+  /** What a placeholder has where its fields are empty: its theme's, else the fonts and size of the layout or theme. */
+  function fallback(base: Placeholder | null): object {
+    const pick = (field: "size" | "font") => base?.style[field] ?? design.style[field] ?? theme?.style[field] ?? null;
+    return { style: { size: pick("size"), font: pick("font") } };
+  }
 
   /** Puts another placeholder at a rank, or none. */
   function put(rank: number, placeholder: Placeholder | null): void {
@@ -33,9 +41,19 @@
 <section aria-label={say("placeholder.heading")}>
   <h3>{say("placeholder.heading")}</h3>
   {#each design.placeholders as placeholder, rank (placeholder.name)}
+    {@const base = baseOf(theme, placeholder.name)}
+    {@const shown = shownOver(placeholder, base)}
     <details data-placeholder={placeholder.name}>
       <summary>{placeholderName(placeholder.name)}</summary>
-      <Fields of={placeholder} groups={placeholder.rect ? [PLACEHOLDER_RECT, PLACEHOLDER_FIELDS] : [PLACEHOLDER_FIELDS]} onchange={(after) => put(rank, after)} />
+      <Fields
+        of={shown}
+        groups={shown.rect ? [PLACEHOLDER_RECT, PLACEHOLDER_FIELDS] : [PLACEHOLDER_FIELDS]}
+        fallback={fallback(base)}
+        onchange={(after) => put(rank, changedFrom(placeholder, shown, after))}
+      />
+      {#if hasOwn(placeholder, base)}
+        <button type="button" data-placeholder-theme onclick={() => put(rank, asTheme(placeholder))}>{say("placeholder.asTheme")}</button>
+      {/if}
       <button type="button" data-placeholder-remove onclick={() => put(rank, null)}>{say("placeholder.remove")}</button>
     </details>
   {/each}

@@ -33,6 +33,9 @@ const PALE: Color = Color { red: 208, green: 221, blue: 240 };
 /// White, for text on the accent.
 const WHITE: Color = Color { red: 255, green: 255, blue: 255 };
 
+/// The size of the text, in points: of a body, a text box, a table, a formula.
+const TEXT_SIZE: f64 = 24.0;
+
 /// The layouts a new presentation has, in the order of the menus.
 const LAYOUTS: [(&str, Preset); 7] = [
     (TITLE_LAYOUT, Preset::Title),
@@ -50,7 +53,10 @@ pub(super) fn dress(presentation: &mut Presentation, name: &str) {
     presentation.push_theme(theme(name, size));
     furnish(presentation, name, size);
     for (layout, preset) in LAYOUTS {
-        presentation.push_layout(layout_of(layout, preset, name, size));
+        let layout = layout_of(layout, preset, name, size);
+        // A layout says only what differs from the theme, so that a change of the theme reaches it.
+        let layout = presentation.theme(name).map_or_else(|| layout.clone(), |theme| layout.clone().concise(theme));
+        presentation.push_layout(layout);
     }
     let bar = rect(size, [0.0, 0.0, 0.02, 1.0]);
     let on = Container::Layout(TITLE_LAYOUT.to_string());
@@ -71,14 +77,14 @@ fn theme(name: &str, size: Size) -> Theme {
     ];
     let mut theme = Theme::standard(name, size);
     let font = Some(decker_typeset::SLIDE_FONT.to_string());
-    theme.style = Style { font, color: Some(INK), accent: Some(ACCENT), palette, ..Style::default() };
+    theme.style = Style { font, color: Some(INK), accent: Some(ACCENT), palette, size: Some(TEXT_SIZE) };
     for placeholder in &mut theme.placeholders {
         place(placeholder, Preset::Content, size);
         if placeholder.name == "subtitle" {
             placeholder.rect = None;
         }
     }
-    theme
+    theme.concise()
 }
 
 /// What the theme draws on every slide: the rule under the title, the foot.
@@ -109,8 +115,7 @@ fn layout_of(name: &str, preset: Preset, theme: &str, size: Size) -> Layout {
     layout
 }
 
-/// Where a placeholder stands in this theme, and its style. A layout says only what
-/// differs from the theme, so that a change of the theme reaches it.
+/// Where a placeholder stands in this theme, and its style, whole.
 fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
     let style = |size: f64, bold: bool, color: Color, vertical: VerticalAlign| PlaceholderStyle {
         size: Some(size),
@@ -122,13 +127,13 @@ fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
     };
     let (fractions, style) = match (preset, placeholder.name.as_str()) {
         (Preset::Title, "title") => ([0.08, 0.22, 0.82, 0.3], style(46.0, true, INK, VerticalAlign::Bottom)),
-        (Preset::Title, _) => ([0.08, 0.58, 0.82, 0.2], style(24.0, false, QUIET, VerticalAlign::Top)),
+        (Preset::Title, _) => ([0.08, 0.58, 0.82, 0.2], style(TEXT_SIZE, false, QUIET, VerticalAlign::Top)),
         (Preset::Section, "title") => ([0.08, 0.3, 0.84, 0.24], style(42.0, true, WHITE, VerticalAlign::Bottom)),
         (Preset::Section, _) => ([0.08, 0.56, 0.84, 0.2], style(22.0, false, PALE, VerticalAlign::Top)),
         (_, "title") => ([0.05, 0.045, 0.9, 0.115], style(34.0, true, INK, VerticalAlign::Bottom)),
-        (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], style(24.0, false, QUIET, VerticalAlign::Top)),
-        (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], style(24.0, true, ACCENT, VerticalAlign::Bottom)),
-        (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], style(24.0, true, ACCENT, VerticalAlign::Bottom)),
+        (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], style(TEXT_SIZE, false, QUIET, VerticalAlign::Top)),
+        (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, ACCENT, VerticalAlign::Bottom)),
+        (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, ACCENT, VerticalAlign::Bottom)),
         (Preset::TwoContents, name) => (column(name, 0.22), body()),
         (Preset::Comparison, name) => (column(name, 0.3), body()),
         _ => ([0.05, 0.22, 0.9, 0.68], body()),
@@ -139,7 +144,7 @@ fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
 
 /// The style of a body: what the text of most slides has.
 fn body() -> PlaceholderStyle {
-    PlaceholderStyle { size: Some(24.0), bullets: Some(true), ..PlaceholderStyle::default() }
+    PlaceholderStyle { size: Some(TEXT_SIZE), bullets: Some(true), ..PlaceholderStyle::default() }
 }
 
 /// One of two bodies side by side, from a height down to the foot.
@@ -194,10 +199,38 @@ mod tests {
         let presentation = dressed();
         let size = presentation.settings.size;
         for layout in presentation.layouts() {
-            for placeholder in &layout.placeholders {
+            let theme = layout.theme.as_deref().and_then(|name| presentation.theme(name));
+            for placeholder in &layout.resolved(theme).placeholders {
                 let rect = placeholder.rect.expect("a placeholder of a layout has a place");
                 assert!(rect.x >= 0.0 && rect.x + rect.width <= size.width, "{} of {}", placeholder.name, layout.name);
                 assert!(rect.y + rect.height <= 0.93 * size.height, "{} of {}", placeholder.name, layout.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_layout_repeats_nothing_of_its_theme() {
+        let presentation = dressed();
+        let theme = presentation.theme("Ocean").expect("the theme");
+        for layout in presentation.layouts() {
+            assert_eq!(layout.clone().concise(theme), *layout);
+        }
+        let content = presentation.layout("Title and content").expect("a starting layout");
+        for placeholder in &content.placeholders {
+            assert_eq!((placeholder.rect, &placeholder.style), (None, &PlaceholderStyle::default()));
+        }
+    }
+
+    #[test]
+    fn the_text_of_the_theme_reaches_every_slide_of_text() {
+        let presentation = dressed();
+        let mut theme = presentation.theme("Ocean").expect("the theme").clone();
+        (theme.style.size, theme.style.color) = (Some(18.0), Some(WHITE));
+        for (name, _) in LAYOUTS.iter().filter(|(_, preset)| !matches!(preset, Preset::Title | Preset::Section)) {
+            let layout = presentation.layout(name).expect("a starting layout").resolved(Some(&theme));
+            assert_eq!(layout.style.size, Some(18.0));
+            for placeholder in layout.placeholders.iter().filter(|one| one.kind() == "body") {
+                assert_eq!((placeholder.style.size, placeholder.style.color), (None, None), "{name}");
             }
         }
     }

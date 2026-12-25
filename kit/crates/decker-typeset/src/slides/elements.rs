@@ -147,7 +147,7 @@ impl Writer<'_> {
         match &element.kind {
             ElementKind::Text(text_box) => self.text_box(scene, id, text_box, shown),
             ElementKind::Shape(shape) => self.shape(scene, id, shape, shown, size),
-            ElementKind::Picture(picture) => self.picture(id, picture, size),
+            ElementKind::Picture(picture) => self.picture(scene, id, picture, size),
             ElementKind::Video(video) => super::kinds::video(video),
             ElementKind::Table(table) => self.table(scene, id, table, shown),
             ElementKind::Formula(formula) => super::kinds::formula(scene, formula, &shown.appearance),

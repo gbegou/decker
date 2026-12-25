@@ -7,7 +7,7 @@
   import { tick } from "svelte";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { columnsOf, gridStep } from "../../slides/grid";
-  import { layoutNames } from "../../slides/model";
+  import { layoutChoices } from "../../slides/model";
   import { menuAt } from "../../slides/sorter";
   import { say } from "../../words/words";
   import LayoutTile from "./LayoutTile.svelte";
@@ -21,9 +21,14 @@
   }
   let { presentation, layout, onchoose }: Props = $props();
 
-  /** The layouts, the themes, and no layout last. */
-  const choices = $derived<(string | null)[]>([...layoutNames(presentation.model), null]);
-  const nameOf = (choice: string | null) => choice ?? say("inspect.noLayout");
+  /** The layouts, and no layout last. */
+  const choices = $derived<(string | null)[]>([...layoutChoices(presentation.model, layout), null]);
+  /** What a choice is called: a theme used as a layout is said to be one. */
+  function nameOf(choice: string | null): string {
+    if (choice === null) return say("inspect.noLayout");
+    const isTheme = presentation.model?.themes.some((theme) => theme.name === choice) ?? false;
+    return isTheme ? say("inspect.themeAsLayout", { name: choice }) : choice;
+  }
 
   let open = $state(false);
   let button: HTMLButtonElement | undefined = $state();

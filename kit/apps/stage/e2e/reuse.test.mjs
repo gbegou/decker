@@ -176,6 +176,18 @@ test("a layout is made, named, given a theme and removed", async () => {
   await top.fill("60");
   await top.press("Enter");
   await until(async () => (await page.locator('[data-placeholder-outline="subtitle"]').getAttribute("y")) === "60", "the place to move");
+  // The title says nothing of its own: its fields show what the theme gives. Moved, it can go back.
+  const title = page.locator('[data-placeholder="title"]');
+  await title.locator("summary").click();
+  const height = title.locator('[data-field="rect.y"]');
+  const ofTheme = await height.inputValue();
+  assert.notEqual(ofTheme, "");
+  const back = title.locator("[data-placeholder-theme]");
+  await height.fill("100");
+  await height.press("Enter");
+  await back.click();
+  await until(async () => (await height.inputValue()) === ofTheme, "the title to go back to its theme's place");
+  await back.waitFor({ state: "detached" });
   await shoot(page, "reuse-design");
   let toml = await saved(page, file);
   assert.match(toml, /name = "Results"\ntheme = "Ocean"/);

@@ -401,6 +401,14 @@ starts a new presentation with these layouts (`createFrom` in `apps/stage/src/Ap
 `ui/src/slides/layoutPictures.svelte.ts`), and again only when a layout, a theme or a setting changed. They are typeset on
 the thread of the call (`decker-session/src/slides/samples.rs`), so no key waits for them.
 
+A theme can be the layout of a slide, and then looks like "Title and content": **Layout** offers it only to a slide that
+has it, or when no layout belongs to it (`layoutChoices` in `ui/src/slides/model.ts`).
+
+**A layout says only what differs from its theme** (`Layout::concise`): the starting ones, and those added to a theme, whose
+columns share the place of its text (`Layout::preset_of`). Its panel shows what the theme gives where the layout says
+nothing, and makes its own only the field that is changed (`changedFrom` in `ui/src/slides/placeholders.ts`). A layout whose
+theme is deleted, or loses a placeholder, keeps what it had from it (`Layout::leaving`).
+
 While a layout is edited, the places of its slides are outlined on the canvas
 (`ui/src/slides/placeholders.ts`) and set in the panel. Moving one changes the slides added after, not
 those that are there, whose boxes have places of their own.

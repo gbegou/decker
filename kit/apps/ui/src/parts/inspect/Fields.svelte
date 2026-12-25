@@ -14,8 +14,16 @@
     /** The fields. */
     groups: Group[];
     onchange: (changed: T) => void;
+    /** An object of the same fields, whose values are used where those of `of` are empty: said in gray. */
+    fallback?: object | null;
   }
-  let { of, groups, onchange }: Props = $props();
+  let { of, groups, onchange, fallback = null }: Props = $props();
+
+  /** What is used where the field at a path is empty, if it is known. */
+  function unset(path: string): string {
+    const value = fallback ? valueAt(fallback, path) : null;
+    return value === null || value === undefined ? "" : String(value);
+  }
 
   /** What the list of fonts is called, for the fields that offer it: several panels can be shown. */
   const unique = $props.id();
@@ -82,6 +90,7 @@
             type="number"
             step="any"
             data-field={field.path}
+            placeholder={unset(field.path)}
             value={value === null || value === undefined ? "" : Math.round(Number(value) * 100) / 100}
             onchange={(event) => {
               const typed = decimalOf(event.currentTarget.value, field);
@@ -164,7 +173,7 @@
             value={String(value ?? "")}
             data-field={field.path}
             list={field.kind === "font" ? `${unique}-fonts` : undefined}
-            placeholder={field.hint ? say(field.hint) : ""}
+            placeholder={unset(field.path) || (field.hint ? say(field.hint) : "")}
             spellcheck="false"
             onchange={(event) => {
               const typed = event.currentTarget.value.trim();

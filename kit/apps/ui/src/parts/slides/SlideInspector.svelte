@@ -98,7 +98,7 @@
       <p>{say("inspect.several", { count: chosen.length })}</p>
     {:else if design && presentation.design}
       {#key design.name}
-        <DesignPanel container={presentation.design} {design} size={presentation.size} themes={presentation.model?.themes.map((theme) => theme.name) ?? []} run={(command) => presentation.run(command)} />
+        <DesignPanel container={presentation.design} {design} size={presentation.size} themes={presentation.model?.themes ?? []} run={(command) => presentation.run(command)} />
       {/key}
     {:else if slide}
       {#key slide.id}

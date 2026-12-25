@@ -27,6 +27,48 @@ export function placeholderName(name: string): string {
   return known ? `${say(`placeholder.${known}`)} ${name.slice(kind.length)}`.trim() : name;
 }
 
+/** The placeholder of a theme that one of its layouts takes from: of the same name, else of the same kind. */
+export function baseOf(theme: Theme | null | undefined, name: string): Placeholder | null {
+  const all = theme?.placeholders ?? [];
+  return all.find((one) => one.name === name) ?? all.find((one) => kindOf(one.name) === kindOf(name)) ?? null;
+}
+
+/**
+ * A placeholder of a layout as its fields show it: its place and its check boxes, which cannot
+ * be empty, filled in from its theme's. What is a text or a number stays empty, and the field
+ * says in gray what the theme gives.
+ */
+export function shownOver(own: Placeholder, base: Placeholder | null): Placeholder {
+  const { bold, bullets } = own.style;
+  const style = { ...own.style, bold: bold ?? base?.style.bold ?? null, bullets: bullets ?? base?.style.bullets ?? null };
+  return { ...own, rect: own.rect ?? base?.rect ?? null, style };
+}
+
+/** A placeholder after a field of what is `shown` of it was changed: only that is made its own. */
+export function changedFrom(own: Placeholder, shown: Placeholder, after: Placeholder): Placeholder {
+  const same = <T,>(one: T, other: T) => JSON.stringify(one) === JSON.stringify(other);
+  return {
+    ...after,
+    rect: same(after.rect, shown.rect) ? own.rect : after.rect,
+    style: {
+      ...after.style,
+      bold: after.style.bold === shown.style.bold ? own.style.bold : after.style.bold,
+      bullets: after.style.bullets === shown.style.bullets ? own.style.bullets : after.style.bullets,
+    },
+  };
+}
+
+/** A placeholder that says nothing of its own: all of it is its theme's. */
+export function asTheme(own: Placeholder): Placeholder {
+  const style = { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null };
+  return { name: own.name, rect: null, style, prefix: "" };
+}
+
+/** Whether a placeholder of a layout sets something that its theme could give it, its place too. */
+export function hasOwn(own: Placeholder, base: Placeholder | null): boolean {
+  return Boolean(base?.rect) && (own.rect !== null || own.prefix !== "" || Object.values(own.style).some((one) => one !== null));
+}
+
 /** The placeholders the slides of a layout or a theme have, with where each stands. */
 export function placeholdersOf(model: Presentation | null, design: Container | null): { name: string; rect: Rect }[] {
   if (!model || !design) return [];
@@ -35,9 +77,8 @@ export function placeholdersOf(model: Presentation | null, design: Container | n
   const theme = model.themes.find((one) => one.name === themeName);
   const placeholders = (layout ?? theme)?.placeholders ?? [];
   // A placeholder of a layout with no rectangle stands where its theme's of the same kind does.
-  const fallback = (name: string) => theme?.placeholders.find((one) => one.name === kindOf(name))?.rect ?? null;
   return placeholders.flatMap(({ name, rect }) => {
-    const where = rect ?? fallback(name);
+    const where = rect ?? baseOf(theme, name)?.rect ?? null;
     return where ? [{ name, rect: where }] : [];
   });
 }

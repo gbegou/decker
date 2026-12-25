@@ -98,7 +98,7 @@ test("a layout is chosen by its picture: in the list, in the panel of a slide, f
   assert.equal(await field.innerText(), "Title slide");
   await field.press("Enter");
   const choices = page.locator("[data-layout-choices]");
-  await until(async () => (await choices.locator("[data-layout-picture]").count()) === 3, "the pictures of two layouts and a theme");
+  await until(async () => (await choices.locator("[data-layout-picture]").count()) === 2, "the pictures of the two layouts, and none of their theme");
   const named = () => page.evaluate(() => document.activeElement?.getAttribute("data-layout-choice"));
   assert.equal(await named(), "Title slide");
   await page.keyboard.press("Home");
@@ -107,8 +107,8 @@ test("a layout is chosen by its picture: in the list, in the panel of a slide, f
   await page.keyboard.press("ArrowRight");
   assert.equal(await named(), "Title slide");
   // The first letter of a name goes to it.
-  await page.keyboard.press("o");
-  assert.equal(await named(), "Ocean");
+  await page.keyboard.press("n");
+  assert.equal(await named(), "", "no layout, called None");
   await page.keyboard.press("Escape");
   await choices.waitFor({ state: "detached" });
   assert.equal(await field.evaluate((one) => one === document.activeElement), true, "the keyboard is back on the field");

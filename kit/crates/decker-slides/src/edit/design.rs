@@ -58,11 +58,14 @@ impl Editor<'_> {
         theme: Option<&str>,
     ) -> Result<Change, EditError> {
         self.check_free(name)?;
-        if let Some(theme) = theme.filter(|theme| self.presentation.theme(theme).is_none()) {
-            return Err(EditError::NoTheme(theme.to_string()));
-        }
-        let layout =
-            Layout { theme: theme.map(String::from), ..Layout::preset(name, preset, self.presentation.settings.size) };
+        let size = self.presentation.settings.size;
+        let layout = match theme {
+            Some(theme) => {
+                let theme = self.presentation.theme(theme).ok_or_else(|| EditError::NoTheme(theme.to_string()))?;
+                Layout::preset_of(name, preset, theme, size)
+            }
+            None => Layout::preset(name, preset, size),
+        };
         let index = self.presentation.layouts().len();
         let operations = vec![Operation::InsertLayout { index, layout }];
         self.commit(transaction("New layout", operations), selection.clone())
@@ -105,8 +108,20 @@ impl Editor<'_> {
     /// [`EditError::Operation`] when no layout has the name, or the elements it holds
     /// would change.
     pub fn change_layout(&mut self, selection: &Selection, name: &str, layout: Layout) -> Result<Change, EditError> {
+        let layout = self.in_place(name, layout);
         let operations = vec![Operation::SetLayout { name: name.to_string(), layout }];
         self.commit(transaction("Change layout", operations), selection.clone())
+    }
+
+    /// A changed layout that was given another theme, or none, with a place for each of its
+    /// placeholders.
+    fn in_place(&self, name: &str, layout: Layout) -> Layout {
+        let old = self.presentation.layout(name).and_then(|before| before.theme.as_deref());
+        if old == layout.theme.as_deref() {
+            return layout;
+        }
+        let new = layout.theme.as_deref().and_then(|theme| self.presentation.theme(theme));
+        old.and_then(|old| self.presentation.theme(old)).map_or_else(|| layout.clone(), |old| layout.leaving(old, new))
     }
 
     /// Adds a theme with the usual placeholders, after the others. It is in the font of the
@@ -124,28 +139,28 @@ impl Editor<'_> {
         self.commit(transaction("New theme", operations), selection.clone())
     }
 
-    /// Removes a theme. The layouts that belonged to it stand alone; the slides that used
+    /// Removes a theme. The layouts that belonged to it stand alone, looking as they
+    /// did but for the theme's elements; the slides that used
     /// it as a layout use none.
     ///
     /// # Errors
     ///
     /// [`EditError::NoTheme`] when no theme has the name.
     pub fn remove_theme(&mut self, selection: &Selection, name: &str) -> Result<Change, EditError> {
-        self.presentation.theme(name).ok_or_else(|| EditError::NoTheme(name.to_string()))?;
-        let mut operations = self.layouts_follow(name, None);
+        let theme = self.presentation.theme(name).ok_or_else(|| EditError::NoTheme(name.to_string()))?;
+        let mut operations = Vec::new();
+        for layout in self.layouts_of(name) {
+            let alone = layout.leaving(theme, None);
+            operations.push(Operation::SetLayout { name: layout.name.clone(), layout: alone });
+        }
         operations.extend(self.slides_follow(name, None));
         operations.push(Operation::RemoveTheme { name: name.to_string() });
         self.commit(transaction("Delete theme", operations), selection.clone())
     }
 
-    /// The operations that make the layouts of a theme belong to another, or to none.
-    fn layouts_follow(&self, old: &str, new: Option<&str>) -> Vec<Operation> {
-        let mut operations = Vec::new();
-        for layout in self.presentation.layouts().iter().filter(|layout| layout.theme.as_deref() == Some(old)) {
-            let changed = Layout { theme: new.map(String::from), ..layout.clone() };
-            operations.push(Operation::SetLayout { name: layout.name.clone(), layout: changed });
-        }
-        operations
+    /// The layouts that belong to a theme.
+    fn layouts_of<'a>(&'a self, theme: &'a str) -> impl Iterator<Item = &'a Layout> {
+        self.presentation.layouts().iter().filter(move |layout| layout.theme.as_deref() == Some(theme))
     }
 
     /// Renames a theme; its layouts, and the slides that use it as a layout, follow.
@@ -161,7 +176,10 @@ impl Editor<'_> {
         }
         let theme = Theme { name: new.to_string(), ..theme.clone() };
         let mut operations = vec![Operation::SetTheme { name: old.to_string(), theme }];
-        operations.extend(self.layouts_follow(old, Some(new)));
+        for layout in self.layouts_of(old) {
+            let changed = Layout { theme: Some(new.to_string()), ..layout.clone() };
+            operations.push(Operation::SetLayout { name: layout.name.clone(), layout: changed });
+        }
         operations.extend(self.slides_follow(old, Some(new)));
         let after = renamed(selection, &Container::Theme(old.to_string()), Container::Theme(new.to_string()));
         self.commit(transaction("Rename theme", operations), after)
@@ -169,14 +187,25 @@ impl Editor<'_> {
 
     /// Replaces a theme with a changed one: its fonts, colors, background, the style of
     /// its placeholders. Its elements are changed as elements are; its name with
-    /// [`Editor::rename_theme`].
+    /// [`Editor::rename_theme`]. A layout that counted on a placeholder removed from the theme
+    /// keeps it, where it was.
     ///
     /// # Errors
     ///
     /// [`EditError::Operation`] when no theme has the name, or the elements it holds
     /// would change.
     pub fn change_theme(&mut self, selection: &Selection, name: &str, theme: Theme) -> Result<Change, EditError> {
-        let operations = vec![Operation::SetTheme { name: name.to_string(), theme }];
+        let mut layouts = Vec::new();
+        if let Some(old) = self.presentation.theme(name) {
+            for layout in self.layouts_of(name) {
+                let kept = layout.leaving(old, Some(&theme));
+                if kept != *layout {
+                    layouts.push(Operation::SetLayout { name: layout.name.clone(), layout: kept });
+                }
+            }
+        }
+        let mut operations = vec![Operation::SetTheme { name: name.to_string(), theme }];
+        operations.extend(layouts);
         self.commit(transaction("Change theme", operations), selection.clone())
     }
 

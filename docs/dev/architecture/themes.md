@@ -33,14 +33,14 @@ A theme is what one changes to give the same slides another appearance: fonts, c
 slide. The content stays, and so does the layout of each slide.
 
 The model has this (`Theme`, `Layout::resolved`), and **Apply layouts…** replaces a theme by that of another file.
-Four things stop it from working:
+Four things stopped it from working. Two are corrected (step 2):
 
-| What happens today | Why | What to do |
+| What happened | Why | What to do |
 |---|---|---|
 | In a new presentation, change **Accent color** of the theme: only the header of a table changes. The bar of the title slide, the rule under titles and the section slides stay blue | The starting theme writes the color itself in each layout and shape (`starter.rs`) | **Colors by role**, below |
-| Change **Text size** of the theme: nothing changes in the talk that was tried | Each layout repeats the size, the weight and the color of its title and text, though they are those of the theme | The starting layouts say only what differs, as the comment in `starter.rs` already claims |
+| Change **Text size** of the theme: nothing changed in the talk that was tried | Each layout repeated the size, the weight and the color of its title and text, though they are those of the theme | **Built.** The starting layouts, and those that are added, say only what differs; so do the places of the theme's titles and texts. In the panel of a layout, **Reset to theme** takes back what it changed |
 | Apply a theme whose titles are elsewhere: the titles of the slides stay where they were | Each text box keeps a rectangle of its own; only **Layout** in the panel of a slide moves it (`fit_to`) | A box still at the place its old layout gave it moves to the new one. A box the person moved stays |
-| On a dark background, the caption of a picture is black, and so are the axes of a figure with no background | A caption does not take the text color of the theme. The figure is a file, with colors of its own | Fix the caption. For figures, see [Dark slides](#dark-slides-and-figures) |
+| On a dark background, the caption of a picture was black, and so are the axes of a figure with no background | A caption did not take the text color of the theme. The figure is a file, with colors of its own | **Built** for the caption. For figures, see [Dark slides](#dark-slides-and-figures) |
 
 The first two rows were seen in the app, the third read in the code (`apply_design`), the fourth seen on slides drawn
 for this page.
@@ -120,7 +120,7 @@ What can be shared, without a shared theme:
 | Step | What | Size | Worth it alone |
 |---|---|---|---|
 | 1 | Pictures of layouts, in the three places | small | **built** |
-| 2 | The starting layouts say only what differs; captions take the text color | small | yes |
+| 2 | The starting layouts say only what differs; captions take the text color | small | **built** |
 | 3 | A box follows its layout when the person did not move it | small, but changes how a talk behaves | yes |
 | 4 | Colors by role: format, field, PowerPoint, Python | large | yes: the accent color works |
 | 5 | **Change theme…** with four themes | medium | needs 2, 3 and 4 |

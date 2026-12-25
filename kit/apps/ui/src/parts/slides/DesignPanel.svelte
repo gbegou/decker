@@ -22,8 +22,8 @@
     container: Container;
     /** The layout or the theme, as the presentation has it. */
     design: SlideLayout | Theme;
-    /** The names of the themes a layout can belong to. */
-    themes: string[];
+    /** The themes a layout can belong to. */
+    themes: Theme[];
     /** The size of the slides. */
     size: Size;
     /** Runs a command. */
@@ -39,6 +39,9 @@
 
   /** The layout edited; `null` while a theme is. */
   const layout = $derived(container.type === "Layout" ? (design as SlideLayout) : null);
+
+  /** The theme the layout takes from; `null` for a theme, or a layout of its own. */
+  const theme = $derived(themes.find((one) => one.name === layout?.theme) ?? null);
 
   /** Gives it another name; the slides and layouts that use it follow. */
   function rename(field: HTMLInputElement): void {
@@ -58,13 +61,13 @@
       <span>{say("design.itsTheme")}</span>
       <select data-design-theme value={layout.theme ?? ""} onchange={(event) => changed({ ...layout, theme: event.currentTarget.value || null })}>
         <option value="">{say("design.noTheme")}</option>
-        {#each themes as theme (theme)}<option value={theme}>{theme}</option>{/each}
+        {#each themes as { name } (name)}<option value={name}>{name}</option>{/each}
       </select>
     </label>
   {/if}
   <p class="hint">{say("design.shown", { name: design.name })}</p>
-  <Fields of={design} groups={layout?.theme ? [...DESIGN, HIDES_THEME] : DESIGN} onchange={changed} />
-  <Placeholders {design} {size} onchange={changed} />
+  <Fields of={design} groups={layout?.theme ? [...DESIGN, HIDES_THEME] : DESIGN} fallback={theme} onchange={changed} />
+  <Placeholders {design} {theme} {size} onchange={changed} />
   <Variables {run} />
 </div>
 

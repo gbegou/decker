@@ -125,6 +125,7 @@ export const slides = {
   "layouts.first": example("First point"),
   "layouts.second": example("Second point"),
   "layouts.third": example("Third point"),
+  "placeholder.asTheme": command("Reset to theme"),
   "placeholder.remove": command("Delete placeholder"),
   "placeholder.bold": label("Bold"),
   "placeholder.bullets": label("Bullets"),

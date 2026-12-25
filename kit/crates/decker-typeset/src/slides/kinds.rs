@@ -97,7 +97,7 @@ impl Writer<'_> {
     /// An ellipse is drawn as a box whose corners are rounded by half its shorter side:
     /// a circle for a square picture, a rounded oblong otherwise. Typst clips to a
     /// rounded box, not to an ellipse.
-    pub(super) fn picture(&mut self, id: ElementId, picture_box: &PictureBox, size: Size) -> Content {
+    pub(super) fn picture(&mut self, scene: &Scene, id: ElementId, picture_box: &PictureBox, size: Size) -> Content {
         let picture = &picture_box.picture;
         let shorter = size.width.min(size.height);
         let radius = match picture_box.mask {
@@ -123,7 +123,11 @@ impl Writer<'_> {
             return content_of(call);
         }
         let caption = self.text(&picture.caption, id, Part::Caption);
-        content_of(Call::new("slides.captioned").arg(content_of(call)).named("caption", caption))
+        let mut whole = Call::new("slides.captioned").arg(content_of(call)).named("caption", caption);
+        if let Some(chosen) = scene.layout.style.color {
+            whole = whole.named("color", color(chosen));
+        }
+        content_of(whole)
     }
 
     /// Writes a table filling its box. The rows or columns not reached yet keep their

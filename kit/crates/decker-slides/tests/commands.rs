@@ -450,15 +450,41 @@ fn layouts_and_themes_are_renamed_and_removed_and_what_names_them_follows() {
     let (after, _) = run(&presentation, Command::RenameTheme { old: "Ocean".into(), new: "Sea".into() }, &in_layout);
     assert_eq!(after.layout("Content").unwrap().theme.as_deref(), Some("Sea"));
     let (after, _) = run(&presentation, Command::RemoveTheme("Ocean".into()), &in_layout);
-    assert_eq!((after.themes().len(), after.layout("Content").unwrap().theme.clone()), (0, None));
+    let alone = after.layout("Content").unwrap();
+    assert_eq!((after.themes().len(), alone.theme.clone()), (0, None));
+    let before = presentation.layout("Content").unwrap().resolved(presentation.theme("Ocean"));
+    assert_eq!(alone.placeholders, before.placeholders, "a layout left alone keeps its places and its look");
     let add = Command::AddLayout { name: "Two".into(), preset: Preset::TwoContents, theme: Some("Ocean".into()) };
     let (after, _) = run(&presentation, add, &in_layout);
-    assert_eq!(after.layout("Two").unwrap().placeholders.len(), 3);
+    let two = after.layout("Two").unwrap();
+    assert_eq!(two.placeholders.len(), 3);
+    assert_eq!(two.placeholders[0].rect, None, "its title is where the theme's is");
+    let theme = after.theme("Ocean").unwrap();
+    let rects: Vec<Rect> = two.resolved(Some(theme)).placeholders.iter().filter_map(|one| one.rect).collect();
+    let text = theme.placeholder_for("body").unwrap().rect.unwrap();
+    assert!((rects[1].x - text.x).abs() < 1e-9 && (rects[2].right() - text.right()).abs() < 1e-9, "{rects:?}");
     let (after, _) = run(&presentation, Command::AddTheme("Sand".into()), &in_layout);
     assert!(after.theme("Sand").is_some());
     let taken = Command::AddTheme("Content".into());
     assert_eq!(refused(&presentation, taken, &in_layout), EditError::NameTaken("Content".into()));
     let _ = ids;
+}
+
+#[test]
+fn a_layout_keeps_a_placeholder_its_theme_loses() {
+    let (mut presentation, _) = sample();
+    let theme = presentation.theme("Ocean").unwrap().clone();
+    let lean = Layout { name: "Lean".into(), ..Layout::preset_of("Lean", Preset::Content, &theme, Size::default()) };
+    presentation.push_layout(lean.clone());
+    let nowhere = Selection::Nothing;
+    let bare = Theme { placeholders: Vec::new(), ..theme.clone() };
+    let change = Command::ChangeTheme { name: "Ocean".into(), theme: Box::new(bare) };
+    let (after, _) = run(&presentation, change, &nowhere);
+    let kept = after.layout("Lean").unwrap();
+    assert_eq!(kept.placeholder("title").unwrap().rect, theme.placeholder_for("title").unwrap().rect);
+    let change = Command::ChangeLayout { name: "Lean".into(), layout: Box::new(Layout { theme: None, ..lean }) };
+    let (after, _) = run(&presentation, change, &nowhere);
+    assert!(after.layout("Lean").unwrap().placeholders.iter().all(|one| one.rect.is_some()));
 }
 
 #[test]

@@ -73,9 +73,13 @@ function slide(layouts, made) {
   return lines.join("\n") + (made.more ?? "") + "\n";
 }
 
-/** The rectangles of the placeholders of each layout, read from a presentation.toml. */
+/**
+ * The rectangles of the placeholders of each layout, read from a presentation.toml. A layout
+ * says only what differs: what has no place there has that of its kind in the theme.
+ */
 function layoutsOf(toml) {
   const layouts = {};
+  const theme = {};
   let layout = null;
   let name = null;
   let table = "";
@@ -83,8 +87,10 @@ function layoutsOf(toml) {
     if (line.startsWith("[")) table = line;
     const value = /^name = "(.*)"$/.exec(line)?.[1];
     if (table === "[[layouts]]" && value) layouts[(layout = value)] = {};
-    if (table === "[[layouts.placeholders]]" && value) name = value;
+    if (/^\[\[(layouts|themes)\.placeholders\]\]$/.test(table) && value) name = value;
+    if (table === "[[layouts.placeholders]]" && value) layouts[layout][name] = theme[name.replace(/\d+$/, "")];
     const rect = /^rect = \[(.*)\]$/.exec(line)?.[1];
+    if (table === "[[themes.placeholders]]" && rect) theme[name] = rect.split(",").map(Number);
     if (table === "[[layouts.placeholders]]" && rect) layouts[layout][name] = rect.split(",").map(Number);
   }
   return layouts;

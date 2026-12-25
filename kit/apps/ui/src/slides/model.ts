@@ -53,6 +53,16 @@ export function layoutNames(presentation: Presentation | null): string[] {
 }
 
 /**
+ * What the slide's **Layout** offers: the layouts. A theme used as a layout looks like one of
+ * them, so it is offered only when a slide has it already, or when no layout belongs to it.
+ */
+export function layoutChoices(presentation: Presentation | null, used: string | null): string[] {
+  const { layouts = [], themes = [] } = presentation ?? {};
+  const alone = themes.filter(({ name }) => name === used || !layouts.some((layout) => layout.theme === name));
+  return [...layouts, ...alone].map(({ name }) => name);
+}
+
+/**
  * The layout or the theme to edit first: the one a slide uses (its layout names a
  * layout, or a theme used as one), else the first layout, else the first theme.
  */

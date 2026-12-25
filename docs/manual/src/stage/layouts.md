@@ -13,8 +13,11 @@ slide made on that theme: "Title slide", "Title and content". Change one, and ev
 - The dashed boxes are **placeholders**: where the title and the text of a slide go. Their places are
   set in the panel, under **Placeholders**, for the slides you add next; the slides already there keep theirs.
   **+ Title**, **+ Subtitle** and **+ Text** add one.
+- A layout starts with the formatting and the places of its theme. What you set in the layout itself is its own from then on;
+  **Reset to theme**, in a placeholder, takes it back.
 - The **variables** are filled in on each slide: `{{slide}}` is its number, `{{section}}` its section.
-- Under **Style**: font, size, colors, background.
+- Under **Style**: font, size, colors, background. The **Text size** of the theme is that of the texts, the tables and the
+  formulas; a title has its own, under **Placeholders**.
 
 A new presentation is in **Fira Sans**, a font made to be read on a screen, and its formulas in Fira Math. To
 change it, click a theme in this view and choose another **Font**: the list has those that come with decker and those
