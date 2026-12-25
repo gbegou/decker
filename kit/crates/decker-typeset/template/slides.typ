@@ -47,9 +47,9 @@
 // which come from New Computer Modern, one by one. So does the Greek nu, on purpose: in Fira
 // Math nobody tells it from a v, and a viscosity is not a speed.
 #let math-faces(font) = if is-fira(font) {
-  ((name: "Fira Math", covers: regex("[^ν𝛎𝜈𝝂]")), "New Computer Modern Math")
+  ((name: "Fira Math", covers: regex("[^ν𝛎𝜈𝝂]")), decker.formulas)
 } else {
-  ("New Computer Modern Math",)
+  (decker.formulas,)
 }
 
 // Content in a font (`none` leaves the one around), with the formulas that go with it, and
@@ -72,6 +72,7 @@
   set std.document(title: meta.at("title", default: none), author: meta.at("authors", default: ()))
   set page(width: width, height: height, margin: 0pt)
   set text(size: text-size, lang: meta.at("language", default: "en"), region: meta.at("region", default: none))
+  show math.equation: set text(font: decker.formulas)
   // The fonts of a drawing in a document: those of its text.
   set text(font: fonts) if fonts.len() > 0
   set par(justify: false, spacing: 0.6em)

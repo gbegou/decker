@@ -356,8 +356,8 @@ pub fn write_readable(document: &Document, options: &Options) -> String {
     write_readable_placed(document, options).0
 }
 
-/// As [`write_readable`], with the place of each block, in bytes. A block inside another (a
-/// paragraph of a theorem) is not told apart from it.
+/// As [`write_readable`], with the place of each block, in bytes. The place of a block inside
+/// another (a paragraph of a theorem) is inside that of the other.
 pub fn write_readable_placed(document: &Document, options: &Options) -> (String, Vec<(BlockId, Range<usize>)>) {
     let (content, writer) = content(document, options);
     let (mut source, parts) = content.readable(&crate::borrowed::rules(&options.scripts));

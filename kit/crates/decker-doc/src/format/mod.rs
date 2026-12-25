@@ -113,8 +113,8 @@ pub fn write(document: &Document) -> Result<String, FormatError> {
 pub type Place = (BlockId, Range<usize>);
 
 /// Writes a document as [`write()`] does, and gives the place of each block in the text, in
-/// bytes: what a view of the source needs to show where the cursor of the pages is. A block
-/// inside another (a paragraph of a theorem) has the place of the whole.
+/// bytes: what a view of the source needs to show where the cursor of the pages is. The place
+/// of a block inside another (a paragraph of a theorem) is inside that of the other.
 ///
 /// # Errors
 ///

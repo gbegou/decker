@@ -99,8 +99,8 @@ A third form, the LaTeX of the export, can come later: its writer notes no place
 **How it works.** `Call::SourceView` gives a text and the place of each block, slide and element in it
 (`decker-session/src/source_view.rs`). The Markdown writer counts its lines. The TOML is written by a library that says
 nothing, so the lines that start a slide or an element are counted (`decker-slides/src/format/places.rs`). The Typst
-writer notes where each piece of the document starts (`decker-typeset/src/source/places.rs`); a paragraph inside a
-theorem has the place of the theorem. The window marks and finds with `ui/src/document/sourcePlaces.ts`.
+source is written twice, the second time with a mark at each end of a block, and the marks give the places
+(`decker-typeset/src/source/places.rs`). A paragraph inside a theorem has a place inside that of the theorem. The window marks and finds with `ui/src/document/sourcePlaces.ts`.
 
 The Typst is made only while it shows, half a second after the last change, and **is not typeset**: an export compares
 its pages with decker's and in rare cases writes another text ([Other formats](formats.md#the-typst-that-is-exported)).

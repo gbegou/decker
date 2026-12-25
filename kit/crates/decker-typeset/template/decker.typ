@@ -26,6 +26,9 @@
 // Something decker could not print: a name it does not know, a formula with a mistake.
 #let problem-color = rgb("#cf222e")
 
+// The font of formulas, but for the letters of Hindi: it has them, for the few signs formulas take
+// from them, and not all that joins them into words.
+#let formulas = (name: "New Computer Modern Math", covers: regex("[^\u{900}-\u{97f}]"))
 // The font of code.
 #let mono = ("DejaVu Sans Mono",)
 
@@ -668,6 +671,7 @@
     show regex("[()]"): none
     it
   }
+  show math.equation: set text(font: formulas)
   // A displayed formula keeps its distance from the text, as LaTeX's
   // `\abovedisplayskip` (one size of the text) does. Typst measures from the baseline
   // of the line above, LaTeX from the bottom of its letters: a fifth more above.

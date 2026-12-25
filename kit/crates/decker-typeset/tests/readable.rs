@@ -150,3 +150,32 @@ fn lengths_are_written_in_the_unit_of_the_person() {
     assert!(source.contains("width: 210mm") && source.contains("height: 297mm"), "{source}");
     assert!(!source.contains(".27559"), "{source}");
 }
+
+#[test]
+fn every_block_and_every_element_of_the_samples_has_a_place_of_its_own() {
+    for (name, file) in [
+        ("crates/decker-typeset/tests/samples", "everything.md"),
+        ("crates/decker-typeset/tests/samples/science", "document.md"),
+        ("tests/outside/paper", "document.md"),
+    ] {
+        let folder = folder(name);
+        let document = document(&std::fs::read_to_string(folder.join(file)).expect("the sample"));
+        let options = options(&folder, &document.meta.language);
+        let (source, places) = decker_typeset::write_readable_placed(&document, &options);
+        let mut seen = BTreeSet::new();
+        for (_, place) in places {
+            assert!(seen.insert((place.start, place.end)), "{name}: two blocks at {}", &source[place]);
+        }
+    }
+    for name in ["crates/decker-typeset/tests/samples/talk", "tests/outside/talk"] {
+        let folder = folder(name);
+        let text = std::fs::read_to_string(folder.join("presentation.toml")).expect("the sample");
+        let presentation = decker_slides::format::read(&text, &BTreeSet::new()).expect("a presentation");
+        let options = slides::Options { texts: options(&folder, &presentation.meta.language), ..Default::default() };
+        let (source, places) = slides::write_readable_placed(&presentation, &options);
+        for (_, element, place) in places {
+            let start = if element.is_some() { "#slides.element(" } else { "#slides.slide" };
+            assert!(source[place.clone()].starts_with(start), "{name}: {}", &source[place]);
+        }
+    }
+}

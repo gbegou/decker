@@ -11,7 +11,7 @@
 
 use super::content::{write_math, Content, Piece, Sink};
 use super::escape;
-use super::places::{parts, Part};
+use super::places::{self, parts, Part, Source};
 use super::plain::plain;
 use super::value::{Arg, Call, Value};
 
@@ -54,7 +54,14 @@ impl Content {
     /// decker (`plain.rs`). `rules` are written after those of the start, so that they hold for all
     /// that follows. Also gives where each block or slide is in it.
     pub fn readable(&self, rules: &str) -> (String, Vec<Part>) {
-        let (mut content, mut pieces) = plain(self);
+        let source = self.written(rules, false);
+        let parts = parts(&source, &self.written(rules, true));
+        (source.text, parts)
+    }
+
+    /// The readable source, with or without marks at the ends of the regions.
+    fn written(&self, rules: &str, marked: bool) -> Source {
+        let (mut content, mut pieces) = plain(self, marked);
         let mut rules = rules.to_string();
         if content.pieces.iter().any(has_reference) {
             rules.push_str(BOXED);
@@ -70,8 +77,7 @@ impl Content {
         }
         let mut out = Readable { starts: Some(Vec::new()), ..Readable::default() };
         out.content(&content);
-        let parts = parts(&out.text, pieces, &out.starts.unwrap_or_default());
-        (out.text, parts)
+        Source { text: out.text, pieces, starts: out.starts.unwrap_or_default() }
     }
 }
 
@@ -120,7 +126,8 @@ impl Readable {
 
     /// Whether what is written next starts a line.
     fn at_line_start(&self) -> bool {
-        self.text.is_empty() || self.text.ends_with('\n')
+        let text = self.text.trim_end_matches(places::is_mark);
+        text.is_empty() || text.ends_with('\n')
     }
 
     /// Adds source, which ends as `after` says.
@@ -361,7 +368,7 @@ fn list_lines(kind: &str, call: &Call) -> Option<String> {
             _ => return None,
         };
         let mut raw = false;
-        item.visit(&mut |piece| raw |= matches!(piece, Piece::Markup(_)));
+        item.visit(&mut |piece| raw |= matches!(piece, Piece::Markup(markup) if !markup.starts_with(places::is_mark)));
         let text = blocks(item);
         if raw || text.is_empty() || list_kind(item.pieces.first()).is_some() || text.starts_with(char::is_whitespace) {
             return None;
@@ -401,10 +408,15 @@ fn blocks(content: &Content) -> String {
     out.text.trim_end().to_string()
 }
 
+/// The characters of a line, without the marks.
+fn width(line: &str) -> usize {
+    line.chars().filter(|c| !places::is_mark(*c)).count()
+}
+
 /// A value as code, starting `indent` characters from the margin: on one line when it is short.
 fn code(value: &Value, indent: usize) -> String {
     let line = flat(value);
-    if line.chars().count() + indent <= WIDTH {
+    if width(&line) + indent <= WIDTH {
         return line;
     }
     let (edge, inner) = (" ".repeat(indent), " ".repeat(indent + 2));
@@ -421,7 +433,7 @@ fn code(value: &Value, indent: usize) -> String {
         Value::Call(call) if escape::is_name(&call.function) => {
             let (args, last) = trailing(call);
             let short = args.iter().map(|arg| argument(arg, &flat)).collect::<Vec<_>>().join(", ");
-            if args.is_empty() || (!last.is_empty() && short.chars().count() + indent <= WIDTH) {
+            if args.is_empty() || (!last.is_empty() && width(&short) + indent <= WIDTH) {
                 return line;
             }
             let args = args.iter().map(|arg| argument(arg, &|value| code(value, indent + 2))).collect();

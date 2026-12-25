@@ -246,6 +246,18 @@ impl Engine {
         found
     }
 
+    /// The letters of the pages, by the family of the font each is printed with, without those no font
+    /// has.
+    #[cfg(test)]
+    pub(crate) fn families_of(&self, compiled: &Compiled) -> BTreeMap<String, BTreeSet<char>> {
+        let mut found: BTreeMap<String, BTreeSet<char>> = BTreeMap::new();
+        each_text(compiled, &mut |_, text| {
+            let printed = letters(text).filter(|(_, glyph)| *glyph != 0).map(|(letter, _)| letter);
+            found.entry(text.font.info().family.clone()).or_default().extend(printed);
+        });
+        found
+    }
+
     /// Whether a font is one of the computer.
     pub(crate) fn is_borrowed(&self, family: &str) -> bool {
         self.borrowed().fonts.iter().any(|(_, info)| info.family == family)

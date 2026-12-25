@@ -171,7 +171,7 @@ impl Engine {
         for data in bundled.chain(more.into_iter().map(Bytes::new)) {
             // A file can hold several fonts (a collection).
             for font in Font::iter(data) {
-                book.push(font.info().clone());
+                book.push(crate::fonts::told(font.info()));
                 fonts.push(font);
             }
         }

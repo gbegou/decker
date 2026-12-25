@@ -13,9 +13,9 @@
 //! 2. Heat it.
 //! ```
 
-use crate::block::{Block, BlockKind, ListItem};
+use crate::block::{BlockKind, ListItem};
 
-use super::blocks::{item_draft, read_blocks, text_lines, write_blocks, Draft, Reader};
+use super::blocks::{item_draft, read_blocks, text_lines, Draft, Reader};
 use super::scan;
 use super::syntax::indent;
 
@@ -79,8 +79,8 @@ impl Numbers {
     }
 }
 
-/// Writes an item, then the blocks that continue it.
-pub(super) fn write(item: &ListItem, number: u32, inner: &[Block]) -> Vec<String> {
+/// Writes an item, then the lines of the blocks that continue it.
+pub(super) fn write(item: &ListItem, number: u32, inner: Vec<String>) -> Vec<String> {
     let sign = if item.ordered { format!("{number}.") } else { String::from("-") };
     let depth = STEP * usize::from(item.level);
     let mut text = text_lines(&item.text).into_iter();
@@ -90,7 +90,7 @@ pub(super) fn write(item: &ListItem, number: u32, inner: &[Block]) -> Vec<String
     lines.extend(indent(text.collect(), depth + STEP));
     if !inner.is_empty() {
         lines.push(String::new());
-        lines.extend(indent(write_blocks(inner, false), depth + STEP));
+        lines.extend(indent(inner, depth + STEP));
     }
     lines
 }

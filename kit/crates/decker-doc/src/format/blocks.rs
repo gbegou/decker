@@ -49,8 +49,7 @@ pub(super) fn write_blocks(blocks: &[Block], grouped: bool) -> Vec<String> {
     write_blocks_placed(blocks, grouped).0
 }
 
-/// As [`write_blocks`], with the lines of each block. Those inside another have the lines of
-/// the whole.
+/// As [`write_blocks`], with the lines of each block. Those inside another are among its lines.
 pub(super) fn write_blocks_placed(blocks: &[Block], grouped: bool) -> (Vec<String>, Vec<Placed>) {
     let (mut lines, mut places) = (Vec::new(), Vec::new());
     let mut numbers = lists::Numbers::default();
@@ -67,18 +66,27 @@ pub(super) fn write_blocks_placed(blocks: &[Block], grouped: bool) -> (Vec<Strin
             lines.push(String::new());
         }
         let start = lines.len();
-        lines.extend(write_block(head, inner, numbers.next(&head.kind)));
-        let written = &blocks[at..=at + inner.len()];
-        places.extend(written.iter().map(|block| (block.id, start..lines.len())));
+        let (inside, inner_places) = write_blocks_placed(inner, false);
+        let count = inside.len();
+        lines.extend(write_block(head, inside, numbers.next(&head.kind)));
+        places.push((head.id, start..lines.len()));
+        // What is inside comes last, before the line that closes the block.
+        let first = lines.len().saturating_sub(count + usize::from(is_closed(head)));
+        places.extend(inner_places.into_iter().map(|(block, at)| (block, first + at.start..first + at.end)));
         after_item = lone_item;
         at += 1 + inner.len();
     }
     (lines, places)
 }
 
-/// Writes one block, with the blocks that continue it. `number` is the number a list item
-/// takes.
-fn write_block(block: &Block, inner: &[Block], number: u32) -> Vec<String> {
+/// Whether a block that holds others ends with a line `:::`.
+fn is_closed(block: &Block) -> bool {
+    matches!(block.kind, BlockKind::Theorem(_) | BlockKind::Styled(_)) || !is_plain(&block.attrs)
+}
+
+/// Writes one block, with the lines of the blocks that continue it. `number` is the number a
+/// list item takes.
+fn write_block(block: &Block, inner: Vec<String>, number: u32) -> Vec<String> {
     let attrs = &block.attrs;
     // These kinds write their attributes themselves.
     match &block.kind {

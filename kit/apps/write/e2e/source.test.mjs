@@ -130,3 +130,19 @@ test("a click in the text of the file goes to the page while it is edited", asyn
   await isMarked(page, "# End");
   await page.close();
 });
+
+test("a paragraph inside a theorem is marked on its own, and leads to its place on the page", async () => {
+  const text = "# Start\n\n::: theorem\nWater rises.\n\nAnd it falls.\n:::\n\nLast.\n";
+  const { page } = await rig.open(text);
+  await page.keyboard.press("Control+Alt+s");
+  // The lines are marked whole: in Typst, the bracket of the theorem closes on the last.
+  for (const [form, line] of [["decker", "And it falls."], ["Typst", "And it falls.]"]]) {
+    await pane(page).getByRole("button", { name: form, exact: true }).click();
+    await pane(page).locator(".cm-line", { hasText: "And it falls." }).click({ position: { x: 40, y: 8 } });
+    await isMarked(page, line);
+    // The cursor of the page went there: the theorem around it is another thing.
+    await pane(page).locator(".cm-line", { hasText: "Last." }).click();
+    await isMarked(page, "Last.");
+  }
+  await page.close();
+});

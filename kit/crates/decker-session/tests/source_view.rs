@@ -50,12 +50,34 @@ fn each_block_has_its_place_in_both_sources() {
 }
 
 #[test]
-fn a_block_inside_another_has_the_place_of_the_whole() {
-    let [markdown, typst] = document("::: theorem\nWater rises.\n\nAnd falls.\n:::\n\nLast.\n");
-    assert_eq!(markdown[0], "::: {.theorem}\nWater rises.\n\nAnd falls.\n:::");
-    assert_eq!(markdown[1], markdown[0]);
-    assert!(typst[0].contains("Water rises.") && typst[0].contains("And falls."), "{}", typst[0]);
-    assert_eq!((&typst[1], typst[2].as_str()), (&typst[0], "Last."));
+fn a_block_inside_another_has_its_own_place_in_that_of_the_other() {
+    let [markdown, typst] = document(
+        "::: theorem\nWater rises.\n\nAnd *falls*.\n\n$$ a = b $$ {#eq:in}\n:::\n\n> Said.\n>\n> Said again.\n\n\
+         - An item.\n\n    What continues it.\n\n- Next.\n\n::: {#sec:here}\n> One.\n>\n> Two.\n:::\n\nLast.\n",
+    );
+    assert_eq!(markdown[0], "::: {.theorem}\nWater rises.\n\nAnd *falls*.\n\n$$ a = b $$ {#eq:in}\n:::");
+    let inside = |found: &[String]| found.iter().map(|text| text.trim().to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        inside(&markdown[1..]),
+        [
+            "And *falls*.",
+            "$$ a = b $$ {#eq:in}",
+            "> Said.\n>\n> Said again.",
+            "> Said again.",
+            "- An item.\n\n    What continues it.",
+            "What continues it.",
+            "- Next.",
+            "::: {#sec:here}\n> One.\n>\n> Two.\n:::",
+            "> Two.",
+            "Last."
+        ]
+    );
+    assert!(typst[0].starts_with("#decker.theorem-block(") && typst[0].contains("Water rises."), "{}", typst[0]);
+    assert_eq!(typst[1..3], ["And _falls_.", "$ a = b $ <eq:in>"]);
+    assert!(typst[3].starts_with("#decker.quote-block["), "{}", typst[3]);
+    assert_eq!(typst[4..8], ["Said again.", "- An item.", "What continues it.", "- Next."]);
+    assert!(typst[8].contains("One.") && typst[8].contains("Two."), "{}", typst[8]);
+    assert_eq!(typst[9..], ["Two.", "Last."]);
 }
 
 #[test]

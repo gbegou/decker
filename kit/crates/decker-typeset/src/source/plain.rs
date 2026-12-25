@@ -54,15 +54,16 @@ fn defaults() -> Vec<(&'static str, &'static str, Value)> {
 
 /// A content without what is only there for decker. What is left in a [`Piece::Atom`] is a
 /// cross-reference or a citation, which a rule of the source puts in a box ([`super::readable`]).
-/// Also gives which of its pieces are of each block or slide.
-pub(super) fn plain(content: &Content) -> (Content, Vec<Pieces>) {
+/// Also gives which of its pieces are of each block or slide. With `marked`, the regions leave a
+/// mark at each end ([`places::START`]).
+pub(super) fn plain(content: &Content, marked: bool) -> (Content, Vec<Pieces>) {
     let mut labels = BTreeSet::new();
     content.visit(&mut |piece| {
         if let Piece::Label(label) | Piece::Value(Value::Label(label)) = piece {
             labels.insert(label.clone());
         }
     });
-    let plain = Plain { labels, defaults: defaults() };
+    let plain = Plain { labels, defaults: defaults(), marked };
     let (mut out, mut parts) = (Content::new(), Vec::new());
     for piece in &content.pieces {
         let start = out.pieces.len();
@@ -79,6 +80,8 @@ struct Plain {
     labels: BTreeSet<String>,
     /// The settings that go without saying.
     defaults: Vec<(&'static str, &'static str, Value)>,
+    /// Whether the regions leave marks.
+    marked: bool,
 }
 
 impl Plain {
@@ -92,6 +95,11 @@ impl Plain {
     /// Adds a piece without decker's own to `out`.
     fn piece(&self, piece: &Piece, out: &mut Content) {
         match piece {
+            Piece::Region { content, .. } if self.marked => {
+                out.pieces.push(places::mark(places::START));
+                out.append(self.content(content));
+                out.pieces.push(places::mark(places::END));
+            }
             Piece::Region { content, .. } => out.append(self.content(content)),
             Piece::Mark => {}
             Piece::Label(label) if OWN_LABELS.iter().any(|own| label.starts_with(own)) => {}

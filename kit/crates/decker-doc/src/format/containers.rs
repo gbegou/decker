@@ -27,10 +27,10 @@
 use decker_text::markdown::Attrs;
 use decker_text::Text;
 
-use crate::block::{Block, BlockAttrs, BlockKind, Heading, Listing, Paragraph, Quote, Styled, Theorem};
+use crate::block::{BlockAttrs, BlockKind, Heading, Listing, Paragraph, Quote, Styled, Theorem};
 use crate::chapter_files::unread_heading;
 
-use super::blocks::{read_blocks, read_blocks_numbered, text_lines, write_blocks, Draft, Reader};
+use super::blocks::{read_blocks, read_blocks_numbered, text_lines, Draft, Reader};
 use super::figure;
 use super::lists::Numbers;
 use super::scan::closing_colons;
@@ -69,10 +69,10 @@ pub(super) fn fenced(attrs: &Attrs, lines: Vec<String>) -> Vec<String> {
     all
 }
 
-/// The first paragraph of a block that holds others, then those others. An empty first
+/// The first paragraph of a block that holds others, then the lines of those others. An empty first
 /// paragraph is still written when blocks follow, so that the first of them is not taken
 /// for it.
-fn body(text: &Text, inner: &[Block]) -> Vec<String> {
+fn body(text: &Text, inner: Vec<String>) -> Vec<String> {
     let mut lines = text_lines(text);
     if inner.is_empty() {
         return lines;
@@ -81,12 +81,12 @@ fn body(text: &Text, inner: &[Block]) -> Vec<String> {
         lines.push(NOTHING.to_string());
     }
     lines.push(String::new());
-    lines.extend(write_blocks(inner, false));
+    lines.extend(inner);
     lines
 }
 
 /// Writes a theorem.
-pub(super) fn write_theorem(theorem: &Theorem, block: &BlockAttrs, inner: &[Block]) -> Vec<String> {
+pub(super) fn write_theorem(theorem: &Theorem, block: &BlockAttrs, inner: Vec<String>) -> Vec<String> {
     let mut attrs = Attrs::default();
     attrs.class(&theorem.kind);
     write_common(block, &mut attrs);
@@ -97,7 +97,7 @@ pub(super) fn write_theorem(theorem: &Theorem, block: &BlockAttrs, inner: &[Bloc
 }
 
 /// Writes a paragraph in a named style.
-pub(super) fn write_styled(styled: &Styled, block: &BlockAttrs, inner: &[Block]) -> Vec<String> {
+pub(super) fn write_styled(styled: &Styled, block: &BlockAttrs, inner: Vec<String>) -> Vec<String> {
     let mut attrs = Attrs::default();
     write_common(block, &mut attrs);
     attrs.pair(STYLE, &styled.style);
@@ -105,7 +105,7 @@ pub(super) fn write_styled(styled: &Styled, block: &BlockAttrs, inner: &[Block])
 }
 
 /// Writes a quotation: each line after `>`.
-pub(super) fn write_quote(quote: &Quote, inner: &[Block]) -> Vec<String> {
+pub(super) fn write_quote(quote: &Quote, inner: Vec<String>) -> Vec<String> {
     let mut lines = body(&quote.text, inner);
     if lines.is_empty() {
         lines.push(String::new());
