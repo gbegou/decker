@@ -1,7 +1,7 @@
 // The words of what one does in a document: the commands of decker Write, by menu.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, heading, explain, help, hint, label, type Table } from "./kinds";
+import { command, heading, explain, help, hint, label, question, type Table } from "./kinds";
 
 export const editing = {
   // Commands: the name on the button or in the menu, then what it does.
@@ -194,6 +194,11 @@ export const editing = {
   "toggleProblems.help": explain("Show or hide the errors and warnings about the document."),
   "importFile": command("Import…"),
   "importFile.help": help("Open a LaTeX, Markdown, Typst or Word file as a new document."),
+  "closeFile": command("Close"),
+  "closeFile.help": help("Close the document and go back to the start screen."),
+  "leave.question": question("Save the changes to {name}?"),
+  "leave.hint": hint("Changes that are not saved are lost."),
+  "leave.drop": command("Don't save"),
   "newDocument": command("New document…"),
   "newDocument.help": help("Create a document. Its pictures and its versions are kept in the same file."),
   "settings": command("Settings…"),

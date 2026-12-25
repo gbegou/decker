@@ -66,6 +66,7 @@ export const review = {
   "review.inserted": status("Inserted"),
   "review.deleted": status("Deleted"),
   "review.space": status("(space)"),
+  "review.noAuthor": status("Unknown author"),
   "review.noWords": status("(no text)"),
   "review.accept": command("Accept"),
   "review.reject": command("Reject"),

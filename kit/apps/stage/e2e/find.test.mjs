@@ -38,16 +38,22 @@ test("words are found in the notes and on the slides, and replaced one by one or
   await words.fill("tank");
   await until(async () => (await count.innerText()) === "3 results", "the finds");
 
+  // Those of the slide shown are marked before any is gone to: here one, in the notes.
+  const inNotes = page.locator("[data-pane=notes] [data-found]");
+  await inNotes.waitFor();
+  assert.equal(await page.locator("[data-pane=notes] .current").count(), 0, "the person is at none yet");
   // The first is in the notes of the first slide, marked there; the keyboard stays in the bar.
   await page.keyboard.press("Enter");
-  await page.locator("[data-pane=notes] [data-found]").waitFor();
+  await page.locator("[data-pane=notes] .current").waitFor();
   assert.equal(await page.locator("[data-pane=notes] [data-found]").innerText(), "Tank");
   assert.equal(await shown(page), 0);
   // The second is the title of the third slide, which comes and shows it selected.
   await page.keyboard.press("Enter");
   await until(async () => (await count.innerText()) === "2 of 3" && (await shown(page)) === 2, "the slide of the second find");
   await page.locator("rect.letters").first().waitFor({ state: "attached" });
-  assert.equal(await page.locator("[data-found]").count(), 0, "the notes are not marked any more");
+  // Both words of the slide are marked, the one the person is at among them; the notes are not.
+  await until(async () => (await page.locator("rect.found").count()) === 2, "every find of the slide");
+  assert.equal(await inNotes.count(), 0, "the notes are not marked any more");
   assert.equal(await words.evaluate((field) => field === document.activeElement), true);
 
   await bar.getByRole("textbox", { name: "Replace with" }).fill("basin");
@@ -57,6 +63,7 @@ test("words are found in the notes and on the slides, and replaced one by one or
   await until(async () => (await count.innerText()) === "No results", "nothing left to find");
   await page.keyboard.press("Escape");
   await until(async () => (await bar.count()) === 0, "the bar to close");
+  assert.equal(await page.locator("[data-found]").count(), 0, "the marks go with the bar");
   const text = await saved(page, file);
   assert.match(text, /In the basin/);
   assert.match(text, /Show the basin, not the sea\./);

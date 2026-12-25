@@ -12,6 +12,8 @@ export interface DocumentWindows {
   open(path: string): Promise<void>;
   /** Brings the window that shows a document to the front. Says whether there is one. */
   show(path: string): Promise<boolean>;
+  /** Closes the window that asks: a chapter's, once the chapter is closed. */
+  closeThis(): Promise<void>;
 }
 
 /** The address of the page of a chapter, from that of the page that opens it. */
@@ -46,5 +48,11 @@ export class BrowserDocumentWindows implements DocumentWindows {
     if (!opener || opener.closed) return Promise.resolve(false);
     opener.focus();
     return Promise.resolve(true);
+  }
+
+  closeThis(): Promise<void> {
+    // A browser refuses it to a page the person opened: the start screen stays.
+    window.close();
+    return Promise.resolve();
   }
 }

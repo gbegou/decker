@@ -9,7 +9,7 @@
 //!
 //! Layouts and themes are not checked: they hold the words of a template, not of a talk.
 
-use decker_slides::edit::{Command, EditError, Position, Selection};
+use decker_slides::edit::{Command, EditError, Position, Selection, SlideSpan};
 use decker_slides::{Container, Presentation, SiteText, SlideId, SlideSite};
 use decker_spell::SpellError;
 use decker_text::Text;
@@ -59,7 +59,7 @@ pub struct SlideMisspellings {
     pub no_dictionary: Vec<String>,
 }
 
-/// A misspelled word with where it is drawn on the slide shown. The boxes are in points of
+/// A misspelled word, or one the find bar found, with where it is drawn on the slide shown. The boxes are in points of
 /// the page, **as if the element were not rotated** (like the caret): the window draws them
 /// rotated with the element's frame. Words in the notes have no boxes: the notes are a
 /// field of the window, which finds the words by their ranges.
@@ -165,23 +165,40 @@ impl OpenPresentation {
     /// The boxes of the misspelled words of the slides of rank `first` to `last` (both
     /// included), for the red wavy lines. Words of the notes are given without boxes.
     pub fn squiggles(&mut self, first: usize, last: usize) -> Vec<SlideSquiggle> {
-        let ids: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();
-        let wanted: Vec<SlideId> = ids.into_iter().skip(first).take((last + 1).saturating_sub(first)).collect();
         let words: Vec<_> =
             self.spelling.wrong_words().map(|(slide, site, start, end)| (slide, site.clone(), start, end)).collect();
         let mut found = Vec::new();
-        for slide in wanted {
+        for wanted in self.slides_between(first, last) {
+            let of_it = words.iter().filter(|(slide, ..)| *slide == wanted);
+            found.extend(of_it.map(|(slide, site, start, end)| SlideSpan {
+                slide: *slide,
+                site: site.clone(),
+                start: *start,
+                end: *end,
+            }));
+        }
+        self.drawn(found)
+    }
+
+    /// The slides of rank `first` to `last` (both included).
+    pub(super) fn slides_between(&self, first: usize, last: usize) -> Vec<SlideId> {
+        let ids = self.presentation.slides().iter().map(|slide| slide.id);
+        ids.skip(first).take((last + 1).saturating_sub(first)).collect()
+    }
+
+    /// Stretches of texts with where they are drawn. Those of a slide that has no page yet are left
+    /// out; those of the notes have no boxes.
+    pub(super) fn drawn(&mut self, stretches: Vec<SlideSpan>) -> Vec<SlideSquiggle> {
+        let mut found = Vec::new();
+        for SlideSpan { slide, site, start, end } in stretches {
             let Some(letters) = self.view.letters(slide) else { continue };
-            for (owner, site, start, end) in words.iter().filter(|word| word.0 == slide) {
-                let boxes = match site {
-                    SlideSite::Element { element, part } => letters
-                        .element(*element)
-                        .map(|geometry| geometry.stretch(part, *start, *end))
-                        .unwrap_or_default(),
-                    SlideSite::Notes { .. } => Vec::new(),
-                };
-                found.push(SlideSquiggle { slide: *owner, site: site.clone(), start: *start, end: *end, boxes });
-            }
+            let boxes = match &site {
+                SlideSite::Element { element, part } => {
+                    letters.element(*element).map(|geometry| geometry.stretch(part, start, end)).unwrap_or_default()
+                }
+                SlideSite::Notes { .. } => Vec::new(),
+            };
+            found.push(SlideSquiggle { slide, site, start, end, boxes });
         }
         found
     }

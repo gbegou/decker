@@ -22,7 +22,7 @@
     presentation: OpenPresentation;
     /** Opens the menu of a misspelled word at a point of the window. */
     oncontext?: (x: number, y: number, site: SlideSite, offset: number) => void;
-    /** The find of the search bar that is in the notes of a slide, to mark; `null` for none. */
+    /** The find of the search bar the person is at, when it is in the notes of a slide; `null` for none. */
     found?: SlideSpan | null;
   }
   let { presentation, oncontext, found = null }: Props = $props();
@@ -51,17 +51,23 @@
   );
   const pieces = $derived(segments(value, wrong, caret));
 
-  /** The notes cut where the find of the search bar starts and ends; nothing when it is not in them. */
-  const marked = $derived(
-    found && slide && found.slide === slide.id && found.site.type === "Notes" && value === plain
-      ? segments(value, [{ start: placeInField(slide.notes, found.start), end: placeInField(slide.notes, found.end) }], null)
-      : [],
-  );
+  /** Whether a find is in the notes shown. */
+  const isHere = (find: SlideSpan) => find.slide === slide?.id && find.site.type === "Notes";
+  /** The place of the find the person is at; `null` when it is not in these notes. */
+  const current = $derived(found && isHere(found) ? found.start : null);
+  /** The notes cut where each find of the search bar starts and ends; nothing when there is none in them. */
+  const marked = $derived.by(() => {
+    // The one the person is at is known before the others are asked.
+    const finds = [...(found ? [found] : []), ...presentation.found.finds.filter((find) => find.start !== found?.start || !isHere(find))].filter(isHere);
+    if (!slide || finds.length === 0 || value !== plain) return [];
+    const { notes } = slide;
+    return segments(value, finds.map(({ start, end }) => ({ start: placeInField(notes, start), end: placeInField(notes, end), place: start })), null);
+  });
   let finds: HTMLDivElement | undefined = $state();
   // The find comes into sight when the notes are longer than the field.
   $effect(() => {
     if (marked.length === 0 || !field) return;
-    const mark = finds?.querySelector<HTMLElement>("mark");
+    const mark = finds?.querySelector<HTMLElement>("mark.current");
     if (mark) field.scrollTop = Math.max(0, mark.offsetTop - field.clientHeight / 2);
     scrolled();
   });
@@ -126,7 +132,7 @@
   <div class="wrap">
     <div class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece}{#if piece.wrong}<span class="wrong" data-squiggle data-place={piece.place}>{piece.text}</span>{:else}{piece.text}{/if}{/each}</div>
     {#if marked.length > 0}
-      <div class="mirror" bind:this={finds} aria-hidden="true">{#each marked as piece}{#if piece.wrong}<mark data-found>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</div>
+      <div class="mirror" bind:this={finds} aria-hidden="true">{#each marked as piece}{#if piece.wrong}<mark data-found class:current={piece.place === current}>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</div>
     {/if}
     <textarea
       bind:this={field}
@@ -197,7 +203,11 @@
   }
   mark {
     color: transparent;
+    background: color-mix(in srgb, var(--warning) 30%, transparent);
+  }
+  mark.current {
     background: var(--accent-soft);
+    outline: 1px solid var(--accent);
   }
   .wrong {
     text-decoration: underline wavy var(--error);

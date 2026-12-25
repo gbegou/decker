@@ -61,8 +61,8 @@ Write under the slide what you will say. [decker Talk](../talk/presenting.md) sh
 
 ## Finding
 
-**Ctrl+F** finds and replaces words, on the slides and in the speaker notes. **Enter** goes to the next
-place, **Shift+Enter** to the one before. **Replace all** is one step to undo.
+**Ctrl+F** finds and replaces words, on the slides and in the speaker notes. All of them are
+marked on the slide shown and in its notes. **Enter** goes to the next place, **Shift+Enter** to the one before. **Replace all** is one step to undo.
 
 ## Comments
 

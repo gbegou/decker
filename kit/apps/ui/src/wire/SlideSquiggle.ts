@@ -4,7 +4,7 @@ import type { SlideSite } from "./SlideSite";
 import type { Spot } from "./Spot";
 
 /**
- * A misspelled word with where it is drawn on the slide shown. The boxes are in points of
+ * A misspelled word, or one the find bar found, with where it is drawn on the slide shown. The boxes are in points of
  * the page, **as if the element were not rotated** (like the caret): the window draws them
  * rotated with the element's frame. Words in the notes have no boxes: the notes are a
  * field of the window, which finds the words by their ranges.

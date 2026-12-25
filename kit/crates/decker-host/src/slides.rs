@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
+use decker_doc::edit::Query;
 use decker_session::{check_slides_pdf, PdfChoices, PictureFormat, SlidesPdf};
 use decker_session::{create_presentation_with, is_presentation, OpenPresentation, SlideRequest, SlideSession};
 use decker_slides::Presentation;
@@ -158,9 +159,8 @@ impl Host {
             Call::PdfCheck { session, choices } => {
                 self.ask_slides(session, Box::new(move |open| pdf_check(open.presentation(), &choices)))
             }
-            Call::Find { session, query } => {
-                self.ask_slides(session, Box::new(move |open| Reply::FoundInSlides(open.presentation().find(&query))))
-            }
+            Call::Find { session, query } => self.find_in_slides(session, query),
+            Call::FoundBoxes { session, query, first, last } => self.found_on_slides(session, query, first, last),
             // The versions of a folder are the same whatever the folder holds.
             Call::Versions { session } => {
                 self.ask_slides(session, Box::new(|open| crate::versions::listed(open.folder())))
@@ -318,6 +318,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::SourceView { session, .. }
         | Call::Now { session }
         | Call::Find { session, .. }
+        | Call::FoundBoxes { session, .. }
         | Call::SayFormula { session, .. }
         | Call::PdfCheck { session, .. }
         | Call::AddPicture { session, .. }
@@ -399,6 +400,16 @@ fn written(path: &str, pdf: &[u8]) -> Reply {
 }
 
 impl Host {
+    /// The places of the words looked for in a presentation.
+    fn find_in_slides(&self, session: SessionId, query: Query) -> Reply {
+        self.ask_slides(session, Box::new(move |open| Reply::FoundInSlides(open.presentation().find(&query))))
+    }
+
+    /// Those on the slides of rank `first` to `last`, with where they are drawn.
+    fn found_on_slides(&self, session: SessionId, query: Query, first: usize, last: usize) -> Reply {
+        self.ask_slides(session, Box::new(move |open| Reply::FoundOnSlides(open.found_on_slides(&query, first, last))))
+    }
+
     /// A source of a presentation, with where everything is in it.
     fn slides_source(&self, session: SessionId, form: decker_session::SourceForm) -> Reply {
         let engine = Arc::clone(&self.engine);

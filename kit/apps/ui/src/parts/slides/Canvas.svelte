@@ -129,6 +129,26 @@
     return () => clearTimeout(timer);
   });
 
+  /** The boxes behind what the find bar found on the slide shown, each with the frame of its element. */
+  const finds = $derived.by(() => {
+    if (!source.found || source.design) return [];
+    const mine = source.found.finds.filter((find) => find.slide === source.slide);
+    return underlines(mine, null).flatMap((line) => {
+      const frame = frameOf(source.frames, line.element);
+      return frame ? [{ line, frame }] : [];
+    });
+  });
+
+  // Where they are is asked like the misspelled words.
+  $effect(() => {
+    const found = source.found;
+    const rank = source.rank;
+    void source.revision;
+    if (!found?.query || source.design || rank == null) return;
+    const timer = setTimeout(() => void found.refresh(rank), 60);
+    return () => clearTimeout(timer);
+  });
+
   /** The hidden field that receives the keys and the letters while a text is typed. */
   let field: TypingField | undefined = $state();
   /** Whether the field has the keyboard: the caret blinks only then. */
@@ -482,6 +502,7 @@
         {text}
         blinking={focused}
         {squiggles}
+        {finds}
         grid={snapping.grid}
         {places}
       />

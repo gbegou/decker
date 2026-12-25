@@ -64,6 +64,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   open: () => void;
   /** Asks which folder and opens it as a presentation. */
   openFolder: () => void;
+  /** Closes the file, once its changes are saved or dropped, and shows the start screen. */
+  close: () => void;
   /** Asks where and keeps a copy of the presentation there (a file), opened instead of this one. */
   saveAs: () => void;
   /** Asks where and keeps a copy as a folder, opened instead of this one. */
@@ -180,6 +182,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, everywhere: true },
     { id: "saveAsFolder", run: window.saveAsFolder, everywhere: true },
     { id: "openFolder", run: window.openFolder, everywhere: true },
+    { id: "closeFile", shortcut: "Mod+W", run: window.close, everywhere: true },
     { id: "newPresentation", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "openPresentation", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importPowerPoint", run: window.importFile, everywhere: true },

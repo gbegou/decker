@@ -14968,6 +14968,25 @@
         {
           "properties": {
             "type": {
+              "const": "FoundOnSlides",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/SlideSquiggle"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Copied",
               "type": "string"
             },

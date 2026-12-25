@@ -14,6 +14,7 @@ export function slidesFinder(presentation: OpenPresentation, showInNotes: (span:
       return presentation.revision;
     },
     find: (query) => presentation.find(query),
+    mark: (query) => presentation.found.mark(query),
     show: (span) => {
       showInNotes(span?.site.type === "Notes" ? span : null);
       if (!span) return;

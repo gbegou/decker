@@ -162,7 +162,7 @@
         <strong>{say(change.revision.change === "Inserted" ? "review.inserted" : "review.deleted")}</strong>
         <span class={change.revision.change.toLowerCase()}>{wordsOf(change)}</span>
       </button>
-      <p class="by">{signedOn(change.revision)}</p>
+      <p class="by">{signedOn({ ...change.revision, author: change.revision.author || say("review.noAuthor") })}</p>
       <div class="row">
         <button type="button" onclick={() => decide(change, "Accept")}>{say("review.accept")}</button>
         <button type="button" onclick={() => decide(change, "Reject")}>{say("review.reject")}</button>

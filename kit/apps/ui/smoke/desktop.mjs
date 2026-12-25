@@ -13,6 +13,7 @@
 // Other systems: not available (`available` is false), the tests skip these steps.
 
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 /** Whether this system's real input can be driven here. */
 export const available = process.platform === "linux" || process.platform === "win32";
@@ -84,6 +85,16 @@ export function press(key) {
   } else {
     xdotool("key", key === "Enter" ? "Return" : key);
   }
+}
+
+/** Asks the window whose title holds a text to close, as the button of its title bar does. */
+export function closeWindow(title) {
+  if (process.platform === "win32") {
+    powershell(`Get-Process -Name 'decker*' | Where-Object { $_.MainWindowTitle -like '*${title}*' } | ForEach-Object { $_.CloseMainWindow() }`);
+    return;
+  }
+  const done = spawnSync("python3", [fileURLToPath(new URL("close_window.py", import.meta.url)), title], { encoding: "utf8" });
+  if (done.status !== 0) throw new Error(`the window could not be asked to close: ${done.stderr}`);
 }
 
 /** Presses Control with a letter: "s" saves. (Not for a Mac, whose shortcuts use Command.) */

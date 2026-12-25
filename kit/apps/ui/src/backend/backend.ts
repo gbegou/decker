@@ -138,6 +138,13 @@ export interface Backend {
   openAddress?(address: string): Promise<void>;
 
   /**
+   * Has the window ask before it closes: `ask` says whether it may, once the person has answered.
+   * Returns a function that stops it. Only the windows of the app offer it: in a browser, the
+   * browser asks by itself.
+   */
+  onCloseAsked?(ask: () => Promise<boolean>): () => void;
+
+  /**
    * The files the system hands over while the app runs (a double-click on a Mac): see
    * `./handed.ts`. A browser has none.
    */

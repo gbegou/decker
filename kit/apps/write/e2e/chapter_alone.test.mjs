@@ -136,3 +136,23 @@ test("the panel of the document of a chapter says where the title block is", asy
   await page.getByText("The title block and the layout belong to the main document.").waitFor();
   await page.close();
 });
+
+test("Close asks about the changes of a chapter, then its window goes and the whole one stays", async () => {
+  const folder = await thesis();
+  const page = await rig.openAt(folder);
+  const chapter = await alone(page, "The tank");
+  await row(chapter, "The tank").click();
+  await chapter.keyboard.type("Not ");
+  await chapter.keyboard.press("Control+w");
+  const gone = chapter.waitForEvent("close");
+  // The window may go before the click is over.
+  await chapter.getByRole("alertdialog").getByRole("button", { name: "Don't save" }).click().catch(() => {});
+  await gone;
+  assert.equal(await readFile(join(folder, "chapters", "tank.md"), "utf8"), TANK);
+  // Opened again, the chapter is as its file, and nothing is offered.
+  const again = await alone(page, "The tank");
+  assert.equal(await row(again, "Not").count(), 0);
+  assert.equal(await again.locator("[data-answer=take]").count(), 0);
+  await again.close();
+  await page.close();
+});

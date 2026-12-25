@@ -77,6 +77,8 @@
     oncreate: () => void;
     /** Opens the presentation at a path instead of this one. */
     onopenat: (path: string) => void;
+    /** Closes the file and shows the start screen. */
+    onclose: () => void;
     /** Notes that this file goes on at another path: it was saved there. */
     onmoved: (path: string) => void;
     /** Asks for a PowerPoint file and opens it as a new presentation. */
@@ -86,7 +88,7 @@
     /** Asks for a file of layouts and where, and makes a new presentation from it. */
     onlayouts: () => void;
   }
-  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, onmoved, onimport, onsettings, onlayouts }: Props = $props();
+  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, onclose, onmoved, onimport, onsettings, onlayouts }: Props = $props();
 
   /** The canvas, to give it the keyboard back after a click elsewhere. */
   let canvas: SlideCanvas | undefined = $state();
@@ -131,6 +133,7 @@
     language: null,
     open: () => onopen(),
     openFolder: () => void work.openFolder(),
+    close: () => onclose(),
     saveAs: () => void work.saveAs(),
     saveAsFolder: () => void work.saveAs(true),
     create: () => oncreate(),

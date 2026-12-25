@@ -45,12 +45,14 @@
     band?: Rect | null;
     /** The wavy lines under misspelled words of the slide, each with the frame it rotates with. */
     squiggles?: { line: Underline; frame: ElementFrame }[];
+    /** The boxes behind what the find bar found, each with the frame it rotates with. */
+    finds?: { line: Underline; frame: ElementFrame }[];
     /** The side of the squares of the grid drawn under the rest, in points; `null` for none. */
     grid?: number | null;
     /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
-  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], grid = null, places = [] }: Props = $props();
+  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], finds = [], grid = null, places = [] }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
   const handled = $derived.by((): Rotated | null => {
@@ -121,6 +123,11 @@
       <circle class="knob" data-handle="rotate" cx={knob.x} cy={knob.y} r={points(handle) * 0.7} />
     {/if}
   {/if}
+  {#each finds as { line, frame } (line.key)}
+    <g transform={rotate(frame)}>
+      <rect class="found" data-found x={line.box.left} y={line.box.top} width={line.box.right - line.box.left} height={line.box.bottom - line.box.top} />
+    </g>
+  {/each}
   {#each squiggles as { line, frame } (line.key)}
     <g transform={rotate(frame)}>
       <polyline
@@ -224,6 +231,10 @@
     stroke: var(--paper-error);
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
+  }
+  .found {
+    fill: var(--paper-found);
+    mix-blend-mode: multiply;
   }
   .letters {
     fill: var(--paper-accent-soft);

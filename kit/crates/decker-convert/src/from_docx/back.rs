@@ -61,6 +61,8 @@ pub struct Back {
 pub fn back(bytes: &[u8], notations: Option<&NotationSet>, folder: &Path) -> Result<Back, ConvertError> {
     let imported = read(bytes)?;
     let mut diagnostics = imported.diagnostics;
+    // The changes of the co-author are signed with who saved the file, and dated now.
+    diagnostics.retain(|said| said.code != super::UNSIGNED);
     let base = match &imported.original {
         Some(original) => through_word(original, notations, folder, &mut diagnostics),
         None => None,

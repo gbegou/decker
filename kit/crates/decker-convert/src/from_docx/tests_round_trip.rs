@@ -101,11 +101,15 @@ fn formulas_and_notes_come_back() {
 
 #[test]
 fn tracked_changes_come_back() {
-    let imported = same(
+    let (original, imported) = round_trip(
         "+++\nlanguage = \"en\"\n+++\n\nDeep [shallow]{.deletion author=\"Ana\" date=\"2026-12-07T10:00:00Z\"}\
          [wide]{.insertion author=\"Ben\"} water.\n",
     );
+    assert_eq!(imported.document, original);
     assert!(!imported.document.meta.track_changes);
+    // The one without a date has none in the Word file either, and that is said.
+    let said: Vec<_> = imported.diagnostics.iter().map(|one| one.message.as_str()).collect();
+    assert_eq!(said, ["Tracked changes without a date in the Word file: 1 of 2."]);
 }
 
 #[test]

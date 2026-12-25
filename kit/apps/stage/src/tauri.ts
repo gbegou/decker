@@ -10,6 +10,7 @@ import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readImage, readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { pngOf } from "$ui/backend/clipboard";
@@ -45,6 +46,13 @@ export class TauriBackend implements Backend {
 
   startDocument(): Promise<string | null> {
     return invoke<string | null>("start_document");
+  }
+
+  onCloseAsked(ask: () => Promise<boolean>): () => void {
+    const listening = getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await ask())) event.preventDefault();
+    });
+    return () => void listening.then((stop) => stop());
   }
 
   /** What a Mac hands over while the app runs (kit/crates/decker/src/handed.rs). */

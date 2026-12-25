@@ -17,6 +17,7 @@ Ctrl and **⌥** for Alt.
 | New document… | `Ctrl+N` | Create a document. Its pictures and its versions are kept in the same file. |
 | Open… | `Ctrl+O` | Open another document. |
 | Open folder… |  | Open a document or a presentation saved as a folder. |
+| Close | `Ctrl+W` | Close the document and go back to the start screen. |
 | Import… |  | Open a LaTeX, Markdown, Typst or Word file as a new document. |
 | Save | `Ctrl+S` | Save the open file. |
 | Save as… | `Ctrl+Shift+S` | Save a copy with its versions under another name, and continue in the copy. |
@@ -189,6 +190,7 @@ Ctrl and **⌥** for Alt.
 | New from layouts… |  | Create a presentation with the layouts of a layout file (.dkl) or of another presentation. |
 | Open… | `Ctrl+O` | Open another presentation. |
 | Open folder… |  | Open a document or a presentation saved as a folder. |
+| Close | `Ctrl+W` | Close the presentation and go back to the start screen. |
 | Import PowerPoint… |  | Open a PowerPoint file (.pptx) as a new presentation. |
 | Save | `Ctrl+S` | Save the open file. |
 | Save as… | `Ctrl+Shift+S` | Save a copy with its versions under another name, and continue in the copy. |

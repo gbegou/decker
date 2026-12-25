@@ -130,6 +130,8 @@ use decker_text::{Revision, Text};
 use crate::ConvertError;
 use package::{Package, Relationship};
 
+/// The code of what is said of tracked changes without author or date.
+const UNSIGNED: &str = "docx.unsigned";
 /// The name of the file of the text in a document's folder.
 const DOCUMENT_FILE: &str = "document.md";
 
@@ -436,6 +438,7 @@ impl<'p> Importer<'p> {
             // Putting a comment cannot fail.
             let _ = self.document.apply(Operation::PutComment { comment });
         }
+        self.unsigned_changes();
         let original = self.kept.original.take();
         Imported { document: self.document, files: self.files, original, diagnostics: self.diagnostics }
     }
@@ -448,6 +451,27 @@ impl<'p> Importer<'p> {
         let tracking = tree.root_element().children().find(|node| package::is(*node, "trackRevisions"));
         self.document.meta.track_changes =
             tracking.is_some_and(|node| !matches!(package::attr(node, "val"), Some("0" | "false" | "off")));
+    }
+
+    /// Says which tracked changes came without their author or their date: the list of changes shows
+    /// them without, and the person would take that for a fault of the import. Word leaves both out
+    /// of a file "without personal information".
+    fn unsigned_changes(&mut self) {
+        let changes = decker_doc::review(&self.document).changes;
+        let without = |empty: fn(&Revision) -> bool| changes.iter().filter(|change| empty(&change.revision)).count();
+        let (authors, dates) = (without(|one| one.author.trim().is_empty()), without(|one| one.date.is_empty()));
+        let message = match (changes.len(), authors, dates) {
+            (_, 0, 0) => return,
+            (1, 1, 1) => String::from("The tracked change in the Word file has no author and no date."),
+            (1, 1, _) => String::from("The tracked change in the Word file has no author."),
+            (1, ..) => String::from("The tracked change in the Word file has no date."),
+            (all, 0, _) => format!("Tracked changes without a date in the Word file: {dates} of {all}."),
+            (all, _, 0) => format!("Tracked changes without an author in the Word file: {authors} of {all}."),
+            (all, ..) => format!(
+                "Tracked changes without an author in the Word file: {authors} of {all}. Without a date: {dates}."
+            ),
+        };
+        self.warn(UNSIGNED, message);
     }
 
     /// Says what LibreOffice does to the formulas of a file that decker wrote: nobody would look for it.

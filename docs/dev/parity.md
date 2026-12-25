@@ -86,7 +86,7 @@ Kit paths are under `kit/`.
 | Save (Ctrl+S) | `paper_save` | **has**: `save` |
 | Save as (Ctrl+Shift+S), a new document kept in a working folder until saved | `papers.md`, line 294 | **has**: `saveAs` and `saveAsFolder` (`Call::SaveAs`, `decker-host/src/files.rs`): a document is one `.dkw` file, a presentation a `.dks` file, or a folder; the copy keeps the versions; a new document is made as a file at once |
 | Close the document, back to presentations | `paper_close` | **dropped** in that form: Write and Stage are separate apps (design.md, lines 7–9) |
-| Unsaved-changes guard | `docs/src/editor.md` | **has**: `close.unsaved` |
+| Unsaved-changes guard | `docs/src/editor.md` | **has**: `LeaveBox.svelte`, before Close, Open, New, an import and the closing of the window |
 | Recovery of unsaved work every 20 s, offered at the next opening | `papers.md`, line 244; `apps/deck-app/src-tauri/src/recovery.rs` | **has**: `decker-session/src/folder.rs`, `recovery.question` |
 | Files changed by another program | not in the old app | **has** (new): `outside.reload` |
 | Undo, redo (a word is one step) | `paper_undo` | **has**: `undo`, `redo`; `decker-session/src/history.rs` |

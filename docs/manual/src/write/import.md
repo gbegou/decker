@@ -13,6 +13,9 @@ A message then lists what was left out, for example "The command \mybox is not s
 it: the list is short for most papers, and tells you where to look. The layout of a known journal class is
 recognized.
 
+Tracked changes in a Word file may have no author or date: Word can remove them when a file is saved. The
+message says how many.
+
 Labels keep their names (`eq:energy`). One with a space or a sign that decker does not take is changed, with its
 cross-references, and is in that list. So is a label on one line of an aligned formula: decker gives the
 formula one number, and the cross-reference leads to it.

@@ -22,6 +22,10 @@ export class TauriDocumentWindows implements DocumentWindows {
   show(path: string): Promise<boolean> {
     return invoke<boolean>("show_window", { path });
   }
+
+  closeThis(): Promise<void> {
+    return invoke("close_self");
+  }
 }
 
 /** What the page of a panel's window is told in its address: what to follow. */

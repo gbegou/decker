@@ -96,6 +96,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   saveAsFolder: () => void;
   /** Asks which folder and opens it as a document instead of this one. */
   openFolder: () => void;
+  /** Closes the file, once its changes are saved or dropped, and shows the start screen. */
+  close: () => void;
   /** Opens the box that asks how, then where, and writes the PDF. */
   exportPdf: () => void;
   /** Asks where and writes the document as a Typst project. */
@@ -202,6 +204,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "saveAsFolder", run: window.saveAsFolder, enabled: () => !document.sourceOnly && whole(), everywhere: true },
     { id: "openFolder", run: window.openFolder, everywhere: true },
     { id: "openMain", run: window.openMain, enabled: () => !whole(), everywhere: true },
+    { id: "closeFile", shortcut: "Mod+W", run: window.close, everywhere: true },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importFile", run: window.importFile, everywhere: true },

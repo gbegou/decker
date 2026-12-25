@@ -14,6 +14,7 @@ export const presentation = {
   "diagnosis.recordedLead@slides": hint("Save the recording as one file and send it. It contains what decker did, not the text of your presentation."),
   "diagnosis.recordedPictures@slides": hint("The recording has {count} {count|screenshot|screenshots} of decker, which show your presentation. You choose whether to include {count|it|them}."),
   "charStyle.help@slides": explain("Give the selected text a character style of the presentation (Keyword, Species)."),
+  "closeFile.help@slides": help("Close the presentation and go back to the start screen."),
   "open.help@slides": help("Open another presentation."),
   "insertSymbolList.help@slides": explain("Insert the list of the notations used in the presentation."),
   "toggleVersions.help@slides": help("Show or hide the versions of the presentation, to save, compare or restore one."),

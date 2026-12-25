@@ -76,6 +76,8 @@
     oncreate: () => void;
     /** Opens the document in a folder instead of this one. */
     onopenat: (path: string) => void;
+    /** Closes the file and shows the start screen. */
+    onclose: () => void;
     /** Notes that this file goes on at another path: it was saved there. */
     onmoved: (path: string) => void;
     /** Asks for a file of another format and opens it as a new document. */
@@ -83,7 +85,7 @@
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, windows, documents, onopen, oncreate, onopenat, onmoved, onimport, onsettings }: Props = $props();
+  let { backend, document, windows, documents, onopen, oncreate, onopenat, onclose, onmoved, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -113,6 +115,8 @@
   function closeDrawing(): Promise<void> {
     return drawings.close();
   }
+  // svelte-ignore state_referenced_locally
+  document.settle = closeDrawing;
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
@@ -155,6 +159,7 @@
     saveAs: () => void work.saveAs(),
     saveAsFolder: () => void work.saveAs(true),
     openFolder: () => void work.openFolder(),
+    close: () => onclose(),
     find: false,
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: textWith(NEW_FORMULA) }, true),

@@ -195,13 +195,44 @@ export abstract class OpenFile {
   }
 
   save(): void {
+    void this.saveNow();
+  }
+
+  /** Saves, and gives whether the file holds the work now. */
+  saveNow(): Promise<boolean> {
     this.flush();
     // Said to be saved only once the file is: it can be full, held by another program, or changed by someone.
     this.unwritten = this.modified || this.fileChanged;
-    this.ask({ type: "Save", value: { session: this.session } }, () => (this.unwritten = false), () => {
-      // The question about the version of someone else says it already, and what to do.
-      if (this.fileChanged) this.refused = null;
+    return new Promise((resolve) => {
+      const saved = () => {
+        this.unwritten = false;
+        resolve(true);
+      };
+      const failed = () => {
+        // The question about the version of someone else says it already, and what to do.
+        if (this.fileChanged) this.refused = null;
+        resolve(false);
+      };
+      this.ask({ type: "Save", value: { session: this.session } }, saved, failed);
     });
+  }
+
+  /** Ends what is open inside it (a drawing), whose work is then in it; set by its window. */
+  settle: () => Promise<void> = async () => {};
+
+  /** Whether it holds work that is not in its file, what was typed a moment ago included. */
+  async isUnsaved(): Promise<boolean> {
+    await this.settle();
+    await this.catchUp();
+    return this.modified;
+  }
+
+  /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
+  abstract close(): Promise<void>;
+
+  /** Drops what is not saved, with its recovery copy: it is closed next, and is not asked about again. */
+  async dropChanges(): Promise<void> {
+    await this.backend.call({ type: "Reload", value: { session: this.session } });
   }
 
   /**

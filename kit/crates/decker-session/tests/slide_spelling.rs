@@ -2,6 +2,7 @@
 //! checked with the same rules as a document's, in the language of their run, their box or
 //! the presentation.
 
+use decker_doc::edit::Query;
 use decker_session::{create_presentation, OpenPresentation, SlideDelta, PRESENTATION_FILE};
 use decker_slides::edit::{Command, Position, Selection};
 use decker_slides::{Container, ElementId, Part, SlideId, SlideSite};
@@ -153,4 +154,24 @@ fn misspelt_words_of_the_slide_shown_have_boxes_and_a_run_in_another_language_is
     s.open.set_spelling(false);
     assert!(s.delta().misspelt.is_some_and(|report| report.whole && report.slides.is_empty()));
     assert!(s.open.squiggles(0, 0).is_empty());
+}
+
+#[test]
+fn what_is_found_is_marked_on_its_slide_and_named_in_the_notes() {
+    let mut s = setup();
+    let (slide, title) = s.title();
+    s.open.select(&Selection::on(Container::Slide(slide)));
+    s.open.run(Command::SetNotes(Text::plain("Say Tides, then tides."))).expect("noted");
+    s.delta();
+    let query = |words: &str| Query { words: words.into(), match_case: false, whole_words: false };
+    let found = s.open.found_on_slides(&query("tides"), 0, 0);
+    let element = SlideSite::Element { element: title, part: Part::Paragraph(0) };
+    let notes = SlideSite::Notes { slide };
+    assert_eq!(
+        found.iter().map(|one| (&one.site, one.start, one.end)).collect::<Vec<_>>(),
+        [(&element, 0, 5), (&notes, 4, 9), (&notes, 16, 21)]
+    );
+    assert_eq!(found.iter().map(|one| one.boxes.len()).collect::<Vec<_>>(), [1, 0, 0]);
+    assert!(s.open.found_on_slides(&query("tides"), 1, 9).is_empty(), "only the slides asked for");
+    assert!(s.open.found_on_slides(&query("whale"), 0, 9).is_empty());
 }

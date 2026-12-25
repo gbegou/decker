@@ -228,8 +228,9 @@ pub enum Call {
         /// What is looked for.
         query: Query,
     },
-    /// The boxes of every place [`Call::Find`] gives in a document, on the pages `first` to
-    /// `last`: the find bar marks them. Answered by [`Reply::FoundBoxes`].
+    /// The boxes of every place [`Call::Find`] gives, on the pages (or the slides) `first` to
+    /// `last`: the find bar marks them. Answered by [`Reply::FoundBoxes`], or
+    /// [`Reply::FoundOnSlides`].
     FoundBoxes {
         /// The session.
         session: SessionId,

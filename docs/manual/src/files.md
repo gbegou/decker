@@ -14,6 +14,10 @@ While a file is open, decker keeps a working copy of it on your computer. If the
 offered when you open the file again. The same file cannot be opened in two windows at once: decker says that it is
 already open.
 
+**File, Close** (**Ctrl+W**) goes back to the start screen. When the file has unsaved changes, decker asks what to do with
+them; it asks too before it opens or makes another file in the same window. With **Don't save** they are lost: they are not
+offered again.
+
 ## A folder instead of a file
 
 Any document can also be a folder: **File, Save as folder…**. The apps, the command line and Python

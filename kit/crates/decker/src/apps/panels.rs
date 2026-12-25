@@ -110,7 +110,8 @@ pub fn close_panels_of(app: AppHandle, session: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// Closes the window that asks: a panel's window asked to be closed (its Dock button, or Ctrl+W).
+/// Closes the window that asks: a panel's window asked to be closed (its Dock button, or Ctrl+W), or
+/// that of a chapter, by the Close command.
 #[tauri::command]
 pub fn close_self(window: WebviewWindow) -> Result<(), String> {
     window.destroy().map_err(|error| error.to_string())

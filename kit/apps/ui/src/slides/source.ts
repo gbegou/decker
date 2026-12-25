@@ -22,6 +22,7 @@ import type { SlideInput } from "../wire/SlideInput";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { TextShown } from "../wire/TextShown";
 import type { HeldLayers } from "./layers";
+import type { SlideFinds } from "./found.svelte";
 import type { SlideSpell } from "./spell.svelte";
 
 export interface SlideSource {
@@ -83,6 +84,8 @@ export interface SlideSource {
   readonly rank?: number | null;
   /** Spelling: the misspelled words and the calls about them. A source without it shows none. */
   readonly spell?: SlideSpell;
+  /** What the find bar found, marked on the slide. A source without it marks nothing. */
+  readonly found?: SlideFinds;
   /** Resolves when the session next describes the selection; see `OpenPresentation.nextShown`. */
   nextShown?(patience?: number): Promise<void>;
 }

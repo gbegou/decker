@@ -9,10 +9,12 @@
   import type { Backend } from "$ui/backend/backend";
   import { receive } from "$ui/backend/handed";
   import { showLibrary } from "$ui/library/open.svelte";
+  import LeaveBox from "$ui/parts/LeaveBox.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
   import { OpenPresentation } from "$ui/slides/open.svelte";
+  import { Leaving } from "$ui/session/leaving.svelte";
   import { importInto } from "$ui/session/openFile.svelte";
   import { createWithLayouts } from "$ui/slides/reuse.svelte";
   import type { Diagnostic } from "$ui/wire/Diagnostic";
@@ -43,13 +45,24 @@
   /** Whether the open presentation was just made here. */
   let fresh = $state(false);
 
-  async function open(path: string, made = false): Promise<void> {
+  /** Asks about unsaved changes before the window leaves its presentation. */
+  const leaving = new Leaving();
+
+  /** Opens the presentation at a path, in place of the one that is open. */
+  async function open(path: string): Promise<void> {
     // A file of layouts holds no slide to show: it is for making a presentation that has its layouts.
     if (/\.dkl$/i.test(path)) return createFrom(path);
+    // It is open already, with what was typed in it.
+    if (path === presentation?.path) return;
+    await leaving.leave(presentation, () => show(path));
+  }
+
+  /** Shows the presentation at a path; the one the window leaves is closed once this one is there. */
+  async function show(path: string, made = false): Promise<void> {
     failure = null;
     try {
       const opened = await OpenPresentation.open(backend, path, name, say("stage.notPresentation"));
-      await presentation?.close();
+      await leaving.close(presentation);
       fresh = made;
       presentation = opened;
       remember(localStorage, path);
@@ -60,6 +73,30 @@
     }
     lately = recent(localStorage);
   }
+
+  /** Closes the presentation and shows the start screen. */
+  async function close(): Promise<void> {
+    await leaving.leave(presentation, async () => {
+      await leaving.close(presentation);
+      presentation = null;
+      failure = imported = null;
+    });
+  }
+
+  // The window has the name of its presentation while it shows one (Editor.svelte).
+  $effect(() => {
+    if (!presentation) window.document.title = say("stage.title");
+  });
+
+  // The button that closes the window of the app asks too. It is listened to only while there is
+  // something to ask: a page that does not answer must not keep its window open.
+  $effect(() => {
+    if (!presentation?.modified) return;
+    return backend.onCloseAsked?.(async () => {
+      await close();
+      return presentation === null;
+    });
+  });
 
   /** The open file goes on under another name ("Save as"): that is the one opened lately. */
   function onmoved(path: string): void {
@@ -81,7 +118,11 @@
   /** Asks where, makes a new presentation there, and opens it. */
   async function create(): Promise<void> {
     const path = await backend.chooseNewDocument();
-    if (!path) return;
+    if (path) await leaving.leave(presentation, () => createAt(path));
+  }
+
+  /** Makes a new presentation at a path, and shows it. */
+  async function createAt(path: string): Promise<void> {
     failure = null;
     try {
       // The presentation starts with the name of its file as its title.
@@ -90,7 +131,7 @@
       failure = reason(error);
       return;
     }
-    await open(path, true);
+    await show(path, true);
   }
 
   /** Makes a new presentation with the layouts of a file (asked for when not given), where asked, and opens it. */
@@ -99,14 +140,16 @@
     if (!layouts) return;
     const path = await backend.chooseNewDocument();
     if (!path) return;
-    failure = null;
-    try {
-      await createWithLayouts(backend, path, nameOf(path), layouts);
-    } catch (error) {
-      failure = reason(error);
-      return;
-    }
-    await open(path, true);
+    await leaving.leave(presentation, async () => {
+      failure = null;
+      try {
+        await createWithLayouts(backend, path, nameOf(path), layouts);
+      } catch (error) {
+        failure = reason(error);
+        return;
+      }
+      await show(path, true);
+    });
   }
 
   /** Asks for a PowerPoint file and a folder, reads the file as a new presentation there, and opens it. */
@@ -114,11 +157,15 @@
     const source = await backend.chooseImport();
     if (!source) return;
     const path = await backend.chooseNewDocument();
-    if (!path) return;
+    if (path) await leaving.leave(presentation, () => importAt(source, path));
+  }
+
+  /** Reads a PowerPoint file as a new presentation at a path, and shows it. */
+  async function importAt(source: string, path: string): Promise<void> {
     failure = null;
     try {
       const problems = await importInto(backend, source, path);
-      await open(path);
+      await show(path);
       imported = problems;
     } catch (error) {
       failure = reason(error);
@@ -171,7 +218,7 @@
 {#if presentation}
   <!-- The key makes a fresh editor for another presentation. -->
   {#key presentation.session}
-    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} {onmoved} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
+    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void close()} {onmoved} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
   {/key}
   {#if imported}
     <div class="toast" role="status">
@@ -211,6 +258,7 @@
   />
 {/if}
 
+<LeaveBox {leaving} />
 {#if settings}
   <Settings {name} ondone={sign} />
 {/if}

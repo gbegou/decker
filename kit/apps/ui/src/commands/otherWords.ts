@@ -24,6 +24,7 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   settings: ["preferences", "options", "author name"],
   cut: ["delete", "remove", "move"],
   deleteSelection: ["remove"],
+  closeFile: ["exit", "quit"],
   save: ["write"],
   saveAs: ["duplicate", "rename"],
   undo: ["back"],

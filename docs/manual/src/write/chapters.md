@@ -58,6 +58,7 @@ whole thesis was open.
   names of the files, a label that another chapter refers to. **File, Open main document** shows it.
 - **Exports are of the whole thesis**, with this chapter as you see it and the others as they were last saved. To export
   its pages alone, choose **File, Export as PDF…**, then **Chapter only**.
+- **File, Close** closes the window of the chapter. The thesis stays open in its own.
 - **A version** saved here is one of the whole thesis. **Restore** brings back this chapter only.
 
 If the layout of the thesis names a Typst template, a chapter alone is shown without it.

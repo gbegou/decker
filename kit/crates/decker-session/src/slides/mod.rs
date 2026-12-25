@@ -32,6 +32,7 @@ mod compare;
 mod create;
 mod drawing;
 mod edit;
+mod found;
 mod history;
 mod outputs;
 mod presenting;

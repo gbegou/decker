@@ -90,6 +90,9 @@ pub enum Reply {
     FoundInSlides(Vec<SlideSpan>),
     /// The boxes of the words looked for on the pages asked for, one for each line they run over.
     FoundBoxes(Vec<Spot>),
+    /// The words looked for on the slides asked for, each with its boxes on the slide; those in the
+    /// notes have none.
+    FoundOnSlides(Vec<SlideSquiggle>),
     /// The selection as source; `None` when nothing is selected.
     Copied(Option<String>),
     /// The selection as source and as HTML; `None` when nothing is selected.

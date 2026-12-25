@@ -50,6 +50,7 @@ import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
 import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
+import { SlideFinds } from "./found.svelte";
 import { SlideSpell } from "./spell.svelte";
 import type { SlideSource } from "./source";
 import { OpenFile, openSession } from "../session/openFile.svelte";
@@ -98,10 +99,13 @@ export class OpenPresentation extends OpenFile implements SlideSource {
 
   /** Spelling: the misspelled words and the calls about them. */
   readonly spell: SlideSpell;
+  /** The marks under what the find bar found. */
+  readonly found: SlideFinds;
 
   private constructor(backend: Backend, session: SessionId, path: string) {
     super(backend, session, path);
     this.spell = new SlideSpell(backend, session);
+    this.found = new SlideFinds(backend, session);
   }
 
   /**

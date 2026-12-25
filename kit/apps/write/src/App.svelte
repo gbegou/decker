@@ -14,7 +14,9 @@
   import { isAlone, type DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
   import { showLibrary } from "$ui/library/open.svelte";
+  import { Leaving } from "$ui/session/leaving.svelte";
   import KeyFields from "$ui/parts/KeyFields.svelte";
+  import LeaveBox from "$ui/parts/LeaveBox.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
@@ -42,12 +44,22 @@
   /** Whether the box of the settings shows. */
   let settings = $state(false);
 
-  /** Opens the document at a path. */
+  /** Asks about unsaved changes before the window leaves its document. */
+  const leaving = new Leaving();
+
+  /** Opens the document at a path, in place of the one that is open. */
   async function open(path: string): Promise<void> {
+    // It is open already, with what was typed in it.
+    if (path === document?.path) return;
+    await leaving.leave(document, () => show(path));
+  }
+
+  /** Shows the document at a path; the one the window leaves is closed once this one is there. */
+  async function show(path: string): Promise<void> {
     failure = null;
     try {
       const opened = await OpenDocument.open(backend, path, name, say("start.notDocument"));
-      await document?.close();
+      await leaving.close(document);
       document = opened;
       // A chapter opened from its document is not one more document opened lately.
       if (!isAlone(location.search) || !opened.chapter) remember(localStorage, path);
@@ -59,6 +71,36 @@
     }
     lately = recent(localStorage);
   }
+
+  /** Closes the document and shows the start screen. */
+  async function close(): Promise<void> {
+    await leaving.leave(document, async () => {
+      await leaving.close(document);
+      document = null;
+      failure = imported = null;
+    });
+  }
+
+  /** The Close command: the window of a chapter, made for it alone, goes with it. */
+  async function closeFile(): Promise<void> {
+    await close();
+    if (!document && isAlone(location.search)) await documents.closeThis();
+  }
+
+  // The window has the name of its document while it shows one (Editor.svelte).
+  $effect(() => {
+    if (!document) window.document.title = say("start.title");
+  });
+
+  // The button that closes the window of the app asks too. It is listened to only while there is
+  // something to ask: a page that does not answer must not keep its window open.
+  $effect(() => {
+    if (!document?.modified) return;
+    return backend.onCloseAsked?.(async () => {
+      await close();
+      return document === null;
+    });
+  });
 
   /** The open file goes on under another name ("Save as"): that is the one opened lately. */
   function onmoved(path: string): void {
@@ -80,7 +122,11 @@
   /** Asks where, makes a new document there, and opens it. */
   async function create(): Promise<void> {
     const path = await backend.chooseNewDocument();
-    if (!path) return;
+    if (path) await leaving.leave(document, () => createAt(path));
+  }
+
+  /** Makes a new document at a path, and shows it. */
+  async function createAt(path: string): Promise<void> {
     failure = null;
     try {
       // The document starts with the name of its file as its title.
@@ -90,7 +136,7 @@
       report("open", `a new document: ${failure}`);
       return;
     }
-    await open(path);
+    await show(path);
   }
 
   /** What the last import did not understand; `null` when nothing was imported. */
@@ -104,11 +150,15 @@
     const source = await backend.chooseImport();
     if (!source) return;
     const path = await backend.chooseNewDocument();
-    if (!path) return;
+    if (path) await leaving.leave(document, () => importAt(source, path));
+  }
+
+  /** Reads a file of another format as a new document at a path, and shows it. */
+  async function importAt(source: string, path: string): Promise<void> {
     failure = null;
     try {
       const problems = await importInto(backend, source, path);
-      await open(path);
+      await show(path);
       imported = problems;
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
@@ -186,7 +236,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void closeFile()} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->
@@ -246,6 +296,7 @@
   </StartScreen>
 {/if}
 
+<LeaveBox {leaving} />
 {#if settings}
   <Settings {name} ondone={sign} />
 {/if}

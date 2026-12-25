@@ -168,6 +168,23 @@ fn tracked_changes_of_words_and_of_paragraphs() {
 }
 
 #[test]
+fn changes_without_an_author_or_a_date_are_counted() {
+    let change = |signed: &str| p("", &format!("<w:ins w:id=\"1\"{signed}>{}</w:ins>", r("New.")));
+    let said = |body: &str| import(body, &[]).diagnostics.into_iter().map(|one| one.message).collect::<Vec<_>>();
+    let (author, date) = (" w:author=\"Ana\"", " w:date=\"2026-12-01T10:00:00Z\"");
+    let whole = change(&format!("{author}{date}"));
+    assert_eq!(said(&whole), Vec::<String>::new());
+    assert_eq!(said(&change("")), ["The tracked change in the Word file has no author and no date."]);
+    assert_eq!(said(&(whole.clone() + &change(author))), ["Tracked changes without a date in the Word file: 1 of 2."]);
+    // LibreOffice writes this for no date.
+    let zero = change(" w:author=\"\" w:date=\"0-00-00T00:00:00Z\"");
+    assert_eq!(
+        said(&(whole + &change(author) + &zero)),
+        ["Tracked changes without an author in the Word file: 1 of 3. Without a date: 2."]
+    );
+}
+
+#[test]
 fn comments_of_word_and_libreoffice() {
     let comments = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" \
         xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\">\

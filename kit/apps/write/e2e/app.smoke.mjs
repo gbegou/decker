@@ -20,9 +20,10 @@
 //    stay short.
 // 6. Started for a document of some fifty pages, and letters typed in it: how long each takes to
 //    show is printed, and must stay short too.
-//
 // 7. Started for a `.dkw` file with chapters in files: one is opened in a window of its own, which
 //    goes on when the first window is closed, and saves in the file.
+// 8. Started for a folder, a word typed and the window closed by its own button: the app asks
+//    what becomes of the word, and closes once it is saved.
 //
 // How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
@@ -296,6 +297,35 @@ async function firstKeyRun() {
   }
 }
 
+/** Run 8: the window closed by its button while the document has unsaved changes. */
+async function closingRun() {
+  const folder = await mkdtemp(join(tmpdir(), "decker-write-closing-"));
+  const file = join(folder, "document.md");
+  await writeFile(file, "# Title\n\nSome words.\n");
+  const app = await startApp("write", [folder]);
+  try {
+    await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the page");
+    await app.click("nav button");
+    await app.until("return document.querySelector('.caret') !== null", "the caret");
+    await app.type("textarea", "New ");
+    await app.until(`${WORDS} === 4`, "the typed word");
+    const asked = "document.querySelector('[role=alertdialog]') !== null";
+    desktop.closeWindow("decker Write");
+    await app.until(`return ${asked}`, "the question");
+    await shot(app, "closing");
+    await app.click("[data-answer=stay]");
+    await app.until(`return !${asked}`, "the question to go");
+    desktop.closeWindow("decker Write");
+    await app.until(`return ${asked}`, "the question, again");
+    // The window goes with the answer, sometimes before the driver has said that it clicked.
+    await app.click("[data-answer=save]").catch(() => {});
+    await until(async () => !desktop.windowTitled("decker Write"), "the window to close");
+    assert.match(await readFile(file, "utf8"), /^# New Title/m);
+  } finally {
+    await app.stop();
+  }
+}
+
 /** Run 6: how long a letter takes to show in a long document. */
 async function longRun() {
   const folder = await mkdtemp(join(tmpdir(), "decker-write-long-"));
@@ -388,6 +418,8 @@ if (!onAScreen()) {
   await firstKeyRun();
   await longRun();
   if (desktop.available) {
+    await closingRun();
+    console.log("ok: closing the window asks about the changes that are not saved");
     const made = await personRun();
     console.log("ok: a new document made, typed in and saved with the system's mouse and keyboard");
     await fileRun(made);
