@@ -288,3 +288,31 @@ fn a_chapter_gives_the_pdf_of_the_whole_or_its_own_pages_and_the_other_files_of_
     let on_disk = std::fs::read_to_string(folder.join("chapters/tank.md")).expect("a text");
     assert!(on_disk.contains("Deep water."), "nothing was saved");
 }
+
+#[test]
+fn the_latex_of_a_document_says_where_each_chapter_is_and_that_of_a_chapter_is_its_own() {
+    let place = Place::new();
+    let (host, _pushes) = place.host();
+    let folder = thesis(&place);
+    let latex = |session: u64| {
+        let asked = json!({"type": "SourceView", "value": {"session": session, "form": "Latex"}});
+        let reply = call(&host, asked);
+        assert_eq!(reply["type"], "SourceView", "{reply}");
+        reply["value"].clone()
+    };
+    // The text here is all in ASCII: a place is one of bytes.
+    let cut = |view: &Value, of: &Value| {
+        let at = |end: &str| of[end].as_u64().expect("a number") as usize;
+        view["text"].as_str().expect("a text")[at("start")..at("end")].to_string()
+    };
+    let whole = open(&host, &folder);
+    let view = latex(whole);
+    let kept: Vec<_> = view["files"].as_array().expect("files")[1..].iter().map(|file| cut(&view, file)).collect();
+    assert_eq!(kept, ["\\chapter{Theory}\n\nLong waves.", "\\chapter{Tank}\n\nDeep water."]);
+    close(&host, whole);
+
+    let view = latex(number(&opened(&host, &folder.join("chapters/tank.md"))));
+    let places: Vec<_> = view["places"].as_array().expect("places").iter().map(|place| cut(&view, place)).collect();
+    assert_eq!(places, ["\\chapter{Tank}", "Deep water."]);
+    assert_eq!(view["files"][0]["file"], "chapters/tank.md");
+}

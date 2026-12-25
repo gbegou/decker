@@ -19,7 +19,7 @@
 //! tables, code), `preamble` (the class, the packages), `title` (the title block, as
 //! the journal's record says), and this file, which puts them together. Beside them, `letters`
 //! says which characters pdfLaTeX prints, `entries` makes the bibliography ready for BibTeX, and
-//! `guide` writes how to make the PDF.
+//! `guide` writes how to make the PDF, and `places` finds where each block is in the source.
 //!
 //! What LaTeX cannot be told is not dropped silently: each such place is a
 //! [`Diagnostic`] in what [`write()`] gives.
@@ -36,6 +36,7 @@ mod guide;
 mod inline;
 mod languages;
 mod letters;
+mod places;
 mod preamble;
 mod title;
 
@@ -43,7 +44,7 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::Path;
 
-use decker_doc::{Diagnostic, Document, Place};
+use decker_doc::{BlockId, Diagnostic, Document, Place};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -123,6 +124,40 @@ struct Writer<'a> {
     unwritten_languages: BTreeSet<String>,
     /// What could not be written as it is.
     diagnostics: Vec<Diagnostic>,
+    /// The blocks written so far, in the order of the text, when a mark is put at each end of them; `None`
+    /// for the text that is exported (`places.rs`).
+    marked: Option<Vec<BlockId>>,
+}
+
+impl<'a> Writer<'a> {
+    /// A writer at the start of a document.
+    fn new(engine: Engine, document: &'a Document, notations: Option<&'a Spelled>, beside: &'a Beside) -> Writer<'a> {
+        let layout = resolve(&document.layout, &document.meta.language);
+        // The class of a journal numbers the pages its own way.
+        let front = layout.latex_class.name.is_empty() && document.main_matter().is_some();
+        Writer {
+            document,
+            layout,
+            notations: notations.map(|notations| &notations.set),
+            beside,
+            engine,
+            beyond: BTreeSet::new(),
+            packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
+            theorems: BTreeSet::new(),
+            front,
+            appendix: false,
+            opener: String::new(),
+            chapters: Vec::new(),
+            indexed: false,
+            cited: false,
+            listed: false,
+            languages: BTreeSet::new(),
+            language: document.meta.language.clone(),
+            unwritten_languages: BTreeSet::new(),
+            diagnostics: Vec::new(),
+            marked: None,
+        }
+    }
 }
 
 /// Writes a document as LaTeX.
@@ -170,30 +205,8 @@ fn write_for(
     notations: Option<&Spelled>,
     beside: &Beside,
 ) -> (Written, BTreeSet<char>) {
-    let layout = resolve(&document.layout, &document.meta.language);
-    // The class of a journal numbers the pages its own way.
-    let front = layout.latex_class.name.is_empty() && document.main_matter().is_some();
-    let mut writer = Writer {
-        document,
-        layout,
-        notations: notations.map(|notations| &notations.set),
-        beside,
-        engine,
-        beyond: BTreeSet::new(),
-        packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
-        theorems: BTreeSet::new(),
-        front,
-        appendix: false,
-        opener: String::new(),
-        chapters: Vec::new(),
-        indexed: false,
-        cited: false,
-        listed: false,
-        languages: BTreeSet::new(),
-        language: document.meta.language.clone(),
-        unwritten_languages: BTreeSet::new(),
-        diagnostics: Vec::new(),
-    };
+    let mut writer = Writer::new(engine, document, notations, beside);
+    let front = writer.front;
     // The body first: it tells which packages and theorems the preamble declares.
     let body = writer.body();
     let numbered = if front { "\\pagenumbering{roman}\n\n" } else { "" };
@@ -246,19 +259,8 @@ pub fn export_for(
     // LaTeX knows no drawing of decker, nor an SVG: each is written as a PDF beside it.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Latex, "latex.drawing");
     let document = pictured.document.as_ref();
-    let layout = resolve(&document.layout, &document.meta.language);
-    let mut beside = Beside::read(document, from, &layout.words.and, &cleaner);
     let notations = notations.map(spelled);
-    let mut written = write_with(document, notations.as_ref(), &beside);
-    let commands = notations.as_ref().map(|notations| commands(document, &notations.set, &written.languages));
-    if let Some(Ok(commands)) = &commands {
-        // A symbol or a description may be what pdfLaTeX has no font for.
-        let beyond = letters::beyond_pdflatex(commands);
-        if written.engine == Engine::Pdf && !beyond.is_empty() {
-            beside.beyond = beyond;
-            written = write_with(document, notations.as_ref(), &beside);
-        }
-    }
+    let Prepared { mut written, beside, commands } = prepared(document, notations.as_ref(), from, &cleaner);
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
     log::info!("writing a LaTeX project in {}", to.display());
@@ -287,6 +289,52 @@ pub fn export_for(
     }
     files.extend(class_files(from, to)?);
     Ok((written, files))
+}
+
+/// The source of an export, and what goes in the files beside it.
+struct Prepared {
+    /// The source.
+    written: Written,
+    /// What the bibliographies say, and what they become.
+    beside: Beside,
+    /// The notations as commands ([`commands`]), when there are some.
+    commands: Option<Result<String, String>>,
+}
+
+/// Writes the source of an export and what goes beside it, and no file. `from` is the folder of the
+/// document.
+fn prepared(document: &Document, notations: Option<&Spelled>, from: &Path, cleaner: &Cleaner) -> Prepared {
+    let layout = resolve(&document.layout, &document.meta.language);
+    let mut beside = Beside::read(document, from, &layout.words.and, cleaner);
+    let mut written = write_with(document, notations, &beside);
+    let commands = notations.map(|notations| commands(document, &notations.set, &written.languages));
+    if let Some(Ok(commands)) = &commands {
+        // A symbol or a description may be what pdfLaTeX has no font for.
+        let beyond = letters::beyond_pdflatex(commands);
+        if written.engine == Engine::Pdf && !beyond.is_empty() {
+            beside.beyond = beyond;
+            written = write_with(document, notations, &beside);
+        }
+    }
+    Prepared { written, beside, commands }
+}
+
+/// The source [`export`] writes for `document`, as one text, and where each block is in it, in bytes: for a
+/// person who reads it. No file is written, nor any picture made; `from` is the folder of the document.
+pub fn source_to_show(
+    document: &Document,
+    notations: Option<&NotationSet>,
+    from: &Path,
+) -> (String, Vec<(BlockId, Range<usize>)>) {
+    let shown = crate::anonymous::document(document);
+    let document = crate::drawings::named(shown.as_ref(), from, crate::drawings::Kind::Latex);
+    let notations = notations.map(spelled);
+    let done = prepared(&document, notations.as_ref(), from, &Cleaner::new(&document.meta));
+    let mut writer = Writer::new(done.written.engine, &document, notations.as_ref(), &done.beside);
+    writer.marked = Some(Vec::new());
+    let marked = writer.body();
+    let places = places::places(&done.written.tex, &marked, &writer.marked.unwrap_or_default());
+    (done.written.tex, places)
 }
 
 /// The notations as commands for the languages the source loads, or a sentence saying why not.
@@ -382,3 +430,5 @@ mod letters_tests;
 mod tests;
 #[cfg(test)]
 mod tests_languages;
+#[cfg(test)]
+mod tests_places;

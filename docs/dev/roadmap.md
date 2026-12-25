@@ -33,8 +33,6 @@ chapter has the others typeset again (2 to 3 s, behind the person's back).
   `.sty` files, `longtable` on export.
 - Length of imported journal papers: figures stay where they are written (LaTeX floats
   them to the top of a column), which costs a page or two in two columns.
-- The LaTeX of the export in the [Source panel](architecture/labels.md#2-under-the-hood), which has the Markdown and
-  the Typst: its writer does not say yet where each block goes.
 - `epl2` was written from the journal's template, not tried with the class, which is not
   in TeX Live.
 

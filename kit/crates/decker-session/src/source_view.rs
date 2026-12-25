@@ -20,6 +20,8 @@ pub enum SourceForm {
     Decker,
     /// What the Typst export writes in `main.typ`.
     Typst,
+    /// What the LaTeX export of a document writes in `main.tex`, and in the files of its chapters.
+    Latex,
 }
 
 /// A source, and where everything is in it.
@@ -98,6 +100,12 @@ impl SourceView {
 /// What is at a place, and the place in bytes.
 type InBytes = (Option<BlockId>, Option<SlideId>, Option<ElementId>, Range<usize>);
 
+/// A text, and the place of each block in it in bytes.
+type Placed = (String, Vec<(BlockId, Range<usize>)>);
+
+/// Said when the LaTeX of what has none is asked for. No window offers it.
+const NO_LATEX: &str = "There is no LaTeX source for this.";
+
 /// Said while there is nothing yet to take the fonts and the refused blocks from.
 const NO_PAGES: &str = "The pages are not ready yet.";
 
@@ -106,11 +114,19 @@ impl OpenDocument {
     ///
     /// # Errors
     ///
-    /// A sentence for the person: the document cannot be written, or has no pages yet.
+    /// A sentence for the person: the document cannot be written, or has no pages yet. The LaTeX is refused:
+    /// what writes it is not known here, and gives it to [`OpenDocument::view_of`].
     pub fn source_view(&self, engine: &Engine, form: SourceForm) -> Result<SourceView, String> {
-        let mut view = self.view_without_files(engine, form)?;
+        let (text, places) = self.source_placed(engine, form)?;
+        Ok(self.view_of(text, places))
+    }
+
+    /// A source of the document written elsewhere, with the place of each block in bytes, as the panel takes
+    /// it.
+    pub fn view_of(&self, text: String, places: Vec<(BlockId, Range<usize>)>) -> SourceView {
+        let mut view = SourceView::of_blocks(text, places);
         view.files = self.files_of(&view);
-        Ok(view)
+        view
     }
 
     /// The files a source of the document is kept in: see [`SourceView::files`].
@@ -129,7 +145,7 @@ impl OpenDocument {
         for chapter in chapters {
             let blocks: BTreeSet<BlockId> =
                 self.document().blocks()[chapter.blocks].iter().map(|block| block.id).collect();
-            // A block that Typst refused is not in its source.
+            // A block that Typst refused is not in its source, nor one that LaTeX has nothing for.
             let of_it = || view.places.iter().filter(|place| place.block.is_some_and(|block| blocks.contains(&block)));
             let ends = (of_it().map(|place| place.start).min(), of_it().map(|place| place.end).max());
             if let (Some(start), Some(end)) = ends {
@@ -139,21 +155,20 @@ impl OpenDocument {
         files
     }
 
-    /// As [`OpenDocument::source_view`], without its files.
-    fn view_without_files(&self, engine: &Engine, form: SourceForm) -> Result<SourceView, String> {
+    /// The text of [`OpenDocument::source_view`], and the place of each block in bytes.
+    fn source_placed(&self, engine: &Engine, form: SourceForm) -> Result<Placed, String> {
         match form {
             SourceForm::Decker => match self.names_of_files() {
                 Some((file, main)) => decker_doc::format::write_chapter_alone_placed(self.document(), file, &main),
                 None => decker_doc::format::write_placed(self.document()),
             }
-            .map(|(text, places)| SourceView::of_blocks(text, places))
             .map_err(|error| error.to_string()),
             SourceForm::Typst => {
                 let typeset = self.view().typeset().ok_or(NO_PAGES)?;
                 let options = self.companions().options(&self.document().meta.language);
-                let (text, places) = decker_typeset::source_to_show(engine, typeset, self.document(), &options);
-                Ok(SourceView::of_blocks(text, places))
+                Ok(decker_typeset::source_to_show(engine, typeset, self.document(), &options))
             }
+            SourceForm::Latex => Err(NO_LATEX.to_string()),
         }
     }
 }
@@ -180,6 +195,7 @@ impl OpenPresentation {
                 let places = shown.1.into_iter().filter(|(_, element, _)| own(element)).collect();
                 Ok(SourceView::of_slides(shown.0, places))
             }
+            SourceForm::Latex => Err(NO_LATEX.to_string()),
         }
     }
 }

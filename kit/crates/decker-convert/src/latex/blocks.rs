@@ -56,7 +56,9 @@ impl Writer<'_> {
             } else if removed(&block.attrs) {
                 String::new()
             } else {
-                self.in_block_language(block, |writer| writer.block(block, &blocks[index + 1..end]))
+                self.placed(block, |writer| {
+                    writer.in_block_language(block, |writer| writer.block(block, &blocks[index + 1..end]))
+                })
             };
             if !written.is_empty() {
                 out.push_str(&written);
@@ -231,11 +233,13 @@ impl Writer<'_> {
                 end += 1;
             }
             if let (BlockKind::ListItem(item), false) = (&block.kind, removed(&block.attrs)) {
-                let text = self.in_item_language(block, |writer| {
-                    format!("{}{}", writer.text(&item.text, block.id), label(&block.attrs))
+                let written = self.placed(block, |writer| {
+                    let text = writer.in_item_language(block, |writer| {
+                        format!("{}{}", writer.text(&item.text, block.id), label(&block.attrs))
+                    });
+                    format!("\\item {}", writer.with_inside(text, &blocks[index + 1..end]))
                 });
-                let content = self.with_inside(text, &blocks[index + 1..end]);
-                items.push(Item { item: item.clone(), content });
+                items.push(Item { item: item.clone(), written });
             }
             index = end;
         }
@@ -250,8 +254,8 @@ impl Writer<'_> {
 struct Item {
     /// The item: its level, whether it is numbered.
     item: ListItem,
-    /// Its text and the blocks that belong to it, as LaTeX, ended by a line break.
-    content: String,
+    /// `\item`, its text and the blocks that belong to it, as LaTeX, ended by a line break.
+    written: String,
 }
 
 /// Writes lists of the items from `next` on that are at `level` or deeper, and moves
@@ -286,7 +290,7 @@ fn nest(items: &[Item], next: &mut usize, level: u8, numbered: usize, out: &mut 
                 break;
             }
             first = false;
-            out.push_str(&format!("{pad}\\item {}", item.content));
+            out.push_str(&format!("{pad}{}", item.written));
             *next += 1;
             if *next < items.len() && items[*next].item.level > level {
                 nest(items, next, level + 1, inner, out);

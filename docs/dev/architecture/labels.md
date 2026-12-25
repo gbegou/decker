@@ -1,7 +1,7 @@
 # Labels, and what is under the hood
 
 How a person names an equation or a figure, and how the app shows the text that decker writes. Both parts are
-built, but for the LaTeX in the Source panel.
+built.
 
 The aim is trust. A person who knows LaTeX and Typst should be able to look at what decker keeps and
 what it will export, find their own names in it, and leave with it.
@@ -80,29 +80,32 @@ and listed. The second label of an aligned formula leads to the number of the wh
 
 One panel and one switch, and no new window.
 
-**The Source panel shows two forms** (View, Source; Ctrl+Alt+S), chosen at its top:
+**The Source panel shows three forms** (View, Source; Ctrl+Alt+S), chosen at its top:
 
 | | Shows | Can be edited |
 |---|---|---|
 | **decker** | the Markdown of the file, or the TOML of a presentation | yes |
 | **Typst** | what the Typst export writes | no |
+| **LaTeX** | what the LaTeX export writes; not for a presentation, which has none | no |
 
-- The second says above the text: "Read-only: decker writes this text from the document." There is a **Copy**
-  button. It is read-only because decker cannot read back all that it writes there.
+- The last two say above the text: "Read-only: decker writes this text from the document." There is a **Copy**
+  button. They are read-only because decker cannot read back all that it writes there.
 - **It follows the cursor.** The text of the paragraph, equation or slide element with the cursor is marked and in
   view. The other way, the page goes to what is clicked in the source.
 - **Show in source**, in the menu of the right button on the page or the slide, opens the panel there.
 - It has no options and writes no file. That is the export dialog ([PDF](pdf.md)); the panel only shows.
-
-A third form, the LaTeX of the export, can come later: its writer notes no places yet.
+- The LaTeX is one text, also when chapters are in files of their own: the panel says the file of what has the
+  cursor, as for the other forms. A picture has the name it gets in the export, and none is made.
 
 **How it works.** `Call::SourceView` gives a text and the place of each block, slide and element in it
 (`decker-session/src/source_view.rs`). The Markdown writer counts its lines. The TOML is written by a library that says
 nothing, so the lines that start a slide or an element are counted (`decker-slides/src/format/places.rs`). The Typst
 source is written twice, the second time with a mark at each end of a block, and the marks give the places
-(`decker-typeset/src/source/places.rs`). A paragraph inside a theorem has a place inside that of the theorem. The window marks and finds with `ui/src/document/sourcePlaces.ts`.
+(`decker-typeset/src/source/places.rs`). So is the LaTeX (`decker-convert/src/latex/places.rs`): the text shown is the
+one written without marks, and when the two differ the panel shows it without places. `decker-host` asks for it, since a
+session does not know the other formats. A paragraph inside a theorem has a place inside that of the theorem. The window marks and finds with `ui/src/document/sourcePlaces.ts`.
 
-The Typst is made only while it shows, half a second after the last change, and **is not typeset**: an export compares
+The Typst and the LaTeX are made only while they show, half a second after the last change. The Typst **is not typeset**: an export compares
 its pages with decker's and in rare cases writes another text ([Other formats](formats.md#the-typst-that-is-exported)).
 
 For this to be worth reading, the **Typst export is cleaned**: `See @eq:energy`, no marks, the settings of the layout

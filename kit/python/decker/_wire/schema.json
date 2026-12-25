@@ -19725,6 +19725,10 @@
         {
           "const": "Typst",
           "type": "string"
+        },
+        {
+          "const": "Latex",
+          "type": "string"
         }
       ]
     },

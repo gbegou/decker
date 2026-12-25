@@ -443,7 +443,7 @@
       </aside>
     {/if}
     {#if view.source}
-      <section class="source" data-pane="source"><SourcePanel document={presentation} markdown={false} title="slideSource.title" followed={thingOfSlides(presentation.selection, presentation.slide)} sought={view.sought} ongo={(thing) => presentation.go(thing.slide, thing.element)} /></section>
+      <section class="source" data-pane="source"><SourcePanel document={presentation} markdown={false} latex={false} title="slideSource.title" followed={thingOfSlides(presentation.selection, presentation.slide)} sought={view.sought} ongo={(thing) => presentation.go(thing.slide, thing.element)} /></section>
     {/if}
     <main>
       <div class="stage" data-pane="text"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} onleave={() => presentation.design !== null && commands.choose("editLayouts")} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>

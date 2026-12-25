@@ -34,9 +34,9 @@ This is where to do what has no button yet.
 The text of the paragraph, equation or figure with the cursor is marked. A click in the text takes the pages there.
 **Show in source**, in the menu of the right mouse button on a page, opens the panel at that place.
 
-**Typst**, at the top of the panel, shows what [the Typst export](export.md#typst-projects) writes, a moment after each
-change. It follows the cursor in the same way. It can be read but not edited: decker writes it from the document.
-**Copy** copies the whole text.
+**Typst** and **LaTeX**, at the top of the panel, show what [the Typst export](export.md#typst-projects) and
+[the LaTeX export](export.md) write, a moment after each change. They follow the cursor in the same way. They can
+be read but not edited: decker writes them from the document. **Copy** copies the whole text.
 
 ![The Typst of the document, at the equation with the cursor](../images/write-source-typst.png)
 

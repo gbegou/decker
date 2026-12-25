@@ -18,7 +18,7 @@ use decker_container::{Area, Working};
 use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::{families_for_text, Engine, Files};
 
-use crate::exchange::{export, export_pdf, import, outline, pdf_check, picture_from};
+use crate::exchange::{export, export_pdf, import, outline, pdf_check, picture_from, source_view};
 use crate::macros::Macros;
 use crate::messages::{Call, Now, OpenedKind, Push, Reply, SessionId};
 use crate::saving::repacked_by;
@@ -539,7 +539,10 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
-            Call::SourceView { session, form } => (session, source_view(Arc::clone(&self.engine), form)),
+            Call::SourceView { session, form } => {
+                let engine = Arc::clone(&self.engine);
+                (session, Box::new(move |open| source_view(open, &engine, form)))
+            }
             Call::Find { session, query } => {
                 (session, Box::new(move |open| Reply::Found(open.document().find(&query))))
             }
@@ -600,11 +603,6 @@ impl Host {
         };
         self.question(id, question)
     }
-}
-
-/// What gives a source of a document.
-fn source_view(engine: Arc<Engine>, form: decker_session::SourceForm) -> Question {
-    Box::new(move |open| open.source_view(&engine, form).map_or_else(Reply::Failed, Reply::SourceView))
 }
 
 /// What a document shows now, for a window that opens on it.

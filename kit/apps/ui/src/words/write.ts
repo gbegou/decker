@@ -60,6 +60,7 @@ export const write = {
   "source.form": label("Source format"),
   "source.file": option("decker"),
   "source.typst": option("Typst"),
+  "source.latex": option("LaTeX"),
   "source.keptIn": status("File: {file}"),
   "source.readOnly": hint("Read-only: decker writes this text from the document."),
   "source.copy": command("Copy"),

@@ -103,6 +103,28 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
     pictured
 }
 
+/// The document as [`as_pictures`] gives it, without making the pictures: for a text that names them and is
+/// only read. One whose file is not in the folder `from` keeps its name, as there.
+pub(crate) fn named<'a>(document: &'a Document, from: &Path, kind: Kind) -> Cow<'a, Document> {
+    let mut named = Cow::Borrowed(document);
+    for block in document.blocks() {
+        let BlockKind::Figure(figure) = &block.kind else { continue };
+        let mut changed = figure.clone();
+        for picture in changed.pictures.iter_mut().filter(|picture| kind.converts(picture)) {
+            let file = if picture.is_drawing() { drawing_file(&picture.source) } else { picture.source.clone() };
+            if from.join(file).is_file() {
+                picture.source = drawing_picture(&picture.source, extension(kind));
+            }
+        }
+        if changed != *figure {
+            let set = Operation::SetKind { block: block.id, kind: BlockKind::Figure(changed) };
+            // The block is in the document: setting its content cannot fail.
+            let _ = named.to_mut().apply(set);
+        }
+    }
+    named
+}
+
 /// The ending of the name of a picture of a kind.
 fn extension(kind: Kind) -> &'static str {
     match kind {

@@ -3,4 +3,4 @@
 /**
  * Which source of a document or a presentation is asked for.
  */
-export type SourceForm = "Decker" | "Typst";
+export type SourceForm = "Decker" | "Typst" | "Latex";

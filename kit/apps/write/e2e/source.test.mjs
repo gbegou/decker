@@ -1,5 +1,5 @@
 // decker Write from end to end: the Source panel. What decker keeps can be edited, what the Typst
-// export writes can be read and copied, and both follow the cursor of the pages.
+// and LaTeX exports write can be read and copied, and all follow the cursor of the pages.
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -79,6 +79,32 @@ test("the Typst of the export is read, copied, and leads back to the page", asyn
   await page.close();
 });
 
+test("the LaTeX of the export is read, copied, and leads back to the page", async () => {
+  const page = await opened(rig);
+  await pane(page).getByRole("button", { name: "LaTeX", exact: true }).click();
+  await isMarked(page, "\\section{End}");
+  await until(() => seen(page), "the heading to be in view");
+  await pane(page).getByText("Read-only: decker writes this text from the document.").waitFor();
+  await pane(page).getByRole("button", { name: "Copy", exact: true }).click();
+  await page.getByText("Source copied").waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /^\\documentclass/);
+  assert.match(copied, /\\label\{eq:energy\}[^]*\\section\{End\}\n\nSee \\autoref\{eq:energy\}\.\n\n\\end\{document\}\n$/);
+
+  await pane(page).locator(".cm-line", { hasText: "See \\autoref{eq:energy}." }).click();
+  await isMarked(page, "See \\autoref{eq:energy}.");
+  await pane(page).locator(".cm-line", { hasText: "E = m c^2" }).click();
+  await page.getByRole("region", { name: "Equation properties" }).or(page.locator(".selected")).first().waitFor();
+  await page.keyboard.type("zzz");
+  assert.ok(!(await pane(page).innerText()).includes("zzz"));
+
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("ing");
+  await isMarked(page, "\\section{Ending}");
+  await page.close();
+});
+
 test("the menu of the page shows a place in the source", async () => {
   const { page } = await rig.open(LONG);
   const sheet = await page.locator(".sheet").first().boundingBox();
@@ -136,7 +162,7 @@ test("a paragraph inside a theorem is marked on its own, and leads to its place 
   const { page } = await rig.open(text);
   await page.keyboard.press("Control+Alt+s");
   // The lines are marked whole: in Typst, the bracket of the theorem closes on the last.
-  for (const [form, line] of [["decker", "And it falls."], ["Typst", "And it falls.]"]]) {
+  for (const [form, line] of [["decker", "And it falls."], ["Typst", "And it falls.]"], ["LaTeX", "And it falls."]]) {
     await pane(page).getByRole("button", { name: form, exact: true }).click();
     await pane(page).locator(".cm-line", { hasText: "And it falls." }).click({ position: { x: 40, y: 8 } });
     await isMarked(page, line);

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "627a3c1018183ef9"
+SCHEMA_FINGERPRINT = "e516ea16a56c6a09"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -6246,7 +6246,7 @@ class SourceFile(t.TypedDict):
     start: int
 
 
-SourceForm = t.Literal["Decker", "Typst"]
+SourceForm = t.Literal["Decker", "Typst", "Latex"]
 
 
 class _SourcePlace_Optional(t.TypedDict, total=False):

@@ -3,7 +3,7 @@
 
 use crate::messages::{ExportFormat, OutlineEntry, Reply};
 use decker_doc::{BlockKind, Part};
-use decker_session::{Folder, PdfChoices};
+use decker_session::{Folder, PdfChoices, SourceForm};
 use decker_typeset::Engine;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -110,6 +110,17 @@ pub(crate) fn export(
         Ok(problems) => Reply::Exported(problems),
         Err(error) => Reply::Failed(error.to_string()),
     }
+}
+
+/// A source of a document, as the Source panel shows it. The LaTeX is what [`export`] writes: the session
+/// does not know the other formats, so it is written here.
+pub(crate) fn source_view(open: &decker_session::OpenDocument, engine: &Engine, form: SourceForm) -> Reply {
+    if form != SourceForm::Latex {
+        return open.source_view(engine, form).map_or_else(Reply::Failed, Reply::SourceView);
+    }
+    let notations = open.companions().notations.as_ref();
+    let (text, places) = decker_convert::latex::source_to_show(open.document(), notations, open.folder().path());
+    Reply::SourceView(open.view_of(text, places))
 }
 
 /// Reads a file of another format as a new document in the folder `path`; a

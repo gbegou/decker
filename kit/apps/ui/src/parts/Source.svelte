@@ -1,7 +1,7 @@
 <!--
   A source of what is open, in a code editor: the text of its file (Markdown for a document),
-  which can be edited, or what the Typst export writes, which can only be read. SourcePanel.svelte
-  puts it under the switch between the two.
+  which can be edited, or what the Typst or LaTeX export writes, which can only be read.
+  SourcePanel.svelte puts it under the switch between them.
 
   This is another view of the same session as the pages. What is typed here is sent to
   the session, which reads it and changes the document to match (as one step that can
@@ -70,8 +70,8 @@
 
   /** How long after the last key the text is sent, in milliseconds. */
   const PAUSE = 300;
-  /** How long after a change on the pages a Typst source is written again: it is written whole. */
-  const TYPST_PAUSE = 500;
+  /** How long after a change on the pages the source of an export is written again: it is written whole. */
+  const EXPORT_PAUSE = 500;
 
   /** Whether the text can be edited. */
   const editable = $derived(form === "Decker");
@@ -235,7 +235,7 @@
   $effect(() => {
     // Reading `revision` is what makes this run again when the document changes.
     void document.revision;
-    const timer = setTimeout(() => void fill(), editable ? 0 : TYPST_PAUSE);
+    const timer = setTimeout(() => void fill(), editable ? 0 : EXPORT_PAUSE);
     return () => clearTimeout(timer);
   });
 
