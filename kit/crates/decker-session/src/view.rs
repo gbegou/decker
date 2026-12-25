@@ -266,6 +266,11 @@ impl View {
         self.ground.as_ref().map(|ground| ground.document())
     }
 
+    /// What came out of the last whole typesetting; `None` before the first run.
+    pub(crate) fn typeset(&self) -> Option<&decker_typeset::Typeset> {
+        self.ground.as_ref().map(|ground| ground.typeset())
+    }
+
     /// The compiled pages, for an export to PDF; `None` before the first run. They are those
     /// last typeset whole: what is typed since is not on them.
     pub fn compiled(&self) -> Option<&Compiled> {

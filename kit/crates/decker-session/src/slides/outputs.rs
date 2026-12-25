@@ -66,6 +66,11 @@ impl OpenPresentation {
         (files, Options { pages, output, ..options })
     }
 
+    /// What came out of the last whole typesetting of the canvas; `None` before the first.
+    pub(crate) fn last_typeset(&self) -> Option<&decker_typeset::slides::Typeset> {
+        self.view.typeset()
+    }
+
     /// The words a PDF would give to a formula of this presentation; `None` for one that Typst
     /// refuses.
     pub fn say_formula(&self, engine: &Engine, source: &str) -> Option<String> {

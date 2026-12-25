@@ -149,6 +149,7 @@ Ctrl and **⌥** for Alt.
 | Notations |  | Open the notation manager, to add, edit, import and insert notations and acronyms. It opens in its own window, or beside the pages when docked. |
 | Versions |  | Show or hide the versions of the document, to save, compare or restore one. |
 | Problems |  | Show or hide the errors and warnings about the document. |
+| Show labels |  | Show labels and index entries in the margin. They are never printed. |
 | Next panel | `F6` | Move the keyboard to the next panel. Escape goes back to the text. |
 | Previous panel | `Shift+F6` | Move the keyboard to the previous panel. Escape goes back to the text. |
 | Zoom in | `Ctrl++` | Show the page or the slide larger. |

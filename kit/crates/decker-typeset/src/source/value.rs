@@ -5,6 +5,8 @@
 //! written and what must be escaped in it; `content.rs` is the markup side. Each may hold the
 //! other.
 
+use typst::layout::Abs;
+
 use super::content::{Content, Piece, Sink};
 use super::escape;
 
@@ -134,7 +136,7 @@ impl Value {
             Value::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
             Value::Int(value) => out.push_str(&value.to_string()),
             Value::Float(value) => number(*value, "", out),
-            Value::Pt(value) => number(*value, "pt", out),
+            Value::Pt(value) => length(*value, out),
             Value::Em(value) => number(*value, "em", out),
             Value::Percent(value) => number(*value, "%", out),
             Value::Fr(value) => number(*value, "fr", out),
@@ -174,6 +176,21 @@ fn number(value: f64, unit: &str, out: &mut String) {
         out.push_str(&format!("({value}{unit})"));
     } else {
         out.push_str(&format!("{value}{unit}"));
+    }
+}
+
+/// Writes a length in points, or in millimeters when it was given so: `210mm` rather than
+/// `595.2755905511812pt`. Only when Typst reads both as one length: the unit is for whoever reads
+/// the source, and nothing moves on the page.
+fn length(points: f64, out: &mut String) {
+    let is_long = |value: f64| (value * 1000.0).round() / 1000.0 != value;
+    let millimeters = (Abs::pt(points).to_mm() * 100.0).round() / 100.0;
+    // What is left between the two is the last figure of the computer's own numbers.
+    let apart = (Abs::mm(millimeters) - Abs::pt(points)).to_raw().abs();
+    if points.is_finite() && is_long(points) && apart < 1e-9 {
+        number(millimeters, "mm", out);
+    } else {
+        number(points, "pt", out);
     }
 }
 
@@ -305,5 +322,33 @@ impl From<Content> for Value {
 impl From<Vec<Value>> for Value {
     fn from(values: Vec<Value>) -> Value {
         Value::Array(values)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_length_is_written_in_the_unit_it_was_given_in_when_nothing_moves() {
+        let written = |points: f64| {
+            let mut out = String::new();
+            Value::Pt(points).write(&mut out, &mut Sink::default());
+            out
+        };
+        let mm = 72.0 / 25.4;
+        for (points, wanted) in [
+            (210.0 * mm, "210mm"),
+            (297.0 * mm, "297mm"),
+            (12.5 * mm, "12.5mm"),
+            (-10.0 * mm, "(-10mm)"),
+            (612.0, "612pt"),
+            (25.2, "25.2pt"),
+            // Near a millimeter, and not one.
+            (28.3465, "28.3465pt"),
+            (100.0 / 3.0, "33.333333333333336pt"),
+        ] {
+            assert_eq!(written(points), wanted);
+        }
     }
 }

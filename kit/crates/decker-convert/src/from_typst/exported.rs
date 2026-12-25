@@ -166,7 +166,13 @@ impl Importer<'_> {
             }
             "decker.appendices" | "decker.appendices.with" => self.appendix_next = true,
             "decker.main-matter" | "decker.main-matter.with" => {}
-            _ => return self.exported && written.trim_start_matches('#') == "show ref: box",
+            // The other rules decker writes at the start.
+            _ => {
+                let written = written.trim_start_matches('#');
+                let letters =
+                    written.starts_with("show regex(") && name.is_empty() && written.contains(": set text(font: ");
+                return self.exported && (written == "show ref: box" || letters);
+            }
         }
         true
     }
@@ -415,11 +421,15 @@ impl Importer<'_> {
     }
 }
 
-/// What is cut off the edges of a picture, in points: `(left: 10pt, bottom: 0pt, …)`.
+/// What is cut off the edges of a picture, in points: `(left: 10pt, bottom: 5mm, …)`. decker writes
+/// lengths in these two units.
 fn crop(value: ast::Expr) -> Crop {
     let sides = pairs(value);
     let side = |name: &str| match named(&sides, name) {
-        Some(ast::Expr::Numeric(length)) => length.get().0,
+        Some(ast::Expr::Numeric(length)) => match length.get() {
+            (value, ast::Unit::Mm) => value * 72.0 / 25.4,
+            (value, _) => value,
+        },
         _ => 0.0,
     };
     Crop { left: side("left"), bottom: side("bottom"), right: side("right"), top: side("top") }

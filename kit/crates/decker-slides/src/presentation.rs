@@ -207,6 +207,18 @@ impl Presentation {
         self.elements(&container)?.get(index)
     }
 
+    /// Whether an element is on a slide (or in a group that is), and not of a layout or a theme.
+    pub fn is_on_a_slide(&self, id: ElementId) -> bool {
+        let mut at = id;
+        loop {
+            match self.locate(at) {
+                Some((Container::Slide(_), _)) => return true,
+                Some((Container::Group(group), _)) => at = group,
+                _ => return false,
+            }
+        }
+    }
+
     /// Where an element is: the list that holds it and its rank in that list.
     pub fn locate(&self, id: ElementId) -> Option<(Container, usize)> {
         let slides = self.slides.iter().map(|slide| (Container::Slide(slide.id), &slide.elements));

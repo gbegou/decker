@@ -409,9 +409,14 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   reach(problem: Diagnostic): (() => void) | null {
     const place = problem.place;
     if (place.type !== "Slide") return null;
-    const { slide, element } = place.value;
+    return () => this.go(place.value.slide, place.value.element);
+  }
+
+  /** Shows a slide, with one of its elements selected. */
+  go(slide: SlideId | null, element: ElementId | null): void {
+    if (slide === null) return;
     const container = { type: "Slide" as const, value: slide };
-    return () => this.select({ type: "Elements", value: { container, elements: element === null ? [] : [element] } });
+    this.select({ type: "Elements", value: { container, elements: element === null ? [] : [element] } });
   }
 
   /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */

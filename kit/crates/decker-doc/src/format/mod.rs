@@ -73,14 +73,15 @@ mod text_blocks;
 mod tests;
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use decker_text::markdown::Names;
 
-use crate::block::{Block, BlockKind};
+use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
 use crate::operation::Operation;
 
-use blocks::{read_blocks, write_blocks, Draft, Reader};
+use blocks::{read_blocks, write_blocks, Draft, Placed, Reader};
 pub use files::{join, read_again, write_files, ChapterFault, Joined, Texts};
 
 /// Why a file could not be read or written.
@@ -105,21 +106,60 @@ pub enum FormatError {
 /// [`FormatError::WriteHeader`] if the header cannot be put in TOML, which no value of
 /// [`crate::Metadata`] is known to cause.
 pub fn write(document: &Document) -> Result<String, FormatError> {
+    Ok(write_placed(document)?.0)
+}
+
+/// A block, and its place in the text of the file, in bytes.
+pub type Place = (BlockId, Range<usize>);
+
+/// Writes a document as [`write()`] does, and gives the place of each block in the text, in
+/// bytes: what a view of the source needs to show where the cursor of the pages is. A block
+/// inside another (a paragraph of a theorem) has the place of the whole.
+///
+/// # Errors
+///
+/// As [`write()`].
+///
+/// ```
+/// use std::collections::BTreeSet;
+///
+/// let document = decker_doc::format::read("# Tides\n\nHigh *water*.\n", &BTreeSet::new())?;
+/// let (text, places) = decker_doc::format::write_placed(&document)?;
+/// assert_eq!(&text[places[1].1.clone()], "High *water*.");
+/// # Ok::<(), decker_doc::format::FormatError>(())
+/// ```
+pub fn write_placed(document: &Document) -> Result<(String, Vec<Place>), FormatError> {
     let header = header::write(document, &document.comments)?;
-    Ok(assembled(header, files::body(document, files::Chapters::Inside)))
+    let (lines, places) = files::body_placed(document, files::Chapters::Inside);
+    Ok(assembled_placed(header, lines, places))
 }
 
 /// The text of a file: its header, then its lines after an empty one.
 fn assembled(header: String, lines: Vec<String>) -> String {
+    assembled_placed(header, lines, Vec::new()).0
+}
+
+/// As [`assembled`], with the lines of the blocks made places in the text.
+fn assembled_placed(header: String, lines: Vec<String>, places: Vec<Placed>) -> (String, Vec<Place>) {
     let mut out = header;
     if !out.is_empty() && !lines.is_empty() {
         out.push('\n');
     }
+    let mut starts = Vec::with_capacity(lines.len());
     for line in lines {
+        starts.push(out.len());
         out.push_str(&line);
         out.push('\n');
     }
-    out
+    // The line end after the last line of a block is not of it.
+    let at = |line: usize| starts.get(line).copied().unwrap_or(out.len());
+    let in_bytes = |lines: Range<usize>| at(lines.start)..at(lines.end).saturating_sub(1).max(at(lines.start));
+    let places = places.into_iter().map(|(block, lines)| (block, in_bytes(lines)));
+    let mut places: Vec<_> = places.collect();
+    for (_, place) in &mut places {
+        place.end = place.start + out[place.clone()].trim_end().len();
+    }
+    (out, places)
 }
 
 /// Writes one block as it is in the file, without what surrounds it: what a program that

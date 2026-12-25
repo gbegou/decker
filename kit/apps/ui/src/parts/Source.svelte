@@ -1,5 +1,7 @@
 <!--
-  The document as source: its Markdown, with Typst formulas, in a code editor.
+  A source of what is open, in a code editor: the text of its file (Markdown for a document),
+  which can be edited, or what the Typst export writes, which can only be read. SourcePanel.svelte
+  puts it under the switch between the two.
 
   This is another view of the same session as the pages. What is typed here is sent to
   the session, which reads it and changes the document to match (as one step that can
@@ -9,15 +11,24 @@
   editor its text is never replaced under the fingers; when it leaves, the text is
   read again from the session, which also tidies it (one sentence per line…).
 
+  The text of what the cursor of the pages is in is marked, and kept in view; a click in the
+  text takes the pages there. The session says where everything is (document/sourcePlaces.ts).
+
   The editor is CodeMirror (https://codemirror.net).
 -->
 <script lang="ts">
+  import { difference, placeAt, placeOf, sameThing, type SourceThing } from "../document/sourcePlaces";
   import type { Unsent } from "../document/unsent";
   import { markdown } from "@codemirror/lang-markdown";
   import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+  import { EditorState, StateEffect, StateField } from "@codemirror/state";
+  import { Decoration, type DecorationSet } from "@codemirror/view";
   import { tags } from "@lezer/highlight";
   import { EditorView, basicSetup } from "codemirror";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
+  import type { SourceForm } from "../wire/SourceForm";
+  import type { SourcePlace } from "../wire/SourcePlace";
+  import type { SourceView } from "../wire/SourceView";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
 
@@ -30,8 +41,8 @@
     modified: boolean;
     /** The number of its state: the text is read again when it moves. */
     revision: number;
-    /** Its source as it is now. */
-    source(): Promise<string>;
+    /** One of its sources as it is now; `null` while there is none. */
+    sourceView(form: SourceForm): Promise<SourceView | null>;
     /** Makes it what this source describes. */
     setSource(text: string): void;
     /** Where this editor says how to send what it holds back. */
@@ -44,13 +55,24 @@
     markdown?: boolean;
     /** What the editor is called, for a screen reader. */
     title?: keyof Words;
-    /** Where the editor opens in the text it is given: at what the window shows. Default: the start. */
-    start?: (text: string) => number;
+    /** Which source. Another one is another editor. */
+    form?: SourceForm;
+    /** What the cursor of the pages is in: its text is marked and in view. */
+    followed?: SourceThing | null;
+    /** Grows each time the person asks to be shown the text of it ("Show in source"). */
+    sought?: number;
+    /** Called with what was clicked in the text. */
+    ongo?: (thing: SourceThing) => void;
   }
-  let { document, markdown: isMarkdown = true, title = "source.title", start = () => 0 }: Props = $props();
+  let { document, markdown: isMarkdown = true, title = "source.title", form = "Decker", followed = null, sought = 0, ongo }: Props = $props();
 
   /** How long after the last key the text is sent, in milliseconds. */
   const PAUSE = 300;
+  /** How long after a change on the pages a Typst source is written again: it is written whole. */
+  const TYPST_PAUSE = 500;
+
+  /** Whether the text can be edited. */
+  const editable = $derived(form === "Decker");
 
   /** The colors of the source: names of `theme.css`, so that they follow the dark theme. */
   const COLORS = HighlightStyle.define([
@@ -69,6 +91,60 @@
   let waiting: ReturnType<typeof setTimeout> | undefined;
   /** Whether this component is putting text in the editor itself (not the person). */
   let filling = false;
+  /** Where everything is in the text. */
+  let places: SourcePlace[] = [];
+  /** What was just clicked in the text: the pages go there, and the text stays where it is. */
+  let went: SourceThing | null = null;
+
+  /** Says which lines are marked, from one place to another. */
+  const marked = StateEffect.define<{ from: number; to: number } | null>();
+  /** The lines marked: those of what the cursor of the pages is in. */
+  const marks = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(before, change) {
+      let now = before.map(change.changes);
+      for (const effect of change.effects) {
+        if (!effect.is(marked)) continue;
+        const lines = [];
+        if (effect.value) {
+          const { doc } = change.state;
+          const last = doc.lineAt(effect.value.to).number;
+          for (let at = doc.lineAt(effect.value.from).number; at <= last; at++) {
+            lines.push(Decoration.line({ class: "cm-followed" }).range(doc.line(at).from));
+          }
+        }
+        now = Decoration.set(lines);
+      }
+      return now;
+    },
+    provide: (field) => EditorView.decorations.from(field),
+  });
+
+  /** The whole text, for the clipboard. */
+  export function text(): string {
+    return view?.state.doc.toString() ?? "";
+  }
+
+  /** Marks the text of what the cursor of the pages is in, and brings its start in view (`show`). */
+  function mark(show: boolean): void {
+    if (!view) return;
+    const place = placeOf(places, followed);
+    const length = view.state.doc.length;
+    const at = place && { from: Math.min(place.start, length), to: Math.min(place.end, length) };
+    const effects: StateEffect<unknown>[] = [marked.of(at)];
+    if (show && at) effects.push(EditorView.scrollIntoView(at.from, { y: "nearest", yMargin: 48 }));
+    view.dispatch({ effects });
+  }
+
+  /** Goes on the pages to what is at the caret of this editor, after a click. */
+  function go(): void {
+    const at = view?.state.selection.main;
+    if (!at?.empty || !ongo) return;
+    const place = placeAt(places, at.head);
+    if (!place) return;
+    went = place;
+    ongo(place);
+  }
 
   /** Sends the text now, if some was typed since it was last sent. */
   function send(): void {
@@ -80,11 +156,18 @@
 
   /** Puts the text of the session in the editor, unless it is the same already. */
   async function fill(): Promise<void> {
-    const text = await document.source();
-    if (!view || text === view.state.doc.toString()) return;
-    filling = true;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
-    filling = false;
+    const found = await document.sourceView(form);
+    if (!view || !found) return;
+    const changes = difference(view.state.doc.toString(), found.text);
+    // Never under the fingers: the places of a text being typed move with it instead.
+    if (changes && editable && (view.hasFocus || waiting !== undefined)) return;
+    if (changes) {
+      filling = true;
+      view.dispatch({ changes });
+      filling = false;
+    }
+    places = found.places;
+    mark(!view.hasFocus);
   }
 
   onMount(() => {
@@ -93,12 +176,21 @@
       extensions: [
         basicSetup,
         syntaxHighlighting(COLORS),
-        isMarkdown ? markdown() : [],
+        isMarkdown && editable ? markdown() : [],
+        // The keyboard still goes in it, to select and to search.
+        editable ? [] : EditorState.readOnly.of(true),
+        marks,
+        EditorView.domEventHandlers({
+          // The editor moves its caret first.
+          mouseup: () => void setTimeout(go),
+        }),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ "aria-label": say(title) }),
         // Called after every change of the editor's state.
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !filling) {
+            const moved = (at: number, side: 1 | -1) => update.changes.mapPos(at, side);
+            places = places.map((place) => ({ ...place, start: moved(place.start, -1), end: moved(place.end, 1) }));
             clearTimeout(waiting);
             waiting = setTimeout(send, PAUSE);
             // Known at once, so that "Save" is offered before the text is sent.
@@ -112,10 +204,12 @@
         }),
       ],
     });
+    // It opens at what the pages show.
     void fill().then(() => {
-      if (!view) return;
-      const at = Math.min(start(view.state.doc.toString()), view.state.doc.length);
-      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 8 }) });
+      const place = placeOf(places, followed);
+      if (!view || !place) return;
+      const at = Math.min(place.start, view.state.doc.length);
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 48 }) });
     });
     // A save asked while the text waits for a pause takes the text as it is.
     released = document.unsent.hold(send);
@@ -133,7 +227,22 @@
   $effect(() => {
     // Reading `revision` is what makes this run again when the document changes.
     void document.revision;
-    if (view && !view.hasFocus) void fill();
+    const timer = setTimeout(() => void fill(), editable ? 0 : TYPST_PAUSE);
+    return () => clearTimeout(timer);
+  });
+
+  // The cursor of the pages moved: the text follows it, but for a move that came from the text.
+  $effect(() => {
+    const thing = followed;
+    untrack(() => {
+      mark(!sameThing(thing, went));
+      went = null;
+    });
+  });
+
+  // "Show in source": the text is shown, also when it was marked already.
+  $effect(() => {
+    if (sought > 0) untrack(() => mark(true));
   });
 </script>
 
@@ -169,6 +278,9 @@
   }
   .source :global(.cm-cursor) {
     border-left-color: var(--accent);
+  }
+  .source :global(.cm-followed) {
+    background: var(--accent-soft);
   }
   /* The editor marks its own rule for the focused selection as stronger than any other. */
   .source :global(.cm-editor .cm-selectionBackground) {

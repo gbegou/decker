@@ -21,8 +21,10 @@
   import { drawn } from "../document/sheet";
   import { caretOf, underlines, visiblePages } from "../document/spelling";
   import { isPicture } from "../slides/pictures";
+  import type { LabelMark } from "../wire/LabelMark";
   import type { TitlePart } from "../wire/TitlePart";
   import { say } from "../words/words";
+  import PageLabels from "./PageLabels.svelte";
   import Offers from "./Offers.svelte";
 
   interface Props {
@@ -43,8 +45,10 @@
     oncontext?: (x: number, y: number) => void;
     /** Called when the person clicks the title block, which is written in a panel and not on the page. */
     ontitle?: (part: TitlePart) => void;
+    /** Called with a label of the margin that was clicked; without it, none are written. */
+    onlabel?: (mark: LabelMark) => void;
   }
-  let { document, zoom, fits = $bindable(1), reading = $bindable(0), readonly = false, oncontext, ontitle }: Props = $props();
+  let { document, zoom, fits = $bindable(1), reading = $bindable(0), readonly = false, oncontext, ontitle, onlabel }: Props = $props();
 
   const mac = onMac();
 
@@ -151,6 +155,15 @@
     const wanted = document.spell.on && document.spell.words.size > 0;
     if (!range || !wanted) return;
     const timer = setTimeout(() => void document.spell.refresh(range[0], range[1]), 120);
+    return () => clearTimeout(timer);
+  });
+
+  // So are the labels in the margin.
+  $effect(() => {
+    void document.revision;
+    const range = visible;
+    if (!range || !document.labels.on) return;
+    const timer = setTimeout(() => void document.labels.refresh(range[0], range[1]), 120);
     return () => clearTimeout(timer);
   });
 
@@ -409,6 +422,9 @@
             ></div>
           {/if}
         {/each}
+        {#if document.labels.on && onlabel}
+          <PageLabels marks={document.labels.marks} page={index} {scale} onopen={onlabel} />
+        {/if}
         {#each document.found.boxes as box}
           {#if box.page === index}
             <div

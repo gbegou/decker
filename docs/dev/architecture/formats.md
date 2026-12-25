@@ -51,6 +51,12 @@ project is for people, so it is written a second time from the same tree (`decke
 | Writing | `source/readable.rs` | `*bold*`, `@fig:tank`, `= Title <sec:x>`, one argument to a line |
 | Checking | `alike.rs`, `exported.rs` | the two are typeset, and every letter, line and picture must be at the same place |
 
+**Lengths** are written as they were given (`210mm`) when Typst reads both as the same length; both sources do it, so
+they stay one. **Other scripts** are printed with a font Typst alone would not choose: `borrowed.rs` writes a rule for
+those letters, `#show regex("…"): set text(font: "Noto Serif Thai")`. A rule, and not one font more with `covers` in the
+lists of fonts: titles, code and each box of a slide have a list of their own. When the pages with these rules are not
+the same, the source is written without them.
+
 When the pages differ, the exact source is exported instead, and the log says so: an ugly file is better than a wrong
 one. `tests/readable.rs` fails when this happens for a sample. `tests/outside/run.sh typst` compares the pages drawn
 by Typst's own command with decker's.

@@ -31,6 +31,7 @@ import { planPaste, type PasteMode } from "./clipboard";
 import { readLatex } from "./latex";
 import { openSession } from "../session/openFile.svelte";
 import { DocumentCalls } from "./calls";
+import { LabelMarks } from "./labelMarks.svelte";
 import { mergePages, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
 import { FoundMarks } from "./found.svelte";
@@ -83,6 +84,8 @@ export class OpenDocument extends DocumentCalls {
   readonly spell: DocumentSpell;
   /** The marks under what the find bar found. */
   readonly found: FoundMarks;
+  /** The labels in the margin of the pages, while they show. */
+  readonly labels: LabelMarks;
 
   /** Whether the session was closed (by the window that opened it): see `follow`. */
   closed = $state(false);
@@ -103,6 +106,7 @@ export class OpenDocument extends DocumentCalls {
     super(backend, session, path);
     this.spell = new DocumentSpell(backend, session);
     this.found = new FoundMarks(backend, session);
+    this.labels = new LabelMarks(backend, session);
   }
 
   /**

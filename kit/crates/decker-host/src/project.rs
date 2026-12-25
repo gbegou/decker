@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use decker_session::{ProjectRequest, ProjectSession};
+use decker_session::{ProjectRequest, ProjectSession, SourceView};
 
 use crate::host::Host;
 use crate::messages::{Call, OpenedKind, Push, Reply};
@@ -47,6 +47,11 @@ impl Host {
             Call::Source { session } if projects.contains_key(&session) => {
                 let source = projects[&session].ask(|project| project.source().to_string());
                 return Ok(Reply::Source(source.unwrap_or_default()));
+            }
+            Call::SourceView { session, .. } if projects.contains_key(&session) => {
+                // Its source is all there is: another form of it, or places in it, are not known.
+                let source = projects[&session].ask(|project| project.source().to_string());
+                return Ok(Reply::SourceView(SourceView { text: source.unwrap_or_default(), places: Vec::new() }));
             }
             Call::ExportPdf { session, path, choices } if projects.contains_key(&session) => {
                 let pdf = projects[&session].ask(move |project| project.pdf(&choices));

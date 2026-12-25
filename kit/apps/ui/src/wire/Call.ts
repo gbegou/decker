@@ -28,6 +28,7 @@ import type { SlideId } from "./SlideId";
 import type { SlideInput } from "./SlideInput";
 import type { SlideSelection } from "./SlideSelection";
 import type { SlidesPdf } from "./SlidesPdf";
+import type { SourceForm } from "./SourceForm";
 import type { SpellPlace } from "./SpellPlace";
 import type { Spelled } from "./Spelled";
 import type { VersionId } from "./VersionId";
@@ -156,7 +157,19 @@ session: SessionId,
 /**
  * The block.
  */
-block: BlockId, } } | { "type": "Whole", "value": { 
+block: BlockId, } } | { "type": "LabelMarks", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The first page, from 0.
+ */
+first: number, 
+/**
+ * The last page.
+ */
+last: number, } } | { "type": "Whole", "value": { 
 /**
  * The session.
  */
@@ -185,7 +198,15 @@ keys: Array<string>, } } | { "type": "Source", "value": {
 /**
  * The session.
  */
-session: SessionId, } } | { "type": "SetSource", "value": { 
+session: SessionId, } } | { "type": "SourceView", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Which source.
+ */
+form: SourceForm, } } | { "type": "SetSource", "value": { 
 /**
  * The session.
  */

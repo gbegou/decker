@@ -117,6 +117,9 @@ pub struct Options {
     /// The numbers to print, in a document whose numbers wait to be updated; `None` for those the
     /// document has, which Typst counts.
     pub held: Option<Held>,
+    /// The letters of other scripts, by the font they are printed with: a source to export names it
+    /// for them. What decker typesets itself finds that font again.
+    pub scripts: BTreeMap<String, BTreeSet<char>>,
 }
 
 /// The forms of an acronym: its short and long form in the document's language, and in
@@ -350,10 +353,19 @@ pub fn write(document: &Document, options: &Options) -> Written {
 /// # Ok::<(), decker_doc::format::FormatError>(())
 /// ```
 pub fn write_readable(document: &Document, options: &Options) -> String {
-    let mut source = content(document, options).0.readable();
+    write_readable_placed(document, options).0
+}
+
+/// As [`write_readable`], with the place of each block, in bytes. A block inside another (a
+/// paragraph of a theorem) is not told apart from it.
+pub fn write_readable_placed(document: &Document, options: &Options) -> (String, Vec<(BlockId, Range<usize>)>) {
+    let (content, writer) = content(document, options);
+    let (mut source, parts) = content.readable(&crate::borrowed::rules(&options.scripts));
     source.truncate(source.trim_end().len());
     source.push('\n');
-    source
+    let regions = parts.into_iter().flat_map(|part| part.regions);
+    let places = regions.filter_map(|(range, tag)| Some((*writer.blocks.get(tag)?, range)));
+    (source, places.collect())
 }
 
 /// A document as a tree of Typst, and the writer that made it.

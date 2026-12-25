@@ -57,6 +57,9 @@ A file for a blind review can be PDF/A (its date is then 1 January 2000), but no
 `main.typ` is made to be read and changed: `See @eq:energy`, `*bold*`, one setting to a line. `decker.typ`, beside
 it, holds the layout.
 
+Letters of other scripts (Japanese, Arabic, an emoji) are printed with a font of your computer. `main.typ` names that
+font for these letters, and the export says so: the pages are the same where the font is installed.
+
 decker can [import](import.md) the project again. The text, the labels, the figures and the tables come back. The
 layout, the comments and who made which change do not: choose the layout again.
 

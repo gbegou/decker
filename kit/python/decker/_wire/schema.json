@@ -1702,6 +1702,42 @@
         {
           "properties": {
             "type": {
+              "const": "LabelMarks",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "first": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "last": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "first",
+                "last"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Whole",
               "type": "string"
             },
@@ -1800,6 +1836,34 @@
               },
               "required": [
                 "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SourceView",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "form": {
+                  "$ref": "#/$defs/SourceForm"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "form"
               ],
               "type": "object"
             }
@@ -9283,6 +9347,53 @@
       ],
       "type": "object"
     },
+    "LabelMark": {
+      "properties": {
+        "index": {
+          "type": "boolean"
+        },
+        "margin": {
+          "format": "double",
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "page": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "panel": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "right": {
+          "type": "boolean"
+        },
+        "selection": {
+          "$ref": "#/$defs/Selection"
+        },
+        "top": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "index",
+        "selection",
+        "page",
+        "top",
+        "right",
+        "margin"
+      ],
+      "type": "object"
+    },
     "LanguageUse": {
       "properties": {
         "document": {
@@ -14611,6 +14722,25 @@
         {
           "properties": {
             "type": {
+              "const": "LabelMarks",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/LabelMark"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Whole",
               "type": "string"
             },
@@ -14682,6 +14812,22 @@
             },
             "value": {
               "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SourceView",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SourceView"
             }
           },
           "required": [
@@ -19297,6 +19443,85 @@
       "required": [
         "comments",
         "proposals"
+      ],
+      "type": "object"
+    },
+    "SourceForm": {
+      "oneOf": [
+        {
+          "const": "Decker",
+          "type": "string"
+        },
+        {
+          "const": "Typst",
+          "type": "string"
+        }
+      ]
+    },
+    "SourcePlace": {
+      "properties": {
+        "block": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "slide": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlideId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "SourceView": {
+      "properties": {
+        "places": {
+          "items": {
+            "$ref": "#/$defs/SourcePlace"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "places"
       ],
       "type": "object"
     },

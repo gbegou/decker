@@ -268,7 +268,7 @@ Kit paths are under `kit/`.
 | Tables: merge cells, cell fill, column widths | `tables.md` | **has**: the Table menu, the right click in a cell, and the cell's part of the panel (`CellPanel.svelte`) |
 | Zoom (Fit, 100 %, − +) | `editor.md` | **has**: `zoomIn`, `zoomOut`, `zoomReset` |
 | Collapse panels, fold notes | `editor.md` | **has**: `toggleSorter`, `toggleNotes`, `toggleInspector` |
-| Source of the presentation beside the slide | not in the old code | **has** (new): `toggleSlideSource` |
+| Source of the presentation beside the slide | not in the old code | **has** (new): `toggleSlideSource`, its file or the Typst of its export |
 | Transitions (cut, fade, push), hidden slides | not in the old code | **has** (new) |
 | Import warnings listed after an import | `import.md` | **has**: remarks |
 

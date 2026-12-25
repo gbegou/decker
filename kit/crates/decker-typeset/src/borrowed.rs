@@ -11,12 +11,14 @@
 //! computer may have another font), is told to the person ([`Engine::letters_apart`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::LazyLock;
 
 use fontdb::{Database, FaceInfo, Style};
-use typst::foundations::Bytes;
+use typst::foundations::{Bytes, Regex};
 use typst::layout::{Frame, FrameItem};
 use typst::text::{Coverage, Font, FontBook, FontInfo, TextItem};
 
+use crate::source::quoted;
 use crate::{Compiled, Engine};
 
 /// The families tried first, whatever else has the letter: those systems come with, made for reading.
@@ -209,6 +211,99 @@ impl Engine {
     }
 }
 
+/// The font of a text that names none, which `typst` alone starts from too.
+const TEXT_FONT: &str = "Libertinus Serif";
+
+impl Engine {
+    /// The characters of another script than that of [`TEXT_FONT`], by the family of the font they
+    /// are printed with: one of the computer, or one of decker's that has them by chance (Arabic is
+    /// in that of code). Typst alone would look for its own. Marks, and what joins characters in one
+    /// sign, are left out: they go with what is before them ([`rules`]).
+    pub(crate) fn letters_of_others(&self, compiled: &Compiled) -> BTreeMap<String, BTreeSet<char>> {
+        let borrowed: HashSet<String> = self.borrowed().fonts.iter().map(|(_, info)| info.family.clone()).collect();
+        let mut found: BTreeMap<String, BTreeSet<char>> = BTreeMap::new();
+        each_text(compiled, &mut |_, text| {
+            let family = text.font.info().family.as_str();
+            let is_borrowed = borrowed.contains(family);
+            let signs =
+                text.glyphs.iter().filter(|glyph| glyph.id != 0).filter_map(|glyph| text.text.get(glyph.range()));
+            let own: BTreeSet<char> = signs
+                .flat_map(str::chars)
+                .filter(|letter| !letter.is_ascii() && !follows(*letter))
+                .filter(|letter| match is_borrowed {
+                    true => !self.has_letter(*letter),
+                    false => {
+                        is_of_a_script(*letter)
+                            && self.family_has(family, *letter)
+                            && !self.family_has(TEXT_FONT, *letter)
+                    }
+                })
+                .collect();
+            if !own.is_empty() {
+                found.entry(family.to_string()).or_default().extend(own);
+            }
+        });
+        found
+    }
+
+    /// Whether a font is one of the computer.
+    pub(crate) fn is_borrowed(&self, family: &str) -> bool {
+        self.borrowed().fonts.iter().any(|(_, info)| info.family == family)
+    }
+}
+
+/// Whether a character is a letter of a language, and not one of those made for formulas.
+fn is_of_a_script(letter: char) -> bool {
+    letter.is_alphabetic() && !matches!(letter, '\u{2100}'..='\u{214f}' | '\u{1d400}'..='\u{1d7ff}')
+}
+
+/// The marks on a letter (an accent, the vowels of Arabic) and what joins two emoji, for a regular
+/// expression.
+const FOLLOWING: &str = r"[\p{M}\u{200d}]";
+
+/// Whether a character is only a mark on what is before it, or joins it to what follows.
+fn follows(letter: char) -> bool {
+    /// The expression, made once.
+    static MARK: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(&format!("^{FOLLOWING}$")).ok());
+    MARK.as_ref().is_some_and(|mark| mark.is_match(letter.encode_utf8(&mut [0; 4])))
+}
+
+/// The rules of a source that name the fonts borrowed, each for its letters only.
+///
+/// A rule for the letters rather than one font more in the lists: it holds in titles, in code and on
+/// slides, which each have fonts of their own.
+pub(crate) fn rules(borrowed: &BTreeMap<String, BTreeSet<char>>) -> String {
+    if borrowed.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("// Other scripts, each with the font decker printed it with.\n");
+    for (family, letters) in borrowed {
+        let letters = quoted(&format!("(?:[{}]{FOLLOWING}*)+", ranges(letters)));
+        out.push_str(&format!("#show regex({letters}): set text(font: {})\n", quoted(family)));
+    }
+    out.push('\n');
+    out
+}
+
+/// Letters as the inside of `[…]` in a regular expression: `あ-ん水`.
+fn ranges(letters: &BTreeSet<char>) -> String {
+    let mut runs: Vec<(char, char)> = Vec::new();
+    for &letter in letters {
+        match runs.last_mut() {
+            Some((_, last)) if *last as u32 + 1 == letter as u32 => *last = letter,
+            _ => runs.push((letter, letter)),
+        }
+    }
+    // What is not a letter could be read as a sign of the expression, or not be seen.
+    let one = |c: char| if c.is_alphanumeric() { c.to_string() } else { format!("\\u{{{:x}}}", c as u32) };
+    let run = |(first, last): (char, char)| match last as u32 - first as u32 {
+        0 => one(first),
+        1 => one(first) + &one(last),
+        _ => format!("{}-{}", one(first), one(last)),
+    };
+    runs.into_iter().map(run).collect()
+}
+
 /// The letters printed as empty boxes.
 pub(crate) fn missing_letters(compiled: &Compiled) -> BTreeSet<char> {
     let mut found = BTreeSet::new();
@@ -273,6 +368,22 @@ mod tests {
             FontBook::from_fonts(&Font::iter(Bytes::new(typst_assets::fonts().next().unwrap())).collect::<Vec<_>>());
         borrowed.look_for(&letters, &own);
         assert!(borrowed.fonts.iter().all(|(_, info)| !info.coverage.contains('a' as u32)));
+    }
+
+    #[test]
+    fn a_source_names_a_borrowed_font_for_its_letters_only() {
+        let rule = |letters: &str| rules(&BTreeMap::from([(String::from("Some \"font\""), letters.chars().collect())]));
+        let line = |letters: &str| rule(letters).lines().nth(1).map(String::from);
+        let wanted = |inside: &str| {
+            Some(format!(
+                "#show regex(\"(?:[{inside}][\\\\p{{M}}\\\\u{{200d}}]*)+\"): set text(font: \"Some \\\"font\\\"\")"
+            ))
+        };
+        assert_eq!(line("水あぃいぅ"), wanted("あ-ぅ水"));
+        // A sign that is not a letter is given by its number.
+        assert_eq!(line("𓀀⟦⟧"), wanted("\\\\u{27e6}\\\\u{27e7}𓀀"));
+        assert_eq!(rules(&BTreeMap::new()), "");
+        assert!(follows('\u{64e}') && follows('\u{fe0f}') && !follows('ب'));
     }
 
     #[test]

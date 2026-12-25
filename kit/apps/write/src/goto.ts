@@ -1,4 +1,4 @@
-// Going to the next misspelt word or tracked change, and back.
+// Going to the next misspelt word or tracked change, and back; to a block clicked in the source.
 //
 // F7 and Shift+F7 in decker Write: select the next (or previous) misspelt word and open its
 // menu at it, with the suggestions, as Word and LibreOffice do with their spelling pane but
@@ -9,6 +9,10 @@
 // right click on the word opens. Kept out of Editor.svelte, which is long already.
 
 import type { OpenDocument } from "$ui/document/open.svelte";
+import { thingOfDocument } from "$ui/document/sourcePlaces";
+import type { Block } from "$ui/wire/Block";
+import type { BlockId } from "$ui/wire/BlockId";
+import type { Selection } from "$ui/wire/Selection";
 import type { Position } from "$ui/wire/Position";
 import { selectionOf } from "$ui/document/review";
 import { say } from "$ui/words/words";
@@ -59,6 +63,19 @@ export async function gotoChange(document: OpenDocument, forward: boolean): Prom
   if (!selection) return;
   document.spell.say(found.wrapped ? say(forward ? "spell.wrappedStart" : "spell.wrappedEnd") : null);
   document.input({ type: "Select", value: selection });
+}
+
+/** The kinds of block that are a text to type in; the others are selected whole. */
+const TEXTS: readonly Block["kind"]["type"][] = ["Paragraph", "Heading", "ListItem", "Theorem", "Quote", "Styled"];
+
+/** Puts the caret at the start of a block, or selects the block when it is not a text. */
+export async function gotoBlock(document: OpenDocument, id: BlockId | null): Promise<void> {
+  if (id === null || thingOfDocument(document.shown?.selection)?.block === id) return;
+  const block = await document.block(id);
+  if (!block) return;
+  const at: Position = { block: id, part: { type: "Body" }, offset: 0 };
+  const caret: Selection = { type: "Text", value: { anchor: at, focus: at } };
+  document.input({ type: "Select", value: TEXTS.includes(block.kind.type) ? caret : { type: "Block", value: id } });
 }
 
 /** Whether the session's selection is `wanted`, waiting for its next descriptions up to a second and a half. */

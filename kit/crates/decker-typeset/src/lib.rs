@@ -58,7 +58,7 @@ pub use echo::{Echo, EchoPage, Ground, PagePiece, PageStrip};
 pub use engine::{
     slides_template, template, CompileError, Compiled, Diagnostic, Engine, FileProblem, MAIN_FILE, TEMPLATE_FILE,
 };
-pub use exported::{slides_for_export, typeset_for_export, Exported};
+pub use exported::{slides_for_export, slides_source_to_show, source_to_show, typeset_for_export, Exported};
 pub use files::{Files, FONTS_FOLDER};
 pub use fonts::{families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, MissingFont};
 pub use formatted::{citation_brackets, cites_by_author, formatted};
@@ -73,6 +73,6 @@ pub use spoken::say_formula;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{
-    is_long, write, write_readable, AcronymForms, ByParts, Changes, Held, Options, UserTemplate, Written, WrittenText,
-    WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
+    is_long, write, write_readable, write_readable_placed, AcronymForms, ByParts, Changes, Held, Options, UserTemplate,
+    Written, WrittenText, WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
 };

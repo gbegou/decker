@@ -21,7 +21,7 @@
 //! ```
 //!
 //! [`write_files`] cuts a document into these texts and [`join`] puts them together again. The
-//! joined text has each chapter inside its division. It is also what [`write`](super::write)
+//! joined text has each chapter inside its division. It is also what [`write`](super::write())
 //! gives and [`read`](super::read) reads, so that whatever works on the text of a document
 //! (its source, its recovery copy, the comparison of two versions) works on one text.
 //!
@@ -37,7 +37,7 @@ use std::ops::Range;
 use decker_text::markdown::Names;
 use decker_text::Text;
 
-use super::blocks::{read_blocks, write_blocks, Reader};
+use super::blocks::{read_blocks, write_blocks, write_blocks_placed, Placed, Reader};
 use super::containers::{chapter_file, write_chapter};
 use super::scan::{closing_colons, Fences};
 use super::{assembled, header, labels_of, split_header, FormatError};
@@ -112,30 +112,48 @@ pub(super) enum Chapters<'a> {
 
 /// The lines of the blocks of a document, each chapter that has a file in its division.
 pub(super) fn body(document: &Document, chapters: Chapters<'_>) -> Vec<String> {
+    body_placed(document, chapters).0
+}
+
+/// As [`body`], with the lines of each block. A block of a chapter whose text is left out has
+/// the lines of the division that names its file.
+pub(super) fn body_placed(document: &Document, chapters: Chapters<'_>) -> (Vec<String>, Vec<Placed>) {
     let blocks = document.blocks();
-    let mut lines = Vec::new();
+    let (mut lines, mut places) = (Vec::new(), Vec::new());
     // An empty line between what is there and what comes.
-    let mut add = |more: Vec<String>| {
+    let mut add = |more: Vec<String>, placed: Vec<Placed>| {
         if !lines.is_empty() && !more.is_empty() {
             lines.push(String::new());
         }
+        let start = lines.len();
+        places.extend(placed.into_iter().map(|(block, at)| (block, start + at.start..start + at.end)));
         lines.extend(more);
     };
     let mut at = 0;
     for chapter in document.chapter_files() {
-        add(write_blocks(&blocks[at..chapter.blocks.start], true));
+        let (before, placed) = write_blocks_placed(&blocks[at..chapter.blocks.start], true);
+        add(before, placed);
         let left_out = match chapters {
             Chapters::Inside => false,
             Chapters::Apart => true,
             Chapters::InsideBut(files) => files.contains(chapter.file),
         };
-        let empty = chapter.unread || left_out;
-        let inside = if empty { Vec::new() } else { write_blocks(&blocks[chapter.blocks.clone()], true) };
-        add(write_chapter(chapter.file, inside));
+        let inside = &blocks[chapter.blocks.clone()];
+        if chapter.unread || left_out {
+            let division = write_chapter(chapter.file, Vec::new());
+            let whole = 0..division.len();
+            add(division, inside.iter().map(|block| (block.id, whole.clone())).collect());
+        } else {
+            let (written, placed) = write_blocks_placed(inside, true);
+            // The line that opens the division comes before them.
+            let placed = placed.into_iter().map(|(block, at)| (block, at.start + 1..at.end + 1)).collect();
+            add(write_chapter(chapter.file, written), placed);
+        }
         at = chapter.blocks.end;
     }
-    add(write_blocks(&blocks[at..], true));
-    lines
+    let (rest, placed) = write_blocks_placed(&blocks[at..], true);
+    add(rest, placed);
+    (lines, places)
 }
 
 /// Writes a document as the texts of its files.
@@ -146,7 +164,7 @@ pub(super) fn body(document: &Document, chapters: Chapters<'_>) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// As [`write`](super::write).
+/// As [`write`](super::write()).
 ///
 /// ```
 /// use std::collections::BTreeSet;

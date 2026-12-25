@@ -26,6 +26,7 @@
   <label>
     <span>{name}</span>
     <input
+      data-field="label"
       value={label ?? ""}
       placeholder={hint}
       data-tip={say("block.labelTitle")}

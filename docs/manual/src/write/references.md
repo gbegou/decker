@@ -35,6 +35,12 @@ used cannot be removed.
 
 Remarks, examples and proofs have no number, so there is nothing to refer to.
 
+**To see all the labels**, choose **View, Show labels**. Each is written in the margin beside the thing it names, with the
+[index entries](writing.md#footnotes-contents-index) in italics. A click on one opens its field in **Properties**. They are on the screen only,
+never in a PDF or in print. A thing without a label shows nothing.
+
+![Labels in the margin](../images/write-labels.png)
+
 The labels are the same in the source (**View, Source**), and in the LaTeX, Typst and Markdown exports.
 
 ## Changing one

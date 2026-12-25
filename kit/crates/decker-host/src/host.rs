@@ -494,6 +494,9 @@ impl Host {
             Call::LabelHints { session, block } => {
                 (session, Box::new(move |open| Reply::LabelHints(open.label_hints(block))))
             }
+            Call::LabelMarks { session, first, last } => {
+                (session, Box::new(move |open| Reply::LabelMarks(open.label_marks(first, last))))
+            }
             Call::Whole { session } => (
                 session,
                 Box::new(|open| Reply::Whole {
@@ -508,6 +511,7 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
+            Call::SourceView { session, form } => (session, source_view(Arc::clone(&self.engine), form)),
             Call::Find { session, query } => {
                 (session, Box::new(move |open| Reply::Found(open.document().find(&query))))
             }
@@ -564,6 +568,11 @@ impl Host {
         };
         self.question(id, question)
     }
+}
+
+/// What gives a source of a document.
+fn source_view(engine: Arc<Engine>, form: decker_session::SourceForm) -> Question {
+    Box::new(move |open| open.source_view(&engine, form).map_or_else(Reply::Failed, Reply::SourceView))
 }
 
 /// What a document shows now, for a window that opens on it.

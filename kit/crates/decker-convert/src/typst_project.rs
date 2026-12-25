@@ -21,7 +21,7 @@
 
 use std::path::Path;
 
-use decker_doc::{Diagnostic, Document};
+use decker_doc::{Diagnostic, Document, Place};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_slides::Presentation;
 use decker_typeset::{
@@ -89,7 +89,7 @@ fn write(
     out: (&Path, Cleaner),
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     let (to, mut cleaner) = out;
-    let Exported { source, without_notations, file_problems, .. } = exported;
+    let Exported { source, without_notations, file_problems, borrowed, .. } = exported;
     let source_names_slide_font = source.contains(&format!("\"{SLIDE_FONT}\""));
     let mut written = vec![(MAIN_FILE.to_string(), source.into_bytes())];
     written.extend(templates.iter().map(|(name, text)| ((*name).to_string(), text.as_bytes().to_vec())));
@@ -116,7 +116,14 @@ fn write(
     for (name, content) in &written {
         crate::files::write(to, name, content)?;
     }
-    Ok((written.into_iter().map(|(name, _)| name).collect(), cleaner.finish()))
+    let mut said = cleaner.finish();
+    said.extend(borrowed.iter().map(|family| {
+        let message =
+            format!("Some letters are printed with {family}, a font of this computer that is not in the project.");
+        Diagnostic::note("typst.borrowed-font", Place::Document, message)
+            .with_hint("The pages are the same where this font is installed.")
+    }));
+    Ok((written.into_iter().map(|(name, _)| name).collect(), said))
 }
 
 #[cfg(test)]

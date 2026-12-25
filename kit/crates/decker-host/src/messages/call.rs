@@ -14,7 +14,7 @@ use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
     BibChange, InkChange, Input, LibraryChange, LibraryKind, NotationChange, NotationLibraryChange, PdfChoices,
-    PersonSaid, Presenting, SlideInput, SlidesPdf, Spelled, WindowRequest,
+    PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{BroughtFormatting, SlideId};
@@ -165,6 +165,16 @@ pub enum Call {
         /// The block.
         block: BlockId,
     },
+    /// Where the labels and the index entries are on some pages, to write them in the margin.
+    /// Answered by [`Reply::LabelMarks`].
+    LabelMarks {
+        /// The session.
+        session: SessionId,
+        /// The first page, from 0.
+        first: usize,
+        /// The last page.
+        last: usize,
+    },
     /// The title block and the layout, for their panels. Answered by
     /// [`Reply::Whole`].
     Whole {
@@ -193,6 +203,14 @@ pub enum Call {
     Source {
         /// The session.
         session: SessionId,
+    },
+    /// The document or presentation as source, in one form, with where each block or element is in
+    /// it: what the Source panel shows. Answered by [`Reply::SourceView`].
+    SourceView {
+        /// The session.
+        session: SessionId,
+        /// Which source.
+        form: SourceForm,
     },
     /// Make the document the one this source describes: what the source editor sends
     /// after the person typed in it.

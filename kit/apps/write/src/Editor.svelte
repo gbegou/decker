@@ -30,13 +30,15 @@
   import Review from "$ui/parts/Review.svelte";
   import Versions from "$ui/parts/Versions.svelte";
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
-  import Source from "$ui/parts/Source.svelte";
+  import SourcePanel from "$ui/parts/SourcePanel.svelte";
+  import { thingOfDocument } from "$ui/document/sourcePlaces";
   import WriteStatus from "$ui/parts/WriteStatus.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import { passageOf } from "$ui/document/review";
   import { documentCounts } from "$ui/document/pages";
   import type { Review as Reviewed } from "$ui/wire/Review";
   import type { Span } from "$ui/wire/Span";
+  import type { LabelMark } from "$ui/wire/LabelMark";
   import type { TitlePart } from "$ui/wire/TitlePart";
   import type { InlineKind } from "$ui/wire/InlineKind";
   import type { Input } from "$ui/wire/Input";
@@ -50,7 +52,7 @@
   import type { PanelWindows } from "$ui/panels/windows";
   import Boxes from "./Boxes.svelte";
   import { commandsOf, type Window } from "./commands";
-  import { gotoChange, gotoMisspelt } from "./goto";
+  import { gotoBlock, gotoChange, gotoMisspelt } from "./goto";
   import { FileWork } from "$ui/session/fileWork.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
@@ -143,6 +145,7 @@
     outline: true,
     problems: false,
     source: false,
+    sought: 0,
     palette: false,
     help: false,
     saveAs: () => void work.saveAs(),
@@ -269,6 +272,18 @@
     if (words) document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
     const mark: InlineKind = { type: "IndexMark", value: { entry: [words || say("index.new")] } };
     insert({ type: "Put", value: textWith(mark) }, true);
+  }
+
+  /** Opens the field of a label clicked in the margin, or of an entry of the index. */
+  function openLabel(mark: LabelMark): void {
+    const before = JSON.stringify(document.shown?.selection);
+    document.input({ type: "Select", value: mark.selection });
+    view.inspector = true;
+    if (mark.selection.type === "Text") void openPanel(before, true);
+    else if (mark.selection.type === "Block") {
+      const block = mark.selection.value;
+      void tick().then(() => inspector?.focusLabel(block, mark.panel));
+    }
   }
 
   /** Opens the panel of the whole document at the field of what was clicked in the title block. */
@@ -451,11 +466,11 @@
       <aside data-pane="outline"><Outline {document} onwent={() => pages?.focus()} /></aside>
     {/if}
     {#if view.source || document.sourceOnly}
-      <section class="source" data-pane="source"><Source {document} /></section>
+      <section class="source" data-pane="source"><SourcePanel {document} forms={!document.sourceOnly} followed={thingOfDocument(document.shown?.selection)} sought={view.sought} ongo={(thing) => void gotoBlock(document, thing.block)} /></section>
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} bind:reading readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} ontitle={writeTitle} /></main>
+    <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} bind:reading readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} ontitle={writeTitle} onlabel={openLabel} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.problems}

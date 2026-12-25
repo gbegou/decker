@@ -4,17 +4,22 @@
 //! side, `write` and `read`. This file holds what joins them: the order of blocks, the
 //! empty lines between them, and how a block that continues another is nested.
 
+use std::ops::Range;
+
 use decker_text::markdown::{self, Attrs, Names};
 use decker_text::nesting::DEEPEST_TEXT;
 use decker_text::Text;
 
-use crate::block::{Block, BlockAttrs, BlockKind, ListItem, Paragraph};
+use crate::block::{Block, BlockAttrs, BlockId, BlockKind, ListItem, Paragraph};
 
 use super::syntax::{is_plain, write_common};
 use super::{code, containers, equation, figure, lists, scan, table, text_blocks};
 
 /// A block as it is read, before the document gives it an id.
 pub(super) type Draft = (BlockAttrs, BlockKind);
+
+/// A block and its lines, among those written.
+pub(super) type Placed = (BlockId, Range<usize>);
 
 /// What reading needs to know of the document: the names `@name` can stand for.
 pub(super) struct Reader<'a> {
@@ -41,7 +46,13 @@ impl Reader<'_> {
 /// (`grouped` false) all blocks are written one after the other, since there is one level
 /// of nesting.
 pub(super) fn write_blocks(blocks: &[Block], grouped: bool) -> Vec<String> {
-    let mut lines = Vec::new();
+    write_blocks_placed(blocks, grouped).0
+}
+
+/// As [`write_blocks`], with the lines of each block. Those inside another have the lines of
+/// the whole.
+pub(super) fn write_blocks_placed(blocks: &[Block], grouped: bool) -> (Vec<String>, Vec<Placed>) {
+    let (mut lines, mut places) = (Vec::new(), Vec::new());
     let mut numbers = lists::Numbers::default();
     // Whether the block before was a list item on its own: two such items follow each
     // other without an empty line, as lists are usually written.
@@ -55,11 +66,14 @@ pub(super) fn write_blocks(blocks: &[Block], grouped: bool) -> Vec<String> {
         if !lines.is_empty() && !(lone_item && after_item) {
             lines.push(String::new());
         }
+        let start = lines.len();
         lines.extend(write_block(head, inner, numbers.next(&head.kind)));
+        let written = &blocks[at..=at + inner.len()];
+        places.extend(written.iter().map(|block| (block.id, start..lines.len())));
         after_item = lone_item;
         at += 1 + inner.len();
     }
-    lines
+    (lines, places)
 }
 
 /// Writes one block, with the blocks that continue it. `number` is the number a list item

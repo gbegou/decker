@@ -251,7 +251,7 @@ const pictures = {
     await settle(page);
     await page.keyboard.press("Shift+F10");
     await settle(page);
-    return { page, clip: { x: 220, y: 330, width: 800, height: 420 } };
+    return { page, clip: { x: 220, y: 330, width: 800, height: 470 } };
   },
   "write-language": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));
@@ -322,6 +322,24 @@ const pictures = {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await menu(page, "View", "toggleOutline");
     await menu(page, "View", "toggleSource");
+    await settle(page);
+    return page;
+  },
+  "write-source-typst": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "View", "toggleOutline");
+    await menu(page, "View", "toggleSource");
+    const source = page.locator("[data-pane=source]");
+    await source.getByRole("button", { name: "Typst", exact: true }).click();
+    const equation = source.locator(".cm-line", { hasText: "<eq:" }).first();
+    await equation.click();
+    await settle(page);
+    return page;
+  },
+  "write-labels": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "View", "showLabels");
+    await page.locator("[data-label-mark]").first().waitFor();
     await settle(page);
     return page;
   },

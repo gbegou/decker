@@ -7,7 +7,7 @@
 //!
 //! *Written for Typst 0.14. What to check at an upgrade: `Frame::items`, `FrameItem`, `TextItem`.*
 
-use typst::layout::{Frame, FrameItem, Transform};
+use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
 use typst::model::Destination;
 use typst::utils::hash128;
 
@@ -23,6 +23,8 @@ struct Seen {
     at: [f64; 6],
     /// What it is, as a number that is the same for the same things.
     what: u128,
+    /// Whether it is a letter: two words drawn in another order look the same.
+    letter: bool,
 }
 
 impl Seen {
@@ -43,9 +45,26 @@ impl Compiled {
             };
             let (here, there) = (seen(&one.frame), seen(&two.frame));
             let same_paper = one.frame.size() == two.frame.size() && hash128(&one.fill) == hash128(&two.fill);
-            !same_paper || here.len() != there.len() || !here.iter().zip(&there).all(|(one, two)| one.is(two))
+            !same_paper || !same(&here, &there)
         })
     }
+}
+
+/// Whether the same things are seen, drawn in the same order but for the letters of a line: the words
+/// of one read from right to left are drawn in either.
+fn same(here: &[Seen], there: &[Seen]) -> bool {
+    /// How far apart in the drawing a letter can be: more than a line has.
+    const LINE: usize = 400;
+    if here.len() != there.len() {
+        return false;
+    }
+    let mut taken = vec![false; there.len()];
+    here.iter().enumerate().all(|(rank, one)| {
+        let near = rank.saturating_sub(LINE)..(rank + LINE).min(there.len());
+        let mut places = std::iter::once(rank).chain(near.filter(|_| one.letter));
+        let found = places.find(|at| !taken[*at] && one.is(&there[*at]));
+        found.is_some_and(|at| !std::mem::replace(&mut taken[at], true))
+    })
 }
 
 /// All that is seen in a frame, in the order it is drawn.
@@ -55,13 +74,17 @@ fn seen(frame: &Frame) -> Vec<Seen> {
     out
 }
 
+/// The numbers of a transformation, the lengths in points.
+fn numbers(at: Transform) -> [f64; 6] {
+    [at.sx.get(), at.ky.get(), at.kx.get(), at.sy.get(), at.tx.to_pt(), at.ty.to_pt()]
+}
+
 /// Adds what is seen in a frame placed so.
 fn look(frame: &Frame, placed: Transform, out: &mut Vec<Seen>) {
     for (point, item) in frame.items() {
         let here = placed.pre_concat(Transform::translate(point.x, point.y));
         let mut add = |what: u128| {
-            let at = [here.sx.get(), here.ky.get(), here.kx.get(), here.sy.get(), here.tx.to_pt(), here.ty.to_pt()];
-            out.push(Seen { at, what });
+            out.push(Seen { at: numbers(here), what, letter: false });
         };
         match item {
             FrameItem::Group(group) => {
@@ -71,14 +94,19 @@ fn look(frame: &Frame, placed: Transform, out: &mut Vec<Seen>) {
                 look(&group.frame, here.pre_concat(group.transform), out);
                 if group.clip.is_some() {
                     // Where what is cut ends: something moved out of it is not the same.
-                    out.push(Seen { at: [0.0; 6], what: 0 });
+                    out.push(Seen { at: [0.0; 6], what: 0, letter: false });
                 }
             }
             FrameItem::Text(text) => {
-                let glyphs =
-                    text.glyphs.iter().map(|glyph| (glyph.id, glyph.x_advance, glyph.x_offset, glyph.y_offset));
+                // Letter by letter: how Typst cuts a line into pieces is not seen.
                 let look = (&text.font, text.size, &text.fill, &text.stroke);
-                add(hash128(&(look, glyphs.collect::<Vec<_>>())));
+                let mut start = Abs::zero();
+                for glyph in &text.glyphs {
+                    let moved = Point::new(start + glyph.x_offset.at(text.size), glyph.y_offset.at(text.size));
+                    let at = here.pre_concat(Transform::translate(moved.x, moved.y));
+                    out.push(Seen { at: numbers(at), what: hash128(&(look, glyph.id)), letter: true });
+                    start += glyph.x_advance.at(text.size);
+                }
             }
             FrameItem::Shape(shape, _) => add(hash128(shape)),
             FrameItem::Image(image, size, _) => add(hash128(&(image, size))),
@@ -104,6 +132,11 @@ mod tests {
     #[test]
     fn what_is_not_seen_does_not_count() {
         assert_eq!(difference("*Steep* #box[waves]", "#strong[Steep] #box(box[waves])<own>"), None);
+        assert_eq!(difference("Steep waves", "Steep #text(font: \"Libertinus Serif\")[waves]"), None);
+        // Arabic, whose words are drawn from the last one when they are one piece.
+        let words = "\u{645}\u{627} \u{628}\u{627}";
+        let marked = format!("#show regex(\"[\u{645}\u{627}\u{628}]+\"): set text(fill: black)\n{words}");
+        assert_eq!(difference(words, &marked), None);
     }
 
     #[test]

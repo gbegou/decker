@@ -297,11 +297,28 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
 /// Writes a presentation as Typst source for a person to go on with, as
 /// [`crate::write_readable`] does a document.
 pub fn write_readable(presentation: &Presentation, options: &Options) -> String {
+    write_readable_placed(presentation, options).0
+}
+
+/// A slide, or an element of it, and its place in the source, in bytes.
+pub type SlidePlace = (SlideId, Option<ElementId>, Range<usize>);
+
+/// As [`write_readable`], with the place of each slide, followed by those of its elements.
+pub fn write_readable_placed(presentation: &Presentation, options: &Options) -> (String, Vec<SlidePlace>) {
     let document = lender(presentation);
-    let mut source = content(presentation, &document, options).0.readable();
+    let (content, writer) = content(presentation, &document, options);
+    let (mut source, parts) = content.readable(&crate::borrowed::rules(&options.texts.scripts));
     source.truncate(source.trim_end().len());
     source.push('\n');
-    source
+    let mut places = Vec::new();
+    // The preamble is a part too, without a tag of this writer.
+    let slides = parts.into_iter().filter(|part| part.regions.iter().all(|(_, tag)| *tag < writer.regions.len()));
+    for (part, page) in slides.zip(&writer.pages) {
+        places.push((page.slide, None, part.range));
+        let elements = part.regions.into_iter().filter_map(|(range, tag)| Some((writer.regions.get(tag)?, range)));
+        places.extend(elements.map(|(written, range)| (page.slide, Some(written.element), range)));
+    }
+    (source, places)
 }
 
 /// A presentation as a tree of Typst, and the writer that made it. `document` is its

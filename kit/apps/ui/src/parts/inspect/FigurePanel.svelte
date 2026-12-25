@@ -55,7 +55,7 @@
 
 <h2>{say("inspector.figure")}</h2>
 {#each figure.pictures as picture, rank}
-  <fieldset class="panel" aria-label={say("figure.panel", { letter: letter(rank) })}>
+  <fieldset data-figure-panel class="panel" aria-label={say("figure.panel", { letter: letter(rank) })}>
     {#if figure.pictures.length > 1}
       <legend>{say("figure.panel", { letter: letter(rank) })}</legend>
     {/if}

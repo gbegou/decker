@@ -53,6 +53,7 @@ export function documentMenus(macros: Macros): Menu[] {
       items: [
         "toggleOutline", "toggleSource", "toggleInspector", "properties", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleProblems",
         "|",
+        "showLabels", "|",
         "nextPane", "previousPane", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],

@@ -8,13 +8,13 @@ import { chosenElements } from "$ui/slides/selection";
 const ELEMENTS: readonly (CommandId | "|")[] = [
   "cut", "copy", "paste", "duplicate", "deleteSelection", "|", "copyStyle", "pasteStyle", "|",
   "bringToFront", "bringForward", "sendBackward", "sendToBack", "|", "groupElements", "ungroupElements", "|",
-  "editPoints", "rotateRight", "flipHorizontal", "|", "lockElements", "hideElements", "selectSameKind",
+  "editPoints", "rotateRight", "flipHorizontal", "|", "lockElements", "hideElements", "selectSameKind", "|", "showInSource",
 ];
 
 /** For the slide, when no element is. */
 const SLIDE: readonly (CommandId | "|")[] = [
   "paste", "selectAllElements", "|", "insertTextBox", "insertPicture", "insertSlideTable", "insertFormulaBox", "|",
-  "newSlide", "duplicateSlide", "|", "toggleSnapping", "toggleGrid", "editLayouts",
+  "newSlide", "duplicateSlide", "|", "toggleSnapping", "toggleGrid", "editLayouts", "|", "showInSource",
 ];
 
 /** The commands of the menu for what is selected now. */

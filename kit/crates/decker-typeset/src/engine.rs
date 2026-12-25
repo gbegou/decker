@@ -216,6 +216,14 @@ impl Engine {
             .any(|info| info.coverage.contains(letter as u32))
     }
 
+    /// Whether one family of decker's own fonts has a letter.
+    pub(crate) fn family_has(&self, family: &str, letter: char) -> bool {
+        self.book
+            .select_family(&family.to_lowercase())
+            .filter_map(|index| self.book.info(index))
+            .any(|info| info.coverage.contains(letter as u32))
+    }
+
     /// Whether the pages have empty boxes for letters that a font just found on the computer has:
     /// they are then to be typeset again.
     fn found_letters(&self, compiled: &Result<Compiled, CompileError>) -> bool {

@@ -29,6 +29,8 @@ import type { PdfChoices } from "../wire/PdfChoices";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 import type { SessionId } from "../wire/SessionId";
+import type { SourceForm } from "../wire/SourceForm";
+import type { SourceView } from "../wire/SourceView";
 import type { Spelled } from "../wire/Spelled";
 import { say } from "../words/words";
 
@@ -248,10 +250,19 @@ export abstract class OpenFile {
     this.ask({ type: "Recover", value: { session: this.session, take } });
   }
 
-  /** The text of its file (Markdown, or the TOML of a presentation), as it would be saved now. */
-  async source(): Promise<string> {
-    const reply = await this.backend.call({ type: "Source", value: { session: this.session } });
-    return reply.type === "Source" ? reply.value : "";
+  /**
+   * One of its sources, with where everything is in it; `null` when there is none yet (the
+   * Typst source waits for the first pages).
+   */
+  async sourceView(form: SourceForm): Promise<SourceView | null> {
+    const reply = await this.backend.call({ type: "SourceView", value: { session: this.session, form } });
+    return reply.type === "SourceView" ? reply.value : null;
+  }
+
+  /** Puts a text on the clipboard, and says so. */
+  async copyText(text: string): Promise<void> {
+    await this.backend.copy(text);
+    this.told = say("source.copied");
   }
 
   /**

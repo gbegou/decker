@@ -1,0 +1,110 @@
+// decker Write from end to end: the Source panel. What decker keeps can be edited, what the Typst
+// export writes can be read and copied, and both follow the cursor of the pages.
+
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** Long enough that its end is not in view when its start is. */
+const LONG = `# Start\n\n${Array.from({ length: 60 }, (_, at) => `Paragraph ${at} of *many*.`).join("\n\n")}\n\n$$ E = m c^2 $$ {#eq:energy}\n\n# End\n\nSee @eq:energy.\n`;
+
+const pane = (page) => page.locator("[data-pane=source]");
+/** The text that is marked in the panel. */
+const marked = async (page) => (await pane(page).locator(".cm-followed").allInnerTexts()).join("\n");
+const isMarked = (page, text) => until(async () => (await marked(page)) === text, `"${text}" to be marked`);
+
+/** Whether what is marked can be seen in the panel. */
+const seen = (page) =>
+  pane(page).evaluate((panel) => {
+    const [mark, box] = [panel.querySelector(".cm-followed")?.getBoundingClientRect(), panel.querySelector(".cm-scroller").getBoundingClientRect()];
+    return Boolean(mark) && mark.top >= box.top && mark.bottom <= box.bottom;
+  });
+
+async function opened(rig) {
+  const { page } = await rig.open(LONG);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.keyboard.press("Control+Alt+s");
+  await pane(page).waitFor();
+  return page;
+}
+
+test("the panel opens at the cursor, and follows it", async () => {
+  const page = await opened(rig);
+  await isMarked(page, "# End");
+  await until(() => seen(page), "the heading to be in view");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await isMarked(page, "# Start");
+  await until(() => seen(page), "the start to be in view");
+  // What is typed on the page is there too.
+  await page.keyboard.press("End");
+  await page.keyboard.type("ing");
+  await isMarked(page, "# Starting");
+  await page.close();
+});
+
+test("the Typst of the export is read, copied, and leads back to the page", async () => {
+  const page = await opened(rig);
+  await pane(page).getByRole("button", { name: "Typst", exact: true }).click();
+  await isMarked(page, "= End");
+  await until(() => seen(page), "the heading to be in view");
+  await pane(page).getByText("Read-only: decker writes this text from the document.").waitFor();
+  await pane(page).getByRole("button", { name: "Copy", exact: true }).click();
+  await page.getByText("Source copied").waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /^#import "decker.typ"/);
+  assert.match(copied, /<eq:energy>[^]*= End\n\nSee @eq:energy\.\n$/);
+
+  // A click goes to what it is on: the caret in a text, the whole of an equation.
+  await pane(page).locator(".cm-line", { hasText: "See @eq:energy." }).click();
+  await isMarked(page, "See @eq:energy.");
+  await pane(page).locator(".cm-line", { hasText: "<eq:energy>" }).click();
+  await page.getByRole("region", { name: "Equation properties" }).or(page.locator(".selected")).first().waitFor();
+  // Nothing typed there changes it.
+  await page.keyboard.type("zzz");
+  await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Saved", "nothing to save");
+  assert.ok(!(await pane(page).innerText()).includes("zzz"));
+
+  // What is typed on the page comes after a moment.
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("ing");
+  await isMarked(page, "= Ending");
+  await page.close();
+});
+
+test("the menu of the page shows a place in the source", async () => {
+  const { page } = await rig.open(LONG);
+  const sheet = await page.locator(".sheet").first().boundingBox();
+  await page.mouse.click(sheet.x + sheet.width / 4, sheet.y + sheet.height / 2, { button: "right" });
+  await page.getByRole("menuitem", { name: "Show in source" }).click();
+  await until(async () => /^Paragraph \d+ of \*many\*\.$/.test(await marked(page)), "a paragraph to be marked");
+  await until(() => seen(page), "it to be in view");
+  // Again, after the text was scrolled away.
+  await pane(page).locator(".cm-scroller").evaluate((box) => (box.scrollTop = box.scrollHeight));
+  await until(async () => !(await seen(page)), "the text to be scrolled away");
+  await page.keyboard.press("Control+Shift+P");
+  await page.getByRole("dialog").getByRole("textbox").fill("Show in source");
+  await page.keyboard.press("Enter");
+  await until(() => seen(page), "it to be in view again");
+  await page.close();
+});
+
+test("a click in the text of the file goes to the page while it is edited", async () => {
+  const page = await opened(rig);
+  const line = pane(page).locator(".cm-line", { hasText: "Paragraph 59" });
+  await line.click();
+  await isMarked(page, "Paragraph 59 of *many*.");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" More.");
+  await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Not saved", "the change");
+  await pane(page).locator(".cm-line", { hasText: "# End" }).click();
+  await isMarked(page, "# End");
+  await page.close();
+});

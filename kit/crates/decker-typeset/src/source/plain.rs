@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 
 use super::content::{Content, Piece};
+use super::places::{self, Pieces};
 use super::value::{Arg, Call, Value};
 
 /// How the labels start that decker puts for itself: on places in a text, on empty texts, on
@@ -53,14 +54,22 @@ fn defaults() -> Vec<(&'static str, &'static str, Value)> {
 
 /// A content without what is only there for decker. What is left in a [`Piece::Atom`] is a
 /// cross-reference or a citation, which a rule of the source puts in a box ([`super::readable`]).
-pub(super) fn plain(content: &Content) -> Content {
+/// Also gives which of its pieces are of each block or slide.
+pub(super) fn plain(content: &Content) -> (Content, Vec<Pieces>) {
     let mut labels = BTreeSet::new();
     content.visit(&mut |piece| {
         if let Piece::Label(label) | Piece::Value(Value::Label(label)) = piece {
             labels.insert(label.clone());
         }
     });
-    Plain { labels, defaults: defaults() }.content(content)
+    let plain = Plain { labels, defaults: defaults() };
+    let (mut out, mut parts) = (Content::new(), Vec::new());
+    for piece in &content.pieces {
+        let start = out.pieces.len();
+        plain.piece(piece, &mut out);
+        parts.extend(places::tags(piece).map(|tags| (start..out.pieces.len(), tags)));
+    }
+    (out, parts)
 }
 
 /// What is known while a content is gone through.
@@ -76,28 +85,31 @@ impl Plain {
     /// The content without decker's own.
     fn content(&self, content: &Content) -> Content {
         let mut out = Content::new();
-        for piece in &content.pieces {
-            match piece {
-                Piece::Region { content, .. } => out.append(self.content(content)),
-                Piece::Mark => {}
-                Piece::Label(label) if OWN_LABELS.iter().any(|own| label.starts_with(own)) => {}
-                Piece::Atom { content, origin } => {
-                    let inner = self.content(content);
-                    match self.boxed_reference(&inner) {
-                        Some(call) => {
-                            let mut reference = Content::new();
-                            reference.value(call);
-                            out.atom(reference, *origin);
-                        }
-                        None => out.append(inner),
-                    }
-                }
-                Piece::Value(value) => out.value(self.value(value)),
-                Piece::Rule(call) => out.rule(self.call(call)),
-                other => out.pieces.push(other.clone()),
-            }
-        }
+        content.pieces.iter().for_each(|piece| self.piece(piece, &mut out));
         out
+    }
+
+    /// Adds a piece without decker's own to `out`.
+    fn piece(&self, piece: &Piece, out: &mut Content) {
+        match piece {
+            Piece::Region { content, .. } => out.append(self.content(content)),
+            Piece::Mark => {}
+            Piece::Label(label) if OWN_LABELS.iter().any(|own| label.starts_with(own)) => {}
+            Piece::Atom { content, origin } => {
+                let inner = self.content(content);
+                match self.boxed_reference(&inner) {
+                    Some(call) => {
+                        let mut reference = Content::new();
+                        reference.value(call);
+                        out.atom(reference, *origin);
+                    }
+                    None => out.append(inner),
+                }
+            }
+            Piece::Value(value) => out.value(self.value(value)),
+            Piece::Rule(call) => out.rule(self.call(call)),
+            other => out.pieces.push(other.clone()),
+        }
     }
 
     /// The cross-reference or the citation that is all a box holds. Entries cited together stay

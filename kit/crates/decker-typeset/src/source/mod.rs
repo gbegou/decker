@@ -27,9 +27,18 @@
 
 mod content;
 mod escape;
+mod places;
 mod plain;
 mod readable;
 mod value;
 
 pub use content::{Content, Origin, Piece, Placed, Rendered};
+pub use places::Part;
 pub use value::{Arg, Call, Value};
+
+/// A text as a string of Typst code, with its quotes.
+pub(crate) fn quoted(text: &str) -> String {
+    let mut out = String::new();
+    escape::string(text, &mut out);
+    out
+}

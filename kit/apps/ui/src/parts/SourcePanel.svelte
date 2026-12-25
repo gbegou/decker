@@ -1,0 +1,81 @@
+<!--
+  The Source panel (View, Source): what decker keeps, and what it would export.
+
+  At its top a switch chooses the text: that of the file, which can be edited, or the Typst
+  the export writes, which is read and copied. A Typst project has its own source only, and
+  no switch.
+-->
+<script lang="ts">
+  import type { ComponentProps } from "svelte";
+  import type { SourceForm } from "../wire/SourceForm";
+  import type { Words } from "../words/en";
+  import { say } from "../words/words";
+  import Source from "./Source.svelte";
+
+  type EditorProps = ComponentProps<typeof Source>;
+  interface Props extends Omit<EditorProps, "document" | "form"> {
+    document: EditorProps["document"] & {
+      /** Puts a text on the clipboard. */
+      copyText(text: string): Promise<void>;
+    };
+    /** Whether the Typst of the export can be shown too. */
+    forms?: boolean;
+  }
+  let { document, forms = true, ...rest }: Props = $props();
+
+  /** The texts there are, with their names. */
+  const FORMS: [SourceForm, keyof Words][] = [["Decker", "source.file"], ["Typst", "source.typst"]];
+
+  let form: SourceForm = $state("Decker");
+  let editor: Source | undefined = $state();
+</script>
+
+<div class="panel">
+  {#if forms}
+    <div class="head">
+      <div class="segments" role="group" aria-label={say("source.form")}>
+        {#each FORMS as [one, name] (one)}
+          <button type="button" aria-pressed={form === one} onclick={() => (form = one)}>{say(name)}</button>
+        {/each}
+      </div>
+      <button type="button" onclick={() => editor && void document.copyText(editor.text())}>{say("source.copy")}</button>
+    </div>
+    {#if form === "Typst"}
+      <p>{say("source.readOnly")}</p>
+    {/if}
+  {/if}
+  <div class="text">
+    <!-- An editor for each: what is typed in one is sent when it goes. -->
+    {#key form}
+      <Source bind:this={editor} {document} {form} {...rest} />
+    {/key}
+  </div>
+</div>
+
+<style>
+  .panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--panel);
+  }
+  .head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  p {
+    flex: none;
+    margin: 0;
+    padding: 0 12px 8px;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+  .text {
+    flex: 1;
+    min-height: 0;
+  }
+</style>

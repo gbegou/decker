@@ -31,6 +31,15 @@ for the title, the authors and the layout. Both sides can be edited, and each fo
 
 This is where to do what has no button yet.
 
+The text of the paragraph, equation or figure with the cursor is marked. A click in the text takes the pages there.
+**Show in source**, in the menu of the right mouse button on a page, opens the panel at that place.
+
+**Typst**, at the top of the panel, shows what [the Typst export](export.md#typst-projects) writes, a moment after each
+change. It follows the cursor in the same way. It can be read but not edited: decker writes it from the document.
+**Copy** copies the whole text.
+
+![The Typst of the document, at the equation with the cursor](../images/write-source-typst.png)
+
 ## A project in Typst
 
 decker Write also opens a `.typ` file, or a folder with a `main.typ`. You then edit the source, with the pages

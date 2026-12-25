@@ -246,3 +246,26 @@ fn a_formula_with_words_for_a_screen_reader_keeps_them() {
     let formula = "#math.equation(block: true, alt: \"a ratio\", $ a / b $) <eq:ratio>\n";
     assert_eq!(clean(formula), "$$ a / b $$ {#eq:ratio .unnumbered alt=\"a ratio\"}\n");
 }
+
+#[test]
+fn the_words_before_a_citation_come_back_in_it_where_the_style_has_them_inside_its_brackets() {
+    let text = |style: &str| {
+        let head =
+            format!("+++\nbibliography = [\"references.bib\"]\n\n[layout.citations]\nstyle = \"{style}\"\n+++\n\n");
+        format!("{head}Tides [see @knuth1984, p. 3; also @lamport1994], and [see -@knuth1984]. Waves (see above) [@knuth1984].\n")
+    };
+    let last = |document: &Document| {
+        let written = decker_doc::format::write(document).expect("written");
+        written.lines().find(|line| line.starts_with("Tides")).map(String::from)
+    };
+    for style in ["apa", "vancouver", "chicago-author-date"] {
+        let (there, back) = there_and_back(&text(style));
+        // A style of numbers prints a citation by its year as any other.
+        let wanted = last(&there).map(|line| if style == "vancouver" { line.replace("-@", "@") } else { line });
+        assert_eq!(last(&back.document), wanted, "{style}");
+    }
+    // Each entry has its own brackets: the words of the first are words of the sentence, and print the same.
+    let (_, back) = there_and_back(&text("ieee"));
+    let line = last(&back.document).unwrap_or_default();
+    assert!(line.starts_with("Tides see [@knuth1984, p. 3; also @lamport1994], and see [@knuth1984]."), "{line}");
+}

@@ -66,6 +66,7 @@ mod room;
 mod saving;
 mod settings;
 mod slides;
+mod source_view;
 mod spelling;
 mod spelling_document;
 mod spelling_text;
@@ -98,8 +99,8 @@ pub use notations::{
 };
 pub use open::{
     BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, FoundChange, Input, Key,
-    LabelHints, NotationsChanged, NotationsError, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle,
-    TitlePart,
+    LabelHints, LabelMark, NotationsChanged, NotationsError, OpenDocument, Outside, Selection, Shown, SourceError,
+    Squiggle, TitlePart,
 };
 pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
@@ -123,6 +124,7 @@ pub use bib_entries::{
 pub use requests::{Event, Request, Settled, Typeset};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
 pub use slides::{MadePdf, PictureFormat};
+pub use source_view::{SourceForm, SourcePlace, SourceView};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};
 pub use view::{BlankPage, PageView, View};

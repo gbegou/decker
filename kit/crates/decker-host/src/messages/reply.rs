@@ -14,9 +14,10 @@ use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
-    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundChange, FoundMisspelt, LabelHints, LanguageUse,
-    LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer, PageView,
-    Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, Squiggle, Suggestion,
+    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundChange, FoundMisspelt, LabelHints, LabelMark,
+    LanguageUse, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations, NotationsChanged, Offer,
+    PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, SourceView,
+    Squiggle, Suggestion,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
@@ -60,6 +61,8 @@ pub enum Reply {
     Block(Option<Box<Block>>),
     /// The labels decker would give to a block and to its panels.
     LabelHints(LabelHints),
+    /// The labels and the index entries on the pages asked for, from the top.
+    LabelMarks(Vec<LabelMark>),
     /// The title block and the layout.
     Whole {
         /// The title block.
@@ -73,6 +76,8 @@ pub enum Reply {
     Summaries(Vec<EntrySummary>),
     /// The document as source.
     Source(String),
+    /// The document as source, with where everything is in it.
+    SourceView(SourceView),
     /// The places where the words looked for are, in the order of the document.
     Found(Vec<Span>),
     /// The places where the words looked for are, in the reading order of the presentation.

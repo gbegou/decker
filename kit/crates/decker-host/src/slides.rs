@@ -122,8 +122,7 @@ impl Host {
     /// Answers a call of documents that names a presentation and means the same for
     /// it. Any other is given back.
     fn shared_call(&self, call: Call) -> Result<Reply, Call> {
-        let named = shared_session(&call).is_some_and(|session| self.presentations().contains_key(&session));
-        if !named {
+        if !shared_session(&call).is_some_and(|session| self.presentations().contains_key(&session)) {
             return Err(call);
         }
         let reply = match call {
@@ -144,6 +143,7 @@ impl Host {
                 let text = |open: &mut OpenPresentation| open.source().map_err(|error| error.to_string());
                 self.ask_slides(session, Box::new(move |open| text(open).map_or_else(Reply::Failed, Reply::Source)))
             }
+            Call::SourceView { session, form } => self.slides_source(session, form),
             Call::Now { session } => self.ask_slides(session, Box::new(now)),
             Call::AddPicture { session, path } => {
                 self.ask_slides(session, Box::new(move |open| taken_in(open.folder(), &path)))
@@ -313,6 +313,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::SetAuthor { session, .. }
         | Call::Recover { session, .. }
         | Call::Source { session }
+        | Call::SourceView { session, .. }
         | Call::Now { session }
         | Call::Find { session, .. }
         | Call::SayFormula { session, .. }
@@ -396,6 +397,13 @@ fn written(path: &str, pdf: &[u8]) -> Reply {
 }
 
 impl Host {
+    /// A source of a presentation, with where everything is in it.
+    fn slides_source(&self, session: SessionId, form: decker_session::SourceForm) -> Reply {
+        let engine = Arc::clone(&self.engine);
+        let view = move |open: &mut OpenPresentation| open.source_view(&engine, form);
+        self.ask_slides(session, Box::new(move |open| view(open).map_or_else(Reply::Failed, Reply::SourceView)))
+    }
+
     /// Runs a function that may change the open presentation of a session, and waits for its
     /// answer; the function says whether it changed something, which sends the pages again.
     pub(crate) fn change_slides(

@@ -74,6 +74,7 @@
     list.push(common("cut", list.length > 0), common("copy", false), common("paste", false));
     const language = commands.get("languageSelection");
     list.push({ label: commands.name("languageSelection"), name: "language", rule: true, run: language.run });
+    list.push({ label: commands.name("showInSource"), name: "showInSource", rule: false, run: () => commands.choose("showInSource") });
     if (site.type === "Element" && site.value.part.type === "Cell") {
       cellItems.forEach((id, rank) => {
         if (id === "|") return;

@@ -77,6 +77,7 @@
 //! `decker-convert`, if it is wanted.
 
 mod fields;
+mod places;
 mod read;
 mod records;
 mod review;
@@ -86,10 +87,13 @@ mod write;
 mod tests;
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use decker_text::markdown::Names;
 
+use crate::element::ElementId;
 use crate::presentation::Presentation;
+use crate::slide::SlideId;
 
 pub use fields::{
     changed_design, changed_element, changed_head, changed_slide, design_fields, element_fields, element_schema,
@@ -132,6 +136,21 @@ pub enum FormatError {
 /// that is not a number (`NaN`) or an infinite one.
 pub fn write(presentation: &Presentation) -> Result<String, FormatError> {
     Ok(toml::to_string(&write::file(presentation))?)
+}
+
+/// A slide, or an element of it, and its place in the text of the file, in bytes.
+pub type Place = (SlideId, Option<ElementId>, Range<usize>);
+
+/// Writes a presentation as [`write()`] does, and gives the place of each slide, followed by those
+/// of its elements: what a view of the source needs to show what is selected on the canvas.
+///
+/// # Errors
+///
+/// As [`write()`].
+pub fn write_placed(presentation: &Presentation) -> Result<(String, Vec<Place>), FormatError> {
+    let text = write(presentation)?;
+    let places = places::places(presentation, &text);
+    Ok((text, places))
 }
 
 /// Whether the comments and proposals of two presentations would be written the same.

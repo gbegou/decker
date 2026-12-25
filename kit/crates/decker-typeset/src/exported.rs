@@ -5,10 +5,13 @@
 //! pages compared with decker's. If one differs, what decker typesets is exported instead: it
 //! reads worse, and it is right.
 
-use decker_doc::Document;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+
+use decker_doc::{BlockId, Document};
 use decker_slides::Presentation;
 
-use crate::write::{modules, write_readable, WrittenText};
+use crate::write::{modules, write_readable, write_readable_placed, WrittenText};
 use crate::{slides, CompileError, Compiled, Engine, FileProblem, Files, Options, DEFINITIONS_FILE};
 
 /// What is exported of a document or a presentation.
@@ -22,6 +25,9 @@ pub struct Exported {
     pub without_notations: bool,
     /// The person's own Typst files that Typst refused: the source does not use them.
     pub file_problems: Vec<FileProblem>,
+    /// The fonts of this computer the source names: the pages are the same only where they are
+    /// installed.
+    pub borrowed: Vec<String>,
 }
 
 /// Typesets a document and gives the source to export. What it reads of the folder is then in
@@ -53,13 +59,21 @@ pub fn typeset_for_export(
     let mut options = options.clone();
     options.failed.clone_from(&done.failed);
     settle(&mut options, &done.written.texts, done.notations_problem.is_some(), &done.file_problems);
-    let source = write_readable(document, &options);
-    let readable = same_pages(engine, &source, files, &options, &done.compiled);
+    options.scripts = engine.letters_of_others(&done.compiled);
+    let mut source = write_readable(document, &options);
+    let mut readable = same_pages(engine, &source, files, &options, &done.compiled);
+    if !readable && !options.scripts.is_empty() {
+        // Naming the fonts can change how a line is cut: a source without them still reads better.
+        options.scripts.clear();
+        source = write_readable(document, &options);
+        readable = same_pages(engine, &source, files, &options, &done.compiled);
+    }
     Ok(Exported {
         source: if readable { source } else { done.written.source },
         readable,
         without_notations: done.notations_problem.is_some(),
         file_problems: done.file_problems,
+        borrowed: if readable { of_the_computer(engine, options.scripts) } else { Vec::new() },
     })
 }
 
@@ -77,19 +91,68 @@ pub fn slides_for_export(
 ) -> Result<Exported, CompileError> {
     let done = slides::typeset(engine, presentation, files, options)?;
     let mut options = options.clone();
-    options.failed.clone_from(&done.failed);
-    options.without_preamble |= done.preamble_problem.is_some();
-    let wrong = done.written.texts.iter().flat_map(|text| &text.wrong);
-    options.texts.refused.extend(wrong.map(|wrong| (wrong.source.trim().to_string(), wrong.message.clone())));
-    settle(&mut options.texts, &[], done.notations_problem.is_some(), &done.file_problems);
-    let source = slides::write_readable(presentation, &options);
-    let readable = same_pages(engine, &source, files, &options.texts, &done.compiled);
+    settle_slides(&mut options, &done);
+    options.texts.scripts = engine.letters_of_others(&done.compiled);
+    let mut source = slides::write_readable(presentation, &options);
+    let mut readable = same_pages(engine, &source, files, &options.texts, &done.compiled);
+    if !readable && !options.texts.scripts.is_empty() {
+        // Naming the fonts can change how a line is cut: a source without them still reads better.
+        options.texts.scripts.clear();
+        source = slides::write_readable(presentation, &options);
+        readable = same_pages(engine, &source, files, &options.texts, &done.compiled);
+    }
     Ok(Exported {
         source: if readable { source } else { done.written.source },
         readable,
         without_notations: done.notations_problem.is_some(),
         file_problems: done.file_problems,
+        borrowed: if readable { of_the_computer(engine, options.texts.scripts) } else { Vec::new() },
     })
+}
+
+/// The source an export of this document would hold, and the place of each block in it, in bytes:
+/// what a window shows beside the pages. `done` is the document as it was typeset last, which
+/// says what must be set aside; nothing is typeset here, so this takes a moment only. An export
+/// also compares the pages, and in rare cases writes another source ([`Exported::readable`]).
+pub fn source_to_show(
+    engine: &Engine,
+    done: &crate::Typeset,
+    document: &Document,
+    options: &Options,
+) -> (String, Vec<(BlockId, Range<usize>)>) {
+    let mut options = options.clone();
+    options.failed.clone_from(&done.failed);
+    settle(&mut options, &done.written.texts, done.notations_problem.is_some(), &done.file_problems);
+    options.scripts = engine.letters_of_others(&done.compiled);
+    write_readable_placed(document, &options)
+}
+
+/// The source an export of this presentation would hold, as [`source_to_show`] gives that of a
+/// document.
+pub fn slides_source_to_show(
+    engine: &Engine,
+    done: &slides::Typeset,
+    presentation: &Presentation,
+    options: &slides::Options,
+) -> (String, Vec<slides::SlidePlace>) {
+    let mut options = options.clone();
+    settle_slides(&mut options, done);
+    options.texts.scripts = engine.letters_of_others(&done.compiled);
+    slides::write_readable_placed(presentation, &options)
+}
+
+/// Puts in the options what had to be set aside for the presentation to be typeset.
+fn settle_slides(options: &mut slides::Options, done: &slides::Typeset) {
+    options.failed.clone_from(&done.failed);
+    options.without_preamble |= done.preamble_problem.is_some();
+    let wrong = done.written.texts.iter().flat_map(|text| &text.wrong);
+    options.texts.refused.extend(wrong.map(|wrong| (wrong.source.trim().to_string(), wrong.message.clone())));
+    settle(&mut options.texts, &[], done.notations_problem.is_some(), &done.file_problems);
+}
+
+/// The fonts named that are of this computer, and not of decker.
+fn of_the_computer(engine: &Engine, named: BTreeMap<String, BTreeSet<char>>) -> Vec<String> {
+    named.into_keys().filter(|family| engine.is_borrowed(family)).collect()
 }
 
 /// Puts in the options what had to be set aside for the document to be typeset.

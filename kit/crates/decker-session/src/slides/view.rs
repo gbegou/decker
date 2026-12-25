@@ -178,6 +178,11 @@ impl SlideView {
         &self.said
     }
 
+    /// What came out of the last whole typesetting; `None` before the first run.
+    pub fn typeset(&self) -> Option<&Typeset> {
+        self.typeset.as_deref()
+    }
+
     /// Whether the pages are those of this state of the presentation, typeset whole.
     pub fn shows(&self, state: State) -> bool {
         self.state == Some(state)

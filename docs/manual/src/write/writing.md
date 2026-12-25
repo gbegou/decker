@@ -48,6 +48,7 @@ in Markdown, copy it and choose **Edit, Paste as Markdown**.
 - **Insert, Table of contents**, **List of figures**, **List of tables** follow the document as it
   changes.
 - **Insert, Index entry** (Ctrl+Alt+X) marks a word for the index, and **Insert, Index** prints it.
+  A mark prints nothing where it is; [**View, Show labels**](references.md#labels) shows them in the margin.
 
 ## Copy and paste
 

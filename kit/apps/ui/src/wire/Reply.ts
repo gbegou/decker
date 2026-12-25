@@ -13,6 +13,7 @@ import type { FoundChange } from "./FoundChange";
 import type { FoundMisspelt } from "./FoundMisspelt";
 import type { Interpreter } from "./Interpreter";
 import type { LabelHints } from "./LabelHints";
+import type { LabelMark } from "./LabelMark";
 import type { LanguageUse } from "./LanguageUse";
 import type { LatexFormula } from "./LatexFormula";
 import type { Layout } from "./Layout";
@@ -48,6 +49,7 @@ import type { SlideSpan } from "./SlideSpan";
 import type { SlideSquiggle } from "./SlideSquiggle";
 import type { SlidesCompared } from "./SlidesCompared";
 import type { SlidesOverview } from "./SlidesOverview";
+import type { SourceView } from "./SourceView";
 import type { Span } from "./Span";
 import type { Spot } from "./Spot";
 import type { Squiggle } from "./Squiggle";
@@ -82,7 +84,7 @@ kind: OpenedKind,
  * The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
  * file, its working folder. Pictures and videos are read from it.
  */
-folder: string, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "Whole", "value": { 
+folder: string, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */
@@ -90,7 +92,7 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "SourceView", "value": SourceView } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
 /**
  * What keeps the document from the standard chosen, each with its place.
  */

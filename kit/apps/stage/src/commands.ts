@@ -50,6 +50,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   problems: boolean;
   /** Whether the presentation shows as its file, beside the slide. */
   source: boolean;
+  /** How many times the source of the selection was asked for: the panel shows it again each time. */
+  sought: number;
   /** Whether the command palette is open. */
   palette: boolean;
   /** Whether the slides are being presented on the whole window. */
@@ -262,6 +264,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
       active: () => window.source,
       everywhere: true,
     },
+    { id: "showInSource", run: () => ((window.source = true), window.sought++), enabled: () => presentation.slide !== null },
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
     { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
     ...diagnosisCommands(),

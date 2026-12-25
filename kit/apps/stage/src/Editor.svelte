@@ -24,9 +24,9 @@
   import PdfDialog from "$ui/parts/PdfDialog.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Problems from "$ui/parts/Problems.svelte";
-  import Source from "$ui/parts/Source.svelte";
+  import SourcePanel from "$ui/parts/SourcePanel.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
-  import { slideInSource } from "$ui/slides/inSource";
+  import { thingOfSlides } from "$ui/document/sourcePlaces";
   import SlideReview from "$ui/parts/slides/SlideReview.svelte";
   import SlideStatus from "$ui/parts/slides/SlideStatus.svelte";
   import CanvasMenu from "$ui/parts/slides/CanvasMenu.svelte";
@@ -119,6 +119,7 @@
     versions: false,
     problems: false,
     source: false,
+    sought: 0,
     palette: false,
     help: false,
     alignToSlide: false,
@@ -437,7 +438,7 @@
       </aside>
     {/if}
     {#if view.source}
-      <section class="source" data-pane="source"><Source document={presentation} markdown={false} title="slideSource.title" start={(text) => slideInSource(text, presentation.rank)} /></section>
+      <section class="source" data-pane="source"><SourcePanel document={presentation} markdown={false} title="slideSource.title" followed={thingOfSlides(presentation.selection, presentation.slide)} sought={view.sought} ongo={(thing) => presentation.go(thing.slide, thing.element)} /></section>
     {/if}
     <main>
       <div class="stage" data-pane="text"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} onleave={() => presentation.design !== null && commands.choose("editLayouts")} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>

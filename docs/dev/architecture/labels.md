@@ -1,7 +1,7 @@
 # Labels, and what is under the hood
 
-How a person names an equation or a figure, and how the app shows the text that decker writes. The first part is
-built. The second is a proposal, and waits for an answer to the [questions](#questions-for-the-owner).
+How a person names an equation or a figure, and how the app shows the text that decker writes. Both parts are
+built, but for the LaTeX in the Source panel.
 
 The aim is trust. A person who knows LaTeX and Typst should be able to look at what decker keeps and
 what it will export, find their own names in it, and leave with it.
@@ -19,7 +19,7 @@ what it will export, find their own names in it, and leave with it.
 
 ### What was wrong with it
 
-The first six are corrected; the last two belong to the second part.
+All are corrected.
 
 1. **Renaming a label breaks what refers to it.** Every `@eq:old` then says that the label does not exist.
 2. **A bad label breaks the page.** Typst takes no `/` in a label: with `x/y`, the equation loses its label and
@@ -80,58 +80,49 @@ and listed. The second label of an aligned formula leads to the number of the wh
 
 One panel and one switch, and no new window.
 
-**The Source panel shows three forms** (View, Source; Ctrl+Alt+S), chosen at its top:
+**The Source panel shows two forms** (View, Source; Ctrl+Alt+S), chosen at its top:
 
 | | Shows | Can be edited |
 |---|---|---|
 | **decker** | the Markdown of the file, or the TOML of a presentation | yes |
 | **Typst** | what the Typst export writes | no |
-| **LaTeX** (Write) | what the LaTeX export writes | no |
 
-- The last two say above the text: "Read-only: decker writes this text from the document." There is a **Copy**
-  button. They are read-only because decker cannot read back all that it writes there.
+- The second says above the text: "Read-only: decker writes this text from the document." There is a **Copy**
+  button. It is read-only because decker cannot read back all that it writes there.
 - **It follows the cursor.** The text of the paragraph, equation or slide element with the cursor is marked and in
   view. The other way, the page goes to what is clicked in the source.
 - **Show in source**, in the menu of the right button on the page or the slide, opens the panel there.
 - It has no options and writes no file. That is the export dialog ([PDF](pdf.md)); the panel only shows.
 
+A third form, the LaTeX of the export, can come later: its writer notes no places yet.
+
+**How it works.** `Call::SourceView` gives a text and the place of each block, slide and element in it
+(`decker-session/src/source_view.rs`). The Markdown writer counts its lines. The TOML is written by a library that says
+nothing, so the lines that start a slide or an element are counted (`decker-slides/src/format/places.rs`). The Typst
+writer notes where each piece of the document starts (`decker-typeset/src/source/places.rs`); a paragraph inside a
+theorem has the place of the theorem. The window marks and finds with `ui/src/document/sourcePlaces.ts`.
+
+The Typst is made only while it shows, half a second after the last change, and **is not typeset**: an export compares
+its pages with decker's and in rare cases writes another text ([Other formats](formats.md#the-typst-that-is-exported)).
+
 For this to be worth reading, the **Typst export is cleaned**: `See @eq:energy`, no marks, the settings of the layout
 one to a line. Everybody who exports gains by it. The pages must stay the same as decker's, and a test compares them.
 (Done: [Other formats](formats.md#the-typst-that-is-exported).)
 
-**Show labels** (View) writes the label of each numbered thing in the margin of the page, as LaTeX's `showkeys`. It is
-drawn by the window: never printed, never in a PDF. A click on a label opens its field. What has no label shows
-nothing.
+**Show labels** (View) writes the label of each thing in the margin of the page, as LaTeX's `showkeys`, and the entries
+of the index, in italics. It is drawn by the window: never printed, never in a PDF. A click on a label opens its field.
+What has no label shows nothing. In a document of two columns, the labels of the right column are in the right margin.
+The places come from `Call::LabelMarks` (`decker-session/src/open/label_marks.rs`), for the pages on screen only.
 
-**A formula** needs nothing new: its source is in Properties. In the Source panel, it can be seen in LaTeX.
+**A formula** needs nothing new: its source is in Properties.
 
 **In Stage**, nothing is numbered on a slide, so there are no labels. The panel and **Show in source** are the same.
-
-### What it costs
-
-| | Size | Why |
-|---|---|---|
-| Typst and LaTeX in the panel | small | both texts are made in memory already |
-| Following the cursor, Markdown and Typst | small to medium | the Typst writer notes where each block goes; the Markdown writer must learn to |
-| Following the cursor in LaTeX | medium | its writer notes nothing yet: first version without |
-| Show labels | medium | the place of each block is known; the window has to be told |
-| Clean Typst export | medium | the marks are written in many places |
-| Editing the Typst or the LaTeX | large, not proposed | would need a perfect reader; importing exists for that |
-
-A long document is written again each time it changes. The two exports are made only while they are shown, and after
-a pause in the typing.
 
 ### Left out
 
 - Showing the exact text sent to Typst, with its marks: it teaches nothing about the export.
+- Editing the Typst: it would need a perfect reader. Importing exists for that.
 - A label on every equation by itself: it would fill the file with names nobody chose.
 
 One thing to know: labels are in the PDF, as the targets of its links. A label such as `fig:kervella-setup` names
 somebody even in an [anonymous file](pdf.md).
-
-## Questions for the owner
-
-1. **Equations without a label**: a gray suggestion, written only when used (proposed), or a label written at once for
-   every numbered equation?
-2. **LaTeX in the panel**: worth having from the start, or Typst first?
-3. **Order**: labels, then the clean Typst export, then the panel, then **Show labels**. Is something more pressing?

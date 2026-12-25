@@ -30,6 +30,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   problems: boolean;
   /** Whether the document is also shown as source, beside the pages. */
   source: boolean;
+  /** How many times the source of the selection was asked for: the panel shows it again each time. */
+  sought: number;
   /** Whether the panel of what is selected shows. */
   inspector: boolean;
   /**
@@ -322,6 +324,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       active: () => window.source,
       everywhere: true,
     },
+    {
+      id: "showInSource",
+      run: () => ((window.source = true), window.sought++),
+      enabled: () => document.shown !== null && document.shown.selection.type !== "Nothing",
+    },
+    { id: "showLabels", run: () => document.labels.toggle(), active: () => document.labels.on },
     { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
     ...diagnosisCommands(),
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },

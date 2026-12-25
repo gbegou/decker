@@ -11,6 +11,7 @@
 
 use super::content::{write_math, Content, Piece, Sink};
 use super::escape;
+use super::places::{parts, Part};
 use super::plain::plain;
 use super::value::{Arg, Call, Value};
 
@@ -44,22 +45,33 @@ struct Readable {
     /// The function of the list that is the last thing written: a list of the same kind right
     /// after it would join it.
     listed: Option<&'static str>,
+    /// Where each piece of the outermost content starts; `None` for any other content.
+    starts: Option<Vec<usize>>,
 }
 
 impl Content {
     /// Writes the content as Typst source for a person to read, without what is only there for
-    /// decker (`plain.rs`).
-    pub fn readable(&self) -> String {
-        let mut content = plain(self);
+    /// decker (`plain.rs`). `rules` are written after those of the start, so that they hold for all
+    /// that follows. Also gives where each block or slide is in it.
+    pub fn readable(&self, rules: &str) -> (String, Vec<Part>) {
+        let (mut content, mut pieces) = plain(self);
+        let mut rules = rules.to_string();
         if content.pieces.iter().any(has_reference) {
-            // After the rules of the start, so that it holds for all the document.
+            rules.push_str(BOXED);
+        }
+        if !rules.is_empty() {
             let start = content.pieces.iter().take_while(|piece| matches!(piece, Piece::Markup(_) | Piece::Rule(_)));
             let start = start.collect::<Vec<_>>().iter().rposition(|piece| matches!(piece, Piece::Rule(_)));
-            content.pieces.insert(start.map_or(0, |last| last + 1), Piece::Markup(String::from(BOXED)));
+            let place = start.map_or(0, |last| last + 1);
+            content.pieces.insert(place, Piece::Markup(rules));
+            for (range, _) in pieces.iter_mut().filter(|(range, _)| range.start >= place) {
+                *range = range.start + 1..range.end + 1;
+            }
         }
-        let mut out = Readable::default();
+        let mut out = Readable { starts: Some(Vec::new()), ..Readable::default() };
         out.content(&content);
-        out.text
+        let parts = parts(&out.text, pieces, &out.starts.unwrap_or_default());
+        (out.text, parts)
     }
 }
 
@@ -123,7 +135,10 @@ impl Readable {
 
     /// Writes the pieces of a content one after the other.
     fn content(&mut self, content: &Content) {
+        // Taken, for the contents inside this one to note nothing.
+        let mut starts = self.starts.take();
         for (rank, piece) in content.pieces.iter().enumerate() {
+            starts.iter_mut().for_each(|starts| starts.push(self.text.len()));
             let next = content.pieces.get(rank + 1);
             match piece {
                 Piece::Text { text, .. } => self.words(text),
@@ -161,6 +176,7 @@ impl Readable {
                 Piece::Markup(markup) => self.push(markup, After::Nothing),
             }
         }
+        self.starts = starts;
     }
 
     /// Writes characters, escaped, and apart from a call that comes before them.

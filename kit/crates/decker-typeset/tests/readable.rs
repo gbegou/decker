@@ -128,3 +128,25 @@ fn lists_are_lines_and_two_that_would_join_stay_two() {
     let lines = "- One\n- Two\n    1. Inside\n    2. Again\n- Three\n\nWords.\n\n4. Four\n5. Five\n";
     assert_eq!(written(lines), "- One\n- Two\n  + Inside\n  + Again\n- Three\n\nWords.\n\n4. Four\n+ Five");
 }
+
+#[test]
+fn letters_of_a_font_of_the_computer_name_it_and_the_pages_are_the_same() {
+    let text = "# \u{645}\u{631}\u{62d}\u{628}\u{627} waves\n\nHello \u{645}\u{64e}\u{631}\u{62d}\u{628}\u{627} \
+                **\u{628}\u{627}** and `\u{628}`, \u{6c34}\u{306e}\u{6ce2}.\n";
+    let done =
+        typeset_for_export(&Engine::new(), &document(text), &Files::none(), &Options::default()).expect("typeset");
+    assert!(done.readable, "{}", done.source);
+    // Arabic is in one of decker's fonts; a computer without any font for Japanese prints boxes.
+    assert!(done.source.contains(": set text(font: \"DejaVu Sans Mono\")"), "{}", done.source);
+    assert!(!done.borrowed.contains(&"DejaVu Sans Mono".to_string()));
+    for family in &done.borrowed {
+        assert!(done.source.contains(&format!("set text(font: \"{family}\")")), "{}", done.source);
+    }
+}
+
+#[test]
+fn lengths_are_written_in_the_unit_of_the_person() {
+    let source = exported(&document("Words.\n"), Path::new("nowhere"));
+    assert!(source.contains("width: 210mm") && source.contains("height: 297mm"), "{source}");
+    assert!(!source.contains(".27559"), "{source}");
+}

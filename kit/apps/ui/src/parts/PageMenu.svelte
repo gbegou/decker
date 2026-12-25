@@ -75,6 +75,7 @@
     list.push(usual("cut", list.length > 0), usual("copy", false), usual("paste", false));
     const language = commands.get("languageSelection");
     list.push({ label: commands.name("languageSelection"), name: "language", rule: true, run: language.run });
+    list.push({ label: commands.name("showInSource"), name: "showInSource", rule: false, run: () => commands.choose("showInSource") });
     return list;
   });
 </script>

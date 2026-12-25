@@ -111,6 +111,25 @@
   /** The panel's element, to give the keyboard to its first field. */
   let section: HTMLElement | undefined = $state();
 
+  /** The label whose field is wanted: its block, and the rank of the panel of the figure it names. */
+  let wantedLabel = $state<{ block: Block["id"]; panel: number | null } | null>(null);
+
+  /** Gives the keyboard to the field of a label, once the panel shows its block. */
+  export function focusLabel(id: Block["id"], panel: number | null): void {
+    wantedLabel = { block: id, panel };
+  }
+  // The fields are there once the block is drawn; those of the panels of a figure come first or
+  // last, but always in their order, each called so.
+  $effect(() => {
+    if (!wantedLabel || !section || block?.id !== wantedLabel.block) return;
+    const fields = [...section.querySelectorAll<HTMLInputElement>("[data-field=label]")];
+    const panels = fields.filter((field) => field.closest("[data-figure-panel]"));
+    const field = wantedLabel.panel === null ? fields.find((one) => !panels.includes(one)) : panels[wantedLabel.panel];
+    wantedLabel = null;
+    field?.focus();
+    field?.select();
+  });
+
   /**
    * Gives the keyboard to the first field of the panel (F4); the panel itself, which can be
    * read by a screen reader, when it has none. Returns whether it could.

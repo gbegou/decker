@@ -30,6 +30,7 @@ export const presentation = {
   "spell.ignoreDocument@slides": command("Ignore in presentation"),
   "find.help@slides": help("Find text in the slides and the speaker notes and replace it."),
   "source.title@slides": heading("Presentation source"),
+  "source.readOnly@slides": hint("Read-only: decker writes this text from the presentation."),
   "recovery.question@slides": question("decker closed before this presentation was saved. Recover the unsaved changes?"),
   "outside.reloaded@slides": status("Reloaded: the presentation changed on disk"),
 } as const satisfies Table;

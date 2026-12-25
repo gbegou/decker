@@ -153,3 +153,18 @@ fn the_title_of_a_chapter_not_read_may_be_marked_as_removed_and_its_file_is_stil
     let texts = write_files(&whole).expect("written");
     assert_eq!((texts.main.as_str(), texts.chapters.len()), (MAIN, 1));
 }
+
+#[test]
+fn a_block_of_a_chapter_file_has_its_place_in_the_joined_text() {
+    let source =
+        "Before.\n\n::: {.chapter file=\"chapters/tank.md\"}\n# The tank\n\nLong.\n:::\n\n# The end\n\nAfter.\n";
+    let document = crate::format::read(source, &BTreeSet::new()).expect("a readable document");
+    let (text, places) = crate::format::write_placed(&document).expect("a writable document");
+    assert_eq!(text, source);
+    assert_eq!(
+        places.iter().map(|(block, _)| *block).collect::<Vec<_>>(),
+        document.blocks().iter().map(|block| block.id).collect::<Vec<_>>()
+    );
+    let shown: Vec<&str> = places.iter().map(|(_, place)| &text[place.clone()]).collect();
+    assert_eq!(shown, ["Before.", "# The tank", "Long.", "# The end", "After."]);
+}
