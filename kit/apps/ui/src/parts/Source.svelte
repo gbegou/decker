@@ -174,7 +174,8 @@
       filling = false;
     }
     places = found.places;
-    mark(!view.hasFocus);
+    // The same text read again leaves the person where they scrolled to.
+    mark(Boolean(changes) && !view.hasFocus);
   }
 
   onMount(() => {
@@ -238,11 +239,17 @@
     return () => clearTimeout(timer);
   });
 
+  /** What the text followed last. */
+  let last: SourceThing | null = null;
+
   // The cursor of the pages moved: the text follows it, but for a move that came from the text.
+  // What the pages show is said again when the cursor did not move (after a save, when a
+  // dictionary comes): the text then stays where the person scrolled it.
   $effect(() => {
     const thing = followed;
     untrack(() => {
-      mark(!sameThing(thing, went));
+      mark(!sameThing(thing, last) && !sameThing(thing, went));
+      last = thing;
       went = null;
     });
   });

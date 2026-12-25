@@ -85,14 +85,36 @@ test("the menu of the page shows a place in the source", async () => {
   await page.mouse.click(sheet.x + sheet.width / 4, sheet.y + sheet.height / 2, { button: "right" });
   await page.getByRole("menuitem", { name: "Show in source" }).click();
   await until(async () => /^Paragraph \d+ of \*many\*\.$/.test(await marked(page)), "a paragraph to be marked");
+  // It can be in view before the panel goes to it, which happens at the next frame: scrolled
+  // away sooner, the text would come back.
+  const scroller = pane(page).locator(".cm-scroller");
+  await until(() => scroller.evaluate((box) => box.scrollTop > 0), "the panel to go to it");
   await until(() => seen(page), "it to be in view");
   // Again, after the text was scrolled away.
-  await pane(page).locator(".cm-scroller").evaluate((box) => (box.scrollTop = box.scrollHeight));
+  await scroller.evaluate((box) => (box.scrollTop = box.scrollHeight));
   await until(async () => !(await seen(page)), "the text to be scrolled away");
   await page.keyboard.press("Control+Shift+P");
   await page.getByRole("dialog").getByRole("textbox").fill("Show in source");
   await page.keyboard.press("Enter");
   await until(() => seen(page), "it to be in view again");
+  await page.close();
+});
+
+test("the source stays where it was scrolled to while the cursor of the page stays", async () => {
+  const { page } = await rig.open(LONG);
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("ing");
+  await page.keyboard.press("Control+Alt+s");
+  await isMarked(page, "# Ending");
+  await until(() => seen(page), "the end to be in view");
+  await pane(page).locator(".cm-scroller").evaluate((box) => (box.scrollTop = 0));
+  await until(async () => !(await seen(page)), "the text to be scrolled away");
+  // The session says again what is shown, as it does when a dictionary comes.
+  await page.keyboard.press("Control+s");
+  await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Saved", "it to be saved");
+  await page.waitForTimeout(500);
+  assert.equal(await seen(page), false, "the text went back to the cursor");
   await page.close();
 });
 

@@ -186,7 +186,7 @@ test("the document is edited as source, and the pages and the source follow each
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await until(async () => !(await source.innerText()).includes("Results"), "the edit of the source to be undone");
-  assert.equal(await status(page, "words"), "8 words");
+  await until(async () => (await status(page, "words")) === "8 words", "the words to be counted again");
 
   await page.keyboard.press("Control+Shift+z");
   await save(page);
