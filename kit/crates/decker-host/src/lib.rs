@@ -13,7 +13,7 @@
 //! [`Host`] keeps the open sessions of an app and answers the calls. It knows nothing
 //! of how messages travel: a Tauri app passes them through Tauri, the development
 //! server through a web socket, a test calls [`Host::call`] directly. That is why the
-//! three apps and the tests share this one crate.
+//! four apps and the tests share this one crate.
 //!
 //! The TypeScript types of the messages are written from the Rust types
 //! (`cargo run -p decker-host --example wire`), so the two sides cannot drift apart:

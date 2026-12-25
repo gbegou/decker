@@ -1,5 +1,5 @@
 //! What is promised to a person about their file when something happens to it outside decker: it
-//! is renamed after a crash or while it is open, a synchroniser brings another version, a copy
+//! is renamed after a crash or while it is open, a synchronizer brings another version, a copy
 //! is made elsewhere. The promise is written in `docs/dev/architecture/files.md`.
 
 use std::path::{Path, PathBuf};

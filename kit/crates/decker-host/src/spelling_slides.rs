@@ -1,8 +1,8 @@
 //! The spell checking calls for a presentation: the same calls as for a document
 //! (`spelling.rs`), answered by its session.
 //!
-//! What is misspelt comes with each slides delta. The actions that change what is
-//! misspelt without changing the presentation say so to the session (the `true` of
+//! What is misspelled comes with each slides delta. The actions that change what is
+//! misspelled without changing the presentation say so to the session (the `true` of
 //! `change_slides`), which then sends a new delta.
 
 use decker_session::OpenPresentation;
@@ -79,7 +79,7 @@ impl Host {
         Ok(reply)
     }
 
-    /// Runs something that changes what is misspelt without changing the presentation; the
+    /// Runs something that changes what is misspelled without changing the presentation; the
     /// session then sends a new delta so that the window sees it.
     fn changing_misspelt_slides(
         &self,

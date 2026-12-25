@@ -1,6 +1,6 @@
 <!--
   The menu of a word in a text of a presentation (right click in a text being typed, the menu
-  key at the caret, or a right click on a misspelt word in the speaker notes). For a misspelt
+  key at the caret, or a right click on a misspelled word in the speaker notes). For a misspelled
   word it starts with up to six suggestions, then ignoring it in this presentation and adding
   it to the dictionary. In the text of an element it ends with the usual commands and the
   language of the selection.

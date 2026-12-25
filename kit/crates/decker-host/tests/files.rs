@@ -80,7 +80,7 @@ fn a_file_open_twice_is_refused_and_a_file_changed_by_someone_else_is_not_overwr
     assert_eq!(busy["type"], "Failed");
     assert!(busy["value"].as_str().expect("a sentence").contains("already open"), "{busy}");
 
-    // Something is typed here, and a co-author's copy arrives through the synchronised folder.
+    // Something is typed here, and a co-author's copy arrives through the synchronized folder.
     let theirs = place.path("theirs.dkw");
     create(&host, &theirs);
     let other = open(&host, &theirs);

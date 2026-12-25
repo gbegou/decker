@@ -1,6 +1,6 @@
 <!--
   The menu of a place on the pages (right click, or the menu key at the caret). For a
-  misspelt word it starts with up to six suggestions, then ignoring it and adding it to the
+  misspelled word it starts with up to six suggestions, then ignoring it and adding it to the
   dictionary; for any place it ends with the usual commands.
 
   The suggestions are asked of the session when the menu opens, once, not while typing.

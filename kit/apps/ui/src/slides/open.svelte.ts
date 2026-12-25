@@ -96,7 +96,7 @@ export class OpenPresentation extends OpenFile implements SlideSource {
    */
   private selecting = 0;
 
-  /** Spelling: the misspelt words and the calls about them. */
+  /** Spelling: the misspelled words and the calls about them. */
   readonly spell: SlideSpell;
 
   private constructor(backend: Backend, session: SessionId, path: string) {

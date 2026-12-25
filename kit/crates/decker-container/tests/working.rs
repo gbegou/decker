@@ -89,7 +89,7 @@ fn a_file_changed_by_someone_else_is_not_overwritten_unless_the_person_says_so()
     let file = made(home.path(), &area, "Mine.\n");
     let mut open = Working::open(&area, &file).expect("opened");
 
-    // A co-author's copy arrives through the synchronised folder.
+    // A co-author's copy arrives through the synchronized folder.
     let theirs = home.path().join("theirs.dkw");
     Working::create(&area, &theirs, Kind::Document, |folder| -> Result<(), ContainerError> {
         std::fs::write(folder.join("document.md"), "Theirs, and longer.\n")

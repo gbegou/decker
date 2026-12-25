@@ -45,7 +45,7 @@ fn asked(host: &Host, kind: &str, value: Value) -> Value {
 }
 
 /// Asks until the answer holds something: the dictionaries are read in the background, and
-/// nothing is misspelt before they are there.
+/// nothing is misspelled before they are there.
 fn once(ask: impl Fn() -> Value) -> Value {
     for _ in 0..600 {
         let answer = ask();

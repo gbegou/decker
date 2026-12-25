@@ -769,7 +769,7 @@ pub enum Call {
         /// The text of the preamble.
         text: String,
     },
-    // Spell checking (see `spelling.rs`). What is misspelt comes in the delta; these are
+    // Spell checking (see `spelling.rs`). What is misspelled comes in the delta; these are
     // the questions and the actions.
     /// The word at a place, with up to six suggestions. Answered by
     /// [`Reply::Suggestions`].
@@ -779,7 +779,7 @@ pub enum Call {
         /// Where: a place in or next to the word.
         at: SpellPlace,
     },
-    /// The misspelt word after the selection of a document (`forward`, F7) or before it
+    /// The misspelled word after the selection of a document (`forward`, F7) or before it
     /// (Shift+F7), going round at the ends. Answered by [`Reply::NextMisspelt`]; the window
     /// then selects it.
     NextMisspelt {
@@ -837,7 +837,7 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
-    /// The boxes of the misspelt words on the pages `first` to `last`, for the red
+    /// The boxes of the misspelled words on the pages `first` to `last`, for the red
     /// wavy lines. Asked by the window a moment after the pages changed, never for each
     /// key. For a presentation the pages are its slides, by rank: answered by
     /// [`Reply::SlideSquiggles`]. For a document, by [`Reply::Squiggles`].

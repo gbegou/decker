@@ -16,7 +16,7 @@
 //!   would overwrite each other.
 //! - **A file changed by someone else is not overwritten.** The size and date of the file
 //!   are noted when it is read and when it is written. If they are not the same at the next
-//!   save, someone else wrote it (a synchronised folder, a co-author): [`Working::save`]
+//!   save, someone else wrote it (a synchronized folder, a co-author): [`Working::save`]
 //!   says [`ContainerError::Changed`] and the person chooses what to do. A person who says
 //!   "replace it" uses [`Working::save_over`]; one who wants theirs, [`Working::reread`].
 //!
@@ -286,7 +286,7 @@ impl Working {
     ///
     /// # Errors
     ///
-    /// As [`Working::open`]: the file may be on its way (a synchroniser writes it), or gone. The
+    /// As [`Working::open`]: the file may be on its way (a synchronizer writes it), or gone. The
     /// working folder is then as it was.
     pub fn reread(&mut self) -> Result<(), ContainerError> {
         let (fresh, old) = (self.root.join(FRESH), self.root.join(OLD));
@@ -359,7 +359,7 @@ impl Working {
             return Err(ContainerError::ReadOnly { path: self.source.display().to_string() });
         }
         // A file that is gone is written again: the person moved or deleted it, or the
-        // synchroniser has not brought it back yet. The work is not kept waiting for it.
+        // synchronizer has not brought it back yet. The work is not kept waiting for it.
         let there = self.source.exists();
         self.pack_while(|| ())?;
         Ok(if there { Saved::Written } else { Saved::MadeAgain })
