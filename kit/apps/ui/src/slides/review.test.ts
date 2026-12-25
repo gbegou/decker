@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { Presentation } from "../wire/Presentation";
 import type { Proposal } from "../wire/Proposal";
 import type { Proposed } from "../wire/Proposed";
-import { aboutInWords, commentedNow, headline, selectionOn } from "./review";
+import type { ElementFrame } from "../wire/ElementFrame";
+import type { Slide } from "../wire/Slide";
+import type { SlideComment } from "../wire/SlideComment";
+import { aboutInWords, commentedNow, commentMarks, headline, selectionOn } from "./review";
 
 /** A presentation of two slides, 1 and 2, the first with an element, 10. */
 const model = { slides: [{ id: 1, elements: [{ id: 10 }] }, { id: 2, elements: [] }] } as unknown as Presentation;
@@ -32,5 +35,26 @@ describe("comments", () => {
     expect(selectionOn(model, { slide: 1, element: 10 })).toEqual({ type: "Elements", value: { container, elements: [10] } });
     expect(selectionOn(model, { slide: 1, element: 99 })).toEqual({ type: "Elements", value: { container, elements: [] } });
     expect(selectionOn(model, { slide: 5, element: null })).toBeNull();
+  });
+});
+
+describe("marks of the comments", () => {
+  const slide = { id: 1 } as Slide;
+  const size = { width: 960, height: 540 };
+  const frames: ElementFrame[] = [10, 11].map((element) => ({ element, group: null, rect: { x: 100, y: 100, width: 200, height: 50 }, rotation: 0 }));
+  const on = (element: number | null, resolved = false, about = 1) => ({ on: { slide: about, element }, comment: { id: 1, resolved } }) as SlideComment;
+
+  it("are one for each thing commented, at its corner", () => {
+    const [first, second, ...more] = commentMarks([on(10), on(10), on(11)], slide, frames, size, 0.5);
+    expect(more).toEqual([]);
+    expect(first).toMatchObject({ element: 10, x: 124, y: 20 });
+    expect(first!.comments.length).toBe(2);
+    expect(second!.x, "side by side at the same corner").toBeLessThan(first!.x);
+  });
+
+  it("are beside the slide for the slide and for what is gone, and none for what is resolved or elsewhere", () => {
+    const marks = commentMarks([on(null), on(99), on(10, true), on(10, false, 2)], slide, frames, size, 1);
+    expect(marks).toMatchObject([{ element: null, x: 966, y: 0 }]);
+    expect(marks[0]!.comments.length).toBe(2);
   });
 });

@@ -197,6 +197,32 @@ fn a_text_not_read_on_a_dark_slide_is_white_in_powerpoint_too() {
 }
 
 #[test]
+fn the_foot_of_the_theme_is_read_on_a_slide_with_its_own_dark_background() {
+    let mut presentation = dark_slide(false);
+    let foot = |words: &str, x: f64| {
+        let text = TextBox { body: TextBody::plain(&[words]), ..TextBox::default() };
+        let attrs = ElementAttrs { rect: decker_slides::Rect::new(x, 500.0, 200.0, 25.0), ..ElementAttrs::default() };
+        (attrs, ElementKind::Text(text))
+    };
+    let plain = SlideAttrs { layout: Some("Content".into()), ..SlideAttrs::default() };
+    presentation.push_slide(plain);
+    let theme = Container::Theme("Sea".into());
+    for (attrs, kind) in [foot("Harbor days", 40.0), foot("{{slide}}", 700.0)] {
+        presentation.push_element(&theme, attrs, kind);
+    }
+    let (back, parts) = round_trip(&presentation);
+    let dark = part(&parts, "ppt/slides/slide1.xml");
+    assert!(dark.contains("showMasterSp=\"0\"") && dark.contains("type=\"slidenum\""), "{dark}");
+    let (_, after) = dark.split_once("Harbor days").expect("the foot is on the slide");
+    let (before, _) = dark.split_once("Harbor days").expect("the foot is on the slide");
+    assert!(before.contains("FFFFFF"), "{before}{after}");
+    let light = part(&parts, "ppt/slides/slide2.xml");
+    assert!(!light.contains("showMasterSp") && !light.contains("Harbor days"), "{light}");
+    assert_eq!(back.slides()[0].elements.len(), 2, "the foot is the theme's, not the slide's, when it comes back");
+    assert_eq!(back.themes()[0].elements.len(), 2);
+}
+
+#[test]
 fn a_figure_on_a_dark_slide_has_its_white_plate_in_powerpoint() {
     let folder = tempfile::tempdir().expect("a folder");
     std::fs::write(folder.path().join("a.png"), crate::docx::tests::PICTURE).expect("written");

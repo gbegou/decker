@@ -6883,6 +6883,22 @@
       ],
       "type": "object"
     },
+    "DesignChange": {
+      "properties": {
+        "before": {},
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "to": {}
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
     "DiagnosisCall": {
       "oneOf": [
         {
@@ -14634,6 +14650,37 @@
               "required": [
                 "before",
                 "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Design",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "changes": {
+                  "items": {
+                    "$ref": "#/$defs/DesignChange"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "changes"
               ],
               "type": "object"
             }

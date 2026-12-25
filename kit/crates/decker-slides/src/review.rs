@@ -17,6 +17,8 @@ use decker_doc::{Comment, CommentId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::design_changes::{changes_of, with_changes, DesignChange};
+use crate::edit::design_operations;
 use crate::element::{Element, ElementId, ElementKind};
 use crate::operation::Operation;
 use crate::presentation::{Container, Presentation};
@@ -52,7 +54,7 @@ pub struct CommentOn {
     pub element: Option<ElementId>,
 }
 
-/// A change somebody proposed, about one slide.
+/// A change somebody proposed, about one slide, one layout or one theme.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Proposal {
     /// What tells it from the others of this presentation.
@@ -90,6 +92,13 @@ pub enum Proposed {
         /// The slide as it would be.
         slide: Slide,
     },
+    /// Change a layout or a theme.
+    Design {
+        /// Its name.
+        name: String,
+        /// The fields that would change.
+        changes: Vec<DesignChange>,
+    },
     /// Move a slide.
     Move {
         /// The slide.
@@ -100,11 +109,12 @@ pub enum Proposed {
 }
 
 impl Proposed {
-    /// The slide it is about.
-    pub fn slide(&self) -> SlideId {
+    /// The slide it is about; `None` for a layout or a theme.
+    pub fn slide(&self) -> Option<SlideId> {
         match self {
-            Proposed::Add { slide, .. } | Proposed::Change { slide, .. } => slide.id,
-            Proposed::Remove { slide } | Proposed::Move { slide, .. } => *slide,
+            Proposed::Add { slide, .. } | Proposed::Change { slide, .. } => Some(slide.id),
+            Proposed::Remove { slide } | Proposed::Move { slide, .. } => Some(*slide),
+            Proposed::Design { .. } => None,
         }
     }
 }
@@ -112,12 +122,12 @@ impl Proposed {
 /// Why a proposal cannot be accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Stale {
-    /// The slide it is about is gone.
-    #[error("The slide of this change has been deleted.")]
+    /// What it is about is gone.
+    #[error("The slide, layout or theme of this change has been deleted or renamed.")]
     Gone,
     /// The same thing was changed since.
     #[error(
-        "This part of the slide has changed since the proposal. Reject the proposal, or undo the other change \
+        "What this proposal changes has changed since. Reject the proposal, or undo the other change \
      first."
     )]
     Changed,
@@ -163,6 +173,8 @@ impl Review {
                     change_slide(before, new);
                     change_slide(slide, new);
                 }
+                // A layout is known by its name, and what it draws is not proposed.
+                Proposed::Design { .. } => {}
                 Proposed::Move { slide, after } => {
                     slide.0 = new(slide.0);
                     *after = after.map(|id| SlideId(new(id.0)));
@@ -223,6 +235,25 @@ fn chosen<'a, T: PartialEq>(before: &T, now: &'a T, wanted: &'a T) -> Result<&'a
     }
 }
 
+/// An element that both changed, when one changed its place and the other its content: it may have followed
+/// its layout, or been moved by the person, while its new text waited.
+fn both(before: &Element, wanted: &Element, now: &Element) -> Result<Element, Stale> {
+    // Content is compared whatever the ids inside, as in `same`.
+    let alike = |one: &Element, other: &Element| {
+        same(
+            Some(&Element { attrs: one.attrs.clone(), ..other.clone() }),
+            Some(&Element { id: other.id, ..one.clone() }),
+        )
+    };
+    let attrs = chosen(&before.attrs, &now.attrs, &wanted.attrs)?.clone();
+    let kind = match (alike(wanted, before) || alike(now, wanted), alike(now, before)) {
+        (true, _) => &now.kind,
+        (false, true) => &wanted.kind,
+        (false, false) => return Err(Stale::Changed),
+    };
+    Ok(Element { id: now.id, attrs, kind: kind.clone() })
+}
+
 /// A slide with a proposed change made to it: `before` is the slide the change was proposed
 /// for, `wanted` what it was to become, `now` the slide as it is.
 ///
@@ -230,12 +261,14 @@ fn chosen<'a, T: PartialEq>(before: &T, now: &'a T, wanted: &'a T) -> Result<&'a
 ///
 /// [`Stale::Changed`] when both changed the same element, the notes or the settings.
 pub fn merged(before: &Slide, wanted: &Slide, now: &Slide) -> Result<Slide, Stale> {
-    let pick = |id: ElementId| -> Result<Option<&Element>, Stale> {
+    let pick = |id: ElementId| -> Result<Option<Element>, Stale> {
         let (old, new, own) = (directly(before, id), directly(wanted, id), directly(now, id));
         if same(new, old) || same(own, new) {
-            Ok(own)
+            Ok(own.cloned())
         } else if same(own, old) {
-            Ok(new)
+            Ok(new.cloned())
+        } else if let (Some(old), Some(new), Some(own)) = (old, new, own) {
+            both(old, new, own).map(Some)
         } else {
             Err(Stale::Changed)
         }
@@ -244,7 +277,7 @@ pub fn merged(before: &Slide, wanted: &Slide, now: &Slide) -> Result<Slide, Stal
     // The order is the proposed one; what was added since stays in front of what it was in
     // front of.
     for element in &wanted.elements {
-        elements.extend(pick(element.id)?.cloned());
+        elements.extend(pick(element.id)?);
     }
     for (rank, element) in now.elements.iter().enumerate() {
         if directly(wanted, element.id).is_some() {
@@ -252,7 +285,7 @@ pub fn merged(before: &Slide, wanted: &Slide, now: &Slide) -> Result<Slide, Stal
         }
         if let Some(kept) = pick(element.id)? {
             let under = now.elements[..rank].iter().rev().find_map(|own| elements.iter().position(|e| e.id == own.id));
-            elements.insert(under.map_or(0, |under| under + 1), kept.clone());
+            elements.insert(under.map_or(0, |under| under + 1), kept);
         }
     }
     Ok(Slide {
@@ -284,6 +317,10 @@ impl Presentation {
             Proposed::Change { before, slide } => {
                 let now = self.slide(slide.id).ok_or(Stale::Gone)?;
                 Ok(remade(now, &merged(before, slide, now)?))
+            }
+            Proposed::Design { name, changes } => {
+                let design = with_changes(self, name, changes)?;
+                design_operations(self, name, design).map_err(|_| Stale::Changed)
             }
             Proposed::Move { slide, after } => {
                 let from = self.slide_index(*slide).ok_or(Stale::Gone)?;
@@ -333,10 +370,32 @@ impl Presentation {
         (copy, stale)
     }
 
-    /// The changes that would make this presentation's slides those of another, which was
-    /// made from it (slides and elements that are the same have the same ids). They are in an
-    /// order in which they apply.
+    /// The changes that would make this presentation's slides, layouts and themes those of another, which
+    /// was made from it (slides and elements that are the same have the same ids). They are in an
+    /// order in which they apply: the design first, whose changes move boxes on the slides.
     pub fn changes_to(&self, wanted: &Presentation) -> Vec<Proposed> {
+        let mut designed = self.clone();
+        let mut all = Vec::new();
+        for name in self.themes().iter().map(|one| &one.name).chain(self.layouts().iter().map(|one| &one.name)) {
+            let changes = changes_of(name, self, wanted);
+            if changes.is_empty() {
+                continue;
+            }
+            let what = Proposed::Design { name: name.clone(), changes };
+            let applied = designed.operations_of(&what).map(|operations| {
+                designed.apply_all(crate::operation::Transaction { name: String::new(), operations })
+            });
+            if matches!(applied, Ok(Ok(_))) {
+                all.push(what);
+            }
+        }
+        all.extend(self.slide_changes(&designed, wanted));
+        all
+    }
+
+    /// The changes of slides alone. `designed` is this presentation with the changes of the design
+    /// made: where a box has only followed them, there is nothing more to propose.
+    fn slide_changes(&self, designed: &Presentation, wanted: &Presentation) -> Vec<Proposed> {
         let gone = self.slides().iter().filter(|slide| wanted.slide(slide.id).is_none());
         let mut changes: Vec<Proposed> = gone.map(|slide| Proposed::Remove { slide: slide.id }).collect();
         let staying = self.staying(wanted);
@@ -344,12 +403,12 @@ impl Presentation {
         for slide in wanted.slides() {
             match self.slide(slide.id) {
                 None => changes.push(Proposed::Add { after, slide: slide.clone() }),
-                Some(own) => {
+                Some(_) => {
                     if !staying.contains(&slide.id) {
                         changes.push(Proposed::Move { slide: slide.id, after });
                     }
-                    if !same_slide(own, slide) {
-                        changes.push(Proposed::Change { before: own.clone(), slide: slide.clone() });
+                    if let Some(before) = designed.slide(slide.id).filter(|before| !same_slide(before, slide)) {
+                        changes.push(Proposed::Change { before: before.clone(), slide: slide.clone() });
                     }
                 }
             }

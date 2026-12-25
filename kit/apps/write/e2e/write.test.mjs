@@ -249,6 +249,13 @@ test("a comment is written on selected words, answered, and saved", async () => 
   await page.keyboard.press("Enter");
   const comment = page.getByRole("article", { name: "Comment" });
   await comment.getByText("“Method”").waitFor();
+  // The card of the comment the caret is in is marked in the panel, and no more once it has left.
+  const here = page.locator("[data-comment].here");
+  await page.keyboard.press("Control+Home");
+  await until(async () => (await here.count()) === 0, "the comment to be left");
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowLeft");
+  await here.getByText("Which method?").waitFor();
   await comment.getByRole("textbox", { name: "Reply" }).fill("The usual one.");
   await comment.getByRole("textbox", { name: "Reply" }).press("Enter");
   await comment.getByText("The usual one.").waitFor();

@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{transaction, Change, Draft, EditError, Editor, Selection};
+use crate::design_changes::DesignChange;
 use crate::operation::Operation;
+use crate::presentation::Presentation;
 use crate::review::{same_slide, CommentOn, Proposal, Proposed, Review, SlideComment};
 
 /// A command of review, as data.
@@ -162,17 +164,14 @@ impl Editor<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::Unfit`] when the draft changes something else than slides.
+    /// [`EditError::Unfit`] when the draft changes something else than slides and
+    /// the fields of layouts and themes.
     pub fn propose(&mut self, label: &str, draft: &Draft, selection: &Selection) -> Result<Change, EditError> {
         let (own, wanted) = (&*self.presentation, draft.presentation());
-        if own.themes() != wanted.themes()
-            || own.layouts() != wanted.layouts()
-            || own.meta != wanted.meta
-            || own.settings != wanted.settings
-        {
+        if !same_designs(own, wanted) || own.meta != wanted.meta || own.settings != wanted.settings {
             return Err(EditError::Unfit(
-                "Only changes to slides can be proposed, not changes to the design or the \
-             title block.",
+                "Only changes to slides, and to the formatting of layouts and themes, can be proposed, not changes \
+                 to the title block.",
             ));
         }
         let mut review = own.review.clone();
@@ -230,11 +229,27 @@ impl Editor<'_> {
     }
 }
 
+/// Whether two presentations have the same layouts and themes, which draw the same elements: what may
+/// differ is their formatting.
+fn same_designs(own: &Presentation, wanted: &Presentation) -> bool {
+    let themes = own.themes().iter().map(|one| (&one.name, &one.elements));
+    let layouts = own.layouts().iter().map(|one| (&one.name, &one.elements));
+    themes.eq(wanted.themes().iter().map(|one| (&one.name, &one.elements)))
+        && layouts.eq(wanted.layouts().iter().map(|one| (&one.name, &one.elements)))
+}
+
 /// Whether two proposals would do the same. The slide a change was made from is not compared:
 /// it may have been changed by the person since.
 fn says_same(old: &Proposed, new: &Proposed) -> bool {
     match (old, new) {
         (Proposed::Change { slide: old, .. }, Proposed::Change { slide: new, .. }) => same_slide(old, new),
+        // The value a field had is not compared either.
+        (Proposed::Design { name, changes }, Proposed::Design { name: own, changes: again }) => {
+            let says =
+                |changes: &[DesignChange]| changes.iter().map(|one| (one.path.clone(), one.to.clone())).collect();
+            let (old, new): (Vec<_>, Vec<_>) = (says(changes), says(again));
+            name == own && old == new
+        }
         (old, new) => old == new,
     }
 }

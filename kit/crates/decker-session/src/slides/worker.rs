@@ -24,8 +24,10 @@ use super::whole::SlideWhole;
 use super::{OpenPresentation, SlideInput};
 use crate::folder::FolderError;
 use crate::open::Outside;
+use crate::queue::Queue;
 use crate::requests::{Event, Settled};
 use crate::typesetting::Typesetting;
+use crate::whole::State;
 use crate::worker::{PANICKED, RECOVERY_EVERY, SOON, TICK};
 
 /// A function run on the thread with the open presentation: see
@@ -139,8 +141,19 @@ impl SlideSession {
         open.read_dictionaries_aside();
         let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());
         let (listener, kept) = (Box::new(listener), Instant::now());
-        let worker = Worker { open, engine, listener, stale: true, typesetting, kept, settled };
-        let thread = crate::room::spawn(move || worker.work(&received));
+        let requests_in = Queue::new(received);
+        let worker = Worker {
+            requests: requests_in,
+            open,
+            engine,
+            listener,
+            stale: true,
+            typesetting,
+            apart: None,
+            kept,
+            settled,
+        };
+        let thread = crate::room::spawn(move || worker.work());
         Ok((SlideSession { requests, thread: Some(thread) }, recovery))
     }
 
@@ -233,6 +246,8 @@ impl Drop for SlideSession {
 
 /// What lives on the thread.
 struct Worker {
+    /// What it is asked to do.
+    requests: Queue<SlideRequest>,
     /// The open presentation.
     open: OpenPresentation,
     /// The typesetter.
@@ -243,6 +258,8 @@ struct Worker {
     stale: bool,
     /// When the whole presentation is typeset.
     typesetting: Typesetting<SlideRequest>,
+    /// The state of the presentation that another thread is typesetting, or was last.
+    apart: Option<State>,
     /// When a recovery copy was last looked after.
     kept: Instant,
     /// How the last typesetting came out, for [`SlideSession::settle`].
@@ -252,15 +269,12 @@ struct Worker {
 impl Worker {
     /// The life of the thread: do what is asked; when nothing is, show what changed, have the
     /// whole typeset when it is time, and look after the files.
-    fn work(mut self, received: &Receiver<SlideRequest>) {
+    fn work(mut self) {
         loop {
-            let next = if self.stale {
-                received.try_recv().map_err(|_| RecvTimeoutError::Timeout)
-            } else {
-                let rest = if self.open.awaits_dictionaries() { SOON } else { TICK };
-                received.recv_timeout(self.typesetting.due().map_or(rest, |due| due.min(rest)))
-            };
-            match next {
+            let rest = if self.open.awaits_dictionaries() { SOON } else { TICK };
+            let due = self.typesetting.due();
+            let wait = if self.stale { Duration::ZERO } else { due.map_or(rest, |due| due.min(rest)) };
+            match self.requests.next(wait) {
                 Ok(SlideRequest::Close) => break,
                 Ok(request) => self.guarded(|worker| worker.handle(request)),
                 Err(RecvTimeoutError::Timeout) if self.stale => self.guarded(Worker::show),
@@ -350,6 +364,9 @@ impl Worker {
             SlideRequest::Change(change) => self.change(change),
             SlideRequest::Typeset(typeset) => self.typeset(typeset),
             SlideRequest::Settle(answer) => {
+                if !self.open.is_settled() {
+                    self.wait_for_pages();
+                }
                 if self.stale || !self.open.is_settled() {
                     self.typeset_now();
                 }
@@ -433,9 +450,23 @@ impl Worker {
         self.emit(Event::SlideDelta(Box::new(delta)));
     }
 
+    /// Waits for the pages that another thread is making, when they are those of the presentation as it
+    /// is: made here too, both would take twice as long.
+    fn wait_for_pages(&mut self) {
+        if !self.typesetting.is_running() || self.apart != Some(self.open.state()) {
+            return;
+        }
+        if let Some(SlideRequest::Typeset(typeset)) =
+            self.requests.wait_for(|request| matches!(request, SlideRequest::Typeset(_)))
+        {
+            self.typeset(typeset);
+        }
+    }
+
     /// Has the presentation as it is now typeset whole on another thread.
     fn typeset_apart(&mut self) {
         let job = self.open.job();
+        self.apart = Some(job.state);
         let sent = |whole: Option<_>| SlideRequest::Typeset(whole.map(|whole| Box::new(TypesetSlides(whole))));
         self.typesetting.start(move |engine, _| job.run(engine), sent);
     }

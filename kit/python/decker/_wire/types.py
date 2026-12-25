@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "494d3e4fe97cde44"
+SCHEMA_FINGERPRINT = "05c2ecac995c0baf"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2332,6 +2332,15 @@ class Delta(_Delta_Optional):
     page_count: int
     pages: t.List["PageView"]
     revision: int
+
+
+class _DesignChange_Optional(t.TypedDict, total=False):
+    before: t.Any
+    to: t.Any
+
+
+class DesignChange(_DesignChange_Optional):
+    path: t.List[str]
 
 
 class DiagnosisCall_Log_Value(t.TypedDict):
@@ -4708,6 +4717,16 @@ class Proposed_Change(t.TypedDict):
     value: "Proposed_Change_Value"
 
 
+class Proposed_Design_Value(t.TypedDict):
+    changes: t.List["DesignChange"]
+    name: str
+
+
+class Proposed_Design(t.TypedDict):
+    type: t.Literal["Design"]
+    value: "Proposed_Design_Value"
+
+
 class _Proposed_Move_Value_Optional(t.TypedDict, total=False):
     after: t.Optional["SlideId"]
 
@@ -4721,7 +4740,7 @@ class Proposed_Move(t.TypedDict):
     value: "Proposed_Move_Value"
 
 
-Proposed = t.Union["Proposed_Add", "Proposed_Remove", "Proposed_Change", "Proposed_Move"]
+Proposed = t.Union["Proposed_Add", "Proposed_Remove", "Proposed_Change", "Proposed_Design", "Proposed_Move"]
 
 
 class Push(t.TypedDict):

@@ -4,6 +4,8 @@
 // The changes and the comments themselves are collected on the Rust side
 // (decker-doc, review.rs).
 
+import type { CommentId } from "../wire/CommentId";
+import type { PlacedComment } from "../wire/PlacedComment";
 import type { Scope } from "../wire/Scope";
 import type { Selection } from "../wire/Selection";
 import type { Span } from "../wire/Span";
@@ -34,4 +36,17 @@ export function passageOf(selection: Selection | null | undefined): Span | null 
     start: Math.min(anchor.offset, focus.offset),
     end: Math.max(anchor.offset, focus.offset),
   };
+}
+
+/** The first comment on the passage the caret is in, which the panel then shows; `null` for none. */
+export function commentAt(selection: Selection | null | undefined, comments: PlacedComment[]): CommentId | null {
+  if (selection?.type !== "Text") return null;
+  const { block, part, offset } = selection.value.focus;
+  const here = ({ span }: PlacedComment) =>
+    span !== null &&
+    span.block === block &&
+    JSON.stringify(span.part) === JSON.stringify(part) &&
+    span.start <= offset &&
+    offset <= span.end;
+  return comments.find(here)?.comment.id ?? null;
 }

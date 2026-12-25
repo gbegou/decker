@@ -261,6 +261,22 @@ pub fn changed_design(
     let own_elements = !changes.contains_key("elements");
     let Some(Value::Object(mut fields)) = design_fields(presentation, name) else { return Ok(None) };
     change(&mut fields, changes);
+    design_of(presentation, name, fields, own_elements, acronyms)
+}
+
+/// The layout or the theme of that name as other fields say it is, all of them given; `None` when there is
+/// none. With `own_elements` it keeps those it has.
+///
+/// # Errors
+///
+/// As [`changed_element`].
+pub(crate) fn design_of(
+    presentation: &mut Presentation,
+    name: &str,
+    fields: Map<String, Value>,
+    own_elements: bool,
+    acronyms: &BTreeSet<String>,
+) -> Result<Option<Design>, FormatError> {
     let fields = Value::Object(fields);
     if let Some(old) = presentation.layout(name).cloned() {
         let record: LayoutRecord = record(fields)?;

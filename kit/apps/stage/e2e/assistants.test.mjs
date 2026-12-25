@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
@@ -132,6 +133,13 @@ test("what an assistant proposes waits in the panel, and comments go both ways",
   await field.fill("Too dense");
   await field.press("Enter");
   await page.getByLabel("Comment", { exact: true }).getByText("Too dense").waitFor();
+  // Its mark beside the slide reads it, and opens it in the panel when that is closed.
+  const mark = page.locator('[data-comment-mark="slide"]');
+  assert.match(await mark.getAttribute("aria-label"), /Too dense$/);
+  await page.locator("[data-pane=review] [data-close-panel]").click();
+  if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "comment-mark.png") });
+  await mark.click();
+  await page.locator("[data-comment].opened").getByText("Too dense").waitFor();
   const read = await call("read_review", { document: folder });
   const said = read.content[0].text;
   assert.match(said, /Comment \d+ on slide 1 .*Too dense/);
@@ -139,4 +147,27 @@ test("what an assistant proposes waits in the panel, and comments go both ways",
   await call("comment", { document: folder, reply_to, text: "Cut in two?" });
   await page.getByLabel("Comment", { exact: true }).getByText("Cut in two?").waitFor();
   program.stdin.end();
+});
+
+test("a change of the theme is proposed, shown with its fields and a slide, and made when accepted", async () => {
+  const { page, folder, file } = await rig.open();
+  await until(async () => (await page.locator("[data-slide-item]").count()) === 3, "three slides");
+  const call = assistant(folder);
+  const edits = [{ op: "change_design", name: "Ocean", set: { style: { accent: "#7a1f2b" } } }];
+  const proposed = await call("edit_presentation", { document: folder, label: "A calmer accent", edits, propose: true });
+  assert.ok(!proposed.isError, JSON.stringify(proposed));
+  const card = page.locator("[data-proposal=Design]");
+  await card.locator("img").waitFor();
+  assert.match(await card.innerText(), /Change theme “Ocean”/);
+  assert.match(await card.locator("[data-design-changes]").innerText(), /Accent color/);
+  assert.equal(await card.locator(".color").last().getAttribute("aria-label"), "#7a1f2b");
+  // The first slide uses the theme and shows no accent: the picture is of one that would look different.
+  const drawn = () => card.locator("img").evaluate(async (image) => (await fetch(image.src)).text());
+  assert.match(await drawn(), /#7a1f2b/);
+  if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "design-proposal.png") });
+  await card.locator("[data-decide=Accept]").click();
+  await until(async () => (await card.count()) === 0, "the proposal to be made");
+  await page.keyboard.press("Control+s");
+  await until(async () => /accent = "#7a1f2b"/.test(await readFile(file, "utf8")), "the accent to be saved");
+  await page.close();
 });

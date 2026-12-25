@@ -8,7 +8,7 @@
 <script lang="ts">
   import { signedOn } from "../document/dates";
   import type { OpenDocument } from "../document/open.svelte";
-  import { selectionOf } from "../document/review";
+  import { commentAt, selectionOf } from "../document/review";
   import type { Message } from "../wire/Message";
   import type { PlacedComment } from "../wire/PlacedComment";
   import type { Review } from "../wire/Review";
@@ -29,6 +29,13 @@
     onwent?: () => void;
   }
   let { document, review, commenting = $bindable(), onwent }: Props = $props();
+
+  let panel: HTMLElement | undefined = $state();
+  /** The comment of the passage the caret is in: its card is marked, and brought into view. */
+  const here = $derived(commentAt(document.shown?.selection, review?.comments ?? []));
+  $effect(() => {
+    if (here !== null) panel?.querySelector(`[data-comment="${here}"]`)?.scrollIntoView({ block: "nearest" });
+  });
 
   /** The words of the comment being written. */
   let words = $state("");
@@ -88,7 +95,7 @@
   <p class="by">{signedOn(said)}</p>
 {/snippet}
 
-<section class="pane review" aria-label={say("review.title")}>
+<section class="pane review" bind:this={panel} aria-label={say("review.title")}>
   <h2 class="pane-title">{say("review.title")}</h2>
 
   {#if commenting}
@@ -121,7 +128,7 @@
   {/if}
 
   {#each review?.comments ?? [] as placed (placed.comment.id)}
-    <article class="card comment" class:resolved={placed.comment.resolved} aria-label={say("review.comment")}>
+    <article class="card comment" class:resolved={placed.comment.resolved} class:here={here === placed.comment.id} data-comment={placed.comment.id} aria-label={say("review.comment")}>
       {#if placed.span}
         <button type="button" class="quoted" onclick={() => goToComment(placed)}>“{placed.quoted}”</button>
       {:else}
@@ -191,6 +198,10 @@
   article.resolved {
     border-left-color: var(--line);
     color: var(--ink-soft);
+  }
+  article.here {
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
   }
   .said {
     white-space: pre-wrap;

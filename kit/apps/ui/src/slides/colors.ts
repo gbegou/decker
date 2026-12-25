@@ -11,7 +11,7 @@ import type { SlideLayout } from "../wire/SlideLayout";
 import type { Theme } from "../wire/Theme";
 
 /** The roles, in the order they are offered; the last five are those of the palette. */
-const ROLES: Role[] = ["text", "background", "accent", "quiet", "color1", "color2", "color3", "color4", "color5"];
+export const ROLES: Role[] = ["text", "background", "accent", "quiet", "color1", "color2", "color3", "color4", "color5"];
 
 /** The first role of the palette, in `ROLES`. */
 const PALETTE = 4;

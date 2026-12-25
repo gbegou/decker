@@ -63,12 +63,14 @@
     onleave?: () => void;
     /** Drawn over the slide, given how many pixels a point takes: a tool that takes the mouse (PathLayer). */
     over?: Snippet<[number]>;
+    /** Drawn over the slide too, and leaves it to the mouse and the keyboard: the marks of the comments. */
+    marks?: Snippet<[number]>;
     /** What a drag snaps to, and the grid drawn (the View menu). */
     snapping?: Snapping;
     /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
-  let { source, zoom, oncontext, onmenu, onleave, over, snapping = SNAPPING, places = [] }: Props = $props();
+  let { source, zoom, oncontext, onmenu, onleave, over, marks, snapping = SNAPPING, places = [] }: Props = $props();
 
   /** The room around the slide, in pixels. */
   const MARGIN = 32;
@@ -517,6 +519,7 @@
         onleave={leaveText}
         onmenu={menuAtCaret}
       />
+      {@render marks?.(scale)}
       {@render over?.(scale)}
     </div>
   {:else}

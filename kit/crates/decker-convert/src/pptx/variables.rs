@@ -4,6 +4,9 @@
 //! same everywhere (how many slides, the title of the presentation, its date) are written in the layout,
 //! and an element that says the section or the title of its slide is taken out of the layout and written on
 //! each slide, under the slide's own elements.
+//!
+//! On a slide with a background of its own that turns the texts another color, all of them are written on the
+//! slide: PowerPoint has them in the colors of the master, which would not be read there.
 
 use decker_slides::{Element, ElementKind, Output, Slide, TextBody};
 use decker_typeset::slides::Variables;
@@ -31,14 +34,15 @@ impl Writer<'_> {
         elements.iter().filter(|element| !varies(element)).map(|element| filled(element, &variables)).collect()
     }
 
-    /// The elements of the theme and the layout of a slide that say something of the slide, with their
-    /// values: they are written on the slide.
+    /// The elements of the theme and the layout of a slide that are written on the slide, with their values:
+    /// those that say something of it, or all of them where PowerPoint would not have them read.
     pub(super) fn varying(&mut self, rank: usize, slide: &Slide) -> Vec<Element> {
         let Some(layout) = self.presentation.layout_of(slide) else { return Vec::new() };
         let variables = self.variables(Some(rank));
+        let all = self.has_other_text(slide);
         let found: Vec<Element> =
-            layout.elements.iter().filter(|element| varies(element)).map(|own| filled(own, &variables)).collect();
-        if !found.is_empty() {
+            layout.elements.iter().filter(|own| all || varies(own)).map(|own| filled(own, &variables)).collect();
+        if layout.elements.iter().any(varies) {
             let message = "PowerPoint cannot show the section or the title of a slide from a layout: these texts were \
                            written on each slide.";
             self.once("pptx.variables", message);

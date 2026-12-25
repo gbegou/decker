@@ -67,7 +67,8 @@ marked on the slide shown and in its notes. **Enter** goes to the next place, **
 ## Comments
 
 **View, Changes and comments** opens a panel where you or a co-author can leave comments on a slide or on an
-element.
+element. A mark shows where each comment is, on the element or beside the slide: click it to see the comment in the
+panel. It is not in the PDF, nor when you present.
 
 ## Versions
 

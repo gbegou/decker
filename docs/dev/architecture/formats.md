@@ -55,8 +55,9 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
 - The white plate of a picture on a [dark slide](themes.md#dark-slides-and-figures) is a white fill of the picture. An SVG on a
   plate goes in as its PNG alone, since LibreOffice does not draw the fill behind an SVG. On the way in, a
   picture without that fill on a dark slide has `plate = false`.
-- What a theme draws on every slide is on the master, in the colors of the master. On a slide with a dark background of its
-  own it keeps them, and may be hard to read there.
+- What a theme draws on every slide is on the master, in the colors of the master. On a slide whose own background turns the
+  texts another color it would not be read, so that slide hides the master's shapes (`showMasterSp`) and has them as
+  shapes of its own, in its colors (`pptx/variables.rs`). Read back, these copies are dropped, since decker draws those of the theme.
 
 Formulas have their own modules under `math`: `latex` and `omml` write a formula (Typst
 math) as LaTeX and as Word's math, `from_latex` and `from_omml` read them. Typst's own

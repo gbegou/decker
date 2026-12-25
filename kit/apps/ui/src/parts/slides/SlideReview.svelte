@@ -7,14 +7,17 @@
 -->
 <script lang="ts">
   import { signedOn } from "../../document/dates";
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import type { Backend } from "../../backend/backend";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { SlideImages } from "../../slides/pages";
+  import { changesInWords, looksOther, slidesUsing, type Shown } from "../../slides/designProposal";
   import { aboutInWords, commentedNow, headline, selectionOn, slideOf } from "../../slides/review";
+  import type { CommentId } from "../../wire/CommentId";
   import type { Message } from "../../wire/Message";
   import type { Proposal } from "../../wire/Proposal";
   import type { ReviewCommand } from "../../wire/ReviewCommand";
+  import type { SlideId } from "../../wire/SlideId";
   import type { SlidePage } from "../../wire/SlidePage";
   import { say } from "../../words/words";
 
@@ -22,8 +25,15 @@
     presentation: OpenPresentation;
     /** Asks for the slides as they would be. */
     backend: Backend;
+    /** The comment opened from its mark on the slide: its card is shown. */
+    opened?: { id: CommentId } | null;
   }
-  let { presentation, backend }: Props = $props();
+  let { presentation, backend, opened = null }: Props = $props();
+
+  let panel: HTMLElement | undefined = $state();
+  $effect(() => {
+    if (opened) panel?.querySelector(`[data-comment="${opened.id}"]`)?.scrollIntoView({ block: "nearest" });
+  });
 
   const model = $derived(presentation.model);
   const proposals = $derived(model?.review.proposals ?? []);
@@ -39,6 +49,18 @@
   const images = new SlideImages();
   onDestroy(() => images.clear());
 
+  /** How many slides are tried for one that a change of the design makes look different. */
+  const TRIED = 6;
+
+  /** The slides that may show a proposal: its own, or for a design those that use it, until one looks different. */
+  function shownOn(proposal: Proposal): SlideId[] {
+    if (proposal.what.type === "Design" && model) {
+      return slidesUsing(model, proposal.what.value.name, presentation.shown?.slide ?? null).slice(0, TRIED);
+    }
+    const slide = slideOf(proposal);
+    return slide === null ? [] : [slide];
+  }
+
   // The pictures are asked again each time the presentation changes: what is proposed for a
   // slide is shown with what the person changed since.
   $effect(() => {
@@ -48,9 +70,15 @@
       const found: Record<number, SlidePage> = {};
       for (const proposal of wanted) {
         if (proposal.what.type === "Remove" || proposal.what.type === "Move") continue;
-        const reply = await backend.call({ type: "SlidesProposed", value: { session, slide: slideOf(proposal) } });
-        if (!current) return;
-        if (reply.type === "SlidesPage" && reply.value) found[proposal.id] = reply.value;
+        for (const slide of untrack(() => shownOn(proposal))) {
+          const reply = await backend.call({ type: "SlidesProposed", value: { session, slide } });
+          if (!current) return;
+          if (reply.type !== "SlidesPage" || !reply.value) continue;
+          const now = untrack(() => presentation.pages.get(slide));
+          const other = now === undefined || looksOther(now.svg, reply.value.page.svg);
+          if (other || !(proposal.id in found)) found[proposal.id] = reply.value;
+          if (other) break;
+        }
       }
       previews = found;
     })().catch((error: unknown) => console.error(error));
@@ -88,7 +116,17 @@
   <p class="by">{signedOn(said)}</p>
 {/snippet}
 
-<section class="pane review" aria-label={say("review.title")}>
+{#snippet value(shown: Shown)}
+  {#if "words" in shown}
+    <span>{shown.words}</span>
+  {:else}
+    {#each shown.colors as color}
+      <span class="color" style:background={color} role="img" aria-label={color} data-tip={color}></span>
+    {/each}
+  {/if}
+{/snippet}
+
+<section class="pane review" bind:this={panel} aria-label={say("review.title")}>
   <h2 class="pane-title">{say("review.title")}</h2>
 
   {#if model}
@@ -104,6 +142,16 @@
         <strong>{headline(model, proposal)}</strong>
         <p class="said">{proposal.label}</p>
         <p class="by">{signedOn(proposal)}</p>
+        {#if proposal.what.type === "Design"}
+          <ul aria-label={say("review.fieldChanges")} data-design-changes>
+            {#each changesInWords(proposal.what.value.changes) as change}
+              <li>
+                {change.name}: {@render value(change.before)} <span role="img" aria-label={say("review.becomes")}>→</span>
+                {@render value(change.to)}
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if preview}
           <img src={images.of(preview.slide, preview.page)} alt={say("review.asProposed")} draggable="false" />
         {/if}
@@ -116,7 +164,7 @@
 
     {#each comments as one (one.comment.id)}
       {@const place = selectionOn(model, one.on)}
-      <article class="card comment" class:resolved={one.comment.resolved} aria-label={say("review.comment")}>
+      <article class="card comment" class:resolved={one.comment.resolved} class:opened={opened?.id === one.comment.id} data-comment={one.comment.id} aria-label={say("review.comment")}>
         {#if place}
           <button type="button" class="quoted" onclick={() => presentation.select(place)}>{aboutInWords(model, one.on)}</button>
         {:else}
@@ -190,8 +238,24 @@
     border-left-color: var(--line);
     color: var(--ink-soft);
   }
+  article.opened {
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+  }
   .said {
     white-space: pre-wrap;
+  }
+  ul {
+    margin: 0;
+    padding-left: 18px;
+    overflow-wrap: anywhere;
+  }
+  .color {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--line);
+    vertical-align: -2px;
   }
   .by {
     color: var(--ink-soft);

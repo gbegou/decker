@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Position } from "../wire/Position";
-import { passageOf, selectionOf } from "./review";
+import type { PlacedComment } from "../wire/PlacedComment";
+import { commentAt, passageOf, selectionOf } from "./review";
 
 /** A place in the body of a block. */
 const at = (block: number, offset: number): Position => ({ block, part: { type: "Body" }, offset });
@@ -25,4 +26,13 @@ test("the place of a change is what to select to show it", () => {
   });
   expect(selectionOf({ type: "Block", value: 7 })).toEqual({ type: "Block", value: 7 });
   expect(selectionOf({ type: "All" })).toBeNull();
+});
+
+test("the comment shown is that of the passage the caret is in", () => {
+  const span = { block: 3, part: { type: "Body" as const }, start: 4, end: 9 };
+  const comments = [{ comment: { id: 1 }, span: null }, { comment: { id: 2 }, span }] as unknown as PlacedComment[];
+  const caret = (block: number, offset: number) => ({ type: "Text" as const, value: { anchor: at(block, offset), focus: at(block, offset) } });
+  expect(commentAt(caret(3, 6), comments)).toBe(2);
+  expect(commentAt(caret(3, 10), comments)).toBeNull();
+  expect(commentAt(caret(5, 6), comments)).toBeNull();
 });

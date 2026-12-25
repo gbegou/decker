@@ -49,6 +49,8 @@ impl Writer<'_> {
         }
         let layout = plan.layouts.get(layout_rank);
         let of_layout = self.varying(rank, slide);
+        // What the theme draws is then on the slide itself, in colors that are read there.
+        let master = if self.has_other_text(slide) && !of_layout.is_empty() { " showMasterSp=\"0\"" } else { "" };
         let (behind, _) = self.shapes(&mut part, &of_layout, Rect::UNIT, None);
         let (shapes, ids) = self.shapes(&mut part, &slide.elements, Rect::UNIT, layout);
         let transition = self.transition(&part.place.clone(), slide.attrs.transition);
@@ -62,7 +64,7 @@ impl Writer<'_> {
         // and printed. Those not in the talk are hidden.
         let show = if slide.attrs.visibility.is_in(Output::Talk) { "" } else { " show=\"0\"" };
         let xml = format!(
-            "{HEAD}<p:sld {NAMESPACES}{show}><p:cSld{name}>{}{TREE_START}{behind}{shapes}</p:spTree></p:cSld>\
+            "{HEAD}<p:sld {NAMESPACES}{master}{show}><p:cSld{name}>{}{TREE_START}{behind}{shapes}</p:spTree></p:cSld>\
              <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transition}{timing}</p:sld>",
             background(slide.attrs.background)
         );

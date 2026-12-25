@@ -102,6 +102,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | [Versions and working with others](architecture/sharing.md) | git behind versions and sharing |
 | [Languages and spelling](architecture/spelling.md) | which language a word is in, the dictionaries |
 | [Python and assistants](architecture/programs.md) | `decker host`, `decker mcp`, what a program may do |
+| [Proposing changes of the design](architecture/design-proposals.md) | a layout or a theme changed by an assistant, that the person accepts or rejects |
 | [The log and the diagnostics](architecture/log.md) | how decker says what it does |
 
 ## Where to look

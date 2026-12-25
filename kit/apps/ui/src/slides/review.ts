@@ -3,16 +3,24 @@
 // decker-slides).
 
 import type { CommentOn } from "../wire/CommentOn";
+import type { ElementFrame } from "../wire/ElementFrame";
+import type { ElementId } from "../wire/ElementId";
+import type { Point } from "../wire/Point";
 import type { Presentation } from "../wire/Presentation";
 import type { Proposal } from "../wire/Proposal";
+import type { Size } from "../wire/Size";
+import type { Slide } from "../wire/Slide";
+import type { SlideComment } from "../wire/SlideComment";
 import type { SlideId } from "../wire/SlideId";
 import type { SlideSelection } from "../wire/SlideSelection";
 import { say } from "../words/words";
+import { centerOf, rotated } from "./geometry";
 import { chosenElements, onSlide } from "./selection";
 
-/** The slide a proposal is about: one of the presentation, or the one it would add. */
-export function slideOf(proposal: Proposal): SlideId {
+/** The slide a proposal is about: one of the presentation, or the one it would add; `null` for a layout or a theme. */
+export function slideOf(proposal: Proposal): SlideId | null {
   const { what } = proposal;
+  if (what.type === "Design") return null;
   return what.type === "Add" || what.type === "Change" ? what.value.slide.id : what.value.slide;
 }
 
@@ -28,6 +36,11 @@ export function headline(model: Presentation, proposal: Proposal): string {
     case "Add": {
       const after = rankOf(model, proposal.what.value.after);
       return after === 0 ? say("review.newSlide") : say("review.newSlideAfter", { number: after });
+    }
+    case "Design": {
+      const { name } = proposal.what.value;
+      const theme = model.themes.some((one) => one.name === name);
+      return say(theme ? "review.themeChanged" : "review.layoutChanged", { name });
     }
     case "Remove":
       return say("review.slideRemoved", { number });
@@ -62,4 +75,46 @@ export function selectionOn(model: Presentation, on: CommentOn): SlideSelection 
   // One inside a group is shown by its slide: the group is opened by a double click.
   if (!slide.elements.some((element) => element.id === on.element)) return onSlide(slide.id);
   return { type: "Elements", value: { container: { type: "Slide", value: slide.id }, elements: [on.element!] } };
+}
+
+/** A mark on the canvas: what it is about, its comments, and where its top left corner is, in pixels of the slide. */
+export type CommentMark = { element: ElementId | null; comments: SlideComment[]; x: number; y: number };
+
+/** The room of a mark, in pixels, with a little space around it. */
+const MARK = 26;
+
+/**
+ * The marks of the comments of a slide that are not resolved, one for each thing commented. One about
+ * an element that is gone is beside the slide, as one about the slide itself.
+ */
+export function commentMarks(
+  comments: SlideComment[],
+  slide: Slide,
+  frames: ElementFrame[],
+  size: Size,
+  scale: number,
+): CommentMark[] {
+  const marks: CommentMark[] = [];
+  for (const one of comments) {
+    if (one.on.slide !== slide.id || one.comment.resolved) continue;
+    const frame = frames.find((other) => other.element === one.on.element);
+    const element = frame?.element ?? null;
+    const known = marks.find((mark) => mark.element === element);
+    if (known) {
+      known.comments.push(one);
+      continue;
+    }
+    // Above the corner, clear of the handle that resizes the element.
+    const { x, y } = frame ? topRight(frame) : { x: size.width, y: 0 };
+    const place = frame ? { x: Math.min(x * scale, size.width * scale) - MARK, y: y * scale - MARK - 4 } : { x: size.width * scale + 6, y: 0 };
+    // Two things whose corners are together have their marks side by side.
+    while (marks.some((mark) => Math.abs(mark.x - place.x) < MARK && Math.abs(mark.y - place.y) < MARK)) place.x -= MARK;
+    marks.push({ element, comments: [one], ...place });
+  }
+  return marks;
+}
+
+/** The top right corner of an element on its slide, rotated with it. */
+function topRight({ rect, rotation }: ElementFrame): Point {
+  return rotated({ x: rect.x + rect.width, y: rect.y }, centerOf(rect), rotation);
 }

@@ -231,7 +231,7 @@ impl OpenPresentation {
     }
 
     /// The state of the presentation and of its files.
-    pub(super) fn state(&self) -> State {
+    pub(crate) fn state(&self) -> State {
         State { revision: self.revision, files: (self.refreshed, self.companions.reads()), numbers: 0 }
     }
 

@@ -90,13 +90,15 @@ are asked first.
 
 Comments are how you point at things: in Stage, open View, "Changes and comments", select a
 slide or an element and write "too dense". The assistant reads the comments, does what they
-ask, and answers in them. It can leave you comments too.
+ask, and answers in them. It can leave you comments too. A mark shows on the slide where
+each comment is: click it to read the comment in the panel.
 
 > Propose a shorter ending, do not change it yet.
 
 Its edits then wait in the same panel, each with a picture of the slide as it would be, until
-you accept or reject it. In a paper they show in the text as tracked changes. The
-themes, the layouts and the title block of a talk cannot be proposed, only changed.
+you accept or reject it. A change of a theme or a layout waits there too, with the list of what would change and
+a slide that uses it. In a paper they show in the text as tracked changes. The
+title block of a talk cannot be proposed, only changed.
 
 > Keep each chapter of my thesis in a file, then work on the one about the tank only.
 

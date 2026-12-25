@@ -52,7 +52,9 @@
   import { menusOf } from "./menus";
   import { canvasMenu } from "./canvasMenu";
   import { TABLE_MENU } from "./tableCommands";
+  import type { CommentId } from "$ui/wire/CommentId";
   import type { Version } from "$ui/wire/Version";
+  import { selectionOn } from "$ui/slides/review";
   import { Reuse } from "$ui/slides/reuse.svelte";
   import { slidesFinder } from "$ui/slides/finder";
   import { SNAPPING } from "$ui/slides/snap";
@@ -350,6 +352,19 @@
     return all;
   });
 
+  /** The comment opened from its mark on the slide, in the panel of comments. */
+  let openedComment = $state.raw<{ id: CommentId } | null>(null);
+
+  /** Shows a comment in the panel, and selects what it is about. */
+  function openComment(id: CommentId): void {
+    const model = presentation.model;
+    const on = model?.review.comments.find((one) => one.comment.id === id)?.on;
+    const place = model && on ? selectionOn(model, on) : null;
+    if (place) presentation.select(place);
+    openedComment = { id };
+    view.review = true;
+  }
+
   // The review panel opens by itself when a change comes that waits for a decision.
   let waiting = 0;
   $effect(() => {
@@ -450,7 +465,7 @@
       <section class="source" data-pane="source"><SourcePanel document={presentation} markdown={false} latex={false} title="slideSource.title" followed={thingOfSlides(presentation.selection, presentation.slide)} sought={view.sought} ongo={(thing) => presentation.go(thing.slide, thing.element)} /></section>
     {/if}
     <main>
-      <div class="stage" data-pane="text"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} onleave={() => presentation.design !== null && commands.choose("editLayouts")} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>
+      <div class="stage" data-pane="text"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} onleave={() => presentation.design !== null && commands.choose("editLayouts")} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} oncomment={openComment} /></div>
       {#if view.notes}
         <div class="notes" data-pane="notes"><Notes
             {presentation}
@@ -465,7 +480,7 @@
           <SidePanel name="inspector" onclose={() => shut(() => (view.inspector = false))}><SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} /></SidePanel>
         {/if}
         {#if view.review}
-          <SidePanel name="review" onclose={() => shut(() => (view.review = false))}><SlideReview {presentation} {backend} /></SidePanel>
+          <SidePanel name="review" onclose={() => shut(() => (view.review = false))}><SlideReview {presentation} {backend} opened={openedComment} /></SidePanel>
         {/if}
         {#if view.versions}
           <SidePanel name="versions" onclose={() => shut(() => (view.versions = false))}><Versions of={presentation} oncompare={(version, versions) => (compared = { version, versions })} onsign={onsettings} /></SidePanel>

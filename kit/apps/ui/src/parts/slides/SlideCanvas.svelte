@@ -16,10 +16,12 @@
   import { placeholdersOf } from "../../slides/placeholders";
   import type { Snapping } from "../../slides/snap";
   import type { PathTool } from "../../slides/source";
+  import type { CommentId } from "../../wire/CommentId";
   import type { Slide } from "../../wire/Slide";
   import { say } from "../../words/words";
   import PathLayer from "./PathLayer.svelte";
   import Canvas from "./Canvas.svelte";
+  import CommentMarks from "./CommentMarks.svelte";
   import Icon from "../../icons/Icon.svelte";
 
   interface Props {
@@ -38,8 +40,10 @@
     onpathdone?: () => void;
     /** What a drag snaps to, and the grid drawn. */
     snapping?: Snapping;
+    /** Opens a comment in the panel of comments. */
+    oncomment?: (id: CommentId) => void;
   }
-  let { presentation, zoom, oncontext, onmenu, onleave, pathTool = null, onpathdone = () => {}, snapping }: Props = $props();
+  let { presentation, zoom, oncontext, onmenu, onleave, pathTool = null, onpathdone = () => {}, snapping, oncomment = () => {} }: Props = $props();
 
   let canvas: Canvas | undefined = $state();
   const slide = $derived(findSlide(presentation.model, presentation.slide));
@@ -111,8 +115,14 @@
   {#if pathTool}<PathLayer source={presentation} tool={pathTool} {scale} ondone={onpathdone} />{/if}
 {/snippet}
 
+{#snippet marks(scale: number)}
+  {#if slide && !presentation.design}
+    <CommentMarks comments={presentation.model?.review.comments ?? []} {slide} frames={source.frames} size={source.size} {scale} onopen={oncomment} />
+  {/if}
+{/snippet}
+
 <div class="canvas">
-  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {onleave} {snapping} places={placeholdersOf(presentation.model, presentation.design)} over={pathTool ? pathLayer : undefined} /></div>
+  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {onleave} {snapping} places={placeholdersOf(presentation.model, presentation.design)} marks={marks} over={pathTool ? pathLayer : undefined} /></div>
   {#if last > 0}
     <div class="clicks" role="toolbar" aria-label={say("clicks.title")} data-clicks={click ?? "all"}>
       <button type="button" aria-pressed={click === null} data-view-click="all" data-tip={say("clicks.allHint")} onclick={() => presentation.viewClick(null)}>

@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_slides::edit::{self, Draft, Order};
-use decker_slides::format::{self, Design, FormatError};
+use decker_slides::format::{self, FormatError};
 use decker_slides::{Container, Element, ElementId, ElementKind, Layout, Operation, Part, Presentation, SlideId};
 use decker_text::markdown::{self, Names};
 use decker_text::Text;
@@ -343,11 +343,10 @@ impl Drafting {
             return Err("the elements a layout draws are changed in the app".to_string());
         }
         let changed = self.read(|copy, acronyms| format::changed_design(copy, name, Value::Object(set), acronyms))?;
-        match changed {
-            Some(Design::Layout(layout)) => self.apply(Operation::SetLayout { name: name.to_string(), layout }),
-            Some(Design::Theme(theme)) => self.apply(Operation::SetTheme { name: name.to_string(), theme }),
-            None => Err(format!("there is no layout and no theme \"{name}\"")),
-        }
+        let design = changed.ok_or_else(|| format!("there is no layout and no theme \"{name}\""))?;
+        // The boxes of the slides follow, as when a person changes a layout.
+        let operations = edit::design_operations(self.presentation(), name, design).map_err(said)?;
+        operations.into_iter().try_for_each(|operation| self.apply(operation))
     }
 
     /// Replaces words in the texts of elements, in formulas and in notes.

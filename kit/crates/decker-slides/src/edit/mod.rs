@@ -108,6 +108,7 @@ pub use clipboard::Clipboard;
 pub use command::Command;
 /// Who is editing and when: the same as a document's (see [`decker_doc::edit::Stamp`]).
 pub use decker_doc::edit::Stamp;
+pub use design::design_operations;
 pub use draft::Draft;
 pub use fields::Field;
 pub use find::SlideSpan;

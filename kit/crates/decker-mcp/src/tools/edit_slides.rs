@@ -35,7 +35,7 @@ struct Editing {
     /// The edits, made in this order. All are made, or none.
     edits: Vec<SlideEdit>,
     /// Whether to show the edits as changes the person accepts or rejects, instead of making
-    /// them: only edits of slides. They build on what was proposed before: read that with
+    /// them: edits of slides, layouts and themes. They build on what was proposed before: read that with
     /// `proposed`.
     #[serde(default)]
     propose: bool,

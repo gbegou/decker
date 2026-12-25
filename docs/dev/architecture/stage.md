@@ -20,6 +20,11 @@ nothing of the app: it takes a `SlideSource` (`slides/source.ts`), which
 `OpenPresentation` is, both for Stage and for a drawing in Write (see
 [drawings in a document](files.md#drawings-in-a-document)).
 
+A comment has a mark on the canvas (`CommentMarks.svelte`, `commentMarks` in `slides/review.ts`): at the top right corner of the
+element it is about, or beside the slide when it is about the slide or its element is gone. Several on one element share a mark, resolved
+ones have none. A click opens the panel at the comment. The marks are buttons over the picture of the page, so they are
+never printed or presented.
+
 A drag is drawn as ghosts until the session answers: on release one command goes
 (`Place`, `Rotate`); arrows send `Nudge`. A drag that starts beside every element
 is a rubber band: on release the elements whose box it touches are selected (Shift

@@ -25,7 +25,7 @@ would now be there as fast.
 
 - Try `decker mcp` with the assistants' programs themselves (Claude Code,
   opencode, Cursor, VS Code…), and on a real Windows (its named pipe).
-- Proposing changes of the design; a mark on the canvas where a comment is.
+- Proposing a change of the title block of a talk, and of the layout of a document, which are still changed directly.
 
 ### Formats
 

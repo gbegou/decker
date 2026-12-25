@@ -5,8 +5,8 @@
 ## Comments
 
 Select some words and press **Ctrl+Alt+M**. Type, and click **Add**. The words are marked, and the
-comment is in the panel **Changes and comments** (View menu). A co-author can **Reply** there. **Resolve**
-puts a comment aside, **Delete** removes it.
+comment is in the panel **Changes and comments** (View menu). A co-author can **Reply** there. Put the
+cursor in the words of a comment, and the panel shows it. **Resolve** puts a comment aside, **Delete** removes it.
 
 ## Tracked changes
 

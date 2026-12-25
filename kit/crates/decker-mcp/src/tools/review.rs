@@ -7,7 +7,7 @@ use decker_doc::edit::{Command, Scope, Span};
 use decker_doc::{BlockId, Comment, CommentId, Document, Message};
 use decker_host::{OpenedKind, OpenedPlace};
 use decker_slides::edit::ReviewCommand;
-use decker_slides::{CommentOn, ElementId, Presentation, Proposed, SlideId};
+use decker_slides::{CommentOn, DesignChange, ElementId, Presentation, Proposed, SlideId};
 use decker_text::Change;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -136,19 +136,34 @@ fn on_slides(presentation: &Presentation, all: bool) -> Vec<String> {
         comments.map(|one| told(&one.comment, &about_in_words(presentation, one.on))).collect();
     let (_, stale) = presentation.as_proposed();
     lines.extend(review.proposals.iter().map(|proposal| {
-        let id = proposal.what.slide();
-        let slide = presentation.slide_index(id).map_or(String::new(), |rank| format!("slide {} ", rank + 1));
+        let about = proposal.what.slide().map_or(String::new(), |id| {
+            let rank = presentation.slide_index(id).map_or(String::new(), |rank| format!("slide {} ", rank + 1));
+            format!("{rank}[{}] ", id.0)
+        });
         let what = match &proposal.what {
             Proposed::Add { .. } => "a new slide",
             Proposed::Remove { .. } => "to be removed",
             Proposed::Change { .. } => "to be changed",
             Proposed::Move { .. } => "to be moved",
+            Proposed::Design { name, changes } => {
+                let fields: Vec<String> = changes.iter().map(in_words).collect();
+                &format!("the design \"{name}\" to be changed ({})", fields.join(", "))
+            }
         };
-        let late =
-            if stale.contains(&proposal.id) { " (it no longer applies: the slide was changed since)" } else { "" };
-        format!("Waits: {slide}[{}] {what}, by {}: \"{}\"{late}", id.0, signed(&proposal.author), proposal.label)
+        let late = if stale.contains(&proposal.id) {
+            " (it no longer applies: what it changes was changed since)"
+        } else {
+            ""
+        };
+        format!("Waits: {about}{what}, by {}: \"{}\"{late}", signed(&proposal.author), proposal.label)
     }));
     lines
+}
+
+/// A field of a design with the value it would have, as `change_design` takes it.
+fn in_words(change: &DesignChange) -> String {
+    let to = change.to.as_ref().map_or_else(|| "nothing".to_string(), ToString::to_string);
+    format!("{}: {to}", change.path.join("."))
 }
 
 /// What a comment is about, in words, with its id.

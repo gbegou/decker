@@ -330,15 +330,20 @@ fn a_talk_is_commented_and_changes_wait_for_the_person() {
     assert!(proposed.contains("The sun pulls too") && proposed.contains("Our moon"), "{proposed}");
     let picture = server.call("render", json!({"document": "talk", "slide": added, "proposed": true}));
     assert_eq!(picture["content"][0]["type"], "image", "{picture}");
-    // The design cannot be proposed, and says so.
+    // A theme waits too, with what would change; the title block cannot, and says so.
+    let edits = json!([{"op": "change_design", "name": "Ocean", "set": {"style": {"accent": "#7a1f2b"}}}]);
+    let design = json!({"document": "talk", "label": "A calmer accent", "edits": edits});
+    assert_eq!(server.data("edit_presentation", design)["proposed"], true);
+    let review = server.text("read_review", json!({"document": "talk"}));
+    assert!(review.contains("Ocean") && review.contains("#7a1f2b"), "{review}");
     let edits = json!([{"op": "change_presentation", "set": {"title": "Other"}}]);
     let refused = server.refusal("edit_presentation", json!({"document": "talk", "label": "Title", "edits": edits}));
-    assert!(refused.contains("Only changes to slides can be proposed"), "{refused}");
+    assert!(refused.contains("not changes to the title block"), "{refused}");
 
     server.text("comment", json!({"document": "talk", "on": slide, "text": "Is this too dense?"}));
-    let answer = json!({"document": "talk", "reply_to": 3, "text": "No", "resolved": true});
+    let answer = json!({"document": "talk", "reply_to": 4, "text": "No", "resolved": true});
     let review = server.text("read_review", json!({"document": "talk"}));
-    assert!(review.contains("Comment 3 on slide 2") && review.contains("Helper: Is this too dense?"), "{review}");
+    assert!(review.contains("Comment 4 on slide 2") && review.contains("Helper: Is this too dense?"), "{review}");
     assert!(review.contains("a new slide, by Helper: \"Add the sun\""), "{review}");
     server.text("comment", answer);
     assert!(!server.text("read_review", json!({"document": "talk"})).contains("dense"));

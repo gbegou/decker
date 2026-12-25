@@ -10,8 +10,9 @@ use decker_doc::Metadata;
 
 use super::follow::with_followers;
 use super::{rename_layout, transaction, Change, EditError, Editor, Selection};
+use crate::format::Design;
 use crate::operation::Operation;
-use crate::presentation::{Container, Settings};
+use crate::presentation::{Container, Presentation, Settings};
 use crate::slide::SlideAttrs;
 use crate::theme::{Layout, Preset, Theme};
 
@@ -23,6 +24,52 @@ fn renamed(selection: &Selection, old: &Container, new: Container) -> Selection 
         }
         _ => selection.clone(),
     }
+}
+
+/// The layouts that belong to a theme.
+fn layouts_of<'a>(presentation: &'a Presentation, theme: &'a str) -> impl Iterator<Item = &'a Layout> {
+    presentation.layouts().iter().filter(move |layout| layout.theme.as_deref() == Some(theme))
+}
+
+/// A changed layout that was given another theme, or none, with a place for each of its
+/// placeholders.
+fn in_place(presentation: &Presentation, name: &str, layout: Layout) -> Layout {
+    let old = presentation.layout(name).and_then(|before| before.theme.as_deref());
+    if old == layout.theme.as_deref() {
+        return layout;
+    }
+    let new = layout.theme.as_deref().and_then(|theme| presentation.theme(theme));
+    old.and_then(|old| presentation.theme(old)).map_or_else(|| layout.clone(), |old| layout.leaving(old, new))
+}
+
+/// The operations that put a changed layout or theme in the place of the one of a name, with all
+/// that goes along: the layouts that counted on what a theme loses, the boxes of the slides. The
+/// window, an assistant and a proposal that is accepted all change a design this way.
+///
+/// # Errors
+///
+/// [`EditError::Operation`] when there is none of this name, or the elements it draws would change.
+pub fn design_operations(presentation: &Presentation, name: &str, design: Design) -> Result<Vec<Operation>, EditError> {
+    let operations = match design {
+        Design::Layout(layout) => {
+            let layout = in_place(presentation, name, layout);
+            vec![Operation::SetLayout { name: name.to_string(), layout }]
+        }
+        Design::Theme(theme) => {
+            let mut layouts = Vec::new();
+            if let Some(old) = presentation.theme(name) {
+                for layout in layouts_of(presentation, name) {
+                    let kept = layout.leaving(old, Some(&theme));
+                    if kept != *layout {
+                        layouts.push(Operation::SetLayout { name: layout.name.clone(), layout: kept });
+                    }
+                }
+            }
+            layouts.insert(0, Operation::SetTheme { name: name.to_string(), theme });
+            layouts
+        }
+    };
+    with_followers(presentation, operations)
 }
 
 impl Editor<'_> {
@@ -111,21 +158,8 @@ impl Editor<'_> {
     /// [`EditError::Operation`] when no layout has the name, or the elements it holds
     /// would change.
     pub fn change_layout(&mut self, selection: &Selection, name: &str, layout: Layout) -> Result<Change, EditError> {
-        let layout = self.in_place(name, layout);
-        let operations = vec![Operation::SetLayout { name: name.to_string(), layout }];
-        let operations = with_followers(self.presentation, operations)?;
+        let operations = design_operations(self.presentation, name, Design::Layout(layout))?;
         self.commit(transaction("Change layout", operations), selection.clone())
-    }
-
-    /// A changed layout that was given another theme, or none, with a place for each of its
-    /// placeholders.
-    fn in_place(&self, name: &str, layout: Layout) -> Layout {
-        let old = self.presentation.layout(name).and_then(|before| before.theme.as_deref());
-        if old == layout.theme.as_deref() {
-            return layout;
-        }
-        let new = layout.theme.as_deref().and_then(|theme| self.presentation.theme(theme));
-        old.and_then(|old| self.presentation.theme(old)).map_or_else(|| layout.clone(), |old| layout.leaving(old, new))
     }
 
     /// Adds a theme with the usual placeholders, after the others. It is in the font of the
@@ -164,7 +198,7 @@ impl Editor<'_> {
 
     /// The layouts that belong to a theme.
     fn layouts_of<'a>(&'a self, theme: &'a str) -> impl Iterator<Item = &'a Layout> {
-        self.presentation.layouts().iter().filter(move |layout| layout.theme.as_deref() == Some(theme))
+        layouts_of(self.presentation, theme)
     }
 
     /// Renames a theme; its layouts, and the slides that use it as a layout, follow.
@@ -199,18 +233,7 @@ impl Editor<'_> {
     /// [`EditError::Operation`] when no theme has the name, or the elements it holds
     /// would change.
     pub fn change_theme(&mut self, selection: &Selection, name: &str, theme: Theme) -> Result<Change, EditError> {
-        let mut layouts = Vec::new();
-        if let Some(old) = self.presentation.theme(name) {
-            for layout in self.layouts_of(name) {
-                let kept = layout.leaving(old, Some(&theme));
-                if kept != *layout {
-                    layouts.push(Operation::SetLayout { name: layout.name.clone(), layout: kept });
-                }
-            }
-        }
-        let mut operations = vec![Operation::SetTheme { name: name.to_string(), theme }];
-        operations.extend(layouts);
-        let operations = with_followers(self.presentation, operations)?;
+        let operations = design_operations(self.presentation, name, Design::Theme(theme))?;
         self.commit(transaction("Change theme", operations), selection.clone())
     }
 

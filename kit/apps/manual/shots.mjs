@@ -13,7 +13,7 @@
 // makes them about three times smaller and shows no difference on screens of the apps.
 
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -433,6 +433,18 @@ const pictures = {
     await swatch.click();
     await settle(page);
     return { page, clip: await around(page, [page.locator("[data-element-panel] fieldset", { has: page.locator('[data-role="color1"]') }).first()], 10) };
+  },
+  "stage-plate": async (rig) => {
+    const folder = await rig.copy("pendulum-talk");
+    const file = join(folder, "presentation.toml");
+    // The second slide, with its picture, on a dark background.
+    const [head, first, second, ...rest] = (await readFile(file, "utf8")).split("[[slides]]\n");
+    await writeFile(file, [head, first, `background = "#0b3d5c"\n${second}`, ...rest].join("[[slides]]\n"));
+    const page = await rig.open("stage", folder);
+    await slide(page, 2);
+    const picture = page.locator("rect.frame[data-element]").nth(2);
+    await clickElement(page, 2);
+    return { page, clip: await around(page, [picture, page.locator("[data-element-panel] label", { has: page.locator("[data-plate]") })], 24) };
   },
   "stage-insert": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));

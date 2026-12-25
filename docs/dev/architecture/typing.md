@@ -69,7 +69,7 @@ line numbers or a template of its own) has none: the whole starts at once.
 
 **What reads the pages waits for the whole.** `Session::settle` typesets the document as it is on
 the spot, or waits for the run that is going on when it is of the same document; the export to PDF and the scripts go
-through it. An echo is only ever a drawing on the screen.
+through it. `SlideSession::settle` does the same for a presentation. An echo is only ever a drawing on the screen.
 
 **The whole starts from the pages before** (`typeset_after`): the source keeps the numbers Typst knows its
 parts by, the labels do not depend on what comes before them, and the layout starts from the numbers of
