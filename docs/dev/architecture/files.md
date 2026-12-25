@@ -100,8 +100,8 @@ is a bug, not a choice.
 - At the next opening, the work is offered. Taking it back leaves it unsaved, and it is offered again until it
   is saved. Dropping it gives the document as it was saved.
 - When someone else changed the file since that work started, taking the work back is not saving over their version: the
-  question of the next part is asked, and nothing is written before the answer. `kept.json` has a stamp of each file for this.
-  For a copy beside the text, nobody noted them, and nothing is asked.
+  question of the next part is asked, and nothing is written before the answer. For this, each copy has a stamp of each file
+  beside it (`document.md.recovery.held`), also a copy that had to be beside the text.
 - What a person drops, by **Don't save** or by reading the file again, is not offered later.
 - A drawing has work of its own, offered when the drawing is opened. Problems of its document says so.
 - An offer nobody answered is never erased: this run writes its own copy under another name

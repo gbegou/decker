@@ -44,6 +44,7 @@ the owner and [tried first](audits/2026-12-long-documents.md): to measure a real
 
 ### Later, by decision
 
+- [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
 - The French interface.
 
 ## When the lists above are empty: the audit cycle

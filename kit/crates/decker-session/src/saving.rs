@@ -8,10 +8,10 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use decker_container::{Held, KeptWork};
+use decker_container::KeptWork;
 
 use crate::folder::{Folder, FolderError};
-use crate::recovery::Copies;
+use crate::recovery::{Copies, Held};
 
 /// A function called now and then, before the folder is looked at, with whether there is unsaved
 /// work: the host brings the folder up to date with the `.dkw` file it was unpacked from.
@@ -59,7 +59,7 @@ impl Saving {
     ) -> (Saving, Option<String>) {
         let mut saving = Saving::fresh(folder, place);
         let (offered, text) = saving.copies.latest(is_saved).unzip();
-        saving.held = offered.as_ref().and_then(|_| saving.copies.earlier());
+        saving.held = offered.as_deref().and_then(Held::of);
         saving.offered = offered;
         (saving, text)
     }

@@ -47,7 +47,9 @@ impl Entry {
 /// Whether a name (a path from the folder, with `/`) stays out of the archive.
 fn left_out(name: &str) -> bool {
     let last = name.rsplit('/').next().unwrap_or(name);
-    let recovery = last.starts_with('.') && last.ends_with(".recovery");
+    // With a copy goes what the files held when its work started, `.document.md.recovery.held`.
+    let copy = last.strip_suffix(".held").unwrap_or(last);
+    let recovery = copy.starts_with('.') && copy.ends_with(".recovery");
     // `.document.md.saving` is the text on its way to `document.md`: one stays when the
     // program was stopped between the two (see `folder.rs` of decker-session).
     let saving = last.starts_with('.') && last.ends_with(".saving");

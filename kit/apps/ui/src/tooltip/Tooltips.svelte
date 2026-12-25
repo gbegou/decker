@@ -86,6 +86,11 @@
     if (next && next === event.target && next.matches(":focus-visible:not(input, select, textarea)")) wait(next, null);
   }
 
+  function scrolled(): void {
+    // The keyboard comes to a button out of sight, and the window scrolls to it: it is still asked about.
+    if (text !== null || pointer !== null) hide();
+  }
+
   /** The box the tooltip goes beside: the control, or the pointer on something as large as a page. */
   function boxOf(of: HTMLElement): Box {
     const whole = of.getBoundingClientRect();
@@ -110,7 +115,7 @@
   onkeydowncapture={hide}
   onfocusin={focused}
   onfocusout={hide}
-  onscrollcapture={hide}
+  onscrollcapture={scrolled}
   onpointerleave={hide}
 />
 

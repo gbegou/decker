@@ -8,6 +8,8 @@
 
 /** Runs in the page: what is too weak, as lines to read, each once. */
 function measure() {
+  // A button on its way from one color to another is judged by where it arrives.
+  for (const moving of document.getAnimations()) if (moving instanceof CSSTransition) moving.finish();
   const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const known = new Map();
   /** Any CSS color as red, green, blue and alpha. */

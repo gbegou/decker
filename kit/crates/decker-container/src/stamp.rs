@@ -27,7 +27,7 @@ impl Fnv {
 }
 
 /// The number of some bytes: another as soon as they are.
-pub(crate) fn bytes_stamp(bytes: &[u8]) -> u64 {
+pub fn bytes_stamp(bytes: &[u8]) -> u64 {
     let mut hash = Fnv::new();
     hash.write(bytes);
     hash.0

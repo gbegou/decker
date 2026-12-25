@@ -13,7 +13,11 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_container::{Held, KeptPlace, KeptWork};
+use decker_container::{KeptPlace, KeptWork};
+
+mod held;
+
+pub(crate) use held::Held;
 
 use crate::folder::{Folder, FolderError};
 use crate::put_whole::put_whole;
@@ -27,13 +31,15 @@ pub(crate) struct Copies {
     kept: Option<KeptPlace>,
     /// The copy this run wrote, if it did.
     own: Option<PathBuf>,
+    /// What the files held when the work of this run started.
+    held: Held,
 }
 
 impl Copies {
     /// The copies of the text of a folder, kept in `kept` when there is such a place.
     pub fn of(folder: &Folder, kept: Option<&KeptWork>) -> Copies {
         let file = folder.file().to_path_buf();
-        Copies { kept: kept.and_then(|kept| kept.place_of(&file)), file, own: None }
+        Copies { kept: kept.and_then(|kept| kept.place_of(&file)), file, own: None, held: Held::default() }
     }
 
     /// Writes a text as the copy of this run.
@@ -63,7 +69,7 @@ impl Copies {
         if let Some(place) = self.kept.as_ref().map(|kept| kept.path().to_path_buf()) {
             let copy = self.name_in(&place, "");
             let ready = self.kept.as_mut().map_or(Ok(()), KeptPlace::prepare);
-            match ready.and_then(|()| put_whole(&copy, text.as_bytes(), surely)) {
+            match ready.and_then(|()| self.put(&copy, text, surely)) {
                 Ok(()) => {
                     self.is_now(copy);
                     return Ok(());
@@ -72,36 +78,41 @@ impl Copies {
             }
         }
         let copy = self.name_in(self.folder(), ".");
-        put_whole(&copy, text.as_bytes(), surely).map_err(|error| (copy.clone(), error))?;
+        self.put(&copy, text, surely).map_err(|error| (copy.clone(), error))?;
         self.is_now(copy);
         Ok(())
+    }
+
+    /// Writes a copy, after what the files held when its work started.
+    fn put(&self, copy: &Path, text: &str, surely: bool) -> std::io::Result<()> {
+        if self.kept.is_some() {
+            self.held.note(copy)?;
+        }
+        put_whole(copy, text.as_bytes(), surely)
     }
 
     /// Notes which copy has the work of this run. The one before, in the other place, has less.
     fn is_now(&mut self, copy: PathBuf) {
         if let Some(before) = self.own.replace(copy).filter(|before| Some(before) != self.own.as_ref()) {
-            let _ = std::fs::remove_file(before);
+            Held::remove(&before);
         }
     }
 
     /// Notes that the text and `others`, the files of its chapters, were read or written: what is
-    /// typed from now on starts from them.
+    /// typed from now on starts from them. Of a text whose copies are beside it by right, in a working
+    /// folder, nothing is noted: whether its `.dkw` file changed is known otherwise.
     pub fn look(&mut self, others: &[String]) {
-        if let Some(kept) = &mut self.kept {
-            kept.look(others);
+        // Of a folder that was renamed while the document is open, what was read is still good.
+        if self.kept.is_some() && self.file.exists() {
+            self.held = Held::now(self.folder(), std::iter::once(&self.name()).chain(others));
         }
-    }
-
-    /// What the files held when the work of an earlier run started; `None` for a copy beside the
-    /// text, of which nobody noted it.
-    pub fn earlier(&self) -> Option<Held> {
-        self.kept.as_ref().and_then(KeptPlace::earlier)
     }
 
     /// The work of an earlier run, which started from `held`, is this run's now. Gives the names of
     /// the files that someone else changed since.
     pub fn goes_on_from(&mut self, held: Held) -> Vec<String> {
-        self.kept.as_mut().map(|kept| kept.goes_on_from(held)).unwrap_or_default()
+        self.held = held;
+        self.held.changed(self.folder())
     }
 
     /// The latest copy that differs from what is saved, and its text: the work an earlier run did
@@ -131,7 +142,7 @@ impl Copies {
                 found.push((written, copy, text));
             } else {
                 // It was saved after all: later, it would differ from the file and be taken for work.
-                let _ = std::fs::remove_file(&copy);
+                Held::remove(&copy);
             }
         }
         found.into_iter().max_by_key(|(written, ..)| *written).map(|(_, copy, text)| (copy, text))
@@ -151,8 +162,7 @@ impl Copies {
 
     /// Removes a copy that was answered for.
     pub fn remove(&self, copy: &Path) {
-        // Nothing to do about a failure: the copy is looked at again at the next opening.
-        let _ = std::fs::remove_file(copy);
+        Held::remove(copy);
         self.tidy();
     }
 
@@ -281,10 +291,11 @@ mod tests {
         std::fs::write(home.path().join("computer"), "a file where the folder should be").expect("written");
         stopped(&folder, &kept, "Work.\n");
         assert!(folder.path().join(".document.md.recovery").is_file());
+        assert_eq!(files(&folder), 3, "the text, the copy and what goes with it");
         std::fs::remove_file(home.path().join("computer")).expect("removed");
         assert_eq!(offered(&folder, &kept).map(|(_, text)| text).as_deref(), Some("Work.\n"));
         // The place comes back while a run is at work: the copy beside the text goes.
-        std::fs::remove_file(folder.path().join(".document.md.recovery")).expect("removed");
+        Held::remove(&folder.path().join(".document.md.recovery"));
         std::fs::write(home.path().join("computer"), "again").expect("written");
         let mut copies = Copies::of(&folder, Some(&kept));
         copies.keep("One.\n").expect("written");

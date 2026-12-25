@@ -10,6 +10,7 @@
 //!   3fa9c1d2e47b8a10/           the text /home/ana/thesis/document.md
 //!     kept.json                 what the text and its folder were when the copy was written
 //!     document.md.recovery      the copy; `.2.recovery` and so on for those of other runs
+//!     document.md.recovery.held what the files held when that work started (decker-session)
 //! ```
 //!
 //! The work is found by the path of the text. For a folder that was renamed or moved, the rules are
@@ -17,13 +18,9 @@
 //! same folder (`mark.rs`), or when nothing is left at the old place and the text is the one the
 //! work started from. A copy of a folder does not take the work of its original.
 //!
-//! The note also says what the files held when the work started ([`Held`]): work that is taken back
-//! over a file that someone else changed since would undo what they did, and the person is asked.
-//!
 //! What a `.dkw` or `.dks` file is unpacked in is on this computer already: its copies stay in the
 //! working folder, whose care they are part of.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -73,10 +70,6 @@ struct Note {
     folder: Mark,
     /// The stamp of what the file held; `None` when it could not be read.
     saved: Option<u64>,
-    /// The same of the other files of the document, by their names from its folder: those of its
-    /// chapters.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    others: BTreeMap<String, u64>,
     /// When the file was first found gone, in seconds since 1970.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     gone: Option<u64>,
@@ -86,12 +79,8 @@ impl Note {
     /// What there is to say of a text now.
     fn of(source: &Path) -> Note {
         let folder = source.parent().map(Mark::of).unwrap_or_default();
-        Note { source: source.to_path_buf(), folder, saved: stamp_of(source), others: BTreeMap::new(), gone: None }
-    }
-
-    /// The folder of the text.
-    fn beside(&self) -> &Path {
-        self.source.parent().unwrap_or(Path::new("."))
+        let saved = std::fs::read(source).ok().map(|bytes| bytes_stamp(&bytes));
+        Note { source: source.to_path_buf(), folder, saved, gone: None }
     }
 
     /// The note in a folder of `kept/`; `None` when there is none or it cannot be read.
@@ -117,20 +106,6 @@ impl Note {
         let same_text = self.saved.is_some() && self.saved == now.saved;
         same_name && (self.folder.is_same_file(now.folder) || (same_text && self.is_gone()))
     }
-}
-
-/// The stamp of what a file holds; `None` when it cannot be read.
-fn stamp_of(file: &Path) -> Option<u64> {
-    std::fs::read(file).ok().map(|bytes| bytes_stamp(&bytes))
-}
-
-/// What the files of a document held when unsaved work started from them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Held {
-    /// The stamp of the text.
-    saved: Option<u64>,
-    /// Those of the files of its chapters.
-    others: BTreeMap<String, u64>,
 }
 
 impl KeptWork {
@@ -209,43 +184,17 @@ impl KeptPlace {
         &self.path
     }
 
-    /// Notes what the files hold: the text, and `others`, the files of its chapters by their names
-    /// from its folder. Called when they were read or written: the work that comes starts from that.
-    pub fn look(&mut self, others: &[String]) {
-        // A folder that was renamed while the document is open is known by what it was before.
-        if self.note.is_gone() {
-            return;
-        }
-        let mut now = Note::of(&self.note.source);
-        let stamp = |name: &String| Some((name.clone(), stamp_of(&now.beside().join(name))?));
-        now.others = others.iter().filter_map(stamp).collect();
-        self.note = now;
-    }
-
-    /// What the files held when the work that waits here started; `None` when nobody noted it.
-    pub fn earlier(&self) -> Option<Held> {
-        Note::read(&self.path).map(|note| Held { saved: note.saved, others: note.others })
-    }
-
-    /// The work of an earlier run goes on in this one: it still starts from what the files held
-    /// then. Gives the names of those that someone else changed since.
-    pub fn goes_on_from(&mut self, held: Held) -> Vec<String> {
-        let changed = |file: &Path, then: u64| stamp_of(file).is_some_and(|now| now != then);
-        let main = held.saved.filter(|then| changed(&self.note.source, *then)).and(self.note.source.file_name());
-        let mut found: Vec<String> = main.map(|name| name.to_string_lossy().into_owned()).into_iter().collect();
-        let others = held.others.iter().filter(|(name, then)| changed(&self.note.beside().join(name), **then));
-        found.extend(others.map(|(name, _)| name.clone()));
-        (self.note.saved, self.note.others) = (held.saved, held.others);
-        found
-    }
-
-    /// Makes the folder and writes the note, before a copy is written in it: a copy always has a
-    /// note.
+    /// Makes the folder and notes what the text is now, before a copy is written in it: a copy
+    /// always has a note.
     ///
     /// # Errors
     ///
     /// What the system says when the folder cannot be written.
     pub fn prepare(&mut self) -> std::io::Result<()> {
+        // A folder that was renamed while the document is open is known by what it was before.
+        if !self.note.is_gone() {
+            self.note = Note::of(&self.note.source);
+        }
         std::fs::create_dir_all(&self.path)?;
         if Note::read(&self.path).as_ref() != Some(&self.note) {
             self.note.write(&self.path)?;
@@ -270,8 +219,7 @@ impl KeptPlace {
         }
         log::info!("{} was elsewhere when its unsaved work was kept", self.note.source.display());
         // Were this to fail, the work is found by its place all the same.
-        let started = Note::read(&self.path).unwrap_or_default();
-        let _ = Note { saved: started.saved, others: started.others, ..self.note.clone() }.write(&self.path);
+        let _ = self.note.write(&self.path);
         true
     }
 
@@ -397,43 +345,6 @@ mod tests {
         place.prepare().unwrap();
         std::fs::write(place.path().join("document.md.recovery"), "Work.").unwrap();
         assert!(desk.comes_to("renamed"));
-    }
-
-    #[test]
-    fn work_that_goes_on_says_which_files_changed_since_it_started() {
-        let desk = Desk::new();
-        let chapter = |text: &str| std::fs::write(desk.path("paper/two.md"), text).unwrap();
-        let keep = |place: &mut KeptPlace| {
-            place.prepare().unwrap();
-            std::fs::write(place.path().join("document.md.recovery"), "Work.").unwrap();
-        };
-        chapter("Two.");
-        let mut place = desk.place("paper");
-        place.look(&["two.md".to_string()]);
-        // What someone else writes while the work is done here is not what it started from.
-        chapter("Two of a co-author.");
-        keep(&mut place);
-        let again = |expected: &[&str]| {
-            let mut place = desk.place("paper");
-            let held = place.earlier().unwrap();
-            assert_eq!(place.goes_on_from(held), expected);
-            place
-        };
-        // It is said again after another stop, until the files are looked at.
-        keep(&mut again(&["two.md"]));
-        desk.document("paper", "Of a co-author.");
-        keep(&mut again(&["document.md", "two.md"]));
-        let mut place = again(&["document.md", "two.md"]);
-        place.look(&["two.md".to_string()]);
-        keep(&mut place);
-        again(&[]);
-        // The work of a folder that is renamed started from the same.
-        chapter("Two, again.");
-        std::fs::rename(desk.path("paper"), desk.path("renamed")).unwrap();
-        let mut renamed = desk.place("renamed");
-        assert!(renamed.take_moved());
-        let held = renamed.earlier().unwrap();
-        assert_eq!(renamed.goes_on_from(held), ["two.md"]);
     }
 
     #[test]

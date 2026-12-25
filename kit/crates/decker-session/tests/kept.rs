@@ -211,6 +211,19 @@ fn work_taken_back_over_a_file_someone_else_changed_since_is_asked_about_before_
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "Saved.\n\nBy Ana.\n");
     assert_eq!((open.look_outside(), ana.kept_works()), (Outside::Nothing, 0));
 
+    // The same for a copy beside the text, where it is when the data folder cannot be written.
+    let data = ana.home.path().join("data");
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::write(&data, "a file where the folder should be").expect("written");
+    ana.stopped_with(&ana.paper(), "Saved.\n\nMore by Ana.\n");
+    std::fs::write(&file, "Saved.\n\nMore by Ben.\n").expect("written");
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect("taken");
+    assert_eq!(open.look_outside(), Outside::Conflict);
+    open.reload().expect("read again");
+    assert_eq!(files(&ana.paper()).len(), 1, "nothing is left beside the text");
+    std::fs::remove_file(&data).expect("removed");
+
     // Nobody changed anything: nothing is asked.
     ana.stopped_with(&ana.paper(), "Saved.\n\nMore.\n");
     let (mut open, offered) = ana.open(&ana.paper());
@@ -235,6 +248,23 @@ fn of_a_document_in_several_files_the_question_is_about_the_chapter_that_changed
     open.use_recovery(&offered.expect("offered")).expect("taken");
     assert_eq!(open.look_outside(), Outside::Conflict);
     assert_eq!(open.chapters_changed(), ["two.md"]);
+}
+
+#[test]
+fn of_two_works_nobody_answered_for_each_knows_what_it_started_from() {
+    let ana = Computer::new();
+    ana.stopped_with(&ana.paper(), "First work.\n");
+    std::fs::write(ana.paper().join("document.md"), "By Ben.\n").expect("written");
+    ana.stopped_with(&ana.paper(), "By Ben.\n\nSecond work.\n");
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect("taken");
+    assert_eq!(open.look_outside(), Outside::Nothing);
+    open.reload().expect("dropped");
+    drop(open);
+    let (mut open, offered) = ana.open(&ana.paper());
+    assert_eq!(offered.as_deref(), Some("First work.\n"));
+    open.use_recovery("First work.\n").expect("taken");
+    assert_eq!(open.look_outside(), Outside::Conflict);
 }
 
 #[test]

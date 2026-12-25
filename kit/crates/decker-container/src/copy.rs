@@ -77,12 +77,14 @@ mod tests {
         std::fs::create_dir_all(from.join(".git")).expect("history");
         std::fs::write(from.join("document.md"), "# One\n").expect("the document");
         std::fs::write(from.join(".document.md.recovery"), "unsaved").expect("recovery");
+        std::fs::write(from.join(".document.md.recovery.held"), "{}").expect("what goes with it");
         std::fs::write(from.join("figures").join("x.svg"), "<svg/>").expect("a picture");
         std::fs::write(from.join(".git/HEAD"), "ref: refs/heads/main\n").expect("history");
         copy_folder(&from, &to, &[]).expect("copied");
         assert!(to.join("figures").join("x.svg").is_file());
         assert!(to.join(".git/HEAD").is_file(), "the versions travel");
         assert!(!to.join(".document.md.recovery").exists(), "the recovery copy does not");
+        assert!(!to.join(".document.md.recovery.held").exists(), "nor what goes with it");
         // The place is taken now, and a folder is not copied into itself.
         assert!(matches!(copy_folder(&from, &to, &[]), Err(ContainerError::Taken { .. })));
         assert!(matches!(copy_folder(&from, &from.join("inside"), &[]), Err(ContainerError::Inside { .. })));

@@ -17,7 +17,7 @@ use crate::trouble::Doing;
 /// which two people would not agree. They are named in the `.gitignore` of a folder when its versions
 /// are started, for who uses git on it.
 const IGNORED: &str = "# Written by decker: its working copies are not part of the document.\n\
-                       .*.saving\n.*.recovery\nchapters/.places\n";
+                       .*.saving\n.*.recovery\n.*.recovery.held\nchapters/.places\n";
 
 /// The e-mail address that signs versions when the person gave none. git wants one;
 /// `.invalid` is a domain reserved for addresses that lead nowhere.
@@ -518,8 +518,10 @@ mod tests {
     fn the_working_copies_of_decker_are_not_part_of_a_version() {
         let (folder, versions) = started("One.\n");
         std::fs::write(folder.path().join(".document.md.recovery"), "unsaved").unwrap();
+        std::fs::write(folder.path().join(".document.md.recovery.held"), "{}").unwrap();
         let first = versions.save("First", &ana()).unwrap().unwrap();
         assert_eq!(versions.file_at(&first.id, ".document.md.recovery").unwrap(), None);
+        assert_eq!(versions.file_at(&first.id, ".document.md.recovery.held").unwrap(), None);
         assert!(!versions.changed().unwrap(), "a recovery copy is not a change");
     }
 

@@ -68,6 +68,8 @@ test("a button the keyboard comes to has its tooltip, and Escape takes it away",
   // The keyboard moved last: that is what tells the browser to show where it is.
   await page.keyboard.press("Tab");
   await page.locator("button[data-tip]").last().focus();
+  // A button out of sight is scrolled to: its tooltip shows all the same.
+  await page.evaluate(() => document.querySelector("main, body > *").dispatchEvent(new Event("scroll")));
   const tip = page.getByRole("tooltip");
   await tip.waitFor();
   assert.equal(await tip.innerText(), (await page.locator("button[data-tip]").last().getAttribute("data-tip")).trim());

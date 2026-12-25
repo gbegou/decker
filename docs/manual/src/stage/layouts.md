@@ -10,8 +10,9 @@ slide made on that theme: "Title slide", "Title and content". Change one, and ev
 
 - What you put on a **theme** or a **layout** (a logo, a line, a text) shows on all its slides, behind what is on
   them.
-- The dashed boxes are **placeholders**: where the title and the text of a slide go. Drag them; the slides follow. **+
-  Title**, **+ Subtitle** and **+ Text** add one.
+- The dashed boxes are **placeholders**: where the title and the text of a slide go. Their places are
+  set in the panel, under **Placeholders**, for the slides you add next; the slides already there keep theirs.
+  **+ Title**, **+ Subtitle** and **+ Text** add one.
 - The **variables** are filled in on each slide: `{{slide}}` is its number, `{{section}}` its section.
 - Under **Style**: font, size, colors, background.
 
