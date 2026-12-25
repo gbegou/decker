@@ -158,6 +158,21 @@ fn the_first_pages_come_before_the_others_are_typeset() {
 }
 
 #[test]
+fn a_place_gone_to_while_a_document_opens_is_shown_before_the_whole() {
+    let mut desk = Desk::open(Filling::Plain, PAGES);
+    assert!(matches!(desk.next(), Event::Echo(_)), "the first pages alone");
+    let last = *desk.paragraphs().last().expect("one");
+    desk.go(last, 0);
+    let Event::Echo(there) = desk.next() else { panic!("the pages there, before the whole") };
+    assert!(!there.pages.is_empty() && there.page_count < 5, "{} pages", there.page_count);
+    let caret = desk.session.ask(|open| open.shown().caret).expect("open");
+    assert!(caret.is_some_and(|caret| caret.page < there.page_count));
+    desk.settle();
+    assert!(desk.window.pages.len() >= PAGES - 3 && desk.fresh() == desk.held());
+    assert_eq!(desk.window.wholes, 1, "going elsewhere has nothing typeset again");
+}
+
+#[test]
 fn a_key_is_shown_before_the_whole_is_typeset_and_the_whole_follows() {
     let mut desk = Desk::open(Filling::Thesis, PAGES);
     desk.settle();

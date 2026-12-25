@@ -38,6 +38,7 @@ mod formulas;
 mod geometry;
 mod included;
 mod line_numbers;
+mod memory;
 mod mend;
 mod output;
 mod packages;
@@ -66,6 +67,7 @@ pub use fonts::{families_for_text, missing_document_fonts, missing_fonts, missin
 pub use formatted::{citation_brackets, cites_by_author, formatted};
 pub use formulas::draw_formulas;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
+pub use memory::InUse;
 pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError, PdfRequest};
 pub use packages::bundled as bundled_packages;

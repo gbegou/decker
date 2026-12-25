@@ -101,8 +101,9 @@ What it says:
 
 [Measured](audits/2026-12-long-documents.md#a-thesis-of-300-pages-in-ten-chapters) as `book`, on 25 December 2026: a key
 is on its page after some 20 ms, a letter is right everywhere after 0.6 s, a formula after 1.2 s, a section or a citation
-after 2 to 3 s (its own chapter after 1 s). All pages are there some 4 s after the opening, the first after 0.3 s. A save
-takes 30 ms. The memory stays at some 1.2 GB; what [many scattered edits](audits/2026-12-long-documents.md#the-memory-after-many-edits) take is not given back to Linux. A chapter alone takes 1 s to open and 420 MB. Numbers there start again in each
+after 2 to 3 s (its own chapter after 1 s). All pages are there some 4 s after the opening, the first after 0.3 s, and those of a section
+clicked in the outline meanwhile 0.2 to 0.4 s after the click. A save
+takes 30 ms. The memory stays at some 1.2 GB; what [many scattered edits](audits/2026-12-long-documents.md#the-memory-after-many-edits) take is not given back to Linux, but is to Windows, and closing a document [gives back its memory](audits/2026-12-long-documents.md#the-memory-once-a-document-is-closed). A chapter alone takes 1 s to open and 420 MB. Numbers there start again in each
 chapter, which the table above has not.
 
 ### Numbers that wait
@@ -138,16 +139,36 @@ machine.
 | `decker-typeset`, `tests/parts.rs`: `a_formula_numbered_by_chapter_leaves_alone_…` | a formula has only the chapters that need it typeset again: no clock | everywhere |
 | `decker-session`, `tests/long.rs` | the first pages before the others; a letter shown before the whole; only the pages looked at are drawn; a letter under 200 ms (2 s in a build for tests) | everywhere |
 | `decker-session`, `tests/long_talk.rs` | one page sent for a letter, for a slide added, at the opening; a letter under 150 ms (1.5 s) | everywhere |
-| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 1.5 s, a formula 4 s, the PDF 5 s; one of 305 pages in chapter files: the same, a save 0.5 s, a chapter alone opened 5 s, a letter there 1 s, a formula 2 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
+| `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 1.5 s, a formula 4 s, the PDF 5 s; one of 305 pages in chapter files: the same, a save 0.5 s, a chapter alone opened 5 s, a letter there 1 s, a formula 2 s; a place gone to while a thesis opens 2 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
 | `decker-session`, `tests/settle.rs` | a program that waits for pages being typeset does not have them typeset twice: runs counted, no clock | everywhere |
-| `write/e2e/speed.test.mjs` | in the browser, 30 pages: a letter under 700 ms, few pages drawn | the browser tests |
+| `write/e2e/speed.test.mjs` | in the browser, 30 pages: a letter under 700 ms, few pages drawn; a section clicked while the document opens stays where it is on the screen when the pages come | the browser tests |
 | `write/e2e/chapters.test.mjs` | in the browser, a thesis typeset by chapters: a letter leaves a later chapter as it was, a formula changes its numbers, the PDF has every page | the browser tests |
 | `write/e2e/app.smoke.mjs` | in the real window, some fifty pages: prints the time of a letter, under 1 s | the CI, Linux and Windows |
 
-**On Windows and macOS the limits of a release build are not set yet.** The CI runs `budgets.rs` there in a release build and
-prints the times (the step "Speed (printed only)" of the Windows installer job and of the macOS job); nothing fails on
-them. They are to be set once a few runs have said what is usual there. The limits of a build for tests hold on all
-three.
+### On Windows and macOS
+
+The CI runs `budgets.rs` there too in a release build and prints the times (the step "Speed (printed only)" of the
+Windows installer job and of the macOS job). **Nothing fails on them yet.** The limits of a build for tests hold on all
+three. The first run, 25 December 2026, all of the same version, on GitHub's machines:
+
+| | Linux | Windows | macOS | Limit on Linux | Proposed for the two others |
+|---|---|---|---|---|---|
+| 99 pages: first pages / all | 58 ms / 2.2 s | 83 ms / 2.2 s | 67 ms / 2.1 s | 2 s / 15 s | the same |
+| A letter there: shown / settled | 4 / 390 ms | 6 / 430 ms | 5 / 740 ms | 150 ms / 3 s | the same |
+| 305 pages: all | 3.4 s | 3.8 s | 4.5 s | 20 s | the same |
+| A letter there, settled (longest) | 440 (720) ms | 490 (810) ms | 540 (1060) ms | 1.5 s | the same |
+| A formula there, settled | 780 ms | 840 ms | 820 ms | 4 s | the same |
+| Its save; a chapter alone, open | 28 ms; 740 ms | 46 ms; 780 ms | 33 ms; 600 ms | 500 ms; 5 s | the same |
+| 227 pages: all; a letter; a formula | 2.0 s; 390 ms; 880 ms | 2.3 s; 410 ms; 970 ms | 2.2 s; 540 ms; 1310 ms | 20 s; 1.5 s; 4 s | the same |
+| Its PDF | 370 ms | 330 ms | 330 ms | 5 s | the same |
+| 200 slides: open; a letter; a slide presented | 20; 9; 4 ms | 21; 11; 4 ms | 9; 2; 2 ms | 1 s; 100 ms; 50 ms | the same |
+
+Windows takes some 10 to 15 % longer than Linux on long documents, and opens a paper in a tenth of a second. The
+limits of Linux leave three times what is measured at the least (a letter in the thesis on the Mac) and mostly five or
+more. So the same ones can hold everywhere, without a second list: the test has them already, and only
+`continue-on-error` is to be taken out of the two steps. A second run an hour and a half later was within a few percent of this
+on Windows, and up to half as long again on Linux and macOS (6.0 s for all of the 305 pages on the Mac). Better after three more without a time
+over the limits.
 
 What must stay true whatever is made faster: the pages after any edits are those of a document just opened
 (`tests/after.rs` for the pages and the PDF, `tests/parts.rs` by parts, `tests/long.rs` and `long_talk.rs` through the session).

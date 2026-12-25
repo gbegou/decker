@@ -3,13 +3,13 @@
 //! [`OpenDocument::refresh`] does everything at once: it is what a program without a window
 //! calls. The session's thread (`worker.rs`) takes the same steps one by one:
 //!
-//! 1. [`OpenDocument::preview`], when a long document is opened: its first pages;
+//! 1. [`OpenDocument::preview`], when a long document is opened: its first pages (`stretch.rs`);
 //! 2. [`OpenDocument::job`], done on another thread, then [`OpenDocument::take`]: the whole;
 //! 3. [`OpenDocument::echo`], after a key: what changed, on the pages of the last whole;
 //! 4. [`OpenDocument::delta`], when the whole shows the document as it is: the pages with
 //!    everything there is to say about them.
 
-use decker_doc::{BlockKind, ChaptersKept, Diagnostic, Document};
+use decker_doc::{ChaptersKept, Diagnostic};
 use decker_typeset::{ByParts, EchoPage, Engine, Files, Options};
 use serde::Serialize;
 use ts_rs::TS;
@@ -19,14 +19,7 @@ use crate::check::{check, Checked};
 use crate::count::{count, Counts};
 use crate::spelling_document::Misspellings;
 use crate::view::{BlankPage, PageView};
-use crate::whole::{Before, Early, Job, State, Whole};
-
-/// How much of a long document is typeset first, in letters: some three pages.
-const FIRST: usize = 9000;
-
-/// What a figure, a table or a formula counts for in [`FIRST`]: the letters that would take as
-/// much room.
-const TALL: usize = 600;
+use crate::whole::{Early, Job, State, Whole};
 
 /// What a window needs to show the document as it is now, after what it showed before.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
@@ -154,7 +147,7 @@ impl OpenDocument {
     }
 
     /// The files of the document, and what the typesetter is told besides its text.
-    fn sources(&mut self) -> (Files, Options) {
+    pub(super) fn sources(&mut self) -> (Files, Options) {
         let files = self.companions.files(&self.folder);
         let mut options = self.companions.options(&self.document.meta.language);
         let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;
@@ -201,27 +194,15 @@ impl OpenDocument {
             return None;
         }
         let (files, options) = self.sources();
-        self.view.echo(engine, &self.document, &files, &options).then(|| self.echoed())
-    }
-
-    /// The first pages of a long document that was never typeset; `None` when it is short, or
-    /// they cannot be shown alone.
-    pub(crate) fn preview(&mut self, engine: &Engine) -> Option<EchoDelta> {
-        if self.view.state().is_some() {
-            return None;
-        }
-        let last = first_blocks(&self.document)?;
-        let until = self.document.blocks()[last].id;
-        let (files, options) = self.sources();
-        let document = self.document.excerpt(&self.document.blocks()[..=last]);
-        let before = Before { ground: None, ..self.view.before() };
-        let mut laid = Job { number: 0, state: self.state(), document, files, options, before }.run(engine).laid?;
-        // The last page is not full: more comes on it with the rest of the document.
-        if laid.prints.len() > 1 {
-            laid.prints.pop();
-        }
-        self.view.open_with(laid, until);
-        Some(self.echoed())
+        let shown = match self.view.stretch() {
+            None => self.view.echo(engine, &self.document, &files, &options),
+            // What is shown is a stretch of the document, and so is what is compared with it.
+            Some(ends) => {
+                let (stretch, options) = self.cut_stretch(ends, options)?;
+                self.view.echo(engine, &stretch, &files, &options)
+            }
+        };
+        shown.then(|| self.echoed())
     }
 
     /// Sets which pages the window shows, first and last, and gives the pictures it lacks.
@@ -231,7 +212,7 @@ impl OpenDocument {
     }
 
     /// What the window does not know yet of the pages, the echo included.
-    fn echoed(&mut self) -> EchoDelta {
+    pub(super) fn echoed(&mut self) -> EchoDelta {
         let (pages, blank) = self.view.news();
         EchoDelta {
             revision: self.revision,
@@ -247,25 +228,6 @@ impl OpenDocument {
             redo: self.history.redo_name().map(str::to_string),
         }
     }
-}
-
-/// The rank of the last block to typeset first; `None` when the document is not much longer.
-fn first_blocks(document: &Document) -> Option<usize> {
-    let size = |block: &decker_doc::Block| {
-        let letters: usize =
-            block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(decker_text::Text::len).sum();
-        match block.kind {
-            BlockKind::Paragraph(_) | BlockKind::Heading(_) | BlockKind::ListItem(_) => letters + 80,
-            _ => letters + TALL,
-        }
-    };
-    let mut room = FIRST;
-    let last = document.blocks().iter().position(|block| {
-        room = room.saturating_sub(size(block));
-        room == 0
-    })?;
-    let left: usize = document.blocks()[last + 1..].iter().map(size).sum();
-    (left > FIRST).then_some(last)
 }
 
 #[cfg(test)]

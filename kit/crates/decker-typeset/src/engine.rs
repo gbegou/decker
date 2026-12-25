@@ -26,6 +26,7 @@ use crate::compile;
 use crate::drawing::{Kept, KeptDrawings};
 use crate::files::Files;
 use crate::geometry::{span_starts, Starts};
+use crate::memory;
 use crate::parts::{self, Cutting, Parts};
 use crate::timing;
 use crate::write::Written;
@@ -307,9 +308,8 @@ impl Engine {
     ) -> Result<Compiled, CompileError> {
         let compiled = self.compile_aside(source, files, modules, before);
         // Typst remembers what it worked out, which is why the run after a keystroke is
-        // much quicker than the first. Without this line it would remember for ever:
-        // what has not served for this many runs is forgotten.
-        comemo::evict(RUNS_REMEMBERED);
+        // much quicker than the first.
+        memory::after_a_run();
         compiled
     }
 
@@ -400,17 +400,10 @@ impl Engine {
         let (took, failed) = (started.elapsed(), !matches!(compiled, Some(Ok(_))));
         timing::note(took, failed);
         log::debug!("typst: by parts in {:.1} ms{}", took.as_secs_f64() * 1e3, if failed { ", refused" } else { "" });
-        comemo::evict(RUNS_REMEMBERED);
+        memory::after_a_run();
         compiled
     }
 }
-
-/// How many runs Typst keeps a result it has not used again. Several documents open at
-/// once share the memory, and each of their runs counts: the number leaves room for a
-/// few of them. Four would halve the memory of a thesis, but six runs in another window would
-/// then make its next letter cost as much as opening it (measured:
-/// `docs/dev/audits/2026-12-long-documents.md`).
-const RUNS_REMEMBERED: usize = 10;
 
 impl Compiled {
     /// How many pages there are.

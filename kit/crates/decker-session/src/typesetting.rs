@@ -9,7 +9,7 @@ use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use decker_typeset::Engine;
+use decker_typeset::{Engine, InUse};
 
 /// How long after a key the whole is typeset: longer than between two keys of a word, so that
 /// typing has the computer for itself.
@@ -34,6 +34,9 @@ struct Waiting {
 pub(crate) struct Typesetting<R> {
     /// The typesetter.
     engine: Arc<Engine>,
+    /// Says that the document is open, to the end of its last run: what Typst remembers of it is
+    /// forgotten after.
+    in_use: Arc<InUse>,
     /// Where the pages are sent when they are done.
     done: Sender<R>,
     /// What waits; `None` when the pages show everything.
@@ -46,7 +49,7 @@ pub(crate) struct Typesetting<R> {
 impl<R: Send + 'static> Typesetting<R> {
     /// Nothing waits yet. `done` receives the pages.
     pub(crate) fn new(engine: Arc<Engine>, done: Sender<R>) -> Typesetting<R> {
-        Typesetting { engine, done, waiting: None, running: false }
+        Typesetting { engine, in_use: Arc::new(InUse::new()), done, waiting: None, running: false }
     }
 
     /// Notes that the document changed; `unseen` when no echo could show it.
@@ -58,6 +61,7 @@ impl<R: Send + 'static> Typesetting<R> {
 
     /// Notes that the pages show everything.
     pub(crate) fn settled(&mut self) {
+        self.in_use.served();
         self.waiting = None;
     }
 
@@ -68,6 +72,7 @@ impl<R: Send + 'static> Typesetting<R> {
 
     /// Notes that the run that was going on ended.
     pub(crate) fn ended(&mut self) {
+        self.in_use.served();
         self.running = false;
     }
 
@@ -96,13 +101,15 @@ impl<R: Send + 'static> Typesetting<R> {
     ) {
         self.waiting = None;
         self.running = true;
-        let (engine, done) = (Arc::clone(&self.engine), self.done.clone());
+        let (engine, done, in_use) = (Arc::clone(&self.engine), self.done.clone(), Arc::clone(&self.in_use));
         crate::room::spawn(move || {
             let started = Instant::now();
             let whole = catch_unwind(AssertUnwindSafe(|| run(&engine, &done))).ok();
             log::debug!("typeset whole, apart: {:.1} ms", started.elapsed().as_secs_f64() * 1e3);
             // The document may have been closed meanwhile.
             let _ = done.send(sent(whole));
+            // Kept until here, whether the thread is done with it or not.
+            drop(in_use);
         });
     }
 }

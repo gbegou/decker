@@ -77,3 +77,26 @@ test("a key in a long document is shown at once, and settles", async () => {
   assert.match(await readFile(file, "utf8"), /deepwater/);
   await page.close();
 });
+
+test("a section clicked while a long document opens is shown, and stays in view when the pages come", async () => {
+  const { page } = await rig.open(long());
+  await page.locator(".sheet .drawing img").first().waitFor();
+  /** Where the caret is, whether it is in the window, and how many pages there are. */
+  const caret = () => page.evaluate(() => {
+    const [box, area] = [".caret", ".area"].map((name) => document.querySelector(name)?.getBoundingClientRect());
+    return { seen: !!box && !!area && box.top >= area.top && box.bottom <= area.bottom, top: box?.top ?? 0, pages: document.querySelectorAll(".sheet").length };
+  });
+  await until(async () => (await caret()).seen, "the caret at the start");
+  const start = await caret();
+  await page.locator("[data-pane=outline]").getByRole("button", { name: "Section 60", exact: true }).click();
+  await until(async () => (await caret()).seen && (await caret()).top !== start.top, "the caret at the section");
+  const { top, pages } = await caret();
+  await settled(page);
+  await until(async () => (await caret()).seen, "the caret in view, on the whole");
+  // The section did not move on the screen when its page became one of many. (A fast machine may have had them all.)
+  console.log(`# shown among ${pages} pages, ${top.toFixed(0)} px down; then ${(await caret()).top.toFixed(0)}`);
+  if (pages < 10) assert.ok(Math.abs((await caret()).top - top) < 3, "where it was");
+  const at = await page.evaluate(() => Number(document.querySelector(".caret")?.closest("[data-page]")?.getAttribute("data-page")));
+  assert.ok(at > 15, `the section is on page ${at}`);
+  await page.close();
+});

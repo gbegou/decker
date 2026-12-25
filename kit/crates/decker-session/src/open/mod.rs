@@ -52,6 +52,7 @@ mod pages;
 mod script;
 mod source;
 mod spell;
+mod stretch;
 
 pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError};

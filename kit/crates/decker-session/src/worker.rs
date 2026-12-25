@@ -335,6 +335,8 @@ impl Worker {
             Request::Input(input) => match self.open.input(input) {
                 // The document changed: the selection is sent with the new pages.
                 Ok(true) => self.stale = true,
+                // While a long document opens, the pages of the place come before the others.
+                Ok(false) if self.open.is_elsewhere() => self.stale = true,
                 Ok(false) => self.emit_shown(),
                 Err(error) => self.emit(Event::Refused(error.to_string())),
             },

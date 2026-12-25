@@ -21,10 +21,15 @@ impl Worker {
         }
     }
 
+    /// Whether another thread is making the pages of the document as it is.
+    fn is_coming(&self) -> bool {
+        self.typesetting.is_running() && self.apart == Some(self.open.state())
+    }
+
     /// Waits for the pages that another thread is making, when they are those of the document as it is:
     /// made here too, both would take twice as long. Gives whether they came.
     fn wait_for_pages(&mut self) -> bool {
-        if !self.typesetting.is_running() || self.apart != Some(self.open.state()) {
+        if !self.is_coming() {
             return false;
         }
         if let Some(Request::Typeset(typeset)) =
@@ -53,18 +58,29 @@ impl Worker {
         }
         let started = Instant::now();
         let first = self.open.view().geometry().is_none();
-        let echo = if first { self.open.preview(&self.engine) } else { self.open.echo(&self.engine) };
+        let echo = if first {
+            self.open.preview(&self.engine)
+        } else if self.open.is_elsewhere() {
+            self.open.preview_there(&self.engine)
+        } else {
+            self.open.echo(&self.engine)
+        };
         self.stale = false;
+        // When the person only went elsewhere, there is nothing more to typeset.
+        let coming = self.is_coming();
         match echo {
             Some(echo) => {
                 let took = started.elapsed().as_secs_f64() * 1e3;
                 log::debug!("echo shown: revision {}, {} patches, {took:.1} ms", echo.revision, echo.patches.len());
-                self.typesetting.changed(first);
+                if !coming {
+                    self.typesetting.changed(first);
+                }
                 self.emit(Event::Echo(echo));
                 self.emit_shown();
             }
             // A short document just opened.
             None if first => self.typeset_now(),
+            None if coming => self.emit_shown(),
             // Nothing shows the change until the whole does.
             None => self.typesetting.changed(true),
         }

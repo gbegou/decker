@@ -305,6 +305,24 @@
     field.value = "";
   }
 
+  /** Where the selection was at the last look: what is selected, among how many pages, how far down them in pixels. */
+  let stood: { selection: string; pages: number; top: number } | null = null;
+
+  /**
+   * Whether the pages moved under a selection that is the same: when a long document has just
+   * opened, the few pages of the place someone went to become page 200 and those after. What was on the
+   * screen then stays there.
+   */
+  function movedWithPages(top: number): boolean {
+    // Only read: pages that come are no reason to go back to the caret.
+    const now = untrack(() => ({ selection: JSON.stringify(document.shown?.selection), pages: document.pages.length, top }));
+    const before = stood;
+    stood = now;
+    if (!area || !before || before.selection !== now.selection || before.pages === now.pages) return false;
+    area.scrollTop += now.top - before.top;
+    return true;
+  }
+
   /**
    * Scrolls so that the caret is in view and moves the hidden field to it. `force` scrolls even
    * while the mouse is dragging a selection.
@@ -320,6 +338,7 @@
       field.style.left = `${sheet.offsetLeft + ("x" in place ? place.x : place.left) * scale}px`;
       field.style.top = `${sheet.offsetTop + place.top * scale}px`;
     }
+    if (movedWithPages(sheet.offsetTop + place.top * scale) && !force) return;
     if (dragging && !force) return;
     const view = area.getBoundingClientRect();
     const box = sheet.getBoundingClientRect();

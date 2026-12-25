@@ -77,9 +77,9 @@ pub struct View {
     state: Option<State>,
     /// The number of the last run taken: one started before it that ends after is dropped.
     taken: u64,
-    /// The last block of the ground, when only the start of the document was typeset (see
-    /// [`View::open_with`]).
-    until: Option<BlockId>,
+    /// The first and the last block of the ground, when only a stretch of the document was typeset
+    /// (see [`View::open_with`]).
+    stretch: Option<(BlockId, BlockId)>,
     /// What the typesetter had to say about the last run.
     said: Vec<Diagnostic>,
     /// The fingerprint of each page of the ground.
@@ -135,36 +135,38 @@ impl View {
         self.prints = laid.prints;
         self.drawn = laid.drawn;
         self.echo = None;
-        self.until = None;
+        self.stretch = None;
         // Giving back the memory of a long document takes a moment, and nobody waits for it.
         if let Some(old) = old.filter(|old| old.typeset().compiled.page_count() > SHORT) {
             std::thread::spawn(move || drop(old));
         }
     }
 
-    /// Shows the first pages while the whole is being typeset: `laid` is the start of the
-    /// document, up to the block `until`.
-    pub(crate) fn open_with(&mut self, laid: Laid, until: BlockId) {
+    /// Shows a few pages while the whole is being typeset for the first time: `laid` is the document
+    /// from one block to another.
+    pub(crate) fn open_with(&mut self, laid: Laid, ends: (BlockId, BlockId)) {
         self.put(laid);
-        self.until = Some(until);
+        self.stretch = Some(ends);
     }
 
-    /// Shows what changed on the pages there are, without typesetting the whole. Gives
-    /// whether it could be: when not, the pages stay as they were.
+    /// The first and the last block of the pages there are, when they are only a stretch of the
+    /// document.
+    pub(crate) fn stretch(&self) -> Option<(BlockId, BlockId)> {
+        self.stretch
+    }
+
+    /// Whether a block starts on one of the pages that are shown.
+    pub(crate) fn has(&self, block: BlockId) -> bool {
+        let page = self.geometry().and_then(|geometry| Some(geometry.block(block)?.boxes.first()?.page));
+        page.is_some_and(|page| page < self.prints.len())
+    }
+
+    /// Shows what changed on the pages there are, without typesetting the whole: `document` is the
+    /// stretch of it that is shown. Gives whether it could be: when not, the pages stay as they were.
     pub(crate) fn echo(&mut self, engine: &Engine, document: &Document, files: &Files, options: &Options) -> bool {
         let Some(ground) = &self.ground else { return false };
-        // Of a document whose start only is typeset, what is shown is the start.
-        let start = self.until.map(|until| {
-            let blocks = document.blocks();
-            blocks.iter().position(|block| block.id == until).map(|last| document.excerpt(&blocks[..=last]))
-        });
-        let now = match &start {
-            None => document,
-            Some(Some(start)) => start,
-            Some(None) => return false,
-        };
-        let Some(echo) = ground.echo(engine, now, files, options) else { return false };
-        // The last page of a start is not shown: it is not full.
+        let Some(echo) = ground.echo(engine, document, files, options) else { return false };
+        // The last page of a stretch is not shown: it is not full.
         let patches = echo.pages.into_iter().filter(|page| page.index < self.prints.len()).collect();
         self.echo = Some(Shown { patches, geometry: echo.geometry });
         true
@@ -245,7 +247,7 @@ impl View {
     /// Whether the document is so short that it is typeset whole at every key: it takes no
     /// longer than an echo.
     pub(crate) fn is_short(&self) -> bool {
-        self.until.is_none() && self.ground.is_some() && self.page_count() <= SHORT
+        self.stretch.is_none() && self.ground.is_some() && self.page_count() <= SHORT
     }
 
     /// Where everything is on the pages as they are shown; `None` before the first run.

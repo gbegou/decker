@@ -169,6 +169,32 @@ struct Timed {
     formula: Duration,
 }
 
+/// The memory the system counts for this program, in megabytes; `None` when it does not say. It is only
+/// printed: what it is depends on how the system gives memory, and on the tests that ran before.
+fn memory() -> Option<u64> {
+    let id = std::process::id().to_string();
+    let filter = format!("PID eq {id}");
+    let (program, arguments) = if cfg!(windows) {
+        ("tasklist", vec!["/FI", &filter, "/FO", "CSV", "/NH"])
+    } else {
+        ("ps", vec!["-o", "rss=", "-p", &id])
+    };
+    let said = std::process::Command::new(program).args(arguments).output().ok()?;
+    let said = String::from_utf8_lossy(&said.stdout).into_owned();
+    // Windows: "budgets.exe","4242","Console","1","1,234,567 K". The others: 1234567.
+    let last = said.trim().rsplit("\",\"").next()?;
+    let digits: String = last.chars().filter(char::is_ascii_digit).collect();
+    Some(digits.parse::<u64>().ok()? / 1024)
+}
+
+/// Prints the memory held at some moment.
+fn print_memory(when: &str) {
+    match memory() {
+        Some(held) => println!("memory held {when}: {held} MB"),
+        None => println!("memory held {when}: not known"),
+    }
+}
+
 /// Opens a document as a window does, types in the middle, and adds a formula there: every one after
 /// it has another number.
 fn timed(host: &Host, received: &Receiver<Value>, path: &std::path::Path) -> Timed {
@@ -242,7 +268,9 @@ fn a_thesis_in_ten_chapter_files_settles_and_is_saved_within_the_budget_and_a_ch
     let long = Long { filling: Filling::BookInFiles, pages: size(300, 20) };
     long.write_to(place.path()).expect("written");
     let (first, received) = host();
+    print_memory("before");
     let whole = timed(&first, &received, place.path());
+    print_memory("after a thesis is opened and edited");
     assert!(whole.count >= size(280, 20), "{} pages", whole.count);
     hold(&whole);
 
@@ -263,6 +291,38 @@ fn a_thesis_in_ten_chapter_files_settles_and_is_saved_within_the_budget_and_a_ch
     // Its length does not count that of the others.
     assert!(alone.letters[2] < budget(1_000, 10_000), "a letter alone took {:?}", alone.letters[2]);
     assert!(alone.formula < budget(2_000, 20_000), "a formula alone took {:?}", alone.formula);
+
+    call(&first, "Close", json!({"session": 1}));
+    call(&second, "Close", json!({"session": 1}));
+    // What they leave is given back on another thread.
+    std::thread::sleep(Duration::from_secs(3));
+    print_memory("once both are closed");
+}
+
+#[test]
+fn a_place_gone_to_while_a_thesis_opens_is_shown_within_the_budget() {
+    let _alone = alone();
+    let place = tempfile::tempdir().expect("a folder");
+    Long { filling: Filling::Book, pages: size(300, 20) }.write_to(place.path()).expect("written");
+    let (host, received) = host();
+    let started = Instant::now();
+    call(&host, "Open", json!({"path": place.path(), "author": "Ana"}));
+    call(&host, "Look", json!({"session": 1, "first": 0, "last": 2}));
+    shown(&received, 0);
+
+    // A click in the outline, three quarters of the way.
+    let outline = call(&host, "Outline", json!({"session": 1}));
+    let titles = outline["value"].as_array().expect("a list");
+    let caret = json!({"block": titles[titles.len() * 3 / 4]["block"], "part": {"type": "Body"}, "offset": 0});
+    let select = json!({"type": "Select", "value": {"type": "Text", "value": {"anchor": caret, "focus": caret}}});
+    let gone = Instant::now();
+    call(&host, "Input", json!({"session": 1, "input": select}));
+    let is_there = |push: &Value| push["event"]["type"] == "Shown" && !push["event"]["value"]["caret"].is_null();
+    while !is_there(&received.recv_timeout(Duration::from_secs(300)).expect("the session pushes")) {}
+    let there = gone.elapsed();
+    settled(&received, 0);
+    println!("a place gone to while a thesis opens shows in {there:?}, all in {:?}", started.elapsed());
+    assert!(there < budget(2_000, 20_000), "the place took {there:?} to show");
 }
 
 #[test]

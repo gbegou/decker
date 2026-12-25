@@ -387,8 +387,23 @@ second has the references and the works, the third the pages that moved, the las
 | The pictures of the pages | the pages could be looked at after 0.3 s | 151 MB for these 305 pages. Nothing can be clicked or typed in on a picture, and the four rounds are still to be done before a key is right |
 | How many pages each chapter had | the third round, perhaps: a quarter of the work, under 1 s (estimated, not tried) | the least of the three to build. It would be a file more that can be wrong, for a second nobody waits for: the first pages are there and can be typed in |
 
-If somebody misses it, the thing to try first is another: to lay out the chapter the person goes to before the others. It
-keeps nothing on the disk.
+### The chapter the person goes to comes first
+
+Built, on 25 December 2026. Until then a click in the outline of a thesis that was opening showed nothing before all the pages
+were there.
+
+What was thought of first, laying that chapter out before the others in each round, gains little: a chapter is right when
+the rounds end, and they all take part in them. What is done instead is what the first pages have: some three pages from
+the heading that was clicked are typeset by themselves, beside the rest, with the numbers and references of
+the whole (`open/stretch.rs`; the counting is that of a chapter open alone).
+
+| 305 pages, a section three quarters of the way clicked as soon as the first pages are there | Before | After |
+|---|---|---|
+| Until its page shows, with the caret on it (two runs) | 5.9 and 6.7 s: with all the pages | 0.29 and 0.17 s |
+| Until all the pages are there | 6.3 and 7.0 s | 7.3 and 6.4 s |
+
+(A load of 5 to 10.) The page can be typed in. Its number counts from 1 until the others come; the text does not
+move on the screen then.
 
 ### The memory after many edits
 
@@ -407,11 +422,54 @@ did not give back, "held" what the system counts for it):
   runs did not use. A pause forgets nothing, on purpose: the next letter would cost as much as an opening.
 - **What Linux counts does not come down**: the allocator of the system keeps the freed memory to use it again. It does not grow
   either: twelve more edits took nothing more.
-- **Once closed**, and all that Typst remembers forgotten, 510 MB stay used, where a document opened and closed without an
-  edit leaves 220. What holds the difference was not found.
-- With another allocator (mimalloc, tried for these measures only), the same twelve letters brought it from 2790 to
-  1610, and the edits took some 10 to 20 % less time (one run). It held 1170 to 1190 once open, against 920. Not adopted: it is a library in C, and what
-  matters is how it does on Windows, where the system's allocator is another. That was not measured.
+- **Once closed**: [below](#the-memory-once-a-document-is-closed).
+- **Windows does give it back**: [below](#on-windows-and-with-another-allocator).
+
+### The memory once a document is closed
+
+A window that stays open all day opens and closes many documents. What stays was looked at on 25 December 2026 with an
+allocator that notes who asks for each piece (one run each; 305 pages; "used", in MB):
+
+| | Never edited | After 20 scattered edits | Three times in a row |
+|---|---|---|---|
+| Open | 870 | 1560 | 1560, 1575, 1590 |
+| Closed, before | 780 | **1470** | 1460, 1480, 1490 |
+| Closed, now | 215 | 410 | 410, 425, 435 |
+| Closed, if Typst's empty tables were given back too | – | 60 | 60, 75, 85 |
+
+- **Most of it was what Typst remembers**, and nothing had it forgotten: that is done after each run, and a closed document has no
+  more. The 510 and 220 MB measured first were with that already forgotten: the fault was larger than it looked. Now each open
+  document says so (`InUse`, `decker-typeset/src/memory.rs`), and when one closes, what no other open document may use
+  goes at once, on another thread. With no other, everything goes. With another that was typeset in the last ten runs, what is as recent
+  as its own stays until its next runs, because Typst cannot say which document a result is of.
+- **What is left is nearly all empty tables of Typst's**: the library that remembers for it (`comemo`) empties its tables
+  and keeps their room, for the most that was ever in them. That is the difference between a document that was edited
+  and one that was not. The next document uses that room again: it does not add up. Giving it back takes four lines
+  in `comemo`, tried for the last line of the table and not kept: decker would have to carry a copy of that library.
+- **Some 12 MB more at each opening and closing** of a thesis with 20 edits, 1 MB of 40 pages with five, under all this. Not looked into: a
+  day of thirty theses makes 400 MB.
+
+### On Windows, and with another allocator
+
+An allocator is what a program asks for memory. decker uses the one of the system; mimalloc is a library in C that is often
+quicker. Compared on GitHub's Windows machine, built as the installer is, on 25 December 2026: 305 pages, opened, 40 scattered edits, 12
+letters, closed, then all of it once more in the same program. Three turns, each a program of its own, by turns with the other;
+the range of the three. "Held" is what the task manager shows.
+
+| | Windows's own | mimalloc |
+|---|---|---|
+| Opening, all pages: first / second time | 3.4 to 4.3 s / 3.3 s | 3.7 to 3.8 s / 3.5 to 3.6 s |
+| One scattered edit, all right | 1.02 to 1.04 s | 1.01 to 1.07 s |
+| One letter, all right (without the 250 ms of the wait) | 325 to 333 ms | **256 to 267 ms** |
+| Held once open, MB | 915 | 960 |
+| Held after the 40 edits | **2050 to 2090** | 2490 to 2500 |
+| Held after the 12 letters | 1370 to 1580 | 1450 |
+| Held once closed: first / second time | **530 to 560 / 580 to 625** | 790 to 800 / 970 to 990 |
+
+- **The memory comes back on Windows**, during the letters and at the closing, which it does not on Linux.
+- **mimalloc is not adopted.** It takes a fifth off the time a letter needs to be right everywhere, which nobody waits for (the
+  letter itself is shown in 5 ms), and nothing off the rest. It holds a fifth more memory after many edits, and
+  half more once the document is closed.
 
 ## Faults found on the way
 

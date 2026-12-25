@@ -79,7 +79,13 @@ from nothing: `tests/after.rs` compares the pages and the PDF byte for byte.
 **A long document with chapters is typeset by parts** ([below](#a-long-document-by-parts)).
 
 **Opening** works the same way: the first pages (some 9000 letters) are typeset alone and shown, and can be
-typed in, while the whole is being typeset (`OpenDocument::preview`).
+typed in, while the whole is being typeset (`OpenDocument::preview`). When the person goes elsewhere before the whole
+has come (a click in the outline, a search), the pages around that place are typeset alone in the same way and take the
+place of the first ones (`open/stretch.rs`), with the numbers and references they have in the whole; only their page
+numbers count from 1. The window keeps them where they are on the screen when all the pages come (`Pages.svelte`).
+
+**Closing** a document has Typst forget what it remembers of it, unless another open document may use it
+(`decker-typeset/src/memory.rs`).
 
 **Only the pages on the screen have a picture.** The window says which it shows (`Call::Look`); the size of
 the others is told (`Delta::blank`), and their picture comes when they are looked at (`Event::Pages`).
@@ -226,6 +232,7 @@ holds every call after it. Nothing may fail in silence, then:
 | `count.rs`, `complete.rs` | Word counts; completion after `@` and in formulas |
 | `open/mod.rs` | `OpenDocument`: all of the above put together, as plain calls |
 | `open/pages.rs` | The pages of an `OpenDocument`: whole, echoed, looked at |
+| `open/stretch.rs` | The few pages shown while a long document opens |
 | `open/input.rs`, `input/keys.rs`, `input/mouse.rs` | The selection, and what each key and click does |
 | `requests.rs` | What goes between an app and the thread: `Request`, `Event` |
 | `worker.rs`, `queue.rs` | `Session`: the thread, which only carries messages to an `OpenDocument`; what it is asked, in order |
