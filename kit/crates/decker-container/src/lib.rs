@@ -3,7 +3,7 @@
 //! A `.dkw` file (decker Write) or a `.dks` file (decker Stage) is a **zip archive of the
 //! folder** a document is: `document.md` or `presentation.toml`, the pictures, the
 //! bibliography, the notations, the fonts, the macros, the drawings, and the versions kept
-//! with git. The first entry names the kind and the format, so a file is recognised
+//! with git. The first entry names the kind and the format, so a file is recognized
 //! without unpacking it (`kind.rs`, `zipped.rs`).
 //!
 //! The session never knows. It works on a folder; this crate is the thin layer around it:

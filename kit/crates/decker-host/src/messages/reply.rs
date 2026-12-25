@@ -1,4 +1,7 @@
 //! What a window is answered: [`Reply`]. See `messages.rs`.
+//!
+//! The comment of each call names the reply it gets. TypeScript has the same list, written from
+//! this file.
 
 use super::{Now, OpenedKind, OutlineEntry, SessionId};
 use crate::clipboard::{LatexFormula, RichCopy};
@@ -178,13 +181,13 @@ pub enum Reply {
     PreambleRead(Vec<MacroReview>),
     /// The word at a place and its suggestions; `None` when there is no word there.
     Suggestions(Option<Suggestion>),
-    /// The next misspelt word of a document; `None` when nothing is misspelt.
+    /// The next misspelled word of a document; `None` when nothing is misspelled.
     NextMisspelt(Option<FoundMisspelt>),
     /// The languages of the document and which have a dictionary.
     Languages(Vec<LanguageUse>),
-    /// The misspelt words with their boxes on the pages asked for.
+    /// The misspelled words with their boxes on the pages asked for.
     Squiggles(Vec<Squiggle>),
-    /// The misspelt words of the slides asked for (ranks `first` to `last`), with their boxes
+    /// The misspelled words of the slides asked for (ranks `first` to `last`), with their boxes
     /// on the slide.
     SlideSquiggles(Vec<SlideSquiggle>),
     // The replies of scripts (see `scripting.rs`).

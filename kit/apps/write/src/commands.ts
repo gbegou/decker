@@ -309,7 +309,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "newNotation", run: () => window.panels.create("notations") },
     ...macroCommands(window.macros),
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
-    // Mod+= is subscript, as in the old decker; Mod++ is the plus key without Shift.
+    // Mod+= is subscript; Mod++ is the plus key without Shift.
     { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom ?? window.fits, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom ?? window.fits, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = null), everywhere: true },

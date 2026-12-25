@@ -1,7 +1,7 @@
 # Progress
 
 What works today and what does not. Written on 22 December 2026 from the code and the running programs, and
-corrected on the 24th.
+corrected on the 25th.
 What comes next, in order, is in the [roadmap](roadmap.md); how each part was built is in the
 [notes of the time](history.md).
 
@@ -15,7 +15,8 @@ What comes next, in order, is in the [roadmap](roadmap.md); how each part was bu
 | decker Library | The bibliography and the notations of a person, DOI lookup, proposals of an assistant |
 | Formats | LaTeX with the journals' classes, Word (with tracked changes both ways), pandoc, Typst, PowerPoint. CI gives each to the programs it is for |
 | PDF | Pages or slides chosen, archives and accessibility (checked by veraPDF), metadata, an anonymous file |
-| Long documents | Typeset by parts; numbers that wait until they are asked; layouts for a thesis and a book |
+| Long documents | Typeset by parts; chapters in files of their own; numbers that wait until they are asked; layouts for a thesis and a book |
+| Under the hood | The source beside the pages, as decker keeps it or as Typst; labels in the margin |
 | Python and macros | Documents and slides; not on PyPI |
 | Assistants (`decker mcp`) | Tried with the protocol's inspector, never with an assistant's own program |
 | Linux | Installer built, installed and used by CI |

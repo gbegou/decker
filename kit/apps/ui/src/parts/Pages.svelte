@@ -146,7 +146,7 @@
   });
 
   // The red lines are asked for a moment after the last change, and only for the pages on
-  // screen: nothing is asked for each key, and nothing at all when no word is misspelt.
+  // screen: nothing is asked for each key, and nothing at all when no word is misspelled.
   $effect(() => {
     void document.revision;
     // The session may report words without the document changing (a word ignored).
@@ -176,7 +176,7 @@
     return () => clearTimeout(timer);
   });
 
-  /** The lines to draw under misspelt words: not the one under the caret, and only on screen. */
+  /** The lines to draw under misspelled words: not the one under the caret, and only on screen. */
   const lines = $derived(underlines(document.spell.squiggles, caretOf(document.shown?.selection)));
 
   /** Opens the menu of the place right-clicked: the caret goes there first, as a click would. */
@@ -356,7 +356,7 @@
   });
 
   /**
-   * A key pressed while nothing has the keyboard (after a click on the grey around the pages,
+   * A key pressed while nothing has the keyboard (after a click on the gray around the pages,
    * a button that went away) is for the document: it takes the keyboard back, and the key.
    */
   function strayKey(event: KeyboardEvent): void {
@@ -392,7 +392,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="area" bind:this={area} bind:offsetWidth={areaWidth} onmouseup={() => (dragging = false)} onscroll={() => (measure(), placeList())}>
-  <!-- The pages are centred when the area is wider than they are; when it is narrower
+  <!-- The pages are centered when the area is wider than they are; when it is narrower
        this inner box is as wide as the widest page, and the area scrolls sideways. -->
   <div class="sheets">
   {#each document.pages as page, index (index)}
@@ -556,7 +556,7 @@
     background: var(--paper-accent-soft);
     pointer-events: none;
   }
-  /* A red wavy line under a misspelt word: a small zigzag picture repeated along its width. */
+  /* A red wavy line under a misspelled word: a small zigzag picture repeated along its width. */
   .squiggle {
     position: absolute;
     height: 3px;

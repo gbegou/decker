@@ -1,8 +1,8 @@
 //! The spell checking calls: suggestions, accepting words, the languages in use.
 //!
 //! What they do is in `decker-session` (`spelling.rs`, `open/spell.rs`); this file carries
-//! the calls to a session and its answers back. What is misspelt is not asked: it comes
-//! with each delta. An action that changes what is misspelt ends by asking the session for
+//! the calls to a session and its answers back. What is misspelled is not asked: it comes
+//! with each delta. An action that changes what is misspelled ends by asking the session for
 //! a new delta.
 //!
 //! The calls are the same for a presentation: a call names a session, and when that is a
@@ -43,7 +43,7 @@ fn done_or_failed(result: Result<(), SpellError>) -> Reply {
     result.map_or_else(|error| Reply::Failed(error.to_string()), |()| Reply::Done)
 }
 
-/// The misspelt word after (or before) the selection, as a reply: F7 in Write.
+/// The misspelled word after (or before) the selection, as a reply: F7 in Write.
 fn next_misspelt(
     forward: bool,
 ) -> impl FnOnce(&mut decker_session::OpenDocument) -> (Reply, Option<decker_session::Done>) + Send + 'static {
@@ -123,7 +123,7 @@ impl Host {
         Ok(answer.unwrap_or_else(|| unknown(session)))
     }
 
-    /// Runs something that changes what is misspelt without changing the document, then
+    /// Runs something that changes what is misspelled without changing the document, then
     /// asks the session for a new delta so that the window sees it.
     fn changing_misspelt(
         &self,

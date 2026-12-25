@@ -12,13 +12,17 @@
 //!    mouse in `open/input`;
 //! 3. `requests` and `worker` ([`Session`]): the thread, and what is said to it and by it;
 //! 4. `typesetting` and `whole`: a long document typeset on a second thread, once the person
-//!    pauses; `saving`, `put_whole` and `recovery`: what is on the disk, and when.
+//!    pauses;
+//! 5. `on_disk` (the files of a document, a chapter in each or not), `saving`, `put_whole` and
+//!    `recovery`: what is on the disk, and when; `open/outside`: what is done when someone else
+//!    changes it.
 //!
 //! Beside that road:
 //!
 //! | Module | What it holds |
 //! |---|---|
 //! | `spelling` | which words are wrong |
+//! | `source_view` | the text of the Source panel, and where each block or slide is in it |
 //! | `library`, `notation_library`, over `library_file` | the person's own bibliography and notations, from which documents take |
 //! | `manager` | such a file open by itself, in decker Library |
 //! | `settings` | the settings of the person |

@@ -142,8 +142,8 @@ The code is in `on_disk.rs` and `open/outside.rs` of `decker-session`.
 - `.dkw`: the windows are of one program, which holds the lock. The second window uses the same working folder, and each
   save packs it. Another program is refused, as today.
 
-**The numbers of the others.** Agreed was a small file with all the numbers of the last whole build. I propose less of
-it, since decker now counts by itself what Typst counts ([numbers that wait](typing.md#numbers-that-wait), compared
+**The numbers of the others.** Agreed was a small file with all the numbers of the last whole build. It is less than
+that, since decker now counts by itself what Typst counts ([numbers that wait](typing.md#numbers-that-wait), compared
 letter by letter in every layout):
 
 | | From | Out of date |

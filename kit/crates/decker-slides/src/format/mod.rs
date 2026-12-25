@@ -71,10 +71,9 @@
 //!
 //! # Old files
 //!
-//! The `deck.json` files of the old decker are not read here. They describe the old model
-//! (runs with their own sizes, crops as fractions, placeholders with a list of what they
-//! override); reading them is an import, which belongs with the other importers in
-//! `decker-convert`, if it is wanted.
+//! The files of earlier months are read: a key that was replaced (`hidden`) keeps a field in
+//! `records.rs` that is read and never written. The `deck.json` files of the first decker, whose
+//! model was another, are not.
 
 mod fields;
 mod places;

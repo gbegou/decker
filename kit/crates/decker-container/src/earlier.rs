@@ -7,7 +7,7 @@
 //! one whose file held exactly what this file holds and is not where it was. It is the same file
 //! under another name, and the work goes with it.
 //!
-//! A file that is where it was, but changed, was not moved: a co-author or a synchroniser wrote
+//! A file that is where it was, but changed, was not moved: a co-author or a synchronizer wrote
 //! it, and a file with its earlier content is a copy. Only when another file was put in the old
 //! place of one that was renamed does the work go to the renamed one, which is known by its mark
 //! (`mark.rs`).

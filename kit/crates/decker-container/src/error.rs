@@ -46,7 +46,7 @@ pub enum ContainerError {
         /// The file.
         path: String,
     },
-    /// Someone else changed the file since it was opened here (a synchronised folder
+    /// Someone else changed the file since it was opened here (a synchronized folder
     /// brought a newer copy, a co-author saved over it): saving would erase their work.
     #[error("{path} has changed on disk since you opened it.")]
     Changed {

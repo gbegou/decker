@@ -84,7 +84,7 @@ export class OpenDocument extends DocumentCalls {
   /** The timer that says the pages take long: see `SLOW`. */
   private slow: ReturnType<typeof setTimeout> | null = null;
 
-  /** Misspelt words, suggestions and the person's answers to them. */
+  /** Misspelled words, suggestions and the person's answers to them. */
   readonly spell: DocumentSpell;
   /** The marks under what the find bar found. */
   readonly found: FoundMarks;

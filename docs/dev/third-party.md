@@ -1,7 +1,7 @@
 # Third-party notices of the Kit
 
 What the Kit carries that is not its own code is listed here. The installer carries
-`THIRD-PARTY-NOTICES.txt`, the licence texts themselves, written at each build by
+`THIRD-PARTY-NOTICES.txt`, the license texts themselves, written at each build by
 `kit/installer/third-party-notices.mjs` (see "Notices in the installer" below); the root
 `THIRD-PARTY.md` of the first version is gone with it.
 
@@ -11,12 +11,12 @@ What the Kit carries that is not its own code is listed here. The installer carr
 (cargo-deny 0.18 or newer: `cargo install cargo-deny --locked`, or the binary of its GitHub
 release). On 22 December all four pass:
 
-- **Licences**: every crate linked into the programs (about 530 for Linux) is under MIT,
+- **Licenses**: every crate linked into the programs (about 530 for Linux) is under MIT,
   Apache-2.0 (with or without the LLVM exception), BSD-2/3-Clause, Zlib, BSL-1.0, CC0-1.0,
   MIT-0, 0BSD, Unlicense, Unicode-3.0 or MPL-2.0. MPL-2.0 (spellbook, cssparser, selectors,
   dtoa-short, option-ext) is per file: the files are unmodified, their source is on
   crates.io. r-efi offers LGPL-2.1-or-later beside MIT and Apache-2.0; MIT/Apache-2.0 is
-  taken. No GPL licence is allowed.
+  taken. No GPL license is allowed.
 - **Sources**: crates.io only, no git dependency.
 - **Bans**: the Kit's crates are marked `publish = false` (the workspace's
   `[workspace.package]`), so that their path dependencies are not counted as wildcards.
@@ -43,7 +43,7 @@ to typeset one paragraph while the whole document takes the other threads.
 
 Linked C code that is not a crate's own: libgit2 (`libgit2-sys`, built from its sources,
 GPL-2.0 with the linking exception, which allows linking it into a program under any
-licence; its `COPYING` is in the notices) and zlib (zlib licence). On Linux git's HTTPS goes
+license; its `COPYING` is in the notices) and zlib (zlib license). On Linux git's HTTPS goes
 through the system's OpenSSL, linked dynamically, not carried.
 
 ## Fonts
@@ -54,16 +54,16 @@ have (`decker-typeset/src/borrowed.rs`).
 Built into the program by the `typst-assets` crate (`fonts` feature, the fonts of Typst
 itself), unmodified, with its `NOTICE` (in the notices file):
 
-| Font | Licence |
+| Font | License |
 | --- | --- |
 | Libertinus Serif (six styles) | SIL Open Font License 1.1 |
 | New Computer Modern 10 and New Computer Modern Math | GUST Font License 1.0 |
-| DejaVu Sans Mono (four styles) | Bitstream Vera licence, DejaVu changes in the public domain |
+| DejaVu Sans Mono (four styles) | Bitstream Vera license, DejaVu changes in the public domain |
 
 Added by decker for slides, in `kit/crates/decker-typeset/fonts/`, unmodified, each with its
-licence beside it (`OFL.txt`, in the notices file):
+license beside it (`OFL.txt`, in the notices file):
 
-| Font | Licence | From |
+| Font | License | From |
 | --- | --- | --- |
 | Fira Sans 4.203: regular, italic, semibold, semibold italic, bold, bold italic | SIL Open Font License 1.1 | `github.com/google/fonts`, `ofl/firasans` (22 December 2026) |
 | Fira Math 0.3.4 | SIL Open Font License 1.1 | the release `v0.3.4` of `github.com/firamath/firamath` |
@@ -84,13 +84,13 @@ The pages of the apps are compiled by Vite; what they carry from npm, all under 
 source editor, Tauri's `@tauri-apps/api`, `plugin-dialog` and `plugin-clipboard-manager`,
 and Svelte's runtime (`svelte`, with `clsx`, `esm-env`, `devalue`). The notices script lists
 them from `kit/apps/package-lock.json` (what is not marked as a tool of the build, plus
-Svelte's runtime) with the licence file of each. Four of the packages of CodeMirror's family are
+Svelte's runtime) with the license file of each. Four of the packages of CodeMirror's family are
 named in `ui/package.json`: `@codemirror/language` and `@lezer/highlight` because the colors of
 the source editor use them, `@codemirror/state` and `@codemirror/view` because the line that
 follows the cursor does; they were in the bundle before.
 
 The icons of the apps (`kit/apps/ui/src/icons/`) are drawn in this repository, under its own
-licence: none comes from a set.
+license: none comes from a set.
 
 ## Used by the tests only
 
@@ -107,8 +107,8 @@ Nothing of these is in the programs, so the notices of the installer do not name
 are built, or alone: `node kit/installer/third-party-notices.mjs [file]`) writes
 `THIRD-PARTY-NOTICES.txt`, installed beside `LICENSE-MIT` and `LICENSE-APACHE` on the three
 systems. It lists, for the platform being built: the crates linked into the program
-(`cargo metadata --filter-platform`, normal dependencies only) with their licence
-expressions and the licence, notice and copyright files of their packages (and libgit2's
+(`cargo metadata --filter-platform`, normal dependencies only) with their license
+expressions and the license, notice and copyright files of their packages (and libgit2's
 and zlib's); the Typst packages; the dictionaries; the npm packages above. A text carried by
 several is written once with their names. About 1 MB of text for Linux. A script was chosen
 over cargo-about: no tool to install, the same on the three systems, and it also covers
@@ -118,11 +118,11 @@ what Cargo does not know of.
 
 Embedded in the program by `kit/crates/decker-typeset/build.rs` from
 `kit/crates/decker-typeset/packages/preview/`, unmodified, as the Typst source files the
-registry publishes with their licence files. They are read by the embedded Typst engine at
+registry publishes with their license files. They are read by the embedded Typst engine at
 run time and can be replaced by other versions of the same files; nothing of decker is
 derived from them, so the LGPL applies to the packages alone.
 
-| Package | Licence | Where |
+| Package | License | Where |
 | --- | --- | --- |
 | CeTZ 0.5.2 (with its `cetz_core.wasm` plugin) | LGPL-3.0-or-later | `packages/preview/cetz/0.5.2/` |
 | cetz-plot 0.1.4 | LGPL-3.0-or-later | `packages/preview/cetz-plot/0.1.4/` |
@@ -133,16 +133,16 @@ Size: about 1.2 MB of sources, of which the plugin is 0.1 MB, carried in the pro
 ## Spelling dictionaries
 
 Built into the program by `kit/crates/decker-spell` with `include_str!`, unmodified, copied
-from the first version of decker, each with its licence file beside it. They
+from the first version of decker, each with its license file beside it. They
 are Hunspell files read by `spellbook` (MPL-2.0, a Rust dependency).
 
-| Dictionary | Licence | Where |
+| Dictionary | License | Where |
 | --- | --- | --- |
-| English (US), `en_US`, from SCOWL (2020.12.07) | SCOWL's own permissive licence (copyright notice and permission to use, copy, modify and distribute, in the file) | `dictionaries/en/` (`LICENSE`) |
-| English (UK, "-ise"), `en_GB`, SCOWL's `en_GB-ise` 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_GB-ise.txt`) |
-| English (UK, Oxford "-ize"), `en_GB-oxendict`, SCOWL's `en_GB-ize` 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_GB-ize.txt`) |
-| English (Canada), `en_CA`, SCOWL 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_CA.txt`) |
-| English (Australia), `en_AU`, SCOWL 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_AU.txt`) |
+| English (US), `en_US`, from SCOWL (2020.12.07) | SCOWL's own permissive license (copyright notice and permission to use, copy, modify and distribute, in the file) | `dictionaries/en/` (`LICENSE`) |
+| English (UK, "-ise"), `en_GB`, SCOWL's `en_GB-ise` 2020.12.07 | the same license | `dictionaries/en/` (`README_en_GB-ise.txt`) |
+| English (UK, Oxford "-ize"), `en_GB-oxendict`, SCOWL's `en_GB-ize` 2020.12.07 | the same license | `dictionaries/en/` (`README_en_GB-ize.txt`) |
+| English (Canada), `en_CA`, SCOWL 2020.12.07 | the same license | `dictionaries/en/` (`README_en_CA.txt`) |
+| English (Australia), `en_AU`, SCOWL 2020.12.07 | the same license | `dictionaries/en/` (`README_en_AU.txt`) |
 | French, Grammalecte 7.5 | MPL-2.0 | `dictionaries/fr/` |
 
 The four English dictionaries added on 22 December come, unmodified (the `.aff` and `.dic`
@@ -150,7 +150,7 @@ renamed to the names decker looks for), from SCOWL's official Hunspell archives 
 2020.12.07 on SourceForge (`sourceforge.net/projects/wordlist/files/speller/2020.12.07/`:
 `hunspell-en_GB-ise-…`, `hunspell-en_GB-ize-…`, `hunspell-en_CA-…`, `hunspell-en_AU-…zip`,
 SHA-256 `2ced4b2e…`, `869b749e…`, `ff6b91e4…`, `dc20557c…`), the same release as the US one
-(whose `.dic` in that archive is byte for byte the one already carried). The licence of each
+(whose `.dic` in that archive is byte for byte the one already carried). The license of each
 is the README of its archive, kept beside it: the same SCOWL and Ispell/WordNet notices as the
 US one's `LICENSE`.
 
@@ -187,7 +187,7 @@ talks to the git address the person gives, through libgit2). It is made with `ur
 (MIT or Apache-2.0), `rustls` 0.23 (Apache-2.0, ISC or MIT) over `ring` 0.17 (Apache-2.0 and
 ISC), and the certificates of the system (`rustls-native-certs`, Apache-2.0, ISC or MIT). The
 reasons: no OpenSSL to carry, nothing in C++, no CMake, and `ring` comes with its assembly for
-Windows GNU, MSVC, macOS and Linux. The ISC licence is the two-clause BSD licence in fewer
+Windows GNU, MSVC, macOS and Linux. The ISC license is the two-clause BSD license in fewer
 words; `deny.toml` lists it for these crates.
 
 ## Packaging tools (not carried, needed to build the installer)
@@ -195,10 +195,10 @@ words; `deny.toml` lists it for these crates.
 Nothing of these is in the installer or in the repository; they are programs the build runs
 (`kit/installer/`, see [the installer](installer.md)).
 
-| Tool | Used for | Licence | How to get it |
+| Tool | Used for | License | How to get it |
 | --- | --- | --- | --- |
 | `dpkg-deb` | the Linux `.deb` | GPL-2.0-or-later | on every Debian-family system |
-| NSIS 3 (`makensis`) | the Windows installer | zlib/libpng licence | `winget install NSIS.NSIS`, or nsis.sourceforge.io; the copy Tauri's bundler downloads to `%LOCALAPPDATA%\tauri\NSIS` is also found |
+| NSIS 3 (`makensis`) | the Windows installer | zlib/libpng license | `winget install NSIS.NSIS`, or nsis.sourceforge.io; the copy Tauri's bundler downloads to `%LOCALAPPDATA%\tauri\NSIS` is also found |
 | `hdiutil`, `codesign` | the macOS disk image and its ad hoc signature | part of macOS | already there |
 
 ## Crates of the single-file documents

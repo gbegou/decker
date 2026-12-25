@@ -7,7 +7,7 @@
 //!   ([`Call::SaveOver`]), save a copy elsewhere, read it ([`Call::Reload`]), or go on working.
 //! - **Save as** writes the work, saved or not, at a new place, and nothing at the old one.
 //!   The session of a window then goes on with the copy (`going_on.rs`).
-//! - **The file of a document that is open is looked at** now and then: what a synchroniser brings
+//! - **The file of a document that is open is looked at** now and then: what a synchronizer brings
 //!   is read when there is no unsaved work here, and asked about when there is.
 
 use std::path::{Path, PathBuf};

@@ -11,7 +11,7 @@
 //!
 //! - **The same folder gives the same bytes.** Entries are written in sorted order with a
 //!   fixed date, so saving a document that did not change makes a file identical to the
-//!   one before: a synchronising program has nothing new to send.
+//!   one before: a synchronizing program has nothing new to send.
 //! - **Pictures and the history are stored, text is deflated.** A picture or a git object
 //!   is compressed already; compressing it again costs time and gains nothing.
 //! - **Saving never leaves half a file.** The archive is written to a file beside the
@@ -37,7 +37,7 @@ const STORED: [&str; 24] = [
 ];
 
 /// How many times a rename over the target is tried before giving up: on Windows a program
-/// that watches the folder (a synchroniser, a virus scanner) may hold the file for a moment.
+/// that watches the folder (a synchronizer, a virus scanner) may hold the file for a moment.
 const RENAME_TRIES: u32 = 8;
 
 /// How much larger than the file itself the unpacked folder may be, before the file is taken

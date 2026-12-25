@@ -109,7 +109,7 @@ is a bug, not a choice.
   A folder carries its recovery copy with it.
 - While it is open: Save makes it again under the old name, and says so. decker does not guess where it went.
 
-**The file changed by someone else** (a synchroniser, another program)
+**The file changed by someone else** (a synchronizer, another program)
 
 - With nothing unsaved here, it is read again within a second, and the window says so.
 - With unsaved work here, nothing is read and nothing is written. The window asks once for each version that
