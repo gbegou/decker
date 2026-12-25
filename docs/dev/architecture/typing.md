@@ -272,5 +272,6 @@ side by side. There is one open document behind both:
   inserted or removed. It is one command: one step of undo, one typesetting.
 
 After any change the pages are pushed; the source pane asks for the text again
-(`Call::Source`) unless the keyboard is in it, so that text is never replaced under
-the fingers. A source that cannot be read changes nothing and is reported.
+(`Call::SourceView`) unless the keyboard is in it, so that text is never replaced under
+the fingers. A source that cannot be read changes nothing and is reported. The panel can also show the Typst of the export, which is only
+read: see [under the hood](labels.md#2-under-the-hood).

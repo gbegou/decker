@@ -77,7 +77,7 @@ grid of 20-point squares that drags snap to (`slides/snap.ts`, `Snapping`).
 of. Paths are the first one (`PathLayer.svelte`, its maths in `slides/paths.ts`): a line
 drawn by hand, a curve point by point, the points of a path edited. It works in points of
 the slide; `DrawPath` and `SetPath` (`edit/path.rs`) fit the box around the curve and keep
-the points in fractions of it. A rotated element rotates about the centre of its box, so a box
+the points in fractions of it. A rotated element rotates about the center of its box, so a box
 that changes must move for the rest to stay in place: `Rect::replaced` works it out, for
 paths and for crops (`CropPicture`, `edit/crop.rs`). A crop is kept in points of the
 picture's natural size, which the session has Typst measure (`Call::SlidesPictureSize`),
@@ -119,7 +119,7 @@ as in a document (`slides/typing.ts` reuses `document/keys.ts`) and sent as
 `SlidesInput`; a press, a drag, a double or triple click inside the box are sent as
 points of the slide. The session answers with `SlideShown::text`: the caret and the
 boxes behind the selected letters, in the box's own directions; `Overlay.svelte`
-draws them in a group rotated with the box (`rotate(angle cx cy)` about the centre of
+draws them in a group rotated with the box (`rotate(angle cx cy)` about the center of
 its frame), the caret blinking while the keyboard is there. Escape, or a press
 outside the box, leaves the text and selects the box. Bold, italic, underline and
 strike are Stage's commands with Write's names and shortcuts; they send `Restyle`.

@@ -7,8 +7,6 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **Chapters in files of their own** (agreed by the owner on 24 Dec 2026):
   [what is built, and in what order the rest comes](architecture/chapters.md#in-what-order).
-- **The Source panel**: the Markdown, Typst or LaTeX of what is on the pages, beside them
-  ([labels, and what is under the hood](architecture/labels.md)).
 - **The second round of audits**: [documentation](audits/2026-12-docs-2.md) and
   [use](audits/2026-12-use-2.md); findings being corrected.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
@@ -40,6 +38,8 @@ that uses `\include` should land there on import.
   `.sty` files, `longtable` on export.
 - Length of imported journal papers: figures stay where they are written (LaTeX floats
   them to the top of a column), which costs a page or two in two columns.
+- The LaTeX of the export in the [Source panel](architecture/labels.md#2-under-the-hood), which has the Markdown and
+  the Typst: its writer does not say yet where each block goes.
 - `epl2` was written from the journal's template, not tried with the class, which is not
   in TeX Live.
 

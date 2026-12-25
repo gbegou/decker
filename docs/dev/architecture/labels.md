@@ -67,8 +67,8 @@ other labels still opens, and **Problems** names them.
 | Emptied while in use | Could not remove the label: 3 cross-references use it. Change or delete them first. |
 
 **Renaming.** Every cross-reference follows, in captions, cells and notes too, in one step: **Undo Rename label**.
-It is not a tracked change, since nothing printed changes. When a document is made of chapter files, the rename will
-go through all of them. Typst written by hand (a raw block, `definitions.typ`) is not touched; when the old name is
+It is not a tracked change, since nothing printed changes. When chapters are in files of their own, the rename
+goes through all of them. Typst written by hand (a raw block, `definitions.typ`) is not touched; when the old name is
 in a raw block, **Problems** says where.
 
 **The list after @** shows the number, the label and the words, and finds by any of them: `@2`, `@energy`, `@tank`.
