@@ -305,13 +305,14 @@ fn a_file_the_system_refuses_is_explained_without_the_words_of_the_system() {
     }
 }
 
-/// Hurts one byte of a piece of the versions, in a file.
-fn hurt_a_version(file: &std::path::Path) {
+/// Hurts one byte of a version, in a file. Which piece is hurt matters: git can go on without the
+/// text of an earlier version, not without the version itself.
+fn hurt_a_version(file: &std::path::Path, id: &str) {
     let mut bytes = std::fs::read(file).expect("read");
-    // `.git/objects/`, two characters, `/` and 38 others, then the bytes of the piece.
-    let is_piece = |part: &[u8]| part.starts_with(b".git/objects/") && part[15] == b'/' && part[16].is_ascii_hexdigit();
-    let found = bytes.windows(17).position(is_piece).expect("a version is there");
-    bytes[found + 54 + 5] ^= 0xff;
+    // Two characters of the name, `/` and the 38 others, then the bytes of the piece.
+    let name = format!(".git/objects/{}/{}", &id[..2], &id[2..]);
+    let found = bytes.windows(name.len()).position(|part| part == name.as_bytes()).expect("the version is there");
+    bytes[found + name.len() + 5] ^= 0xff;
     std::fs::write(file, bytes).expect("written");
 }
 
@@ -325,15 +326,16 @@ fn a_damaged_file_is_left_alone_and_what_is_whole_in_it_opens_from_another() {
     write(&host, session, "Deep water.\n");
     let signer = json!({"name": "Ana", "email": ""});
     let version = json!({"type": "SaveVersion", "value": {"session": session, "note": "Sent", "signer": signer}});
-    assert_eq!(call(&host, version)["type"], "Versions");
+    let saved = call(&host, version);
+    let id = saved["value"]["versions"][0]["id"].as_str().expect("a version").to_string();
     close(&host, session);
 
-    // First a piece of the versions, then the end of the file.
+    // First the version, then the end of the file.
     for (rank, damage) in ["a version", "the end"].into_iter().enumerate() {
         let file = place.path(&format!("copy {rank}.dkw"));
         std::fs::copy(place.path("Thèse.dkw"), &file).expect("copied");
         if rank == 0 {
-            hurt_a_version(&file);
+            hurt_a_version(&file, &id);
         } else {
             let whole = std::fs::read(&file).expect("read");
             std::fs::write(&file, &whole[..whole.len() - 30]).expect("cut");
@@ -350,7 +352,6 @@ fn a_damaged_file_is_left_alone_and_what_is_whole_in_it_opens_from_another() {
         assert_eq!(source(&host, session), "Deep water.\n", "{damage}");
         write(&host, session, "Deeper water.\n");
         let listed = call(&host, json!({"type": "Versions", "value": {"session": session}}));
-        // The piece hurt may be the version itself, or what it holds.
         assert!(rank == 0 || listed["value"]["versions"][0]["note"] == "Sent", "{damage}: {listed}");
         let version = json!({"type": "SaveVersion", "value": {"session": session, "note": "Again", "signer": signer}});
         let saved = call(&host, version);

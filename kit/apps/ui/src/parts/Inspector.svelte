@@ -285,6 +285,7 @@
     <HeadingPanel
       heading={block.kind.value}
       onchange={changeBlock}
+      fixed={document.chapter !== null}
       onkeep={(inFile) => document.keepChapters(inFile, [chapter])}
       onrename={(file) => document.run({ type: "RenameChapterFile", value: { chapter, file } })}
     />

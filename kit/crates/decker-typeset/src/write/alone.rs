@@ -83,19 +83,19 @@ pub(crate) struct Counted {
     /// The figures, tables and listings, and the theorems, by their Typst kind.
     figures: BTreeMap<String, usize>,
     /// The notes.
-    notes: usize,
+    pub(super) notes: usize,
     /// Whether the appendices have started.
-    appendices: bool,
+    pub(super) appendices: bool,
 }
 
 impl Counted {
-    /// Counts what is before the block of rank `end`.
-    pub(crate) fn before(document: &Document, end: usize, layout: &ResolvedLayout) -> Counted {
-        let mut counted = Counted::default();
-        for block in document.blocks().iter().take(end) {
-            counted.count(block, layout);
+    /// What there is once these blocks come after it.
+    #[must_use]
+    pub(crate) fn and(mut self, blocks: &[Block], layout: &ResolvedLayout) -> Counted {
+        for block in blocks {
+            self.count(block, layout);
         }
-        counted
+        self
     }
 
     /// Counts a block.
@@ -136,7 +136,7 @@ impl Counted {
     }
 
     /// The Typst that sets the counters.
-    fn markup(&self) -> String {
+    pub(super) fn markup(&self) -> String {
         let mut out = String::new();
         if !self.headings.is_empty() {
             let numbers: Vec<String> = self.headings.iter().map(ToString::to_string).collect();

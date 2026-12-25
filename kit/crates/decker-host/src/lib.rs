@@ -22,6 +22,7 @@
 mod address;
 mod assistants;
 mod bibliography;
+mod chapter;
 mod clipboard;
 mod compare;
 pub mod diagnosis;
@@ -55,6 +56,7 @@ pub mod wire;
 mod word;
 
 pub use address::address_to_open;
+pub use chapter::{place_of, OpenedChapter};
 pub use clipboard::{LatexFormula, RichCopy};
 pub use decker_container::Area;
 pub use follow::Followed;

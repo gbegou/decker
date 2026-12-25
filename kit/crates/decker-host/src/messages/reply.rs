@@ -4,6 +4,7 @@
 //! this file.
 
 use super::{Now, OpenedKind, OutlineEntry, SessionId};
+use crate::chapter::OpenedChapter;
 use crate::clipboard::{LatexFormula, RichCopy};
 use crate::diagnosis::DiagnosisReply;
 use crate::follow::Followed;
@@ -55,6 +56,8 @@ pub enum Reply {
         /// The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
         /// file, its working folder. Pictures and videos are read from it.
         folder: String,
+        /// The chapter, when a chapter was opened alone: `folder` is then that of its document.
+        chapter: Option<Box<OpenedChapter>>,
     },
     /// What is selected and what can be undone.
     Now(Box<Now>),

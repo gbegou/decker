@@ -113,6 +113,7 @@ impl PdfAsked {
             standard: self.standard,
             tagged: self.tagged,
             pages: self.pages,
+            chapter: None,
             metadata: Some(self.metadata.over(kept, self.anonymous)),
             hide_authors: self.hide_authors,
         })

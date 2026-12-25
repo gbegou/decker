@@ -134,7 +134,7 @@
         <button
           type="button"
           disabled={busy}
-          data-tip={say("versions.restore.help")}
+          data-tip={say(document?.chapter ? "versions.restore.chapter" : "versions.restore.help")}
           onclick={() => attempt(() => of.versions.restore(version.id))}
         >
           {say("versions.restore")}
@@ -147,7 +147,8 @@
     <p class="soft">{say("versions.empty")}</p>
   {/if}
 
-  {#if document && list && !list.elsewhere}
+  <!-- Changes are received, and sent, for all the chapters: in the main document. -->
+  {#if document && !document.chapter && list && !list.elsewhere}
     <Sharing {document} bind:list onreceived={oncompared} />
   {/if}
 </section>

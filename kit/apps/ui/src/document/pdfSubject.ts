@@ -12,6 +12,7 @@ export function documentPdf(document: OpenDocument): PdfSubject {
   let layout: Layout | null = null;
   return {
     hasSlides: false,
+    chapter: document.chapter?.file ?? null,
     kept: async () => {
       const whole = document.sourceOnly ? null : await document.whole();
       layout = whole?.layout ?? null;
@@ -20,6 +21,8 @@ export function documentPdf(document: OpenDocument): PdfSubject {
     },
     check: (choices) => (document.sourceOnly ? Promise.resolve(null) : document.checkPdf(choices)),
     keep: (kept, before) => {
+      // The title block and the layout are the main document's: the choices are for this file only.
+      if (document.chapter) return;
       if (kept.meta && !same(kept.meta, before.meta)) document.run({ type: "SetMetadata", value: kept.meta });
       if (layout && kept.standard !== before.standard) {
         document.run({ type: "SetLayout", value: { ...layout, output: { ...layout.output, pdf_standard: kept.standard } } });

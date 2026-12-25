@@ -15,6 +15,10 @@ pub struct PdfChoices {
     pub tagged: bool,
     /// The pages to write, counted from 1 (`1-3, 7`); empty for all of them.
     pub pages: String,
+    /// The file of a chapter (`chapters/tank.md`) when only the pages of that chapter are to be
+    /// written, as they are in the whole document; `None` for all of it. `pages` is then not
+    /// looked at.
+    pub chapter: Option<String>,
     /// The metadata asked for.
     pub metadata: Option<FileMetadata>,
     /// Whether the title block and the running heads leave the authors out. A presentation has
@@ -25,7 +29,14 @@ pub struct PdfChoices {
 impl Default for PdfChoices {
     /// Everything as the document says, on all its pages.
     fn default() -> Self {
-        PdfChoices { standard: None, tagged: true, pages: String::new(), metadata: None, hide_authors: None }
+        PdfChoices {
+            standard: None,
+            tagged: true,
+            pages: String::new(),
+            chapter: None,
+            metadata: None,
+            hide_authors: None,
+        }
     }
 }
 

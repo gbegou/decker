@@ -7,11 +7,12 @@
 
 use std::collections::HashMap;
 
-use decker_doc::{folded, numbers, Block, BlockKind, Document, Part};
+use decker_doc::{folded, Block, BlockKind, Document, Part};
 use decker_science::Candidate;
 
 use crate::companions::Companions;
 use crate::label_names::suggested;
+use crate::others::Others;
 
 /// Something of the document that can be referred to.
 struct Referable {
@@ -38,19 +39,19 @@ pub(crate) struct Fitting {
 }
 
 impl Referables {
-    /// Those of a document.
-    pub(crate) fn of(document: &Document, companions: &Companions) -> Referables {
+    /// Those of a document, and what has a label in the chapters around one that is open alone.
+    pub(crate) fn of(document: &Document, others: Others<'_>, companions: &Companions) -> Referables {
         let layout = decker_layout::resolve(&document.layout, &document.meta.language);
-        let printed = numbers(document, &layout);
+        let printed = others.numbers(document, &layout);
         let numbers_of: HashMap<&str, &str> =
             printed.labels.iter().map(|(label, target)| (label.as_str(), target.number.text.as_str())).collect();
         let one = |label: &str, number: &str, detail: String| Referable {
             candidate: Candidate { insert: label.to_string(), label: label.to_string(), detail },
             number: number.to_string(),
         };
-        let names = suggested(document, companions);
+        let names = suggested(document, others, companions);
         let (mut labeled, mut unlabeled) = (Vec::new(), Vec::new());
-        for block in document.blocks() {
+        for block in others.with(document) {
             let number = printed.blocks.get(&block.id).map_or("", |number| number.text.as_str());
             if let Some(label) = &block.attrs.label {
                 // Something that prints no number (a proof) is not offered: a reference to it
@@ -202,7 +203,7 @@ mod tests {
                     ::: {#fig:two .subfigures}\n![A wave.](a.png){#fig:two-a}\n![](b.png){#fig:two-b}\n\nThe été tank.\n:::\n\n\
                     ::: {#thm:r .remark}\nX.\n:::\n\n::: {#thm:l .lemma name=\"Stokes\"}\nX.\n:::\n";
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
-        let fitting = Referables::of(&document, &Companions::default()).labeled(typed, 10);
+        let fitting = Referables::of(&document, Others::default(), &Companions::default()).labeled(typed, 10);
         let details =
             |list: Vec<Candidate>| list.into_iter().map(|one| format!("{} {}", one.label, one.detail)).collect();
         (details(fitting.by_name), details(fitting.by_words))

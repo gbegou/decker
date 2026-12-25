@@ -51,7 +51,7 @@ fn a_window_opens_a_document_types_in_it_and_saves_all_in_json() {
     assert_eq!(
         opened,
         json!({"type": "Opened", "value": {
-            "session": 1, "recovery": false, "source_only": false, "kind": "Document", "folder": place.path()
+            "session": 1, "recovery": false, "source_only": false, "kind": "Document", "folder": place.path(), "chapter": null
         }})
     );
     let delta = next(&received, "Delta");

@@ -40,12 +40,15 @@ use decker_text::Text;
 use super::blocks::{read_blocks, write_blocks, write_blocks_placed, Placed, Reader};
 use super::containers::{chapter_file, write_chapter};
 use super::scan::{closing_colons, Fences};
-use super::{assembled, header, labels_of, split_header, FormatError};
-use crate::block::Block;
+use super::{assembled, assembled_placed, header, labels_of, split_header, FormatError, Place};
+use crate::block::{Block, BlockKind};
 use crate::chapter_files::{is_chapter_file_name, same_file_key};
 use crate::comment::{Comment, CommentId};
 use crate::comment_ids::{ids_in, renumbered};
 use crate::document::Document;
+
+/// The name of the file of the text of a document, when nobody chose another.
+const MAIN: &str = "document.md";
 
 /// The texts of the files of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -182,16 +185,82 @@ pub(super) fn body_placed(document: &Document, chapters: Chapters<'_>) -> (Vec<S
 /// # Ok::<(), decker_doc::format::FormatError>(())
 /// ```
 pub fn write_files(document: &Document) -> Result<Texts, FormatError> {
+    write_files_beside(document, MAIN)
+}
+
+/// As [`write_files`], for a document whose own text is in a file of another name than
+/// `document.md`: the chapters say where it is.
+///
+/// # Errors
+///
+/// As [`write_files`].
+pub fn write_files_beside(document: &Document, name: &str) -> Result<Texts, FormatError> {
     let blocks = document.blocks();
     let mut chapters = Vec::new();
     for chapter in document.chapter_files().into_iter().filter(|chapter| !chapter.unread) {
         let marked = ids_of(document, chapter.blocks.clone());
-        let text = chapter_text(document, chapter.file, &blocks[chapter.blocks.clone()], &marked)?;
+        let text = chapter_text(document, (chapter.file, name), &blocks[chapter.blocks.clone()], &marked)?;
         chapters.push((chapter.file.to_string(), text));
     }
     let comments = comments_without(document, |_| true);
     let main = assembled(header::write(document, &comments)?, body(document, Chapters::Apart));
     Ok(Texts { main, chapters })
+}
+
+/// The text of the file of a chapter that is open alone ([`Document::cut_out`]): `document` holds its
+/// blocks and nothing else. All of them are written, whatever became of its heading, so that nothing
+/// typed is lost: when it is read again, a second chapter goes to the text of the whole document, and
+/// one without a title gets an empty one.
+///
+/// `file` is the name of the file and `name` that of the text of the whole document, `document.md`.
+///
+/// # Errors
+///
+/// As [`write`](super::write()).
+pub fn write_chapter_alone(document: &Document, file: &str, name: &str) -> Result<String, FormatError> {
+    write_chapter_alone_placed(document, file, name).map(|(text, _)| text)
+}
+
+/// As [`write_chapter_alone`], with the place of each block, as [`write_placed`](super::write_placed)
+/// gives them.
+///
+/// # Errors
+///
+/// As [`write`](super::write()).
+pub fn write_chapter_alone_placed(
+    document: &Document,
+    file: &str,
+    name: &str,
+) -> Result<(String, Vec<Place>), FormatError> {
+    let marked = ids_of(document, 0..document.blocks().len());
+    chapter_text_placed(document, (file, name), document.blocks(), &marked)
+}
+
+/// Where the text of a chapter says the text of its document is, from the folder of the chapter:
+/// `../document.md`. `None` when the text is not that of a chapter.
+///
+/// ```
+/// use decker_doc::format::main_of_chapter;
+///
+/// let chapter = "+++\nmain = \"../document.md\"\n+++\n\n# The tank\n";
+/// assert_eq!(main_of_chapter(chapter).as_deref(), Some("../document.md"));
+/// assert_eq!(main_of_chapter("# A paper\n"), None);
+/// ```
+pub fn main_of_chapter(text: &str) -> Option<String> {
+    let text = text.replace("\r\n", "\n");
+    header::main_of_chapter(split_header(&text).0)
+}
+
+/// How many blocks the file of a chapter holds, the title it gets when it has none included. More
+/// than the chapter has once it is in its document ([`crate::ChapterFile::blocks`]) means that the
+/// last ones are no part of it: a second title of level 1 was written there, or the list of
+/// references that closes the document.
+pub fn blocks_of_chapter(text: &str) -> usize {
+    let text = text.replace("\r\n", "\n");
+    let lines: Vec<&str> = split_header(&text).1.lines().collect();
+    let blocks = read_blocks(&Reader { names: &Names::default(), depth: 0 }, &lines, false);
+    let has_title = blocks.first().is_some_and(|(_, kind)| matches!(kind, BlockKind::Heading(one) if one.level == 1));
+    blocks.len() + usize::from(!has_title)
 }
 
 /// The comments of the text that has not the chapters `apart` says of a file: those with a passage
@@ -221,13 +290,24 @@ fn ids_of(document: &Document, blocks: Range<usize>) -> BTreeSet<u64> {
     document.blocks()[blocks].iter().flat_map(|block| ids_in(&block.kind)).collect()
 }
 
-/// The text of the file of a chapter. `marked` are the ids of the comments on it.
+/// The text of the file of a chapter, given its name and that of the text of the document. `marked`
+/// are the ids of the comments on it.
 fn chapter_text(
     document: &Document,
-    file: &str,
+    (file, name): (&str, &str),
     blocks: &[Block],
     marked: &BTreeSet<u64>,
 ) -> Result<String, FormatError> {
+    chapter_text_placed(document, (file, name), blocks, marked).map(|(text, _)| text)
+}
+
+/// As [`chapter_text`], with the place of each block.
+fn chapter_text_placed(
+    document: &Document,
+    (file, name): (&str, &str),
+    blocks: &[Block],
+    marked: &BTreeSet<u64>,
+) -> Result<(String, Vec<Place>), FormatError> {
     // From 1 on, in the order they have.
     let ids: BTreeMap<u64, u64> = marked.iter().copied().zip(1..).collect();
     let comments: Vec<Comment> = document
@@ -236,13 +316,13 @@ fn chapter_text(
         .filter_map(|comment| Some(Comment { id: CommentId(*ids.get(&comment.id.0)?), ..comment.clone() }))
         .collect();
     // One folder up for each folder the file is in.
-    let main = format!("{}document.md", "../".repeat(file.matches('/').count()));
-    let lines = if ids.is_empty() {
-        write_blocks(blocks, true)
+    let main = format!("{}{name}", "../".repeat(file.matches('/').count()));
+    let (lines, places) = if ids.is_empty() {
+        write_blocks_placed(blocks, true)
     } else {
-        write_blocks(&renumbered(blocks, &|id| ids.get(&id).copied().unwrap_or(id)), true)
+        write_blocks_placed(&renumbered(blocks, &|id| ids.get(&id).copied().unwrap_or(id)), true)
     };
-    Ok(assembled(header::write_chapter(main, &comments)?, lines))
+    Ok(assembled_placed(header::write_chapter(main, &comments)?, lines, places))
 }
 
 /// Puts the files of a document together, as one text. `main` is the text of `document.md`;

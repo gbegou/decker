@@ -1,7 +1,7 @@
 <!--
   The sections of the document, as a list. A click goes to the section. The menu of a chapter
-  (right click, or the menu key) keeps it in a file of its own, or in the main file; one that has
-  its own shows a sheet.
+  (right click, or the menu key) keeps it in a file of its own, or in the main file, and opens one
+  that has its own, which shows a sheet, in a window alone.
 
   The list is asked again from the session whenever the document changes (its
   `revision` grows).
@@ -17,8 +17,10 @@
     document: OpenDocument;
     /** Called after a click, so that the app gives the keyboard back to the pages. */
     onwent?: () => void;
+    /** Opens a chapter alone, from its file. */
+    onalone?: (file: string) => void;
   }
-  let { document, onwent }: Props = $props();
+  let { document, onwent, onalone }: Props = $props();
 
   let entries: OutlineEntry[] = $state([]);
   /** The menu that is open: of which chapter, and where. */
@@ -39,15 +41,19 @@
 
   /** Opens the menu of a chapter; the other sections have none. */
   function openMenu(event: MouseEvent, entry: OutlineEntry): void {
-    if (!entry.chapter) return;
+    // The files of the chapters are changed in the main document.
+    if (!entry.chapter || document.chapter) return;
     event.preventDefault();
     menu = { entry, x: event.clientX, y: event.clientY };
   }
 
   /** The lines of the menu of a chapter. */
   function lines(entry: OutlineEntry): Line[] {
-    const inFile = entry.file !== null;
+    const { file } = entry;
+    const inFile = file !== null;
+    const alone = inFile && onalone ? [{ label: say("outline.openChapter"), name: "openChapter", run: () => onalone(file) }] : [];
     return [
+      ...alone,
       {
         label: say(inFile ? "outline.keepInMain" : "outline.keepInFile"),
         name: inFile ? "keepInMain" : "keepInFile",

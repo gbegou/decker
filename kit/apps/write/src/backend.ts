@@ -8,7 +8,8 @@
 import type { Backend } from "$ui/backend/backend";
 import { SocketBackend } from "$ui/backend/socket";
 import { BrowserPanelWindows, type PanelWindows } from "$ui/panels/windows";
-import { TauriPanelWindows } from "./panelWindows";
+import { BrowserDocumentWindows, type DocumentWindows } from "$ui/panels/documents";
+import { TauriDocumentWindows, TauriPanelWindows } from "./panelWindows";
 import { TauriBackend } from "./tauri";
 
 /** Whether the page runs inside the app. */
@@ -18,6 +19,11 @@ export function chooseBackend(): Backend {
   if (inApp()) return new TauriBackend();
   const port = new URLSearchParams(location.search).get("serve") ?? "4780";
   return new SocketBackend(`ws://127.0.0.1:${port}`);
+}
+
+/** How chapters get windows. */
+export function chooseDocumentWindows(): DocumentWindows {
+  return inApp() ? new TauriDocumentWindows() : new BrowserDocumentWindows();
 }
 
 /** How the managers get windows: windows of the app, or pages of the browser. */

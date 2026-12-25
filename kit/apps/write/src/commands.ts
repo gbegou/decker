@@ -105,6 +105,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   exportPandoc: () => void;
   /** Asks for a Word file a co-author sent back and merges it. */
   mergeWord: () => void;
+  /** Shows the whole document, from a chapter that is open alone. */
+  openMain: () => void;
   /** Asks which document and opens it. */
   open: () => void;
   /** Asks where and makes a new document. */
@@ -131,6 +133,8 @@ export function zoomStep(zoom: number, direction: 1 | -1): number {
 
 export function commandsOf(document: OpenDocument, window: Window): Registry {
   const registry = new Registry(document.order);
+  /** Whether the document is whole: what is common to its chapters is not changed from one of them. */
+  const whole = (): boolean => !document.chapter;
   /** The style at the selection, as the session last told. */
   const style = (): CharStyle | undefined => document.shown?.style;
   /** A command that switches a yes-or-no style, such as bold. */
@@ -194,9 +198,10 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       everywhere: true,
     },
     // A Typst project is a file among others of its folder: decker does not know which to copy.
-    { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, enabled: () => !document.sourceOnly, everywhere: true },
-    { id: "saveAsFolder", run: window.saveAsFolder, enabled: () => !document.sourceOnly, everywhere: true },
+    { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, enabled: () => !document.sourceOnly && whole(), everywhere: true },
+    { id: "saveAsFolder", run: window.saveAsFolder, enabled: () => !document.sourceOnly && whole(), everywhere: true },
     { id: "openFolder", run: window.openFolder, everywhere: true },
+    { id: "openMain", run: window.openMain, enabled: () => !whole(), everywhere: true },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importFile", run: window.importFile, everywhere: true },
@@ -206,7 +211,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "exportLatex", run: window.exportLatex },
     { id: "exportWord", run: window.exportWord },
     { id: "exportPandoc", run: window.exportPandoc },
-    { id: "mergeWord", run: window.mergeWord },
+    { id: "mergeWord", run: window.mergeWord, enabled: whole },
     {
       id: "undo",
       about: () => document.undoName,
@@ -267,6 +272,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
         document.run({ type: "SetTracking", value: !window.tracking });
       },
       active: () => window.tracking,
+      enabled: whole,
     },
     { id: "nextChange", run: () => window.gotoChange(true), enabled: () => window.changes > 0 },
     { id: "previousChange", run: () => window.gotoChange(false), enabled: () => window.changes > 0 },
@@ -275,11 +281,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       id: "numbersOnDemand",
       run: () => document.run({ type: "SetNumbersOnDemand", value: !document.numbersOnDemand }),
       active: () => document.numbersOnDemand,
+      enabled: whole,
     },
     {
       id: "chaptersInFiles",
       run: () => document.keepChapters(document.chapters.in_files < document.chapters.all),
-      enabled: () => document.chapters.all > 0,
+      enabled: () => whole() && document.chapters.all > 0,
       active: () => document.chapters.all > 0 && document.chapters.in_files === document.chapters.all,
     },
     {

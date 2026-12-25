@@ -9,10 +9,12 @@
 
 use decker_science::bib::BibSource;
 
+use super::alone::Alone;
 use super::OpenDocument;
 use crate::complete::Names;
 use crate::library::{Library, LibraryChange, LibraryChanged, LibraryView};
 use crate::notation_library::{NotationLibrary, NotationLibraryChange, NotationLibraryView};
+use crate::others::Others;
 use crate::settings::{LibraryKind, Settings};
 
 impl OpenDocument {
@@ -27,6 +29,7 @@ impl OpenDocument {
         self.library.load(false);
         Names {
             document: Some(&self.document),
+            others: self.alone.as_ref().map_or_else(Others::default, Alone::others),
             language: &self.document.meta.language,
             companions: &self.companions,
             library: self.library.source(),

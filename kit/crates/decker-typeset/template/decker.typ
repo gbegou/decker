@@ -34,6 +34,8 @@
 
 // What the document was set up with, for the functions below that need to know.
 #let setup = state("decker-setup", (:))
+// What a chapter typeset alone is told of the others (see `document`).
+#let among() = setup.get().at("among", default: (:))
 
 // ---------------------------------------------------------------------------------------
 // Text
@@ -140,9 +142,10 @@
   let notes = query(<decker-endnote>)
   if notes.len() == 0 { return }
   let numeral = setup.get().layout.notes.numeral
+  let before = among().at("notes", default: 0)
   heading(level: 1, numbering: none, setup.get().layout.words.notes)
   for (index, note) in notes.enumerate() {
-    par(hanging-indent: 1.5em, first-line-indent: 0pt)[#super(numbering(numeral, index + 1)) #note.value]
+    par(hanging-indent: 1.5em, first-line-indent: 0pt)[#super(numbering(numeral, before + index + 1)) #note.value]
   }
 }
 
@@ -474,7 +477,7 @@
   if field == "title" { meta.title }
   else if field == "authors" { name-list(meta.authors.map(author => author.name), words.and) }
   else if field == "page" { context counter(page).display() }
-  else if field == "pages" { context str(counter(page).final().first()) }
+  else if field == "pages" { context str(among().at("pages", default: counter(page).final().first())) }
   else if field == "section" {
     context {
       // The last section title before the end of this page.
@@ -566,8 +569,11 @@
 // ---------------------------------------------------------------------------------------
 
 // Sets up the page, the text and the numbering, prints the title block, then the body.
-#let document(layout: (:), meta: (:), acronyms: (:), own-template: false, body) = {
-  setup.update((layout: layout, meta: meta, acronyms: acronyms))
+// `among` is what a chapter typeset alone is told of the others: how many `notes` come before it,
+// the `acronyms` they spell out, the number of the last of the `pages`.
+#let document(layout: (:), meta: (:), acronyms: (:), own-template: false, among: (:), body) = {
+  setup.update((layout: layout, meta: meta, acronyms: acronyms, among: among))
+  if "acronyms" in among { acronym-used.update(among.acronyms) }
   let (page: sheet, text: words-of-text, headings, numbering: numbers, words) = layout
 
   set std.document(

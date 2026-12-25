@@ -16,9 +16,10 @@ use ts_rs::TS;
 
 use decker_container::KeptWork;
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
-use decker_doc::{Document, Position};
-use decker_typeset::{Compiled, Engine, Moment, PdfError, PdfRequest};
+use decker_doc::{same_file_key, Document, Position};
+use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest};
 
+use crate::chapter_at::ChapterAt;
 use crate::companions::{read_template, Companions};
 use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
@@ -26,12 +27,14 @@ use crate::library::Library;
 use crate::notation_library::NotationLibrary;
 use crate::on_disk::OnDisk;
 use crate::pdf_choices::PdfChoices;
+use crate::places::PLACES_FILE;
 use crate::saving::Saving;
 use crate::settings::Settings;
 use crate::spelling_document::Spelling;
 use crate::view::View;
 use numbers::Waiting;
 
+mod alone;
 mod apply;
 mod assistant;
 mod bibliography;
@@ -63,6 +66,19 @@ pub use spell::Squiggle;
 
 /// Typing goes on as one step of undo until the person stops for this long.
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_secs(2);
+
+/// The pages a chapter kept in a file is on, counted from 0.
+fn pages_of_chapter(document: &Document, geometry: &Geometry, file: &str) -> Result<Vec<usize>, String> {
+    let key = same_file_key(file);
+    let found = document.chapter_files().into_iter().find(|one| !one.unread && same_file_key(one.file) == key);
+    let found = found.ok_or_else(|| format!("{file} is not a chapter of this document."))?;
+    let spots = document.blocks()[found.blocks].iter().filter_map(|block| geometry.block(block.id));
+    let pages: Vec<usize> = spots.flat_map(|spot| spot.boxes.iter().map(|spot| spot.page)).collect();
+    match (pages.iter().min(), pages.iter().max()) {
+        (Some(first), Some(last)) => Ok((*first..=*last).collect()),
+        _ => Err(format!("The chapter in {file} is on no page.")),
+    }
+}
 
 /// What a command, an undo or a redo did.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
@@ -105,8 +121,10 @@ struct Typing {
 pub struct OpenDocument {
     /// Where it lives.
     folder: Folder,
-    /// The document.
+    /// The document; the chapter only, when it is open alone.
     document: Document,
+    /// What is around a chapter that is open alone (`alone.rs`); `None` for a whole document.
+    alone: Option<alone::Alone>,
     /// Its notations and bibliography.
     companions: Companions,
     /// What can be undone and redone.
@@ -121,6 +139,8 @@ pub struct OpenDocument {
     saving: Saving,
     /// What its files hold.
     disk: OnDisk,
+    /// The files of the chapters whose own window left unsaved work, as seen at the opening.
+    left_alone: Vec<String>,
     /// The last command, when it was typing.
     typing: Option<Typing>,
     /// What is selected.
@@ -161,7 +181,8 @@ impl OpenDocument {
     }
 
     /// Opens the document at a path (its folder, or its file). `author` signs tracked
-    /// changes and comments.
+    /// changes and comments. The file of a chapter, `chapters/tank.md`, opens that chapter
+    /// alone, with the numbers it has in the document.
     ///
     /// Also gives the text of a recovery copy, when the last run left one: the caller
     /// asks the person, then calls [`OpenDocument::use_recovery`] or
@@ -186,25 +207,43 @@ impl OpenDocument {
         author: &str,
         place: Option<KeptWork>,
     ) -> Result<(OpenDocument, Option<String>), FolderError> {
-        let folder = Folder::at(path);
+        let chapter = ChapterAt::of(path);
+        let folder = Folder::at(chapter.as_ref().map_or(path, |chapter| &chapter.main));
         let mut companions = Companions::of(&folder);
-        let (text, mut disk) = OnDisk::read(&folder)?;
-        let document = folder.parse(&text, &companions.acronyms())?;
-        disk.says(&folder, &document, true, None);
+        let (text, document, disk, alone) = match &chapter {
+            Some(chapter) => {
+                let read = alone::read(&folder, &companions, &chapter.file)?;
+                let text = read.disk.raw(&chapter.file).unwrap_or_default().to_string();
+                (text, read.document, read.disk, Some(read.alone))
+            }
+            None => {
+                let (text, mut disk) = OnDisk::read(&folder)?;
+                let document = folder.parse(&text, &companions.acronyms())?;
+                disk.says(&folder, &document, true, None);
+                (text, document, disk, None)
+            }
+        };
         companions.read_bibliography(&folder, &document.meta.bibliography);
+        // The unsaved work of a chapter open alone is kept under the name of its file.
+        let kept_as = chapter.map_or_else(|| folder.clone(), |chapter| Folder::at(&chapter.path()));
         // A copy that says the same in the words of decker is no work either.
-        let is_same = |copy: &str| decker_doc::format::write(&document).is_ok_and(|written| written == copy);
-        let (saving, recovery) = Saving::opened(&folder, place, |copy| copy == text || is_same(copy));
+        let is_same = |copy: &str| match &alone {
+            Some(_) => disk.texts(&folder, &document).is_ok_and(|texts| texts.chapters.iter().any(|(_, t)| t == copy)),
+            None => decker_doc::format::write(&document).is_ok_and(|written| written == copy),
+        };
+        let (saving, recovery) = Saving::opened(&kept_as, place, |copy| copy == text || is_same(copy));
         let spelling = Spelling::new(folder.path());
         let mut open = OpenDocument {
             folder,
             document,
+            alone,
             companions,
             history: History::default(),
             view: View::default(),
             author: author.to_string(),
             revision: 0,
             saving,
+            left_alone: Vec::new(),
             disk,
             typing: None,
             selection: Selection::Nothing,
@@ -221,6 +260,7 @@ impl OpenDocument {
             numbers: Waiting::default(),
         };
         open.seen = open.stamps();
+        open.look_for_work_left();
         Ok((open, recovery))
     }
 
@@ -265,6 +305,7 @@ impl OpenDocument {
     ///
     /// [`EditError`] when the command does not apply; the document is then unchanged.
     pub fn run(&mut self, command: Command, before: Option<Position>) -> Result<Done, EditError> {
+        self.refuse_alone(&command)?;
         if let Command::SetLabel { label: Some(label), .. } = &command {
             self.check_name(label)?;
         }
@@ -370,15 +411,18 @@ impl OpenDocument {
         let same_pages = changed.as_ref().is_none_or(|meta| meta.hide_authors == self.document.meta.hide_authors);
         let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
-        let write = |compiled: &Compiled| {
-            let pages = choices.ranks(compiled.page_count())?;
+        let write = |compiled: &Compiled, geometry: Option<&Geometry>| {
+            let pages = match (&choices.chapter, geometry) {
+                (Some(file), Some(geometry)) => Some(pages_of_chapter(&self.document, geometry, file)?),
+                _ => choices.ranks(compiled.page_count())?,
+            };
             let (pages, metadata, now) = (pages.as_deref(), Some(&metadata), Moment::now());
             let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now };
             Ok(compiled.pdf_as(&asked))
         };
         // Numbers that wait are not exported.
         if same_pages && !self.view.has_waiting_numbers() {
-            match write(compiled) {
+            match write(compiled, self.view.geometry()) {
                 Ok(Err(PdfError::Unlinked)) => {}
                 done => return Some(done.and_then(|pdf| pdf.map_err(|error| error.to_string()))),
             }
@@ -387,9 +431,11 @@ impl OpenDocument {
         let files = self.companions.files(&self.folder);
         let mut options = self.companions.options(&self.document.meta.language);
         options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
+        options.alone = self.alone_for_pages();
         document.meta = changed.unwrap_or(document.meta);
         let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
-        Some(write(&whole.compiled).and_then(|pdf| pdf.map_err(|error| error.to_string())))
+        let geometry = Geometry::read(&whole.compiled, &whole.written);
+        Some(write(&whole.compiled, Some(&geometry)).and_then(|pdf| pdf.map_err(|error| error.to_string())))
     }
 
     /// The words a PDF would give to a displayed formula of this document; `None` for one that
@@ -455,6 +501,9 @@ impl OpenDocument {
     ///
     /// [`FolderError::Format`] when the copy cannot be read; the document is unchanged.
     pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
+        if let Some(file) = self.chapter_alone().map(str::to_string) {
+            return self.use_recovery_alone(&file, text);
+        }
         let recovered = self.folder.parse(text, &self.companions.acronyms())?;
         self.replace(recovered);
         self.disk.adopt(&self.folder, &self.document);
@@ -511,14 +560,18 @@ impl OpenDocument {
         self.revision += 1;
     }
 
-    /// The document as the text of its file.
+    /// The document as the text of its file; that of the file of the chapter, when one is open
+    /// alone.
     ///
     /// # Errors
     ///
     /// [`FolderError::Format`] when it cannot be written as text.
     pub fn text(&self) -> Result<String, FolderError> {
-        decker_doc::format::write(&self.document)
-            .map_err(|source| FolderError::Format { path: self.folder.file().display().to_string(), source })
+        let text = match self.names_of_files() {
+            Some((file, main)) => decker_doc::format::write_chapter_alone(&self.document, file, &main),
+            None => decker_doc::format::write(&self.document),
+        };
+        text.map_err(|source| FolderError::Format { path: self.folder.file().display().to_string(), source })
     }
 
     /// When each file was last written: the text, the notations, the bibliography
@@ -526,6 +579,8 @@ impl OpenDocument {
     fn stamps(&self) -> Vec<Option<SystemTime>> {
         let mut stamps = self.folder.stamps(&self.document.meta.bibliography);
         stamps.extend(self.disk.stamps(&self.folder));
+        // Written by the window of the whole document, for the ones of its chapters.
+        stamps.extend(self.alone.is_some().then(|| self.folder.written(PLACES_FILE)));
         stamps
     }
 }

@@ -5,11 +5,12 @@ import { mount } from "svelte";
 import "$ui/theme.css";
 import PanelWindow from "$ui/parts/PanelWindow.svelte";
 import { panelRequestOf, windowLabel } from "$ui/panels/panels";
+import { isAlone } from "$ui/panels/documents";
 import { startDiagnosis } from "$ui/diagnosis/diagnosis.svelte";
 import DiagnosisLayer from "$ui/parts/diagnosis/DiagnosisLayer.svelte";
 import Tooltips from "$ui/tooltip/Tooltips.svelte";
 import App from "./App.svelte";
-import { chooseBackend, choosePanelWindows } from "./backend";
+import { chooseBackend, chooseDocumentWindows, choosePanelWindows } from "./backend";
 
 const target = document.getElementById("app");
 if (!target) throw new Error("the page has no #app element");
@@ -19,7 +20,7 @@ const windows = choosePanelWindows();
 const backend = chooseBackend();
 // What this window does and what goes wrong in it is watched before anything else is made.
 const diagnosis = startDiagnosis(backend, panel ? windowLabel(panel.panel, panel.session) : "main");
-mount(DiagnosisLayer, { target, props: { diagnosis, first: !panel } });
+mount(DiagnosisLayer, { target, props: { diagnosis, first: !panel && !isAlone(location.search) } });
 mount(Tooltips, { target });
 if (panel) mount(PanelWindow, { target, props: { backend, request: panel, windows } });
-else mount(App, { target, props: { backend, windows } });
+else mount(App, { target, props: { backend, windows, documents: chooseDocumentWindows() } });

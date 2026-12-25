@@ -468,6 +468,12 @@ impl Compiled {
         }
     }
 
+    /// The number of a page in what the document counts, whatever pattern it is shown with: 1 again for
+    /// the first page of the main matter. The first page is page 0 here.
+    pub fn page_number(&self, page: usize) -> Option<usize> {
+        self.document.pages.get(page).and_then(|page| usize::try_from(page.number).ok())
+    }
+
     /// The width and the height of a page, in points; `None` when there is no such page.
     pub fn page_size(&self, page: usize) -> Option<(f64, f64)> {
         let frame = &self.document.pages.get(page)?.frame;

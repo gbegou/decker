@@ -104,6 +104,29 @@ pub enum FolderError {
         /// Why it was not read.
         fault: ChapterFault,
     },
+    /// A chapter was to be opened alone whose document has no such chapter any more: written in the
+    /// file, the work would be in no document.
+    #[error("{path} is not a chapter of {main}. Open {main}, and add the chapter to it.")]
+    NotAChapter {
+        /// The file of the chapter.
+        path: String,
+        /// That of the document.
+        main: String,
+    },
+    /// A chapter was to be opened alone and its file cannot be read.
+    #[error("Could not open the chapter: {path} {fault}.")]
+    ChapterUnread {
+        /// The file of the chapter.
+        path: String,
+        /// Why it was not read.
+        fault: ChapterFault,
+    },
+    /// The changes of a chapter were asked since a version that has no file for it.
+    #[error("Could not compare: {path} is not a chapter's file in that version.")]
+    NotInVersion {
+        /// The file of the chapter.
+        path: String,
+    },
     /// The file is there but is not a document decker can read.
     #[error("{path}: {source}")]
     Format {

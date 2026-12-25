@@ -20,6 +20,7 @@ use ts_rs::TS;
 
 use crate::companions::Companions;
 use crate::labels::Referables;
+use crate::others::Others;
 
 /// What an offer names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -90,6 +91,8 @@ impl Offer {
 pub struct Names<'a> {
     /// The document whose labels are offered; `None` for a presentation.
     pub document: Option<&'a Document>,
+    /// The chapters around the document, when it is one open alone: their labels are offered too.
+    pub others: Others<'a>,
     /// The language descriptions are given in.
     pub language: &'a str,
     /// The notations and the bibliography.
@@ -110,7 +113,7 @@ impl Names<'_> {
     pub fn after_at(&self, typed: &str, limit: usize) -> Vec<Offer> {
         let (mut offers, mut by_words) = (Vec::new(), Vec::new());
         if let Some(document) = self.document {
-            let referables = Referables::of(document, self.companions);
+            let referables = Referables::of(document, self.others, self.companions);
             for (kind, fitting) in [
                 (Offered::Label, referables.labeled(typed, limit)),
                 (Offered::Unlabelled, referables.unlabeled(typed, limit)),
@@ -209,7 +212,7 @@ mod tests {
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let library = BibSource::parse("@book{waterhouse1900, title = {A}}\n@book{wake2001, title = {Wakes}}");
         let (document, library) = (Some(&document), Some(&library));
-        let names = Names { document, language: "en", companions: &companions, library };
+        let names = Names { document, others: Others::default(), language: "en", companions: &companions, library };
         let mut offers = names.after_at(typed, 10);
         offers.extend(names.in_formula(typed, 10));
         offers.into_iter().map(|offer| (offer.kind, offer.candidate.insert, offer.candidate.detail)).collect()
@@ -255,7 +258,13 @@ mod tests {
         companions.read_bibliography(&folder, &["r.bib".to_string()]);
         let theirs = "@book{wave1, title = {A}, comment = {Theirs.}}\n@book{wave2, title = {B}, comment = {Read it.}}";
         let library = BibSource::parse(theirs);
-        let names = Names { document: None, language: "en", companions: &companions, library: Some(&library) };
+        let names = Names {
+            document: None,
+            others: Others::default(),
+            language: "en",
+            companions: &companions,
+            library: Some(&library),
+        };
 
         let offered: Vec<String> = names.after_at("wave", 10).into_iter().map(|offer| offer.summary).collect();
         assert_eq!(offered, ["Mine.", "Read it.", ""]);

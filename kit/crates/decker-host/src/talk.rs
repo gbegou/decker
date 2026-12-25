@@ -131,7 +131,7 @@ impl Host {
         let folder = path.parent().map(|folder| folder.display().to_string()).unwrap_or_default();
         let session = self.next_id();
         locked(&self.talks.pdfs).insert(session, OpenedPdf { path, pages });
-        Reply::Opened { session, recovery: false, source_only: false, kind: OpenedKind::Pdf, folder }
+        Reply::Opened { session, recovery: false, source_only: false, kind: OpenedKind::Pdf, folder, chapter: None }
     }
 
     /// Keeps what the presenter shows and tells every window of it.

@@ -52,7 +52,11 @@ export function nameOf(path: string): string {
   const last = parts.pop() ?? "";
   // A path may name the file inside the folder (`document.md`, `presentation.toml`);
   // the folder is the document or the presentation.
-  if (last.endsWith(".md") || last.endsWith(".toml")) return parts.pop() ?? last;
+  if (last.endsWith(".md") || last.endsWith(".toml")) {
+    const folder = parts.pop() ?? last;
+    // A chapter open alone (`thesis/chapters/tank.md`) is not its document.
+    return folder === "chapters" && last !== "document.md" ? last : folder;
+  }
   // A document or a presentation kept as one file is named without its ending.
   return last.replace(/\.(dkw|dks)$/i, "");
 }

@@ -47,7 +47,7 @@ pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,
 };
-pub use chapter_files::{is_chapter_file_name, same_file_key, ChapterFile, ChaptersKept};
+pub use chapter_files::{is_chapter_file_name, same_file_key, ChapterFile, ChaptersKept, CutOut};
 pub use citations::CitationUse;
 pub use comment::{Comment, CommentId, Message};
 pub use diagnostic::{Diagnostic, Place, Severity};
@@ -57,7 +57,7 @@ pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Pictur
 pub use label::{folded, label_fault, slug, usable_label};
 pub use meta::{Author, Metadata};
 pub use notation_uses::{NotationUse, UseKind};
-pub use numbers::{cite, numbers, panel_letter, Counted, Number, Numbers, Target};
+pub use numbers::{cite, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target};
 pub use operation::{Operation, OperationError, Transaction};
 pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};
 pub use review::{review, PlacedComment, Review, TrackedChange};

@@ -21,6 +21,9 @@
 // 6. Started for a document of some fifty pages, and letters typed in it: how long each takes to
 //    show is printed, and must stay short too.
 //
+// 7. Started for a `.dkw` file with chapters in files: one is opened in a window of its own, which
+//    goes on when the first window is closed, and saves in the file.
+//
 // How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
 //   npm run smoke          (in kit/apps/write)
@@ -315,9 +318,73 @@ async function longRun() {
   }
 }
 
+/** Run 7: a chapter in a window of its own, that outlives the window of the whole document. */
+async function chapterRun() {
+  const folder = join(await mkdtemp(join(tmpdir(), "decker-write-chapter-")), "Thèse été");
+  const header = '+++\nmain = "../document.md"\n+++\n\n';
+  await mkdir(join(folder, "chapters"), { recursive: true });
+  await writeFile(join(folder, "document.md"), '::: {.chapter file="chapters/theory.md"}\n:::\n\n::: {.chapter file="chapters/tank.md"}\n:::\n');
+  await writeFile(join(folder, "chapters", "theory.md"), `${header}# Theory\n\nLong waves.\n`);
+  await writeFile(join(folder, "chapters", "tank.md"), `${header}# Tank\n\nDeep.\n`);
+  const file = `${folder}.dkw`;
+  const page = "return document.querySelector('.sheet img')?.naturalWidth > 0";
+  let app = await startApp("write", [folder]);
+  try {
+    await app.watch();
+    await app.until(page, "the page");
+    // One file, so that the two windows share its lock and its working folder.
+    const copy = { type: "SaveAs", value: { session: 1, path: file, go_on: false } };
+    assert.deepEqual(await app.runAsync(INVOKE, "call", { call: copy }), { ok: true, value: { type: "Done" } });
+  } finally {
+    await app.stop();
+  }
+  app = await startApp("write", [file]);
+  try {
+    await app.watch();
+    await app.until(page, "the page of the file");
+    const [main] = await app.windows();
+    const openTank = async () => {
+      await app.run("[...document.querySelectorAll('nav.outline button')].at(-1).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))");
+      await app.until("return document.querySelector('[role=menu] [role=menuitem]') !== null", "the menu of the chapter");
+      await app.run("[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((line) => line.innerText.includes('Open chapter alone')).click()");
+    };
+    await openTank();
+    await until(async () => (await app.windows()).length === 2, "the window of the chapter");
+    // Asked again, it is the same window that comes to the front.
+    await openTank();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const all = await app.windows();
+    assert.equal(all.length, 2, "one window for a chapter");
+    const chapter = all.find((handle) => handle !== main);
+
+    await app.runAsync(INVOKE, "close_self", {}).catch(() => null);
+    await app.switchTo(chapter);
+    await app.watch();
+    await app.until(page, "the page of the chapter");
+    assert.equal(await app.run("return document.title"), "tank.md — Thèse été — decker Write");
+    await app.click("nav button");
+    await app.until("return document.querySelector('.caret') !== null", "the caret");
+    await app.type("textarea", "New ");
+    await app.until("return document.querySelector('[data-status=saved]')?.innerText === 'Not saved'", "the typed word");
+    await shot(app, "chapter");
+    await menu(app, "File", "save");
+    await app.until("return document.querySelector('[data-status=saved]')?.innerText === 'Saved'", "the save");
+    assert.equal(await app.run(REFUSED), null, "nothing refused");
+    // The whole is not open any more: it takes the place of the chapter here.
+    await app.click("[data-chapter-alone] button");
+    await app.until("return document.querySelectorAll('nav.outline button').length === 2", "the whole document");
+    assert.match(await app.run("return document.querySelector('nav.outline').innerText"), /Theory\s+New Tank/);
+    assert.deepEqual(await app.errors(), [], "no error in the page");
+  } finally {
+    await app.stop();
+  }
+}
+
 if (!onAScreen()) {
   await folderRun();
   console.log("ok: decker Write starts, shows, edits and saves in its own window");
+  await chapterRun();
+  console.log("ok: a chapter has a window of its own, which goes on without that of the whole");
   await firstKeyRun();
   await longRun();
   if (desktop.available) {

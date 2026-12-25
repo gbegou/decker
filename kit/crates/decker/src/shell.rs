@@ -70,9 +70,18 @@ pub fn made_alike<'a, M: Manager<tauri::Wry>>(
     builder
 }
 
-/// Makes the app's windows as `tauri.conf.json` describes them (`create` is off there), with a
-/// title that follows the page's: the name of the document and whether it is saved show in the
-/// title bar, the taskbar and the window switcher. Tauri does not pass the page's title on.
+/// A window whose title follows its page's: the name of the document and whether it is saved show in
+/// the title bar, the taskbar and the window switcher. Tauri does not pass the page's title on.
+pub fn titled<'a, M: Manager<tauri::Wry>>(
+    builder: WebviewWindowBuilder<'a, tauri::Wry, M>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, M> {
+    builder.on_document_title_changed(|window, title| {
+        // A window that is gone needs no title.
+        let _ = window.set_title(&title);
+    })
+}
+
+/// Makes the app's windows as `tauri.conf.json` describes them (`create` is off there).
 ///
 /// # Errors
 ///
@@ -80,12 +89,7 @@ pub fn made_alike<'a, M: Manager<tauri::Wry>>(
 pub fn open_windows(app: &tauri::App) -> tauri::Result<()> {
     watch_windows(app.handle());
     for described in &app.config().app.windows {
-        WebviewWindowBuilder::from_config(app, described)?
-            .on_document_title_changed(|window, title| {
-                // A window that is gone needs no title.
-                let _ = window.set_title(&title);
-            })
-            .build()?;
+        titled(WebviewWindowBuilder::from_config(app, described)?).build()?;
         log::info!("window {} made", described.label);
     }
     OPENED.store(true, Ordering::Relaxed);

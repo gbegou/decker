@@ -40,6 +40,7 @@
 
 mod assistants;
 mod bib_entries;
+mod chapter_at;
 mod check;
 mod clock;
 mod companions;
@@ -59,9 +60,11 @@ mod notation_library;
 mod notations;
 mod on_disk;
 mod open;
+mod others;
 mod pdf_check;
 mod pdf_choices;
 pub mod pdf_notes;
+mod places;
 mod project;
 mod put_whole;
 mod recovery;
@@ -81,6 +84,7 @@ mod window;
 mod worker;
 
 pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
+pub use chapter_at::ChapterAt;
 pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
 pub use complete::{EntrySummary, Names, Offer, Offered};
@@ -106,6 +110,7 @@ pub use open::{
     LabelHints, LabelMark, NotationsChanged, NotationsError, OpenDocument, Outside, Selection, Shown, SourceError,
     Squiggle, TitlePart,
 };
+pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
 pub use decker_slides::SlidesPdf;

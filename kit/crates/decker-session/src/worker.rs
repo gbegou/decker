@@ -403,13 +403,13 @@ impl Worker {
     /// Saves the document and says so.
     fn save(&mut self, over: bool) {
         let started = Instant::now();
-        let there = self.open.folder().file().exists();
+        let there = self.open.file().exists();
         match if over { self.open.save_over() } else { self.open.save() } {
             Ok(left) => {
                 log::debug!("text written in {:.1} ms", started.elapsed().as_secs_f64() * 1e3);
                 self.emit(Event::Saved);
                 if !there {
-                    self.emit(Event::MadeAgain(self.open.folder().file().display().to_string()));
+                    self.emit(Event::MadeAgain(self.open.file().display().to_string()));
                 }
                 if !left.is_empty() {
                     self.emit(Event::LeftBehind(left));
@@ -546,6 +546,7 @@ impl Worker {
         };
         self.emit(Event::Delta(delta));
         self.emit_shown();
+        self.open.keep_places();
     }
 
     /// Sends what to draw of the selection.

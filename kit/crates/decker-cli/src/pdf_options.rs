@@ -70,6 +70,7 @@ impl PdfOptions {
             standard,
             tagged: !self.no_tags,
             pages: self.pages.clone().unwrap_or_default(),
+            chapter: None,
             metadata: Some(metadata),
             // Without the option, as the document says.
             hide_authors: self.hide_authors.then_some(true),

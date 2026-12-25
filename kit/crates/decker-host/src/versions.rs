@@ -130,16 +130,24 @@ pub(crate) fn list(folder: &Folder) -> Result<VersionList, HistoryError> {
 /// Does the work of [`restore`].
 fn restored(folder: &Folder, version: &VersionId, signer: &Signer) -> Result<(), HistoryError> {
     let versions = Versions::start(folder.path())?;
-    let all = versions.list()?;
-    let wanted = all.iter().find(|known| known.id == *version);
-    let wanted = wanted.ok_or_else(|| HistoryError::NoVersion(version.0.clone()))?;
-    // The day of the version: the first ten letters of `2026-12-07T14:30:00Z`.
-    let day = wanted.date.get(..10).unwrap_or(&wanted.date);
+    let wanted = wanted(&versions, version)?;
+    let day = day_of(&wanted);
     versions.save(&format!("Before restoring the version of {day}"), signer)?;
     versions.restore(version)?;
     let note = if wanted.note.is_empty() { String::new() } else { format!(": {}", wanted.note) };
     versions.save(&format!("Restored the version of {day}{note}"), signer)?;
     Ok(())
+}
+
+/// What is known of a version.
+pub(crate) fn wanted(versions: &Versions, version: &VersionId) -> Result<Version, HistoryError> {
+    let found = versions.list()?.into_iter().find(|known| known.id == *version);
+    found.ok_or_else(|| HistoryError::NoVersion(version.0.clone()))
+}
+
+/// The day of a version: the first ten letters of `2026-12-07T14:30:00Z`.
+pub(crate) fn day_of(version: &Version) -> &str {
+    version.date.get(..10).unwrap_or(&version.date)
 }
 
 /// A list of versions, or why there is none, as a reply.

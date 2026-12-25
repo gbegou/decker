@@ -10,6 +10,7 @@
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
+import { nameOf } from "../settings/settings";
 import { say } from "../words/words";
 import type { Access } from "../wire/Access";
 import type { VersionId } from "../wire/VersionId";
@@ -26,6 +27,7 @@ import type { EchoDelta } from "../wire/EchoDelta";
 import type { EchoPage } from "../wire/EchoPage";
 import type { SessionId } from "../wire/SessionId";
 import type { Now } from "../wire/Now";
+import type { OpenedChapter } from "../wire/OpenedChapter";
 import type { Shown } from "../wire/Shown";
 import type { WindowRequest } from "../wire/WindowRequest";
 import { base64Of, pictureName } from "../slides/pictures";
@@ -81,6 +83,8 @@ export class OpenDocument extends DocumentCalls {
    * there to look at.
    */
   sourceOnly = false;
+  /** The chapter, when only one is open, in a file of its own; `null` for a whole document. */
+  chapter: OpenedChapter | null = null;
   /** The timer that says the pages take long: see `SLOW`. */
   private slow: ReturnType<typeof setTimeout> | null = null;
 
@@ -136,6 +140,7 @@ export class OpenDocument extends DocumentCalls {
       open.recovery = reply.value.recovery;
       open.folder = reply.value.folder;
       open.sourceOnly = reply.value.source_only;
+      open.chapter = reply.value.chapter;
       open.author = author;
       open.spell.start();
       open.hear(early);
@@ -181,6 +186,22 @@ export class OpenDocument extends DocumentCalls {
 
   protected override takeShown({ shown }: Now): void {
     if (shown) this.shown = shown;
+  }
+
+  /** The name of the document: from a chapter too, what is exported is the whole. */
+  override get name(): string {
+    return nameOf(this.chapter?.main ?? this.path);
+  }
+
+  /** What the title of the window says: the document, after the file of the chapter when one is open alone. */
+  get title(): string {
+    const file = this.chapter?.file.split("/").pop();
+    return file ? `${file} — ${this.name}` : this.name;
+  }
+
+  /** What to open to have a chapter alone, from its file (`chapters/tank.md`): one inside a `.dkw` file has a path too. */
+  pathOf(file: string): string {
+    return `${/\.dkw$/i.test(this.path) ? this.path : this.folder}/${file}`;
   }
 
   /** Passes on what the person did: a key, typed text, a click. */

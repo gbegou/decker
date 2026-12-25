@@ -454,3 +454,17 @@ fn a_link_out_of_the_folder_is_neither_read_nor_written() {
     assert_eq!(std::fs::read_dir(elsewhere.path()).expect("the folder").count(), 1);
     assert_eq!(std::fs::read_to_string(&secret).expect("read"), "# Secret\n");
 }
+
+#[test]
+fn a_second_chapter_written_in_the_file_of_one_is_not_lost_when_the_first_is_saved() {
+    let place = thesis();
+    let two = format!("{}\n# Runs\n\nForty of them.\n", chapter("The tank", "Long."));
+    write_outside(place.path(), "chapters/tank.md", &two);
+    let mut document = open(place.path());
+    type_in(&mut document, "Long.", "Very ");
+    document.save().expect("saved");
+    drop(document);
+    let again = open(place.path());
+    assert!(words(&again).contains("Forty of them."), "{}", words(&again));
+    assert_eq!(words(&again).matches("Runs").count(), 1);
+}

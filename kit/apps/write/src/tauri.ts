@@ -13,6 +13,7 @@ import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-cl
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { inPlace } from "$ui/backend/aside";
 import type { HandedFiles } from "$ui/backend/handed";
+import { isAlone } from "$ui/panels/documents";
 import { Pushes } from "$ui/backend/pushes";
 import { DOCUMENT_FILE, exportFilter, fileFilter, folderFilter, withExtension } from "$ui/backend/files";
 import { say } from "$ui/words/words";
@@ -41,11 +42,13 @@ export class TauriBackend implements Backend {
   }
 
   startDocument(): Promise<string | null> {
-    return invoke<string | null>("start_document");
+    // The window of a chapter has it in its address; the first window shows what the app was started for.
+    const chapter = new URLSearchParams(location.search).get("open");
+    return chapter === null ? invoke<string | null>("start_document") : Promise.resolve(chapter);
   }
 
-  /** What a Mac hands over while the app runs (kit/crates/decker/src/handed.rs). */
-  readonly handed: HandedFiles = {
+  /** What a Mac hands over while the app runs (kit/crates/decker/src/handed.rs): the first window takes it. */
+  readonly handed?: HandedFiles = isAlone(location.search) ? undefined : {
     listen: (told) => listen("handed", told),
     take: () => invoke<string[]>("take_handed"),
     openAnother: (path) => invoke("open_another", { path }),

@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use decker_doc::{numbers, BlockId, Counted, Document, Numbers};
+use decker_doc::{numbers, BlockId, Counted, Document, Numbers, Target};
 use decker_text::ReferenceForm;
 
 use super::Writer;
@@ -114,11 +114,16 @@ impl Writer<'_> {
         let target = held.now.labels.get(label)?;
         let number = held.number(target.block)?;
         let letter = target.panel.map(decker_doc::panel_letter).unwrap_or_default();
-        Some(match (form, target.number.kind) {
-            // The number alone has no brackets, as in the template.
-            (ReferenceForm::Number, _) => format!("{}{letter}", number.text),
-            (_, Counted::Equation) => format!("{}\u{a0}({})", target.number.word, number.text),
-            _ => format!("{}\u{a0}{}{letter}", target.number.word, number.text),
-        })
+        Some(reference_words(target, &format!("{}{letter}", number.text), form))
+    }
+}
+
+/// The words of a reference to something whose number, with the letter of its panel, is `number`.
+pub(super) fn reference_words(target: &Target, number: &str, form: ReferenceForm) -> String {
+    match (form, target.number.kind) {
+        // The number alone has no brackets, as in the template.
+        (ReferenceForm::Number, _) => number.to_string(),
+        (_, Counted::Equation) => format!("{}\u{a0}({number})", target.number.word),
+        _ => format!("{}\u{a0}{number}", target.number.word),
     }
 }

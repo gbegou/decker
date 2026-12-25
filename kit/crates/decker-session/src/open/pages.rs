@@ -157,13 +157,15 @@ impl OpenDocument {
         let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;
         options.template = self.companions.template(&self.folder, &named);
         options.held = self.held_numbers();
+        options.alone = self.alone_for_pages();
         (files, options)
     }
 
     /// What the window does not know yet of the document, with everything there is to say about
     /// it. The pages are those last typeset whole.
     pub(crate) fn delta(&mut self) -> Delta {
-        let checked = Checked { document: &self.document, companions: &self.companions, folder: Some(&self.folder) };
+        let (document, companions) = (&self.document, &self.companions);
+        let checked = Checked { document, others: self.others(), companions, folder: Some(&self.folder) };
         let mut diagnostics: Vec<Diagnostic> = self.companions.diagnostics().cloned().collect();
         diagnostics.extend(self.chapter_problems());
         diagnostics.extend(self.view.said().iter().cloned());

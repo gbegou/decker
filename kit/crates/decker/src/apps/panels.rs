@@ -11,7 +11,7 @@
 //! with the panel and the session in its address (see `kit/apps/ui/src/panels/panels.ts`).
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, WebviewWindow, Window, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::identity;
 use crate::shell;
@@ -19,9 +19,6 @@ use decker_mode::App;
 
 /// What every panel window's name starts with.
 const PREFIX: &str = "panel-";
-
-/// The label of the main window: when it goes, the windows of its managers go too.
-const MAIN: &str = "write";
 
 /// Where and how big a window was left, in logical pixels (what the page measures).
 #[derive(Deserialize)]
@@ -100,16 +97,13 @@ pub fn close_panel(app: AppHandle, label: String) -> Result<(), String> {
     }
 }
 
-/// Closes the panel windows of a document (a session): the document was closed.
+/// Closes the panel windows of a document (a session): the document was closed, or the window that
+/// showed it is gone.
 #[tauri::command]
 pub fn close_panels_of(app: AppHandle, session: u32) -> Result<(), String> {
-    close_where(&app, |label| label.ends_with(&format!("-{session}")))
-}
-
-/// Closes the panel windows whose names a test accepts.
-fn close_where(app: &AppHandle, wanted: impl Fn(&str) -> bool) -> Result<(), String> {
+    let end = format!("-{session}");
     for (label, window) in app.webview_windows() {
-        if label.starts_with(PREFIX) && wanted(&label) {
+        if label.starts_with(PREFIX) && label.ends_with(&end) {
             window.destroy().map_err(|error| error.to_string())?;
         }
     }
@@ -128,13 +122,4 @@ pub fn close_self(window: WebviewWindow) -> Result<(), String> {
 pub fn raise_self(window: WebviewWindow) -> Result<(), String> {
     window.unminimize().map_err(|error| error.to_string())?;
     window.set_focus().map_err(|error| error.to_string())
-}
-
-/// What the app does when a window changes: when the main window is gone, so are the windows
-/// of its managers (nothing is left for them to show). Given to `on_window_event`.
-pub fn window_event(window: &Window, event: &WindowEvent) {
-    if window.label() == MAIN && matches!(event, WindowEvent::Destroyed) {
-        // A window that cannot be closed (it is gone already) is nothing to report.
-        let _ = close_where(window.app_handle(), |_| true);
-    }
 }

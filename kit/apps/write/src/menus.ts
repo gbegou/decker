@@ -6,6 +6,7 @@
 import { DIAGNOSIS_ITEMS } from "$ui/diagnosis/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import type { Menu } from "$ui/parts/Menus.svelte";
+import type { CommandId } from "$ui/commands/registry";
 import { TABLE_MENU } from "./commands";
 
 /** The menus of a Typst project: it is edited as source, so most commands are not for it. */
@@ -14,6 +15,20 @@ export const PROJECT_MENUS: Menu[] = [
   { title: "menu.view", items: ["toggleProblems", "|", "zoomIn", "zoomOut", "zoomReset"] },
   { title: "menu.help", items: DIAGNOSIS_ITEMS },
 ];
+
+/** What is of the whole document, and not in the menus of a chapter that is open alone. */
+const OF_WHOLE: readonly (CommandId | "|")[] = ["saveAs", "saveAsFolder", "mergeWord", "numbersOnDemand", "chaptersInFiles", "trackChanges"];
+
+/** The menu bar of a chapter that is open alone: that of a document, with the way to the whole. */
+export function chapterMenus(macros: Macros): Menu[] {
+  const without = (menu: Menu): Menu => {
+    const items = menu.items.filter((item) => !OF_WHOLE.includes(item));
+    // No two lines in a row, where a whole group went.
+    return { ...menu, items: items.filter((item, rank) => item !== "|" || (rank > 0 && items[rank - 1] !== "|")) };
+  };
+  const [file, ...others] = documentMenus(macros).map(without);
+  return file ? [{ ...file, items: ["openMain", ...file.items] }, ...others] : others;
+}
 
 /** The menu bar of a document; the menu of macros lists those of the document too. */
 export function documentMenus(macros: Macros): Menu[] {

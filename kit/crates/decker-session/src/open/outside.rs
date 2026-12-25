@@ -11,13 +11,13 @@ use std::time::SystemTime;
 
 use decker_doc::edit::{Editor, Stamp};
 use decker_doc::format::Texts;
-use decker_doc::Diagnostic;
+use decker_doc::{Diagnostic, Place};
 
 use super::{OpenDocument, Outside, SourceError};
 use crate::companions::Companions;
-use crate::folder::FolderError;
+use crate::folder::{Folder, FolderError};
 use crate::history::History;
-use crate::on_disk::{texts_of, Changed, OnDisk};
+use crate::on_disk::{Changed, OnDisk};
 
 /// The state of the document and of its files when the person was last asked about them.
 pub(super) type Asked = (u64, Vec<Option<SystemTime>>);
@@ -48,7 +48,7 @@ impl OpenDocument {
     ///
     /// [`FolderError::Format`] when it cannot be written as text.
     pub fn texts(&self) -> Result<Texts, FolderError> {
-        texts_of(&self.folder, &self.document)
+        self.disk.texts(&self.folder, &self.document)
     }
 
     /// The files that the next save would remove: no chapter has them any more.
@@ -58,7 +58,25 @@ impl OpenDocument {
 
     /// What there is to say of the chapters whose files could not be read.
     pub fn chapter_problems(&self) -> Vec<Diagnostic> {
-        self.disk.diagnostics(&self.document)
+        let mut found = self.disk.diagnostics(&self.document);
+        found.extend(self.left_alone.iter().map(|file| {
+            let message = format!("The chapter in {file} has unsaved work that is not shown here.");
+            let place = Place::File { name: file.clone(), line: None };
+            Diagnostic::warning("chapter.unsaved", place, message)
+                .with_hint("It was typed in the window of that chapter. Open the chapter to get it back.")
+        }));
+        found
+    }
+
+    /// Looks whether the window of a chapter left unsaved work: here it is not offered, since it is
+    /// the text of that chapter only, but the person is told of it.
+    pub(super) fn look_for_work_left(&mut self) {
+        let files = self.document.chapter_files().into_iter().map(|chapter| chapter.file.to_string());
+        let left = files.filter(|file| {
+            let folder = Folder::at(&self.folder.path().join(file));
+            self.alone.is_none() && self.disk.raw(file).is_some_and(|raw| self.saving.has_work_of(&folder, raw))
+        });
+        self.left_alone = left.collect();
     }
 
     /// Looks whether the files changed outside decker, and reads again what can be
@@ -78,13 +96,16 @@ impl OpenDocument {
         if changed.is_empty() {
             return self.read_companions(now);
         }
-        if changed.main && !self.is_modified() {
+        if changed.main && !self.is_modified() && self.alone.is_none() {
             // It may be on its way, half written: it is tried again when it changes again.
             return if self.reload().is_ok() { Outside::Reloaded } else { self.read_companions(now) };
         }
         let (to_ask, quiet) = self.told_apart(changed);
         if !quiet.is_empty() && self.read_quiet(&quiet).is_ok_and(|read| read) {
             self.mark_seen(to_ask.is_empty());
+            if let Some(news) = self.news_alone(&quiet) {
+                return news;
+            }
             return if quiet.main { Outside::Reloaded } else { Outside::Chapters };
         }
         // What was seen is left as it was: the question stays until a save or a reload settles
@@ -106,13 +127,14 @@ impl OpenDocument {
     fn read_companions(&mut self, now: Vec<Option<SystemTime>>) -> Outside {
         self.companions.read_notations(&self.folder);
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
+        self.read_places();
         self.seen = now;
         Outside::Companions
     }
 
     /// The files someone else changed, those with unsaved work here first, then the others.
     fn told_apart(&self, changed: Changed) -> (Changed, Changed) {
-        let texts = texts_of(&self.folder, &self.document).ok().filter(|_| self.is_modified());
+        let texts = self.disk.texts(&self.folder, &self.document).ok().filter(|_| self.is_modified());
         let Some(texts) = texts else {
             // Without unsaved work there is nothing to ask; a document that cannot be written
             // as text was never read from one.
@@ -143,16 +165,19 @@ impl OpenDocument {
     /// Reads files again that have no unsaved work here, beside others that do. Says whether they
     /// could be: the text of the document may not name a chapter any more that has work here.
     fn read_quiet(&mut self, quiet: &Changed) -> Result<bool, SourceError> {
+        if let Some(file) = self.chapter_alone().map(str::to_string) {
+            return self.read_quiet_alone(&file, quiet).map(|()| true);
+        }
         if !quiet.main {
             return self.read_chapters(&quiet.chapters).map(|()| true);
         }
-        let texts = texts_of(&self.folder, &self.document)?;
+        let texts = self.disk.texts(&self.folder, &self.document)?;
         let at_work = self.disk.at_work(&texts).chapters;
         let Some(text) = self.disk.read_around(&self.folder, &texts, &at_work)? else { return Ok(false) };
         self.turn_unseen(&text)?;
         // Everything may be somewhere else.
         self.history = History::default();
-        let read = texts_of(&self.folder, &self.document)?.chapters.into_iter().map(|(name, _)| name);
+        let read = self.disk.texts(&self.folder, &self.document)?.chapters.into_iter().map(|(name, _)| name);
         let read = read.filter(|name| !at_work.contains(name)).collect();
         self.disk.says(&self.folder, &self.document, true, Some(&read));
         Ok(true)
@@ -167,7 +192,7 @@ impl OpenDocument {
         self.turn_unseen(&text)?;
         self.history.chapters_replaced(&before, &self.document, files);
         self.disk.says(&self.folder, &self.document, false, Some(files));
-        let left = texts_of(&self.folder, &self.document).map(|texts| self.disk.at_work(&texts))?;
+        let left = self.disk.texts(&self.folder, &self.document).map(|texts| self.disk.at_work(&texts))?;
         if was_saved || left.is_empty() {
             self.saving.was_read(self.revision);
         }
@@ -203,7 +228,10 @@ impl OpenDocument {
         if files.is_empty() {
             return Ok(());
         }
-        let texts = texts_of(&self.folder, &self.document)?;
+        if let Some(file) = self.chapter_alone().map(str::to_string) {
+            return self.reload_alone(&file);
+        }
+        let texts = self.disk.texts(&self.folder, &self.document)?;
         // One that has no chapter here any more has no place to be read in.
         let are_here = files.iter().all(|file| texts.chapters.iter().any(|(name, _)| name == file));
         if !are_here || self.read_chapters(&files).is_err() {
@@ -220,6 +248,9 @@ impl OpenDocument {
     ///
     /// [`FolderError`] when the file cannot be read; the open document is unchanged.
     pub fn reload(&mut self) -> Result<(), FolderError> {
+        if let Some(file) = self.chapter_alone().map(str::to_string) {
+            return self.reload_alone(&file);
+        }
         let mut companions = Companions::of(&self.folder);
         let (text, mut disk) = OnDisk::read(&self.folder)?;
         let document = self.folder.parse(&text, &companions.acronyms())?;
@@ -231,6 +262,7 @@ impl OpenDocument {
         self.replace(document);
         self.disk = disk;
         self.saving.was_read(self.revision);
+        self.look_for_work_left();
         self.mark_seen(true);
         Ok(())
     }

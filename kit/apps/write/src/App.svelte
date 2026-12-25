@@ -11,6 +11,7 @@
   import { report } from "$ui/diagnosis/lines";
   import { OpenDocument } from "$ui/document/open.svelte";
   import { importInto } from "$ui/session/openFile.svelte";
+  import { isAlone, type DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
   import { showLibrary } from "$ui/library/open.svelte";
   import KeyFields from "$ui/parts/KeyFields.svelte";
@@ -25,8 +26,10 @@
     backend: Backend;
     /** How the managers get windows of their own. */
     windows: PanelWindows;
+    /** How chapters do. */
+    documents: DocumentWindows;
   }
-  let { backend, windows }: Props = $props();
+  let { backend, windows, documents }: Props = $props();
 
   /** The open document, if any. */
   let document: OpenDocument | null = $state(null);
@@ -46,7 +49,8 @@
       const opened = await OpenDocument.open(backend, path, name, say("start.notDocument"));
       await document?.close();
       document = opened;
-      remember(localStorage, path);
+      // A chapter opened from its document is not one more document opened lately.
+      if (!isAlone(location.search) || !opened.chapter) remember(localStorage, path);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
       report("open", `${path}: ${failure}`);
@@ -182,7 +186,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} {windows} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->

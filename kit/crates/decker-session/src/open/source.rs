@@ -34,14 +34,15 @@ pub enum SourceError {
 }
 
 impl OpenDocument {
-    /// The document as source: the text that saving would write now.
+    /// The document as source: the text that saving would write now. Of a chapter open alone, that
+    /// of its file.
     ///
     /// # Errors
     ///
-    /// [`SourceError::Write`] when the document holds something the format cannot
+    /// [`SourceError::Read`] when the document holds something the format cannot
     /// write.
     pub fn source(&self) -> Result<String, SourceError> {
-        Ok(decker_doc::format::write(&self.document)?)
+        Ok(self.text()?)
     }
 
     /// Makes the document the one `text` describes. `None` when the text describes the
@@ -52,7 +53,10 @@ impl OpenDocument {
     /// [`SourceError::Read`] when the text is not a document; the open document is
     /// then unchanged.
     pub fn set_source(&mut self, text: &str) -> Result<Option<Done>, SourceError> {
-        let wanted = self.folder.parse(text, &self.companions.acronyms())?;
+        let wanted = match self.chapter_alone().map(str::to_string) {
+            Some(file) => self.wanted_alone(&file, text)?,
+            None => self.folder.parse(text, &self.companions.acronyms())?,
+        };
         self.turn_into(&wanted)
     }
 
@@ -60,13 +64,16 @@ impl OpenDocument {
     /// history): the document gets tracked changes that say what was written and what
     /// was removed since then (see [`decker_doc::diff`]). The person reviews them like
     /// any tracked change; undo takes the marks away in one step. `None` when nothing
-    /// differs.
+    /// differs. `earlier` is the text of the whole document, also for a chapter open alone.
     ///
     /// # Errors
     ///
     /// [`SourceError::Read`] when the earlier text is not a document.
     pub fn show_changes_since(&mut self, earlier: &str) -> Result<Option<Done>, SourceError> {
-        let before = self.folder.parse(earlier, &self.companions.acronyms())?;
+        let mut before = self.folder.parse(earlier, &self.companions.acronyms())?;
+        if let Some(file) = self.chapter_alone() {
+            before = self.earlier_alone(file, &before)?;
+        }
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let compared = decker_doc::diff(&before, &self.document, &stamp);
         self.turn_into(&compared)

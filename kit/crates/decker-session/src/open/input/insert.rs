@@ -106,7 +106,7 @@ impl OpenDocument {
         self.typing = None;
         let depth = self.history.depth();
         let wanted = &offer.candidate.insert;
-        let names = suggested(&self.document, &self.companions);
+        let names = suggested(&self.document, self.others(), &self.companions);
         let block = names.into_iter().find(|(_, label)| label == wanted).map(|(id, _)| id);
         self.command(Command::Replace { span, text: Text::from_inlines(vec![offer.inline()]) })?;
         let after = self.selection.clone();

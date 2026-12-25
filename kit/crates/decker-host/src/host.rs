@@ -15,7 +15,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, Working};
-use decker_session::{Event, Folder, ProjectSession, Request, Session};
+use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::{families_for_text, Engine, Files};
 
 use crate::exchange::{export, export_pdf, import, outline, pdf_check, picture_from};
@@ -32,6 +32,8 @@ struct Opened {
     /// The text of the recovery copy found when the document was opened, until the
     /// person has said what to do with it.
     recovery: Option<String>,
+    /// The file of the chapter, for one that is open alone.
+    chapter: Option<String>,
 }
 
 /// Where pushes go: a function the app gives. `Arc<dyn Fn…>` is a function, whichever
@@ -39,7 +41,7 @@ struct Opened {
 pub(crate) type Pusher = Arc<dyn Fn(Push) + Send + Sync>;
 
 /// A question about an open document: a function that reads it and gives the reply.
-type Question = Box<dyn FnOnce(&decker_session::OpenDocument) -> Reply + Send>;
+pub(crate) type Question = Box<dyn FnOnce(&decker_session::OpenDocument) -> Reply + Send>;
 
 /// The sessions of an app. A `Host` is cheap to clone: the clones share the same sessions,
 /// which is how the threads of a macro run (`macros/run.rs`) reach the host they belong to.
@@ -139,7 +141,7 @@ impl Host {
     /// The work of [`Host::call`].
     fn answered(&self, call: Call) -> Reply {
         let closing = if let Call::Close { session } = &call { Some(*session) } else { None };
-        let reply = match self.macro_guard(&call) {
+        let reply = match self.macro_guard(&call).or_else(|| self.chapter_guard(&call)) {
             Some(refusal) => refusal,
             None => self.dispatch(call),
         };
@@ -345,15 +347,29 @@ impl Host {
         // number to what it says.
         let pusher = Arc::clone(&self.pusher);
         let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
+        let chapter = ChapterAt::of(Path::new(path));
         match Session::open_keeping(Path::new(path), author, self.kept_work(), Arc::clone(&self.engine), listener) {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
-                self.sessions().insert(id, Opened { session, recovery });
-                let folder = Folder::at(Path::new(path)).path().display().to_string();
-                Reply::Opened { session: id, recovery: found, source_only: false, kind: OpenedKind::Document, folder }
+                let file = chapter.as_ref().map(|at| at.file.clone());
+                self.sessions().insert(id, Opened { session, recovery, chapter: file });
+                let of = chapter.as_ref().map_or(Path::new(path), |at| &at.main);
+                Reply::Opened {
+                    session: id,
+                    recovery: found,
+                    source_only: false,
+                    kind: OpenedKind::Document,
+                    folder: Folder::at(of).path().display().to_string(),
+                    chapter: chapter.map(|at| Box::new(at.into())),
+                }
             }
             Err(error) => Reply::Failed(error.to_string()),
         }
+    }
+
+    /// The file of the chapter that a session has open alone.
+    pub(crate) fn chapter_of(&self, session: SessionId) -> Option<String> {
+        self.sessions().get(&session)?.chapter.clone()
     }
 
     /// Passes a request to a session.
@@ -403,7 +419,11 @@ impl Host {
         // What was not saved yet is saved, so that it is in the version kept before
         // going back.
         self.send(session, Request::Save);
-        let reply = self.question(session, Box::new(move |open| versions::restore(open.folder(), &version, &signer)));
+        let restored = move |open: &decker_session::OpenDocument| match open.chapter_alone() {
+            Some(file) => crate::chapter::restore(open, file, &version, &signer),
+            None => versions::restore(open.folder(), &version, &signer),
+        };
+        let reply = self.question(session, Box::new(restored));
         if matches!(reply, Reply::Versions(_)) {
             // The files changed under the session: it reads them again.
             self.send(session, Request::Reload);
@@ -548,20 +568,22 @@ impl Host {
     /// second part of [`Host::ask`].
     fn ask_for_files(&self, call: Call) -> Reply {
         let (id, question): (SessionId, Question) = match call {
-            Call::PdfCheck { session, choices } => (session, Box::new(move |open| pdf_check(open, &choices))),
+            Call::PdfCheck { session, choices } => {
+                (session, self.about_whole(session, false, move |open| pdf_check(open, &choices)))
+            }
             Call::ExportPdf { session, path, choices } => {
                 // The pages shown may be an echo, or have old numbers: what is exported is right.
                 self.send(session, Request::UpdateNumbers);
                 self.settle_for(session);
                 let engine = Arc::clone(&self.engine);
-                (session, Box::new(move |open| export_pdf(open, &engine, &choices, &path)))
+                (session, self.about_whole(session, true, move |open| export_pdf(open, &engine, &choices, &path)))
             }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {
                 // The file has the right numbers: so have the pages, or they would not agree.
                 self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
-                (session, Box::new(move |open| export(open, &engine, format, &path)))
+                (session, self.about_whole(session, false, move |open| export(open, &engine, format, &path)))
             }
             // The other calls are answered by `call`.
             _ => return Reply::Failed("This call is not a question.".to_string()),

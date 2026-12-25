@@ -13,17 +13,23 @@ use crate::source::{Call, Value};
 
 /// The call of the template's `document` function.
 pub(super) fn document_call(writer: &mut Writer) -> Call {
-    Call::new("decker.document")
+    let alone = writer.options.alone.as_ref();
+    let call = Call::new("decker.document")
         .named("layout", layout(writer))
         .named("meta", meta(writer))
         .named("acronyms", acronyms(writer.options))
-        .named("own-template", writer.options.template.is_some())
+        .named("own-template", writer.options.template.is_some() || alone.is_some());
+    match alone {
+        Some(alone) => call.named("among", alone.among()),
+        None => call,
+    }
 }
 
 /// The call that applies the document's own template, when the layout names one that is
-/// there: it is given the title block as plain values.
+/// there: it is given the title block as plain values. None for a chapter alone: nobody but the
+/// template knows how to leave out the title block.
 pub(super) fn template_call(writer: &Writer) -> Option<Call> {
-    writer.options.template.as_ref()?;
+    writer.options.template.as_ref().filter(|_| writer.options.alone.is_none())?;
     let meta = &writer.document.meta;
     let authors = meta.printed_authors().map(|author| {
         let affiliations = author.affiliations.iter().map(|rank| Value::from(rank + 1)).collect();

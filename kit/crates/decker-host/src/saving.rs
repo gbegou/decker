@@ -261,7 +261,9 @@ impl Host {
         let reply = self.dispatch_in_folder(Call::Recover { session, take: false });
         let earlier = self
             .owner_of(session)
-            .is_some_and(|(owner, working)| owner == session && locked(&working).has_earlier_work());
+            .is_some_and(|(owner, working)| owner == session && locked(&working).has_earlier_work())
+            // What the file holds is that of every chapter: the main window answers for it.
+            && !self.is_chapter(session);
         if earlier && self.unsaved(session).is_none() {
             return self.reread(session);
         }

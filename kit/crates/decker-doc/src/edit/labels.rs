@@ -35,6 +35,18 @@ pub enum LabelError {
         /// What has it: "figure".
         kind: &'static str,
     },
+    /// Something of another chapter has it, and only one chapter is open.
+    #[error("Could not change the label: something in another chapter is labeled \"{label}\". Choose another label.")]
+    Elsewhere {
+        /// The label asked for.
+        label: String,
+    },
+    /// Another chapter refers to it, and only one chapter is open.
+    #[error("Could not change the label here: another chapter refers to \"{label}\". Change it in the main document.")]
+    Referred {
+        /// The label as it is.
+        label: String,
+    },
     /// It is the name of something else that is written `@name`.
     #[error("Could not change the label: \"{label}\" is {name}. Choose another label.")]
     Named {

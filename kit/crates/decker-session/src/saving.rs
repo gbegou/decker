@@ -67,6 +67,11 @@ impl Saving {
         Saving { saved: 0, kept: 0, copies, place, offered: None, elsewhere: None, told: Vec::new(), watch: None }
     }
 
+    /// Whether an earlier run left unsaved work of another text, `folder`, whose file holds `saved`.
+    pub fn has_work_of(&self, folder: &Folder, saved: &str) -> bool {
+        Copies::of(folder, self.place.as_ref()).have_other_than(saved)
+    }
+
     /// Whether the state `revision` is not in the file.
     pub fn is_modified(&self, revision: u64) -> bool {
         revision != self.saved

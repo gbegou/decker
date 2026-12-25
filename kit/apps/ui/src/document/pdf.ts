@@ -14,7 +14,7 @@ import type { WrittenMetadata } from "../wire/WrittenMetadata";
 import type { Name } from "../words/en";
 
 /** Everything as the document says, on all its pages. */
-export const AS_THE_DOCUMENT_SAYS: PdfChoices = { standard: null, tagged: true, pages: "", metadata: null, hide_authors: null };
+export const AS_THE_DOCUMENT_SAYS: PdfChoices = { standard: null, tagged: true, pages: "", chapter: null, metadata: null, hide_authors: null };
 
 /** Metadata that follows the title block in everything. */
 export const FOLLOWING: FileMetadata = { anonymous: false, title: null, authors: null, subject: "", keywords: null, date: "automatic" };
@@ -40,6 +40,8 @@ export interface PdfChecked {
 export interface PdfSubject {
   /** Whether it is a presentation, whose slides are chosen rather than its pages. */
   hasSlides: boolean;
+  /** The file of the chapter that is open alone: the PDF is of that chapter, or of the whole. */
+  chapter?: string | null;
   /** What the document says now. */
   kept(): Promise<PdfKept>;
   /** What the PDF would be; `null` for a Typst project, which is not looked at beforehand. */

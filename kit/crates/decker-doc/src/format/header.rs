@@ -187,6 +187,13 @@ pub(super) fn read_chapter(source: &str) -> Result<Vec<Comment>, FormatError> {
     Ok(header.comments.into_iter().map(comment).collect())
 }
 
+/// Where the header of the file of a chapter says the text of the document is; `None` when it is not
+/// such a header.
+pub(super) fn main_of_chapter(source: &str) -> Option<String> {
+    let header: ChapterHeader = toml::from_str(source).ok()?;
+    (!header.main.is_empty()).then_some(header.main)
+}
+
 /// The ids of the comments in a header, given as TOML. Empty when it cannot be read: who
 /// reads the document is told then.
 pub(super) fn comment_ids(source: &str) -> Vec<u64> {

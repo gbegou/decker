@@ -46,6 +46,45 @@ fn crash_with(area: &Area, file: &Path, work: &str) {
 }
 
 #[test]
+fn unsaved_work_of_a_chapter_alone_is_found_and_goes_on_when_the_file_is_read_again() {
+    let (home, area) = place();
+    let file = home.path().join("thesis.dkw");
+    Working::create(&area, &file, Kind::Document, |folder| {
+        let made = std::fs::create_dir(folder.join("chapters"));
+        let made = made.and_then(|()| std::fs::write(folder.join("document.md"), "Main.\n"));
+        let made = made.and_then(|()| std::fs::write(folder.join("chapters/tank.md"), "Saved.\n"));
+        made.map_err(|source| ContainerError::io(folder, source))
+    })
+    .expect("made");
+    let open = Working::open(&area, &file).expect("opened");
+    write(&open, "chapters/.tank.md.recovery", "Not saved.\n");
+    drop(open);
+
+    let mut open = Working::open(&area, &file).expect("opened");
+    assert!(open.has_earlier_work());
+    assert!(!open.has_changed_files(), "no file of the document is another");
+    open.reread().expect("read");
+    assert_eq!(read(&open, "chapters/.tank.md.recovery"), "Not saved.\n");
+    assert_eq!(open.finish(), Finished::Kept);
+}
+
+#[test]
+fn the_pages_of_the_last_build_go_with_the_file_and_are_no_work() {
+    let (home, area) = place();
+    let file = made(home.path(), &area, "paper.dkw", "Saved.\n");
+    let mut open = Working::open(&area, &file).expect("opened");
+    std::fs::create_dir(open.folder().join("chapters")).expect("made");
+    write(&open, "chapters/tank.md", "Deep.\n");
+    write(&open, "chapters/.places", "pages = 3\n");
+    assert_eq!(open.save().expect("saved"), Saved::Written);
+    write(&open, "chapters/.places", "pages = 4\n");
+    assert!(!open.is_unsaved());
+    assert_eq!(open.finish(), Finished::Removed);
+    let open = Working::open(&area, &file).expect("opened");
+    assert_eq!(read(&open, "chapters/.places"), "pages = 3\n");
+}
+
+#[test]
 fn a_file_renamed_or_moved_after_a_crash_finds_its_unsaved_work() {
     let (home, area) = place();
     let file = made(home.path(), &area, "paper.dkw", "Saved.\n");

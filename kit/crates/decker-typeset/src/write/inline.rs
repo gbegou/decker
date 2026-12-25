@@ -196,6 +196,11 @@ impl Writer<'_> {
     /// Writes a cross-reference. A label nothing numbered has is printed as missing:
     /// Typst would refuse the whole document for it.
     fn reference(&self, reference: &Reference, out: &mut Content) {
+        let outside = self.options.alone.as_ref().and_then(|alone| alone.reference(&reference.label, reference.form));
+        if let Some(words) = outside {
+            out.text(&words);
+            return;
+        }
         if !self.labels.contains(&reference.label) {
             out.value(Call::new("decker.missing").arg(reference.label.as_str()));
             return;

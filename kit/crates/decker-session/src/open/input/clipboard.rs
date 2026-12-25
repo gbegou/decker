@@ -136,7 +136,7 @@ impl OpenDocument {
             // One line: words copied from inside a paragraph. They are read as a line
             // of text, where the spaces at the ends count; read as a document, they
             // would be dropped.
-            let labels = self.document.blocks().iter().filter_map(|block| block.attrs.label.clone()).collect();
+            let labels = self.others().labels_with(&self.document);
             let names = Names { labels, acronyms: self.companions.acronyms() };
             let text = decker_text::markdown::read(text, &names);
             return Some(vec![BlockKind::Paragraph(Paragraph { text })]);

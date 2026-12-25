@@ -2653,6 +2653,7 @@
                 "choices": {
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
+                    "chapter": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
@@ -2687,6 +2688,7 @@
                 "choices": {
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
+                    "chapter": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
@@ -3334,6 +3336,7 @@
                 "choices": {
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
+                    "chapter": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
@@ -12871,6 +12874,21 @@
       ],
       "type": "object"
     },
+    "OpenedChapter": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "main": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "main"
+      ],
+      "type": "object"
+    },
     "OpenedKind": {
       "oneOf": [
         {
@@ -13445,6 +13463,13 @@
     },
     "PdfChoices": {
       "properties": {
+        "chapter": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "hide_authors": {
           "default": null,
           "type": [
@@ -14650,6 +14675,16 @@
             },
             "value": {
               "properties": {
+                "chapter": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/OpenedChapter"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "folder": {
                   "type": "string"
                 },

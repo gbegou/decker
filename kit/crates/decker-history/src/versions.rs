@@ -12,10 +12,12 @@ use ts_rs::TS;
 
 use crate::trouble::Doing;
 
-/// The files of decker that are no part of a document: the copy written while saving
-/// and the recovery copy (see `decker-session`, `folder.rs`). They are named in the
-/// `.gitignore` of a folder when its versions are started.
-const IGNORED: &str = "# Written by decker: its working copies are not part of the document.\n.*.saving\n.*.recovery\n";
+/// The files of decker that are no part of a document: the copy written while saving, the recovery
+/// copy (see `decker-session`, `folder.rs`) and the pages of the last build (`places.rs` there), on
+/// which two people would not agree. They are named in the `.gitignore` of a folder when its versions
+/// are started, for who uses git on it.
+const IGNORED: &str = "# Written by decker: its working copies are not part of the document.\n\
+                       .*.saving\n.*.recovery\nchapters/.places\n";
 
 /// The e-mail address that signs versions when the person gave none. git wants one;
 /// `.invalid` is a domain reserved for addresses that lead nowhere.
@@ -128,6 +130,13 @@ pub(crate) fn exact_bytes(repository: &Repository) -> Result<(), HistoryError> {
     Ok(())
 }
 
+/// Leaves the files of [`IGNORED`] out for decker itself, whatever the `.gitignore` says: the person
+/// may have one of their own.
+fn leave_ours_out(repository: &Repository) -> Result<(), HistoryError> {
+    repository.add_ignore_rule(IGNORED)?;
+    Ok(())
+}
+
 /// A new repository in a folder, `bare` for a shared place that only holds history. What git
 /// itself copies into each new one from a folder of this computer, a dozen sample scripts, is
 /// left out: they went into every `.dkw` file, for nobody.
@@ -150,6 +159,7 @@ impl Versions {
         }
         let repository = Repository::open(folder)?;
         exact_bytes(&repository)?;
+        leave_ours_out(&repository)?;
         Ok(Some(Versions { repository, folder: folder.to_path_buf() }))
     }
 
@@ -171,6 +181,7 @@ impl Versions {
         }
         let repository = new_repository(folder, false)?;
         exact_bytes(&repository)?;
+        leave_ours_out(&repository)?;
         let ignore = folder.join(".gitignore");
         if !ignore.exists() {
             std::fs::write(&ignore, IGNORED)
@@ -279,6 +290,22 @@ impl Versions {
         if let Ok(head) = self.repository.head().and_then(|head| head.peel(ObjectType::Commit)) {
             self.repository.reset(&head, git2::ResetType::Mixed, None)?;
         }
+        Ok(())
+    }
+
+    /// Brings back one file of a version, as [`Versions::restore`] does for all. One that the version
+    /// does not have stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Versions::restore`].
+    pub fn restore_file(&self, version: &VersionId, path: &str) -> Result<(), HistoryError> {
+        log::info!("{path} brought back from version {}", version.0);
+        let tree = self.commit(version)?.tree()?;
+        let mut options = git2::build::CheckoutBuilder::new();
+        // The path is a name, not a pattern: a file may be called `[1].md`.
+        options.force().disable_pathspec_match(true).update_index(false).path(path);
+        self.repository.checkout_tree(tree.as_object(), Some(&mut options))?;
         Ok(())
     }
 
@@ -423,6 +450,40 @@ mod tests {
         let versions = Versions::open(folder.path()).unwrap().unwrap();
         versions.restore(&first.id).unwrap();
         assert_eq!(std::fs::read_to_string(folder.path().join("document.md")).unwrap(), "One.\n");
+    }
+
+    #[test]
+    fn one_file_is_brought_back_and_the_others_stay() {
+        let (folder, versions) = started("One.\n");
+        std::fs::create_dir(folder.path().join("chapters")).unwrap();
+        let tank = folder.path().join("chapters/[tank].md");
+        std::fs::write(&tank, "Deep.\n").unwrap();
+        let first = versions.save("First", &ana()).unwrap().unwrap();
+        std::fs::write(&tank, "Shallow.\n").unwrap();
+        std::fs::write(folder.path().join("document.md"), "Two.\n").unwrap();
+        versions.save("Second", &ana()).unwrap().unwrap();
+
+        versions.restore_file(&first.id, "chapters/[tank].md").unwrap();
+        assert_eq!(std::fs::read_to_string(&tank).unwrap(), "Deep.\n");
+        assert_eq!(std::fs::read_to_string(folder.path().join("document.md")).unwrap(), "Two.\n");
+        assert!(versions.changed().unwrap(), "it can be saved as a version");
+        // To go back to what the last version has is no change.
+        std::fs::write(&tank, "Shallow.\n").unwrap();
+        assert!(!versions.changed().unwrap());
+    }
+
+    #[test]
+    fn the_pages_of_the_last_build_are_in_no_version_even_with_an_ignore_file_of_the_person() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join(".gitignore"), "*.log\n").unwrap();
+        std::fs::create_dir(folder.path().join("chapters")).unwrap();
+        std::fs::write(folder.path().join("chapters/tank.md"), "Deep.\n").unwrap();
+        let versions = Versions::start(folder.path()).unwrap();
+        std::fs::write(folder.path().join("chapters/.places"), "pages = 3\n").unwrap();
+        let first = versions.save("First", &ana()).unwrap().unwrap();
+        assert_eq!(versions.file_at(&first.id, "chapters/.places").unwrap(), None);
+        assert!(versions.file_at(&first.id, "chapters/tank.md").unwrap().is_some());
+        assert!(!versions.changed().unwrap());
     }
 
     #[test]

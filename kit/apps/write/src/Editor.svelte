@@ -12,6 +12,7 @@
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentFinder } from "$ui/document/finder";
+  import ChapterBar from "$ui/parts/ChapterBar.svelte";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
   import FindBar from "$ui/parts/FindBar.svelte";
   import FormatBar from "$ui/parts/FormatBar.svelte";
@@ -49,6 +50,7 @@
   import { DETACHABLE } from "$ui/panels/panels";
   import { Panels } from "$ui/panels/panels.svelte";
   import { PANEL_COMPONENTS } from "$ui/panels/registry";
+  import type { DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
   import Boxes from "./Boxes.svelte";
   import { commandsOf, type Window } from "./commands";
@@ -59,13 +61,15 @@
   import Told from "$ui/parts/Told.svelte";
   import Drawing from "./Drawing.svelte";
   import { Drawings } from "./drawings.svelte";
-  import { documentMenus, PROJECT_MENUS } from "./menus";
+  import { chapterMenus, documentMenus, PROJECT_MENUS } from "./menus";
 
   interface Props {
     backend: Backend;
     document: OpenDocument;
     /** Opens, finds and closes the windows of the panels that have one of their own. */
     windows: PanelWindows;
+    /** Opens and finds the windows of the chapters, and that of the whole document. */
+    documents: DocumentWindows;
     /** Asks which document and opens it instead of this one. */
     onopen: () => void;
     /** Asks where and makes a new document, opened instead of this one. */
@@ -79,7 +83,7 @@
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, windows, onopen, oncreate, onopenat, onmoved, onimport, onsettings }: Props = $props();
+  let { backend, document, windows, documents, onopen, oncreate, onopenat, onmoved, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -179,6 +183,7 @@
       if (view.drawing) void drawings.edit(view.drawing);
     },
     drawing: null,
+    openMain: () => void openMain(),
     open: () => onopen(),
     create: () => oncreate(),
     importFile: () => onimport(),
@@ -236,7 +241,7 @@
 
   // The editor is made anew for another document: what kind it is does not change.
   // svelte-ignore state_referenced_locally
-  const menus = document.sourceOnly ? PROJECT_MENUS : documentMenus(macros);
+  const menus = document.sourceOnly ? PROJECT_MENUS : document.chapter ? chapterMenus(macros) : documentMenus(macros);
 
   /**
    * Puts something new in the document and opens its panel with the keyboard in it.
@@ -351,6 +356,21 @@
   /** What was just merged from a Word file, until the person has seen it. */
   let merged = $state<{ from: string; conflicts: number; problems: string[] } | null>(null);
 
+  /** Shows the whole document, from a chapter that is open alone: its window, or this one. */
+  async function openMain(): Promise<void> {
+    const main = document.chapter?.main;
+    if (!main) return;
+    await work.attempt(async () => {
+      if (!(await documents.show(main))) onopenat(main);
+    });
+  }
+
+  /** Opens a chapter alone, from its file, which must hold what is seen here. */
+  function openChapter(file: string): void {
+    if (document.modified) document.refused = say("outline.saveFirst");
+    else void work.attempt(() => documents.open(document.pathOf(file)));
+  }
+
   /** Asks for the Word file a co-author sent back and merges what they changed. */
   async function mergeWord(): Promise<void> {
     const path = await backend.chooseWordFile();
@@ -388,7 +408,7 @@
 
   // The name of the document, with a dot when it is not saved, as the window's title.
   $effect(() => {
-    window.document.title = `${document.modified ? "• " : ""}${document.name} — decker Write`;
+    window.document.title = `${document.modified ? "• " : ""}${document.title} — decker Write`;
   });
 
   /** Closes a panel with its button: the keyboard goes back to the text. */
@@ -456,14 +476,15 @@
       onclose={() => (merged = null)}
     />
   {/if}
-  <FileNews file={document} {work} />
+  {#if document.chapter}<ChapterBar file={document.chapter.file} onmain={() => void openMain()} />{/if}
+  <FileNews file={document} {work} copies={!document.chapter} />
 
   {#if drawings.open}
     <div class="middle"><Drawing {backend} drawing={drawings.open} onclose={() => void drawings.close()} /></div>
   {:else}
   <div class="middle">
     {#if view.outline && !document.sourceOnly}
-      <aside data-pane="outline"><Outline {document} onwent={() => pages?.focus()} /></aside>
+      <aside data-pane="outline"><Outline {document} onwent={() => pages?.focus()} onalone={openChapter} /></aside>
     {/if}
     {#if view.source || document.sourceOnly}
       <section class="source" data-pane="source"><SourcePanel {document} forms={!document.sourceOnly} followed={thingOfDocument(document.shown?.selection)} sought={view.sought} ongo={(thing) => void gotoBlock(document, thing.block)} /></section>
@@ -484,7 +505,7 @@
           </SidePanel>
         {/if}
         {#if view.whole}
-          <SidePanel name="whole" onclose={() => shut(() => (view.whole = false))}><DocumentPanel bind:this={whole} {document} /></SidePanel>
+          <SidePanel name="whole" onclose={() => shut(() => (view.whole = false))}>{#if document.chapter}<p class="of-main">{say("chapter.panel")}</p>{:else}<DocumentPanel bind:this={whole} {document} />{/if}</SidePanel>
         {/if}
         {#if view.review}
           <SidePanel name="review" onclose={() => shut(() => (view.review = false))}>
@@ -526,7 +547,7 @@
       { rank: reading, label: document.pages[reading]?.label ?? null },
     )} zoom={view.zoom ?? view.fits} />
 
-  <Boxes {document} {commands} bind:view {work} menus={documentMenus(macros)} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
+  <Boxes {document} {commands} bind:view {work} menus={document.chapter ? chapterMenus(macros) : documentMenus(macros)} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
 </div>
 
 <style>
@@ -555,6 +576,10 @@
     flex: 1;
     min-width: 0;
     border-right: 1px solid var(--line);
+  }
+  .of-main {
+    padding: 4px 12px 12px;
+    color: var(--ink-soft);
   }
   aside {
     width: 220px;

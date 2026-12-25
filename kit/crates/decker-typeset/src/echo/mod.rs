@@ -232,7 +232,12 @@ impl Ground {
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
         let known = last.take().filter(|last| last.changed == changed.old);
         let counted = known.as_ref().map(|last| Arc::clone(&last.counted));
-        let counted = counted.unwrap_or_else(|| Arc::new(Counted::before(&self.document, changed.old.start, &layout)));
+        let counted = counted.unwrap_or_else(|| {
+            Arc::new({
+                let start = options.alone.as_ref().map(|alone| alone.counted().clone()).unwrap_or_default();
+                start.and(&self.document.blocks()[..changed.old.start], &layout)
+            })
+        });
         let asked =
             |document| Asked { engine, ground: self, document, layout: &layout, counted: &counted, files, options };
         let (old, before) = match known {

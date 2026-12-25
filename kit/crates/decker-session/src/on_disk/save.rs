@@ -6,7 +6,7 @@ use std::path::Path;
 use decker_doc::format::{ChapterFault, Texts};
 use decker_doc::{same_file_key, Document};
 
-use super::{chapter_path, texts_of, Kept, OnDisk};
+use super::{chapter_path, Kept, OnDisk};
 use crate::folder::{Folder, FolderError};
 use crate::put_whole::put_whole;
 use crate::recovery::Copies;
@@ -55,7 +55,7 @@ impl OnDisk {
         over: bool,
         copies: &mut Copies,
     ) -> Result<Vec<String>, FolderError> {
-        let texts = texts_of(folder, document)?;
+        let texts = self.texts(folder, document)?;
         let plan = self.plan(folder, document, texts, over);
         self.refuse(folder, &plan, over)?;
         // The folder may have been renamed or moved while the document is open.
@@ -86,13 +86,17 @@ impl OnDisk {
     /// The files of the document that a save would write or remove, or that hold it up: someone
     /// else wrote them. Nothing when a save would go through.
     pub fn held_up(&self, folder: &Folder, document: &Document) -> Vec<String> {
-        let Ok(texts) = texts_of(folder, document) else { return Vec::new() };
+        let Ok(texts) = self.texts(folder, document) else { return Vec::new() };
         let plan = self.plan(folder, document, texts, false);
         self.of_others(folder, &plan).map(ToString::to_string).collect()
     }
 
     /// The files that were read or written here and that no chapter of the document has any more.
     pub fn gone(&self, document: &Document) -> Vec<String> {
+        // Of a chapter open alone, the others are only not here.
+        if self.only.is_some() {
+            return Vec::new();
+        }
         // Also the files of chapters that were not read, and of a second chapter with the same.
         let named: BTreeSet<&str> = document.chapter_files().iter().map(|chapter| chapter.file).collect();
         self.chapters.keys().filter(|name| !named.contains(name.as_str())).cloned().collect()
@@ -112,7 +116,8 @@ impl OnDisk {
             write: texts.chapters.into_iter().filter(|(name, text)| !is_saved(name, text)).collect(),
             // A document in one file is written each time it is asked: the person may want its
             // date to change, or their hand-written text put in order.
-            main: (one_file || !main_is_saved || over && self.changed(folder).main).then_some(texts.main),
+            main: (self.only.is_none() && (one_file || !main_is_saved || over && self.changed(folder).main))
+                .then_some(texts.main),
         }
     }
 

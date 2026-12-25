@@ -116,6 +116,10 @@ impl OpenDocument {
     /// The files a source of the document is kept in: see [`SourceView::files`].
     fn files_of(&self, view: &SourceView) -> Vec<SourceFile> {
         let chapters = self.document().chapter_files();
+        if let Some(file) = self.chapter_alone() {
+            let end = view.text.encode_utf16().count();
+            return vec![SourceFile { file: file.to_string(), start: 0, end }];
+        }
         if chapters.is_empty() {
             return Vec::new();
         }
@@ -138,9 +142,12 @@ impl OpenDocument {
     /// As [`OpenDocument::source_view`], without its files.
     fn view_without_files(&self, engine: &Engine, form: SourceForm) -> Result<SourceView, String> {
         match form {
-            SourceForm::Decker => decker_doc::format::write_placed(self.document())
-                .map(|(text, places)| SourceView::of_blocks(text, places))
-                .map_err(|error| error.to_string()),
+            SourceForm::Decker => match self.names_of_files() {
+                Some((file, main)) => decker_doc::format::write_chapter_alone_placed(self.document(), file, &main),
+                None => decker_doc::format::write_placed(self.document()),
+            }
+            .map(|(text, places)| SourceView::of_blocks(text, places))
+            .map_err(|error| error.to_string()),
             SourceForm::Typst => {
                 let typeset = self.view().typeset().ok_or(NO_PAGES)?;
                 let options = self.companions().options(&self.document().meta.language);

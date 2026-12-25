@@ -117,6 +117,11 @@ impl Copies {
         found.into_iter().max_by_key(|(written, ..)| *written).map(|(_, copy, text)| (copy, text))
     }
 
+    /// Whether there is a copy that differs from `saved`. Nothing is taken nor removed.
+    pub fn have_other_than(&self, saved: &str) -> bool {
+        self.all().iter().any(|copy| std::fs::read_to_string(copy).is_ok_and(|text| text != saved))
+    }
+
     /// Removes the copy of this run, if there is one.
     pub fn forget(&mut self) {
         if let Some(own) = self.own.take() {

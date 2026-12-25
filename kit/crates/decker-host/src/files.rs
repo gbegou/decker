@@ -21,6 +21,7 @@ use decker_container::{recover, recovered_name, ContainerError, Home, KeptWork, 
 use decker_history::Access;
 use decker_session::{create_presentation_with, Folder};
 
+use crate::chapter::inside_file;
 use crate::host::Host;
 use crate::messages::{Call, Reply, SessionId};
 
@@ -66,6 +67,9 @@ impl Host {
             }
             Call::Open { path, author } => {
                 self.tidy_once();
+                if let Some((file, inside)) = inside_file(Path::new(&path)) {
+                    return Ok(self.open_chapter_in(&file, &inside, &author));
+                }
                 return Err(Call::Open { path, author });
             }
             Call::Create { path, title, locale } if is_file(&path) => {
@@ -130,12 +134,20 @@ impl Host {
         (!self.viewing).then(|| KeptWork::beside(&self.area))
     }
 
+    /// Unpacks a file in a working folder and locks it; a sentence when it cannot be.
+    pub(crate) fn unpacked(&self, file: &Path) -> Result<Working, String> {
+        let working = if self.viewing { Working::view(&self.area, file) } else { Working::open(&self.area, file) };
+        working.map_err(|error| self.not_opened(file, &error))
+    }
+
     /// Opens a `.dkw` or `.dks` file: unpacks it, and opens the session on the working folder.
     fn open_file(&self, file: &Path, author: &str) -> Reply {
-        let working = if self.viewing { Working::view(&self.area, file) } else { Working::open(&self.area, file) };
-        let mut working = match working {
+        if let Some(working) = self.open_by_chapters(file) {
+            return self.open_beside_chapters(working, author);
+        }
+        let mut working = match self.unpacked(file) {
             Ok(working) => working,
-            Err(error) => return Reply::Failed(self.not_opened(file, &error)),
+            Err(why) => return Reply::Failed(why),
         };
         let folder = working.folder().display().to_string();
         let mut reply = match working.kind() {
@@ -152,7 +164,9 @@ impl Host {
                 log::info!("s{} is the {:?} of {}", session.0, working.kind(), working.file().display());
                 // Work that an earlier run wrote in the folder and not in the file (a picture, the
                 // notations, a save that stopped half way) is as unsaved as a recovery copy.
-                *recovery = *recovery || (working.has_earlier_work() && self.offer_folder(*session));
+                // That of a chapter's own window is not: the document says where it is.
+                let left = working.has_earlier_work() && working.has_changed_files();
+                *recovery = *recovery || (left && self.offer_folder(*session));
                 let working = Arc::new(Mutex::new(working));
                 locked(&self.files).insert(*session, Arc::clone(&working));
                 if !self.viewing {
@@ -242,8 +256,10 @@ impl Host {
     fn close_with_file(&self, session: SessionId) -> Reply {
         let reply = self.dispatch_in_folder(Call::Close { session });
         locked(&self.drawings).remove(&session);
-        if let Some(working) = locked(&self.files).remove(&session) {
-            locked(&working).finish();
+        // In a statement of its own, so that the list is free again for `let_go`.
+        let working = locked(&self.files).remove(&session);
+        if let Some(working) = working {
+            self.let_go(&working);
         }
         reply
     }

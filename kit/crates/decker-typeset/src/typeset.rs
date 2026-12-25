@@ -292,7 +292,7 @@ fn by_parts(document: &Document, options: &Options, held: bool, written: &Writte
         ByParts::WhenLong => held || long(),
         ByParts::Always => true,
     };
-    wanted && !written.chapters.is_empty() && can_be_cut(document, options)
+    wanted && options.alone.is_none() && !written.chapters.is_empty() && can_be_cut(document, options)
 }
 
 /// The least length of a part of a source. For the tests, and in a document that is by parts

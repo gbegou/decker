@@ -98,18 +98,26 @@ pub(crate) fn unsaved(tree: &Path, note: &Note) -> Result<bool, ContainerError> 
     Ok(content_stamp(tree)? != note.content)
 }
 
-/// The recovery copies of a folder, each with the name of the file it is the copy of:
-/// `.document.md.recovery`, and `.document.md.2.recovery` for one that was found by an earlier
+/// The recovery copies of a folder and of those in it (a chapter open alone has its own beside it),
+/// each with the file it is the copy of, from the folder: `.document.md.recovery`, and `.document.md.2.recovery` for one that was found by an earlier
 /// opening and not answered for (see `folder.rs` of decker-session).
-fn recovery_copies(tree: &Path) -> Vec<(PathBuf, String)> {
-    let Ok(entries) = std::fs::read_dir(tree) else { return Vec::new() };
-    let copy = |entry: std::fs::DirEntry| {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let of = name.strip_prefix('.')?.strip_suffix(".recovery")?;
-        let numbered = of.rsplit_once('.').filter(|(_, end)| end.bytes().all(|byte| byte.is_ascii_digit()));
-        Some((entry.path(), numbered.map_or(of, |(of, _)| of).to_string()))
-    };
-    entries.flatten().filter_map(copy).collect()
+fn recovery_copies(tree: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let (mut found, mut folders) = (Vec::new(), vec![PathBuf::new()]);
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(tree.join(&folder)).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            // The history has thousands of files, and none of them is ours. A link is not followed.
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) && name != ".git" {
+                folders.push(folder.join(&name));
+                continue;
+            }
+            let Some(of) = name.strip_prefix('.').and_then(|name| name.strip_suffix(".recovery")) else { continue };
+            let numbered = of.rsplit_once('.').filter(|(_, end)| end.bytes().all(|byte| byte.is_ascii_digit()));
+            let of = numbered.map_or(of, |(of, _)| of);
+            found.push((folder.join(&name), folder.join(of)));
+        }
+    }
+    found
 }
 
 /// Whether the folder has a recovery copy that differs from the file it is the copy of: work
@@ -117,10 +125,12 @@ fn recovery_copies(tree: &Path) -> Vec<(PathBuf, String)> {
 /// chapters in it, and always differs: the folder is then kept once too often, and never lost,
 /// and the session, which knows such files, tells whether there is work to offer.
 pub(crate) fn has_recovery(tree: &Path) -> bool {
-    recovery_copies(tree).into_iter().any(|(copy, of)| match (std::fs::read(copy), std::fs::read(tree.join(of))) {
-        (Ok(copy), Ok(saved)) => copy != saved,
-        (Ok(_), Err(_)) => true,
-        (Err(_), _) => false,
+    recovery_copies(tree).into_iter().any(|(copy, of)| {
+        match (std::fs::read(tree.join(copy)), std::fs::read(tree.join(of))) {
+            (Ok(copy), Ok(saved)) => copy != saved,
+            (Ok(_), Err(_)) => true,
+            (Err(_), _) => false,
+        }
     })
 }
 
@@ -260,6 +270,11 @@ impl Working {
         self.earlier
     }
 
+    /// Whether the files of the working folder differ from what the file holds, recovery copies aside.
+    pub fn has_changed_files(&self) -> bool {
+        content_stamp(&self.tree).map_or(true, |now| now != self.note.content)
+    }
+
     /// Whether someone else wrote the file since it was read or written here. A file that is
     /// gone is not a file someone wrote.
     pub fn is_changed_outside(&self) -> bool {
@@ -300,8 +315,10 @@ impl Working {
         let opened = Stamp::of(&self.source);
         unpack(&self.source, &fresh)?;
         for (copy, _) in recovery_copies(&self.tree) {
-            let to = fresh.join(copy.file_name().unwrap_or_default());
-            std::fs::copy(&copy, &to).map_err(|error| ContainerError::io(&to, error))?;
+            let to = fresh.join(&copy);
+            // The chapter may be in no folder of what someone else wrote.
+            to.parent().map_or(Ok(()), std::fs::create_dir_all).map_err(|error| ContainerError::io(&to, error))?;
+            std::fs::copy(self.tree.join(&copy), &to).map_err(|error| ContainerError::io(&to, error))?;
         }
         let note = Note { opened, ..Note::of(&self.source, &fresh)? };
         let moved = |from: &Path, to: &Path| std::fs::rename(from, to).map_err(|error| ContainerError::io(from, error));

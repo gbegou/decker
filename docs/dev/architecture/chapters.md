@@ -16,9 +16,9 @@ as they do today, and are not told.
   renamed. A sheet in the outline shows which chapters have a file; the Source panel says the file of what the cursor
   is in.
 - The main document opens whole, as today.
-- **Open chapter**, in the outline, opens one alone in a window of its own. So does opening `chapters/tank.md`. The
+- **Open chapter alone**, in the outline, opens one in a window of its own. So does opening `chapters/tank.md`. The
   window shows its pages alone, with the numbers it has in the thesis, and opens in the time of a short paper.
-- An export is always of the whole. In the window of a chapter the PDF options also offer **This chapter**: its pages,
+- An export is always of the whole. In the window of a chapter the PDF options also offer **Chapter only**: its pages,
   taken from the whole.
 - Two people who write two chapters change two files.
 
@@ -131,7 +131,9 @@ The code is in `on_disk.rs` and `open/outside.rs` of `decker-session`.
 
 ## A chapter alone
 
-`OpenDocument` opens with a *scope*: the whole, or one chapter. In the second case:
+`OpenDocument` opens the whole, or one chapter (`open/alone.rs` of `decker-session`). `ChapterAt` finds the document of
+a file from its header, or from the folders above when it has none. In the second case the files are all read, then the
+chapter is cut out (`Document::cut_out`), and:
 
 - its document has the title block and the layout of the main one, to be read only, and the blocks of the chapter;
 - it saves one file, and its recovery copy is kept on this computer as that of the whole is (`kept/`, see
@@ -140,8 +142,25 @@ The code is in `on_disk.rs` and `open/outside.rs` of `decker-session`.
   main document sees that as it sees any change outside, and so with the chapter;
 - the list after **@** offers the labels of the whole. A label is checked against all, and renaming one that other
   chapters use asks to be done in the main document;
-- `.dkw`: the windows are of one program, which holds the lock. The second window uses the same working folder, and each
-  save packs it. Another program is refused, as today.
+- a second heading of level 1 in the file is shown with the chapter, and written with it;
+- `.dkw`: a chapter in it has a path, `thesis.dkw/chapters/tank.md`. The windows of one program share the lock and the
+  working folder, which goes when the last of them closes, and each save packs it. Another program is refused, as today;
+- unsaved work of the window of a chapter is offered when that chapter is opened again. The main document does not show
+  it, and **Problems** says which chapter has some.
+
+**The windows.** That of a chapter is one more window of the program that has the main document
+(`apps/documents.rs` of `decker`): a chapter that has a window comes to the front. Each has a session of its own; they
+meet on the disk, as two people would. So the chapter is read from its file: with unsaved work in the main document,
+the person is asked to save first. A window that closes closes its sessions, and the others go on.
+
+**What is made from there** is of the whole document (`OpenDocument::whole`): read again from the files, with the
+chapter as its window has it, saved or not, and what other windows have not saved left out. A PDF of the chapter only is
+the same pages, those it is on kept (`PdfChoices::chapter`). It is not made from the pages of the window, where links to
+other chapters lead nowhere.
+
+**What is refused**, and offered in the main document only: the title block, the layout, tracking, number on demand, the
+files of the chapters; Save as; Receive changes and Merge from Word, which change every chapter and are looked at as
+one.
 
 **The numbers of the others.** Agreed was a small file with all the numbers of the last whole build. It is less than
 that, since decker now counts by itself what Typst counts ([numbers that wait](typing.md#numbers-that-wait), compared
@@ -150,14 +169,17 @@ letter by letter in every layout):
 | | From | Out of date |
 |---|---|---|
 | Sections, formulas, figures, tables, theorems; the order of the works cited; labels and captions | the other chapter files, read at the opening (they are not typeset) and when they change | never, but for what others have not saved |
-| The first page of each chapter, the pages of its labels, its first footnote | `chapters/.places`, rewritten by each whole build | until the next whole build |
+| The first page of each chapter, the pages of its labels | `chapters/.places`, written when the main document shows what is saved | until the main document is next open |
 
 Without `.places` the chapter starts on page 1 and a reference to a page elsewhere prints "•". The file can be deleted,
-goes in the `.dkw`, and stays out of the versions, where it would make a conflict each time.
+goes in the `.dkw`, where it does not count as unsaved work, and stays out of the versions, where it would make a
+conflict each time.
 
 For the typesetter (`Options::alone`): the counters start where the chapter starts, a reference out of the chapter is
 its number as text, and the works cited before it are cited unseen, so that Typst gives "[12]" to the twelfth. A test
 compares the pages of each chapter alone with those of the whole, as `parts.rs` does. The bibliography is not printed.
+Two things are not as in the whole: line numbers start at 1, and a document with a Typst template of its own is shown
+without it, since a template has the title page and everything else.
 
 **In the main document there is nothing to add for "this chapter only".** It is typeset by parts already, and with
 [Number on demand](typing.md#numbers-that-wait) the others are left alone.
@@ -174,7 +196,7 @@ A version stays the whole folder. What reads *the* text of a document reads the 
 | Receive a version that lacks one of its chapter files | | refused, with the name of the file: merged, the chapter would seem emptied by them |
 | Conflicts | counted | counted, with the files of the chapters they are in |
 | Which side keeps a chapter in a file | | theirs if they changed it, apart from the rest of the heading. It is not a tracked change: nothing printed differs |
-| Send, Receive in the window of a chapter | | done on the whole, in the session of the main document, which is opened unseen when no window has it |
+| Send, Receive in the window of a chapter | | not offered: what comes is to be accepted or rejected in every chapter, so it is done in the main document |
 
 With plain git, two people in two chapters never meet: that is the case it is made for.
 
@@ -206,7 +228,7 @@ With plain git, two people in two chapters never meet: that is the case it is ma
 2. **The disk**: saving, looking outside, recovery, missing files, `.dkw`, versions and sharing. The tests of the
    promises run again with chapters in files. *Built.*
 3. **The main window**: the commands, the outline, Problems, the manual. *Built. Useful by itself from here.*
-4. **A chapter alone**: the scope, the numbers, `.places`, the window.
+4. **A chapter alone**: the scope, the numbers, `.places`, the window. *Built.*
 5. **LaTeX and Typst, the command line, Python, assistants.**
 
 ## What was chosen

@@ -147,15 +147,11 @@ fn make(app: &AppHandle, label: &str, kind: Option<LibraryKind>) -> tauri::Resul
     let mut builder = WebviewWindowBuilder::new(app, label, identity::page(App::Library, ""))
         .title("decker Library")
         .inner_size(SIZE.0, SIZE.1)
-        .min_inner_size(480.0, 360.0)
-        .on_document_title_changed(|window, title| {
-            // A window that is gone needs no title.
-            let _ = window.set_title(&title);
-        });
+        .min_inner_size(480.0, 360.0);
     if let Some(kind) = kind {
         builder = builder.icon(icon_of(kind))?;
     }
-    shell::made_alike(builder).build()?;
+    shell::titled(shell::made_alike(builder)).build()?;
     log::info!("window {label} made");
     Ok(())
 }

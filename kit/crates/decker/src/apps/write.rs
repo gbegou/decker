@@ -16,6 +16,7 @@
 use decker_host::{Call, Host, Push, Reply};
 use tauri::{Emitter, Manager, State, WebviewWindow};
 
+use crate::apps::documents::{self, Asked, Windows};
 use crate::apps::panels;
 use crate::handed;
 use crate::shell;
@@ -32,8 +33,11 @@ const PUSH: &str = "push";
 // Tauri hands the state over by value: that is how its commands are written.
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command(async)]
-fn call(window: WebviewWindow, host: State<'_, Host>, call: Call) -> Reply {
-    decker_host::diagnosis::for_window(window.label(), || host.call(call))
+fn call(window: WebviewWindow, host: State<'_, Host>, windows: State<'_, Windows>, call: Call) -> Reply {
+    let asked = Asked::of(&call);
+    let reply = decker_host::diagnosis::for_window(window.label(), || host.call(call));
+    windows.heard(window.label(), asked, &reply);
+    reply
 }
 
 /// The document the app was started for: the first argument of the command line that
@@ -73,20 +77,23 @@ pub fn run(asked: Start) {
             // `manage` keeps the host for the life of the app; commands get it as
             // `State<Host>`.
             app.manage(host);
+            app.manage(Windows::default());
             // Last: the page calls the app as soon as it loads.
             shell::open_windows(app)?;
             Ok(())
         })
-        // The managers' windows go when the main window does.
+        // What a window has open is closed with it, and the windows of its managers.
         .on_window_event(|window, event| {
             shell::window_event(window, event);
-            panels::window_event(window, event);
+            documents::window_event(window, event);
         })
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,
             handed::take_handed,
             handed::open_another,
+            documents::open_window,
+            documents::show_window,
             panels::open_panel,
             panels::close_panel,
             panels::close_panels_of,

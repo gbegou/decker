@@ -16,6 +16,7 @@ export const review = {
   "versions.same": status("No changes found"),
   "versions.compare.help": help("Show the changes since this version as tracked changes. Undo removes them."),
   "versions.restore": command("Restore"),
+  "versions.restore.chapter": help("Return this chapter to this version. The other chapters stay. The current state is saved as a version first."),
   "versions.restore.help": help("Return the document to this version. The current state is saved as a version first."),
   "compare.title": heading("Compare versions"),
   "compare.before": label("Before"),

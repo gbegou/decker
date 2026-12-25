@@ -53,7 +53,7 @@ impl Demands {
         if self.date && metadata.date == FileDate::None && !metadata.anonymous {
             say("pdf.date", format!("{name} needs a date."));
         }
-        if self.descriptions && !choices.pages.trim().is_empty() {
+        if self.descriptions && (choices.chapter.is_some() || !choices.pages.trim().is_empty()) {
             let message = format!("{name} needs accessibility tags, which only a PDF of all the pages can have.");
             say("pdf.pages", message);
         } else if self.descriptions && !choices.tagged {

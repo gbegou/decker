@@ -17,6 +17,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::block::{Block, BlockAttrs, BlockKind, Heading};
+use crate::comment_ids::ids_in;
 use crate::document::Document;
 use crate::label::{folded, slug};
 
@@ -79,6 +80,23 @@ pub fn is_chapter_file_name(name: &str) -> bool {
 /// ```
 pub fn same_file_key(name: &str) -> String {
     name.to_lowercase()
+}
+
+/// Added to the ids of the blocks that are around a chapter open alone ([`Document::cut_out`]): the
+/// chapter goes on giving ids of its own, and none may be that of another block.
+const AROUND: u64 = 1 << 40;
+
+/// A chapter open alone, and what is around it in the document.
+#[derive(Debug, Clone, Default)]
+pub struct CutOut {
+    /// The chapter: the title block and the layout of the document, the blocks of the chapter, and
+    /// the comments on them.
+    pub chapter: Document,
+    /// The blocks before it, to be counted and referred to. Their ids are not those they have in the
+    /// document.
+    pub before: Vec<Block>,
+    /// Those after it.
+    pub after: Vec<Block>,
 }
 
 /// The title that stands for a chapter whose file could not be read. It is known again by its
@@ -159,6 +177,37 @@ impl Document {
             chapters.pop();
         }
         chapters
+    }
+
+    /// The chapter kept in a file, by itself, with the `more` blocks after it that are in its file
+    /// too ([`blocks_of_chapter`](crate::format::blocks_of_chapter)). `None` when no chapter is kept
+    /// in it, or when it could not be read.
+    ///
+    /// ```
+    /// use std::collections::BTreeSet;
+    ///
+    /// let source = "# Tides\n\n::: {.chapter file=\"chapters/tank.md\"}\n# The tank\n\nLong.\n:::\n";
+    /// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+    /// let cut = document.cut_out("chapters/tank.md", 0).expect("it is there");
+    /// assert_eq!((cut.before.len(), cut.chapter.blocks().len(), cut.after.len()), (1, 2, 0));
+    /// assert!(document.cut_out("chapters/tides.md", 0).is_none());
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    pub fn cut_out(&self, file: &str, more: usize) -> Option<CutOut> {
+        let key = same_file_key(file);
+        let found = self.chapter_files().into_iter().find(|one| !one.unread && same_file_key(one.file) == key)?;
+        let blocks = self.blocks();
+        let (start, end) = (found.blocks.start, (found.blocks.end + more).min(blocks.len()));
+        let mut chapter = self.excerpt(&blocks[start..end]);
+        let marked: BTreeSet<u64> = chapter.blocks().iter().flat_map(|block| ids_in(&block.kind)).collect();
+        chapter.comments = self.comments.iter().filter(|one| marked.contains(&one.id.0)).cloned().collect();
+        let around = |blocks: &[Block]| {
+            let mut blocks = blocks.to_vec();
+            blocks.iter_mut().for_each(|block| block.id.0 += AROUND);
+            blocks
+        };
+        let (before, after) = (around(&blocks[..start]), around(&blocks[end..]));
+        Some(CutOut { chapter, before, after })
     }
 
     /// How many chapters can be kept in files, and how many are.

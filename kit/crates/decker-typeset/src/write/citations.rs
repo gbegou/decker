@@ -33,7 +33,7 @@ impl Writer<'_> {
         // Whether what was written last ends an entry that the next cannot be grouped with.
         let mut apart = false;
         for (rank, item) in citation.items.iter().enumerate() {
-            let known = self.is_known(item);
+            let known = self.is_known(&item.key);
             // In the sentence, and in brackets written here, each entry stands alone.
             let alone = known && (!item.prefix.is_empty() || !self.is_plain(citation.form, item, ways));
             if rank > 0 && (alone || apart) {
@@ -55,8 +55,8 @@ impl Writer<'_> {
     }
 
     /// Whether an entry is in the bibliography.
-    fn is_known(&self, item: &CitationItem) -> bool {
-        self.options.entries.contains(&item.key) && !self.document.meta.bibliography.is_empty()
+    pub(super) fn is_known(&self, key: &str) -> bool {
+        self.options.entries.contains(key) && !self.document.meta.bibliography.is_empty()
     }
 
     /// Writes a citation whose words are inside its brackets. Entries that follow each other without words are
@@ -75,7 +75,7 @@ impl Writer<'_> {
         // Whether what is written ends an entry that the next cannot join.
         let mut apart = false;
         for (rank, item) in citation.items.iter().enumerate() {
-            let known = self.is_known(item);
+            let known = self.is_known(&item.key);
             let year_alone = citation.form == CitationForm::YearOnly && ways.by_author;
             let has_place = !item.locator.is_empty();
             let alone = !known || year_alone || (has_place && !ways.has_locators);

@@ -19,6 +19,12 @@ tagged: boolean,
  */
 pages: string, 
 /**
+ * The file of a chapter (`chapters/tank.md`) when only the pages of that chapter are to be
+ * written, as they are in the whole document; `None` for all of it. `pages` is then not
+ * looked at.
+ */
+chapter: string | null, 
+/**
  * The metadata asked for.
  */
 metadata: FileMetadata | null, 

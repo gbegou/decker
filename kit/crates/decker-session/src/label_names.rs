@@ -20,14 +20,17 @@ use decker_doc::{slug, BlockId, BlockKind, Document, Part};
 use decker_text::Text;
 
 use crate::companions::Companions;
+use crate::others::Others;
 
 /// The words of a label in a document without sections, for what has no words of its own.
 const NO_SECTION: &str = "main";
 
 /// The labels decker would give, by block: for each block that prints a number and has no
-/// label. The same each time they are asked for in the same document.
-pub(crate) fn suggested(document: &Document, companions: &Companions) -> BTreeMap<BlockId, String> {
+/// label. The same each time they are asked for in the same document. None is one that `others`,
+/// the chapters around one that is open alone, have.
+pub(crate) fn suggested(document: &Document, others: Others<'_>, companions: &Companions) -> BTreeMap<BlockId, String> {
     let mut taken = names_taken(document, companions);
+    taken.extend(others.labels());
     let mut section = String::from(NO_SECTION);
     let mut found = BTreeMap::new();
     for block in document.blocks() {
@@ -138,7 +141,7 @@ mod tests {
         std::fs::write(place.path().join("notations.toml"), notations).expect("written");
         let companions = Companions::of(&Folder::at(place.path()));
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
-        let found = suggested(&document, &companions);
+        let found = suggested(&document, Others::default(), &companions);
         document.blocks().iter().filter_map(|block| found.get(&block.id).cloned()).collect()
     }
 

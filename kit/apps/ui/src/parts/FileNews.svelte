@@ -13,8 +13,10 @@
     file: OpenFile;
     /** What the window does with files. */
     work: FileWork;
+    /** Whether a copy can be saved elsewhere: not of a chapter that is open alone. */
+    copies?: boolean;
   }
-  let { file, work }: Props = $props();
+  let { file, work, copies = true }: Props = $props();
 </script>
 
 {#if file.told}<Told text={file.told} onclose={() => (file.told = null)} />{/if}
@@ -41,7 +43,7 @@
       {say("fileChanged.question")}
     {/if}
     <button type="button" data-answer="replace" onclick={() => void work.replaceTheirVersion()}>{say("fileChanged.replace")}</button>
-    <button type="button" data-answer="copy" onclick={() => void work.saveAs()}>{say("fileChanged.copy")}</button>
+    {#if copies}<button type="button" data-answer="copy" onclick={() => void work.saveAs()}>{say("fileChanged.copy")}</button>{/if}
     <button type="button" data-answer="reload" onclick={() => file.reload()}>{say("outside.reload")}</button>
     <button type="button" data-answer="keep" onclick={() => (file.fileChanged = false)}>{say("fileChanged.keep")}</button>
   </div>

@@ -17,6 +17,7 @@
 
 mod alone;
 mod blocks;
+mod chapter;
 mod citations;
 mod held;
 mod inline;
@@ -41,6 +42,7 @@ use crate::source::{Call, Content, Piece, Placed, Value};
 
 pub(crate) use alone::{write_alone, AllPrinted, Counted, Neighbour, Printed, WrittenAlone};
 pub(crate) use blocks::{referable_labels, BLOCK_LABEL};
+pub use chapter::{ChapterAlone, ChapterPlaces};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
@@ -117,6 +119,9 @@ pub struct Options {
     /// The numbers to print, in a document whose numbers wait to be updated; `None` for those the
     /// document has, which Typst counts.
     pub held: Option<Held>,
+    /// What the other chapters decide, when the document is one chapter of another typeset alone.
+    /// Shared, as these options are copied at each key.
+    pub alone: Option<Arc<ChapterAlone>>,
     /// The letters of other scripts, by the font they are printed with: a source to export names it
     /// for them. What decker typesets itself finds that font again.
     pub scripts: BTreeMap<String, BTreeSet<char>>,
@@ -278,6 +283,8 @@ struct Writer<'a> {
     endnoted: bool,
     /// Whether something was written that is sure to be printed.
     shown: bool,
+    /// Whether a place where a page may start was met.
+    opened: bool,
     /// Whether the notes kept for the end were printed.
     notes_listed: bool,
     /// Whether the blocks being written are inside another, where a page cannot start.
@@ -372,7 +379,8 @@ pub fn write_readable_placed(document: &Document, options: &Options) -> (String,
 fn content<'a>(document: &'a Document, options: &'a Options) -> (Content, Writer<'a>) {
     let mut writer = Writer::new(document, options);
     // Without a numbered section there is no main matter to tell the front matter from.
-    writer.front = document.main_matter().is_some();
+    let alone = options.alone.as_deref();
+    writer.front = alone.map_or_else(|| document.main_matter().is_some(), |alone| alone.front);
     let mut content = Content::new();
     content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n")));
     if options.notations.is_some() {
@@ -383,8 +391,15 @@ fn content<'a>(document: &'a Document, options: &'a Options) -> (Content, Writer
     if let Some(call) = setup::template_call(&writer) {
         content.rule(call);
     }
+    if let Some(alone) = alone {
+        writer.start_alone(alone, &mut content);
+    }
     content.mark();
     writer.write_blocks(document.blocks(), &mut content);
+    if let Some(alone) = alone {
+        writer.end_alone(alone, &mut content);
+        return (content, writer);
+    }
     // Entries are cited and the document does not say where to list them: at the end.
     if writer.cited && !writer.listed {
         writer.write_endnotes(&mut content);
@@ -445,6 +460,7 @@ impl<'a> Writer<'a> {
             listed: false,
             endnoted: false,
             shown: false,
+            opened: false,
             notes_listed: false,
             nested: false,
             front: false,
@@ -565,8 +581,11 @@ impl Writer<'_> {
     /// chapters. It is written before the block: Typst refuses the whole document for a page
     /// that starts inside a box, and a list or a tracked change is one. Blocks written alone are
     /// already at the start of a page: another would leave them without one.
-    fn start_page(&self, out: &mut Content) {
-        if self.layout.headings.chapters && !self.nested && self.alone.is_none() {
+    fn start_page(&mut self, out: &mut Content) {
+        // So is a chapter alone, at its start.
+        let is_there = self.alone.is_some() || self.options.alone.is_some() && !self.opened;
+        self.opened = true;
+        if self.layout.headings.chapters && !self.nested && !is_there {
             let odd = self.layout.page.two_sided;
             let call = Call::new("decker.chapter-page");
             out.value(if odd { call.named("odd", true) } else { call });

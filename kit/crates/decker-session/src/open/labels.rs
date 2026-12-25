@@ -22,7 +22,7 @@ pub struct LabelHints {
 impl OpenDocument {
     /// The labels decker would give to a block and to the panels it has.
     pub fn label_hints(&self, id: BlockId) -> LabelHints {
-        let block = suggested(&self.document, &self.companions).remove(&id).unwrap_or_default();
+        let block = suggested(&self.document, self.others(), &self.companions).remove(&id).unwrap_or_default();
         let Some(found) = self.document.block(id) else { return LabelHints::default() };
         let figure = found.attrs.label.as_ref().unwrap_or(&block);
         let panels = match &found.kind {

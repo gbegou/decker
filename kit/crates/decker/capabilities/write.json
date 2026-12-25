@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "write",
-  "description": "What the windows of decker Write (the main one, and those of the managers) may ask of Tauri: its own commands, events, the file dialogs, and the clipboard as text, HTML and pictures",
+  "description": "What the windows of decker Write (the main one, those of chapters, and those of the managers) may ask of Tauri: its own commands, events, the file dialogs, and the clipboard as text, HTML and pictures",
   "windows": [
     "write",
+    "chapter-*",
     "panel-*"
   ],
   "permissions": [

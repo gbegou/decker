@@ -14,11 +14,14 @@ use decker_text::{InlineKind, Text};
 
 use crate::companions::Companions;
 use crate::folder::Folder;
+use crate::others::Others;
 
 /// What a check may look at.
 pub struct Checked<'a> {
     /// The document.
     pub document: &'a Document,
+    /// The other chapters, when it is a chapter open alone.
+    pub others: Others<'a>,
     /// Its notations and bibliography.
     pub companions: &'a Companions,
     /// Its folder, for the checks about files. `None` for a document that has none yet.
@@ -116,7 +119,7 @@ fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 
 /// A cross-reference to a label nothing has.
 fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
-    let labels = checked.document.labels();
+    let labels = checked.others.labels_with(checked.document);
     for atom in atoms(checked.document) {
         let InlineKind::Reference(reference) = atom.kind else { continue };
         if !labels.contains(&reference.label) {
@@ -128,6 +131,7 @@ fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 
 /// A label that two blocks have: references to it reach the first only.
 fn labels_used_twice(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let elsewhere = checked.others.labels();
     let mut first: BTreeMap<&str, BlockId> = BTreeMap::new();
     for block in checked.document.blocks() {
         // The label of the block, then those of the pictures of a figure.
@@ -137,7 +141,7 @@ fn labels_used_twice(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
         }
         for label in labels {
             // `insert` gives back what was there: `Some` means the label was seen before.
-            if first.insert(label, block.id).is_some() {
+            if first.insert(label, block.id).is_some() || elsewhere.contains(label) {
                 let message = format!("The label \"{label}\" is used more than once.");
                 found.push(
                     Diagnostic::warning("label.twice", Place::Block(block.id), message)
@@ -196,7 +200,8 @@ mod tests {
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let mut companions = Companions::of(&folder);
         companions.read_bibliography(&folder, &document.meta.bibliography);
-        let checked = Checked { document: &document, companions: &companions, folder: Some(&folder) };
+        let checked =
+            Checked { document: &document, others: Others::default(), companions: &companions, folder: Some(&folder) };
         check(&checked).into_iter().map(|one| one.code).collect()
     }
 
@@ -212,7 +217,8 @@ mod tests {
         let folder = Folder::at(place.path());
         let document = decker_doc::format::read("As shown [@lost].\n", &BTreeSet::new()).expect("a document");
         let companions = Companions::of(&folder);
-        let found = check(&Checked { document: &document, companions: &companions, folder: None });
+        let found =
+            check(&Checked { document: &document, others: Others::default(), companions: &companions, folder: None });
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].code, "citation.unknown");
         let block = document.blocks()[0].id;
@@ -243,7 +249,8 @@ mod tests {
         let mut document = Document::new();
         document.push(BlockKind::Paragraph(Paragraph { text }));
         let companions = Companions::default();
-        let found = check(&Checked { document: &document, companions: &companions, folder: None });
+        let found =
+            check(&Checked { document: &document, others: Others::default(), companions: &companions, folder: None });
         assert_eq!(found.iter().map(|one| one.code).collect::<Vec<_>>(), ["reference.unknown"]);
     }
 

@@ -9,6 +9,8 @@
 
   interface Props {
     heading: Heading;
+    /** Whether its file stays as it is: the chapter is open alone. */
+    fixed: boolean;
     /** Changes the block: `change` gets a copy to modify. */
     onchange: (change: (copy: Block) => void) => void;
     /** Keeps the chapter in a file of its own, or in the main file. */
@@ -16,7 +18,7 @@
     /** Gives another name to its file. */
     onrename: (file: string) => void;
   }
-  let { heading, onchange, onkeep, onrename }: Props = $props();
+  let { heading, fixed, onchange, onkeep, onrename }: Props = $props();
 
   /** Changes a switch of the heading. */
   function set(field: "numbered" | "appendix", on: boolean): void {
@@ -35,13 +37,13 @@
   <input type="checkbox" checked={heading.appendix} onchange={(event) => set("appendix", event.currentTarget.checked)} />
   <span>{say("heading.appendix")}</span>
 </label>
-{#if heading.level === 1}
+{#if heading.level === 1 && !fixed}
   <label class="check">
     <input type="checkbox" data-field="ownFile" checked={heading.file !== null} data-tip={say("heading.ownFile.help")} onchange={(event) => onkeep(event.currentTarget.checked)} />
     <span>{say("heading.ownFile")}</span>
   </label>
 {/if}
-{#if heading.file !== null}
+{#if heading.file !== null && !fixed}
   <label>
     <span>{say("heading.file")}</span>
     <input

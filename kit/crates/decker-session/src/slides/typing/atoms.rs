@@ -8,6 +8,7 @@ use decker_text::{Inline, InlineKind, Text};
 
 use crate::complete::{formula_closed, Names, Offer, Offered};
 use crate::open::{BibEntriesChanged, Done};
+use crate::others::Others;
 use crate::slides::OpenPresentation;
 
 /// The file entries are put in when the presentation names no `.bib` file.
@@ -20,6 +21,7 @@ impl OpenPresentation {
         self.library.load(false);
         Names {
             document: None,
+            others: Others::default(),
             language: &self.presentation.meta.language,
             companions: &self.companions,
             library: self.library.source(),

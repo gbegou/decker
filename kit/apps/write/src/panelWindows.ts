@@ -8,9 +8,21 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { setFrame, windowLabel, type Frame, type PanelRequest } from "$ui/panels/panels";
+import type { DocumentWindows } from "$ui/panels/documents";
 import type { PanelWindows } from "$ui/panels/windows";
 import type { Storage } from "$ui/settings/settings";
 import type { SessionId } from "$ui/wire/SessionId";
+
+/** The windows of the chapters, in the app: see kit/crates/decker/src/apps/documents.rs. */
+export class TauriDocumentWindows implements DocumentWindows {
+  open(path: string): Promise<void> {
+    return invoke("open_window", { path });
+  }
+
+  show(path: string): Promise<boolean> {
+    return invoke<boolean>("show_window", { path });
+  }
+}
 
 /** What the page of a panel's window is told in its address: what to follow. */
 function queryOf(request: PanelRequest): string {

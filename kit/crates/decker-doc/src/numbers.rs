@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
 use decker_text::{InlineKind, Text};
 
-use crate::block::{BlockId, BlockKind};
+use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
 
 /// What a number counts.
@@ -131,9 +131,14 @@ struct Counters {
 /// assert_eq!(numbers(&document, &layout).blocks[&block].text, "1");
 /// ```
 pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
+    numbers_of(document.blocks().iter(), layout)
+}
+
+/// As [`numbers`], for blocks that are not in one document: a chapter open alone and the others.
+pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &ResolvedLayout) -> Numbers {
     let mut numbers = Numbers::default();
     let mut counters = Counters::default();
-    for block in document.blocks() {
+    for block in blocks {
         let found = match &block.kind {
             BlockKind::Heading(heading) => {
                 Some(heading_number(&mut counters, layout, heading.level, heading.numbered, heading.appendix))
@@ -304,7 +309,7 @@ mod tests {
     use super::*;
 
     /// The numbers of a document given as its file.
-    fn numbers_of(source: &str) -> Numbers {
+    fn numbered(source: &str) -> Numbers {
         let document = crate::format::read(source, &BTreeSet::new()).expect("a document");
         numbers(&document, &decker_layout::resolve(&document.layout, "en"))
     }
@@ -319,7 +324,7 @@ mod tests {
         let source = "# One {#sec:one}\n\n## Two {#sec:two}\n\n$$ x $$ {#eq:x}\n\n![A](a.png){#fig:a}\n\n\
                       ::: {#fig:b .subfigures}\n![P](a.png){#fig:p}\n![Q](a.png){#fig:q}\n\nTwo.\n:::\n\n\
                       # Three {.unnumbered #sec:three}\n\n::: {#thm:t .lemma}\nTrue.\n:::\n";
-        let numbers = numbers_of(source);
+        let numbers = numbered(source);
         assert_eq!(text(&numbers, "sec:one"), "1");
         assert_eq!(text(&numbers, "sec:two"), "1.1");
         assert_eq!(text(&numbers, "sec:three"), "");
@@ -334,7 +339,7 @@ mod tests {
         let source = "+++\n[layout.numbering]\nequations_by_section = true\nroman_tables = true\n+++\n\n\
                       # One\n\n$$ x $$\n\n# Extra {.appendix}\n\n$$ y $$ {#eq:y}\n\n## More {#sec:more}\n\n\
                       | a |\n|---|\n| b |\n\n: T. {#tab:t}\n";
-        let numbers = numbers_of(source);
+        let numbers = numbered(source);
         assert_eq!(text(&numbers, "eq:y"), "A.1");
         assert_eq!(text(&numbers, "sec:more"), "A.1");
         assert_eq!(numbers.labels["sec:more"].number.kind, Counted::Appendix);
@@ -346,14 +351,14 @@ mod tests {
         let source =
             "::: {#thm:a .theorem}\nA.\n:::\n\n::: {#thm:b .lemma}\nB.\n:::\n\n::: {#thm:c .remark}\nC.\n:::\n\n\
                       ::: {#thm:d .theorem}\nD.\n:::\n\n| a |\n|---|\n| b |\n\n| a |\n|---|\n| b |\n\n: T. {#tab:t}\n";
-        let numbers = numbers_of(source);
+        let numbers = numbered(source);
         let texts = ["thm:a", "thm:b", "thm:c", "thm:d", "tab:t"].map(|label| text(&numbers, label));
         assert_eq!(texts, ["1", "1", "", "2", "1"]);
     }
 
     #[test]
     fn entries_are_cited_in_the_order_they_first_appear_notes_included() {
-        let numbers = numbers_of("See [@b; @a].^[As in @c.]\n\nAgain @a.\n");
+        let numbers = numbered("See [@b; @a].^[As in @c.]\n\nAgain @a.\n");
         assert_eq!(numbers.cited, ["b", "a", "c"]);
     }
 }

@@ -45,6 +45,9 @@
   let standard = $state("");
   let tagged = $state(true);
   let pages = $state("");
+  /** Whether only the pages of the chapter that is open are written. */
+  // svelte-ignore state_referenced_locally
+  let alone = $state(Boolean(subject.chapter));
   let file = $state<FileMetadata>({ ...Pdf.FOLLOWING });
   let hidden = $state(false);
   /** What the title block gives when no field has words of its own. */
@@ -67,13 +70,14 @@
   });
 
   const chosen = $derived(Pdf.standardOf(standard));
-  const some = $derived(pages.trim() !== "");
+  const some = $derived(alone || pages.trim() !== "");
   const needed = $derived(Pdf.needsTags(standard));
-  const readable = $derived(Pdf.readsAsPages(pages));
+  const readable = $derived(alone || Pdf.readsAsPages(pages));
   const choices: PdfChoices = $derived({
     standard,
     tagged: tagged || needed,
-    pages: pages.trim(),
+    pages: alone ? "" : pages.trim(),
+    chapter: alone ? (subject.chapter ?? null) : null,
     // A Typst project says its metadata itself, unless the file is to have none.
     metadata: kept?.meta || file.anonymous ? $state.snapshot(file) : null,
     hide_authors: hidden,
@@ -150,10 +154,22 @@
           </label>
           {@render hint("pdf-slides", say(slidesHint))}
         {:else}
-          <label class="row">
-            <span>{say("pdf.pages")}</span>
-            <input bind:value={pages} placeholder={say("pdf.pagesHint")} aria-invalid={!readable} aria-describedby="pdf-pages" autocomplete="off" />
-          </label>
+          {#if subject.chapter}
+            <label class="row">
+              <span>{say("pdf.part")}</span>
+              <select data-field="part" value={alone ? "chapter" : "whole"} onchange={(event) => (alone = event.currentTarget.value === "chapter")} aria-describedby="pdf-part">
+                <option value="chapter">{say("pdf.chapter")}</option>
+                <option value="whole">{say("pdf.whole")}</option>
+              </select>
+            </label>
+            {@render hint("pdf-part", say(alone ? "pdf.chapterHint" : "pdf.wholeHint"))}
+          {/if}
+          {#if !alone}
+            <label class="row">
+              <span>{say("pdf.pages")}</span>
+              <input bind:value={pages} placeholder={say("pdf.pagesHint")} aria-invalid={!readable} aria-describedby="pdf-pages" autocomplete="off" />
+            </label>
+          {/if}
         {/if}
         {#if !readable}<p class="failure" id="pdf-pages" role="alert">{say("pdf.pagesWrong")}</p>{/if}
 

@@ -212,6 +212,7 @@ impl Host {
                     source_only: false,
                     kind: OpenedKind::Presentation,
                     folder,
+                    chapter: None,
                 }
             }
             Err(error) => Reply::Failed(error.to_string()),

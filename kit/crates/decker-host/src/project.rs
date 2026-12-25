@@ -28,7 +28,14 @@ impl Host {
             Ok(session) => {
                 self.projects().insert(id, session);
                 let folder = decker_session::Folder::at(Path::new(path)).path().display().to_string();
-                Reply::Opened { session: id, recovery: false, source_only: true, kind: OpenedKind::Project, folder }
+                Reply::Opened {
+                    session: id,
+                    recovery: false,
+                    source_only: true,
+                    kind: OpenedKind::Project,
+                    folder,
+                    chapter: None,
+                }
             }
             Err(error) => Reply::Failed(error.to_string()),
         }

@@ -2,7 +2,7 @@
 //! archive (see `listing.rs`), which is another as soon as something is.
 
 use crate::error::ContainerError;
-use crate::listing::listing;
+use crate::listing::{listing, Entry};
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -37,7 +37,7 @@ pub(crate) fn bytes_stamp(bytes: &[u8]) -> u64 {
 /// to compute, and it says "nothing changed" for sure when it is the same as before.
 pub(crate) fn quick_stamp(folder: &Path) -> Result<u64, ContainerError> {
     let mut hash = Fnv::new();
-    for entry in listing(folder)?.iter().filter(|entry| !entry.is_dir) {
+    for entry in listing(folder)?.iter().filter(|entry| counts(entry)) {
         let data = std::fs::metadata(&entry.path).map_err(|source| ContainerError::io(&entry.path, source))?;
         let when =
             data.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
@@ -48,12 +48,18 @@ pub(crate) fn quick_stamp(folder: &Path) -> Result<u64, ContainerError> {
     Ok(hash.0)
 }
 
+/// Whether an entry counts as the person's. The pages of the last build do not (`places.rs` of
+/// `decker-session`): they are written after a save, and would leave each document unsaved.
+fn counts(entry: &Entry) -> bool {
+    !entry.is_dir && entry.name != "chapters/.places"
+}
+
 /// A number that changes when the names or the content of the files of a folder do: the
 /// checksum of every file is read, so it is slower than [`quick_stamp`], and it says
 /// "nothing changed" even when a program only wrote the same bytes again.
 pub(crate) fn content_stamp(folder: &Path) -> Result<u64, ContainerError> {
     let mut hash = Fnv::new();
-    for entry in listing(folder)?.iter().filter(|entry| !entry.is_dir) {
+    for entry in listing(folder)?.iter().filter(|entry| counts(entry)) {
         let mut file = File::open(&entry.path).map_err(|source| ContainerError::io(&entry.path, source))?;
         let mut checksum = crc32fast::Hasher::new();
         let mut chunk = vec![0; 64 * 1024];

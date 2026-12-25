@@ -30,6 +30,7 @@ import type { Notations } from "./Notations";
 import type { NotationsChanged } from "./NotationsChanged";
 import type { Now } from "./Now";
 import type { Offer } from "./Offer";
+import type { OpenedChapter } from "./OpenedChapter";
 import type { OpenedKind } from "./OpenedKind";
 import type { OutlineEntry } from "./OutlineEntry";
 import type { PageView } from "./PageView";
@@ -84,7 +85,11 @@ kind: OpenedKind,
  * The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
  * file, its working folder. Pictures and videos are read from it.
  */
-folder: string, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
+folder: string, 
+/**
+ * The chapter, when a chapter was opened alone: `folder` is then that of its document.
+ */
+chapter: OpenedChapter | null, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */

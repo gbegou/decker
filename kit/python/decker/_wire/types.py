@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "971c38269ddd493a"
+SCHEMA_FINGERPRINT = "fe429ffbd13ec719"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4170,6 +4170,11 @@ class OpenPlace(t.TypedDict):
     place: str
 
 
+class OpenedChapter(t.TypedDict):
+    file: str
+    main: str
+
+
 OpenedKind = t.Literal["Document", "Project", "Presentation", "Pdf"]
 
 
@@ -4337,6 +4342,7 @@ class PathNode(_PathNode_Optional):
 
 
 class _PdfChoices_Optional(t.TypedDict, total=False):
+    chapter: t.Optional[str]
     hide_authors: t.Optional[bool]
     metadata: t.Optional["FileMetadata"]
     pages: str
@@ -4707,7 +4713,11 @@ class Reply_Failed(t.TypedDict):
     value: str
 
 
-class Reply_Opened_Value(t.TypedDict):
+class _Reply_Opened_Value_Optional(t.TypedDict, total=False):
+    chapter: t.Optional["OpenedChapter"]
+
+
+class Reply_Opened_Value(_Reply_Opened_Value_Optional):
     folder: str
     kind: "OpenedKind"
     recovery: bool

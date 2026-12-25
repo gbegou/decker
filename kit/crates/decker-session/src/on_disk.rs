@@ -16,7 +16,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use decker_doc::format::{join, read_again, write_files, ChapterFault, FormatError, Joined, Texts};
+use decker_doc::format::{
+    blocks_of_chapter, join, read_again, write_chapter_alone, write_files_beside, ChapterFault, FormatError, Joined,
+    Texts,
+};
 use decker_doc::{is_chapter_file_name, same_file_key, BlockKind, Diagnostic, Document, Place};
 
 use crate::folder::{Folder, FolderError};
@@ -65,8 +68,12 @@ mod save;
 const CHAPTERS: &str = "chapters";
 
 /// See the top of this file.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct OnDisk {
+    /// The file of the chapter that is open alone (`open/alone.rs`): the only one that is ever
+    /// written. The others are known so that a change of them is seen. `None` when the document is
+    /// open whole.
+    only: Option<String>,
     /// The text of the document. Its `raw` is not kept: nothing asks for it.
     main: Kept,
     /// The files of the chapters that were read or written here.
@@ -77,9 +84,9 @@ pub(crate) struct OnDisk {
     faults: Vec<(String, ChapterFault)>,
 }
 
-/// The document as the texts of its files.
-pub(crate) fn texts_of(folder: &Folder, document: &Document) -> Result<Texts, FolderError> {
-    write_files(document).map_err(|source| not_written(folder, source))
+/// The name of the file of the text of the document, as its chapters give it.
+pub(crate) fn main_name(folder: &Folder) -> String {
+    folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// The error for a document that cannot be written as text.
@@ -151,6 +158,33 @@ impl OnDisk {
         Ok((text, disk))
     }
 
+    /// The document as the texts of its files. Of a chapter open alone there is its own only, and
+    /// nothing for the text of the document.
+    pub fn texts(&self, folder: &Folder, document: &Document) -> Result<Texts, FolderError> {
+        let name = main_name(folder);
+        let texts = match &self.only {
+            Some(file) => write_chapter_alone(document, file, &name)
+                .map(|text| Texts { main: String::new(), chapters: vec![(file.clone(), text)] }),
+            None => write_files_beside(document, &name),
+        };
+        texts.map_err(|source| not_written(folder, source))
+    }
+
+    /// Only the file of this chapter is to be written from now on.
+    pub fn only(&mut self, file: &str) {
+        self.only = Some(file.to_string());
+    }
+
+    /// What the file of a chapter held when it was last read or written here.
+    pub fn raw(&self, file: &str) -> Option<&str> {
+        self.chapters.get(file).map(|kept| kept.raw.as_str())
+    }
+
+    /// Why the file of a chapter was not read, when it was not.
+    pub fn fault(&self, file: &str) -> Option<&ChapterFault> {
+        self.faults.iter().find(|(name, _)| name == file).map(|(_, fault)| fault)
+    }
+
     /// Puts what was just read in the place of what was known of the same files.
     fn took(&mut self, found: Found, faults: Vec<(String, ChapterFault)>) {
         for (name, kept) in found.kept {
@@ -181,15 +215,28 @@ impl OnDisk {
             return;
         }
         // It was read a moment ago: were it not to be written, every file counts as changed.
-        let Ok(texts) = texts_of(folder, document) else { return };
+        let Ok(texts) = self.texts(folder, document) else { return };
+        let blocks: BTreeMap<&str, usize> =
+            document.chapter_files().iter().map(|chapter| (chapter.file, chapter.blocks.len())).collect();
+        // Whether what is of the text of the document here is in the file of a chapter there.
+        let mut spilled = false;
         for (name, text) in texts.chapters {
             let kept = self.chapters.get_mut(&name).filter(|_| only.is_none_or(|only| only.contains(&name)));
-            if let Some(kept) = kept {
+            let Some(kept) = kept else { continue };
+            let held = blocks.get(name.as_str()).copied().unwrap_or(0);
+            if self.only.is_none() && kept.raw != text && blocks_of_chapter(&kept.raw) > held {
+                // Were the chapter alone written, its last blocks would be nowhere on the disk: it
+                // is written with the text of the document, which has them from then on.
+                spilled = true;
+                kept.written = None;
+            } else {
                 kept.written = Some(text);
             }
         }
         let in_place = self.faults.iter().any(|(_, fault)| *fault == ChapterFault::InPlace);
-        if main && !in_place {
+        if spilled {
+            self.main.written = None;
+        } else if main && !in_place {
             self.main.written = Some(texts.main);
         }
     }
@@ -216,7 +263,9 @@ impl OnDisk {
     /// work to lose. `texts` is the document as it is.
     pub fn at_work(&self, texts: &Texts) -> Changed {
         let here: BTreeMap<&str, &str> = texts.chapters.iter().map(|(name, text)| (&**name, &**text)).collect();
-        let differs = |name: &str, kept: &Kept| here.get(name).copied() != kept.written.as_deref();
+        // Of a chapter open alone, what the others say is not here.
+        let is_here = |name: &str| self.only.as_deref().is_none_or(|only| only == name);
+        let differs = |name: &str, kept: &Kept| is_here(name) && here.get(name).copied() != kept.written.as_deref();
         let read = self.chapters.iter().filter(|(name, kept)| differs(name, kept)).map(|(name, _)| name.clone());
         let new = here.keys().filter(|name| !self.chapters.contains_key(**name)).map(ToString::to_string);
         Changed { main: self.main.written.as_ref() != Some(&texts.main), chapters: read.chain(new).collect() }
@@ -293,7 +342,7 @@ impl OnDisk {
     /// what this document does: a save that was stopped half way wrote them, and the work it was
     /// saving is this one.
     pub fn adopt(&mut self, folder: &Folder, document: &Document) {
-        let Ok(texts) = texts_of(folder, document) else { return };
+        let Ok(texts) = self.texts(folder, document) else { return };
         for (name, text) in texts.chapters {
             if self.chapters.contains_key(&name) || self.unread.contains_key(&name) {
                 continue;

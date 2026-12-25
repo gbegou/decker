@@ -189,6 +189,9 @@ pub enum EditError {
     /// A chapter cannot be kept in the file asked for.
     #[error(transparent)]
     ChapterFile(#[from] ChapterFileError),
+    /// A chapter is open alone, and what the command changes is of the whole document.
+    #[error("Could not change {0} here: only this chapter is open. Change it in the main document.")]
+    InMain(&'static str),
     /// A file beside the document (a bibliography) could not be written while an undo or
     /// a redo put it back as it was.
     #[error("{0}")]

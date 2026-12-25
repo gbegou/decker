@@ -138,6 +138,10 @@ is a bug, not a choice.
 - The file of a chapter that is no more is removed by the save, unless someone else changed it: then it stays, and the
   person is told.
 - Nothing is read or written through a link that leads out of the folder.
+- A chapter open alone writes its own file and no other. The same is promised of it as of a document: its unsaved work is
+  kept, offered when that chapter is opened again, and said in the Problems of the main document meanwhile.
+- A file with a second chapter written in it keeps it: what decker shows elsewhere is saved elsewhere before it leaves the
+  file.
 
 **What is not promised**: undo across a closing; merging two versions by itself (that is what
 [sharing](sharing.md) is for), nor two versions of one chapter; the last 15 seconds before a power cut. Nor:
@@ -169,7 +173,7 @@ copy).
 `decker-container/src/kept.rs` and `mark.rs` (what is found again, what is removed and when);
 `decker-container/src/tests_faults.rs` (every write failing in turn) and `tests/promise.rs` (renames, a
 stop between two steps); `decker-session/tests/open.rs`; `decker-session/tests/chapters.rs` (a stop after each file of a save, a chapter
-changed, missing, or not ours); `decker-host/tests/promise.rs`, each line for a document, one with chapters in files and
+changed, missing, or not ours); `decker-session/tests/alone.rs` and `decker-host/tests/chapter.rs` (a chapter alone); `decker-host/tests/promise.rs`, each line for a document, one with chapters in files and
 a presentation, as a file and as a folder; and `rescue.test.mjs` of Write and Stage, where
 the program is really killed.
 

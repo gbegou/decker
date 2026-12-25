@@ -52,7 +52,7 @@ impl Host {
             self.watch_file(session, working);
         }
         if let Some(before) = before {
-            locked(&before).finish();
+            self.let_go(&before);
         }
         Reply::Path(place)
     }

@@ -156,6 +156,8 @@ export const editing = {
   "updateNumbers.help": help("Update the numbers of sections, equations, figures and tables, and the references to them."),
   "numbersOnDemand": command("Number on demand"),
   "numbersOnDemand.help": help("Keep the numbers as they are while you type, until you update them. Exported files always have the right numbers."),
+  "openMain": command("Open main document"),
+  "openMain.help": help("Show the whole document that this chapter belongs to."),
   "chaptersInFiles": command("Keep chapters in files"),
   "chaptersInFiles.help": help("Keep each chapter in a file of its own, or all of them in the main file again. The files change when you save."),
   "acceptAll": command("Accept all changes"),

@@ -73,6 +73,6 @@ pub use spoken::say_formula;
 pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{
-    is_long, write, write_readable, write_readable_placed, AcronymForms, ByParts, Changes, Held, Options, UserTemplate,
-    Written, WrittenText, WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
+    is_long, write, write_readable, write_readable_placed, AcronymForms, ByParts, Changes, ChapterAlone, ChapterPlaces,
+    Held, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
 };

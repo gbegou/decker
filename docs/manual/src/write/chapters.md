@@ -41,6 +41,27 @@ then a section.
 
 **View, Source** shows the text of the whole, and says at the top which file the text at the cursor is kept in.
 
+## Open one chapter alone
+
+In a long thesis, a window with a single chapter opens and types as fast as a short paper.
+
+1. Save the thesis.
+2. Right-click the chapter in the outline, **Open chapter alone**. Or open its file (`chapters/tank.md`) as you open a
+   document: the thesis itself need not be open.
+
+The window has the pages of that chapter, with the numbers they have in the thesis: its sections, formulas and figures go
+on from the chapters before, and **@** offers the labels of the others. The page numbers are those of the last time the
+whole thesis was open.
+
+- **Saving** writes this chapter only. When the thesis is open beside, its window shows what you saved.
+- **What is common to the chapters** is changed in the main document: the title block, the layout, tracked changes, the
+  names of the files, a label that another chapter refers to. **File, Open main document** shows it.
+- **Exports are of the whole thesis**, with this chapter as you see it and the others as they were last saved. To export
+  its pages alone, choose **File, Export as PDF…**, then **Chapter only**.
+- **A version** saved here is one of the whole thesis. **Restore** brings back this chapter only.
+
+If the layout of the thesis names a Typst template, a chapter alone is shown without it.
+
 ## Give a chapter to a co-author
 
 Each person has a copy of the whole thesis, and writes in their own chapter.
