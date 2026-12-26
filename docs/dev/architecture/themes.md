@@ -80,12 +80,25 @@ fill = "accent"
 - **An assistant** (MCP) gives them by name too: `edit_presentation` says which there are.
 - **Files written so far go on opening**: a fixed color stays valid. A presentation with roles starts with `format = 3`, the
   [format number](files.md), in a folder as in a `.dks` file. A decker that knows the line, and not the number, says "saved by a
-  newer version". The versions before this line say that they do not know the field `format`.
+  newer version". Gradients, numbered lists and the looks of the levels of a list ask for `format = 4`, and nothing else does. The versions before this line say that they do not know the field `format`.
 - **decker Write** has no theme: a color of one, in a text brought from slides, is no color there.
 
 In the code: `decker_text::Paint` (a color or a `Role`), and `decker_slides::Colors`, which says what each role is on the slides of
 a layout. The typesetter puts the colors in the place of the roles before it draws a slide (`Slide::painted`), so nothing after it
 knows them. The window does the same for its color fields in `slides/colors.ts`.
+
+## Gradients
+
+A gradient is written as a color is: `fill = "accent to #ffffff at 90"`, two colors (each fixed or a role) and an angle in degrees,
+0 to the right and 90 down (`decker_text::Blend`). It is allowed wherever a color is, so that no field has two forms. It is drawn
+where something is filled: a shape, a text box, the background of a slide, a layout or a theme. A place that takes one color, such as
+a word, a line or the choice between white and black text, takes the color in the middle (`Colors::color`).
+
+## The levels of a list
+
+A placeholder says how the points of its lists look: `mark`, the sign of the first level, and `levels`, from the second one on, each
+with its `size`, `color` and `mark`. A level not in it looks as the first, with the usual sign of its level (•, –, ◦); a paragraph with a
+size of its own keeps it. An empty `mark` leaves the room of the sign and draws none.
 
 ## The themes to offer
 

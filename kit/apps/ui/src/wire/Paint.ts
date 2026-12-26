@@ -3,7 +3,7 @@ import type { Color } from "./Color";
 import type { Role } from "./Role";
 
 /**
- * A color of its own, or one of the theme's.
+ * A color of its own, one of the theme's, or two of them in a gradient.
  *
  * ```
  * use decker_text::{Color, Paint, Role};
@@ -13,6 +13,7 @@ import type { Role } from "./Role";
  * assert_eq!(red, Paint::from(Color { red: 0xc0, green: 0, blue: 0 }));
  * assert_eq!(red.to_string(), "#c00000");
  * assert_eq!(Paint::parse("accent+40").unwrap().role(), Some(Role::Accent));
+ * assert!(matches!(Paint::parse("accent to #ffffff at 90"), Some(Paint::Blend(_))));
  * ```
  */
-export type Paint = Color | Role | `${Role}${'+' | '-'}${number}`;
+export type Paint = Color | Role | `${Role}${'+' | '-'}${number}` | `${string} to ${string} at ${number}`;

@@ -20,7 +20,9 @@
 //! (`a:lvl1pPr`), with only what decker sets.
 
 use decker_doc::Align;
-use decker_slides::{Colors, ElementKind, Layout, Placeholder, PlaceholderStyle, Slide, Style, Theme, VerticalAlign};
+use decker_slides::{
+    Colors, ElementKind, Layout, LevelStyle, Placeholder, PlaceholderStyle, Slide, Style, Theme, VerticalAlign,
+};
 use decker_text::{Paint, Role};
 
 use super::markup::{
@@ -38,7 +40,7 @@ const COLOR_MAP: &str = "<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2
 const FIRST_LAYOUT_ID: u64 = 2_147_483_649;
 
 /// The levels of a list PowerPoint keeps a style for.
-const LEVELS: u32 = 9;
+const LEVELS: u8 = 9;
 
 /// The size of text where the theme says none, as in the PDF.
 const TEXT_SIZE: f64 = 20.0;
@@ -225,6 +227,8 @@ impl Writer<'_> {
         }
         part.relations.id("theme", "../theme/theme1.xml");
         let background = match theme.background {
+            // One color is the background color of the file; a gradient is written as it is.
+            Some(Paint::Blend(blend)) => background(Some(Paint::Blend(blend))),
             Some(_) => background(Some(Paint::Theme(Role::Background))),
             None => String::from("<p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg>"),
         };
@@ -365,6 +369,23 @@ fn anchor(vertical: VerticalAlign) -> &'static str {
     }
 }
 
+/// The attributes and the children of the characters of a level of a placeholder (`a:defRPr`): those of the
+/// placeholder, but for what the level changes.
+fn characters(style: &PlaceholderStyle, level: &LevelStyle) -> (String, String) {
+    let mut run = String::new();
+    if let Some(size) = level.size.or(style.size) {
+        run.push_str(&format!(" sz=\"{}\"", hundredths(size)));
+    }
+    if let Some(bold) = style.bold {
+        run.push_str(if bold { " b=\"1\"" } else { " b=\"0\"" });
+    }
+    let mut children = level.color.or(style.color).map(solid).unwrap_or_default();
+    if let Some(font) = &style.font {
+        children.push_str(&format!("<a:latin typeface=\"{}\"/>", xml(font)));
+    }
+    (run, children)
+}
+
 /// The style of a placeholder's text as the first level of a list style: only what the
 /// style sets, so that the rest comes from the master as it does in decker.
 fn level_style(style: &PlaceholderStyle) -> String {
@@ -380,29 +401,26 @@ fn level_style(style: &PlaceholderStyle) -> String {
     let bullet = match style.bullets {
         Some(true) => {
             attributes.push_str(" marL=\"342900\" indent=\"-342900\"");
-            "<a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>"
+            super::lists::bullet(style.mark.as_deref().unwrap_or(super::lists::usual_mark(0)))
         }
-        Some(false) => "<a:buNone/>",
-        None => "",
+        Some(false) => String::from("<a:buNone/>"),
+        None => String::new(),
     };
-    let mut run = String::new();
-    if let Some(size) = style.size {
-        run.push_str(&format!(" sz=\"{}\"", hundredths(size)));
-    }
-    if let Some(bold) = style.bold {
-        run.push_str(if bold { " b=\"1\"" } else { " b=\"0\"" });
-    }
-    let mut children = style.color.map(solid).unwrap_or_default();
-    if let Some(font) = &style.font {
-        children.push_str(&format!("<a:latin typeface=\"{}\"/>", xml(font)));
-    }
+    let (run, children) = characters(style, &LevelStyle::default());
     if attributes.is_empty() && bullet.is_empty() && run.is_empty() && children.is_empty() {
         return String::new();
     }
-    let characters = format!("<a:defRPr{run}>{children}</a:defRPr>");
-    // The deeper levels have the same characters: without them, PowerPoint gives them its own size.
-    let deeper: String = (2..=LEVELS).map(|level| format!("<a:lvl{level}pPr>{characters}</a:lvl{level}pPr>")).collect();
-    format!("<a:lvl1pPr{attributes}>{bullet}{characters}</a:lvl1pPr>{deeper}")
+    // The deeper levels have the same characters, but for what they change: without them, PowerPoint gives them its
+    // own size.
+    let deeper = |level: u8| {
+        let own = style.level(level);
+        let (run, children) = characters(style, &own);
+        let bullet = own.mark.filter(|_| style.bullets == Some(true)).map(|mark| super::lists::bullet(&mark));
+        let tag = format!("a:lvl{}pPr", level + 1);
+        format!("<{tag}>{}<a:defRPr{run}>{children}</a:defRPr></{tag}>", bullet.unwrap_or_default())
+    };
+    let deeper: String = (1..LEVELS).map(deeper).collect();
+    format!("<a:lvl1pPr{attributes}>{bullet}<a:defRPr{run}>{children}</a:defRPr></a:lvl1pPr>{deeper}")
 }
 
 /// The text of the boxes that fill no placeholder and of the tables (`p:defaultTextStyle` of the

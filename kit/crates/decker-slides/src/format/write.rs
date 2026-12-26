@@ -8,8 +8,9 @@ use decker_text::markdown;
 use decker_text::Paint;
 
 use super::records::{
-    AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, NodeRecord, ParagraphRecord,
-    PlaceholderRecord, RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord, VisibilityRecord,
+    AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, LevelRecord, NodeRecord,
+    ParagraphRecord, PlaceholderRecord, RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
+    VisibilityRecord,
 };
 use super::review;
 use crate::animation::Step;
@@ -22,14 +23,14 @@ use crate::shape::Shape;
 use crate::slide::Slide;
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody};
-use crate::theme::{Layout, Placeholder, Theme};
+use crate::theme::{Layout, LevelStyle, Placeholder, Theme};
 
 /// The whole presentation as written.
 pub(super) fn file(presentation: &Presentation) -> FileRecord {
     let meta = &presentation.meta;
     let settings = &presentation.settings;
     FileRecord {
-        format: needs_newer(presentation).then_some(super::FORMAT),
+        format: format_needed(presentation),
         title: markdown::write_on_one_line(&meta.title),
         date: meta.date.clone(),
         language: meta.language.clone(),
@@ -55,53 +56,82 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
     }
 }
 
-/// Whether a presentation has what the first decker does not know: colors of the theme by their role, or a
-/// choice about the plate of a picture, on its slides or on those proposed; or a proposal about its design
-/// or its title block.
-fn needs_newer(presentation: &Presentation) -> bool {
-    let (themes, layouts) = (presentation.themes(), presentation.layouts());
-    let of_theme = |theme: &Theme| {
-        theme.style.quiet.is_some()
-            || theme.elements.iter().any(is_newer)
-            || theme.placeholders.iter().any(|own| own.style.color.is_some_and(themed))
-    };
-    let of_layout = |layout: &Layout| {
-        layout.style.quiet.is_some()
-            || layout.background.is_some_and(themed)
-            || layout.elements.iter().any(is_newer)
-            || layout.placeholders.iter().any(|own| own.style.color.is_some_and(themed))
-    };
-    let of_slide = |slide: &Slide| slide.attrs.background.is_some_and(themed) || slide.elements.iter().any(is_newer);
-    let of_proposal = |one: &Proposal| match &one.what {
-        Proposed::Design { .. } | Proposed::Head { .. } => true,
+/// The format of a presentation with colors of its theme by their role, a choice about the plate of a picture, or a
+/// proposal about its design or its title block.
+const THEMED: u32 = 3;
+
+/// The lowest number of the format that has all a presentation has, on its slides and on those proposed; `None` for
+/// the first, so that every decker reads the file. The highest number ([`super::FORMAT`]) is that of gradients, of
+/// numbered lists and of lists whose levels have their own look.
+fn format_needed(presentation: &Presentation) -> Option<u32> {
+    let slides = presentation.slides().iter().map(of_slide);
+    let themes = presentation.themes().iter().map(of_theme);
+    let layouts = presentation.layouts().iter().map(of_layout);
+    let proposals = presentation.review.proposals.iter().map(of_proposal);
+    slides.chain(themes).chain(layouts).chain(proposals).max().flatten()
+}
+
+/// The format a theme needs.
+fn of_theme(theme: &Theme) -> Option<u32> {
+    let own = [theme.style.quiet.map(|_| THEMED), theme.background.and_then(of_paint)];
+    let placed = theme.placeholders.iter().map(of_placeholder);
+    own.into_iter().chain(placed).chain(theme.elements.iter().map(of_element)).max().flatten()
+}
+
+/// The format a layout needs.
+fn of_layout(layout: &Layout) -> Option<u32> {
+    let own = [layout.style.quiet.map(|_| THEMED), layout.background.and_then(of_paint)];
+    let placed = layout.placeholders.iter().map(of_placeholder);
+    own.into_iter().chain(placed).chain(layout.elements.iter().map(of_element)).max().flatten()
+}
+
+/// The format a placeholder needs.
+fn of_placeholder(own: &Placeholder) -> Option<u32> {
+    let listed = own.style.mark.is_some() || !own.style.levels.is_empty();
+    listed.then_some(super::FORMAT).or(own.style.color.and_then(of_paint))
+}
+
+/// The format a slide needs.
+fn of_slide(slide: &Slide) -> Option<u32> {
+    slide.elements.iter().map(of_element).max().flatten().max(slide.attrs.background.and_then(of_paint))
+}
+
+/// The format a proposal needs.
+fn of_proposal(proposal: &Proposal) -> Option<u32> {
+    match &proposal.what {
+        Proposed::Design { .. } | Proposed::Head { .. } => Some(THEMED),
         Proposed::Add { slide, .. } => of_slide(slide),
-        Proposed::Change { before, slide } => of_slide(before) || of_slide(slide),
-        Proposed::Remove { .. } | Proposed::Move { .. } => false,
-    };
-    presentation.review.proposals.iter().any(of_proposal)
-        || themes.iter().any(of_theme)
-        || layouts.iter().any(of_layout)
-        || presentation.slides().iter().any(of_slide)
-}
-
-/// Whether a paint is a color of the theme.
-fn themed(paint: Paint) -> bool {
-    paint.role().is_some()
-}
-
-/// Whether an element has what [`needs_newer`] looks for.
-fn is_newer(element: &Element) -> bool {
-    let plated = match &element.kind {
-        ElementKind::Picture(one) => one.plate.is_some(),
-        ElementKind::Group(group) => group.elements.iter().any(is_newer),
-        _ => false,
-    };
-    let mut found = plated;
-    // On a copy: the walk is the one that changes colors.
-    if !plated {
-        element.clone().each_paint(&mut |paint| found |= themed(*paint));
+        Proposed::Change { before, slide } => of_slide(before).max(of_slide(slide)),
+        Proposed::Remove { .. } | Proposed::Move { .. } => None,
     }
-    found
+}
+
+/// The format a paint needs.
+fn of_paint(paint: Paint) -> Option<u32> {
+    match paint {
+        Paint::Blend(_) => Some(super::FORMAT),
+        plain => plain.role().map(|_| THEMED),
+    }
+}
+
+/// The format an element needs, with all it holds.
+fn of_element(element: &Element) -> Option<u32> {
+    let numbered = |body: &TextBody| {
+        let numbered = body.paragraphs.iter().any(|own| own.numbers.is_some() || own.start.is_some());
+        numbered.then_some(super::FORMAT)
+    };
+    let mut needed = match &element.kind {
+        ElementKind::Picture(one) => one.plate.map(|_| THEMED),
+        ElementKind::Text(text_box) => numbered(&text_box.body),
+        ElementKind::Shape(shape) => numbered(&shape.body),
+        ElementKind::Group(group) => group.elements.iter().map(of_element).max().flatten(),
+        _ => None,
+    };
+    // On a copy: the walk is the one that changes colors.
+    if needed < Some(super::FORMAT) {
+        element.clone().each_paint(&mut |paint| needed = needed.max(of_paint(*paint)));
+    }
+    needed
 }
 
 /// A color as `#rrggbb`, or by its name in the theme.
@@ -148,6 +178,11 @@ fn style(style: &Style) -> StyleRecord {
     }
 }
 
+/// The look of a level of a list as written.
+fn level(level: &LevelStyle) -> LevelRecord {
+    LevelRecord { size: level.size, color: color(level.color), mark: level.mark.clone() }
+}
+
 /// A placeholder as written.
 fn placeholder(placeholder: &Placeholder) -> PlaceholderRecord {
     let style = &placeholder.style;
@@ -161,6 +196,8 @@ fn placeholder(placeholder: &Placeholder) -> PlaceholderRecord {
         align: style.align,
         bullets: style.bullets,
         vertical: style.vertical,
+        mark: style.mark.clone(),
+        levels: style.levels.iter().map(level).collect(),
         prefix: placeholder.prefix.clone(),
     }
 }
@@ -270,6 +307,8 @@ fn paragraphs(body: &TextBody) -> Vec<ParagraphRecord> {
         text: markdown::write_on_one_line(&paragraph.text),
         align: paragraph.align,
         bullet: paragraph.bullet,
+        numbers: paragraph.numbers.clone(),
+        start: paragraph.start,
         size: paragraph.size,
         font: paragraph.font.clone(),
     };

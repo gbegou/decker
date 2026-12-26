@@ -479,13 +479,19 @@ fn in_full(mut fields: Fields) -> Result<Fields, String> {
     Ok(fields)
 }
 
-/// A paragraph from a line: `- ` starts a bullet, two spaces before it for each level.
+/// A paragraph from a line: `- ` starts a bullet and `1. ` a number, two spaces before it for each level. The number
+/// itself says nothing, as in Markdown: a list counts by itself.
 fn paragraph(line: &str) -> Value {
     let words = line.trim_start();
     let level = (line.len() - words.len()) / 2;
     match words.strip_prefix("- ").or_else(|| words.strip_prefix("* ")) {
         Some(words) => json!({"text": words, "bullet": level.min(8)}),
-        None => json!({"text": words}),
+        None => match words.split_once(". ") {
+            Some((number, words)) if number.len() < 4 && number.parse::<u16>().is_ok() => {
+                json!({"text": words, "bullet": level.min(8), "numbers": "1."})
+            }
+            _ => json!({"text": words}),
+        },
     }
 }
 
@@ -505,6 +511,8 @@ mod tests {
             full["paragraphs"],
             json!([{"text": "The moon"}, {"text": "pulls", "bullet": 0}, {"text": "twice", "bullet": 1}])
         );
+        assert_eq!(paragraph("  2. Low tide"), json!({"text": "Low tide", "bullet": 1, "numbers": "1."}));
+        assert_eq!(paragraph("1905. A year"), json!({"text": "1905. A year"}));
         assert_eq!(full["steps"][0], json!({"at": 0, "opacity": 0.0}));
         assert_eq!(full["steps"][1]["at"], 2);
         assert!(in_full(fields(json!({"appear": "soon"}))).is_err());

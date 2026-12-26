@@ -548,7 +548,7 @@ mod tests {
         zip.write_all(header(Kind::Document, FORMAT + 1).as_bytes()).expect("written");
         zip.finish().expect("written");
         let refused = peek(&file).expect_err("too new").to_string();
-        let why = "was saved by a newer version of decker (format 4). Update decker, then open the file again.";
+        let why = "was saved by a newer version of decker (format 5). Update decker, then open the file again.";
         assert!(refused.ends_with(why), "{refused}");
     }
 

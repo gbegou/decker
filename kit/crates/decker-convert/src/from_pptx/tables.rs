@@ -147,8 +147,8 @@ impl Reader<'_> {
 /// has not in cells.
 fn own_fill(properties: Node<'_, '_>, sheet: &Sheet) -> Option<Option<Paint>> {
     properties.children().filter(Node::is_element).find_map(|fill| match fill.tag_name().name() {
-        "solidFill" => Some(sheet.scheme.paint_in(fill)),
-        "gradFill" => Some(descendant(fill, A, "gs").and_then(|stop| sheet.scheme.paint_in(stop))),
+        "solidFill" => Some(sheet.paint(fill)),
+        "gradFill" => Some(super::backgrounds::gradient(fill, sheet)),
         "noFill" | "blipFill" | "pattFill" | "grpFill" => Some(None),
         _ => None,
     })

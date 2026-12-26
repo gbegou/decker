@@ -12,7 +12,7 @@
 //! `media/`.
 
 use decker_doc::{Crop, Picture};
-use decker_slides::{Changes, Element, ElementAttrs, ElementKind, Mask, PictureBox, Play, Rect, Size, Step, Video};
+use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Video};
 use roxmltree::Node;
 
 use super::shapes::{frame, identity, Read, Space};
@@ -68,37 +68,6 @@ impl Reader<'_> {
         Some(Read { id, attrs, kind: ElementKind::Picture(picture) })
     }
 
-    /// The picture behind a slide, a layout or a master (`a:blipFill` of its `p:bg`), as an element: decker's
-    /// backgrounds are colors. It is to go behind the others. A gradient is one color, reported.
-    pub(super) fn behind_all(&mut self, sheet: &Sheet, tree_node: Option<Node<'_, '_>>) -> Option<Element> {
-        let own = child(child(tree_node?, P, "bg")?, P, "bgPr")?;
-        if child(own, A, "gradFill").is_some() {
-            self.warn(&sheet.place, "pptx.background", "A gradient behind the slide became its first color.");
-        }
-        let fill = child(own, A, "blipFill")?;
-        let blip = child(fill, A, "blip")?;
-        let part = relation(blip, "embed").and_then(|id| self.part_of(sheet, id))?;
-        let source = self.file_of(&part)?;
-        let share = |node: Option<Node<'_, '_>>, name: &str| {
-            node.and_then(|node| number(node, name)).map_or(0.0, |share| share / 100_000.0)
-        };
-        let edges = descendant(fill, A, "fillRect");
-        let (left, top) = (share(edges, "l"), share(edges, "t"));
-        let (across, down) = (1.0 - left - share(edges, "r"), 1.0 - top - share(edges, "b"));
-        let Size { width, height } = self.presentation.settings.size;
-        let rect = Rect::new(left * width, top * height, across * width, down * height);
-        let mut attrs = ElementAttrs { rect, ..ElementAttrs::default() };
-        if let Some(seen) = child(blip, A, "alphaModFix").and_then(|alpha| number(alpha, "amt")) {
-            let changes = Changes { opacity: Some(seen / 100_000.0), ..Changes::default() };
-            attrs.steps.push(Step { changes, ..Step::default() });
-        }
-        let natural = self.package.bytes(&part).and_then(size).map(|size| size.points());
-        let crop = child(fill, A, "srcRect").and_then(|cut| crop(cut, natural));
-        let picture = Picture { source, crop, ..Picture::default() };
-        let kind = ElementKind::Picture(PictureBox { picture, plate: Some(false), ..PictureBox::default() });
-        Some(self.presentation.new_element(attrs, kind))
-    }
-
     /// Whether a picture is filled with white behind what it shows, as decker's plate is.
     fn is_on_white(&self, sheet: &Sheet, properties: Option<Node<'_, '_>>) -> bool {
         let fill = properties.and_then(|properties| child(properties, A, "solidFill"));
@@ -106,7 +75,7 @@ impl Reader<'_> {
     }
 
     /// The part a relationship of the sheet names inside the package.
-    fn part_of(&self, sheet: &Sheet, id: &str) -> Option<String> {
+    pub(super) fn part_of(&self, sheet: &Sheet, id: &str) -> Option<String> {
         let found = sheet.relationships.get(id)?;
         (!found.external).then(|| found.target.clone())
     }
@@ -137,7 +106,7 @@ impl Reader<'_> {
 
 /// What is cut off a picture (`a:srcRect`), in points of its natural size; `None` when
 /// nothing is, or the size is not known.
-fn crop(cut: Node<'_, '_>, natural: Option<(f64, f64)>) -> Option<Crop> {
+pub(super) fn crop(cut: Node<'_, '_>, natural: Option<(f64, f64)>) -> Option<Crop> {
     let (width, height) = natural?;
     let share = |name: &str| number(cut, name).unwrap_or(0.0) / 100_000.0;
     let crop = Crop {

@@ -181,7 +181,7 @@ fn layouts_themes_title_and_settings_change() {
     assert_eq!(after.themes()[1].name, "Sand");
     undone(&presentation, Operation::RemoveTheme { name: "Ocean".into() });
     let theme = Theme {
-        background: Some(decker_text::Color { red: 1, green: 2, blue: 3 }),
+        background: Some(decker_text::Color { red: 1, green: 2, blue: 3 }.into()),
         ..Theme::standard("Ocean", Size::default())
     };
     undone(&presentation, Operation::SetTheme { name: "Ocean".into(), theme });

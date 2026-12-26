@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { colorOf, hexOf, type Rgb } from "../document/fields";
-  import { isTone, partsOf, providedColors, rolesOffered, shownColor, type Tone } from "../slides/colors";
+  import { isBlend, isTone, partsOf, providedColors, rolesOffered, shownColor, type Tone } from "../slides/colors";
   import type { Paint } from "../wire/Paint";
   import type { Role } from "../wire/Role";
   import { say } from "../words/words";
@@ -58,7 +58,7 @@
     bind:this={field}
     aria-label={colors ? say("color.other") : label}
     data-tip={colors ? say("color.other") : undefined}
-    class:unused={colors !== null && typeof value === "string"}
+    class:unused={colors !== null && typeof value === "string" && !isBlend(value)}
     value={hexOf(shown)}
     onchange={(event) => {
       const chosen = colorOf(event.currentTarget.value);

@@ -188,9 +188,30 @@ pub(super) struct PlaceholderRecord {
     /// Where its text sits.
     #[serde(skip_serializing_if = "is_default")]
     pub vertical: Option<VerticalAlign>,
+    /// The sign before a point of the first level.
+    #[serde(skip_serializing_if = "is_default")]
+    pub mark: Option<String>,
+    /// The looks of the levels of a list, from the second.
+    #[serde(skip_serializing_if = "is_default")]
+    pub levels: Vec<LevelRecord>,
     /// The text shown before the slide's own.
     #[serde(skip_serializing_if = "is_default")]
     pub prefix: String,
+}
+
+/// The look of a level of a list as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct LevelRecord {
+    /// The size of its text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub size: Option<f64>,
+    /// The color of its text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub color: Option<String>,
+    /// The sign before each point.
+    #[serde(skip_serializing_if = "is_default")]
+    pub mark: Option<String>,
 }
 
 /// A theme as written.
@@ -330,6 +351,12 @@ pub(super) struct ParagraphRecord {
     /// Its bullet level.
     #[serde(skip_serializing_if = "is_default")]
     pub bullet: Option<u8>,
+    /// Its number instead of a bullet: `1.`, `a)`, `(i)`.
+    #[serde(skip_serializing_if = "is_default")]
+    pub numbers: Option<String>,
+    /// The number it starts at.
+    #[serde(skip_serializing_if = "is_default")]
+    pub start: Option<u32>,
     /// Its size.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,

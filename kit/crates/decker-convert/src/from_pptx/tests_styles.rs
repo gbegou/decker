@@ -8,7 +8,6 @@ use decker_slides::{
 };
 use decker_text::{Color, InlineKind, Paint, Role, Text, Tone};
 
-use super::master::background;
 use super::xml::{A, P, R};
 use super::{read, Imported, Reader, Sheet};
 use crate::from_docx::package::Package;
@@ -27,7 +26,7 @@ fn file(elements: &str, styles: &str, background: Option<Paint>) -> Imported {
     let mut theme = Theme::standard("Sea", Size::default());
     theme.style.accent = Some(ACCENT);
     theme.style.color = Some(color(0, 0, 0));
-    theme.background = Some(color(255, 255, 255));
+    theme.background = Some(color(255, 255, 255).into());
     let mut presentation = Presentation::new();
     let layout = Layout::preset_of("Content", Preset::Content, &theme, Size::default());
     presentation.push_theme(theme);
@@ -278,7 +277,8 @@ fn behind(fill: &str) -> (Option<Element>, Option<Paint>, usize) {
     let relationships = package.relationships("ppt/slides/slide1.xml");
     let sheet = Sheet { relationships, ..Sheet::default() };
     let picture = reader.behind_all(&sheet, Some(tree.root_element()));
-    (picture, background(tree.root_element(), &sheet.scheme), reader.diagnostics.len())
+    let color = reader.background(&sheet, Some(tree.root_element()));
+    (picture, color, reader.diagnostics.len())
 }
 
 #[test]
@@ -296,10 +296,38 @@ fn a_picture_behind_a_slide_is_an_element_behind_the_others() {
 }
 
 #[test]
-fn a_gradient_behind_a_slide_is_its_first_color_and_is_said() {
-    let red = "<a:srgbClr val=\"FF0000\"/>";
-    let found = Some(Paint::Fixed(color(255, 0, 0)));
-    let stops = format!("<a:gradFill><a:gsLst><a:gs pos=\"0\">{red}</a:gs></a:gsLst></a:gradFill>");
-    assert_eq!(behind(&stops), (None, found, 1));
-    assert_eq!(behind(&format!("<a:solidFill>{red}</a:solidFill>")), (None, found, 0));
+fn a_gradient_behind_a_slide_keeps_two_colors_and_says_what_it_lost() {
+    let stop = |at: u32, value: &str| format!("<a:gs pos=\"{at}\"><a:srgbClr val=\"{value}\"/></a:gs>");
+    let fill = |stops: &[String], more: &str| {
+        behind(&format!("<a:gradFill><a:gsLst>{}</a:gsLst>{more}</a:gradFill>", stops.concat()))
+    };
+    let (red, blue) = (stop(0, "FF0000"), stop(100_000, "0000FF"));
+    let down = "<a:lin ang=\"5400000\" scaled=\"0\"/>";
+    let both = Paint::parse("#ff0000 to #0000ff at 90");
+    // The order is that of the places, not that of the file.
+    assert_eq!(fill(&[blue.clone(), red.clone()], down), (None, both, 0));
+    assert_eq!(fill(&[red.clone(), stop(50_000, "00FF00"), blue.clone()], down), (None, both, 1));
+    let first = Some(Paint::Fixed(color(255, 0, 0)));
+    assert_eq!(fill(&[red.clone(), blue], "<a:path path=\"circle\"/>"), (None, first, 1));
+    assert_eq!(fill(std::slice::from_ref(&red), down), (None, first, 0));
+    assert_eq!(behind("<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>"), (None, first, 0));
+}
+
+#[test]
+fn a_color_seen_through_is_mixed_with_the_slide_or_is_none() {
+    let of = |alpha: u32| {
+        let shape = format!(
+            "<p:sp><p:nvSpPr><p:cNvPr id=\"5\" name=\"Veil\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm>\
+             <a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"/><a:solidFill>\
+             <a:srgbClr val=\"FF0000\"><a:alpha val=\"{alpha}\"/></a:srgbClr></a:solidFill></p:spPr></p:sp>"
+        );
+        let blue = Some(color(0, 0, 255).into());
+        match &file(&shape, "", blue).presentation.slides()[0].elements[0].kind {
+            ElementKind::Shape(shape) => shape.fill,
+            _ => panic!("a shape"),
+        }
+    };
+    assert_eq!(of(100_000), Some(color(255, 0, 0).into()));
+    assert_eq!(of(40_000), Some(color(102, 0, 153).into()));
+    assert_eq!(of(0), None, "it would hide what is under it");
 }

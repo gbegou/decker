@@ -83,8 +83,10 @@
 //! | `outline.rs` | SmartArt without its shapes, as Typst |
 //! | `builds.rs` | animations as builds, and transitions |
 
+mod backgrounds;
 mod builds;
 mod charts;
+mod lists;
 mod master;
 mod outline;
 mod pictures;
@@ -104,15 +106,17 @@ mod tests_colors;
 #[cfg(test)]
 mod tests_languages;
 #[cfg(test)]
+mod tests_lists;
+#[cfg(test)]
 mod tests_powerpoint;
 #[cfg(test)]
 mod tests_styles;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
-use decker_slides::{Presentation, Size};
+use decker_slides::{ElementId, Presentation, Size};
 use decker_text::{Color, Paint};
 use roxmltree::Node;
 
@@ -147,6 +151,11 @@ struct Reader<'p> {
     files: Vec<File>,
     /// The name each part of the package was written under, by the part's name.
     written: HashMap<String, String>,
+    /// The pictures that are the background of a master or a layout, which another background takes the place of.
+    behind: HashSet<ElementId>,
+    /// The layouts made for slides that do not take all of theirs, by its name and by what they leave
+    /// (see [`backgrounds::Apart`]).
+    apart: HashMap<(String, bool, bool, Option<String>), String>,
     /// What was not understood.
     diagnostics: Vec<Diagnostic>,
     /// The kinds of things already reported, each said once.
@@ -154,6 +163,9 @@ struct Reader<'p> {
     /// Whether the text being read is in the place of the slide's number, where decker counts by itself.
     in_number: bool,
 }
+
+/// How much of a color shows, at the most, when it is taken for none.
+const HARDLY_SEEN: f64 = 0.1;
 
 /// A part with shapes being read: a slide, a layout or a master.
 #[derive(Default)]
@@ -164,6 +176,8 @@ struct Sheet {
     relationships: HashMap<String, Relationship>,
     /// The colors of its theme.
     scheme: Scheme,
+    /// The name of its theme part, for the backgrounds it names there.
+    theme_part: String,
     /// The placeholders its own placeholders take from: the layout's for a slide (with
     /// the master's under them), the master's for a layout.
     placeholders: Vec<master::Spot>,
@@ -184,6 +198,16 @@ impl Sheet {
     /// (see [`Scheme::softened`]).
     fn softened(&self, holder: Node<'_, '_>) -> Option<Paint> {
         self.scheme.softened(holder, self.under())
+    }
+
+    /// The color inside a shape or of its outline: one that is seen through is mixed with what is behind the slide,
+    /// and one that hardly shows is none, for it would hide what decker draws under it.
+    fn paint(&self, holder: Node<'_, '_>) -> Option<Paint> {
+        match xml::opacity(holder) {
+            shown if shown >= 1.0 => self.scheme.paint_in(holder),
+            shown if shown <= HARDLY_SEEN => None,
+            _ => self.softened(holder),
+        }
     }
 
     /// Whether the part is a slide, and not a layout or a master.
@@ -300,6 +324,8 @@ impl<'p> Reader<'p> {
             layouts: HashMap::new(),
             files: Vec::new(),
             written: HashMap::new(),
+            behind: HashSet::new(),
+            apart: HashMap::new(),
             diagnostics: Vec::new(),
             said: BTreeSet::new(),
             in_number: false,

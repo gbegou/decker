@@ -222,9 +222,15 @@ impl Writer<'_> {
 
 /// A color as a Typst value: `rgb("#003366")`.
 ///
-/// The roles of the theme were given their colors before (see `page.rs`): one left is black.
+/// The roles of the theme were given their colors before (see `page.rs`): one left is black. A gradient is one of
+/// Typst's own, which goes wherever a color does.
 fn color(paint: impl Into<Paint>) -> Value {
-    let color = paint.into().fixed().unwrap_or(decker_slides::BLACK);
+    let paint = paint.into();
+    if let Paint::Blend(blend) = paint {
+        let (from, to) = (color(Paint::from(blend.from)), color(Paint::from(blend.to)));
+        return Value::Call(Call::new("slides.blend").arg(from).arg(to).arg(i64::from(blend.angle)));
+    }
+    let color = paint.fixed().unwrap_or(decker_slides::BLACK);
     Value::Call(Call::new("rgb").arg(color.to_hex()))
 }
 

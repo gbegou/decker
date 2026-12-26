@@ -43,8 +43,9 @@ export type Field =
   /** One of a few values; `null` may be one of them ("none"). */
   | (Common & { kind: "choice"; choices: { value: string | number | null; words: keyof Words }[] })
   /** A color (`Paint`: one of its own or one of the theme's), or none (`null`): a box to tick, and
-      the color. `own`: a color the theme itself gives, which cannot be another of the theme's. */
-  | (Common & { kind: "color"; own?: boolean })
+      the color. `own`: a color the theme itself gives, which cannot be another of the theme's. `blends`: it can
+      be a gradient. */
+  | (Common & { kind: "color"; own?: boolean; blends?: boolean })
   /** The palette of a theme: a few colors, added and taken away at the end. */
   | (Common & { kind: "palette" })
   /** A line (`Stroke`: a color and a width), or none (`null`). */
@@ -66,13 +67,13 @@ export function valueAt(object: unknown, path: string): unknown {
   return value;
 }
 
-/** A copy of an object with another value at a path. The object is not changed. */
+/** A copy of an object with another value at a path, made where it is not there yet. The object is not changed. */
 export function withValue<T>(object: T, path: string, value: unknown): T {
   const copy = structuredClone(object);
   const names = path.split(".");
   const last = names.pop()!;
   let inside = copy as Record<string, unknown>;
-  for (const name of names) inside = inside[name] as Record<string, unknown>;
+  for (const name of names) inside = (inside[name] ??= {}) as Record<string, unknown>;
   inside[last] = value;
   return copy;
 }

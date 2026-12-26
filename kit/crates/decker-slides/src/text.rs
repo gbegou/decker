@@ -2,7 +2,7 @@
 //!
 //! The characters, their styles and the atoms (formulas, citations, notes) are a
 //! [`decker_text::Text`], exactly as in a document. What a slide adds is per paragraph: its
-//! alignment, its bullet, its size and font. A size and a font belong to the paragraph and
+//! alignment, its bullet or number, its size and font. A size and a font belong to the paragraph and
 //! not to the characters, because [`decker_text::CharStyle`] is shared with documents,
 //! whose sizes and fonts come from the layout.
 
@@ -37,6 +37,13 @@ pub struct Paragraph {
     /// Its bullet: `None` for none, `Some(0)` for a first-level bullet, `Some(1)` for a
     /// bullet under it, and so on.
     pub bullet: Option<u8>,
+    /// How the points of a list are numbered, in the place of its bullet: `1.`, `a)`, `(i)`, as a layout of decker
+    /// Write says it; `None` for a bullet. Without a level ([`Paragraph::bullet`]) it says nothing.
+    #[serde(default)]
+    pub numbers: Option<String>,
+    /// The number the point has, where the count starts again or does not start at 1; `None` to count on.
+    #[serde(default)]
+    pub start: Option<u32>,
     /// The size of its characters, in points; `None` for the size of the theme.
     pub size: Option<f64>,
     /// The font of its characters; `None` for the font of the theme.
@@ -47,6 +54,14 @@ impl Paragraph {
     /// A paragraph of plain text, with nothing of its own.
     pub fn plain(text: &str) -> Paragraph {
         Paragraph { text: Text::plain(text), ..Paragraph::default() }
+    }
+
+    /// Puts the paragraph at a level of a list, or out of the list with its number.
+    pub(crate) fn set_bullet(&mut self, level: Option<u8>) {
+        self.bullet = level;
+        if level.is_none() {
+            (self.numbers, self.start) = (None, None);
+        }
     }
 }
 
@@ -66,6 +81,45 @@ impl TextBody {
     /// A body of paragraphs of plain text, one for each line given.
     pub fn plain(lines: &[&str]) -> TextBody {
         TextBody { paragraphs: lines.iter().map(|line| Paragraph::plain(line)).collect(), ..TextBody::default() }
+    }
+
+    /// The number of each paragraph in its list; `None` for one without a number. Each level counts on until a
+    /// paragraph of a level above it, a bullet of its own level or a text outside the list. An empty paragraph
+    /// outside the list is only room: the count goes on after it.
+    ///
+    /// ```
+    /// use decker_slides::{Paragraph, TextBody};
+    ///
+    /// let point = |level, numbers: Option<&str>| Paragraph {
+    ///     bullet: Some(level),
+    ///     numbers: numbers.map(String::from),
+    ///     ..Paragraph::plain("A point")
+    /// };
+    /// let paragraphs = vec![point(0, Some("1.")), point(1, None), point(0, Some("1.")), point(1, Some("a)"))];
+    /// let body = TextBody { paragraphs, ..TextBody::default() };
+    /// assert_eq!(body.counts(), [Some(1), None, Some(2), Some(1)]);
+    /// ```
+    pub fn counts(&self) -> Vec<Option<u32>> {
+        // The list each level is in: how it is numbered, and its last number.
+        let mut lists: Vec<Option<(&str, u32)>> = Vec::new();
+        let mut counts = Vec::new();
+        for paragraph in &self.paragraphs {
+            let Some(level) = paragraph.bullet.map(usize::from) else {
+                if !paragraph.text.is_empty() {
+                    lists.clear();
+                }
+                counts.push(None);
+                continue;
+            };
+            lists.resize(level + 1, None);
+            let before = lists[level];
+            lists[level] = paragraph.numbers.as_deref().map(|numbers| {
+                let next = before.filter(|(same, _)| *same == numbers).map_or(1, |(_, last)| last.saturating_add(1));
+                (numbers, paragraph.start.unwrap_or(next))
+            });
+            counts.push(lists[level].map(|(_, number)| number));
+        }
+        counts
     }
 
     /// The text of all the paragraphs, without styles, one line each: for a label in a

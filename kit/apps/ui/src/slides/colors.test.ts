@@ -3,7 +3,7 @@ import type { Presentation } from "../wire/Presentation";
 import type { SlideLayout } from "../wire/SlideLayout";
 import type { Style } from "../wire/Style";
 import type { Theme } from "../wire/Theme";
-import { colorsOf, colorsUnder, rolesOffered, shownColor, toned } from "./colors";
+import { blendOf, colorsOf, colorsUnder, endsOf, isBlend, rolesOffered, shownColor, toned } from "./colors";
 
 const NONE: Style = { font: null, size: null, color: null, accent: null, quiet: null, palette: [] };
 const RED = { red: 200, green: 0, blue: 0 };
@@ -50,6 +50,17 @@ test("a lighter or darker color is the one the page has, and is offered while in
   const colors = colorsUnder(model, "Night");
   expect(shownColor("accent+40", colors)).toEqual(toned(RED, 40));
   expect(rolesOffered(colors, "accent+40").at(-1)).toBe("accent+40");
+});
+
+test("a gradient is read and written as the file has it, and counts as the color in its middle", () => {
+  const blend = blendOf("accent-20", { red: 255, green: 255, blue: 255 }, 450);
+  expect(blend).toBe("accent-20 to #ffffff at 90");
+  expect(endsOf(blend)).toEqual({ from: "accent-20", to: { red: 255, green: 255, blue: 255 }, angle: 90 });
+  expect([isBlend(blend), isBlend("accent-20"), isBlend(RED)]).toEqual([true, false, false]);
+  const behind = blendOf(RED, NAVY, 0);
+  expect(shownColor(behind, null)).toEqual({ red: 108, green: 14, blue: 23 });
+  expect(colorsOf({ ...theme, background: behind }).dark).toBe(true);
+  expect(rolesOffered(colorsUnder(model, "Night"), blend)).not.toContain(blend);
 });
 
 test("the text is one that is read on the slide, which is dark or not", () => {

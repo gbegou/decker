@@ -152,3 +152,25 @@ fn the_letters_of_an_element_inside_a_group_are_found() {
     let caret = found.element(child_id).unwrap().caret(&Position::paragraph(child_id, 0, 0)).unwrap();
     assert!(caret.x > RECT.x + RECT.width / 2.0, "in the right half of the group: {caret:?}");
 }
+
+#[test]
+fn a_row_of_a_table_is_as_high_as_its_text_needs_and_the_others_share_the_rest() {
+    // Where the text of the first column of each row stands, from the top of the table.
+    let tops = |long: usize| {
+        let mut table = decker_doc::Table::new(4, 2);
+        table.rows.iter_mut().for_each(|row| row[0] = Text::plain("Depth"));
+        table.rows[1][1] = Text::plain(&"deep water ".repeat(long));
+        let (presentation, slide, id) = one(ElementKind::Table(TableBox { table, ..TableBox::default() }), 0.0);
+        let found = letters(&presentation, slide);
+        let element = found.element(id).unwrap();
+        let top = |row| at_caret(element, &Position { element: id, part: Part::Cell { row, column: 0 }, offset: 0 }).y;
+        [top(0), top(1), top(2), top(3)]
+    };
+    let gaps = |tops: [f64; 4]| [tops[1] - tops[0], tops[2] - tops[1], tops[3] - tops[2]];
+    let short = gaps(tops(1));
+    assert!((short[0] - short[1]).abs() < 0.5 && (short[1] - short[2]).abs() < 0.5, "alike: {short:?}");
+    let long = tops(30);
+    let [before, after, last] = gaps(long);
+    assert!((before - after).abs() < 0.5, "the text is in the middle of the high row: {long:?}");
+    assert!(before > short[0] && last < short[2], "{long:?} and {short:?}");
+}

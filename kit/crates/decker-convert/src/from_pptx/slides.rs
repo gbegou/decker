@@ -13,7 +13,8 @@ use decker_slides::{Colors, Element, ElementKind, Layout, Look, Operation, Slide
 use decker_text::Text;
 use roxmltree::Node;
 
-use super::master::{background, placeholder_of, Spot};
+use super::backgrounds::Apart;
+use super::master::{placeholder_of, Spot};
 use super::shapes::{Read, Space};
 use super::xml::{child, children, on, A, P};
 use super::{Reader, Sheet};
@@ -64,6 +65,15 @@ fn said(kind: &ElementKind) -> (std::mem::Discriminant<ElementKind>, Vec<String>
     (std::mem::discriminant(kind), texts.collect())
 }
 
+/// Where a slide is shown. PowerPoint prints a hidden one by default: the nearest is the handout.
+fn visibility(slide: roxmltree::Node) -> Visibility {
+    if slide.attribute("show") == Some("0") {
+        Visibility::HandoutOnly
+    } else {
+        Visibility::Everywhere
+    }
+}
+
 impl Reader<'_> {
     /// The slide of rank `rank` (from 0), from its part, starting the section `section`.
     pub(super) fn slide_part(&mut self, rank: usize, part: &str, section: Option<String>) {
@@ -72,55 +82,56 @@ impl Reader<'_> {
         let Ok(tree) = roxmltree::Document::parse(&text) else { return };
         let root = tree.root_element();
         let relationships = self.package.relationships(part);
-        let layout_part =
-            relationships.values().find(|found| found.kind == "slideLayout").map(|found| found.target.clone());
-        let layout = layout_part.and_then(|name| self.layouts.get(&name).cloned());
+        let related = |kind| relationships.values().find(|found| found.kind == kind).map(|found| found.target.clone());
+        let notes_part = related("notesSlide");
+        let layout = related("slideLayout").and_then(|name| self.layouts.get(&name).cloned());
         let master = layout.as_ref().and_then(|layout| self.masters.get(&layout.master).cloned());
-        let scheme = master.as_ref().map(|master| master.scheme.clone()).unwrap_or_default();
+        let mut scheme = master.as_ref().map(|master| master.scheme.clone()).unwrap_or_default();
         let mut placeholders = layout.as_ref().map(|layout| layout.spots.clone()).unwrap_or_default();
-        let notes_part =
-            relationships.values().find(|found| found.kind == "notesSlide").map(|found| found.target.clone());
+        let theme_part = master.as_ref().map(|master| master.part.clone()).unwrap_or_default();
         let fallback = master.map(|master| master.spots).unwrap_or_default();
         let layout_name = layout.as_ref().and_then(|layout| layout.layout.clone());
-        let mut scheme = scheme;
         // On the blank layout a slide has no theme, and its roles other colors.
         if layout_name.is_none() {
             scheme.roles = Some(Colors::of(&Style::default(), None));
         }
         let tree_node = child(root, P, "cSld");
-        let background = tree_node.and_then(|node| background(node, &scheme));
+        let first = Sheet { place, relationships, scheme, theme_part, ..Sheet::default() };
+        let background = self.background(&first, tree_node);
+        let picture = self.behind_all(&first, tree_node);
         let resolved = layout_name.as_deref().and_then(|name| self.presentation.layout_named(name));
         let layout = resolved.unwrap_or_default();
         let look = self.presentation.look_on(layout.clone(), background);
         placeholders.iter_mut().for_each(|spot| uncolored(spot, &layout, &look));
         let drawn = layout.elements;
-        let plain = Some(look.colors.text).filter(|text| scheme.named("tx1") != Some(*text));
+        let plain = Some(look.colors.text).filter(|text| first.scheme.named("tx1") != Some(*text));
         let behind = Some(look.behind);
-        let layout = layout_name.clone();
-        let sheet = Sheet { place, relationships, scheme, placeholders, fallback, layout, plain, behind };
+        let sheet = Sheet { placeholders, fallback, layout: layout_name.clone(), plain, behind, ..first };
         let attrs = SlideAttrs {
             name: tree_node.and_then(|node| node.attribute("name")).unwrap_or_default().to_string(),
             layout: layout_name,
             section,
             background,
             transition: self.transition(&sheet, root),
-            // PowerPoint prints a hidden slide by default: the nearest is the handout.
-            visibility: if root.attribute("show") == Some("0") {
-                Visibility::HandoutOnly
-            } else {
-                Visibility::Everywhere
-            },
+            visibility: visibility(root),
             ..SlideAttrs::default()
         };
         let shapes = tree_node.and_then(|node| child(node, P, "spTree"));
         let nodes = shapes.map(super::xml::elements).unwrap_or_default();
         let mut reads = self.shapes(&sheet, &nodes, &Space::SLIDE);
+        let mut apart = Apart { covers: background.is_some() || picture.is_some(), hides: false, picture };
         if on(root, "showMasterSp") == Some(false) {
+            let count = reads.len();
             reads.retain(|read| !drawn.iter().any(|own| is_copy(read, own, rank + 1)));
+            // decker's own export hides what it wrote on the slide itself; else the slide does without it.
+            apart.hides = count == reads.len();
         }
         self.timing(&sheet, root, &mut reads);
         let mut slide = self.presentation.new_slide(attrs);
-        slide.elements = self.behind_all(&sheet, tree_node).into_iter().collect();
+        if let Some(other) = slide.attrs.layout.as_deref().and_then(|name| self.layout_apart(name, &mut apart)) {
+            slide.attrs.layout = Some(other);
+        }
+        slide.elements = apart.picture.into_iter().collect();
         slide.elements.extend(reads.into_iter().map(|read| self.presentation.new_element(read.attrs, read.kind)));
         if look.is_dark() {
             slide.elements.iter_mut().for_each(super::pictures::plate_said);

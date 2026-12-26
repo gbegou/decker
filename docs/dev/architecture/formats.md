@@ -59,7 +59,17 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
   through is mixed with the background. On the way out the cells say their colors and no style is named.
 - The words of a shape take the color of the shape's style (`a:fontRef`): white, most often.
 - The picture behind a slide, a layout or a master (`a:blipFill` of `p:bg`) is an element at the back, since decker's
-  backgrounds are colors. A slide with a background of its own over such a master shows the picture still.
+  backgrounds are colors. A slide with a background of its own, or that hides the shapes of its master (`showMasterSp`), must
+  not show them: it uses a variant of its layout, named after it ("Title Slide 2"), without that picture or those shapes
+  (`from_pptx/backgrounds.rs`). Slides with the same needs share one.
+- A gradient (`a:gradFill`) keeps its first and last color and its angle, both ways, in a shape, behind a slide and on the
+  master, also when it is one the theme part keeps for backgrounds (`p:bgRef`). Colors in between and circles are lost, and said.
+- The numbers of a list are `a:buAutoNum` both ways, with `startAt` where the count does not go on; the patterns are those of
+  Typst (`1.`, `a)`, `(i)`; table `NUMBERINGS` of `pptx/lists.rs`). The sign, the size and the color of each level of a list are
+  in the text styles of the master (`p:bodyStyle`, levels 1 to 5) and in those of a layout's placeholders.
+- A color seen through (`a:alpha`) is mixed with the background of the slide. At 10% or less it is no fill, since a flat color
+  would hide what is under it.
+- An object of another program (`p:oleObj`) is read as the picture PowerPoint keeps of it.
 - The number of the slide is `{{slide}}` on a layout, and on a slide in the layout's place for it; elsewhere on a slide, where
   decker does not count, it is the number the file shows.
 - In Wingdings and Symbol the letters show signs: they become the signs (`symbol_fonts.rs`, for Word too).

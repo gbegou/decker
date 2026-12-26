@@ -210,12 +210,23 @@
 // Text
 // ---------------------------------------------------------------------------------------
 
-// One paragraph of a text box: its alignment, its bullet level (`none` for none), and
-// the size and font it sets for itself (`none` for those of the box).
-#let paragraph(align: left, bullet: none, size: none, font: none, body) = {
+// A gradient from one color to another, going right at 0 degrees and down at 90. Its colors are
+// mixed as PowerPoint mixes them, so that a slide looks the same in both.
+#let blend(from, to, angle) = gradient.linear(from, to, angle: angle * 1deg, space: rgb)
+
+// The number of a point of a list, in a room as wide for 1 as for 9, so that the texts of its
+// points start under one another.
+#let point-number(number) = context box(width: calc.max(measure(number).width, 1.1em.to-absolute()), number)
+
+// One paragraph of a text box: its alignment, its bullet level (`none` for none), the sign or
+// the number before it (`mark`, `none` for the usual sign of the level; `numbered` for a number),
+// and the size, font and color it sets for itself (`none` for those of the box).
+#let paragraph(align: left, bullet: none, mark: none, numbered: false, size: none, font: none, color: none, body) = {
   set text(size: size) if size != none
+  set text(fill: color) if color != none
   let shown = if bullet == none { body } else {
-    list(marker: bullets.at(calc.rem(bullet, bullets.len())), indent: bullet * 1.2em, body)
+    let sign = if mark == none { bullets.at(calc.rem(bullet, bullets.len())) } else { mark }
+    list(marker: if numbered { point-number(sign) } else { [#sign] }, indent: bullet * 1.2em, body)
   }
   std.align(align, in-font(font, shown))
 }
@@ -368,7 +379,21 @@
 // Tables, formulas, Typst, outlines
 // ---------------------------------------------------------------------------------------
 
-// A table filling its box. `cells` are in reading order, each `(row:, colspan:, rowspan:,
+// The heights of the rows of a table: `natural` is what the text of each needs, `total` the height of
+// the box. The rows are as high as one another where they can be; one whose text needs more takes it,
+// and the others share what is left. A table that needs more than its box goes past its foot, as in
+// PowerPoint: a text that is seen is better than one cell written over another.
+#let row-heights(natural, total) = {
+  let (left, others) = (total, natural.len())
+  for height in natural.sorted().rev() {
+    if height * others <= left { break }
+    (left, others) = (left - height, others - 1)
+  }
+  let share = if others > 0 { calc.max(0pt, left) / others } else { 0pt }
+  natural.map(height => calc.max(height, share))
+}
+
+// A table filling its box. `cells` are in reading order, each `(row:, column:, colspan:, rowspan:,
 // fill:, body:, there:)` (a cell not `there` keeps its room, unseen); `widths` and `aligns` are per column; the first `header` rows take the
 // accent and bold text of the color `head`, unless a cell has a color of its own.
 #let table-box(
@@ -388,26 +413,44 @@
   set text(size: size) if size != none
   set text(fill: color) if color != none
   let accent = if accent == none { default-accent } else { accent }
-  let cell-of(cell) = {
+  let cell-of(cell, rowspan: 1, ..place) = {
     let is-head = cell.row < header
     let fill = if cell.fill != none { cell.fill } else if is-head { accent } else { none }
     let body = if is-head { text(fill: head, weight: "bold", cell.body) } else { cell.body }
     // Between two filled cells that touch, screens show a pale hair: a line of the same
     // color covers it, where the table has no lines of its own.
     let edge = if stroke == none and fill != none { (stroke: 0.5pt + fill) } else { (:) }
-    if cell.there { table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: fill, ..edge, body) } else {
-      table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: none, stroke: none, hide(body))
-    }
+    let look = if cell.there { (fill: fill, ..edge) } else { (fill: none, stroke: none) }
+    table.cell(colspan: cell.colspan, rowspan: rowspan, ..place, ..look, if cell.there { body } else { hide(body) })
   }
-  let made = table(
+  let made(rows, cells) = table(
     columns: if widths.len() == columns { widths } else { (1fr,) * columns },
-    rows: (1fr,) * rows,
+    rows: rows,
     align: (if aligns.len() == columns { aligns } else { (left,) * columns }).map(align => align + horizon),
     stroke: stroke,
     inset: (x: 7pt, y: 4pt),
-    ..cells.map(cell-of),
+    ..cells,
   )
-  captioned(block(width: 100%, height: 100%, made), caption: caption)
+  let filling = layout(size => {
+    // What a cell needs, or several beside one another, in the width of their columns.
+    let needed(cells) = if cells.len() == 0 { 0pt } else {
+      measure(made(auto, cells.map(cell => cell-of(cell, x: cell.column, y: 0))), width: size.width).height
+    }
+    let natural = range(rows).map(row => needed(cells.filter(cell => cell.row == row and cell.rowspan == 1)))
+    let tall = cells.filter(cell => cell.rowspan > 1).map(cell => (cell, needed((cell,))))
+    let heights = row-heights(natural, size.height)
+    // Where the text of a cell over several rows needs more than they have, the last of them gives it.
+    for (cell, height) in tall {
+      let last = calc.min(cell.row + cell.rowspan, rows) - 1
+      let missing = height - heights.slice(cell.row, last + 1).sum()
+      if missing > 0pt { heights.at(last) += missing }
+    }
+    let alike = heights.all(height => height == heights.first())
+    made(if alike and heights.sum() <= size.height + 0.01pt { (1fr,) * rows } else { heights }, cells.map(cell => {
+      cell-of(cell, rowspan: cell.rowspan)
+    }))
+  })
+  captioned(block(width: 100%, height: 100%, filling), caption: caption)
 }
 
 // A displayed formula, centered in its box and made smaller if it does not fit. `alt` says it

@@ -24,6 +24,10 @@ pub enum ParagraphChange {
     Align(Align),
     /// The bullet: `None` for none, `Some(0)` for a first level.
     Bullet(Option<u8>),
+    /// How it is numbered (`1.`, `a)`): `None` for a bullet. A paragraph outside a list comes into one.
+    Numbers(Option<String>),
+    /// The number the count starts again at; `None` to count on.
+    Start(Option<u32>),
     /// The size of the characters, in points; `None` for the theme's.
     Size(Option<f64>),
     /// The font; `None` for the theme's.
@@ -35,7 +39,14 @@ impl ParagraphChange {
     fn make(&self, paragraph: &mut Paragraph) {
         match self {
             ParagraphChange::Align(align) => paragraph.align = *align,
-            ParagraphChange::Bullet(bullet) => paragraph.bullet = *bullet,
+            ParagraphChange::Bullet(bullet) => paragraph.set_bullet(*bullet),
+            ParagraphChange::Numbers(numbers) => {
+                paragraph.numbers.clone_from(numbers);
+                if numbers.is_some() {
+                    paragraph.bullet = paragraph.bullet.or(Some(0));
+                }
+            }
+            ParagraphChange::Start(start) => paragraph.start = *start,
             ParagraphChange::Size(size) => paragraph.size = *size,
             ParagraphChange::Font(font) => paragraph.font.clone_from(font),
         }

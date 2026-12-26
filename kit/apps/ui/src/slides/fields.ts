@@ -8,6 +8,7 @@ import type { ParagraphChange } from "../wire/ParagraphChange";
 import type { SlideAttrs } from "../wire/SlideAttrs";
 import type { SlideChange } from "../wire/SlideChange";
 import type { SlideParagraph } from "../wire/SlideParagraph";
+import type { SlideSelection } from "../wire/SlideSelection";
 import { VISIBILITIES } from "./visibility";
 
 /** The place, size and rotation of any element: fields of `ElementAttrs`. */
@@ -46,7 +47,7 @@ export const TEXT_BOX: Group[] = [
     fields: [
       ...BODY,
       { kind: "check", path: "body.shrink", words: "inspect.shrink" },
-      { kind: "color", path: "fill", words: "inspect.fill" },
+      { kind: "color", path: "fill", words: "inspect.fill", blends: true },
       { kind: "stroke", path: "stroke", words: "inspect.stroke" },
     ],
   },
@@ -69,7 +70,7 @@ export const SHAPE: Group[] = [
           { value: "Path", words: "slideShape.path" },
         ],
       },
-      { kind: "color", path: "fill", words: "inspect.fill" },
+      { kind: "color", path: "fill", words: "inspect.fill", blends: true },
       { kind: "stroke", path: "stroke", words: "inspect.stroke" },
       ...BODY,
     ],
@@ -186,6 +187,22 @@ export const PARAGRAPHS: Group[] = [
           { value: 2, words: "inspect.bullet3" },
         ],
       },
+      {
+        kind: "choice",
+        path: "numbers",
+        words: "inspect.numbers",
+        choices: [
+          { value: null, words: "inspect.noNumbers" },
+          { value: "1.", words: "inspect.numbers1" },
+          { value: "1)", words: "inspect.numbers1b" },
+          { value: "a.", words: "inspect.numbersA" },
+          { value: "a)", words: "inspect.numbersAb" },
+          { value: "i.", words: "inspect.numbersI" },
+          { value: "A.", words: "inspect.numbersUpper" },
+          { value: "I.", words: "inspect.numbersRoman" },
+        ],
+      },
+      { kind: "decimal", path: "start", words: "inspect.startAt", min: 1, max: 9999, nullable: true },
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
       { kind: "font", path: "font", words: "inspect.font", hint: "inspect.themeFont", nullable: true },
     ],
@@ -207,7 +224,7 @@ export const THEME: Group[] = [
     title: "inspect.design",
     fields: [
       ...STYLE,
-      { kind: "color", path: "background", words: "inspect.background", own: true },
+      { kind: "color", path: "background", words: "inspect.background", own: true, blends: true },
       { kind: "palette", path: "style.palette", words: "inspect.palette" },
     ],
   },
@@ -215,7 +232,7 @@ export const THEME: Group[] = [
 
 /** A layout: what it changes of its theme. Its background can be one of the theme's colors. */
 export const LAYOUT_STYLE: Group[] = [
-  { title: "inspect.design", fields: [...STYLE, { kind: "color", path: "background", words: "inspect.background" }] },
+  { title: "inspect.design", fields: [...STYLE, { kind: "color", path: "background", words: "inspect.background", blends: true }] },
 ];
 
 /** Where a placeholder of a layout stands: fields of `Placeholder`. */
@@ -238,6 +255,9 @@ export const PLACEHOLDER_FIELDS: Group = {
     { kind: "color", path: "style.color", words: "inspect.textColor" },
     { kind: "check", path: "style.bold", words: "placeholder.bold" },
     { kind: "check", path: "style.bullets", words: "placeholder.bullets" },
+    { kind: "text", path: "style.mark", words: "placeholder.mark", nullable: true },
+    { kind: "decimal", path: "style.levels.0.size", words: "placeholder.size2", min: 1, max: 400, nullable: true },
+    { kind: "text", path: "style.levels.0.mark", words: "placeholder.mark2", nullable: true },
     { kind: "text", path: "prefix", words: "placeholder.prefix", hint: "placeholder.prefixHint" },
   ],
 };
@@ -256,7 +276,7 @@ export const SLIDE: Group[] = [
       { kind: "text", path: "name", words: "inspect.slideName" },
       { kind: "text", path: "section", words: "inspect.section", nullable: true },
       { kind: "text", path: "subsection", words: "inspect.subsection", nullable: true },
-      { kind: "color", path: "background", words: "inspect.background" },
+      { kind: "color", path: "background", words: "inspect.background", blends: true },
       { kind: "choice", path: "visibility", words: "inspect.visibility", choices: VISIBILITIES },
     ],
   },
@@ -293,11 +313,20 @@ export function slideChanges(before: SlideAttrs, after: SlideAttrs): SlideChange
   return changes;
 }
 
+/** The rank of the paragraph whose options are shown: the first of those selected; 0 when the whole text is. */
+export function paragraphOf(selection: SlideSelection | null | undefined): number {
+  if (selection?.type !== "Text") return 0;
+  const ranks = [selection.value.from.part, selection.value.to.part].flatMap((part) => (part.type === "Paragraph" ? [part.value] : []));
+  return ranks.length ? Math.min(...ranks) : 0;
+}
+
 /** The changes of paragraphs that turn the options of a paragraph into others. */
 export function paragraphChanges(before: SlideParagraph, after: SlideParagraph): ParagraphChange[] {
   const changes: ParagraphChange[] = [];
   if (before.align !== after.align) changes.push({ type: "Align", value: after.align });
   if (before.bullet !== after.bullet) changes.push({ type: "Bullet", value: after.bullet });
+  if (before.numbers !== after.numbers) changes.push({ type: "Numbers", value: after.numbers });
+  if (before.start !== after.start) changes.push({ type: "Start", value: after.start === null ? null : Math.round(after.start) });
   if (before.size !== after.size) changes.push({ type: "Size", value: after.size });
   if (before.font !== after.font) changes.push({ type: "Font", value: after.font });
   return changes;

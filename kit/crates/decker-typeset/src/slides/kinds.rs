@@ -153,6 +153,7 @@ impl Writer<'_> {
                 self.texts.print_notes(printing);
                 cells.push(Value::dict([
                     ("row", row.into()),
+                    ("column", column.into()),
                     ("colspan", columns.into()),
                     ("rowspan", rows.into()),
                     ("fill", maybe_color(table_box.fill(row, column))),

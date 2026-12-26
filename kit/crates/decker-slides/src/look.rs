@@ -124,6 +124,9 @@ impl Reading<'_> {
             if let Some(other) = own.style.color.filter(|_| !covered).and_then(|color| self.other(color)) {
                 own.style.color = Some(other.into());
             }
+            for level in own.style.levels.iter_mut().filter(|_| !covered) {
+                level.color = level.color.map(|color| self.other(color).map_or(color, Paint::from));
+            }
         }
         for rank in 0..layout.elements.len() {
             let (under, rest) = layout.elements.split_at_mut(rank);

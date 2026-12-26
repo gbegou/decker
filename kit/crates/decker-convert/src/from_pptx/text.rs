@@ -108,6 +108,11 @@ impl Reader<'_> {
                 return text;
             }
         }
+        let list = |paragraph: &Node<'_, '_>| {
+            let properties = child(*paragraph, A, "pPr");
+            (super::lists::level(properties), super::lists::numbered(properties))
+        };
+        let points: Vec<_> = paragraphs.iter().map(list).collect();
         for paragraph in paragraphs {
             let mut read = self.paragraph(sheet, paragraph, inherit);
             // In a placeholder with a color, the color of the other texts is a choice.
@@ -116,18 +121,21 @@ impl Reader<'_> {
             }
             text.paragraphs.push(read);
         }
+        super::lists::number_points(&mut text, &points);
         text
     }
 
     /// One paragraph.
     pub(super) fn paragraph(&mut self, sheet: &Sheet, node: Node<'_, '_>, inherit: &PlaceholderStyle) -> Paragraph {
         let properties = child(node, A, "pPr");
-        let level = properties.and_then(|properties| number(properties, "lvl")).unwrap_or(0.0).clamp(0.0, 8.0) as u8;
-        let mut bullet = (inherit.bullets == Some(true)).then_some(level);
+        let level = super::lists::level(properties);
+        // A deeper level may have a sign where the first has none, or room and no sign.
+        let of_level = inherit.level(level).mark.filter(|_| level > 0);
+        let mut bullet = (inherit.bullets == Some(true) || of_level.is_some()).then_some(level);
         for mark in properties.into_iter().flat_map(|properties| properties.children().filter(Node::is_element)) {
             match mark.tag_name().name() {
                 "buChar" | "buAutoNum" | "buBlip" => bullet = Some(level),
-                "buNone" => bullet = None,
+                "buNone" if of_level.as_deref() != Some("") => bullet = None,
                 _ => {}
             }
         }
@@ -150,6 +158,7 @@ impl Reader<'_> {
             bullet,
             size: common.size,
             font: common.font,
+            ..Paragraph::default()
         }
     }
 

@@ -14,10 +14,11 @@
 //! ([`Theme::as_layout`]).
 
 use decker_doc::Align;
-use decker_text::{Color, Paint, Role};
+use decker_text::{Paint, Role};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::colors::Colors;
 use crate::element::Element;
 use crate::geometry::{Rect, Size};
 use crate::style::Style;
@@ -42,6 +43,59 @@ pub struct PlaceholderStyle {
     pub bullets: Option<bool>,
     /// Where the text sits in the box.
     pub vertical: Option<VerticalAlign>,
+    /// The sign before a point of the first level, `None` for the usual one (`•`).
+    #[serde(default)]
+    pub mark: Option<String>,
+    /// How the deeper points of a list look, from the second level; a level not in it looks as the first.
+    #[serde(default)]
+    pub levels: Vec<LevelStyle>,
+}
+
+/// How the points of one level of a list look, where they do not look as those of the first.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct LevelStyle {
+    /// The size of the text, in points.
+    pub size: Option<f64>,
+    /// The color of the text.
+    pub color: Option<Paint>,
+    /// The sign before each point, `None` for the usual one of the level.
+    pub mark: Option<String>,
+}
+
+impl LevelStyle {
+    /// This look, with what it leaves unset taken from `fallback`.
+    fn over(&self, fallback: &LevelStyle) -> LevelStyle {
+        LevelStyle {
+            size: self.size.or(fallback.size),
+            color: self.color.or(fallback.color),
+            mark: self.mark.clone().or_else(|| fallback.mark.clone()),
+        }
+    }
+}
+
+/// The looks of the levels, each with what it leaves unset taken from the same level of `fallback`.
+fn levels_over(own: &[LevelStyle], fallback: &[LevelStyle]) -> Vec<LevelStyle> {
+    let nothing = LevelStyle::default();
+    let at = |levels: &[LevelStyle], rank: usize| levels.get(rank).unwrap_or(&nothing).clone();
+    (0..own.len().max(fallback.len())).map(|rank| at(own, rank).over(&at(fallback, rank))).collect()
+}
+
+/// The looks of the levels without what `fallback` says already, and without the last ones that then say nothing.
+fn levels_without(own: &[LevelStyle], fallback: &[LevelStyle]) -> Vec<LevelStyle> {
+    let own_part = |(rank, own): (usize, &LevelStyle)| {
+        let nothing = LevelStyle::default();
+        let base = fallback.get(rank).unwrap_or(&nothing);
+        LevelStyle {
+            size: own.size.filter(|size| Some(*size) != base.size),
+            color: own.color.filter(|color| Some(*color) != base.color),
+            mark: own.mark.clone().filter(|mark| Some(mark) != base.mark.as_ref()),
+        }
+    };
+    let mut left: Vec<LevelStyle> = own.iter().enumerate().map(own_part).collect();
+    while left.last().is_some_and(|last| *last == LevelStyle::default()) {
+        left.pop();
+    }
+    left
 }
 
 impl PlaceholderStyle {
@@ -55,6 +109,8 @@ impl PlaceholderStyle {
             align: self.align.or(fallback.align),
             bullets: self.bullets.or(fallback.bullets),
             vertical: self.vertical.or(fallback.vertical),
+            mark: self.mark.clone().or_else(|| fallback.mark.clone()),
+            levels: levels_over(&self.levels, &fallback.levels),
         }
     }
 
@@ -69,6 +125,16 @@ impl PlaceholderStyle {
             align: self.align.filter(|align| *align != fallback.align.unwrap_or_default()),
             bullets: self.bullets.filter(|bullets| *bullets != fallback.bullets.unwrap_or_default()),
             vertical: self.vertical.filter(|vertical| *vertical != fallback.vertical.unwrap_or_default()),
+            mark: self.mark.clone().filter(|mark| Some(mark) != fallback.mark.as_ref()),
+            levels: levels_without(&self.levels, &fallback.levels),
+        }
+    }
+
+    /// The look of the points of a level of a list, from 0, where it is not that of the text: for the first, its sign.
+    pub fn level(&self, level: u8) -> LevelStyle {
+        match usize::from(level).checked_sub(1) {
+            None => LevelStyle { mark: self.mark.clone(), ..LevelStyle::default() },
+            Some(rank) => self.levels.get(rank).cloned().unwrap_or_default(),
         }
     }
 }
@@ -121,8 +187,8 @@ pub struct Theme {
     pub name: String,
     /// The fonts and colors.
     pub style: Style,
-    /// The background color; `None` for white.
-    pub background: Option<Color>,
+    /// The background; `None` for white. Its colors are its own: it is what gives the theme's background.
+    pub background: Option<Paint>,
     /// Elements drawn on every slide of its layouts (unless a layout hides them), under
     /// the layout's own.
     pub elements: Vec<Element>,
@@ -354,7 +420,8 @@ impl Layout {
             let alone = self.resolved(Some(old));
             let mut alone = Layout { theme: None, elements: self.elements.clone(), ..alone };
             // Its style has the colors of the theme now, but for the background, which a style has not.
-            if let Some(background) = old.background {
+            if old.background.is_some() {
+                let background = Colors::of(&old.style, Some(old)).background;
                 alone.each_paint(&mut |paint| {
                     *paint = match *paint {
                         Paint::Theme(Role::Background) => Paint::Fixed(background),
@@ -397,7 +464,7 @@ impl Layout {
             name: self.name.clone(),
             theme: self.theme.clone(),
             style: self.style.over(&theme.style),
-            background: self.background.or(theme.background.map(Paint::Fixed)),
+            background: self.background.or(theme.background),
             elements,
             placeholders: self.placeholders.iter().map(|placeholder| placeholder.over(theme)).collect(),
             hide_theme_elements: false,
@@ -412,7 +479,7 @@ mod tests {
     #[test]
     fn a_layout_takes_from_its_theme_what_it_does_not_set() {
         let mut theme = Theme::standard("Ocean", Size::default());
-        theme.background = Some(Color { red: 0, green: 0, blue: 64 });
+        theme.background = Some(decker_text::Color { red: 0, green: 0, blue: 64 }.into());
         theme.style.font = Some("Fira Sans".into());
         let mut layout = Layout::preset("Content", Preset::Content, Size::default());
         layout.theme = Some("Ocean".into());
@@ -420,7 +487,7 @@ mod tests {
         // The layout's body says nothing of its own: it is the theme's body.
         layout.placeholders[1].style = PlaceholderStyle { size: Some(30.0), ..PlaceholderStyle::default() };
         let resolved = layout.resolved(Some(&theme));
-        assert_eq!(resolved.background, theme.background.map(Paint::Fixed));
+        assert_eq!(resolved.background, theme.background);
         assert_eq!((resolved.style.font.as_deref(), resolved.style.size), (Some("Fira Sans"), Some(20.0)));
         let body = &resolved.placeholders[1].style;
         assert_eq!((body.size, body.bullets), (Some(30.0), Some(true)));

@@ -20,6 +20,15 @@ align: Align,
  */
 bullet: number | null, 
 /**
+ * How the points of a list are numbered, in the place of its bullet: `1.`, `a)`, `(i)`, as a layout of decker
+ * Write says it; `None` for a bullet. Without a level ([`Paragraph::bullet`]) it says nothing.
+ */
+numbers: string | null, 
+/**
+ * The number the point has, where the count starts again or does not start at 1; `None` to count on.
+ */
+start: number | null, 
+/**
  * The size of its characters, in points; `None` for the size of the theme.
  */
 size: number | null, 

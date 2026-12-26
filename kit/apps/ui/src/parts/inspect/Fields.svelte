@@ -10,6 +10,7 @@
   import type { Paint } from "../../wire/Paint";
   import { say } from "../../words/words";
   import ColorField from "../ColorField.svelte";
+  import BlendField from "./BlendField.svelte";
 
   interface Props {
     /** The object the fields show. */
@@ -123,7 +124,9 @@
             />
             <span>{say(field.words)}</span>
           </label>
-          {#if color}
+          {#if color && field.blends}
+            <BlendField value={color} label={say(field.words)} own={field.own} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
+          {:else if color}
             <ColorField value={color} label={say(field.words)} own={field.own} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
           {/if}
         </div>

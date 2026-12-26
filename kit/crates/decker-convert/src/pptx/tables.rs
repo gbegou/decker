@@ -12,8 +12,9 @@ use decker_doc::Align;
 use decker_slides::TableBox;
 
 use super::elements::Placed;
+use super::lists::paragraph_properties;
 use super::markup::{emu, frame, hundredths, solid, Orientation};
-use super::text::{paragraph_properties, RunDefaults};
+use super::text::RunDefaults;
 use super::{Part, Writer};
 
 impl Writer<'_> {

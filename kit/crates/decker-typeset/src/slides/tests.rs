@@ -257,7 +257,7 @@ fn typst_markup_can_name_the_colors_of_the_theme() {
 fn a_caption_is_in_the_color_of_the_slides_text() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Night", presentation.settings.size);
-    theme.background = Some(Color { red: 16, green: 20, blue: 32 });
+    theme.background = Some(Color { red: 16, green: 20, blue: 32 }.into());
     theme.style.color = Some(Color { red: 230, green: 235, blue: 245 });
     presentation.push_theme(theme);
     let slide = presentation.push_slide(SlideAttrs { layout: Some("Night".into()), ..SlideAttrs::default() });
@@ -408,7 +408,7 @@ fn builds_give_one_page_a_click_and_hide_what_is_not_yet_shown() {
 fn a_theme_gives_the_background_and_a_footer_with_the_number_of_each_slide() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Ocean", presentation.settings.size);
-    theme.background = Some(Color { red: 244, green: 248, blue: 251 });
+    theme.background = Some(Color { red: 244, green: 248, blue: 251 }.into());
     let footer = TextBox { body: TextBody::plain(&["{{slide}} / {{slides}} {{section}}"]), ..TextBox::default() };
     theme.elements.push(
         presentation.new_element(ElementAttrs { rect: RECT, ..ElementAttrs::default() }, ElementKind::Text(footer)),
@@ -576,4 +576,33 @@ fn the_notes_are_printed_under_the_slide_and_a_mistake_in_them_does_not_stop_the
     // The page is a sheet of paper, not a slide.
     let (width, height) = done.compiled.page_size(0).expect("a page");
     assert!(width < height);
+}
+
+#[test]
+fn a_list_has_the_signs_and_the_numbers_of_its_levels() {
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Ocean", presentation.settings.size);
+    theme.background = decker_text::Paint::parse("#ffffff to #dde8f4 at 90");
+    let body = theme.placeholders.iter_mut().find(|own| own.name == "body").expect("a body");
+    let color = decker_text::Paint::parse("accent");
+    body.style.levels = vec![decker_slides::LevelStyle { size: Some(17.0), color, mark: Some("→".into()) }];
+    presentation.push_theme(theme);
+    let slide = presentation.push_slide(SlideAttrs { layout: Some("Ocean".into()), ..SlideAttrs::default() });
+    let point = |level, numbers: Option<&str>| Paragraph {
+        bullet: Some(level),
+        numbers: numbers.map(String::from),
+        ..Paragraph::plain("Point")
+    };
+    let paragraphs = vec![point(0, Some("(a)")), point(1, None), point(0, Some("(a)"))];
+    let body = TextBody { paragraphs, ..TextBody::default() };
+    let kind = ElementKind::Text(TextBox { placeholder: Some("body".into()), body, ..TextBox::default() });
+    presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..ElementAttrs::default() }, kind);
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(source.contains("bullet: 0, mark: \"(a)\", numbered: true"), "{source}");
+    assert!(source.contains("bullet: 0, mark: \"(b)\", numbered: true"), "{source}");
+    assert!(
+        source.contains("bullet: 1, mark: \"→\", numbered: false, color: rgb(\"#1f4e8c\"), size: 17pt"),
+        "{source}"
+    );
+    assert!(source.contains("background: slides.blend(rgb(\"#ffffff\"), rgb(\"#dde8f4\"), 90)"), "{source}");
 }

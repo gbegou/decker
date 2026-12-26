@@ -18,6 +18,7 @@ slide made on that theme: "Title slide", "Title and content". Change one, and ev
 - The **variables** are filled in on each slide: `{{slide}}` is its number, `{{section}}` its section.
 - Under **Style**: font, size, colors, background. The **Text size** of the theme is that of the texts and the
   formulas; tables are a quarter smaller; a title has its own, under **Placeholders**.
+- Also under **Placeholders**, for lists: the **Bullet sign** (`▪`, `→`…), and the size and the sign of the second level.
 
 ## The colors of the theme
 

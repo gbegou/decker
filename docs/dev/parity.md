@@ -258,7 +258,7 @@ Kit paths are under `kit/`.
 | Typing on the slide (caret, words, mouse) | `docs/src/text.md` | **has**: `decker-session/src/slides/typing.rs` |
 | Bold, italic (and underline, strike) of a selection | `text.md` | **has**: Stage's Format menu |
 | Size, color, font of selected characters | `text.md`, lines 27–31 | **partly**: font and size by paragraph in the panel; color of characters not offered |
-| Paragraph alignment, bullets by level | `text.md` | **has**: `inspect.align`, `inspect.bullet*` |
+| Paragraph alignment, bullets by level | `text.md` | **has**: `inspect.align`, `inspect.bullet*`; numbers too (`inspect.numbers*`) |
 | Vertical alignment, shrink on overflow | `text.md`, lines 36–48 | **has**: `inspect.vertical`, `inspect.shrink` |
 | Fill and outline of boxes and shapes | `text.md`, line 50 | **has**: `inspect.fill`, `inspect.stroke` |
 | Theme palette swatches in the style bar | `text.md`, line 50 | **missing**: `Style::palette` in the model, not shown |

@@ -119,7 +119,7 @@ fn the_title_block_and_settings_come_back() {
 fn themes_and_layouts_come_back() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Ocean", Size::default());
-    theme.background = Some(color("#f4f8fb"));
+    theme.background = Some(color("#f4f8fb").into());
     theme.style =
         Style { font: Some("Fira Sans".into()), palette: vec![color("#003366"), color("#cc0000")], ..Style::default() };
     theme.placeholders[0].prefix = "{{section}}: ".into();
@@ -162,6 +162,8 @@ fn body() -> TextBody {
         bullet: Some(1),
         size: Some(18.0),
         font: Some("Lato".into()),
+        numbers: Some("a)".into()),
+        start: Some(3),
     };
     TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: VerticalAlign::Bottom, shrink: true }
 }
@@ -306,6 +308,15 @@ fn what_cannot_be_read_says_why() {
 }
 
 #[test]
+fn a_table_written_without_its_columns_keeps_its_words() {
+    let source = "[[slides]]\n[[slides.elements]]\ntype = \"table\"\nrows = [[\"Run\", \"Seen\"], [\"1\"]]\n";
+    let found = read(source, &BTreeSet::new()).expect("read");
+    let ElementKind::Table(found) = &found.slides()[0].elements[0].kind else { panic!("a table") };
+    assert_eq!((found.table.columns.len(), found.table.rows[0][1].to_plain()), (2, String::from("Seen")));
+    assert_eq!(found.table.rows[1].len(), 2, "a short row is filled");
+}
+
+#[test]
 fn an_acronym_is_told_from_a_citation() {
     let source = "width = 1.0\nheight = 1.0\n[[slides]]\nnotes = \"@cfd and @knuth1984\"\n";
     let acronyms = BTreeSet::from(["cfd".to_string()]);
@@ -380,6 +391,14 @@ fn a_presentation_painted_with_its_theme_says_its_format_first() {
     let group = Group { elements: vec![toned.new_element(ElementAttrs::default(), shape("accent+40"))] };
     toned.push_element(&slide, ElementAttrs::default(), ElementKind::Group(group));
     assert_eq!(first(&toned), "format = 3");
+    let mut blended = presentation.clone();
+    blended.push_element(&slide, ElementAttrs::default(), shape("#1f4e8c to #ffffff at 90"));
+    assert_eq!(first(&blended), "format = 4");
+    let mut numbered = presentation.clone();
+    let paragraphs = vec![Paragraph { bullet: Some(0), numbers: Some("1.".into()), ..Paragraph::plain("x") }];
+    let body = TextBody { paragraphs, ..TextBody::default() };
+    numbered.push_element(&slide, ElementAttrs::default(), ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    assert_eq!(first(&numbered), "format = 4");
     let mut plated = presentation.clone();
     let picture = PictureBox { plate: Some(false), ..PictureBox::default() };
     plated.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
@@ -392,9 +411,9 @@ fn a_presentation_painted_with_its_theme_says_its_format_first() {
 #[test]
 fn a_file_of_a_newer_decker_is_refused_with_what_to_do() {
     for more in ["", "sparkle = true\n"] {
-        let source = format!("# A talk\nformat = 4\n{more}width = 960.0\nheight = 540.0\n");
+        let source = format!("# A talk\nformat = 5\n{more}width = 960.0\nheight = 540.0\n");
         let said = read(&source, &BTreeSet::new()).expect_err("too new").to_string();
-        assert!(said.contains("newer version of decker (format 4). Update decker"), "{said}");
+        assert!(said.contains("newer version of decker (format 5). Update decker"), "{said}");
     }
     let said = read("format = 3\nsparkle = true\n", &BTreeSet::new()).expect_err("a wrong name").to_string();
     assert!(said.contains("sparkle"), "{said}");

@@ -18,6 +18,11 @@ export const exceptions: Partial<Record<Name, Exception>> = {
     rules: ["length"],
     reason: "Figures and tables are numbered by section together: naming one of them only would be wrong.",
   },
+  "inspect.numbers1": { rules: ["stop"], reason: "The stop is part of the number, as the list shows it." },
+  "inspect.numbersA": { rules: ["stop"], reason: "The stop is part of the number, as the list shows it." },
+  "inspect.numbersI": { rules: ["stop"], reason: "The stop is part of the number, as the list shows it." },
+  "inspect.numbersUpper": { rules: ["stop"], reason: "The stop is part of the number, as the list shows it." },
+  "inspect.numbersRoman": { rules: ["stop"], reason: "The stop is part of the number, as the list shows it." },
   "manager.compare.change": {
     rules: ["length"],
     reason: "The title of a proposal says that nothing is changed yet, and which entry it is about.",

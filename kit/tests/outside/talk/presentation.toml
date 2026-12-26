@@ -1,3 +1,4 @@
+format = 4
 title = "Why the sea *rises*"
 date = "2026-12-09"
 bibliography = ["references.bib"]
@@ -16,7 +17,7 @@ name = "Ana Lopes"
 # every slide, with the number of the slide and its section.
 [[themes]]
 name = "Ocean"
-background = "#f4f8fb"
+background = "#f4f8fb to #dde8f4 at 90"
 
 [themes.style]
 color = "#1b2a3a"
@@ -35,6 +36,8 @@ color = "#0b3d5c"
 name = "body"
 rect = [57.6, 129.6, 844.8, 367.2]
 size = 24.0
+mark = "–"
+levels = [{ size = 20.0, color = "quiet", mark = "→" }, { size = 18.0 }]
 
 [[themes.elements]]
 type = "text"
@@ -235,6 +238,48 @@ type = "picture"
 rect = [500.0, 130.0, 300.0, 200.0]
 source = "flux.svg"
 alt = "Flux"
+
+# A gradient behind the slide and in a shape, a numbered list, and a table with a row higher than the others.
+[[slides]]
+layout = "Title and content"
+background = "accent+80 to #ffffff at 45"
+
+[[slides.elements]]
+type = "text"
+rect = [57.6, 129.6, 400.0, 367.2]
+placeholder = "body"
+
+[[slides.elements.paragraphs]]
+text = "Fill the tank"
+bullet = 0
+numbers = "1."
+
+[[slides.elements.paragraphs]]
+text = "to one meter"
+bullet = 1
+numbers = "a)"
+
+[[slides.elements.paragraphs]]
+text = "Start the paddle"
+bullet = 0
+numbers = "1."
+
+[[slides.elements.paragraphs]]
+text = "Read the gauge"
+bullet = 0
+numbers = "(i)"
+start = 5
+
+[[slides.elements]]
+type = "shape"
+rect = [500.0, 130.0, 160.0, 80.0]
+fill = "color2 to accent-25 at 270"
+
+[[slides.elements]]
+type = "table"
+rect = [500.0, 240.0, 400.0, 150.0]
+header_rows = 1
+rows = [["Run", "What was seen"], ["1", "The wave breaks against the wall, comes back, and meets the next one in the middle of the tank."], ["2", "Nothing"]]
 
 [[slides]]
 layout = "Title slide"

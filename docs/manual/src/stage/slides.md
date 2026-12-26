@@ -26,6 +26,9 @@ clicked.
 the paragraph has a bullet. The panel sets the bullet, the size, the alignment. **Shrink to fit** makes long text smaller rather
 than let it run out of its box.
 
+For a numbered list, choose **Numbers** in the panel: 1. 2. 3., a) b) c), and others. Each point counts on from the one
+before it, at its own level. To start elsewhere than at 1, type the **First number** of the point.
+
 The Format menu has the same styles as decker Write, with the same keys: superscript, highlight, color, links.
 
 ### A formula or a citation inside a text

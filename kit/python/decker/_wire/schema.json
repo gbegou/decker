@@ -934,6 +934,10 @@
       ],
       "type": "object"
     },
+    "Blend": {
+      "pattern": "^\\S+ to \\S+ at [0-9]{1,3}$",
+      "type": "string"
+    },
     "Block": {
       "properties": {
         "attrs": {
@@ -10008,6 +10012,34 @@
     "Length": {
       "type": "string"
     },
+    "LevelStyle": {
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Paint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "LibraryChange": {
       "oneOf": [
         {
@@ -13602,6 +13634,9 @@
         },
         {
           "$ref": "#/$defs/Tone"
+        },
+        {
+          "$ref": "#/$defs/Blend"
         }
       ]
     },
@@ -13643,6 +13678,46 @@
             "value": {
               "format": "uint8",
               "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Numbers",
+              "type": "string"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Start",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint32",
               "minimum": 0,
               "type": [
                 "integer",
@@ -14300,6 +14375,20 @@
           ]
         },
         "font": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "levels": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LevelStyle"
+          },
+          "type": "array"
+        },
+        "mark": {
+          "default": null,
           "type": [
             "string",
             "null"
@@ -19656,10 +19745,26 @@
             "null"
           ]
         },
+        "numbers": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "size": {
           "format": "double",
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "start": {
+          "default": null,
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
             "null"
           ]
         },
@@ -21078,7 +21183,7 @@
         "background": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Color"
+              "$ref": "#/$defs/Paint"
             },
             {
               "type": "null"

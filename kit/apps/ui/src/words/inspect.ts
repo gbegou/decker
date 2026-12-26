@@ -5,6 +5,9 @@ import { command, empty, error, heading, hint, label, name, option, status, type
 
 export const inspect = {
   // Fields of the panels drawn from a description (parts/inspect/Fields.svelte).
+  "fields.gradient": label("Gradient"),
+  "fields.secondColor": label("Second color"),
+  "fields.angle": label("Angle (°)"),
   "fields.lineWidth": label("Line width (pt)"),
   "fields.addColor": command("Add color"),
   "fields.removeColor": command("Remove last color"),
@@ -110,6 +113,16 @@ export const inspect = {
   "inspect.bullet1": label("First level"),
   "inspect.bullet2": label("Second level"),
   "inspect.bullet3": label("Third level"),
+  "inspect.numbers": label("Numbers"),
+  "inspect.noNumbers": option("None"),
+  "inspect.numbers1": option("1. 2. 3."),
+  "inspect.numbers1b": option("1) 2) 3)"),
+  "inspect.numbersA": option("a. b. c."),
+  "inspect.numbersAb": option("a) b) c)"),
+  "inspect.numbersI": option("i. ii. iii."),
+  "inspect.numbersUpper": option("A. B. C."),
+  "inspect.numbersRoman": option("I. II. III."),
+  "inspect.startAt": label("First number"),
   "inspect.font": label("Font"),
   "inspect.themeFont": option("Theme font"),
   "inspect.builds": heading("Builds"),

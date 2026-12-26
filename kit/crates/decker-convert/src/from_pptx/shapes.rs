@@ -344,6 +344,12 @@ impl Reader<'_> {
             }
             return Some(Read { id, attrs, kind });
         }
+        // An object of another program (a drawing, a formula) comes with the picture PowerPoint shows of it.
+        if let Some(picture) = data.and_then(|data| descendant(data, P, "pic")) {
+            let read = self.picture(sheet, picture, space)?;
+            self.once(&sheet.place, "pptx.object", "An object of another program was replaced with its picture.");
+            return Some(Read { id: identity(node).0, ..read });
+        }
         let what = if uri.contains("chart") {
             "A chart of a kind decker does not read"
         } else if uri.contains("diagram") {
@@ -359,15 +365,14 @@ impl Reader<'_> {
     }
 
     /// The color inside a shape (`a:solidFill` in its properties, else the theme's fill
-    /// its style names); `None` for none. A gradient is its first color.
+    /// its style names); `None` for none.
     pub(super) fn fill(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> Option<Paint> {
         let properties = node.children().find(|candidate| is(*candidate, P, "spPr") || is(*candidate, P, "grpSpPr"));
         if let Some(properties) = properties {
             for fill in properties.children().filter(Node::is_element) {
                 match fill.tag_name().name() {
                     "noFill" => return None,
-                    "solidFill" => return sheet.scheme.paint_in(fill),
-                    "gradFill" => return descendant(fill, A, "gs").and_then(|stop| sheet.scheme.paint_in(stop)),
+                    "solidFill" | "gradFill" => return self.paint_of(sheet, fill),
                     "blipFill" | "pattFill" | "grpFill" => return None,
                     _ => {}
                 }
@@ -387,7 +392,8 @@ impl Reader<'_> {
                 return None;
             }
             if let Some(fill) = child(line, A, "solidFill") {
-                return sheet.scheme.paint_in(fill).map(|color| Stroke { color, width });
+                // An outline that hardly shows stays: decker draws a line of its own on a shape with nothing at all.
+                return sheet.paint(fill).or_else(|| sheet.softened(fill)).map(|color| Stroke { color, width });
             }
         }
         let reference = child(child(node, P, "style")?, A, "lnRef")?;

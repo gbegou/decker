@@ -14,14 +14,15 @@
 //! (`Requires="a14"`), and with the formulas' sources for the others, as PowerPoint does.
 
 use decker_slides::{
-    Element, ElementKind, Formula, Group, Layout, Outline, Paragraph, PathNode, Rect, Shape, ShapeKind, TextBody,
-    TextBox, TypstBox, VerticalAlign,
+    Element, ElementKind, Formula, Group, Layout, Outline, Paragraph, PathNode, PlaceholderStyle, Rect, Shape,
+    ShapeKind, TextBody, TextBox, TypstBox, VerticalAlign,
 };
 use decker_text::{CharStyle, Color, Paint, Text};
 
+use super::lists::paragraph_properties;
 use super::looks::aligned;
 use super::markup::{emu, fill, frame, geometry, outline, xml, Orientation};
-use super::text::{paragraph_properties, with_run_properties, RunDefaults, CODE_FONT};
+use super::text::{with_run_properties, RunDefaults, CODE_FONT};
 use super::{Part, Writer};
 use crate::pptx::master::placeholder_tag;
 
@@ -168,7 +169,9 @@ impl Writer<'_> {
         // A placeholder has its color from its layout.
         let own = if tag.is_some() { self.placeholder_text(part, name) } else { part.text };
         let free = std::mem::replace(&mut part.text, own);
+        part.list = style;
         let text = self.body(part, "p:txBody", &body);
+        part.list = PlaceholderStyle::default();
         part.text = free;
         format!(
             "<p:sp><p:nvSpPr>{}{kind}</p:nvSpPr><p:spPr>{}{}{}{}</p:spPr>{text}</p:sp>",

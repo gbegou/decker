@@ -19,14 +19,17 @@
 
 use decker_doc::Align;
 use decker_slides::{
-    Colors, Element, Layout, Placeholder, PlaceholderStyle, Rect, Style, Theme, VerticalAlign, DEFAULT_QUIET, WHITE,
+    Colors, Element, Layout, LevelStyle, Placeholder, PlaceholderStyle, Rect, Style, Theme, VerticalAlign,
+    DEFAULT_QUIET, WHITE,
 };
 use decker_text::{Color, Paint, Role};
 use roxmltree::Node;
 
+use super::lists::mark;
 use super::shapes::Space;
 use super::xml::{child, children, descendant, number, on, relation, Scheme, A, P};
 use super::{Reader, Sheet};
+use crate::pptx::lists::usual_mark;
 use crate::pptx::markup::{OFFICE, OWN_COLORS};
 
 /// A placeholder as the slides find it: by its kind and index, with its decker name,
@@ -53,6 +56,8 @@ pub(super) struct Master {
     pub theme: String,
     /// The colors of its theme part.
     pub scheme: Scheme,
+    /// The name of that part.
+    pub part: String,
     /// Its placeholders.
     pub spots: Vec<Spot>,
 }
@@ -118,6 +123,14 @@ impl TextStyles {
     }
 }
 
+/// The placeholder of a layout, with the place and the look of the master's of its kind where it says none.
+fn over_master(spot: &Spot, of_master: &[Spot]) -> Spot {
+    match of_master.iter().find(|base| base.kind == spot.kind) {
+        Some(base) => Spot { rect: spot.rect.or(base.rect), style: spot.style.over(&base.style), ..spot.clone() },
+        None => spot.clone(),
+    }
+}
+
 impl Reader<'_> {
     /// A slide master, as a theme with its elements and placeholders, then its layouts.
     pub(super) fn master_part(&mut self, part: &str) {
@@ -127,7 +140,8 @@ impl Reader<'_> {
         let root = tree.root_element();
         let relationships = self.package.relationships(part);
         let theme_part = relationships.values().find(|found| found.kind == "theme").map(|found| found.target.clone());
-        let mut theme_part = theme_part.map(|name| self.theme_part(&name)).unwrap_or_default();
+        let theme_name = theme_part.unwrap_or_default();
+        let mut theme_part = if theme_name.is_empty() { ThemePart::default() } else { self.theme_part(&theme_name) };
         if let Some(map) = child(root, P, "clrMap") {
             theme_part.scheme.map(map.attributes().map(|one| (one.name(), one.value())));
         }
@@ -136,11 +150,14 @@ impl Reader<'_> {
         let mut theme = Theme { name: self.unique_theme(&theme_part.name), ..Theme::default() };
         theme.style = theme_style(&styles.other, &theme_part);
         let slide_node = child(root, P, "cSld");
-        theme.background = slide_node.and_then(|node| master_background(node, &theme_part.scheme));
+        let mut sheet = Sheet { place, relationships, scheme: theme_part.scheme.clone(), ..Sheet::default() };
+        sheet.theme_part.clone_from(&theme_name);
+        // White is what slides have anyway.
+        theme.background = self.background(&sheet, slide_node).filter(|behind| *behind != Paint::Fixed(WHITE));
         // From here on the colors of the theme are the roles they have in it.
         theme_part.scheme.roles = Some(Colors::of(&theme.style, Some(&theme)));
         let styles = text_styles(root, &theme_part.scheme);
-        let sheet = Sheet { place, relationships, scheme: theme_part.scheme.clone(), ..Sheet::default() };
+        sheet.scheme = theme_part.scheme.clone();
         let (spots, others) = self.spots(&sheet, slide_node, true);
         for spot in &spots {
             let base = styles.of(&spot.kind);
@@ -165,7 +182,7 @@ impl Reader<'_> {
             .collect();
         let name = theme.name.clone();
         self.presentation.push_theme(theme);
-        let master = Master { theme: name, scheme: theme_part.scheme, spots };
+        let master = Master { theme: name, scheme: theme_part.scheme, part: theme_name, spots };
         self.masters.insert(part.to_string(), master);
         // The layouts come after: each one is read over its master.
         let layouts = child(root, P, "sldLayoutIdLst").into_iter().flat_map(|list| children(list, P, "sldLayoutId"));
@@ -193,6 +210,7 @@ impl Reader<'_> {
             place,
             relationships,
             scheme: master.scheme.clone(),
+            theme_part: master.part.clone(),
             placeholders: master.spots.clone(),
             ..Sheet::default()
         };
@@ -205,15 +223,7 @@ impl Reader<'_> {
             }
         }
         // Where the layout says nothing, its placeholders stand and look as the master's.
-        let spots: Vec<Spot> = own
-            .iter()
-            .map(|spot| match master.spots.iter().find(|base| base.kind == spot.kind) {
-                Some(base) => {
-                    Spot { rect: spot.rect.or(base.rect), style: spot.style.over(&base.style), ..spot.clone() }
-                }
-                None => spot.clone(),
-            })
-            .collect();
+        let spots = own.iter().map(|spot| over_master(spot, &master.spots)).collect();
         let blank = name.is_empty() && root.attribute("type") == Some("blank");
         let used_as = if blank {
             None
@@ -223,7 +233,7 @@ impl Reader<'_> {
             let mut layout = Layout {
                 name: self.unique_layout(&name),
                 theme: Some(master.theme.clone()),
-                background: tree_node.and_then(|node| background(node, &sheet.scheme)),
+                background: self.background(&sheet, tree_node),
                 hide_theme_elements: on(root, "showMasterSp") == Some(false),
                 ..Layout::default()
             };
@@ -237,6 +247,9 @@ impl Reader<'_> {
                 layout.placeholders.push(placeholder);
             }
             layout.elements = self.elements_of(&sheet, tree_node, &others);
+            let is_picture = layout.elements.first().is_some_and(|first| self.behind.contains(&first.id));
+            let has_own = is_picture || layout.background.is_some();
+            self.settle_background(&mut layout, has_own);
             let name = layout.name.clone();
             self.presentation.push_layout(layout);
             Some(name)
@@ -319,7 +332,7 @@ impl Reader<'_> {
     }
 
     /// A name for a layout that no layout has yet.
-    fn unique_layout(&self, name: &str) -> String {
+    pub(super) fn unique_layout(&self, name: &str) -> String {
         let name = if name.is_empty() { "Layout" } else { name };
         unique(name, |candidate| self.presentation.layout(candidate).is_some())
     }
@@ -388,10 +401,9 @@ fn spot_name(kind: &str, own: &str, bodies: &mut usize, master: bool) -> String 
     }
 }
 
-/// The style of a body's text: the first level of its list style, and where it sits.
+/// The style of a body's text: its list style, and where it sits.
 fn body_style(body: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
-    let level = child(body, A, "lstStyle").and_then(|list| child(list, A, "lvl1pPr"));
-    let mut style = level.map(|level| level_style(level, scheme)).unwrap_or_default();
+    let mut style = child(body, A, "lstStyle").map(|list| list_style(list, scheme)).unwrap_or_default();
     let anchor = child(body, A, "bodyPr").and_then(|properties| properties.attribute("anchor"));
     style.vertical = anchor.map(vertical);
     style
@@ -422,7 +434,10 @@ fn level_style(level: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
     let mut style = PlaceholderStyle { align: level.attribute("algn").map(align), ..PlaceholderStyle::default() };
     for bullet in level.children().filter(Node::is_element) {
         match bullet.tag_name().name() {
-            "buChar" | "buAutoNum" | "buBlip" => style.bullets = Some(true),
+            "buChar" | "buAutoNum" | "buBlip" => {
+                style.bullets = Some(true);
+                style.mark = mark(level);
+            }
             "buNone" => style.bullets = Some(false),
             _ => {}
         }
@@ -436,13 +451,36 @@ fn level_style(level: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
     style
 }
 
-/// The master's text styles, at their first level.
+/// How many levels of a list are read: as many as PowerPoint shows in the placeholders of its layouts.
+const LEVELS: u8 = 5;
+
+/// The style of a list style: that of its first level, and what the deeper ones change in it.
+fn list_style(list: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
+    let level = |rank: u8| child(list, A, &format!("lvl{rank}pPr")).map(|level| level_style(level, scheme));
+    let mut style = level(1).unwrap_or_default();
+    for rank in 2..=LEVELS {
+        let own = level(rank).unwrap_or_default();
+        // A level without a sign, in a list that has them, is text under a point.
+        let bare = (own.bullets == Some(false) && style.bullets == Some(true)).then(String::new);
+        let look = LevelStyle {
+            size: own.size.filter(|size| Some(*size) != style.size),
+            color: own.color.filter(|color| Some(*color) != style.color),
+            mark: own.mark.or(bare),
+        };
+        style.levels.push(look);
+    }
+    while style.levels.last().is_some_and(|last| *last == LevelStyle::default()) {
+        style.levels.pop();
+    }
+    // The usual sign is no choice.
+    style.mark = style.mark.filter(|mark| mark != usual_mark(0));
+    style
+}
+
+/// The master's text styles.
 fn text_styles(root: Node<'_, '_>, scheme: &Scheme) -> TextStyles {
     let Some(styles) = child(root, P, "txStyles") else { return TextStyles::default() };
-    let first = |tag: &str| {
-        let level = child(styles, P, tag).and_then(|style| child(style, A, "lvl1pPr"));
-        level.map(|level| level_style(level, scheme)).unwrap_or_default()
-    };
+    let first = |tag: &str| child(styles, P, tag).map(|style| list_style(style, scheme)).unwrap_or_default();
     TextStyles { title: first("titleStyle"), body: first("bodyStyle"), other: first("otherStyle") }
 }
 
@@ -475,30 +513,15 @@ fn theme_style(other: &PlaceholderStyle, theme: &ThemePart) -> Style {
 /// A text style without what the theme's style says already, and without fonts that
 /// name the theme part's: what is left is the placeholder's own.
 fn minus(style: &PlaceholderStyle, theme: &Style) -> PlaceholderStyle {
+    let chosen = |own: &Paint| *own != Paint::Theme(Role::Text) && own.fixed() != theme.color;
+    let level = |own: &LevelStyle| LevelStyle { color: own.color.filter(chosen), ..own.clone() };
     PlaceholderStyle {
+        levels: style.levels.iter().map(level).collect(),
         size: style.size.filter(|size| Some(*size) != theme.size),
-        color: style.color.filter(|own| *own != Paint::Theme(Role::Text) && own.fixed() != theme.color),
+        color: style.color.filter(chosen),
         font: style.font.clone().filter(|font| !font.starts_with('+') && Some(font) != theme.font.as_ref()),
         ..style.clone()
     }
-}
-
-/// The background color of a slide, a layout or a master (`p:bg` in `p:cSld`): one of
-/// its own (`p:bgPr`) only; a reference to the theme's backgrounds is none. Of a gradient, the first color.
-pub(super) fn background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Paint> {
-    let properties = child(child(tree_node, P, "bg")?, P, "bgPr")?;
-    let gradient = || child(properties, A, "gradFill").and_then(|fill| descendant(fill, A, "gs"));
-    scheme.paint_in(child(properties, A, "solidFill").or_else(gradient)?)
-}
-
-/// The background of a master. One that refers to the theme's backgrounds is that color; white, which
-/// slides have anyway, is none.
-fn master_background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
-    let referred = || {
-        let reference = child(child(tree_node, P, "bg")?, P, "bgRef")?;
-        scheme.color_in(reference).filter(|color| *color != WHITE)
-    };
-    background(tree_node, scheme).and_then(Paint::fixed).or_else(referred)
 }
 
 #[cfg(test)]

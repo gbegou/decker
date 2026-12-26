@@ -8,13 +8,13 @@
 
 use decker_doc::{Align, Crop, Merge, Picture, Table};
 use decker_slides::{
-    CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
-    Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point, Presentation, Rect, References,
-    Reveal, RevealBy, Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox, TextBody, TextBox,
-    Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
+    CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, LevelStyle, Mask,
+    Outline, Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point, Presentation, Rect,
+    References, Reveal, RevealBy, Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox,
+    TextBody, TextBox, Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
 };
 use decker_text::markdown::{self, Names};
-use decker_text::{Color, Text};
+use decker_text::{Blend, BlendEnd, Color, Paint, Text};
 use proptest::prelude::*;
 
 /// A text: read from random characters, many of them signs of Markdown, then kept only if
@@ -70,8 +70,13 @@ fn align() -> impl Strategy<Value = Align> {
 
 /// The text of a box.
 pub fn body() -> impl Strategy<Value = TextBody> {
-    let paragraph = (text(), align(), proptest::option::of(0u8..3), proptest::option::of(number()))
-        .prop_map(|(text, align, bullet, size)| Paragraph { text, align, bullet, size, font: None });
+    let numbers = proptest::option::of(one_of(&["1.", "a)", "(i)"]));
+    let start = proptest::option::of(1u32..30);
+    let paragraph = (text(), align(), proptest::option::of(0u8..3), proptest::option::of(number()), numbers, start)
+        .prop_map(|(text, align, bullet, size, numbers, start)| {
+            let paragraph = Paragraph { text, align, bullet, size, ..Paragraph::default() };
+            Paragraph { numbers, start, ..paragraph }
+        });
     let vertical = prop_oneof![Just(VerticalAlign::Top), Just(VerticalAlign::Middle), Just(VerticalAlign::Bottom)];
     (proptest::collection::vec(paragraph, 0..3), vertical, any::<bool>())
         .prop_map(|(paragraphs, align, shrink)| TextBody { paragraphs, align, shrink })
@@ -234,11 +239,15 @@ pub fn element() -> impl Strategy<Value = (ElementAttrs, ElementKind)> {
 /// A theme of a name.
 fn theme(name: &'static str) -> impl Strategy<Value = Theme> {
     (color(), proptest::option::of(number()), proptest::option::of(rect())).prop_map(move |(background, size, rect)| {
+        let level = LevelStyle { size, color: background.map(Paint::Fixed), mark: Some("–".into()) };
         let style = PlaceholderStyle { size, bold: Some(true), ..PlaceholderStyle::default() };
+        let style = PlaceholderStyle { mark: Some("▪".into()), levels: vec![level], ..style };
+        let to = BlendEnd::Fixed(Color { red: 9, green: 8, blue: 7 });
+        let behind = |from| Paint::Blend(Blend { from: BlendEnd::Fixed(from), to, angle: 45 });
         Theme {
             name: name.into(),
             style: Style { font: Some("Lato".into()), palette: background.into_iter().collect(), ..Style::default() },
-            background,
+            background: background.map(behind),
             elements: Vec::new(),
             placeholders: vec![Placeholder { name: "title".into(), rect, style, prefix: "{{section}}".into() }],
         }

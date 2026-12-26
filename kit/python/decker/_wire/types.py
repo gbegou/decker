@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "4b401ec8c1b6616a"
+SCHEMA_FINGERPRINT = "35eb4b4d1e6308cb"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -283,6 +283,9 @@ class BlankPage(_BlankPage_Optional):
     height: float
     index: int
     width: float
+
+
+Blend = str
 
 
 class Block(t.TypedDict):
@@ -3277,6 +3280,16 @@ class LayoutProposal(_LayoutProposal_Optional):
 Length = str
 
 
+class _LevelStyle_Optional(t.TypedDict, total=False):
+    color: t.Optional["Paint"]
+    mark: t.Optional[str]
+    size: t.Optional[float]
+
+
+class LevelStyle(_LevelStyle_Optional):
+    pass
+
+
 LibraryChange_RenameKeyword_Value = t.TypedDict("LibraryChange_RenameKeyword_Value", {"from": str, "to": str})
 
 
@@ -4398,7 +4411,7 @@ class PageView(_PageView_Optional):
     width: float
 
 
-Paint = t.Union["Color", "Role", "Tone"]
+Paint = t.Union["Color", "Role", "Tone", "Blend"]
 
 
 class Paragraph(t.TypedDict):
@@ -4415,6 +4428,16 @@ class ParagraphChange_Bullet(t.TypedDict):
     value: t.Optional[int]
 
 
+class ParagraphChange_Numbers(t.TypedDict):
+    type: t.Literal["Numbers"]
+    value: t.Optional[str]
+
+
+class ParagraphChange_Start(t.TypedDict):
+    type: t.Literal["Start"]
+    value: t.Optional[int]
+
+
 class ParagraphChange_Size(t.TypedDict):
     type: t.Literal["Size"]
     value: t.Optional[float]
@@ -4425,7 +4448,7 @@ class ParagraphChange_Font(t.TypedDict):
     value: t.Optional[str]
 
 
-ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Size", "ParagraphChange_Font"]
+ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Numbers", "ParagraphChange_Start", "ParagraphChange_Size", "ParagraphChange_Font"]
 
 
 class Part_Body(t.TypedDict):
@@ -4615,6 +4638,8 @@ class _PlaceholderStyle_Optional(t.TypedDict, total=False):
     bullets: t.Optional[bool]
     color: t.Optional["Paint"]
     font: t.Optional[str]
+    levels: t.List["LevelStyle"]
+    mark: t.Optional[str]
     size: t.Optional[float]
     vertical: t.Optional["VerticalAlign"]
 
@@ -6235,7 +6260,9 @@ class SlidePage(t.TypedDict):
 class _SlideParagraph_Optional(t.TypedDict, total=False):
     bullet: t.Optional[int]
     font: t.Optional[str]
+    numbers: t.Optional[str]
     size: t.Optional[float]
+    start: t.Optional[int]
 
 
 class SlideParagraph(_SlideParagraph_Optional):
@@ -6636,7 +6663,7 @@ class TextShown(_TextShown_Optional):
 
 
 class _Theme_Optional(t.TypedDict, total=False):
-    background: t.Optional["Color"]
+    background: t.Optional["Paint"]
 
 
 class Theme(_Theme_Optional):

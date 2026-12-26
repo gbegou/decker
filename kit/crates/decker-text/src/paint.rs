@@ -1,4 +1,4 @@
-//! What a thing is painted with: a color of its own, or one of the theme's.
+//! What a thing is painted with: a color of its own, one of the theme's, or two of them in a gradient.
 //!
 //! A theme gives a few colors a role: its text, its accent, what is said quietly. A word, a
 //! shape or a table painted with a role follows the theme when it changes; painted with a color
@@ -132,7 +132,110 @@ impl schemars::JsonSchema for Tone {
     }
 }
 
-/// A color of its own, or one of the theme's.
+/// One color of a gradient: whatever a [`Paint`] can be, but a gradient.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BlendEnd {
+    /// A color of its own.
+    Fixed(Color),
+    /// The color the theme gives a role.
+    Theme(Role),
+    /// That color made lighter or darker.
+    Toned(Tone),
+}
+
+impl From<BlendEnd> for Paint {
+    fn from(end: BlendEnd) -> Paint {
+        match end {
+            BlendEnd::Fixed(color) => Paint::Fixed(color),
+            BlendEnd::Theme(role) => Paint::Theme(role),
+            BlendEnd::Toned(tone) => Paint::Toned(tone),
+        }
+    }
+}
+
+impl From<Paint> for BlendEnd {
+    /// A gradient is no end of another: its own first color is taken.
+    fn from(paint: Paint) -> BlendEnd {
+        match paint {
+            Paint::Fixed(color) => BlendEnd::Fixed(color),
+            Paint::Theme(role) => BlendEnd::Theme(role),
+            Paint::Toned(tone) => BlendEnd::Toned(tone),
+            Paint::Blend(blend) => blend.from,
+        }
+    }
+}
+
+/// A gradient: one color that becomes another along a line.
+///
+/// ```
+/// use decker_text::{Blend, BlendEnd, Role};
+///
+/// let blend = Blend::parse("accent to #ffffff at 90").unwrap();
+/// assert_eq!((blend.from, blend.angle), (BlendEnd::Theme(Role::Accent), 90));
+/// assert_eq!(blend.to_string(), "accent to #ffffff at 90");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+// Written as a few words, as a tone is one: a file and a script say it where they say a color.
+#[serde(into = "String", try_from = "String")]
+pub struct Blend {
+    /// The color it starts with.
+    pub from: BlendEnd,
+    /// The color it ends with.
+    pub to: BlendEnd,
+    /// Where it goes, in degrees from 0 to 359: 0 to the right, 90 down, as PowerPoint counts.
+    pub angle: u16,
+}
+
+impl Blend {
+    /// Reads `accent to #ffffff at 90`: two colors and an angle below 360. `None` for anything else.
+    pub fn parse(text: &str) -> Option<Blend> {
+        let (from, rest) = text.split_once(" to ")?;
+        let (to, angle) = rest.split_once(" at ")?;
+        let end = |text: &str| Paint::parse(text).filter(|paint| !matches!(paint, Paint::Blend(_))).map(BlendEnd::from);
+        let angle = angle.parse().ok().filter(|angle| *angle < 360)?;
+        Some(Blend { from: end(from)?, to: end(to)?, angle })
+    }
+
+    /// The same gradient with its colors changed.
+    #[must_use]
+    pub fn map(self, change: impl Fn(Paint) -> Paint) -> Blend {
+        Blend { from: change(self.from.into()).into(), to: change(self.to.into()).into(), ..self }
+    }
+}
+
+/// As [`Blend::parse`] reads it.
+impl std::fmt::Display for Blend {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "{} to {} at {}", Paint::from(self.from), Paint::from(self.to), self.angle)
+    }
+}
+
+impl From<Blend> for String {
+    fn from(blend: Blend) -> String {
+        blend.to_string()
+    }
+}
+
+impl TryFrom<String> for Blend {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Blend, String> {
+        Blend::parse(&text).ok_or_else(|| format!("{text:?} is not a gradient"))
+    }
+}
+
+/// In JSON a gradient is a text of a certain form.
+impl schemars::JsonSchema for Blend {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Blend".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({ "type": "string", "pattern": "^\\S+ to \\S+ at [0-9]{1,3}$" })
+    }
+}
+
+/// A color of its own, one of the theme's, or two of them in a gradient.
 ///
 /// ```
 /// use decker_text::{Color, Paint, Role};
@@ -142,9 +245,10 @@ impl schemars::JsonSchema for Tone {
 /// assert_eq!(red, Paint::from(Color { red: 0xc0, green: 0, blue: 0 }));
 /// assert_eq!(red.to_string(), "#c00000");
 /// assert_eq!(Paint::parse("accent+40").unwrap().role(), Some(Role::Accent));
+/// assert!(matches!(Paint::parse("accent to #ffffff at 90"), Some(Paint::Blend(_))));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
-// Written as the color itself (`{"red": …}`) or as the name of the role (`"accent"`, `"accent+40"`).
+// Written as the color itself (`{"red": …}`) or in words: the name of the role (`"accent"`, `"accent+40"`), the gradient.
 #[serde(untagged)]
 pub enum Paint {
     /// A color of its own.
@@ -153,29 +257,34 @@ pub enum Paint {
     Theme(Role),
     /// That color made lighter or darker.
     Toned(#[ts(type = "`${Role}${'+' | '-'}${number}`")] Tone),
+    /// A gradient from one color to another.
+    Blend(#[ts(type = "`${string} to ${string} at ${number}`")] Blend),
 }
 
 impl Paint {
-    /// Reads `#rrggbb`, the name of a role or a [`Tone`]; `None` for anything else.
+    /// Reads `#rrggbb`, the name of a role, a [`Tone`] or a [`Blend`]; `None` for anything else.
     pub fn parse(text: &str) -> Option<Paint> {
         let role = Role::ALL.into_iter().find(|role| role.name() == text);
         let themed = role.map(Paint::Theme).or_else(|| Tone::parse(text).map(Paint::Toned));
-        themed.or_else(|| Color::from_hex(text).map(Paint::Fixed))
+        let plain = themed.or_else(|| Color::from_hex(text).map(Paint::Fixed));
+        plain.or_else(|| Blend::parse(text).map(Paint::Blend))
     }
 
     /// The color, when it is one of its own: all there is where no theme gives the others.
     pub fn fixed(self) -> Option<Color> {
         match self {
             Paint::Fixed(color) => Some(color),
-            Paint::Theme(_) | Paint::Toned(_) => None,
+            Paint::Theme(_) | Paint::Toned(_) | Paint::Blend(_) => None,
         }
     }
 
-    /// The color of the theme it is or is made from; `None` for a color of its own.
+    /// The color of the theme it is or is made from, the first of a gradient that has one; `None` for a color of
+    /// its own.
     pub fn role(self) -> Option<Role> {
         match self {
             Paint::Fixed(_) => None,
             Paint::Theme(role) | Paint::Toned(Tone { role, .. }) => Some(role),
+            Paint::Blend(blend) => Paint::from(blend.from).role().or(Paint::from(blend.to).role()),
         }
     }
 }
@@ -193,6 +302,7 @@ impl std::fmt::Display for Paint {
             Paint::Fixed(color) => out.write_str(&color.to_hex()),
             Paint::Theme(role) => out.write_str(role.name()),
             Paint::Toned(tone) => tone.fmt(out),
+            Paint::Blend(blend) => blend.fmt(out),
         }
     }
 }
@@ -213,6 +323,16 @@ mod tests {
         }
         let tone = Paint::Toned(Tone { role: Role::Color2, light: -50 });
         assert_eq!((tone.to_string().as_str(), Paint::parse("color2-50")), ("color2-50", Some(tone)));
+        let blend = Paint::parse("#ffffff to accent-25 at 45").expect("a gradient");
+        assert_eq!(
+            (blend.to_string().as_str(), blend.role(), blend.fixed()),
+            ("#ffffff to accent-25 at 45", Some(Role::Accent), None)
+        );
+        for wrong in
+            ["accent to white at 3", "accent to text", "accent to text at 360", "text to text at 1 to text at 2"]
+        {
+            assert_eq!(Paint::parse(wrong), None, "{wrong}");
+        }
         assert_eq!((Role::Color3.in_palette(), Role::Quiet.in_palette()), (Some(2), None));
     }
 }

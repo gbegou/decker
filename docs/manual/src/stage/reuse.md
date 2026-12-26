@@ -23,4 +23,6 @@ font it does not come with, it uses the nearest it has, and the message names it
 
 A chart becomes a Typst element: its numbers are in a [table in the panel](elements.md#charts). SmartArt becomes a group of
 shapes, each with its text. A table keeps the colors of its style, as shades of the theme: they change when you change
-the theme. A picture behind the slides is on the [theme or the layout](layouts.md), at the back; a gradient becomes one color.
+the theme. A picture behind the slides is on the [theme or the layout](layouts.md), at the back, unless the
+slide has a background of its own. A gradient keeps its first and last colors, along a line. A color you can see through is mixed
+with the background of the slide, since decker has no transparency. An object of another program becomes its picture.

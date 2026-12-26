@@ -173,11 +173,11 @@ impl Scheme {
     pub(super) fn softened(&self, holder: Node<'_, '_>, behind: Color) -> Option<Paint> {
         let exact = self.paint_in(holder)?;
         let node = holder.children().filter(Node::is_element).find(|node| self.color(*node).is_some())?;
-        let alpha = child(node, A, "alpha").and_then(|alpha| number(alpha, "val")).unwrap_or(100_000.0) / 100_000.0;
+        let alpha = opacity(holder);
         if matches!(exact, Paint::Theme(_) | Paint::Toned(_)) && alpha >= 1.0 {
             return Some(exact);
         }
-        let color = mixed(self.color(node)?, behind, alpha.clamp(0.0, 1.0));
+        let color = mixed(self.color(node)?, behind, alpha);
         Some(self.nearest(node, color).unwrap_or(Paint::Fixed(color)))
     }
 
@@ -193,6 +193,11 @@ impl Scheme {
         });
         let far = |paint: &Paint| distance(roles.color(*paint), color);
         shades.min_by_key(far).filter(|paint| far(paint) <= NEAR)
+    }
+
+    /// Gives a color to a name, as the color of a reference has inside the theme part (`phClr`).
+    pub(super) fn name_color(&mut self, name: &str, color: Color) {
+        self.colors.insert(name.to_string(), color);
     }
 
     /// A color of the scheme by its name.
@@ -244,6 +249,12 @@ fn roles_of(name: &str) -> Vec<Role> {
 fn distance(one: Color, other: Color) -> u8 {
     let channels = [(one.red, other.red), (one.green, other.green), (one.blue, other.blue)];
     channels.into_iter().map(|(one, other)| one.abs_diff(other)).max().unwrap_or(0)
+}
+
+/// How much of a color shows (`a:alpha`): 1 for all of it, 0 when only what is behind it is seen.
+pub(super) fn opacity(holder: Node<'_, '_>) -> f64 {
+    let alpha = holder.children().find_map(|color| child(color, A, "alpha"));
+    (alpha.and_then(|alpha| number(alpha, "val")).unwrap_or(100_000.0) / 100_000.0).clamp(0.0, 1.0)
 }
 
 /// A color seen through at `alpha` (1 for not at all) over another.
@@ -316,7 +327,7 @@ fn from_light(light: f64) -> f64 {
 }
 
 /// A color changed by the children of its node: brightness scaled and moved (`lumMod`,
-/// `lumOff`), mixed with white (`tint`) or black (`shade`). Transparency is not kept.
+/// `lumOff`), saturation scaled (`satMod`), mixed with white (`tint`) or black (`shade`). Transparency is not kept.
 ///
 /// PowerPoint mixes with white and black as light does, not as the numbers of the channels do: the blue
 /// `4472C4` with a tint of 40 % is `CFD5EA` on its slides.
@@ -330,6 +341,10 @@ fn changed(color: Color, node: Node<'_, '_>) -> Color {
                 let lightness =
                     if change.tag_name().name() == "lumMod" { lightness * value } else { lightness + value };
                 channels = from_hsl(hue, saturation, lightness.clamp(0.0, 1.0));
+            }
+            "satMod" => {
+                let (hue, saturation, lightness) = to_hsl(channels);
+                channels = from_hsl(hue, (saturation * value).clamp(0.0, 1.0), lightness);
             }
             "tint" => channels = channels.map(|c| from_light(to_light(c) * value + 1.0 - value)),
             "shade" => channels = channels.map(|c| from_light(to_light(c) * value)),

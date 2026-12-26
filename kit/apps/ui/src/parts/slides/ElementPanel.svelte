@@ -46,6 +46,8 @@
     run: (command: SlideCommand) => void;
     /** For a table: the cell the caret is in; `null` for none. */
     cell: CellPlace | null;
+    /** The rank of the paragraph whose options are shown: that of the caret. */
+    rank?: number;
     /** Asks for the natural size of a picture. */
     measure: (source: string) => Promise<Size | null>;
     /** What can complete a name in a formula. */
@@ -60,7 +62,7 @@
     onundo: () => void;
     onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -88,14 +90,14 @@
   };
 
   /** A paragraph with no options of its own: what an empty box shows. */
-  const PLAIN: SlideParagraph = { text: [], align: "Left", bullet: null, size: null, font: null };
+  const PLAIN: SlideParagraph = { text: [], align: "Left", bullet: null, numbers: null, start: null, size: null, font: null };
 
   const kindFields = $derived(KINDS[element.kind.type] ?? []);
-  /** The first paragraph of a text box or a shape: the options shown are its. */
+  /** The paragraph of the caret in a text box or a shape, else the first: the options shown are its. */
   const paragraph = $derived.by((): SlideParagraph | null => {
     const kind = element.kind;
     if (kind.type !== "Text" && kind.type !== "Shape") return null;
-    return kind.value.body.paragraphs[0] ?? PLAIN;
+    return kind.value.body.paragraphs[rank] ?? kind.value.body.paragraphs[0] ?? PLAIN;
   });
 
   /** Whether a width or a height typed changes the other too; on at first for pictures and videos. */

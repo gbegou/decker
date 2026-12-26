@@ -41,7 +41,7 @@ fn theme() -> Theme {
     theme.style.color = Some(color(0x10, 0x20, 0x30));
     theme.style.accent = Some(color(0xc0, 0, 0));
     theme.style.palette = vec![color(0xc0, 0, 0), color(0, 0x80, 0)];
-    theme.background = Some(color(0xf4, 0xf8, 0xfb));
+    theme.background = Some(color(0xf4, 0xf8, 0xfb).into());
     theme
 }
 

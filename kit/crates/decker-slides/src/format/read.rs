@@ -8,7 +8,7 @@ use decker_text::markdown::{self, Names};
 use decker_text::{Color, Paint, Text};
 
 use super::records::{
-    AuthorRecord, ElementRecord, FileRecord, LayoutRecord, NodeRecord, ParagraphRecord, PlaceholderRecord,
+    AuthorRecord, ElementRecord, FileRecord, LayoutRecord, LevelRecord, NodeRecord, ParagraphRecord, PlaceholderRecord,
     RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
 };
 use super::FormatError;
@@ -23,7 +23,7 @@ use crate::shape::{PathNode, Shape};
 use crate::slide::{Slide, SlideAttrs, Transition};
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody};
-use crate::theme::{Layout, Placeholder, PlaceholderStyle, Theme};
+use crate::theme::{Layout, LevelStyle, Placeholder, PlaceholderStyle, Theme};
 
 /// What reading needs as it goes: the names `@name` may stand for, and the presentation
 /// being built, which gives the ids.
@@ -47,6 +47,13 @@ fn color(text: Option<String>) -> Result<Option<Paint>, FormatError> {
 /// A color a theme gives, from `#rrggbb`: it cannot be one of the theme's.
 fn given(text: Option<String>) -> Result<Option<Color>, FormatError> {
     text.map(|text| Color::from_hex(&text).ok_or(FormatError::ThemeColor(text))).transpose()
+}
+
+/// The background of a theme, from `#rrggbb` or a gradient of two such colors: it gives the theme its background,
+/// so it cannot be a color of the theme.
+fn own(text: Option<String>) -> Result<Option<Paint>, FormatError> {
+    let plain = |text: &String| Paint::parse(text).filter(|paint| paint.role().is_none());
+    text.map(|text| plain(&text).ok_or(FormatError::ThemeColor(text))).transpose()
 }
 
 /// A rectangle from `[x, y, width, height]`.
@@ -94,6 +101,11 @@ fn style(record: StyleRecord) -> Result<Style, FormatError> {
     })
 }
 
+/// The look of a level of a list from what is written.
+fn level(record: LevelRecord) -> Result<LevelStyle, FormatError> {
+    Ok(LevelStyle { size: record.size, color: color(record.color)?, mark: record.mark })
+}
+
 /// A placeholder from what is written.
 fn placeholder(record: PlaceholderRecord) -> Result<Placeholder, FormatError> {
     let style = PlaceholderStyle {
@@ -104,6 +116,8 @@ fn placeholder(record: PlaceholderRecord) -> Result<Placeholder, FormatError> {
         align: record.align,
         bullets: record.bullets,
         vertical: record.vertical,
+        mark: record.mark,
+        levels: record.levels.into_iter().map(level).collect::<Result<_, _>>()?,
     };
     Ok(Placeholder { name: record.name, rect: record.rect.map(rect), style, prefix: record.prefix })
 }
@@ -184,7 +198,7 @@ impl Reader<'_> {
         Ok(Theme {
             name: record.name,
             style: style(record.style)?,
-            background: given(record.background)?,
+            background: own(record.background)?,
             elements: self.elements(record.elements)?,
             placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
         })
@@ -269,6 +283,8 @@ impl Reader<'_> {
             text: self.text(&paragraph.text),
             align: paragraph.align,
             bullet: paragraph.bullet,
+            numbers: paragraph.numbers,
+            start: paragraph.start,
             size: paragraph.size,
             font: paragraph.font,
         };
@@ -325,11 +341,14 @@ impl Reader<'_> {
         })
     }
 
-    /// A table from what is written. Rows shorter or longer than the columns are made to
-    /// fit, so that the grid is full as [`Table`] wants it.
+    /// A table from what is written. The grid is full as [`Table`] wants it: a short row gets empty cells, and
+    /// a longer one than the columns said gives the table more columns, so that no word of a table written by
+    /// hand, which may say no columns at all, is lost.
     fn table(&self, record: ElementRecord) -> Result<TableBox, FormatError> {
-        let columns: Vec<Column> =
+        let mut columns: Vec<Column> =
             record.columns.iter().map(|column| Column { align: column.align, width: column.width }).collect();
+        let longest = record.rows.iter().map(Vec::len).max().unwrap_or(0);
+        columns.resize(columns.len().max(longest), Column::default());
         let row = |cells: Vec<String>| {
             let mut row: Vec<Text> = cells.iter().map(|cell| self.text(cell)).collect();
             row.resize(columns.len(), Text::new());

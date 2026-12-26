@@ -18,7 +18,7 @@ fn color(hex: &str) -> Color {
 /// header, under a dark theme whose accent is light.
 fn night() -> Presentation {
     let mut theme = Theme::standard("Night", Size::default());
-    theme.background = Some(color("#111c2e"));
+    theme.background = Some(color("#111c2e").into());
     (theme.style.color, theme.style.accent) = (Some(color("#f2f4f8")), Some(color("#6db3f2")));
     theme.style.palette = vec![color("#f2b84b")];
     let layout = Layout::preset_of("Content", Preset::Content, &theme, Size::default());

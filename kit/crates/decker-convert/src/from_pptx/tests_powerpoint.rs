@@ -253,10 +253,15 @@ fn presentation_part() -> String {
 
 /// The small file of PowerPoint's shape.
 fn powerpoint() -> Vec<u8> {
+    crate::docx::package::zip(&powerpoint_parts()).expect("zipped")
+}
+
+/// The parts of that file, by their names.
+fn powerpoint_parts() -> Vec<(String, Vec<u8>)> {
     let core = "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" \
          xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Tides</dc:title><dc:creator>Ana Le Gall; Tom Roy</dc:creator>\
          <cp:keywords>tides, moon</cp:keywords></cp:coreProperties>";
-    let parts: Vec<(String, Vec<u8>)> = vec![
+    vec![
         ("ppt/presentation.xml", presentation_part()),
         (
             "ppt/_rels/presentation.xml.rels",
@@ -303,8 +308,72 @@ fn powerpoint() -> Vec<u8> {
     .into_iter()
     .map(|(name, text)| (name.to_string(), text.into_bytes()))
     .chain([(String::from("ppt/media/image1.png"), PICTURE.to_vec())])
-    .collect();
-    crate::docx::package::zip(&parts).expect("zipped")
+    .collect()
+}
+
+/// That file with a picture and a band on its master, and other words in the parts named.
+fn over_a_picture(changes: &[(&str, &str, &str)]) -> decker_slides::Presentation {
+    let mut parts = powerpoint_parts();
+    let band =
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"9\" name=\"Band\"/><p:cNvSpPr/><p:nvPr userDrawn=\"1\"/></p:nvSpPr><p:spPr>\
+                <a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"90000\"/></a:xfrm><a:prstGeom prst=\"rect\"/>\
+                <a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></p:spPr></p:sp></p:spTree>";
+    let picture =
+        "<p:bgPr><a:blipFill><a:blip r:embed=\"rId9\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:bgPr>";
+    let master = [
+        ("ppt/slideMasters/slideMaster1.xml", "<p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef>", picture),
+        ("ppt/slideMasters/slideMaster1.xml", "</p:spTree>", band),
+        (
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            "</Relationships>",
+            "<Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" \
+             Target=\"../media/image1.png\"/></Relationships>",
+        ),
+    ];
+    for (name, from, to) in master.iter().chain(changes) {
+        let part = parts.iter_mut().find(|(own, _)| own == name).expect("the part");
+        let text = String::from_utf8_lossy(&part.1).into_owned();
+        assert!(text.contains(from), "{name} has {from}");
+        part.1 = text.replacen(from, to, 1).into_bytes();
+    }
+    read(&crate::docx::package::zip(&parts).expect("zipped")).expect("read").presentation
+}
+
+/// The kinds of what the layout and the theme draw on a slide: a picture, a shape.
+fn drawn(presentation: &decker_slides::Presentation, rank: usize) -> Vec<&'static str> {
+    let layout = presentation.layout_of(&presentation.slides()[rank]).expect("a layout");
+    let kind = |element: &decker_slides::Element| match element.kind {
+        ElementKind::Picture(_) => "picture",
+        _ => "band",
+    };
+    layout.elements.iter().map(kind).collect()
+}
+
+/// A background of one color, before the shapes of a slide or a layout.
+const OWN: &str = "<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"00FF00\"/></a:solidFill></p:bgPr></p:bg><p:spTree>";
+
+#[test]
+fn a_slide_with_its_own_background_has_not_the_picture_of_its_master() {
+    let slide = "ppt/slides/slide1.xml";
+    assert_eq!(drawn(&over_a_picture(&[]), 0), ["picture", "band"]);
+    let presentation = over_a_picture(&[(slide, "<p:spTree>", OWN)]);
+    assert_eq!((drawn(&presentation, 0), drawn(&presentation, 1)), (vec!["band"], vec!["picture", "band"]));
+    assert_eq!(presentation.slides()[0].attrs.background, Some(color(0, 255, 0).into()));
+    // The place of its texts is still that of its layout.
+    let layout = presentation.layout_of(&presentation.slides()[0]).expect("a layout");
+    assert_eq!((layout.name.as_str(), layout.placeholders.len()), ("Title Slide 2", 2));
+    // "Hide background graphics": the background stays.
+    let hides = over_a_picture(&[(slide, "<p:sld ", "<p:sld showMasterSp=\"0\" ")]);
+    assert_eq!(drawn(&hides, 0), ["picture"]);
+}
+
+#[test]
+fn a_layout_takes_the_background_of_its_master_or_gives_its_own() {
+    let layout = "ppt/slideLayouts/slideLayout1.xml";
+    let own = over_a_picture(&[(layout, "<p:spTree>", OWN)]);
+    assert_eq!(drawn(&own, 0), ["band"]);
+    let hides = over_a_picture(&[(layout, "<p:sldLayout ", "<p:sldLayout showMasterSp=\"0\" ")]);
+    assert_eq!(drawn(&hides, 0), ["picture"]);
 }
 
 #[test]
@@ -437,4 +506,19 @@ fn a_file_libreoffice_wrote_is_read() {
     assert_eq!(found.slides()[0].notes.to_plain(), notes);
     let pictures = found.slides()[1].elements.iter().filter(|element| matches!(element.kind, ElementKind::Picture(_)));
     assert_eq!(pictures.count(), 1);
+}
+
+#[test]
+fn an_object_of_another_program_is_the_picture_shown_of_it() {
+    let object = "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"7\" name=\"Object 2\"/><p:cNvGraphicFramePr/><p:nvPr/>\
+        </p:nvGraphicFramePr><p:xfrm><a:off x=\"127000\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"1270000\"/></p:xfrm><a:graphic>\
+        <a:graphicData uri=\"http://schemas.openxmlformats.org/presentationml/2006/ole\"><p:oleObj name=\"Image\"><p:embed/>\
+        <p:pic><p:nvPicPr><p:cNvPr id=\"0\" name=\"Object 2\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>\
+        <a:blip r:embed=\"rId3\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x=\"127000\" y=\"0\"/>\
+        <a:ext cx=\"1270000\" cy=\"1270000\"/></a:xfrm><a:prstGeom prst=\"rect\"/></p:spPr></p:pic></p:oleObj></a:graphicData>\
+        </a:graphic></p:graphicFrame>";
+    let presentation = over_a_picture(&[("ppt/slides/slide2.xml", "</p:spTree>", &format!("{object}</p:spTree>"))]);
+    let last = presentation.slides()[1].elements.last().expect("the object");
+    assert!(matches!(&last.kind, ElementKind::Picture(own) if own.picture.source == "media/image1.png"));
+    assert_eq!(last.attrs.rect, decker_slides::Rect::new(10.0, 0.0, 100.0, 100.0));
 }

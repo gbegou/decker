@@ -79,6 +79,7 @@ mod builds;
 mod cited;
 mod elements;
 mod films;
+pub(crate) mod lists;
 pub(crate) mod looks;
 pub(crate) mod markup;
 mod master;
@@ -101,7 +102,7 @@ use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NotationSet;
-use decker_slides::{Colors, Layout, Presentation};
+use decker_slides::{Colors, Layout, PlaceholderStyle, Presentation};
 use decker_text::Color;
 
 use crate::anonymous::Cleaner;
@@ -177,6 +178,8 @@ struct Part {
     films: Vec<films::Film>,
     /// The color of a text without one, when it is not the one PowerPoint would give it (the master's).
     text: Option<Color>,
+    /// The style of the placeholder being filled, for the signs of its lists.
+    list: PlaceholderStyle,
     /// Whether it is a dark slide, whose figures stand on a white plate.
     dark: bool,
 }
@@ -185,7 +188,16 @@ impl Part {
     /// A new part, `place` naming it in diagnostics.
     fn new(place: String, slide: Option<usize>) -> Part {
         // Id 1 is the list of shapes itself.
-        Part { relations: Relations::default(), shape_id: 1, place, slide, films: Vec::new(), text: None, dark: false }
+        Part {
+            relations: Relations::default(),
+            shape_id: 1,
+            place,
+            slide,
+            films: Vec::new(),
+            text: None,
+            list: PlaceholderStyle::default(),
+            dark: false,
+        }
     }
 
     /// An id for a new shape.

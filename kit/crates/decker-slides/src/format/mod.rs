@@ -67,8 +67,8 @@
 //! - what [`decker_text::markdown`] lists for texts, and the spaces at both ends of a
 //!   text;
 //! - the label of a picture ([`decker_doc::Picture::label`]), which slides do not use;
-//! - a row of a table with more or fewer cells than the table has columns is cut or
-//!   filled with empty cells;
+//! - a row of a table with fewer cells than the table has columns is filled with empty
+//!   cells, and a table has a column for each cell of its longest row, said or not;
 //! - two themes or two layouts of one name: the last one is kept.
 //!
 //! # Old files
@@ -105,10 +105,10 @@ pub(crate) use fields::{design_of, head_of};
 /// The name of the file of a presentation, in its folder.
 pub const FILE_NAME: &str = "presentation.toml";
 
-/// The highest number of the format this version reads: that of a presentation with colors of its theme
-/// (`format = 3`, the first line). One without them says no number, so that every decker reads it. A `.dks`
-/// file says the same number (see `decker-container`); a folder has only this line.
-pub const FORMAT: u32 = 3;
+/// The highest number of the format this version reads: that of a presentation with a gradient, a numbered list or a
+/// list whose levels have their own look (`format = 4`, the first line). One with none of them says 3 when it has
+/// colors of its theme, else no number, so that every decker that can reads it. A `.dks` file says the same number (see `decker-container`); a folder has only this line.
+pub const FORMAT: u32 = 4;
 
 /// Why a file could not be read or written.
 #[derive(Debug, thiserror::Error)]
@@ -128,11 +128,15 @@ pub enum FormatError {
     /// A color is neither `#rrggbb` nor the name of a color of the theme.
     #[error(
         "the color {0:?} cannot be read: write #rrggbb, or text, background, accent, quiet, color1 to color5 for a \
-         color of the theme (accent+40 is 40 % lighter, accent-25 is 25 % darker)"
+         color of the theme (accent+40 is 40 % lighter, accent-25 is 25 % darker), or two of them for a gradient (accent to #ffffff \
+         at 90 goes down)"
     )]
     Color(String),
     /// A color a theme or a layout gives is not `#rrggbb`: it cannot be another of the theme's.
-    #[error("the color {0:?} of a theme or a layout cannot be read: it is written #rrggbb")]
+    #[error(
+        "the color {0:?} of a theme or a layout cannot be read: it is written #rrggbb (a background also as a \
+         gradient: #1f4e8c to #ffffff at 90)"
+    )]
     ThemeColor(String),
     /// An element has a `type` decker does not know.
     #[error("an element has the type {0:?}, which decker does not know")]

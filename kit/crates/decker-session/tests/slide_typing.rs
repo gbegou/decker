@@ -269,7 +269,7 @@ fn a_formula_is_typed_between_dollars_and_edited_in_its_panel() {
     assert_eq!(atom(&mut open), Some(InlineKind::Math(Math { source: "x^2".into() })));
     // Its panel changes it, and it stays selected.
     let edited = InlineKind::Math(Math { source: "x^3".into() });
-    assert!(open.input(SlideInput::SetAtom(edited.clone())).unwrap());
+    assert!(open.input(SlideInput::SetAtom(Box::new(edited.clone()))).unwrap());
     assert_eq!(atom(&mut open), Some(edited));
     // The formula is a step of its own: undoing it gives back what was typed.
     open.undo().unwrap();

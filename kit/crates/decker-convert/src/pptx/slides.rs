@@ -87,7 +87,7 @@ impl Writer<'_> {
         let body = self.twice(&mut part, |writer, part| {
             let mut paragraphs = String::new();
             for line in lines(&slide.notes) {
-                paragraphs.push_str(&writer.paragraph(part, &Paragraph { text: line, ..Paragraph::default() }));
+                paragraphs.push_str(&writer.paragraph(part, &Paragraph { text: line, ..Paragraph::default() }, None));
             }
             format!(
                 "<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Notes\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr>\

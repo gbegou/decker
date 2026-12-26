@@ -27,7 +27,7 @@ test("a placeholder added has a name of its own", () => {
 });
 
 test("the fields of a placeholder show what its theme gives, and only what is changed becomes its own", () => {
-  const none = { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null };
+  const none = { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null, mark: null, levels: [] };
   const base = { name: "title", rect: rect(1), style: { ...none, bold: true, size: 34 }, prefix: "" };
   const own = { name: "title", rect: null, style: none, prefix: "" };
   const shown = shownOver(own, base);
@@ -38,6 +38,7 @@ test("the fields of a placeholder show what its theme gives, and only what is ch
   const moved = changedFrom(own, shown, { ...shown, rect: rect(3) });
   expect(moved).toEqual({ ...own, rect: rect(3) });
   expect(hasOwn(moved, base)).toBe(true);
+  expect(hasOwn({ ...own, style: { ...none, levels: [{ size: 18, color: null, mark: null }] } }, base)).toBe(true);
   expect(asTheme(moved)).toEqual(own);
   // A heading is of no kind the theme has: it cannot be the theme's.
   expect(baseOf(model.themes[0], "heading1")).toBe(null);

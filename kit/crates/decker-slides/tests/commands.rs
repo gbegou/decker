@@ -628,3 +628,20 @@ fn a_path_is_drawn_and_its_nodes_moved_with_its_box_around_it() {
     let table = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.table]);
     assert!(matches!(refused(&drawn, not_a_path, &table), EditError::Unfit(_)));
 }
+
+#[test]
+fn enter_goes_on_with_the_numbers_of_a_list_and_out_of_it_there_are_none() {
+    let (presentation, ids) = sample();
+    let at = caret(ids.text, 0, 4);
+    let change = Command::FormatParagraphs;
+    let (after, _) = run(&presentation, change(ParagraphChange::Numbers(Some("a)".into()))), &at);
+    let (after, _) = run(&after, change(ParagraphChange::Start(Some(3))), &at);
+    let first = &paragraphs(&after, ids.text)[0];
+    assert_eq!((first.bullet, first.numbers.as_deref(), first.start), (Some(0), Some("a)"), Some(3)));
+    let (after, _) = run(&after, Command::Split, &at);
+    let second = &paragraphs(&after, ids.text)[1];
+    assert_eq!((second.numbers.as_deref(), second.start), (Some("a)"), None), "it counts on");
+    let (after, _) = run(&after, change(ParagraphChange::Bullet(None)), &at);
+    let first = &paragraphs(&after, ids.text)[0];
+    assert_eq!((first.bullet, first.numbers.as_deref(), first.start), (None, None, None));
+}

@@ -14,7 +14,8 @@
 //! the usual value (left, top) is taken to mean "unset", and yields to the placeholder's.
 
 use decker_doc::Align;
-use decker_slides::{ElementId, Part, TextBody, TextBox, VerticalAlign};
+use decker_layout::Pattern;
+use decker_slides::{ElementId, Part, PlaceholderStyle, TextBody, TextBox, VerticalAlign};
 use decker_text::Paint;
 
 use super::elements::Shown;
@@ -37,6 +38,8 @@ pub(super) struct TextStyle {
     pub(super) align: Option<Align>,
     /// Where the text sits in a box that keeps the usual top.
     pub(super) vertical: Option<VerticalAlign>,
+    /// The style of its placeholder, for the looks of the levels of a list.
+    pub(super) placeholder: PlaceholderStyle,
     /// Text shown before the box's own, with its variables (the placeholder's prefix).
     pub(super) prefix: String,
 }
@@ -52,10 +55,11 @@ pub(super) fn text_style(scene: &Scene, placeholder: Option<&str>) -> TextStyle 
     });
     let (own, prefix) = found.map(|found| (found.style.clone(), found.prefix.clone())).unwrap_or_default();
     TextStyle {
+        placeholder: own.clone(),
         size: own.size.or(style.size),
         font: own.font.or_else(|| style.font.clone()),
         // The style of the theme itself may name a role still.
-        color: own.color.map(|paint| Paint::Fixed(scene.colors.color(paint))).or(style.color.map(Paint::Fixed)),
+        color: own.color.map(|paint| scene.colors.settled(paint)).or(style.color.map(Paint::Fixed)),
         bold: own.bold.unwrap_or(false),
         align: own.align,
         vertical: own.vertical,
@@ -115,6 +119,7 @@ impl Writer<'_> {
         let mut paragraphs = Vec::new();
         // The bullet of a placeholder nobody has written in yet is not printed: it keeps its room only.
         let blank = body.paragraphs.iter().all(|paragraph| paragraph.text.is_empty());
+        let counts = body.counts();
         for (index, paragraph) in body.paragraphs.iter().enumerate() {
             // A paragraph not reached yet keeps its room, unseen; its notes are not printed.
             let there = shown.has(index);
@@ -133,7 +138,17 @@ impl Writer<'_> {
                 if paragraph.align == Align::Left { text_style.align.unwrap_or_default() } else { paragraph.align };
             let mut call = Call::new("slides.paragraph").named("align", align_value(align));
             call = call.named("bullet", paragraph.bullet.map_or(Value::None, Value::from));
-            if let Some(size) = paragraph.size {
+            // A level of a list may have its own look in the placeholder; what the paragraph chose wins.
+            let level = paragraph.bullet.map(|level| text_style.placeholder.level(level)).unwrap_or_default();
+            let number = counts.get(index).copied().flatten().zip(paragraph.numbers.as_deref());
+            let number = number.map(|(count, numbers)| Pattern::parse(numbers).label(0, count as usize));
+            if let Some(mark) = number.as_ref().or(level.mark.as_ref()) {
+                call = call.named("mark", mark.as_str()).named("numbered", number.is_some());
+            }
+            if let Some(color) = level.color.filter(|_| shown.appearance.color.is_none()) {
+                call = call.named("color", super::color(scene.colors.settled(color)));
+            }
+            if let Some(size) = paragraph.size.or(level.size) {
                 call = call.named("size", Value::Pt(size));
             }
             if let Some(font) = &paragraph.font {

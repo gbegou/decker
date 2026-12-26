@@ -36,6 +36,21 @@ pub fn contrast(one: Color, other: Color) -> f64 {
     one.max(other) / one.min(other)
 }
 
+/// The color halfway between two.
+fn middle(one: Color, other: Color) -> Color {
+    let half = |a: u8, b: u8| a.midpoint(b);
+    Color { red: half(one.red, other.red), green: half(one.green, other.green), blue: half(one.blue, other.blue) }
+}
+
+/// The background of a theme as one color. It has no color of the theme in it: it is what gives them.
+fn own_color(background: Paint) -> Color {
+    let end = |end: Paint| end.fixed().unwrap_or(WHITE);
+    match background {
+        Paint::Blend(blend) => middle(end(blend.from.into()), end(blend.to.into())),
+        plain => end(plain),
+    }
+}
+
 /// The color of each role, for the slides of a layout.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Colors {
@@ -56,7 +71,7 @@ impl Colors {
     pub fn of(style: &Style, theme: Option<&Theme>) -> Colors {
         Colors {
             text: style.color.unwrap_or(BLACK),
-            background: theme.and_then(|theme| theme.background).unwrap_or(WHITE),
+            background: theme.and_then(|theme| theme.background).map_or(WHITE, own_color),
             accent: style.accent.unwrap_or(DEFAULT_ACCENT),
             quiet: style.quiet.unwrap_or(DEFAULT_QUIET),
             palette: style.palette.clone(),
@@ -74,7 +89,7 @@ impl Colors {
         }
     }
 
-    /// The color a paint is here.
+    /// The color a paint is here; of a gradient, the color in its middle, for where one color must do.
     ///
     /// ```
     /// use decker_slides::{Colors, Style};
@@ -89,6 +104,15 @@ impl Colors {
             Paint::Fixed(color) => color,
             Paint::Theme(role) => self.role(role),
             Paint::Toned(tone) => toned(self.role(tone.role), tone.light),
+            Paint::Blend(blend) => middle(self.color(blend.from.into()), self.color(blend.to.into())),
+        }
+    }
+
+    /// The paint with the colors in the place of the roles: a gradient stays one.
+    pub fn settled(&self, paint: Paint) -> Paint {
+        match paint {
+            Paint::Blend(blend) => Paint::Blend(blend.map(|end| Paint::Fixed(self.color(end)))),
+            plain => Paint::Fixed(self.color(plain)),
         }
     }
 
@@ -198,7 +222,7 @@ impl Slide {
     #[must_use]
     pub fn painted(&self, colors: &Colors) -> Slide {
         let mut slide = self.clone();
-        slide.each_paint(&mut |paint| *paint = Paint::Fixed(colors.color(*paint)));
+        slide.each_paint(&mut |paint| *paint = colors.settled(*paint));
         slide
     }
 }
@@ -208,14 +232,17 @@ impl Layout {
     /// its elements.
     pub fn each_paint(&mut self, see: &mut dyn FnMut(&mut Paint)) {
         maybe(&mut self.background, see);
-        self.placeholders.iter_mut().for_each(|placeholder| maybe(&mut placeholder.style.color, see));
+        for placeholder in &mut self.placeholders {
+            maybe(&mut placeholder.style.color, see);
+            placeholder.style.levels.iter_mut().for_each(|level| maybe(&mut level.color, see));
+        }
         self.elements.iter_mut().for_each(|element| element.each_paint(see));
     }
 
     /// The layout with the colors in the place of the roles.
     #[must_use]
     pub fn painted(mut self, colors: &Colors) -> Layout {
-        self.each_paint(&mut |paint| *paint = Paint::Fixed(colors.color(*paint)));
+        self.each_paint(&mut |paint| *paint = colors.settled(*paint));
         self
     }
 }
@@ -235,7 +262,7 @@ mod tests {
 
     #[test]
     fn a_text_on_a_light_accent_is_not_white() {
-        let mut theme = Theme { background: Some(NAVY), ..Theme::default() };
+        let mut theme = Theme { background: Some(NAVY.into()), ..Theme::default() };
         (theme.style.accent, theme.style.color) = (Some(SKY), Some(WHITE));
         assert_eq!(Colors::of(&theme.style, Some(&theme)).on_accent(), NAVY);
         assert_eq!(Colors::of(&Style::default(), None).on_accent(), WHITE);
@@ -243,7 +270,7 @@ mod tests {
 
     #[test]
     fn a_layout_whose_theme_goes_keeps_its_colors() {
-        let mut theme = Theme { background: Some(NAVY), ..Theme::standard("Ocean", Size::default()) };
+        let mut theme = Theme { background: Some(NAVY.into()), ..Theme::standard("Ocean", Size::default()) };
         (theme.style.accent, theme.style.palette) = (Some(SKY), vec![NAVY]);
         let mut layout = Layout::preset_of("Section", Preset::Section, &theme, Size::default());
         layout.background = Some(Paint::Theme(Role::Accent));
@@ -264,6 +291,14 @@ mod tests {
         let tone = Paint::parse("color2-50").expect("a tone");
         assert_eq!(serde_json::to_string(&tone).expect("JSON"), "\"color2-50\"");
         assert_eq!(serde_json::from_str::<Paint>("\"color2-50\"").expect("a paint"), tone);
+        let blend = Paint::parse("accent to #ffffff at 90").expect("a gradient");
+        let written = serde_json::to_string(&blend).expect("JSON");
+        assert_eq!(written, "\"accent to #ffffff at 90\"");
+        assert_eq!(serde_json::from_str::<Paint>(&written).expect("a paint"), blend);
+        let blend = Paint::parse("accent to #ffffff at 90").unwrap();
+        let written = serde_json::to_string(&blend).unwrap();
+        assert_eq!(written, "\"accent to #ffffff at 90\"");
+        assert_eq!(serde_json::from_str::<Paint>(&written).unwrap(), blend);
         let navy = serde_json::to_string(&Paint::Fixed(NAVY)).expect("JSON");
         assert_eq!(navy, r#"{"red":17,"green":28,"blue":46}"#);
     }

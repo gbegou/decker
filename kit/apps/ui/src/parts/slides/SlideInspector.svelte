@@ -11,6 +11,7 @@
   import { findDesign, findSlide, groupRect } from "../../slides/model";
   import { clicksOf } from "../../slides/present";
   import { chosenElements } from "../../slides/selection";
+  import { paragraphOf } from "../../slides/fields";
   import { cellOf } from "../../slides/tables";
   import { say } from "../../words/words";
   import { hasPanel } from "../../document/atoms";
@@ -105,6 +106,7 @@
           group={groupRect(presentation.model, element.id)}
           {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)}
           cell={cellOf(presentation.selection)}
+          rank={paragraphOf(presentation.selection)}
           measure={(source) => presentation.pictureSize(source)}
           onundo={() => presentation.undo()}
           onredo={() => presentation.redo()}

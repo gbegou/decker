@@ -165,8 +165,8 @@ impl Editor<'_> {
     }
 
     /// Splits the paragraph at the caret in two: the Enter key. What was selected goes
-    /// first. The new paragraph has the alignment, bullet, size and font of the first,
-    /// and gets the caret. Enter in an empty bulleted paragraph takes its bullet away
+    /// first. The new paragraph has the alignment, bullet, size and font of the first
+    /// (in a numbered list, the next number), and gets the caret. Enter in an empty bulleted paragraph takes its bullet away
     /// instead, as a word processor leaves a list.
     ///
     /// # Errors
@@ -182,12 +182,12 @@ impl Editor<'_> {
         delete_across(&mut body, (first, from.offset), (last, to.offset))?;
         let paragraph = &mut body.paragraphs[first];
         let caret = if paragraph.text.is_empty() && paragraph.bullet.is_some() {
-            paragraph.bullet = None;
+            paragraph.set_bullet(None);
             from.clone()
         } else {
             let length = paragraph.text.len();
             let tail = paragraph.text.replace(from.offset..length, Text::new()).map_err(OperationError::from)?;
-            let new = Paragraph { text: tail, ..paragraph.clone() };
+            let new = Paragraph { text: tail, start: None, ..paragraph.clone() };
             body.paragraphs.insert(first + 1, new);
             Position::paragraph(from.element, first + 1, 0)
         };
@@ -213,7 +213,7 @@ impl Editor<'_> {
         let bullet = body.paragraphs.get(index).and_then(|paragraph| paragraph.bullet);
         let caret = match bullet {
             Some(level) => {
-                body.paragraphs[index].bullet = level.checked_sub(1);
+                body.paragraphs[index].set_bullet(level.checked_sub(1));
                 from.clone()
             }
             None if index == 0 || index >= body.paragraphs.len() => return Err(EditError::NothingToJoin(from.element)),

@@ -9,7 +9,7 @@
 //! layouts and placeholders are PresentationML (`p:`).
 
 use decker_slides::{Rect, Stroke};
-use decker_text::{Color, Paint, Role, Tone};
+use decker_text::{BlendEnd, Color, Paint, Role, Tone};
 
 pub(super) use crate::docx::markup::{emu, HEAD};
 pub(super) use crate::math::omml::xml;
@@ -76,7 +76,7 @@ pub(crate) fn slot(role: Role) -> &'static str {
 }
 
 /// A color as DrawingML writes it: `<a:srgbClr val="1F4E79"/>`, or `<a:schemeClr val="accent1"/>` for a
-/// color of the theme.
+/// color of the theme. Of a gradient, the first color: this is for the places where the file can only have one.
 pub(super) fn rgb(paint: impl Into<Paint>) -> String {
     match paint.into() {
         Paint::Fixed(color) => format!("<a:srgbClr val=\"{}\"/>", hex(color)),
@@ -87,6 +87,7 @@ pub(super) fn rgb(paint: impl Into<Paint>) -> String {
             let kept = 100 - light.abs();
             format!("<a:schemeClr val=\"{}\">{}{added}</a:schemeClr>", slot(role), part("lumMod", kept))
         }
+        Paint::Blend(blend) => rgb(blend.from),
     }
 }
 
@@ -95,8 +96,18 @@ pub(super) fn hex(color: Color) -> String {
     crate::docx::markup::color(color)
 }
 
-/// A fill of one color.
+/// What something is painted with: one color, or a gradient.
 pub(super) fn solid(color: impl Into<Paint>) -> String {
+    let color = color.into();
+    if let Paint::Blend(blend) = color {
+        let stop = |at: u32, end: BlendEnd| format!("<a:gs pos=\"{at}\">{}</a:gs>", rgb(end));
+        // Angles are in sixty-thousandths of a degree.
+        let angle = u32::from(blend.angle) * 60_000;
+        let stops = stop(0, blend.from) + &stop(100_000, blend.to);
+        return format!(
+            "<a:gradFill rotWithShape=\"1\"><a:gsLst>{stops}</a:gsLst><a:lin ang=\"{angle}\" scaled=\"0\"/></a:gradFill>"
+        );
+    }
     format!("<a:solidFill>{}</a:solidFill>", rgb(color))
 }
 

@@ -3,7 +3,7 @@
 // `colorsOf` works them out as the session does (`decker-slides/src/colors.rs`).
 
 import { getContext, setContext } from "svelte";
-import type { Rgb } from "../document/fields";
+import { colorOf, hexOf, type Rgb } from "../document/fields";
 import type { Paint } from "../wire/Paint";
 import type { Presentation } from "../wire/Presentation";
 import type { Role } from "../wire/Role";
@@ -28,7 +28,13 @@ export type ThemeColors = Record<Role, Rgb> & {
 };
 
 /** A color of the theme made lighter or darker: `accent+40`. */
-export type Tone = Exclude<Paint, Rgb | Role>;
+export type Tone = `${Role}${"+" | "-"}${number}`;
+
+/** A gradient, as it is written: `accent to #ffffff at 90`. */
+export type Blend = Exclude<Paint, Rgb | Role | Tone>;
+
+/** One color: a paint that is no gradient. */
+export type OneColor = Exclude<Paint, Blend>;
 
 /** A color from its three parts. */
 const rgb = (red: number, green: number, blue: number): Rgb => ({ red, green, blue });
@@ -85,7 +91,7 @@ function chosenColors(theme: Theme | null, layout: SlideLayout | null): ThemeCol
   const of = (rank: number) => palette[rank] ?? accent;
   return {
     text: own?.color ?? base?.color ?? BLACK,
-    background: theme?.background ?? WHITE,
+    background: shownColor(theme?.background ?? WHITE, null),
     accent,
     quiet: own?.quiet ?? base?.quiet ?? rgb(0x76, 0x76, 0x76),
     color1: of(0),
@@ -117,9 +123,35 @@ export function partsOf(tone: Tone): { role: Role; light: number } {
   return { role: tone.slice(0, at) as Role, light: Number(tone.slice(at)) };
 }
 
-/** The color a paint is; one of a theme is black where no theme is known. */
+/** Whether a paint is a gradient. */
+export const isBlend = (paint: Paint): paint is Blend => typeof paint === "string" && paint.includes(" to ");
+
+/** The two colors of a gradient, and where it goes in degrees: 0 to the right, 90 down. */
+export function endsOf(blend: Blend): { from: OneColor; to: OneColor; angle: number } {
+  const [from, rest] = blend.split(" to ") as [string, string];
+  const [to, angle] = rest.split(" at ") as [string, string];
+  const end = (text: string) => colorOf(text) ?? (text as Role | Tone);
+  return { from: end(from), to: end(to), angle: Number(angle) };
+}
+
+/** A gradient from its two colors, going at an angle in whole degrees. */
+export function blendOf(from: OneColor, to: OneColor, angle: number): Blend {
+  const end = (color: OneColor) => (typeof color === "string" ? color : hexOf(color));
+  return `${end(from)} to ${end(to)} at ${((Math.round(angle) % 360) + 360) % 360}`;
+}
+
+/**
+ * The color a paint is, the one in the middle of a gradient (as the session has it); one of a theme is black where no
+ * theme is known.
+ */
 export function shownColor(paint: Paint, colors: ThemeColors | null): Rgb {
   if (typeof paint !== "string") return paint;
+  if (isBlend(paint)) {
+    const { from, to } = endsOf(paint);
+    const [one, other] = [shownColor(from, colors), shownColor(to, colors)];
+    const half = (a: number, b: number) => Math.floor((a + b) / 2);
+    return rgb(half(one.red, other.red), half(one.green, other.green), half(one.blue, other.blue));
+  }
   if (!isTone(paint)) return colors?.[paint] ?? BLACK;
   const { role, light } = partsOf(paint);
   return toned(colors?.[role] ?? BLACK, light);
@@ -129,7 +161,7 @@ export function shownColor(paint: Paint, colors: ThemeColors | null): Rgb {
 export function rolesOffered(colors: ThemeColors, used: Paint | null): (Role | Tone)[] {
   const roles = ROLES.filter((role, rank) => rank < PALETTE + colors.palette || role === used);
   // decker offers no tones, but keeps those a PowerPoint file brings.
-  return typeof used === "string" && isTone(used) ? [...roles, used] : roles;
+  return typeof used === "string" && !isBlend(used) && isTone(used) ? [...roles, used] : roles;
 }
 
 /** What the window keeps the colors under, for the color fields inside it. */

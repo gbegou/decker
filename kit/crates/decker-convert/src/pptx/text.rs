@@ -19,19 +19,16 @@
 //! programs that know Office 2010's extensions read: a shape that has one is written a
 //! second time with the formulas as their source, for the others (see `elements.rs`).
 
-use decker_doc::Align;
 use decker_slides::{Paragraph, TextBody, VerticalAlign};
 use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Paint, Script, Text};
 
-use super::markup::{emu, hundredths, solid, xml};
+use super::lists::{automatic_numbers, bullet, paragraph_properties, usual_mark};
+use super::markup::{hundredths, solid, xml};
 use super::{Part, Writer};
 use crate::languages::{office, NO_PROOFING};
 
 /// The words that stand for the slide number in a text.
 pub(super) const NUMBER: [&str; 2] = ["{{slide}}", "{{number}}"];
-
-/// The bullet character.
-const BULLET: &str = "•";
 
 /// The font code is written in.
 pub(super) const CODE_FONT: &str = "Consolas";
@@ -60,8 +57,9 @@ impl Writer<'_> {
         let fit = if body.shrink { "<a:normAutofit/>" } else { "" };
         let mut out =
             format!("<{tag}><a:bodyPr wrap=\"square\" rtlCol=\"0\" anchor=\"{anchor}\">{fit}</a:bodyPr><a:lstStyle/>");
-        for paragraph in &body.paragraphs {
-            out.push_str(&self.paragraph(part, paragraph));
+        let numbers = automatic_numbers(body);
+        for (paragraph, numbers) in body.paragraphs.iter().zip(numbers) {
+            out.push_str(&self.paragraph(part, paragraph, numbers));
         }
         // A body has at least one paragraph.
         if body.paragraphs.is_empty() {
@@ -71,12 +69,14 @@ impl Writer<'_> {
         out
     }
 
-    /// One paragraph.
-    pub(super) fn paragraph(&mut self, part: &mut Part, paragraph: &Paragraph) -> String {
+    /// One paragraph, numbered as `numbers` says (see [`automatic_numbers`]).
+    pub(super) fn paragraph(&mut self, part: &mut Part, paragraph: &Paragraph, numbers: Option<String>) -> String {
         let defaults = RunDefaults { size: paragraph.size, font: paragraph.font.clone(), ..RunDefaults::default() };
         let runs = self.runs(part, &paragraph.text, &defaults);
         let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &defaults));
-        format!("<a:p>{}{runs}{end}</a:p>", paragraph_properties(paragraph.align, paragraph.bullet))
+        let mark = |level| part.list.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
+        let sign = numbers.or_else(|| paragraph.bullet.map(|level| bullet(&mark(level))));
+        format!("<a:p>{}{runs}{end}</a:p>", paragraph_properties(paragraph.align, paragraph.bullet.zip(sign)))
     }
 
     /// The runs of a text, each with `look`.
@@ -289,28 +289,6 @@ impl Writer<'_> {
             AcronymForm::Plural if first => format!("{long}s ({short}s)"),
             AcronymForm::Plural => format!("{short}s"),
         }
-    }
-}
-
-/// The properties of a paragraph (`a:pPr`): its alignment, always written so that the
-/// placeholder's does not take over, and its bullet. A bullet of level `n` is indented
-/// half an inch a level, as PowerPoint's bodies are.
-pub(super) fn paragraph_properties(align: Align, bullet: Option<u8>) -> String {
-    let align = match align {
-        Align::Left => "l",
-        Align::Center => "ctr",
-        Align::Right => "r",
-    };
-    match bullet {
-        Some(level) => {
-            let margin = emu(27.0 + 36.0 * f64::from(level));
-            format!(
-                "<a:pPr lvl=\"{level}\" marL=\"{margin}\" indent=\"{}\" algn=\"{align}\"><a:buFont typeface=\"Arial\"/>\
-                 <a:buChar char=\"{BULLET}\"/></a:pPr>",
-                -emu(27.0)
-            )
-        }
-        None => format!("<a:pPr marL=\"0\" indent=\"0\" algn=\"{align}\"><a:buNone/></a:pPr>"),
     }
 }
 

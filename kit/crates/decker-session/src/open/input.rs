@@ -175,7 +175,8 @@ pub enum Input {
     },
     /// Give the selected atom (a formula, a citation, a reference) a new content,
     /// and keep it selected: what its panel does while the person edits it.
-    SetAtom(InlineKind),
+    /// Boxed (kept behind a pointer) because it is large and would make every input as large.
+    SetAtom(Box<InlineKind>),
     /// Add a block (an equation, a table, a figure) after the one the selection is in,
     /// and select it. An empty paragraph becomes the block instead.
     PutBlock(Box<BlockKind>),
@@ -231,7 +232,7 @@ impl OpenDocument {
             Input::Paste { text, source } => self.paste(&text, source)?,
             Input::PasteBlocks { blocks } => self.paste_parsed(blocks)?,
             Input::Complete { back, offer } => self.complete(back, &offer)?,
-            Input::SetAtom(kind) => self.set_atom(kind)?,
+            Input::SetAtom(kind) => self.set_atom(*kind)?,
             Input::PutBlock(kind) => self.put_block(*kind)?,
             Input::Click { page, x, y, extend, count } => self.click(page, x, y, extend, count),
             Input::Drag { page, x, y } => self.drag(page, x, y),

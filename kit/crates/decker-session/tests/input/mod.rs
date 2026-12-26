@@ -472,12 +472,12 @@ fn a_formula_is_put_at_the_caret_selected_by_a_double_click_and_edited_in_place(
     assert_eq!(open.shown().atom, Some(math("E")));
 
     // Its panel changes it, twice: it stays selected.
-    assert!(open.input(Input::SetAtom(math("E = m"))).expect("set"));
-    assert!(open.input(Input::SetAtom(math("E = m c^2"))).expect("set"));
+    assert!(open.input(Input::SetAtom(Box::new(math("E = m")))).expect("set"));
+    assert!(open.input(Input::SetAtom(Box::new(math("E = m c^2")))).expect("set"));
     assert_eq!(open.source().expect("source"), "Energy is $E = m c^2$ here.\n");
     assert_eq!(open.shown().atom, Some(math("E = m c^2")));
     // The same content again is no change.
-    assert!(!open.input(Input::SetAtom(math("E = m c^2"))).expect("nothing"));
+    assert!(!open.input(Input::SetAtom(Box::new(math("E = m c^2")))).expect("nothing"));
 }
 
 #[test]

@@ -33,9 +33,8 @@ pub fn element() -> Value {
         let held = json!({"type": "array", "items": {"type": "object"},
             "description": "Group: its elements, each with these same fields; rects are fractions of the group."});
         properties.insert("elements".into(), held);
-        let text = json!({"type": "string", "description": "Text box, shape: its text in short, instead of \
-            `paragraphs`: Markdown, one paragraph per line; a line that starts with `- ` is a bullet, two spaces \
-            before it for each level."});
+        let text = json!({"type": "string", "description": "Text box, shape: `paragraphs` in short: \
+            Markdown, a line for each; `- ` starts a bullet, `1. ` a number, after two spaces a level."});
         properties.insert("text".into(), text);
         for (name, what) in [("appear", "appears"), ("disappear", "goes away")] {
             let about = format!("The click at which it {what}, from 1: in short, instead of `steps`.");

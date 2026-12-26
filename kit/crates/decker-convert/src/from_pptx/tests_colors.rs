@@ -16,7 +16,7 @@ use crate::pptx::write;
 /// A dark theme with every color its own.
 fn night() -> Theme {
     let mut theme = Theme::standard("Night", Size::default());
-    theme.background = Some(color(0x11, 0x1c, 0x2e));
+    theme.background = Some(color(0x11, 0x1c, 0x2e).into());
     theme.style.color = Some(color(0xf2, 0xf4, 0xf8));
     theme.style.accent = Some(color(0x6d, 0xb3, 0xf2));
     theme.style.quiet = Some(color(0x9a, 0xa7, 0xb8));

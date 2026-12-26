@@ -90,7 +90,8 @@ pub enum SlideInput {
     },
     /// Give the selected atom (a formula, a citation) a new content, and keep it
     /// selected: what its panel does while the person edits it.
-    SetAtom(InlineKind),
+    /// Boxed (kept behind a pointer) because it is large and would make every input as large.
+    SetAtom(Box<InlineKind>),
 }
 
 impl OpenPresentation {
@@ -152,7 +153,7 @@ impl OpenPresentation {
             }
             SlideInput::Put(text) => self.put(text)?,
             SlideInput::Complete { back, offer } => self.complete(back, &offer)?,
-            SlideInput::SetAtom(kind) => self.set_atom(kind)?,
+            SlideInput::SetAtom(kind) => self.set_atom(*kind)?,
             SlideInput::Click { x, y, extend, count } => {
                 self.click(Point { x, y }, extend, count);
                 false

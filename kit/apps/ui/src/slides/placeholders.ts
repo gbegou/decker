@@ -4,6 +4,7 @@
 
 import type { Container } from "../wire/Container";
 import type { Placeholder } from "../wire/Placeholder";
+import type { PlaceholderStyle } from "../wire/PlaceholderStyle";
 import type { Presentation } from "../wire/Presentation";
 import type { Rect } from "../wire/Rect";
 import type { Slide } from "../wire/Slide";
@@ -59,15 +60,19 @@ export function changedFrom(own: Placeholder, shown: Placeholder, after: Placeho
   };
 }
 
+/** A style that says nothing. */
+function noStyle(): PlaceholderStyle {
+  return { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null, mark: null, levels: [] };
+}
+
 /** A placeholder that says nothing of its own: all of it is its theme's. */
 export function asTheme(own: Placeholder): Placeholder {
-  const style = { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null };
-  return { name: own.name, rect: null, style, prefix: "" };
+  return { name: own.name, rect: null, style: noStyle(), prefix: "" };
 }
 
 /** Whether a placeholder of a layout sets something that its theme could give it, its place too. */
 export function hasOwn(own: Placeholder, base: Placeholder | null): boolean {
-  return Boolean(base?.rect) && (own.rect !== null || own.prefix !== "" || Object.values(own.style).some((one) => one !== null));
+  return Boolean(base?.rect) && (own.rect !== null || own.prefix !== "" || Object.values(own.style).some((one) => (Array.isArray(one) ? one.length > 0 : one !== null)));
 }
 
 /** The placeholders the slides of a layout or a theme have, with where each stands. */
@@ -107,7 +112,6 @@ export function withPlaceholder<T extends SlideLayout | Theme>(design: T, kind: 
   for (let number = 2; taken.has(name); number += 1) name = `${kind}${number}`;
   const height = kind === "body" ? size.height / 2 : size.height / 6;
   const rect = { x: size.width / 10, y: (size.height - height) / 2, width: (size.width * 8) / 10, height };
-  const style = { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null };
-  const placeholder: Placeholder = { name, rect, style, prefix: "" };
+  const placeholder: Placeholder = { name, rect, style: noStyle(), prefix: "" };
   return { ...design, placeholders: [...design.placeholders, placeholder] };
 }
