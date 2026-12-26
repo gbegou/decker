@@ -17,7 +17,7 @@
 /// command line are not passed: Rust asks the system for them.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn decker_main() -> i32 {
     // A failure must not go through the C program: it ends here, with the code of a Rust program.
     std::panic::catch_unwind(decker::start).map_or(101, |well| i32::from(!well))
