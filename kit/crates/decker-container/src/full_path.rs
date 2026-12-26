@@ -23,7 +23,8 @@ pub fn existing_path(path: &Path) -> std::io::Result<PathBuf> {
 }
 
 /// As [`full_path`], for a file or a folder that may not be there yet: the part that exists is followed, the
-/// rest is added as written. `None` when the rest climbs out (`..`), when it is a link that leads to nothing,
+/// rest is added as written. `None` when the rest climbs out (`..`; Windows itself takes it
+/// away, and the place it leads to is given), when it is a link that leads to nothing,
 /// which would be written through to wherever it points, or when no part exists.
 ///
 /// Two paths are compared in this form. The same folder has several names (a link, or the short names of
@@ -73,7 +74,9 @@ mod tests {
         let place = tempfile::tempdir().expect("a folder");
         let full = existing_path(place.path()).expect("there");
         assert_eq!(future_path(&place.path().join("new/paper.dkw")), Some(full.join("new/paper.dkw")));
-        assert_eq!(future_path(&place.path().join("new/..")), None);
+        // Windows takes the `..` away before it looks, whether `new` is there or not; the others look for `new`.
+        let climbs = cfg!(windows).then(|| full.clone());
+        assert_eq!(future_path(&place.path().join("new/..")), climbs);
         assert_eq!(
             future_path(Path::new("paper.dkw")),
             existing_path(Path::new(".")).ok().map(|at| at.join("paper.dkw"))
