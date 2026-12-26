@@ -4,7 +4,7 @@
 //! `proptest` builds random values from a description of their shape (a "strategy"), runs
 //! the test on each, and when one fails looks for the smallest value that still fails.
 
-use decker_science::bib::{BibEntry, BibField, BibFile, BibItem};
+use decker_science::bib::{BibEntry, BibField, BibFile, BibSource};
 use decker_science::notations::{namespace_of, Acronym, Group, Notation, NotationSet, Rendered, Style, Translated};
 use proptest::prelude::*;
 
@@ -216,20 +216,12 @@ fn entry() -> impl Strategy<Value = BibEntry> {
     })
 }
 
-/// A bibliography: entries, some with a comment or a macro before them.
-fn bibliography() -> impl Strategy<Value = BibFile> {
-    let before = prop_oneof![
-        Just(None),
-        "% [a-z ]{0,10}[a-z]".prop_map(Some),
-        Just(Some("@string{jfm = \"Journal of Fluid Mechanics\"}".to_string())),
-    ];
-    prop::collection::vec((before, entry()), 0..5).prop_map(|pairs| {
-        let mut items = vec![];
-        for (before, entry) in pairs {
-            items.extend(before.map(BibItem::Verbatim));
-            items.push(BibItem::Entry(entry));
-        }
-        BibFile { items }
+/// The entries of a bibliography, no two with one key.
+fn bibliography() -> impl Strategy<Value = Vec<BibEntry>> {
+    prop::collection::vec(entry(), 0..5).prop_map(|mut entries| {
+        let mut seen = std::collections::HashSet::new();
+        entries.retain(|entry| seen.insert(entry.key.clone()));
+        entries
     })
 }
 
@@ -250,22 +242,22 @@ proptest! {
     }
 
     #[test]
-    fn a_bibliography_written_and_read_back_is_the_same(bib in bibliography()) {
-        let written = bib.write();
-        let read = BibFile::parse(&written);
-        prop_assert_eq!(&read, &bib, "{}", written);
-        prop_assert_eq!(read.write(), written);
+    fn a_bibliography_written_and_read_back_is_the_same(entries in bibliography()) {
+        let mut written = BibSource::parse("% mine\n");
+        for entry in &entries {
+            written.put(None, entry.clone()).map_err(|error| TestCaseError::fail(error.to_string()))?;
+        }
+        let text = written.text();
+        prop_assert!(text.starts_with("% mine\n"), "{}", text);
+        let read: Vec<BibEntry> = BibFile::parse(&text).entries().cloned().collect();
+        prop_assert_eq!(read, entries, "{}", text);
     }
 
     #[test]
     fn any_text_is_read_as_a_bibliography_without_stopping_the_program(text in "[@{}(),=\"# \n\\\\a-c0-9é%]{0,60}") {
-        let bib = BibFile::parse(&text);
-        // Nothing but space is dropped: every character that is not a space is either
-        // in an entry or kept as it is.
-        let kept = bib.write();
-        prop_assert!(!text.trim().is_empty() || kept == "\n");
-        // Typing and listing work on whatever was read.
-        let _ = bib.problems();
+        prop_assert_eq!(BibSource::parse(&text).text(), text.clone());
+        // Listing what was read works on whatever it is.
+        BibFile::parse(&text).entries().for_each(|entry| drop(entry.missing()));
         let _ = decker_science::bib::bib_keys(&text);
     }
 }

@@ -10,10 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
-use super::edit::balanced;
 use super::identity::Known;
 use super::parse::{scan, Read, Scanned};
 use super::render::{render, Style};
+use super::rules::balanced;
 use super::source::BibSource;
 use super::{BibEntry, BibError, BibField};
 
@@ -208,7 +208,7 @@ fn csl_entry(item: &Value) -> BibEntry {
         .collect();
     let mut entry = BibEntry { kind: kind.to_string(), key: csl_text(item, "id"), fields };
     // A key from a reference manager may hold characters BibTeX cannot: a new one is made.
-    if !super::edit::is_usable_key(&entry.key) {
+    if !super::rules::is_usable_key(&entry.key) {
         entry.key = entry.suggested_key();
     }
     entry

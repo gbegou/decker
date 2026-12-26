@@ -1,9 +1,9 @@
 //! BibTeX files (`.bib`), read and written directly, for the bibliography editor.
 //!
-//! A file is a list of [`BibItem`]s: entries with their type, key and fields in file
-//! order, and what is not an entry (`@string`, `@preamble`, `@comment`, text between
-//! entries), kept as it is, so that a file edited elsewhere (JabRef, by hand) comes back
-//! with nothing lost.
+//! A file is a list of entries, each with its type, key and fields in file order, and of what is
+//! not an entry between them (`@string`, `@preamble`, `@comment`, text). Two types hold one:
+//! [`BibFile`] has the entries only, for whoever reads them; [`BibSource`] has every byte, for whoever
+//! changes the file, so that one edited elsewhere (JabRef, by hand) comes back with nothing lost.
 //!
 //! ```text
 //! % My references
@@ -20,16 +20,11 @@
 //! single braced or quoted text (a number, a `@string` name, a concatenation with `#`) is
 //! kept as written, and marked [`raw`](BibField::raw).
 //!
-//! "Nothing lost" is about content, not layout: entries are written back one field per
-//! line, their type in lower case, and the text between them with one empty line around
-//! it. A file written by this module is read back as the same [`BibFile`].
-//!
 //! | File | Holds |
 //! |---|---|
 //! | `mod.rs` (this file) | the types, the entry types BibTeX knows |
 //! | `parse.rs` | [`BibFile::parse`] |
-//! | `write.rs` | [`BibFile::write`] |
-//! | `edit.rs` | [`BibFile::put`], [`BibFile::remove`], [`BibFile::merge`], [`BibFile::problems`] |
+//! | `rules.rs` | what a key and a value may hold, [`BibEntry::missing`] |
 //! | `classic.rs` | [`BibSource::for_bibtex`]: a file for BibLaTeX as BibTeX reads it |
 //! | `keys.rs` | [`bib_keys`]: the keys of a bibliography file, BibTeX or Hayagriva |
 //! | `source.rs`, `render.rs`, `import.rs` | [`BibSource`]: a file edited without touching what is not edited, and importing into it |
@@ -45,20 +40,20 @@
 //! # Example
 //!
 //! ```
-//! use decker_science::BibFile;
+//! use decker_science::bib::{BibFile, BibSource};
 //!
-//! let mut bib = BibFile::parse("@book{knuth1984, title = {The {\\TeX}book}, author = {Donald E. Knuth}, year = 1984}");
+//! let bib = BibFile::parse("@book{knuth1984, title = {The {\\TeX}book}, author = {Donald E. Knuth}, year = 1984}");
 //! let knuth = bib.entry("knuth1984").expect("the entry was just read");
 //! assert_eq!(knuth.first_author(), "Knuth");
 //! assert_eq!(knuth.get("year"), Some("1984"));
 //!
-//! let added = bib.merge("@misc{knuth1984, title = {Another one}}");
-//! assert_eq!(added, ["knuth1984a"], "a key already taken gets a letter");
-//! assert!(bib.write().starts_with("@book{knuth1984,\n  title  = {The {\\TeX}book},\n"));
+//! // To change a file, a `BibSource`: it writes the entry that changed, and nothing else.
+//! let mut source = BibSource::parse("% mine\n@misc{note, year = 1984}\n");
+//! assert!(source.remove("note"));
+//! assert_eq!(source.text(), "% mine\n");
 //! ```
 
 mod classic;
-mod edit;
 mod identity;
 mod import;
 mod keys;
@@ -71,17 +66,16 @@ mod personal;
 mod plain;
 mod render;
 mod ris;
+mod rules;
 mod source;
 mod strings;
 #[cfg(test)]
 mod tests;
 mod typst;
 mod verbatim;
-mod write;
 
 use unicode_normalization::UnicodeNormalization;
 
-pub use edit::BibProblem;
 pub use identity::{duplicates, Known};
 pub use import::{Duplicate, DuplicateReason, ImportReport};
 pub use keys::bib_keys;
@@ -232,21 +226,12 @@ fn family_name(first: &str) -> String {
     plain(family)
 }
 
-/// A piece of a file: an entry, or text kept as it is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BibItem {
-    /// An entry.
-    Entry(BibEntry),
-    /// `@string{…}`, `@preamble{…}`, `@comment{…}`, comments between entries, and what
-    /// looks like an entry but could not be read as one.
-    Verbatim(String),
-}
-
-/// A BibTeX file.
+/// The entries of a BibTeX file, for whoever only reads them: to complete a key, to typeset.
+/// What stands between them is not here; [`BibSource`] has it, and is what changes a file.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BibFile {
-    /// The pieces of the file, in order.
-    pub items: Vec<BibItem>,
+    /// What was read, in file order.
+    entries: Vec<BibEntry>,
 }
 
 impl BibFile {
@@ -255,10 +240,7 @@ impl BibFile {
     /// `impl Iterator<Item = &BibEntry>` says "something that hands out entries one by
     /// one" without naming its exact type: use it in a `for` loop, or `.collect()` it.
     pub fn entries(&self) -> impl Iterator<Item = &BibEntry> {
-        self.items.iter().filter_map(|item| match item {
-            BibItem::Entry(entry) => Some(entry),
-            BibItem::Verbatim(_) => None,
-        })
+        self.entries.iter()
     }
 
     /// The entry of key `key`.
@@ -300,7 +282,7 @@ pub fn required(kind: &str) -> &'static [&'static str] {
     TYPES.iter().find(|(name, _, _)| *name == kind).map_or(&[], |(_, required, _)| *required)
 }
 
-/// What can be wrong with a change asked of a [`BibFile`].
+/// What can be wrong with a change asked of a [`BibSource`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BibError {
     /// The key holds a character BibTeX or a citation could not read.

@@ -108,11 +108,11 @@ fn entry(record: &[(String, String)]) -> BibEntry {
         .map(|(name, value)| BibField {
             name: name.to_string(),
             raw: name == "year",
-            value: super::edit::balanced(&value),
+            value: super::rules::balanced(&value),
         })
         .collect();
     let mut entry = BibEntry { kind: kind.to_string(), key: first(&["ID"]), fields };
-    if !super::edit::is_usable_key(&entry.key) {
+    if !super::rules::is_usable_key(&entry.key) {
         entry.key = String::new();
     }
     entry
