@@ -13,14 +13,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Instant, SystemTime};
 
-use decker_container::bytes_stamp;
-
-/// Longer than the ticks of the dates of any disk: those of FAT are two seconds apart. It is counted
-/// from when the date was first seen here, not from the date: the clock of a shared folder may be
-/// late.
-const SETTLED: Duration = Duration::from_secs(3);
+use decker_container::{bytes_stamp, SETTLED};
 
 /// How many files are remembered; past that, they are read again.
 const REMEMBERED: usize = 4096;
@@ -100,6 +95,7 @@ impl Written {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     /// Writes a file with a given date, as another program does in the same tick of the clock.
     fn write(path: &Path, text: &str, date: SystemTime) {

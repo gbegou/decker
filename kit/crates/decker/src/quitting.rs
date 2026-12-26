@@ -15,7 +15,8 @@
 //! On a Mac the usual Quit of the menu never gets here: it ends the program at once (`terminate:` of
 //! AppKit; tao 0.38 has only `applicationWillTerminate:`, after which nothing can be held back). So the
 //! menu has one of our own. **Quit** in the Dock, and the system shutting down, still end the app without a
-//! question: the recovery copy is offered at the next opening.
+//! question: what is not saved is kept as the app ends (`keep_work` in `shell.rs`), and offered at the next
+//! opening.
 
 use std::collections::BTreeSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};

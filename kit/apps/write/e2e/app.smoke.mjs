@@ -26,6 +26,8 @@
 //    what becomes of the word, and closes once it is saved.
 // 9. Started for a folder with chapters in files, one in a window of its own, with unsaved work in
 //    both: Quit asks in each, and ends the app once both have answered.
+// 10. Started for a folder, a word typed, and the app ended as the system ends it, without a question:
+//    the word is kept aside.
 //
 // How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
@@ -36,7 +38,7 @@
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import * as desktop from "../../ui/smoke/desktop.mjs";
@@ -478,6 +480,38 @@ async function quitRun() {
   }
 }
 
+/** The recovery copies under a folder, as texts. */
+async function copiesIn(folder) {
+  const names = (await readdir(folder, { recursive: true })).filter((name) => name.endsWith(".recovery"));
+  return Promise.all(names.map((name) => readFile(join(folder, name), "utf8")));
+}
+
+/**
+ * Run 10: the app ended without a question, as the system ends one (Quit in the Dock of a Mac, a computer
+ * that shuts down): what was typed a moment before is kept.
+ */
+async function endedRun() {
+  const folder = await mkdtemp(join(tmpdir(), "decker-write-ended-"));
+  await writeFile(join(folder, "document.md"), "# Tides\n");
+  const app = await startApp("write", [folder]);
+  try {
+    await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the page");
+    await app.click("nav.outline button");
+    await app.until("return document.querySelector('.caret') !== null", "the caret");
+    await app.type("textarea", "Kept ");
+    await app.until("return document.querySelector('[data-status=saved]')?.innerText === 'Not saved'", "the typed word");
+    // The app is told a moment after the page knows; told that nothing is unsaved, it asks no window.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await app.runAsync(INVOKE, "holds_unsaved", { unsaved: false });
+    await app.runAsync(INVOKE, "quit", {}).catch(() => {});
+    await until(async () => (await app.windows().catch(() => [])).length === 0, "the app to end");
+    await until(async () => (await copiesIn(app.settingsFolder)).some((text) => text.includes("Kept ")), "the work that is kept", 5000);
+    assert.equal(await readFile(join(folder, "document.md"), "utf8"), "# Tides\n", "nothing was written");
+  } finally {
+    await app.stop();
+  }
+}
+
 if (!onAScreen()) {
   await folderRun();
   console.log("ok: decker Write starts, shows, edits and saves in its own window");
@@ -485,6 +519,8 @@ if (!onAScreen()) {
   console.log("ok: a chapter has a window of its own, which goes on without that of the whole");
   await quitRun();
   console.log("ok: quitting asks in every window that has unsaved changes");
+  await endedRun();
+  console.log("ok: an app that the system ends keeps what was typed a moment before");
   await firstKeyRun();
   await longRun();
   if (desktop.available) {

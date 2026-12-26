@@ -177,6 +177,22 @@ fn unsaved_work_is_kept_though_nobody_reads_what_the_program_says() {
     assert!(offered);
     take(&mut host, session);
     assert!(source(&mut host, session).contains("Shallow water."));
+
+    // The script ends its side and still holds the output, which nobody reads: the program ends all the same,
+    // and what came last is kept.
+    for round in 1..=3 {
+        let moved = text.replacen("Water\n\n", &format!("Water\n\n{}", "Still water.\n\n".repeat(round)), 1);
+        let set = json!({"type": "SetSource", "value": {"session": session, "text": moved}});
+        host.write(&json!({"id": 2000 + round, "call": set}).to_string());
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    let (took, well) = host.forget();
+    assert!(well && took < PATIENCE, "{took:?}");
+    let mut host = Host::start_on(&here);
+    let (session, offered) = open(&mut host, &paper);
+    assert!(offered);
+    take(&mut host, session);
+    assert_eq!(source(&mut host, session).matches("Still water.").count(), 3);
     assert!(host.finish());
 }
 

@@ -99,9 +99,11 @@ pub fn serve_child(
             }
         }
         log::info!("the program served through a pipe has gone");
+        // Before the last answers are written: the program may have gone without reading them.
+        let gone = std::mem::take(&mut *locked(&heard));
+        gone.close_all(&host);
         let _ = sender.send(Outgoing::End);
         let _ = writer.join();
-        std::mem::take(&mut *locked(&heard)).close_all(&host);
     })
 }
 

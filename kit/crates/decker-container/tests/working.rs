@@ -125,6 +125,7 @@ fn a_version_of_the_same_date_and_the_same_size_is_not_overwritten() {
         std::fs::File::options().write(true).open(&theirs).and_then(|it| it.set_modified(date)).expect("dated");
         std::fs::rename(&theirs, &file).expect("arrived");
 
+        assert!(open.is_changed_outside(), "a look sees it too, while the date is new");
         write(&open, "Us...\n");
         let refused = open.save().expect_err("the file changed");
         assert!(matches!(refused, ContainerError::Changed { .. }), "{refused}");

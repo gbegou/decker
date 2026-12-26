@@ -66,6 +66,21 @@ fn a_folder_that_is_open_is_refused_to_other_windows_and_programs_until_it_is_cl
 }
 
 #[test]
+fn an_app_that_ends_lets_everything_go_and_keeps_what_was_not_saved() {
+    let place = Place::new();
+    let [thesis, _, talk, _] = folders(&place);
+    let ((host, _), (other, _)) = (place.host(), place.host());
+    let session = open(&host, &thesis);
+    open(&host, &talk);
+    let text = json!({"type": "SetSource", "value": {"session": session, "text": "Typed a moment ago.\n"}});
+    assert_ne!(call(&host, text)["type"], "Failed");
+    host.close_everything();
+    let opened = call(&other, json!({"type": "Open", "value": {"path": thesis, "author": "Ana"}}));
+    assert_eq!(opened["value"]["recovery"], true, "{opened}");
+    close(&other, open(&other, &talk));
+}
+
+#[test]
 fn save_as_lets_the_original_go_and_holds_the_copy() {
     let place = Place::new();
     let [thesis, _, talk, _] = folders(&place);

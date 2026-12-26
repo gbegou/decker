@@ -106,6 +106,8 @@ is a bug, not a choice.
 
 - While there is unsaved work, a copy of the text is written every 15 seconds, also while the person
   types without a pause. At worst, a crash or a power cut loses 15 seconds.
+- An app that the system ends without a question (**Quit** in the Dock of a Mac, a computer that shuts down) writes it as it ends: nothing
+  typed is lost, unless the system ends it by force (`keep_work` in `decker/src/shell.rs`).
 - **Unsaved work stays on the computer where it was typed.** The copy is in the data folder of decker on this computer,
   not in the folder of the document: it is never offered on another computer, a synchronizer does not carry it, and
   nobody else can drop it. When the data folder cannot be written, the copy is beside the text, which is better than
@@ -146,9 +148,8 @@ is a bug, not a choice.
 
 - With nothing unsaved here, it is read again within a second, and the window says so.
 - A file of a folder is told by its date, its size and what it holds (`decker-session/src/written.rs`). A look now and then
-  reads it only while its date is new, a save always does. A `.dkw` or `.dks` file is told by its date and its size, and before a
-  save by the list at its end too, which has the checksum of each file in it (`members_stamp` in `decker-container/src/zipped.rs`): the
-  pictures need not be read.
+  reads it only while its date is new, a save always does. For a `.dkw` or `.dks` file, the list at its end is what is read
+  (`members_stamp` in `decker-container/src/zipped.rs`): it has the checksum of each file in it, so the pictures need not be read.
 - An undo that would write the bibliography or the notations back as they were is refused when someone else changed them since.
 - A presentation someone else left unreadable is not read, nor written over without the question.
 - With unsaved work here, nothing is read and nothing is written. The window asks once for each version that
@@ -189,8 +190,6 @@ is a bug, not a choice.
   was moved. The work is never given to a wrong file there, and opening the file at the old place offers it.
 - A file or a folder on a disk that is unplugged looks like one that is gone. A copy of it opened meanwhile can be offered
   its unsaved work, and when the disk stays away for 180 days, the unsaved work of a folder on it is removed.
-- What someone else writes in a `.dkw` or `.dks` file within the same step of the clock of the disk as a save here (some milliseconds;
-  2 seconds on a USB stick), and with the same number of bytes, is not shown by itself. It is never written over: the save asks.
 - Two new documents with the same title and nothing else in them hold the same text. If the first is removed with unsaved
   work, the second can be offered it.
 

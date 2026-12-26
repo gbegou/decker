@@ -163,7 +163,7 @@ fn a_copy_does_not_take_the_unsaved_work_of_a_file_that_was_changed_since() {
         assert!(!open.has_earlier_work(), "the work is that of {name}, not of its copy");
         assert_eq!(read(&open, text), "Saved.\n");
         drop(open);
-        let open = Working::open(&area, &file).expect("opened");
+        let mut open = Working::open(&area, &file).expect("opened");
         assert!(open.has_earlier_work(), "{name} still has its work");
         assert_eq!(read(&open, text), "Not saved.\n");
         assert!(open.is_changed_outside(), "and the version of someone else is not forgotten");

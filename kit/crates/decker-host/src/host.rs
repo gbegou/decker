@@ -496,8 +496,8 @@ impl Host {
         all
     }
 
-    /// Closes everything that is open.
-    pub(crate) fn close_everything(&self) {
+    /// Closes everything that is open. Work that was not saved is kept, and offered at the next opening.
+    pub fn close_everything(&self) {
         for session in self.open_sessions() {
             self.call(Call::Close { session });
         }

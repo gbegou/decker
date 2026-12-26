@@ -25,7 +25,7 @@
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Instant, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +36,7 @@ use crate::error::ContainerError;
 use crate::full_path::existing_path;
 use crate::kind::Kind;
 use crate::mark::Mark;
+use crate::settled::Settling;
 use crate::stamp::{content_stamp, quick_stamp};
 use crate::zipped::{members_stamp, pack, peek, unpack};
 
@@ -181,6 +182,8 @@ pub struct Working {
     /// What the working folder held when a copy of it was made elsewhere ("Save as"): that much
     /// is not lost when the folder goes.
     copied: Option<u64>,
+    /// Whether the date of the file is enough to know that nobody wrote it.
+    settling: Settling,
 }
 
 impl Working {
@@ -202,7 +205,18 @@ impl Working {
         let tree = root.join(tree_name(&source));
         let Started { note, earlier } = start(area, &root, &tree, &source)?;
         log::info!("opened {} in {}", source.display(), root.display());
-        Ok(Working { source, kind, root, tree, lock: Some(lock), note, viewing: false, earlier, copied: None })
+        Ok(Working {
+            source,
+            kind,
+            root,
+            tree,
+            lock: Some(lock),
+            note,
+            viewing: false,
+            earlier,
+            copied: None,
+            settling: Settling::from(Instant::now()),
+        })
     }
 
     /// Opens a file to look at it: a private copy, for the program that typesets it or shows
@@ -223,7 +237,18 @@ impl Working {
         let note = made.inspect_err(|_| {
             let _ = std::fs::remove_dir_all(&root);
         })?;
-        Ok(Working { source, kind, root, tree, lock: Some(lock), note, viewing: true, earlier: false, copied: None })
+        Ok(Working {
+            source,
+            kind,
+            root,
+            tree,
+            lock: Some(lock),
+            note,
+            viewing: true,
+            earlier: false,
+            copied: None,
+            settling: Settling::from(Instant::now()),
+        })
     }
 
     /// Makes a new file: `make` writes the new document or presentation into an empty folder
@@ -280,17 +305,16 @@ impl Working {
         content_stamp(&self.tree).map_or(true, |now| now != self.note.content)
     }
 
-    /// Whether someone else wrote the file since it was read or written here, as its size and its
-    /// date tell: this is asked at every look. A file that is gone is not a file someone wrote.
-    pub fn is_changed_outside(&self) -> bool {
+    /// Whether someone else wrote the file since it was read or written here. This is asked at every
+    /// look: its size and its date tell, and as long as its date is new, the list of what is in it too
+    /// (`settled.rs`). A file that is gone is not a file someone wrote.
+    pub fn is_changed_outside(&mut self) -> bool {
         let now = Stamp::of(&self.source);
-        now.is_some() && now != self.note.opened
-    }
-
-    /// Whether what is in the file is not what was read or written here, whatever its size and its
-    /// date say. The list at its end is read, not the pictures.
-    fn holds_other(&self) -> bool {
-        matches!((members_stamp(&self.source), self.note.members), (Some(now), Some(then)) if now != then)
+        if now.is_none() || now != self.note.opened {
+            return now.is_some();
+        }
+        let (source, members) = (&self.source, self.note.members);
+        self.settling.is_other(Instant::now(), || holds_other(source, members))
     }
 
     /// What the working folder holds, as a number to give back to [`Working::kept_elsewhere`]
@@ -339,6 +363,7 @@ impl Working {
         })?;
         self.note = Note { tree: self.note.tree.clone(), ..note };
         self.earlier = false;
+        self.settling = Settling::from(Instant::now());
         let _ = std::fs::remove_dir_all(&old);
         write_note(&self.root, &self.note)
     }
@@ -369,7 +394,7 @@ impl Working {
     /// [`ContainerError::ReadOnly`] for a file opened to look at, [`ContainerError::Io`]
     /// when the disk refuses; the file is then as it was.
     pub fn save(&mut self) -> Result<Saved, ContainerError> {
-        if self.is_changed_outside() || self.holds_other() {
+        if self.is_changed_outside() || holds_other(&self.source, self.note.members) {
             let now = Stamp::of(&self.source);
             log::warn!("not saved: someone else changed the file ({:?}, now {now:?})", self.note.opened);
             return Err(ContainerError::Changed { path: self.source.display().to_string() });
@@ -412,6 +437,7 @@ impl Working {
             ..before
         };
         self.earlier = false;
+        self.settling = Settling::from(Instant::now());
         write_note(&self.root, &self.note)
     }
 
@@ -439,6 +465,12 @@ impl Working {
         self.viewing = true;
         Finished::Removed
     }
+}
+
+/// Whether what is in a file is not what was read or written here, whatever its size and its date say:
+/// `then` is the number of its list then. The list at its end is read, not the pictures.
+fn holds_other(file: &Path, then: Option<u64>) -> bool {
+    matches!((members_stamp(file), then), (Some(now), Some(then)) if now != then)
 }
 
 impl Drop for Working {

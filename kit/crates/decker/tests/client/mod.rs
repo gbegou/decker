@@ -4,6 +4,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -92,6 +93,15 @@ impl Host {
     pub fn kill(mut self) {
         self.child.kill().expect("it is running");
         self.child.wait().expect("the program ends");
+    }
+
+    /// Closes the input and holds the output without reading it, as a script that forgets it does. Gives how
+    /// long the program took to end, and whether it ended well.
+    pub fn forget(mut self) -> (Duration, bool) {
+        self.input = None;
+        let started = Instant::now();
+        let ended = self.child.wait().expect("the program ends");
+        (started.elapsed(), ended.success())
     }
 
     /// Closes the input, as a script that ends does, reads what is left, and waits for the program to end.

@@ -10,21 +10,27 @@
 //! - [`window_event`]: the events of the windows, in the log;
 //! - [`run`]: the life of the app, and its proper end.
 //!
-//! Nothing here knows what a document is.
+//! Nothing here knows what a document is, but that the end of the app closes what is open.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::channel;
+use std::time::Duration;
 
 use crate::failure;
 use crate::handed::{self, FromSystem, Handed};
 use crate::identity;
 use crate::quitting::{self, Quitting};
 use decker_host::diagnosis::{self, debug_is_on, Frame, Platform, Start, AFTER_CRASH};
+use decker_host::Host;
 use decker_mode::{App, Start as Asked};
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 
 /// The option that switches the debug mode on for one run.
 const DEBUG: &str = "--debug";
+
+/// How long the end of the app waits for its documents to be closed.
+const LONGEST_END: Duration = Duration::from_secs(5);
 
 /// Whether the windows were made: a failure before that is told outside a window.
 static OPENED: AtomicBool = AtomicBool::new(false);
@@ -226,7 +232,10 @@ pub fn run_opening(app: App, builder: tauri::Builder<tauri::Wry>, open: impl Fn(
             };
             let mut files = FromSystem::new(std::env::args_os().skip(1));
             app.run(move |app, event| match event {
-                RunEvent::Exit => diagnosis::end(),
+                RunEvent::Exit => {
+                    keep_work(app);
+                    diagnosis::end();
+                }
                 // Without a code, the last window is gone: there is nothing left to ask.
                 RunEvent::ExitRequested { code: Some(_), api, .. } => {
                     if quitting::asked_to_exit(app) {
@@ -250,6 +259,22 @@ pub fn run_opening(app: App, builder: tauri::Builder<tauri::Wry>, open: impl Fn(
             diagnosis::end();
             std::process::exit(1);
         }
+    }
+}
+
+/// The app ends. A window that closed has closed its document; the system ends an app without closing them
+/// (**Quit** in the Dock, a computer that shuts down), and the last copy of the work may be 15 seconds old:
+/// what is not saved is kept now.
+fn keep_work(app: &AppHandle) {
+    let Some(host) = app.try_state::<Host>().map(|host| host.inner().clone()) else { return };
+    let (done, ended) = channel();
+    // Apart, so that a session that does not answer cannot hold the end up: the system would end it by force.
+    std::thread::spawn(move || {
+        host.close_everything();
+        let _ = done.send(());
+    });
+    if ended.recv_timeout(LONGEST_END).is_err() {
+        log::warn!("the app ends before everything was closed");
     }
 }
 

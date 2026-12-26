@@ -89,7 +89,18 @@ if osascript -e 'tell application "decker Write" to activate' -e 'delay 1' -e 't
   grep -qF "asked to quit" "$log" || fail "Cmd+Q did not come to the app"
   [ "$(running write)" = 0 ] || fail "Write runs after Cmd+Q with nothing unsaved"
   echo "ok: Cmd+Q asks the app"
+  # Quit in the Dock, and a Mac that shuts down, ask nothing: what was typed a moment before is kept. This is
+  # the message the Dock sends. The copy written every 15 seconds is not there yet.
+  "$decker" import "$work/one.md" -o "$work/five.dkw"
+  open "$work/five.dkw";                           opened "$work/five.dkw" "a document to type in"
+  osascript -e 'tell application "decker Write" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "Kept word "'
+  sleep 1
+  osascript -e 'tell application "decker Write" to quit'
+  for _ in $(seq 10); do [ "$(running write)" = 0 ] && break; sleep 1; done
+  [ "$(running write)" = 0 ] || fail "Write runs after the Quit of the system"
+  grep -rqF "Kept word" "$HOME/Library/Application Support/decker/open" || fail "what was typed before the Quit of the system is lost"
+  echo "ok: the Quit of the system keeps what was typed"
 else
-  echo "not checked: Cmd+Q (keys cannot be pressed from here)"
+  echo "not checked: Cmd+Q and the Quit of the system (keys cannot be pressed from here)"
 fi
 echo "All passed"
