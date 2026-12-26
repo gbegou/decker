@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use crate::error::ContainerError;
+use crate::full_path::{existing_path, future_path};
 use crate::listing::{listing_with, CopiedText};
 
 /// Makes the folder a new file goes in, when it is not there yet.
@@ -32,8 +33,9 @@ pub fn make_folder_of(file: &Path) -> Result<(), ContainerError> {
 /// when it is inside the folder copied, [`ContainerError::Io`] when a file cannot be read
 /// or written (what was copied so far is then removed).
 pub fn copy_folder(from: &Path, to: &Path, texts: &[CopiedText]) -> Result<(), ContainerError> {
-    let (full_from, full_to) = (from.canonicalize(), to.canonicalize());
-    if matches!((&full_from, &full_to), (Ok(from), Ok(to)) if to.starts_with(from)) || to.starts_with(from) {
+    // The place is not there yet, and either path may be written another way: through a link, or relative.
+    let inside = existing_path(from).ok().zip(future_path(to)).is_some_and(|(from, to)| to.starts_with(from));
+    if inside || to.starts_with(from) {
         return Err(ContainerError::Inside { path: to.display().to_string() });
     }
     let held = std::fs::read_dir(to).map(|mut entries| entries.next().is_some()).unwrap_or(false);

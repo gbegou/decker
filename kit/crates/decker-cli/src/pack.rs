@@ -57,7 +57,7 @@ pub fn pack(arguments: &PackArguments) -> Result<(), String> {
         None => Named::of(&folder)?.beside(&format!(".{}", kind_of(&folder)?.extension()))?,
     };
     let kind = checked(&folder, &output)?;
-    if decker_session::full_path(&output).starts_with(&folder) {
+    if decker_session::future_path(&output).is_some_and(|output| output.starts_with(&folder)) {
         return Err(ContainerError::Inside { path: output.display().to_string() }.to_string());
     }
     write(&folder, &output, kind, arguments.replace)?;
@@ -205,5 +205,20 @@ mod tests {
         assert!(unpack(&unpacking(&folder, None)).unwrap_err().ends_with("is a folder already."));
         assert!(unpack(&unpacking(&folder.join("document.md"), None)).unwrap_err().contains("not a decker"));
         assert!(unpack(&unpacking(&place.path().join("absent.dkw"), None)).is_err());
+    }
+
+    /// The place of the output is told by the folders that are there, whatever the way it is written: Windows
+    /// has short names (`RUNNER~1`), which the machines of its tests use, and other systems have links.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_inside_the_folder_is_refused_through_a_link_too() {
+        let place = tempfile::tempdir().unwrap();
+        let folder = paper(place.path());
+        let link = place.path().join("link");
+        std::os::unix::fs::symlink(&folder, &link).unwrap();
+        let said = pack(&packing(&folder, Some(link.join("paper.dkw")), false)).unwrap_err();
+        assert!(said.contains("inside the document"), "{said}");
+        let said = copy_folder(&folder, &link.join("copy"), &[]).unwrap_err().to_string();
+        assert!(said.contains("inside"), "{said}");
     }
 }

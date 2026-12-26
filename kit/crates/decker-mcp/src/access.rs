@@ -7,26 +7,10 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::existing_path;
+use decker_session::{existing_path, future_path};
 
 use crate::consent::{Caller, Permission};
 use crate::outcome::{refuse, Stop};
-
-/// The full path of a file that may not exist yet: the part that exists is followed, the
-/// rest is added as written. `None` when the rest climbs out (`..`) or nothing of it exists.
-fn full(path: &Path) -> Option<PathBuf> {
-    if let Ok(full) = existing_path(path) {
-        return Some(full);
-    }
-    // A link that leads to nothing would be written through to wherever it points.
-    if path.is_symlink() {
-        return None;
-    }
-    let name = path.file_name()?;
-    // `file_name` is `None` for a path that ends in `..`, so what is added is a plain name.
-    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    Some(full(parent)?.join(name))
-}
 
 /// The path an assistant wrote, as a full path: relative to the first folder given, `~` for
 /// the person's folder.
@@ -45,7 +29,7 @@ pub fn resolve(caller: &Caller, written: &str) -> Result<PathBuf, Stop> {
         Some(root) if path.is_relative() => root.join(path),
         _ => path,
     };
-    full(&path).ok_or_else(|| refuse(format!("There is no such place: {}.", path.display())))
+    future_path(&path).ok_or_else(|| refuse(format!("There is no such place: {}.", path.display())))
 }
 
 /// Whether a full path is in one of the folders given.
