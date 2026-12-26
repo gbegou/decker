@@ -93,7 +93,7 @@ pub fn key_by(pattern: &str, entry: &BibEntry) -> String {
     if !rest.contains('[') {
         key.push_str(rest);
     }
-    let key: String = key.chars().filter(|c| super::edit::is_usable_key(&c.to_string())).collect();
+    let key: String = key.chars().filter(|c| super::rules::is_usable_key(&c.to_string())).collect();
     if key.chars().any(char::is_alphanumeric) {
         key
     } else {

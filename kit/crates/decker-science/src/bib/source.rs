@@ -20,9 +20,9 @@
 //! # Ok::<(), decker_science::BibError>(())
 //! ```
 
-use super::edit::{is_balanced, is_usable_key};
 use super::parse::{scan, Read, Scanned};
 use super::render::{render, Style};
+use super::rules::{is_balanced, is_usable_key};
 use super::{BibEntry, BibError};
 
 /// One piece of the file.

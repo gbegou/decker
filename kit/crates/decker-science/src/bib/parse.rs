@@ -5,7 +5,7 @@
 //! closed) is kept as text too, and the reading goes on after its `@type`, so that one
 //! broken entry hides no other.
 
-use super::{BibEntry, BibField, BibFile, BibItem};
+use super::{BibEntry, BibField, BibFile};
 
 /// An entry as it was written, with the pieces of its text a rewrite can reuse.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -192,15 +192,6 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// Adds the text between two entries to `items`, without the space around it; nothing
-/// when there is only space.
-fn keep(items: &mut Vec<BibItem>, between: &str) {
-    let chunk = between.trim();
-    if !chunk.is_empty() {
-        items.push(BibItem::Verbatim(chunk.to_string()));
-    }
-}
-
 /// Cuts a file's text into entries and the text between them, which together give the
 /// text back exactly.
 pub(super) fn scan(text: &str) -> Vec<Scanned> {
@@ -241,26 +232,22 @@ pub(super) fn scan(text: &str) -> Vec<Scanned> {
 }
 
 impl BibFile {
-    /// Reads a `.bib` file's text. What cannot be read as an entry is kept as it is, so
-    /// reading never fails.
+    /// Reads a `.bib` file's text. What cannot be read as an entry is passed over, so reading
+    /// never fails ([`super::BibSource`] keeps it).
     ///
     /// ```
-    /// use decker_science::bib::{BibFile, BibItem};
+    /// use decker_science::BibFile;
     ///
     /// let bib = BibFile::parse("% a comment\n@misc{note, title = {A note}, year = 2020}");
-    /// assert_eq!(bib.items[0], BibItem::Verbatim("% a comment".into()));
     /// let note = bib.entry("note").expect("the entry was just read");
     /// assert_eq!(note.get("title"), Some("A note"));
     /// assert!(note.fields[1].raw, "a number without braces is kept as written");
     /// ```
     pub fn parse(text: &str) -> BibFile {
-        let mut items = vec![];
-        for piece in scan(text) {
-            match piece {
-                Scanned::Gap(between) => keep(&mut items, &between),
-                Scanned::Entry { read, .. } => items.push(BibItem::Entry(read.entry)),
-            }
-        }
-        BibFile { items }
+        let read = scan(text).into_iter().filter_map(|piece| match piece {
+            Scanned::Entry { read, .. } => Some(read.entry),
+            Scanned::Gap(_) => None,
+        });
+        BibFile { entries: read.collect() }
     }
 }
