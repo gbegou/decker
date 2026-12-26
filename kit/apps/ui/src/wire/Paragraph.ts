@@ -6,6 +6,7 @@ import type { Text } from "./Text";
  */
 export type Paragraph = { 
 /**
- * What it says.
+ * Its words, with the formulas, notes and citations among them; empty for a paragraph just
+ * added.
  */
 text: Text, };

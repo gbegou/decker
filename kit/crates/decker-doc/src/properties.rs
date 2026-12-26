@@ -37,27 +37,25 @@ pub struct FileMetadata {
 /// nothing is written for what is left alone, and a misspelled name is refused.
 ///
 /// It is a structure of its own because a window wants the opposite: every field, always.
-// The comments of its fields are sent to the assistants with each tool that takes them: they are
-// kept short, and `FileMetadata` says more.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct FileMetadataEntry {
     /// Whether the files say nothing of who made them, nor of when.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     anonymous: bool,
-    /// The title, if not the title block's.
+    /// The title; left out of the file for that of the title block.
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     /// The names of the authors.
     #[serde(skip_serializing_if = "Option::is_none")]
     authors: Option<Vec<String>>,
-    /// What it is about.
+    /// What the document is about, in a sentence.
     #[serde(skip_serializing_if = "String::is_empty")]
     subject: String,
-    /// The keywords, if not the title block's.
+    /// The keywords; left out for those of the title block, and an empty list for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     keywords: Option<Vec<String>>,
-    /// The date they give.
+    /// The date the files say they were made at; left out for the time of the export.
     #[serde(skip_serializing_if = "FileDate::is_automatic")]
     date: FileDate,
 }

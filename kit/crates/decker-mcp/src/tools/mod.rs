@@ -11,6 +11,7 @@
 //! | `edit_document.rs` | `edit_document` |
 //! | `edit_slides.rs`, `slide_edits.rs` | `edit_presentation` |
 //! | `bring.rs` | `bring_slides` |
+//! | `describe.rs` | `describe_fields` |
 //! | `review.rs` | `read_review`, `comment` |
 //! | `references.rs` | `list_references`, `edit_references`, `add_picture` |
 //! | `see.rs` | `render`, `check` |
@@ -23,6 +24,7 @@
 //! The list is always the same, whatever is open and whoever asks: a program may keep it.
 
 mod bring;
+mod describe;
 mod edit_document;
 mod edit_slides;
 mod edited;
@@ -170,6 +172,7 @@ pub fn all() -> Vec<Tool> {
     tools.push(edit_document::tool());
     tools.push(edit_slides::tool());
     tools.push(bring::tool());
+    tools.push(describe::tool());
     tools.extend(review::tools());
     tools.extend(references::tools());
     tools.extend(keep::tools());
@@ -234,10 +237,8 @@ mod tests {
             }
             assert!(!tool.input.to_string().contains("$ref"), "{} refers", tool.name);
         }
-        // What an assistant must keep in mind to know all the tools: about four letters to a
-        // token, so some 14,000 tokens. It was 56,000 before the options of a PDF, 58,000 before the chapters in files. What repeats
-        // itself is taken out of the schemas first (see `schema::plain`): raise this for something
-        // people ask for, not for longer words.
+        // The room we allow ourselves, not the limit of some program: see "What the list of the
+        // tools may take" in `docs/dev/architecture/programs.md` before raising it.
         let size: usize = tools.iter().map(|tool| tool.listed().to_string().len()).sum();
         assert!(size < 58_500, "the tools take {size} letters to describe");
     }

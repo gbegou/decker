@@ -105,7 +105,8 @@ pub enum BlockKind {
 /// A paragraph.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Paragraph {
-    /// What it says.
+    /// Its words, with the formulas, notes and citations among them; empty for a paragraph just
+    /// added.
     pub text: Text,
 }
 

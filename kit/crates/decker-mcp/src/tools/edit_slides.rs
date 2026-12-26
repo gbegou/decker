@@ -179,7 +179,7 @@ pub(super) fn tool() -> Tool {
     // Each choice is where it is in the list above. The fields are described where they are
     // used most; the other places refer to them in words.
     .describing(&format!("{one}/2/properties/set"), schema::slide())
-    .describing(&format!("{one}/5/properties/elements/items"), schema::element())
+    .describing(&format!("{one}/5/properties/elements/items"), schema::usual_element())
     .describing(&format!("{one}/12/properties/set"), schema::head())
 }
 

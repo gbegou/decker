@@ -23,6 +23,7 @@
 //! | [`link`] | the connection with the apps that are running |
 //! | [`tools`] | the tools: what each is called, takes, does and answers |
 //! | [`outcome`] | what a tool answers |
+//! | `schema`, `words_of_fields` | the description of the arguments, and the words for the fields of a slide |
 
 pub mod access;
 pub mod consent;
@@ -35,5 +36,6 @@ mod rpc;
 mod schema;
 mod server;
 pub mod tools;
+mod words_of_fields;
 
 pub use server::{serve, Setup};
