@@ -1,1 +1,5 @@
 /target
+
+# What a LaTeX run started from here leaves behind.
+/texput.*
+/main.aux
