@@ -100,6 +100,9 @@ fn rename(document: &mut Document, old: &str, new: &str) {
     for bibliography in document.meta.bibliography.iter_mut().filter(|name| *name == old) {
         *bibliography = new.to_string();
     }
+    for info in document.meta.pictures.iter_mut().filter(|info| info.file == old) {
+        info.file = new.to_string();
+    }
     let mut changes = Vec::new();
     for block in document.blocks() {
         let BlockKind::Figure(figure) = &block.kind else { continue };

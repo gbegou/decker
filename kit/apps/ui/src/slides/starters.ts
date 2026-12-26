@@ -99,7 +99,7 @@ export function starter(what: Starter): string {
 }
 
 /** The variables of the texts of layouts, in the order the panel lists them (see variables.rs). */
-export const VARIABLES = ["slide", "slides", "section", "subsection", "title", "presentation", "date"] as const;
+export const VARIABLES = ["slide", "slides", "section", "subsection", "title", "presentation", "date", "credits"] as const;
 
 /** A variable as it is written in a text: `{{slide}}`. */
 export function written(variable: string): string {

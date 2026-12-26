@@ -54,6 +54,7 @@ mod draft;
 mod find;
 mod labels;
 mod notations;
+mod pictures;
 mod properties;
 mod review;
 mod rewrite;
@@ -78,6 +79,7 @@ pub use command::Command;
 pub use draft::Draft;
 pub use find::{in_place_of, Query};
 pub use labels::LabelError;
+pub use pictures::plain_caption;
 pub use review::{Decision, Scope};
 pub use structure::{Direction, Shape};
 

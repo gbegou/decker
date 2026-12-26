@@ -18,6 +18,7 @@ import type { Order } from "./Order";
 import type { Paint } from "./Paint";
 import type { ParagraphChange } from "./ParagraphChange";
 import type { PathNode } from "./PathNode";
+import type { PictureChange } from "./PictureChange";
 import type { Point } from "./Point";
 import type { Preset } from "./Preset";
 import type { Query } from "./Query";
@@ -225,4 +226,4 @@ old: string,
 /**
  * The name it takes.
  */
-new: string, } } | { "type": "SetSettings", "value": Settings } | { "type": "SetMetadata", "value": Metadata } | { "type": "Review", "value": ReviewCommand };
+new: string, } } | { "type": "SetSettings", "value": Settings } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetPictureInfo", "value": PictureChange } | { "type": "ShowPictureCaption", "value": boolean } | { "type": "Review", "value": ReviewCommand };

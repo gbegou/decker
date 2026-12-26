@@ -218,6 +218,15 @@
   numbering(whole.numbering, ..counter(figures).get()) + numbering("a", index + 1)
 }
 
+// The credit of a picture: a line that leads to `address` when there is one, in the color of the
+// text around it.
+#let credit-line(words, address: none) = if address == none { words } else {
+  context { let own = text.fill; link(address, text(fill: own, words)) }
+}
+
+// A picture with its credit under it, small, at its right end.
+#let credited(picture, credit) = grid(row-gutter: 3pt, picture, align(right, text(size: 0.7em, credit)))
+
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
 // panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, and
 // moves to the top of a page or a column when `top`.

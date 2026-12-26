@@ -13,6 +13,7 @@
 //! | `title` | the title of the slide ([`decker_slides::Slide::title`]) |
 //! | `presentation` | the title of the presentation |
 //! | `date` | the date of the presentation's title block |
+//! | `credits` | the credits of the pictures of the slide printed at its foot |
 //!
 //! Several can be joined, with quoted texts between them: `{{section, " | ",
 //! subsection}}` gives "Intro | Motivation", or "Intro" alone outside a subsection. A
@@ -38,6 +39,8 @@
 use decker_slides::{editor_output, slide_count, slide_number, Output, Presentation};
 use decker_text::{Inline, InlineKind, Text};
 
+use super::credits::slide_credits;
+
 /// The values of the variables for one slide.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Variables {
@@ -55,6 +58,8 @@ pub struct Variables {
     pub presentation: String,
     /// The date of the presentation.
     pub date: String,
+    /// The credits of its pictures that are printed at its foot, on one line.
+    pub credits: String,
     /// Whether the number of the slide is left as `{{slide}}`: for a program that counts by itself.
     pub keeps_slide: bool,
 }
@@ -75,6 +80,7 @@ impl Variables {
             title: presentation.slides().get(index).map(decker_slides::Slide::title).unwrap_or_default(),
             presentation: presentation.meta.title.to_plain(),
             date: presentation.meta.date.clone(),
+            credits: slides.get(index).map(|slide| slide_credits(presentation, slide)).unwrap_or_default(),
             keeps_slide: false,
         }
     }
@@ -111,6 +117,7 @@ impl Variables {
             "title" => Some(self.title.clone()),
             "presentation" => Some(self.presentation.clone()),
             "date" => Some(self.date.clone()),
+            "credits" => Some(self.credits.clone()),
             _ => None,
         }
     }

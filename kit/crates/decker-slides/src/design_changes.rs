@@ -54,6 +54,9 @@ pub(crate) fn head_with(presentation: &Presentation, changes: &[ProposedField]) 
     if !named("abstract") {
         meta.summary.clone_from(&own.summary);
     }
+    if !named("pictures") {
+        meta.pictures.clone_from(&own.pictures);
+    }
     meta.numbers_on_demand = own.numbers_on_demand;
     Ok((meta, settings))
 }

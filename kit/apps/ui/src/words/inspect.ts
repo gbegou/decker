@@ -1,7 +1,7 @@
 // The words of decker Stage's panels of what is selected, and its builds.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, empty, error, heading, hint, label, name, option, status, type Table } from "./kinds";
+import { command, empty, error, example, heading, hint, label, name, option, status, type Table } from "./kinds";
 
 export const inspect = {
   // Fields of the panels drawn from a description (parts/inspect/Fields.svelte).
@@ -70,6 +70,21 @@ export const inspect = {
   "inspect.picture": heading("Picture"),
   "picture.plate": label("White background"),
   "picture.plateHint": hint("Behind a figure made for a white page. On a dark slide it is there unless you remove it."),
+  "picture.caption": label("Picture caption"),
+  "picture.captionHint": hint("Kept with the picture wherever you use it, shown or not. Alt text is something else: it describes the picture to people who cannot see it."),
+  "picture.captionInSource": hint("It has a formula or a style. Edit it in the source."),
+  "picture.showCaption": label("Show caption"),
+  "picture.credit": label("Credit"),
+  "picture.creditExample": example("Ana Le Gall, Ifremer"),
+  "picture.license": label("License"),
+  "picture.licenseExample": example("CC BY 4.0"),
+  "picture.link": label("Link"),
+  "picture.linkExample": example("https://…"),
+  "picture.showCredit": label("Show credit"),
+  "picture.creditPlace": label("Credit position"),
+  "picture.under": option("Under picture"),
+  "picture.corner": option("Slide corner"),
+  "picture.footer": option("Slide footer"),
   "inspect.source": label("File"),
   "inspect.alt": label("Alt text"),
   "inspect.flipHorizontal": label("Flip horizontal"),

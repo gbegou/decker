@@ -9,7 +9,7 @@
 //! can send is handled.
 
 use decker_doc::edit::Query;
-use decker_doc::{Column, Crop, Merge, Metadata};
+use decker_doc::{Column, Crop, Merge, Metadata, PictureChange};
 use decker_text::{Paint, StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -296,6 +296,10 @@ pub enum Command {
     SetSettings(Settings),
     /// [`Editor::set_metadata`].
     SetMetadata(Box<Metadata>),
+    /// [`Editor::set_picture_info`]: the caption and the credit of a picture, wherever it is used.
+    SetPictureInfo(Box<PictureChange>),
+    /// [`Editor::show_picture_caption`]: whether the pictures selected have their caption under them.
+    ShowPictureCaption(bool),
     /// [`Editor::run_review`]: a comment, or a decision on what was proposed.
     Review(ReviewCommand),
 }
@@ -427,6 +431,8 @@ impl Editor<'_> {
             Command::RenameTheme { old, new } => self.rename_theme(selection, &old, &new),
             Command::SetSettings(settings) => self.set_settings(selection, settings),
             Command::SetMetadata(meta) => self.set_metadata(selection, *meta),
+            Command::SetPictureInfo(info) => self.set_picture_info(selection, *info),
+            Command::ShowPictureCaption(shown) => self.show_picture_caption(selection, shown),
             // The commands of the parts before. Each part hands on only what it does not
             // handle, so this arm is never reached; it answers rather than stopping.
             Command::Review(review) => self.run_review(review, selection),

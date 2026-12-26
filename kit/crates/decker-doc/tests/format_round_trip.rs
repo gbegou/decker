@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use decker_doc::edit::{Editor, Stamp};
 use decker_doc::format::{join, read, write, write_files, ChapterFault};
 use decker_doc::{
-    Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Crop, Document, Equation, Figure,
-    FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation, Paragraph, Picture, Quote,
-    Raw, Styled, Table, Theorem,
+    Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Credit, CreditPlace, Crop, Document,
+    Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation,
+    Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, Theorem,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::{Change, Revision, Text};
@@ -87,8 +87,19 @@ fn picture() -> impl Strategy<Value = Picture> {
     );
     let source = one_of(&["tank.png", "my fig (1).pdf", "dir/é.svg", "", "a>b\\c.png"]);
     let label = proptest::option::weighted(0.3, (0u8..9).prop_map(|n| format!("P{n}")));
-    (source, text(), label, one_of(&["", "A tank", "say \"hi\" {x}"]), crop)
-        .prop_map(|(source, caption, label, alt, crop)| Picture { source, caption, label, alt, crop })
+    let credit = proptest::sample::select(vec![CreditPlace::Hidden, CreditPlace::Hidden, CreditPlace::Under]);
+    (source, text(), label, one_of(&["", "A tank", "say \"hi\" {x}"]), crop, credit)
+        .prop_map(|(source, caption, label, alt, crop, credit)| Picture { source, caption, label, alt, crop, credit })
+}
+
+/// What is known of a picture.
+fn picture_info() -> impl Strategy<Value = PictureInfo> {
+    let file = one_of(&["tank.png", "my fig (1).pdf", "a>b\\c.png"]);
+    (file, text(), words(), words(), words()).prop_map(|(file, caption, author, license, link)| PictureInfo {
+        file,
+        caption,
+        credit: Credit { author, license, link },
+    })
 }
 
 /// A table, its grid always full.
@@ -217,13 +228,18 @@ fn metadata() -> impl Strategy<Value = Metadata> {
     (
         (text(), text(), proptest::collection::vec(author, 0..3)),
         (proptest::collection::vec(words(), 0..3), proptest::collection::vec(words(), 0..3)),
-        ((words(), words()), any::<(bool, bool, bool)>(), proptest::collection::vec(words(), 0..2), file_metadata()),
+        (
+            (words(), words()),
+            any::<(bool, bool, bool)>(),
+            proptest::collection::vec(words(), 0..2),
+            (file_metadata(), proptest::collection::vec(picture_info(), 0..2)),
+        ),
     )
         .prop_map(
             |(
                 (title, summary, authors),
                 (affiliations, keywords),
-                ((date, language), (track_changes, numbers_on_demand, hide_authors), bibliography, file),
+                ((date, language), (track_changes, numbers_on_demand, hide_authors), bibliography, (file, pictures)),
             )| {
                 Metadata {
                     title,
@@ -238,6 +254,7 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                     numbers_on_demand,
                     hide_authors,
                     file,
+                    pictures,
                 }
             },
         )

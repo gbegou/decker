@@ -81,6 +81,7 @@ mod painter;
 mod paragraphs;
 mod patch;
 mod path;
+mod pictures;
 mod preset;
 mod reuse;
 mod review;

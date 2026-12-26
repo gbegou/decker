@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cropField, cropWith, panelOf } from "./figures";
+import { cropField, cropWith, pictureOf } from "./figures";
 
 test("a crop is made edge by edge, and one that cuts nothing is none", () => {
   const cut = cropWith(null, "left", "12");
@@ -14,5 +14,5 @@ test("a crop is made edge by edge, and one that cuts nothing is none", () => {
 });
 
 test("a new panel shows its picture and nothing else", () => {
-  expect(panelOf("figures/b.png")).toEqual({ source: "figures/b.png", caption: [], label: null, alt: "", crop: null });
+  expect(pictureOf("figures/b.png")).toEqual({ source: "figures/b.png", caption: [], label: null, alt: "", crop: null, credit: "Hidden" });
 });

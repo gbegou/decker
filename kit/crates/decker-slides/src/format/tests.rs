@@ -2,7 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Align, Author, Crop, FileDate, FileMetadata, Merge, Metadata, Picture, Table};
+use decker_doc::{
+    Align, Author, Credit, CreditPlace, Crop, FileDate, FileMetadata, Merge, Metadata, Picture, PictureInfo, Table,
+};
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Paint, Text};
 
@@ -104,6 +106,11 @@ fn the_title_block_and_settings_come_back() {
             date: FileDate::On { year: 2026, month: 12, day: 9 },
             ..FileMetadata::default()
         },
+        pictures: vec![PictureInfo {
+            file: "figures/wave.png".into(),
+            caption: text("A *breaking* wave"),
+            credit: Credit { author: "Ana".into(), license: "CC BY 4.0".into(), link: "https://example.org".into() },
+        }],
     };
     presentation.settings = Settings {
         size: Size { width: 720.0, height: 540.0 },
@@ -169,17 +176,22 @@ fn body() -> TextBody {
     TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: Some(VerticalAlign::Bottom), shrink: true }
 }
 
-/// One element of each kind but groups, with most of their fields set.
-fn every_kind() -> Vec<ElementKind> {
-    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
-    let body = body();
-    let picture = Picture {
+/// A picture with everything a picture can have on a slide.
+fn picture() -> Picture {
+    Picture {
         source: "figures/wave.png".into(),
         caption: text("A wave"),
         label: None,
         alt: "A breaking wave".into(),
         crop: Some(Crop { left: 1.0, bottom: 2.0, right: 3.0, top: 4.0 }),
-    };
+        credit: CreditPlace::Corner,
+    }
+}
+
+/// One element of each kind but groups, with most of their fields set.
+fn every_kind() -> Vec<ElementKind> {
+    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
+    let body = body();
     let node = PathNode { point: Point { x: 0.0, y: 1.0 }, before: None, after: Some(Point { x: 0.2, y: -0.1 }) };
     vec![
         ElementKind::Text(TextBox {
@@ -189,7 +201,7 @@ fn every_kind() -> Vec<ElementKind> {
             stroke,
         }),
         ElementKind::Picture(PictureBox {
-            picture,
+            picture: picture(),
             mask: Mask::Rounded(0.2),
             flip_horizontal: true,
             flip_vertical: false,

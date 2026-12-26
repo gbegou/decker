@@ -3,7 +3,7 @@
 //! One function for each structure of the file. Nothing is decided here: the records say what is
 //! left out because it is empty. `read.rs` is the same road the other way, with the checks.
 
-use decker_doc::{Author, Picture};
+use decker_doc::{Author, Picture, PictureEntry};
 use decker_text::markdown;
 use decker_text::Paint;
 
@@ -40,6 +40,7 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         bibliography: meta.bibliography.clone(),
         track_changes: meta.track_changes,
         hide_authors: meta.hide_authors,
+        pictures: meta.pictures.iter().map(PictureEntry::from).collect(),
         width: settings.size.width,
         height: settings.size.height,
         preamble: settings.preamble.clone(),
@@ -335,7 +336,7 @@ fn text(text_box: &TextBox, common: ElementRecord) -> ElementRecord {
 
 /// A picture as written.
 fn picture_box(picture_box: &PictureBox, common: ElementRecord) -> ElementRecord {
-    let Picture { source, caption, alt, crop, .. } = &picture_box.picture;
+    let Picture { source, caption, alt, crop, credit, .. } = &picture_box.picture;
     let (mask, radius) = match picture_box.mask {
         Mask::Rectangle => ("", 0.0),
         Mask::Ellipse => ("ellipse", 0.0),
@@ -346,6 +347,7 @@ fn picture_box(picture_box: &PictureBox, common: ElementRecord) -> ElementRecord
         source: source.clone(),
         caption: markdown::write_on_one_line(caption),
         alt: alt.clone(),
+        credit: credit.word().into(),
         crop: crop.map(|crop| [crop.left, crop.bottom, crop.right, crop.top]),
         mask: mask.into(),
         radius,

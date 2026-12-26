@@ -32,7 +32,7 @@ test("after a figure is put in, its caption is typed at once, and Enter goes on 
   page.once("dialog", (dialog) => dialog.accept(picture));
   await command(page, "Figure");
   // The page says where the caret is: nothing is drawn yet for a caption without words.
-  await page.getByText("Caption").waitFor();
+  await page.getByText("Caption", { exact: true }).waitFor();
   await page.keyboard.type("The wave tank.");
   await page.keyboard.press("Enter");
   await page.keyboard.type("It is long.");

@@ -13,6 +13,7 @@
   import { FIELD_PATIENCE } from "../document/order";
   import type { Block } from "../wire/Block";
   import type { LabelHints } from "../wire/LabelHints";
+  import type { PictureInfo } from "../wire/PictureInfo";
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
   import type { BibEntryRow } from "../wire/BibEntryRow";
@@ -79,6 +80,15 @@
         if (id === blockId) hints = found;
       });
     }
+  });
+
+  /** What is known of the pictures of the document, read while a figure is selected; `null` until then. */
+  let pictures: PictureInfo[] | null = $state(null);
+  const inFigure = $derived((block as Block | null)?.kind.type === "Figure");
+  $effect(() => {
+    void document.revision;
+    void document.refused;
+    if (inFigure) void document.whole().then((whole) => (pictures = whole?.meta.pictures ?? []));
   });
 
   /** How many changes of a block were made in this panel. */
@@ -377,6 +387,9 @@
       onchange={changeBlock}
       {hints}
       onlabel={setLabel}
+      {pictures}
+      oninfo={(info) => document.run({ type: "SetPictureInfo", value: info })}
+      oncaption={(picture, shown) => document.run({ type: "ShowPictureCaption", value: { block: block!.id, picture, shown } })}
       {ondrawing}
       {onaddpicture}
     >

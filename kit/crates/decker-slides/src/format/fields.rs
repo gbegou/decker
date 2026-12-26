@@ -374,6 +374,17 @@ mod tests {
     }
 
     #[test]
+    fn the_list_of_the_pictures_takes_the_place_of_the_one_there() {
+        let mut presentation = Presentation::new();
+        for credit in ["Ana", "Ben"] {
+            let pictures = json!({"pictures": [{"file": "tank.png", "credit": credit}]});
+            presentation.meta = changed_head(&presentation, pictures, &BTreeSet::new()).unwrap().0;
+            let known: Vec<&str> = presentation.meta.pictures.iter().map(|one| one.credit.author.as_str()).collect();
+            assert_eq!(known, [credit]);
+        }
+    }
+
+    #[test]
     fn the_schema_says_what_each_field_is() {
         let schema = element_schema();
         let steps = &schema["properties"]["steps"]["description"];

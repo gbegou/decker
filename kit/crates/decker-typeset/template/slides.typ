@@ -376,8 +376,9 @@
     let kept-width = calc.max(1pt, natural.width - crop.left - crop.right)
     let kept-height = calc.max(1pt, natural.height - crop.top - crop.bottom)
     let (across, down) = (size.width / kept-width, size.height / kept-height)
-    let size = (width: natural.width * across, height: natural.height * down, fit: "stretch", alt: alt)
-    let whole = if opacity < 1 { seen-through(source, opacity, ..size) } else { image(source, ..size) }
+    // All of it, which is larger than the box when some of it is cut off.
+    let all = (width: natural.width * across, height: natural.height * down, fit: "stretch", alt: alt)
+    let whole = if opacity < 1 { seen-through(source, opacity, ..all) } else { image(source, ..all) }
     let shown = move(dx: -crop.left * across, dy: -crop.top * down, whole)
     // Under a figure made for a white page, on a dark slide.
     let paper = if plate { white }
@@ -399,10 +400,32 @@
   })
 }
 
-// A picture with its caption under it, when it has one, in the `color` of the layout's text.
-#let captioned(body, caption: none, color: none) = if caption == none { body } else {
+// A picture (or a table) with its caption under it, when it has one, and its credit, smaller, in the
+// `color` of the layout's text.
+#let captioned(body, caption: none, credit: none, color: none) = {
+  if caption == none and credit == none { return body }
   set text(fill: color) if color != none
-  grid(rows: (1fr, auto), row-gutter: 4pt, body, align(center, text(size: 0.7em, caption)))
+  let under = ()
+  if credit != none { under.push(align(right, text(size: 0.5em, credit))) }
+  if caption != none { under.push(align(center, text(size: 0.7em, caption))) }
+  grid(rows: (1fr,) + (auto,) * under.len(), row-gutter: 4pt, body, ..under)
+}
+
+// The credits printed on a slide away from their pictures: `corner` at the very edge, at the right,
+// `footer` in the middle of the foot. What is behind them may be a picture: they stand on a
+// veil of the `background` of the slide.
+#let foot-credits(corner: (), footer: (), size: 10pt, color: black, background: white) = {
+  let line(place-of, credits) = if credits.len() > 0 {
+    place(place-of, dx: if place-of == bottom + right { -0.4em } else { 0pt }, dy: -0.4em, box(
+      fill: background.transparentize(25%),
+      inset: (x: 0.4em, y: 0.25em),
+      radius: 0.2em,
+      text(fill: color, credits.join([ · ])),
+    ))
+  }
+  set text(size: size)
+  line(bottom + right, corner)
+  line(bottom + center, footer)
 }
 
 // A video, which a page cannot play: its still picture (`poster`, content made by

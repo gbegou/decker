@@ -5,13 +5,16 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { isDrawing } from "../../document/drawing";
-  import { cropField, cropWith, panelOf, SIDES } from "../../document/figures";
+  import { cropField, cropWith, pictureOf, SIDES } from "../../document/figures";
   import type { Block } from "../../wire/Block";
   import type { Figure } from "../../wire/Figure";
   import type { LabelHints } from "../../wire/LabelHints";
   import type { Picture } from "../../wire/Picture";
   import { say } from "../../words/words";
+  import type { PictureChange } from "../../wire/PictureChange";
+  import type { PictureInfo } from "../../wire/PictureInfo";
   import LabelField from "./LabelField.svelte";
+  import PictureCredit from "./PictureCredit.svelte";
   import Placement from "./Placement.svelte";
 
   interface Props {
@@ -23,6 +26,12 @@
     hints: LabelHints | null;
     /** Changes the label of a panel. */
     onlabel: (label: string | null, picture: number) => void;
+    /** What is known of the pictures of the document; `null` until it is read. */
+    pictures: PictureInfo[] | null;
+    /** Changes what is known of a picture. */
+    oninfo: (change: PictureChange) => void;
+    /** Shows the caption of a picture of the figure, or not. */
+    oncaption: (picture: number, shown: boolean) => void;
     /** Opens a drawing on the canvas; without it, drawings have no button. */
     ondrawing?: (source: string) => void;
     /** Asks for a picture and makes it part of the document; gives its path. */
@@ -30,7 +39,7 @@
     /** The field of the label of the figure, put at the end. */
     children: Snippet;
   }
-  let { block, figure, onchange, hints, onlabel, ondrawing, onaddpicture, children }: Props = $props();
+  let { block, figure, onchange, hints, onlabel, pictures, oninfo, oncaption, ondrawing, onaddpicture, children }: Props = $props();
 
   /** Changes one picture of the figure. */
   function changePicture(rank: number, change: (picture: Picture) => void): void {
@@ -45,7 +54,7 @@
     const source = await onaddpicture?.();
     if (!source) return;
     onchange((copy) => {
-      if (copy.kind.type === "Figure") copy.kind.value.pictures.push(panelOf(source));
+      if (copy.kind.type === "Figure") copy.kind.value.pictures.push(pictureOf(source));
     });
   }
 
@@ -76,6 +85,15 @@
         }}
       />
     </label>
+    <PictureCredit
+      file={picture.source}
+      {pictures}
+      captioned={(figure.pictures.length > 1 ? picture.caption : figure.caption).length > 0}
+      credit={picture.credit}
+      onchange={oninfo}
+      oncaption={(shown) => oncaption(rank, shown)}
+      oncredit={(place) => changePicture(rank, (changed) => (changed.credit = place))}
+    />
     <div class="crop" role="group" aria-label={say("figure.crop")}>
       <span>{say("figure.crop")}</span>
       {#each SIDES as side}

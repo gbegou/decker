@@ -1,0 +1,283 @@
+//! What is known of a picture wherever it is used: its caption and its credit.
+//!
+//! A picture has a caption of its own and a credit (who made it, under which license, where it
+//! comes from), whether or not a page prints them. They belong to the **file**, not to one place where
+//! it is shown: they are kept once, beside the title block ([`crate::Metadata::pictures`]), and found
+//! by the name of the file. What a figure or a slide prints is a choice of the figure or the slide:
+//!
+//! - its caption is text of its own, which *starts* as the caption of the picture, and follows it for as
+//!   long as nobody wrote another (see [`crate::edit::Editor::set_picture_info`]);
+//! - the credit is printed when the picture asks for it, at the place [`CreditPlace`] says.
+//!
+//! The design is told in `docs/dev/architecture/pictures.md`.
+
+use decker_text::markdown::{self, Names};
+use decker_text::Text;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::meta::Metadata;
+
+/// What is known of one picture, wherever it is used.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct PictureInfo {
+    /// The file, as figures and slides name it: `figures/tank.png`.
+    pub file: String,
+    /// What the picture is, in a sentence for the reader. Not its description for those who
+    /// cannot see it, which is [`crate::Picture::alt`].
+    pub caption: Text,
+    /// Whose it is.
+    pub credit: Credit,
+}
+
+/// Whose a picture is.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct Credit {
+    /// Who made it, or where it was found: `Ana Le Gall, Ifremer`.
+    pub author: String,
+    /// The license it is used under: `CC BY 4.0`.
+    pub license: String,
+    /// The address of the picture or of its license.
+    pub link: String,
+}
+
+impl PictureInfo {
+    /// Whether it says nothing: such an entry is not kept.
+    pub fn is_empty(&self) -> bool {
+        self.caption.is_empty() && self.credit.is_empty()
+    }
+}
+
+impl Credit {
+    /// Whether nothing is known.
+    pub fn is_empty(&self) -> bool {
+        [&self.author, &self.license, &self.link].iter().all(|field| field.trim().is_empty())
+    }
+
+    /// The credit as one line: the author and the license, else the address. No word such as "Photo"
+    /// is put before it: whoever wants one writes it with the author.
+    ///
+    /// ```
+    /// use decker_doc::Credit;
+    ///
+    /// let credit = Credit { author: "Ana Le Gall".into(), license: "CC BY 4.0".into(), link: String::new() };
+    /// assert_eq!(credit.line(), "Ana Le Gall, CC BY 4.0");
+    /// let found = Credit { link: "https://example.org/tank".into(), ..Credit::default() };
+    /// assert_eq!(found.line(), "example.org/tank");
+    /// ```
+    pub fn line(&self) -> String {
+        let said: Vec<&str> =
+            [self.author.trim(), self.license.trim()].into_iter().filter(|field| !field.is_empty()).collect();
+        if said.is_empty() {
+            let link = self.link.trim();
+            return link.strip_prefix("https://").or(link.strip_prefix("http://")).unwrap_or(link).to_string();
+        }
+        said.join(", ")
+    }
+
+    /// The address the line leads to; `None` for something that is not one of the web, which a reader
+    /// of the PDF could not follow, or should not.
+    pub fn address(&self) -> Option<&str> {
+        let link = self.link.trim();
+        (link.starts_with("https://") || link.starts_with("http://")).then_some(link)
+    }
+}
+
+/// A change of what is known of a picture: the fields that are there take the place of those of the
+/// picture, the others stay. A panel sends one field at a time, so that two typed quickly one after the other
+/// cannot undo each other.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(default)]
+pub struct PictureChange {
+    /// The file, as figures and slides name it.
+    pub file: String,
+    /// The caption.
+    pub caption: Option<Text>,
+    /// Who made it.
+    pub author: Option<String>,
+    /// The license.
+    pub license: Option<String>,
+    /// The address of the picture or of its license.
+    pub link: Option<String>,
+}
+
+impl PictureChange {
+    /// What is known of the picture once changed, from what the title block has now.
+    pub fn of(self, meta: &Metadata) -> PictureInfo {
+        let mut info = meta.picture(&self.file).cloned().unwrap_or_default();
+        info.file = self.file;
+        info.caption = self.caption.unwrap_or(info.caption);
+        info.credit = Credit {
+            author: self.author.unwrap_or(info.credit.author),
+            license: self.license.unwrap_or(info.credit.license),
+            link: self.link.unwrap_or(info.credit.link),
+        };
+        info
+    }
+}
+
+impl From<PictureInfo> for PictureChange {
+    /// The change that says all of it anew.
+    fn from(info: PictureInfo) -> PictureChange {
+        let Credit { author, license, link } = info.credit;
+        PictureChange {
+            file: info.file,
+            caption: Some(info.caption),
+            author: Some(author),
+            license: Some(license),
+            link: Some(link),
+        }
+    }
+}
+
+/// Where the credit of a picture is printed, at one of the places the picture is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub enum CreditPlace {
+    /// Not there: only in the list of the credits.
+    #[default]
+    Hidden,
+    /// Small, under the picture.
+    Under,
+    /// On a slide, small in its corner. In a document, under the picture.
+    Corner,
+    /// On a slide, at its foot: where the layout has `{{credits}}`, else in the middle. In a
+    /// document, under the picture.
+    Footer,
+}
+
+impl CreditPlace {
+    /// Each place and its word in the files.
+    const WORDS: [(CreditPlace, &'static str); 4] = [
+        (CreditPlace::Hidden, ""),
+        (CreditPlace::Under, "under"),
+        (CreditPlace::Corner, "corner"),
+        (CreditPlace::Footer, "footer"),
+    ];
+
+    /// Its word in a file; empty for a credit that is not printed, which is not written.
+    pub fn word(self) -> &'static str {
+        CreditPlace::WORDS.iter().find(|(place, _)| *place == self).map_or("", |(_, word)| word)
+    }
+
+    /// The place of a word; hidden for one decker does not know, as a later one may write.
+    pub fn of_word(word: &str) -> CreditPlace {
+        CreditPlace::WORDS.iter().find(|(_, own)| *own == word).map_or(CreditPlace::Hidden, |(place, _)| *place)
+    }
+}
+
+impl Metadata {
+    /// What is known of a picture, by the name of its file; `None` when nothing is.
+    pub fn picture(&self, file: &str) -> Option<&PictureInfo> {
+        self.pictures.iter().find(|info| info.file == file)
+    }
+
+    /// The credit of a picture, when it has one.
+    pub fn credit(&self, file: &str) -> Option<&Credit> {
+        self.picture(file).map(|info| &info.credit).filter(|credit| !credit.is_empty())
+    }
+
+    /// Keeps what is known of a picture in the place of what was; an entry that says nothing is
+    /// taken out.
+    pub fn set_picture(&mut self, info: PictureInfo) {
+        let rank = self.pictures.iter().position(|own| own.file == info.file);
+        match (rank, info.is_empty()) {
+            (Some(rank), true) => drop(self.pictures.remove(rank)),
+            (Some(rank), false) => self.pictures[rank] = info,
+            (None, true) => {}
+            (None, false) => self.pictures.push(info),
+        }
+    }
+}
+
+/// What is known of a picture as the file of a document or a presentation says it: one table
+/// `[[pictures]]`, flat, with nothing written for what is empty.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct PictureEntry {
+    /// The file, as figures and slides name it.
+    pub file: String,
+    /// The caption, as Markdown.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub caption: String,
+    /// Who made it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub credit: String,
+    /// The license.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub license: String,
+    /// The address of the picture or of its license.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub link: String,
+}
+
+impl PictureEntry {
+    /// What the entry says, its caption read as Markdown.
+    pub fn read(self, names: &Names) -> PictureInfo {
+        PictureInfo {
+            file: self.file,
+            caption: markdown::read(self.caption.trim(), names),
+            credit: Credit { author: self.credit, license: self.license, link: self.link },
+        }
+    }
+}
+
+impl From<&PictureInfo> for PictureEntry {
+    fn from(info: &PictureInfo) -> PictureEntry {
+        PictureEntry {
+            file: info.file.clone(),
+            caption: markdown::write_on_one_line(&info.caption),
+            credit: info.credit.author.clone(),
+            license: info.credit.license.clone(),
+            link: info.credit.link.clone(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A picture with a caption.
+    fn info(file: &str, caption: &str) -> PictureInfo {
+        PictureInfo { file: file.into(), caption: Text::plain(caption), ..PictureInfo::default() }
+    }
+
+    #[test]
+    fn a_picture_has_one_entry_and_none_when_nothing_is_said() {
+        let mut meta = Metadata::default();
+        meta.set_picture(info("a.png", "A tank."));
+        meta.set_picture(info("b.png", "A wave."));
+        meta.set_picture(info("a.png", "The tank."));
+        assert_eq!(meta.picture("a.png").unwrap().caption.to_plain(), "The tank.");
+        assert_eq!(meta.pictures.len(), 2);
+        assert_eq!(meta.credit("a.png"), None);
+        meta.set_picture(info("a.png", ""));
+        assert_eq!(meta.pictures, [info("b.png", "A wave.")]);
+    }
+
+    #[test]
+    fn a_change_leaves_what_it_does_not_name() {
+        let mut meta = Metadata::default();
+        meta.set_picture(info("a.png", "A tank."));
+        let change = PictureChange { file: "a.png".into(), author: Some("Ana".into()), ..PictureChange::default() };
+        let changed = change.of(&meta);
+        assert_eq!((changed.caption.to_plain().as_str(), changed.credit.author.as_str()), ("A tank.", "Ana"));
+        assert_eq!(PictureChange::from(changed.clone()).of(&Metadata::default()), changed);
+    }
+
+    #[test]
+    fn only_an_address_of_the_web_is_a_link() {
+        let link = |link: &str| Credit { link: link.into(), ..Credit::default() }.address().map(String::from);
+        assert_eq!(link(" https://example.org ").as_deref(), Some("https://example.org"));
+        assert_eq!(link("javascript:alert(1)"), None);
+        assert_eq!(link("Ifremer archive, box 3"), None);
+    }
+
+    #[test]
+    fn every_place_has_its_word() {
+        for (place, word) in CreditPlace::WORDS {
+            assert_eq!((place.word(), CreditPlace::of_word(word)), (word, place));
+        }
+        assert_eq!(CreditPlace::of_word("margin"), CreditPlace::Hidden);
+    }
+}

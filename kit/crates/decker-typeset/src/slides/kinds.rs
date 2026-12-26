@@ -7,7 +7,7 @@
 //! (`slides.shape`, `slides.table`…). To add a kind: a variant of `ElementKind` in
 //! `decker-slides`, a function here, a function in the template.
 
-use decker_doc::Align;
+use decker_doc::{Align, CreditPlace};
 use decker_slides::{
     Appearance, ElementId, Formula, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy, Shape,
     ShapeKind, Size, TableBox, TypstBox, VerticalAlign, Video,
@@ -20,7 +20,7 @@ use super::page::Scene;
 use super::text::{align_value, text_style, TextStyle};
 use super::{color, maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Piece, Value};
-use crate::write::is_sound;
+use crate::write::{credit_line, is_sound};
 
 /// A call as content.
 fn content_of(call: Call) -> Content {
@@ -94,7 +94,7 @@ impl Writer<'_> {
         out
     }
 
-    /// Writes a picture, cut and flipped, with its caption under it when it has one.
+    /// Writes a picture, cut and flipped, with its caption and its credit under it when they are printed there.
     ///
     /// An ellipse is drawn as a box whose corners are rounded by half its shorter side:
     /// a circle for a square picture, a rounded oblong otherwise. Typst clips to a
@@ -127,11 +127,17 @@ impl Writer<'_> {
         if !picture.alt.is_empty() {
             call = call.named("alt", picture.alt.as_str());
         }
-        if picture.caption.is_empty() {
+        let credit = self.presentation.meta.credit(&picture.source).filter(|_| picture.credit == CreditPlace::Under);
+        if picture.caption.is_empty() && credit.is_none() {
             return content_of(call);
         }
-        let caption = self.text(&picture.caption, id, Part::Caption);
-        let mut whole = Call::new("slides.captioned").arg(content_of(call)).named("caption", caption);
+        let mut whole = Call::new("slides.captioned").arg(content_of(call));
+        if !picture.caption.is_empty() {
+            whole = whole.named("caption", self.text(&picture.caption, id, Part::Caption));
+        }
+        if let Some(credit) = credit {
+            whole = whole.named("credit", credit_line(credit));
+        }
         if let Some(chosen) = scene.layout.style.color {
             whole = whole.named("color", color(chosen));
         }

@@ -238,6 +238,7 @@ fn plain(value: &mut Value) {
             }
             fields.values_mut().for_each(plain);
             left_out(fields);
+            without_nothing(fields);
         }
         Value::Array(items) => items.iter_mut().for_each(plain),
         _ => {}
@@ -260,6 +261,23 @@ fn left_out(fields: &mut Map<String, Value>) {
     one.insert("description".into(), format!("{own} {choices}").trim().into());
     fields.remove("anyOf");
     fields.extend(one);
+}
+
+/// Leaves out that a field may be `null` when it may be left out, which says the same.
+fn without_nothing(fields: &mut Map<String, Value>) {
+    let required = fields.get("required").and_then(Value::as_array).cloned().unwrap_or_default();
+    let Some(properties) = fields.get_mut("properties").and_then(Value::as_object_mut) else { return };
+    for (_, schema) in properties.iter_mut().filter(|(name, _)| !required.contains(&json!(name))) {
+        if let Some(kinds) = schema.get_mut("type").and_then(Value::as_array_mut) {
+            kinds.retain(|kind| kind != "null");
+            if let [kind] = kinds.as_slice() {
+                schema["type"] = kind.clone();
+            }
+            if let Some(choices) = schema.get_mut("enum").and_then(Value::as_array_mut) {
+                choices.retain(|choice| !choice.is_null());
+            }
+        }
+    }
 }
 
 /// A comment of the source as a sentence for an assistant: its lines end where the source wants,
@@ -302,6 +320,15 @@ mod tests {
     /// Whether a word is anywhere in a value, as a name or as a text.
     fn has(value: &Value, word: &str) -> bool {
         value.to_string().contains(word)
+    }
+
+    #[test]
+    fn a_field_that_may_be_left_out_is_not_said_to_be_null() {
+        let either = json!(["number", "null"]);
+        let mut schema = json!({"properties": {"a": {"type": either}, "b": {"type": either}}, "required": ["b"]});
+        plain(&mut schema);
+        assert_eq!(schema["properties"]["a"]["type"], "number");
+        assert_eq!(schema["properties"]["b"]["type"], either);
     }
 
     #[test]

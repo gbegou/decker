@@ -247,6 +247,7 @@ fn what_is_of_the_whole_document_is_not_changed_from_a_chapter() {
     let label = |label: &str| Command::SetLabel { block: heading, picture: None, label: Some(label.to_string()) };
     for (command, words) in [
         (Command::SetMetadata(Box::new(meta)), "the title block"),
+        (Command::SetPictureInfo(Box::default()), "the credits of the pictures"),
         (Command::SetLayout(Box::new(layout)), "the layout"),
         (Command::KeepInMain { chapters: Vec::new() }, "the files of the chapters"),
         (label("sec:theory"), "something in another chapter is labeled \"sec:theory\""),
