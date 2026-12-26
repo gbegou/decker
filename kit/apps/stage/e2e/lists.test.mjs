@@ -90,3 +90,34 @@ test("a list is numbered from the panel, from the number chosen, and Enter count
   await until(async () => (await panel.getByLabel("First number").inputValue()) === "", "the panel of the new point");
   await page.close();
 });
+
+test("a cell has a numbered list, and its row a height", async () => {
+  const { page, file } = await rig.open();
+  await page.waitForSelector(".sheet[data-slide] img");
+  const frames = page.locator("rect.frame[data-element]");
+  await until(async () => (await frames.count()) > 0, "the elements of the slide");
+  const count = await frames.count();
+  await page.getByRole("menuitem", { name: "Insert", exact: true }).click();
+  await page.locator("[data-menu-command=insertSlideTable]").click();
+  await until(async () => (await frames.count()) > count, "the table");
+  const box = await frames.last().boundingBox();
+  await page.mouse.dblclick(box.x + 12, box.y + 12);
+  await page.locator('[data-cell="0,0"]').waitFor();
+  await page.keyboard.type("deep");
+  await saved(page, file);
+  const panel = page.locator("[data-element-panel]");
+  await panel.locator("[data-cell-list=Numbers]").click();
+  assert.match(await saved(page, file), /1\\?\. deep/);
+  await page.locator("textarea[data-editing]").focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("wide");
+  assert.match(await saved(page, file), /1\\?\. deep.+2\\?\. wide/);
+  const height = panel.locator("[data-cell-height]");
+  await height.fill("60");
+  await height.press("Enter");
+  const toml = await saved(page, file);
+  assert.match(toml, /heights = \[[^\]]*0\.6[^\]]*\]/);
+  assert.match(toml, /^format = 4\n/);
+  await page.close();
+});

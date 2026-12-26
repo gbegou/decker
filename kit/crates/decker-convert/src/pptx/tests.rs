@@ -86,12 +86,12 @@ fn first_slide(presentation: &mut Presentation) {
     let slide = presentation.push_slide(attrs);
     let bold = CharStyle { bold: true, ..CharStyle::default() };
     let title =
-        Paragraph { text: Text::styled("Why the sea rises", bold), align: Align::Center, ..Paragraph::default() };
+        Paragraph { text: Text::styled("Why the sea rises", bold), align: Some(Align::Center), ..Paragraph::default() };
     let (attrs, kind) = placeholder_box("title", Rect::new(96.0, 151.2, 768.0, 108.0), vec![title]);
     presentation.push_element(&Container::Slide(slide), attrs, kind);
     let italic = CharStyle { italic: true, color: Some(color(0x33, 0x66, 0x99).into()), ..CharStyle::default() };
     let words = Text::from_inlines(vec![Inline::run("A talk on ", CharStyle::default()), Inline::run("tides", italic)]);
-    let subtitle = Paragraph { text: words, align: Align::Center, size: Some(28.0), ..Paragraph::default() };
+    let subtitle = Paragraph { text: words, align: Some(Align::Center), size: Some(28.0), ..Paragraph::default() };
     let (attrs, kind) = placeholder_box("subtitle", Rect::new(144.0, 280.8, 672.0, 75.6), vec![subtitle]);
     presentation.push_element(&Container::Slide(slide), attrs, kind);
     if let Some(found) = presentation.slides().iter().position(|own| own.id == slide) {
@@ -171,7 +171,7 @@ fn figures(presentation: &mut Presentation, slide: &Container) {
     table.columns[1].align = Align::Right;
     let fills = vec![CellFill { row: 0, column: 0, color: color(0xdd, 0xee, 0xff).into() }];
     let stroke = Some(Stroke { color: color(0, 0, 0).into(), width: 1.0 });
-    let table = TableBox { table, fills, stroke, size: Some(18.0) };
+    let table = TableBox { table, fills, stroke, size: Some(18.0), heights: vec![0.25, 0.75] };
     let attrs = ElementAttrs { rect: Rect::new(520.0, 260.0, 300.0, 80.0), ..ElementAttrs::default() };
     presentation.push_element(slide, attrs, ElementKind::Table(table));
     let formula = Formula {
@@ -201,8 +201,8 @@ fn third_slide(presentation: &mut Presentation) {
         fill: Some(color(0x20, 0x60, 0xa0).into()),
         stroke: Some(Stroke { color: color(0, 0, 0).into(), width: 2.0 }),
         body: TextBody {
-            paragraphs: vec![Paragraph { align: Align::Center, ..Paragraph::plain("Crest") }],
-            align: VerticalAlign::Middle,
+            paragraphs: vec![Paragraph { align: Some(Align::Center), ..Paragraph::plain("Crest") }],
+            align: Some(VerticalAlign::Middle),
             shrink: false,
         },
         ..Shape::default()

@@ -72,12 +72,20 @@ fn align() -> impl Strategy<Value = Align> {
 pub fn body() -> impl Strategy<Value = TextBody> {
     let numbers = proptest::option::of(one_of(&["1.", "a)", "(i)"]));
     let start = proptest::option::of(1u32..30);
-    let paragraph = (text(), align(), proptest::option::of(0u8..3), proptest::option::of(number()), numbers, start)
+    let paragraph = (
+        text(),
+        proptest::option::of(align()),
+        proptest::option::of(0u8..3),
+        proptest::option::of(number()),
+        numbers,
+        start,
+    )
         .prop_map(|(text, align, bullet, size, numbers, start)| {
             let paragraph = Paragraph { text, align, bullet, size, ..Paragraph::default() };
             Paragraph { numbers, start, ..paragraph }
         });
     let vertical = prop_oneof![Just(VerticalAlign::Top), Just(VerticalAlign::Middle), Just(VerticalAlign::Bottom)];
+    let vertical = proptest::option::of(vertical);
     (proptest::collection::vec(paragraph, 0..3), vertical, any::<bool>())
         .prop_map(|(paragraphs, align, shrink)| TextBody { paragraphs, align, shrink })
 }
@@ -95,7 +103,7 @@ fn table() -> impl Strategy<Value = TableBox> {
                 table.merges.push(Merge { row: 0, column: 0, rows: 1, columns: 2 });
             }
             let fills = vec![CellFill { row: 0, column: 0, color: Color { red: 1, green: 2, blue: 3 }.into() }];
-            TableBox { table, fills, stroke, size: Some(12.0) }
+            TableBox { table, fills, stroke, size: Some(12.0), heights: Vec::new() }
         },
     )
 }

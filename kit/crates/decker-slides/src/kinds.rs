@@ -119,6 +119,10 @@ pub struct TableBox {
     pub stroke: Option<Stroke>,
     /// The size of the text of the cells, in points; `None` for the theme's.
     pub size: Option<f64>,
+    /// The height of each row, as a share of the table's; empty for rows as high as one another. A row whose text
+    /// needs more takes it.
+    #[serde(default)]
+    pub heights: Vec<f64>,
 }
 
 impl TableBox {
@@ -126,6 +130,24 @@ impl TableBox {
     pub fn fill(&self, row: usize, column: usize) -> Option<Paint> {
         let fill = self.fills.iter().find(|fill| fill.row == row && fill.column == column)?;
         Some(fill.color)
+    }
+
+    /// Makes the heights shares of a whole again, one a row, or none when they say nothing. Gives what they came to.
+    pub fn settle_heights(&mut self) -> f64 {
+        let total: f64 = self.heights.iter().sum();
+        let is_sound = self.heights.len() == self.table.rows.len()
+            && total.is_finite()
+            && total > 0.0
+            && self.heights.iter().all(|height| *height >= 0.0);
+        if !is_sound {
+            self.heights.clear();
+            return 1.0;
+        }
+        // Shares that are a whole but for the last figures stay as they are written.
+        if (total - 1.0).abs() > 1e-6 {
+            self.heights.iter_mut().for_each(|height| *height /= total);
+        }
+        total
     }
 }
 

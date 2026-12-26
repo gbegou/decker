@@ -152,7 +152,7 @@ impl Writer<'_> {
                 let (rows, columns) = table.merge_at(row, column).map_or((1, 1), |merge| (merge.rows, merge.columns));
                 let there = shown.has_cell(table, row, column);
                 let printing = self.texts.print_notes(there && scene.prints_notes);
-                let body = self.text(text, id, Part::Cell { row, column });
+                let body = self.cell_text(text, id, Part::Cell { row, column });
                 self.texts.print_notes(printing);
                 cells.push(Value::dict([
                     ("row", row.into()),
@@ -186,6 +186,10 @@ impl Writer<'_> {
         }
         if let Some(size) = table_box.size.or(scene.layout.style.table_size()) {
             call = call.named("size", Value::Pt(size));
+        }
+        if table_box.heights.len() == table.rows.len() && !table_box.heights.is_empty() {
+            let heights = table_box.heights.iter().map(|height| Value::Float(*height));
+            call = call.named("heights", Value::Array(heights.collect()));
         }
         if !table.caption.is_empty() {
             call = call.named("caption", self.text(&table.caption, id, Part::Caption));

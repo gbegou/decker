@@ -267,6 +267,15 @@ bullet = 0
 numbers = "1."
 
 [[slides.elements.paragraphs]]
+text = "with care"
+bullet = 1
+mark = "→"
+
+[[slides.elements.paragraphs]]
+text = "שלום Navier"
+bullet = 0
+
+[[slides.elements.paragraphs]]
 text = "Read the gauge"
 bullet = 0
 numbers = "(i)"
@@ -281,7 +290,8 @@ fill = "color2/60 to accent-25 40% to #ffffff/20 at 270"
 type = "table"
 rect = [500.0, 240.0, 400.0, 150.0]
 header_rows = 1
-rows = [["Run", "What was seen"], ["1", "The wave breaks against the wall, comes back, and meets the next one in the middle of the tank."], ["2", "Nothing"]]
+heights = [0.2, 0.3, 0.5]
+rows = [["Run", "What was seen"], ["1", "The wave breaks against the wall, comes back, and meets the next one in the middle of the tank."], ["2", "Then:<br>1. it stops<br>2. it comes back<br>\u2003– twice"]]
 
 [[slides]]
 layout = "Title slide"

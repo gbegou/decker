@@ -9,10 +9,11 @@
 //! is marked (`firstRow`) and its colors are written, and the rules are the borders of the cells.
 
 use decker_doc::Align;
-use decker_slides::TableBox;
+use decker_slides::{cell, TableBox, TextBody};
+use decker_text::Text;
 
 use super::elements::Placed;
-use super::lists::paragraph_properties;
+use super::lists::{automatic_numbers, bullet, paragraph_properties};
 use super::markup::{emu, frame, hundredths, solid, Orientation};
 use super::text::RunDefaults;
 use super::{Part, Writer};
@@ -33,11 +34,11 @@ impl Writer<'_> {
             .map(|width| format!("<a:gridCol w=\"{}\"/>", emu(*width)))
             .collect();
         let rows = table.table.rows.len().max(1);
-        let height = emu(placed.rect.height / rows as f64);
+        let share = |row: usize| table.heights.get(row).copied().unwrap_or(1.0 / rows as f64);
         let size = table.size.or_else(|| self.layout_here(part)?.style.table_size());
         let mut body = String::new();
         for row in 0..table.table.rows.len() {
-            body.push_str(&format!("<a:tr h=\"{height}\">"));
+            body.push_str(&format!("<a:tr h=\"{}\">", emu(placed.rect.height * share(row))));
             for column in 0..table.table.columns.len() {
                 body.push_str(&self.cell(part, table, size, row, column));
             }
@@ -85,9 +86,7 @@ impl Writer<'_> {
         let defaults = RunDefaults { size, font: None, color, bold: is_head };
         let accent = is_head.then(|| self.accent(part));
         let text = grid.cell(row, column).cloned().unwrap_or_default();
-        let runs = self.runs(part, &text, &defaults);
-        let size = size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
-        let end = format!("<a:endParaRPr{size}/>");
+        let paragraphs = self.cell_paragraphs(part, &text, align, &defaults);
         let mut properties = String::new();
         // A border that is not there is written too: LibreOffice draws a black one otherwise.
         let line = table.stroke.map_or_else(
@@ -101,10 +100,35 @@ impl Writer<'_> {
             properties.push_str(&solid(color));
         }
         format!(
-            "<a:tc{attributes}><a:txBody><a:bodyPr/><a:lstStyle/><a:p>{}{runs}{end}</a:p></a:txBody>\
-             <a:tcPr anchor=\"ctr\">{properties}</a:tcPr></a:tc>",
-            paragraph_properties(align, None)
+            "<a:tc{attributes}><a:txBody><a:bodyPr/><a:lstStyle/>{paragraphs}</a:txBody>\
+             <a:tcPr anchor=\"ctr\">{properties}</a:tcPr></a:tc>"
         )
+    }
+
+    /// The text of a cell: one paragraph with its line breaks, or one a line when some are points of a list.
+    fn cell_paragraphs(&mut self, part: &mut Part, text: &Text, align: Align, defaults: &RunDefaults) -> String {
+        let size = defaults.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
+        let end = format!("<a:endParaRPr{size}/>");
+        let body = TextBody { paragraphs: cell::paragraphs(text), ..TextBody::default() };
+        // A sign and the space after it are about as wide as the letters are high.
+        let room = defaults.size.unwrap_or(18.0);
+        if body.paragraphs.iter().all(|paragraph| paragraph.bullet.is_none()) {
+            let runs = self.runs(part, text, defaults);
+            return format!(
+                "<a:p>{}{runs}{end}</a:p>",
+                paragraph_properties(Some(align), text.is_rtl(), None, (room, room))
+            );
+        }
+        let numbers = automatic_numbers(&body);
+        let mut out = String::new();
+        for (paragraph, numbers) in body.paragraphs.iter().zip(numbers) {
+            let rtl = paragraph.text.is_rtl();
+            let runs = self.runs(part, &paragraph.text, defaults);
+            let sign = numbers.or_else(|| Some(bullet(paragraph.mark.as_deref().unwrap_or_default())));
+            let properties = paragraph_properties(Some(align), rtl, paragraph.bullet.zip(sign), (room, room));
+            out.push_str(&format!("<a:p>{properties}{runs}{end}</a:p>"));
+        }
+        out
     }
 }
 

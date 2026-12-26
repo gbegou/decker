@@ -35,8 +35,12 @@ is written, for the owner to send or not.
 
 - Leftovers of the importers: Word's shapes drawn by hand (their text is read), its charts
   of the kinds of Office 2016 (read as pictures) and its EMF pictures (nothing here draws
-  them); in PowerPoint, a bullet sign given to one paragraph, lists in the cells of a table, the heights given to its rows, and
-  text written from right to left.
+  them). In PowerPoint: pattern fills drawn as coarse checks, the texture of a theme's background (a picture in
+  two colors) and its capitals (`cap="all"`) missing, and the circles of a gradient, whose size the Open XML
+  text does not say (ours reach the farthest corner).
+- Text written from right to left: its paragraphs are, in Stage (first strong letter), with the caret and the arrows, and both
+  ways with PowerPoint. Left: the columns of a table from the right (`rtl` of a table), a font with Arabic among
+  those that come with decker (the system's are used, and none is there on a bare Linux), and a Write document whose language is one of them.
 - Figures at the top of a column, in a document where another spans the columns: they stay where
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `eplbib`, the BibTeX style of EPL, was not at hand: the class `epl2` was tried, the list of references of a paper

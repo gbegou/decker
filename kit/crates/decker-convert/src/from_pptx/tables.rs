@@ -7,8 +7,9 @@
 //! the first row when the table says so (`firstRow`).
 
 use decker_doc::{Align, Merge, Table};
+use decker_slides::cell::joined as cell_text;
 use decker_slides::{CellFill, Colors, ElementKind, PlaceholderStyle, Stroke, Style, TableBox};
-use decker_text::{Inline, InlineKind, Paint, Role, Text};
+use decker_text::{InlineKind, Paint, Role, Text};
 use roxmltree::Node;
 
 use super::shapes::{frame, identity, Read, Space};
@@ -64,6 +65,14 @@ impl Reader<'_> {
         if !cells.says_borders {
             cells.stroke = style.stroke;
         }
+        // The rows are at least as high as they say; the frame says how high they were with their texts.
+        let mut heights: Vec<f64> =
+            children(grid, A, "tr").map(|line| number(line, "h").map_or(0.0, points).max(0.0)).collect();
+        let total: f64 = heights.iter().sum();
+        attrs.rect.height = attrs.rect.height.max(total);
+        if heights.windows(2).all(|pair| (pair[0] - pair[1]).abs() <= 0.5) {
+            heights.clear();
+        }
         let mut table = Table::new(cells.rows.len(), widths.len());
         table.rows = cells.rows;
         table.merges = cells.merges;
@@ -84,7 +93,9 @@ impl Reader<'_> {
                 cells.aligns.iter().skip(table.header_rows).chain(cells.aligns.iter()).find_map(|row| row.get(rank));
             column.align = below.copied().unwrap_or_default();
         }
-        let kind = TableBox { table, fills: cells.fills, stroke: cells.stroke, size: Some(usual(&cells.sizes)) };
+        let size = Some(usual(&cells.sizes));
+        let mut kind = TableBox { table, fills: cells.fills, stroke: cells.stroke, size, heights };
+        kind.settle_heights();
         Some(Read { id, attrs, kind: ElementKind::Table(kind) })
     }
 
@@ -121,25 +132,20 @@ impl Reader<'_> {
         }
     }
 
-    /// The text of a cell, its paragraphs separated by line breaks; its alignment and size go to `cells`.
+    /// The text of a cell, its paragraphs separated by line breaks and with their signs; its alignment and size go to `cells`.
     fn cell_text(&mut self, sheet: &Sheet, cell: Node<'_, '_>, cells: &mut Cells) -> Text {
         let body = child(cell, A, "txBody");
         let paragraphs = body.map(|body| self.body(sheet, body, &PlaceholderStyle::default())).unwrap_or_default();
-        let mut inlines = Vec::new();
-        for (rank, paragraph) in paragraphs.paragraphs.iter().enumerate() {
-            if rank > 0 {
-                inlines.push(Inline::new(InlineKind::LineBreak));
-            }
-            inlines.extend(paragraph.text.inlines().iter().cloned());
+        for paragraph in &paragraphs.paragraphs {
             cells.sizes.push((paragraph.size.unwrap_or(SIZE), paragraph.text.to_plain().chars().count()));
         }
         // An empty cell has a size too, which counts in an empty table.
         let end = body.and_then(|body| descendant(body, A, "endParaRPr"));
         cells.sizes.extend(end.and_then(|end| number(end, "sz")).map(|size| (size / 100.0, 0)));
         if let Some(aligns) = cells.aligns.last_mut() {
-            aligns.push(paragraphs.paragraphs.first().map(|paragraph| paragraph.align).unwrap_or_default());
+            aligns.push(paragraphs.paragraphs.first().and_then(|paragraph| paragraph.align).unwrap_or_default());
         }
-        Text::from_inlines(inlines)
+        cell_text(paragraphs.paragraphs)
     }
 }
 

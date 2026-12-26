@@ -10,7 +10,8 @@
 //! first run's are taken. The slide number field is `{{slide}}`; a run in a font for
 //! code (`Consolas`, `Courier New`) is code.
 
-use decker_slides::{Paragraph, PlaceholderStyle, TextBody};
+use decker_doc::Align;
+use decker_slides::{Paragraph, PlaceholderStyle, TextBody, VerticalAlign};
 use decker_text::{CharStyle, Inline, InlineKind, Paint, Script, Text};
 use roxmltree::Node;
 
@@ -18,6 +19,7 @@ use super::master::{align, vertical};
 use super::xml::{child, children, number, on, relation, A};
 use super::{Reader, Sheet};
 use crate::languages::{from_office, same, NO_PROOFING};
+use crate::pptx::lists::usual_mark;
 use crate::symbol_fonts;
 
 /// The fonts a run in code is written in.
@@ -94,9 +96,12 @@ impl Reader<'_> {
     pub(super) fn body(&mut self, sheet: &Sheet, body: Node<'_, '_>, inherit: &PlaceholderStyle) -> TextBody {
         let properties = child(body, A, "bodyPr");
         let anchor = properties.and_then(|properties| properties.attribute("anchor"));
+        // The top is where a text stands that says nothing, unless its placeholder says another place.
+        let usual = inherit.vertical.unwrap_or_default();
+        let align = anchor.map_or(usual, vertical);
         let mut text = TextBody {
             paragraphs: Vec::new(),
-            align: anchor.map(vertical).or(inherit.vertical).unwrap_or_default(),
+            align: (align != usual || usual != VerticalAlign::Top).then_some(align),
             shrink: properties.is_some_and(|properties| child(properties, A, "normAutofit").is_some()),
         };
         let paragraphs: Vec<Node<'_, '_>> = children(body, A, "p").collect();
@@ -139,6 +144,9 @@ impl Reader<'_> {
                 _ => {}
             }
         }
+        // A sign is said when it is not the one the level has.
+        let usual = || inherit.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
+        let mark = properties.and_then(super::lists::mark).filter(|mark| bullet.is_some() && *mark != usual());
         let align = properties.and_then(|properties| properties.attribute("algn")).map(align);
         let mut common = CommonStyle::default();
         let inlines = self.inlines(sheet, node, &mut common);
@@ -152,12 +160,18 @@ impl Reader<'_> {
             let message = "A paragraph with several fonts or text sizes takes those of its first characters.";
             self.once(&sheet.place, "pptx.sizes", message);
         }
+        let text = Text::from_inlines(inlines);
+        // The left is where a text stands that says nothing, unless its placeholder says another place or it
+        // is written from the right.
+        let align = align.or(inherit.align).unwrap_or_default();
+        let usual = align == Align::Left && inherit.align.unwrap_or_default() == Align::Left && !text.is_rtl();
         Paragraph {
-            text: Text::from_inlines(inlines),
-            align: align.or(inherit.align).unwrap_or_default(),
+            text,
+            align: (!usual).then_some(align),
             bullet,
             size: common.size,
             font: common.font,
+            mark: mark.filter(|_| bullet.is_some()),
             ..Paragraph::default()
         }
     }

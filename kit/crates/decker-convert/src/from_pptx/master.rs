@@ -458,6 +458,11 @@ pub(super) fn align(value: &str) -> Align {
     }
 }
 
+/// The alignment a list style gives its first level.
+pub(super) fn aligned(list: Option<Node<'_, '_>>) -> Option<Align> {
+    child(list?, A, "lvl1pPr")?.attribute("algn").map(align)
+}
+
 /// The style a level of a list style gives (`a:lvl1pPr`): alignment, bullets, and the
 /// size, boldness, color and font of its characters (`a:defRPr`). A font that names the
 /// theme's (`+mn-lt`) is kept as written, for the caller to resolve.

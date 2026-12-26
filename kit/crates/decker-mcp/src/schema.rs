@@ -140,10 +140,29 @@ fn plain(value: &mut Value) {
                 *words = sentence(words);
             }
             fields.values_mut().for_each(plain);
+            left_out(fields);
         }
         Value::Array(items) => items.iter_mut().for_each(plain),
         _ => {}
     }
+}
+
+/// Writes "this, or nothing" (`anyOf` with `null`) as one type that may be `null`, shorter. What the type says of itself is
+/// kept for a list of choices, beside what the field says.
+fn left_out(fields: &mut Map<String, Value>) {
+    let Some([one, nothing]) = fields.get("anyOf").and_then(Value::as_array).map(Vec::as_slice) else { return };
+    let (Some(one), true) = (one.as_object(), *nothing == json!({"type": "null"})) else { return };
+    let (Some(Value::String(kind)), mut one) = (one.get("type"), one.clone()) else { return };
+    one.insert("type".into(), json!([kind, "null"]));
+    if let Some(choices) = one.get_mut("enum").and_then(Value::as_array_mut) {
+        choices.push(Value::Null);
+    }
+    let about =
+        |fields: &Map<String, Value>| fields.get("description").and_then(Value::as_str).unwrap_or_default().to_string();
+    let (own, choices) = (about(fields), Some(about(&one)).filter(|about| about.contains('`')).unwrap_or_default());
+    one.insert("description".into(), format!("{own} {choices}").trim().into());
+    fields.remove("anyOf");
+    fields.extend(one);
 }
 
 /// A comment of the source as a sentence for an assistant: its lines end where the source wants,

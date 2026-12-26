@@ -91,7 +91,7 @@
   };
 
   /** A paragraph with no options of its own: what an empty box shows. */
-  const PLAIN: SlideParagraph = { text: [], align: "Left", bullet: null, numbers: null, start: null, size: null, font: null };
+  const PLAIN: SlideParagraph = { text: [], align: null, bullet: null, numbers: null, start: null, mark: null, size: null, font: null };
 
   const kindFields = $derived(KINDS[element.kind.type] ?? []);
   /** The paragraph of the caret in a text box or a shape, else the first: the options shown are its. */

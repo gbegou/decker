@@ -172,6 +172,7 @@ impl Landing {
             right: spot.right + self.offset.0,
             top: spot.top + self.offset.1,
             bottom: spot.bottom + self.offset.1,
+            ..*spot
         })
     }
 
@@ -184,6 +185,7 @@ impl Landing {
             right: whole.right + self.offset.0,
             top: top + self.offset.1,
             bottom: bottom + self.offset.1,
+            ..*whole
         })
     }
 

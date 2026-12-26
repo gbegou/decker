@@ -85,7 +85,7 @@ pub(super) const ACCENT: Paint = Paint::Theme(Role::Accent);
 
 /// A body with no words yet, whose words will be half way down.
 fn in_the_middle() -> TextBody {
-    TextBody { align: VerticalAlign::Middle, ..TextBody::default() }
+    TextBody { align: Some(VerticalAlign::Middle), ..TextBody::default() }
 }
 
 /// A shape of a kind: filled for a surface, with its words in the middle, a line for a line. A path starts as a

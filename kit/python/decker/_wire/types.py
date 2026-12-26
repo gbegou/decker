@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "197c904c297c3f98"
+SCHEMA_FINGERPRINT = "432116651e74b72f"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4423,7 +4423,7 @@ class Paragraph(t.TypedDict):
 
 class ParagraphChange_Align(t.TypedDict):
     type: t.Literal["Align"]
-    value: "Align"
+    value: t.Optional["Align"]
 
 
 class ParagraphChange_Bullet(t.TypedDict):
@@ -4441,6 +4441,11 @@ class ParagraphChange_Start(t.TypedDict):
     value: t.Optional[int]
 
 
+class ParagraphChange_Mark(t.TypedDict):
+    type: t.Literal["Mark"]
+    value: t.Optional[str]
+
+
 class ParagraphChange_Size(t.TypedDict):
     type: t.Literal["Size"]
     value: t.Optional[float]
@@ -4451,7 +4456,7 @@ class ParagraphChange_Font(t.TypedDict):
     value: t.Optional[str]
 
 
-ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Numbers", "ParagraphChange_Start", "ParagraphChange_Size", "ParagraphChange_Font"]
+ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Numbers", "ParagraphChange_Start", "ParagraphChange_Mark", "ParagraphChange_Size", "ParagraphChange_Font"]
 
 
 class Part_Body(t.TypedDict):
@@ -5868,6 +5873,19 @@ class SlideCommand_SetColumn(t.TypedDict):
     value: "SlideCommand_SetColumn_Value"
 
 
+class _SlideCommand_SetRowHeight_Value_Optional(t.TypedDict, total=False):
+    share: t.Optional[float]
+
+
+class SlideCommand_SetRowHeight_Value(_SlideCommand_SetRowHeight_Value_Optional):
+    row: int
+
+
+class SlideCommand_SetRowHeight(t.TypedDict):
+    type: t.Literal["SetRowHeight"]
+    value: "SlideCommand_SetRowHeight_Value"
+
+
 class SlideCommand_SetHeaderRows(t.TypedDict):
     type: t.Literal["SetHeaderRows"]
     value: int
@@ -6114,7 +6132,7 @@ class SlideCommand_Review(t.TypedDict):
     value: "ReviewCommand"
 
 
-SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeFields", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata", "SlideCommand_Review"]
+SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetRowHeight", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeFields", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata", "SlideCommand_Review"]
 
 
 class SlideComment(t.TypedDict):
@@ -6262,15 +6280,16 @@ class SlidePage(t.TypedDict):
 
 
 class _SlideParagraph_Optional(t.TypedDict, total=False):
+    align: t.Optional["Align"]
     bullet: t.Optional[int]
     font: t.Optional[str]
+    mark: t.Optional[str]
     numbers: t.Optional[str]
     size: t.Optional[float]
     start: t.Optional[int]
 
 
 class SlideParagraph(_SlideParagraph_Optional):
-    align: "Align"
     text: "Text"
 
 
@@ -6603,6 +6622,7 @@ class Table(t.TypedDict):
 
 
 class _TableBox_Optional(t.TypedDict, total=False):
+    heights: t.List[float]
     size: t.Optional[float]
     stroke: t.Optional["Stroke"]
 
@@ -6623,8 +6643,11 @@ class Tables(_Tables_Optional):
 Text = t.List["Inline"]
 
 
-class TextBody(t.TypedDict):
-    align: "VerticalAlign"
+class _TextBody_Optional(t.TypedDict, total=False):
+    align: t.Optional["VerticalAlign"]
+
+
+class TextBody(_TextBody_Optional):
     paragraphs: t.List["SlideParagraph"]
     shrink: bool
 

@@ -20,7 +20,7 @@ mod keys;
 
 use decker_doc::word_around;
 use decker_slides::edit::{stretches, Command, EditError, Editor, Position, Selection, SlideChange, Stamp};
-use decker_slides::{Container, ElementId, ElementKind, Part, Point, SlideId, VerticalAlign};
+use decker_slides::{Container, ElementId, ElementKind, Part, Point, SlideId, TextBox, VerticalAlign};
 use decker_text::{CharStyle, Inline, InlineKind, StyleChange, Text};
 use decker_typeset::slides::{frames, Frame};
 use decker_typeset::Caret;
@@ -192,14 +192,23 @@ impl OpenPresentation {
         Some(TextShown { element: from.element, caret, boxes, style, atom })
     }
 
+    /// Where the placeholder a box of the slide shown fills has its text.
+    fn height_said(&self, text_box: &TextBox) -> Option<VerticalAlign> {
+        let slide = self.presentation.slide(self.shown_slide()?)?;
+        let layout = self.presentation.look_of(slide).layout;
+        layout.placeholder(text_box.placeholder.as_deref()?)?.style.vertical
+    }
+
     /// The caret in a shape with no words yet: no letter says where it is, so it is where the
     /// first one will be, in the middle (a box whose words start at its top left, there).
     fn caret_of_blank(&self, at: &Position) -> Option<Caret> {
         let kind = &self.presentation.element(at.element)?.kind;
         let (align, centered) = match kind {
             _ if !kind.is_blank() => return None,
-            ElementKind::Shape(shape) => (shape.body.align, true),
-            ElementKind::Text(text_box) => (text_box.body.align, false),
+            ElementKind::Shape(shape) => (shape.body.align.unwrap_or(VerticalAlign::Middle), true),
+            ElementKind::Text(text_box) => {
+                (text_box.body.align.or_else(|| self.height_said(text_box)).unwrap_or_default(), false)
+            }
             _ => return None,
         };
         let rect = self.frame_of(at.element)?.rect;

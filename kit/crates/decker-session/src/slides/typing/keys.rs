@@ -40,12 +40,14 @@ impl OpenPresentation {
     /// the element. Without Shift, an arrow on selected text goes to its end on the
     /// side of the arrow.
     fn sideways(&mut self, focus: &Position, forward: bool, extend: bool, word: bool) -> Option<Position> {
+        let text = self.text_of(focus)?;
+        // In Arabic or Hebrew the text goes on to the left.
+        let forward = forward != text.is_rtl();
         if let (Ok((first, last)), false) = (self.selection.text_range(), extend) {
             if first != last {
                 return Some(if forward { last } else { first });
             }
         }
-        let text = self.text_of(focus)?;
         let length = text.len();
         let next = if word {
             word_boundary(text, focus.offset, forward)
@@ -142,7 +144,7 @@ impl OpenPresentation {
         self.quietly(if forward { Command::JoinForward } else { Command::JoinBackward })
     }
 
-    /// Runs a command that may not apply where the caret is (Enter in a cell, Backspace
+    /// Runs a command that may not apply where the caret is (Enter in a caption, Backspace
     /// at the start of the first paragraph): then the key does nothing, which is not an
     /// error to tell the person about.
     fn quietly(&mut self, command: Command) -> Result<bool, EditError> {

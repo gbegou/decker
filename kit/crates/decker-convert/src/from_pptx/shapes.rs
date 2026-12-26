@@ -10,14 +10,15 @@
 //! inside a group they are in the group's own space (`a:chOff`, `a:chExt`) and become
 //! fractions of the group, as decker places the elements of a group.
 
+use decker_doc::Align;
 use decker_slides::{
-    Changes, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder, Point, Rect, Shape,
-    ShapeKind, Step, Stroke, TextBody, TextBox, TypstBox,
+    Changes, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder, PlaceholderStyle, Point,
+    Rect, Shape, ShapeKind, Step, Stroke, TextBody, TextBox, TypstBox, VerticalAlign,
 };
 use decker_text::Paint;
 use roxmltree::Node;
 
-use super::master::{kind_of, placeholder_of, Spot};
+use super::master::{aligned, kind_of, placeholder_of, Spot};
 use super::xml::{child, children, descendant, is, number, on, A, P};
 use super::{presets, Reader, Sheet};
 
@@ -115,6 +116,18 @@ pub(super) fn identity(node: Node<'_, '_>) -> (u32, ElementAttrs, String) {
     (id, attrs, own.attribute("descr").unwrap_or_default().to_string())
 }
 
+/// The text of a shape, whose places are said: decker centers what says none, and PowerPoint puts it at the top left.
+fn in_a_shape(mut body: TextBody) -> TextBody {
+    if body.paragraphs.is_empty() {
+        return body;
+    }
+    body.align = body.align.or(Some(VerticalAlign::Top));
+    for paragraph in &mut body.paragraphs {
+        paragraph.align = paragraph.align.or(Some(Align::Left));
+    }
+    body
+}
+
 /// Gives the words of a shape that say no color the one of the style of the shape (`a:fontRef`): white on the
 /// accents of the theme, most often. `usual` is the color of its placeholder, which this one goes before.
 fn colored(body: &mut TextBody, sheet: &Sheet, node: Node<'_, '_>, usual: Option<Paint>) {
@@ -196,13 +209,13 @@ impl Reader<'_> {
             if let Some(formula) = body.and_then(|body| self.lone_formula(sheet, body)) {
                 return Some(Read { id, attrs, kind: ElementKind::Formula(formula) });
             }
-            let mut body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
+            let mut body = body.map(|body| self.free_body(sheet, body)).unwrap_or_default();
             colored(&mut body, sheet, node, None);
             let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
             let kind = ElementKind::Text(TextBox { placeholder: None, body, fill, stroke });
             return Some(Read { id, attrs, kind });
         }
-        let mut body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
+        let mut body = body.map(|body| self.free_body(sheet, body)).unwrap_or_default();
         colored(&mut body, sheet, node, None);
         // What decker's own export draws for a Typst element: its source is the description.
         let dashed = properties.and_then(|properties| descendant(properties, A, "prstDash")).is_some();
@@ -210,7 +223,7 @@ impl Reader<'_> {
             return Some(Read { id, attrs, kind: ElementKind::Typst(TypstBox { source: description }) });
         }
         let mut shape = self.drawn(sheet, node, orientation);
-        shape.body = body;
+        shape.body = in_a_shape(body);
         Some(Read { id, attrs, kind: ElementKind::Shape(shape) })
     }
 
@@ -366,6 +379,13 @@ impl Reader<'_> {
         None
     }
 
+    /// The text of a box or a shape that fills no placeholder.
+    fn free_body(&mut self, sheet: &Sheet, body: Node<'_, '_>) -> TextBody {
+        let own = aligned(child(body, A, "lstStyle"));
+        let style = PlaceholderStyle { align: own.or(self.free), ..PlaceholderStyle::default() };
+        self.body(sheet, body, &style)
+    }
+
     /// The color inside a shape (`a:solidFill` in its properties, else the theme's fill
     /// its style names); `None` for none.
     pub(super) fn fill(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> Option<Paint> {
@@ -374,7 +394,7 @@ impl Reader<'_> {
             for fill in properties.children().filter(Node::is_element) {
                 match fill.tag_name().name() {
                     "noFill" => return None,
-                    "solidFill" | "gradFill" => return self.paint_of(sheet, fill),
+                    "solidFill" | "gradFill" => return self.paint_of(sheet, fill).map(|paint| sheet.drawn(paint)),
                     "blipFill" | "pattFill" | "grpFill" => return None,
                     _ => {}
                 }
@@ -382,7 +402,7 @@ impl Reader<'_> {
         }
         let reference = child(child(node, P, "style")?, A, "fillRef")?;
         let plain = sheet.scheme.softened(reference).filter(|_| number(reference, "idx").unwrap_or(0.0) > 0.0)?;
-        self.of_theme(sheet, reference, plain).unwrap_or(Some(plain))
+        self.of_theme(sheet, reference, plain).unwrap_or(Some(plain)).map(|paint| sheet.drawn(paint))
     }
 
     /// The outline of a shape (`a:ln`, else the theme's line its style names); `None`
@@ -401,10 +421,10 @@ impl Reader<'_> {
             let fill = child(line, A, "solidFill").and_then(|fill| sheet.scheme.softened(fill));
             let fill = fill.or_else(|| super::backgrounds::gradient(child(line, A, "gradFill")?, sheet));
             if let Some(color) = fill {
-                return Some(Stroke { color, width });
+                return Some(Stroke { color: sheet.drawn(color), width });
             }
         }
-        sheet.scheme.softened(reference?).map(|color| Stroke { color, width })
+        sheet.scheme.softened(reference?).map(|color| Stroke { color: sheet.drawn(color), width })
     }
 
     /// The width of the line of the theme part a reference means (`a:lnStyleLst`, counted from 1).

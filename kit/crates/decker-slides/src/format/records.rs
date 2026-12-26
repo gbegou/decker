@@ -285,7 +285,7 @@ pub(super) struct SlideRecord {
     /// How long that takes, in seconds.
     #[serde(skip_serializing_if = "is_default")]
     pub transition_duration: f64,
-    /// Where it is shown; absent when in the talk and the handout.
+    /// Where it is shown.
     #[serde(skip_serializing_if = "is_default")]
     pub visibility: VisibilityRecord,
     /// The key of older files: `hidden = true` is read as a draft, never written.
@@ -346,8 +346,8 @@ pub(super) struct ParagraphRecord {
     /// Its text, as Markdown on one line.
     pub text: String,
     /// How its lines are aligned.
-    #[serde(skip_serializing_if = "is_default")]
-    pub align: Align,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
     /// Its bullet level.
     #[serde(skip_serializing_if = "is_default")]
     pub bullet: Option<u8>,
@@ -357,6 +357,9 @@ pub(super) struct ParagraphRecord {
     /// The number it starts at.
     #[serde(skip_serializing_if = "is_default")]
     pub start: Option<u32>,
+    /// Its sign.
+    #[serde(skip_serializing_if = "is_default")]
+    pub mark: Option<String>,
     /// Its size.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,
@@ -503,8 +506,7 @@ pub(super) struct FillRecord {
     pub color: String,
 }
 
-/// An element as written, whatever its kind: `kind` (written `type`) says which of the
-/// other fields mean something; the rest are left out.
+/// An element as written: its `type` says which of the other fields mean something.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ElementRecord {
@@ -538,7 +540,7 @@ pub(super) struct ElementRecord {
     pub shape: ShapeKind,
     /// Text box, shape: where the text sits.
     #[serde(skip_serializing_if = "is_default")]
-    pub vertical: VerticalAlign,
+    pub vertical: Option<VerticalAlign>,
     /// Text box, shape: whether the text shrinks to fit.
     #[serde(skip_serializing_if = "is_default")]
     pub shrink: bool,
@@ -620,12 +622,15 @@ pub(super) struct ElementRecord {
     /// Table: the merged cells, `[row, column, rows, columns]`.
     #[serde(skip_serializing_if = "is_default")]
     pub merges: Vec<[usize; 4]>,
-    /// Table: the rows, each a list of cells as Markdown.
+    /// Table: the rows, each a list of cells as Markdown. A line of a cell starting `• ` or `1. ` is a point.
     #[serde(skip_serializing_if = "is_default")]
     pub rows: Vec<Vec<String>>,
     /// Table: the columns.
     #[serde(skip_serializing_if = "is_default")]
     pub columns: Vec<ColumnRecord>,
+    /// Table: the share of its height of each row.
+    #[serde(skip_serializing_if = "is_default")]
+    pub heights: Vec<f64>,
     /// Table: the cells with a color.
     #[serde(skip_serializing_if = "is_default")]
     pub fills: Vec<FillRecord>,

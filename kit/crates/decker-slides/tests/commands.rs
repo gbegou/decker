@@ -217,12 +217,12 @@ fn styles_reach_the_text_selected_or_whole_elements() {
     let chosen = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
     let (after, _) = run(&presentation, bold, &chosen);
     assert!(paragraphs(&after, ids.text).iter().all(|paragraph| paragraph.text.style_at(1).bold));
-    let centre = Command::FormatParagraphs(ParagraphChange::Align(Align::Center));
+    let centre = Command::FormatParagraphs(ParagraphChange::Align(Some(Align::Center)));
     let (after, _) = run(&presentation, centre.clone(), &caret(ids.text, 1, 0));
-    let aligns: Vec<Align> = paragraphs(&after, ids.text).iter().map(|paragraph| paragraph.align).collect();
-    assert_eq!(aligns, [Align::Left, Align::Center]);
+    let aligns: Vec<Option<Align>> = paragraphs(&after, ids.text).iter().map(|paragraph| paragraph.align).collect();
+    assert_eq!(aligns, [None, Some(Align::Center)]);
     let (after, _) = run(&presentation, centre, &chosen);
-    assert!(paragraphs(&after, ids.text).iter().all(|paragraph| paragraph.align == Align::Center));
+    assert!(paragraphs(&after, ids.text).iter().all(|paragraph| paragraph.align == Some(Align::Center)));
     let (after, _) = run(&presentation, Command::Indent { deeper: true }, &chosen);
     let bullets: Vec<Option<u8>> = paragraphs(&after, ids.text).iter().map(|paragraph| paragraph.bullet).collect();
     assert_eq!(bullets, [None, Some(1)], "a paragraph without a bullet stays without");
@@ -311,6 +311,59 @@ fn elements_slides_and_text_are_copied_and_pasted() {
         refused(&presentation, Command::Paste(Clipboard::Elements(Vec::new())), &cell),
         EditError::EmptyClipboard
     );
+}
+
+#[test]
+fn rows_keep_their_heights_when_others_come_and_go() {
+    let (presentation, ids) = sample();
+    let caret = Selection::caret(Position { element: ids.table, part: Part::Cell { row: 0, column: 0 }, offset: 0 });
+    let heights = |presentation: &Presentation| {
+        let element = presentation.element(ids.table).unwrap();
+        let ElementKind::Table(table) = &element.kind else { panic!("a table") };
+        // In points, as they are seen.
+        table.heights.iter().map(|share| (share * element.attrs.rect.height).round()).collect::<Vec<f64>>()
+    };
+    // Two rows, 100 points in all.
+    let (after, _) = run(&presentation, Command::SetRowHeight { row: 0, share: Some(0.2) }, &caret);
+    assert_eq!(heights(&after), [20.0, 80.0]);
+    let (after, _) = run(&after, Command::InsertRow { at: 1 }, &caret);
+    assert_eq!(heights(&after), [20.0, 80.0, 80.0]);
+    let (after, _) = run(&after, Command::RemoveRow { row: 0 }, &caret);
+    assert_eq!(heights(&after), [80.0, 80.0]);
+    let (after, _) = run(&after, Command::SetRowHeight { row: 0, share: None }, &caret);
+    assert!(heights(&after).is_empty());
+    let refusal = refused(&presentation, Command::SetRowHeight { row: 9, share: None }, &caret);
+    assert_eq!(refusal, EditError::OutOfTable(ids.table));
+}
+
+#[test]
+fn a_cell_has_lists() {
+    let (presentation, ids) = sample();
+    let place = |offset| Position { element: ids.table, part: Part::Cell { row: 0, column: 0 }, offset };
+    let of = |presentation: &Presentation| {
+        presentation.element(ids.table).unwrap().kind.text(&place(0).part).unwrap().to_plain()
+    };
+    let all =
+        |presentation: &Presentation| Selection::Text { from: place(0), to: place(of(presentation).chars().count()) };
+    let (after, _) = run(&presentation, Command::Insert(Text::plain("deep")), &all(&presentation));
+    let numbers = Command::FormatParagraphs(ParagraphChange::Numbers(Some("1.".into())));
+    let (after, change) = run(&after, numbers, &Selection::caret(place(4)));
+    assert_eq!((of(&after).as_str(), &change.selection), ("1. deep", &Selection::caret(place(7))));
+    // Enter counts on, and those after it follow; on an empty point it leaves the list.
+    let (after, change) = run(&after, Command::Split, &change.selection);
+    let (after, change) = run(&after, Command::Insert(Text::plain("wide")), &change.selection);
+    assert_eq!(of(&after), "1. deep\n2. wide");
+    let (between, _) = run(&after, Command::Split, &Selection::caret(place(7)));
+    assert_eq!(of(&between), "1. deep\n2. \n3. wide");
+    let (after, change) = run(&after, Command::Split, &change.selection);
+    let (after, change) = run(&after, Command::Split, &change.selection);
+    assert_eq!((of(&after).as_str(), &change.selection), ("1. deep\n2. wide\n", &Selection::caret(place(16))));
+    let (bullets, _) = run(&after, Command::FormatParagraphs(ParagraphChange::Bullet(Some(1))), &all(&after));
+    assert_eq!(of(&bullets), "\u{2003}– deep\n\u{2003}– wide\n\u{2003}– ");
+    let (plain, change) = run(&bullets, Command::FormatParagraphs(ParagraphChange::Bullet(None)), &all(&bullets));
+    assert_eq!((of(&plain).as_str(), &change.selection), ("deep\nwide\n", &all(&plain)));
+    let size = Command::FormatParagraphs(ParagraphChange::Size(Some(9.0)));
+    assert_eq!(refused(&plain, size, &all(&plain)), EditError::NotParagraph(place(0).part));
 }
 
 #[test]

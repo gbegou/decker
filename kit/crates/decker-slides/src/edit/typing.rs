@@ -6,9 +6,10 @@
 //! its whole new body with one [`Operation::SetKind`]: undoing puts the old body back.
 
 use decker_doc::Align;
-use decker_text::{StyleChange, Text};
+use decker_text::{Inline, InlineKind, StyleChange, Text};
 
 use super::{restyle, transaction, Change, EditError, Editor, Position, Selection};
+use crate::cell;
 use crate::element::{ElementId, ElementKind, Part};
 use crate::operation::{Operation, OperationError};
 use crate::presentation::Presentation;
@@ -126,7 +127,7 @@ impl Editor<'_> {
             let mut body = self.body_of(element)?;
             let (first, last) = (paragraph_of(&from)?, paragraph_of(&to)?);
             if body.paragraphs.is_empty() && first == 0 {
-                let align = if self.is_shape(element) { Align::Center } else { Align::default() };
+                let align = self.is_shape(element).then_some(Align::Center);
                 body.paragraphs.push(Paragraph { align, ..Paragraph::default() });
             }
             delete_across(&mut body, (first, from.offset), (last, to.offset))?;
@@ -167,13 +168,16 @@ impl Editor<'_> {
     /// Splits the paragraph at the caret in two: the Enter key. What was selected goes
     /// first. The new paragraph has the alignment, bullet, size and font of the first
     /// (in a numbered list, the next number), and gets the caret. Enter in an empty bulleted paragraph takes its bullet away
-    /// instead, as a word processor leaves a list.
+    /// instead, as a word processor leaves a list. In a cell it starts a line, in the list the line before it is in.
     ///
     /// # Errors
     ///
-    /// [`EditError::NotParagraph`] in a cell or a caption, which have one paragraph.
+    /// [`EditError::NotParagraph`] in a caption, which has one paragraph.
     pub fn split(&mut self, selection: &Selection) -> Result<Change, EditError> {
         let (from, to) = selection.text_range()?;
+        if from.part == to.part && matches!(from.part, Part::Cell { .. }) {
+            return self.break_cell(&from, &to);
+        }
         let (first, last) = (paragraph_of(&from)?, paragraph_of(&to)?);
         let mut body = self.body_of(from.element)?;
         if body.paragraphs.is_empty() && first == 0 {
@@ -193,6 +197,44 @@ impl Editor<'_> {
         };
         let operation = self.set_body(from.element, body)?;
         self.commit(transaction("New paragraph", vec![operation]), Selection::caret(caret))
+    }
+
+    /// Starts a line in a cell, in the place of what is selected.
+    fn break_cell(&mut self, from: &Position, to: &Position) -> Result<Change, EditError> {
+        let refused = || EditError::NotParagraph(from.part.clone());
+        let text = self.element(from.element)?.kind.text(&from.part).ok_or_else(refused)?;
+        let lines = cell::lines(text);
+        let rank = lines.iter().rposition(|line| line.range.start <= from.offset).unwrap_or(0);
+        let last = lines.iter().rposition(|line| line.range.start <= to.offset).unwrap_or(0);
+        let line = lines.get(rank).cloned().ok_or_else(refused)?;
+        let after_sign = |point: &cell::Point| from.offset >= line.range.start + point.before;
+        let replace = |range: std::ops::Range<usize>, with: Text| Operation::ReplaceText {
+            element: from.element,
+            part: from.part.clone(),
+            start: range.start,
+            end: range.end,
+            with,
+        };
+        let at = |offset: usize| Selection::caret(Position { offset, ..from.clone() });
+        let Some(point) = line.point.clone().filter(after_sign) else {
+            let operation =
+                replace(from.offset..to.offset, Text::from_inlines(vec![Inline::new(InlineKind::LineBreak)]));
+            return self.commit(transaction("New paragraph", vec![operation]), at(from.offset + 1));
+        };
+        if from.offset == to.offset && line.range.len() == point.before {
+            // Enter on an empty point leaves the list.
+            let start = line.range.start;
+            return self.commit(transaction("New paragraph", vec![replace(line.range, Text::new())]), at(start));
+        }
+        let next = point.following();
+        let mut operations: Vec<Operation> = cell::recount(&lines, last, &next)
+            .into_iter()
+            .map(|(range, with)| replace(range, Text::plain(&with)))
+            .collect();
+        let mut with = Text::from_inlines(vec![Inline::new(InlineKind::LineBreak)]);
+        with.append(Text::plain(&next.written()));
+        operations.push(replace(from.offset..to.offset, with));
+        self.commit(transaction("New paragraph", operations), at(from.offset + 1 + next.before))
     }
 
     /// Backspace at the start of a paragraph: a bulleted paragraph first comes out one

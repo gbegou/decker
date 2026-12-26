@@ -142,6 +142,13 @@ pub enum Command {
         /// Its alignment and width now.
         to: Column,
     },
+    /// [`Editor::set_row_height`].
+    SetRowHeight {
+        /// The row.
+        row: usize,
+        /// Its share of the height of the table; `None` for rows as high as one another.
+        share: Option<f64>,
+    },
     /// [`Editor::set_header_rows`]: how many of the first rows are headers.
     SetHeaderRows(usize),
     /// [`Editor::fill_cell`].
@@ -377,6 +384,7 @@ impl Editor<'_> {
             Command::MergeCells(merge) => self.merge_cells(selection, merge),
             Command::UnmergeCells { row, column } => self.unmerge_cells(selection, row, column),
             Command::SetColumn { column, to } => self.set_column(selection, column, to),
+            Command::SetRowHeight { row, share } => self.set_row_height(selection, row, share),
             Command::SetHeaderRows(rows) => self.set_header_rows(selection, rows),
             Command::FillCell { row, column, color } => self.fill_cell(selection, row, column, color),
             Command::CropPicture { crop, natural } => self.crop_picture(selection, crop, natural),

@@ -231,7 +231,18 @@
 // One paragraph of a text box: its alignment, its bullet level (`none` for none), the sign or
 // the number before it (`mark`, `none` for the usual sign of the level; `numbered` for a number),
 // and the size, font and color it sets for itself (`none` for those of the box).
-#let paragraph(align: left, bullet: none, mark: none, numbered: false, size: none, font: none, color: none, body) = {
+#let paragraph(
+  align: left,
+  bullet: none,
+  mark: none,
+  numbered: false,
+  size: none,
+  font: none,
+  color: none,
+  rtl: false,
+  body,
+) = {
+  set text(dir: std.rtl) if rtl
   set text(size: size) if size != none
   set text(fill: color) if color != none
   let shown = if bullet == none { body } else {
@@ -407,29 +418,47 @@
 // Tables, formulas, Typst, outlines
 // ---------------------------------------------------------------------------------------
 
-// The heights of the rows of a table: `natural` is what the text of each needs, `total` the height of
-// the box. The rows are as high as one another where they can be; one whose text needs more takes it,
-// and the others share what is left. A table that needs more than its box goes past its foot, as in
-// PowerPoint: a text that is seen is better than one cell written over another.
-#let row-heights(natural, total) = {
-  let (left, others) = (total, natural.len())
-  for height in natural.sorted().rev() {
-    if height * others <= left { break }
-    (left, others) = (left - height, others - 1)
+// The lines of a cell that has points of a list: each `(before, body, ltr)`, `before` the sign and the spaces
+// its text starts with, under which its other lines do not go (`none` for a line outside a list),
+// and the side it is written from.
+#let lines(..items) = {
+  let line((before, body, written-from)) = context {
+    set text(dir: written-from)
+    let hanging = if before == none { 0pt } else { measure(before).width }
+    par(hanging-indent: hanging, spacing: par.leading, if body == [] { sym.zws } else { body })
   }
-  let share = if others > 0 { calc.max(0pt, left) / others } else { 0pt }
-  natural.map(height => calc.max(height, share))
+  items.pos().map(line).join()
+}
+
+// The heights of the rows of a table: `natural` is what the text of each needs, `total` the height of
+// the box, `wanted` the share of it each row has (as high as one another where none is said). One whose
+// text needs more takes it, and the others share what is left in the same proportions. A table that needs more than its box goes past its foot, as in
+// PowerPoint: a text that is seen is better than one cell written over another.
+#let row-heights(natural, total, wanted: ()) = {
+  let wanted = if wanted.len() == natural.len() { wanted.map(share => calc.max(share, 0.0001)) } else { natural.map(_ => 1) }
+  let rows = natural.zip(wanted)
+  // `left` is what the rows not looked at yet have, `others` their shares: those that need the most for their
+  // share come first.
+  let (left, others) = (total, wanted.sum(default: 0))
+  for (height, share) in rows.sorted(key: ((height, share)) => -height / share / 1pt) {
+    if height / share * others <= left { break }
+    (left, others) = (left - height, others - share)
+  }
+  let one = if others > 0.00001 { calc.max(0pt, left) / others } else { 0pt }
+  rows.map(((height, share)) => calc.max(height, one * share))
 }
 
 // A table filling its box. `cells` are in reading order, each `(row:, column:, colspan:, rowspan:,
 // fill:, body:, there:)` (a cell not `there` keeps its room, unseen); `widths` and `aligns` are per column; the first `header` rows take the
-// accent and bold text of the color `head`, unless a cell has a color of its own.
+// accent and bold text of the color `head`, unless a cell has a color of its own. `heights` is the share of
+// the height each row has (`()` for rows as high as one another).
 #let table-box(
   cells,
   columns: 1,
   rows: 1,
   widths: (),
   aligns: (),
+  heights: (),
   header: 0,
   stroke: none,
   size: none,
@@ -466,7 +495,7 @@
     }
     let natural = range(rows).map(row => needed(cells.filter(cell => cell.row == row and cell.rowspan == 1)))
     let tall = cells.filter(cell => cell.rowspan > 1).map(cell => (cell, needed((cell,))))
-    let heights = row-heights(natural, size.height)
+    let heights = row-heights(natural, size.height, wanted: heights)
     // Where the text of a cell over several rows needs more than they have, the last of them gives it.
     for (cell, height) in tall {
       let last = calc.min(cell.row + cell.rowspan, rows) - 1

@@ -44,6 +44,31 @@ pub struct Spot {
     pub top: f64,
     /// Its bottom edge.
     pub bottom: f64,
+    /// Whether it is a letter written from the right: the text before it is at its right. The window has
+    /// no use for it.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub rtl: bool,
+}
+
+impl Spot {
+    /// The edge its text comes from.
+    fn start(&self) -> f64 {
+        if self.rtl {
+            self.right
+        } else {
+            self.left
+        }
+    }
+
+    /// The edge its text goes on from.
+    fn end(&self) -> f64 {
+        if self.rtl {
+            self.left
+        } else {
+            self.right
+        }
+    }
 }
 
 /// Where the caret stands: a vertical line.
@@ -188,18 +213,19 @@ impl Geometry {
     /// The caret is at the left of what is drawn at its place. Where nothing is drawn
     /// there (the end of the text, a space dropped at the end of a line), it is at the
     /// right of the nearest thing drawn before, or at the left of the nearest after.
+    /// For a letter written from the right, left and right change places.
     pub fn caret(&self, position: &Position) -> Option<Caret> {
         let text = self.text(position.block, &position.part)?;
         let offset = position.offset.min(text.spots.len());
         if let Some(Some(spot)) = text.spots.get(offset) {
-            return Some(Caret { page: spot.page, x: spot.left, top: spot.top, bottom: spot.bottom });
+            return Some(Caret { page: spot.page, x: spot.start(), top: spot.top, bottom: spot.bottom });
         }
         // `rev` goes backwards; `flatten` skips the places that draw nothing.
         if let Some(spot) = text.spots[..offset].iter().rev().flatten().next() {
-            return Some(Caret { page: spot.page, x: spot.right, top: spot.top, bottom: spot.bottom });
+            return Some(Caret { page: spot.page, x: spot.end(), top: spot.top, bottom: spot.bottom });
         }
         if let Some(spot) = text.spots[offset..].iter().flatten().next() {
-            return Some(Caret { page: spot.page, x: spot.left, top: spot.top, bottom: spot.bottom });
+            return Some(Caret { page: spot.page, x: spot.start(), top: spot.top, bottom: spot.bottom });
         }
         if let Some(anchor) = text.anchor {
             return Some(Caret { page: anchor.page, x: anchor.left, top: anchor.top, bottom: anchor.bottom });
@@ -285,8 +311,8 @@ impl Geometry {
         let Some(spot) = text.spots.get(place).copied().flatten() else {
             return Some(Position { block: text.block, part: text.part.clone(), offset: 0 });
         };
-        // The right half of a character is the place after it.
-        let after = x > f64::midpoint(spot.left, spot.right);
+        // The half of a character its text goes on from is the place after it.
+        let after = (x > f64::midpoint(spot.left, spot.right)) != spot.rtl;
         Some(Position { block: text.block, part: text.part.clone(), offset: place + usize::from(after) })
     }
 

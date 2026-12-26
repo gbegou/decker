@@ -1,12 +1,13 @@
 <!--
   The cell of a table the caret is in: its color, the width and the alignment of its
-  column, and the buttons that join it to its neighbors. With no caret in the table, it
+  column, the height of its row, the lists in it, and the buttons that join it to its neighbors. With no caret in the table, it
   says how to get there.
 -->
 <script lang="ts">
     import type { CellPlace } from "../../document/tables";
   import { cellCommand, type CellAction } from "../../slides/tables";
   import type { Align } from "../../wire/Align";
+  import type { ParagraphChange } from "../../wire/ParagraphChange";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { TableBox } from "../../wire/TableBox";
   import { say } from "../../words/words";
@@ -31,7 +32,14 @@
     { action: "splitCell", words: "splitCell" },
   ];
 
-  /** The width typed, in percent of the table, as a share; an empty field takes what the others leave. */
+  /** What makes the lines selected in the cell points of a list, or takes them out of it. */
+  const LISTS: { words: "cell.bullets" | "cell.numbers" | "cell.noList"; change: ParagraphChange }[] = [
+    { words: "cell.bullets", change: { type: "Bullet", value: 0 } },
+    { words: "cell.numbers", change: { type: "Numbers", value: "1." } },
+    { words: "cell.noList", change: { type: "Bullet", value: null } },
+  ];
+
+  /** The width or the height typed, in percent of the table, as a share; an empty field takes what the others leave. */
   function widthOf(typed: string): number | null {
     const percent = Number.parseFloat(typed);
     return Number.isFinite(percent) ? Math.min(Math.max(percent, 1), 100) / 100 : null;
@@ -84,6 +92,25 @@
         <option value="Right">{say("table.right")}</option>
       </select>
     </label>
+    <label class="field">
+      <span>{say("cell.height")}</span>
+      <input
+        type="number"
+        min="1"
+        max="99"
+        data-cell-height
+        value={box.heights[at.row] === undefined ? "" : Math.round((box.heights[at.row] ?? 0) * 100)}
+        placeholder={say("cell.heightHint")}
+        onchange={(event) => run({ type: "SetRowHeight", value: { row: at.row, share: widthOf(event.currentTarget.value) } })}
+      />
+    </label>
+    <div class="joins" role="group" aria-label={say("cell.list")}>
+      {#each LISTS as { words, change } (words)}
+        <button type="button" data-cell-list={change.type} onclick={() => run({ type: "FormatParagraphs", value: change })}>
+          {say(words)}
+        </button>
+      {/each}
+    </div>
     <div class="joins">
       {#each JOINS as { action, words }}
         {@const command = cellCommand(action, box, at)}

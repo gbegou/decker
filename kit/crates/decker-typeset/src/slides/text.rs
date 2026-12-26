@@ -134,26 +134,7 @@ impl Writer<'_> {
                 None => self.text(&paragraph.text, id, Part::Paragraph(index)),
             };
             content.append(text);
-            let align =
-                if paragraph.align == Align::Left { text_style.align.unwrap_or_default() } else { paragraph.align };
-            let mut call = Call::new("slides.paragraph").named("align", align_value(align));
-            call = call.named("bullet", paragraph.bullet.map_or(Value::None, Value::from));
-            // A level of a list may have its own look in the placeholder; what the paragraph chose wins.
-            let level = paragraph.bullet.map(|level| text_style.placeholder.level(level)).unwrap_or_default();
-            let number = counts.get(index).copied().flatten().zip(paragraph.numbers.as_deref());
-            let number = number.map(|(count, numbers)| Pattern::parse(numbers).label(0, count as usize));
-            if let Some(mark) = number.as_ref().or(level.mark.as_ref()) {
-                call = call.named("mark", mark.as_str()).named("numbered", number.is_some());
-            }
-            if let Some(color) = level.color.filter(|_| shown.appearance.color.is_none()) {
-                call = call.named("color", super::color(scene.colors.settled(color)));
-            }
-            if let Some(size) = paragraph.size.or(level.size) {
-                call = call.named("size", Value::Pt(size));
-            }
-            if let Some(font) = &paragraph.font {
-                call = call.named("font", font_value(font));
-            }
+            let call = paragraph_call(scene, paragraph, counts.get(index).copied().flatten(), text_style, shown);
             self.texts.print_notes(printing);
             let call = call.arg(content);
             paragraphs.push(Value::Call(if there && !(blank && paragraph.bullet.is_some()) {
@@ -162,8 +143,7 @@ impl Writer<'_> {
                 Call::new("hide").arg(call)
             }));
         }
-        let vertical =
-            if body.align == VerticalAlign::Top { text_style.vertical.unwrap_or_default() } else { body.align };
+        let vertical = body.align.or(text_style.vertical).unwrap_or_default();
         let mut call = Call::new("slides.text-box")
             .arg(paragraphs)
             .named("vertical", vertical_value(vertical))
@@ -180,4 +160,41 @@ impl Writer<'_> {
         }
         call
     }
+}
+
+/// The call that prints a paragraph of a box, without its text: how it is aligned, its sign, its look. `count`
+/// is its number in its list.
+fn paragraph_call(
+    scene: &Scene,
+    paragraph: &decker_slides::Paragraph,
+    count: Option<u32>,
+    text_style: &TextStyle,
+    shown: &Shown,
+) -> Call {
+    // Arabic and Hebrew are written from the right, and stand there unless something says otherwise.
+    let rtl = paragraph.text.is_rtl();
+    let start = if rtl { Align::Right } else { Align::Left };
+    let align = paragraph.align.or(text_style.align).unwrap_or(start);
+    let mut call = Call::new("slides.paragraph").named("align", align_value(align));
+    call = call.named("bullet", paragraph.bullet.map_or(Value::None, Value::from));
+    // A level of a list may have its own look in the placeholder; what the paragraph chose wins.
+    let level = paragraph.bullet.map(|level| text_style.placeholder.level(level)).unwrap_or_default();
+    let number = count.zip(paragraph.numbers.as_deref());
+    let number = number.map(|(count, numbers)| Pattern::parse(numbers).label(0, count as usize));
+    if let Some(mark) = number.as_ref().or(paragraph.mark.as_ref()).or(level.mark.as_ref()) {
+        call = call.named("mark", mark.as_str()).named("numbered", number.is_some());
+    }
+    if let Some(color) = level.color.filter(|_| shown.appearance.color.is_none()) {
+        call = call.named("color", super::color(scene.colors.settled(color)));
+    }
+    if let Some(size) = paragraph.size.or(level.size) {
+        call = call.named("size", Value::Pt(size));
+    }
+    if rtl {
+        call = call.named("rtl", true);
+    }
+    if let Some(font) = &paragraph.font {
+        call = call.named("font", font_value(font));
+    }
+    call
 }

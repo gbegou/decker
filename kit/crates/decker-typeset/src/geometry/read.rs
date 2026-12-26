@@ -23,6 +23,7 @@ use std::sync::Arc;
 use decker_doc::BlockId;
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
 use typst::syntax::{LinkedNode, Source, Span};
+use typst::text::TextItem;
 
 use super::{BlockGeometry, Spot, TextGeometry};
 use crate::engine::Compiled;
@@ -218,6 +219,16 @@ fn spot(page: usize, transform: Transform, from: Point, to: Point) -> Spot {
         right: a.x.max(b.x).to_pt(),
         top: a.y.min(b.y).to_pt(),
         bottom: a.y.max(b.y).to_pt(),
+        rtl: false,
+    }
+}
+
+/// Whether glyphs set together are written from the right to the left: the first is the last of its text. One
+/// alone is so when its letter is.
+fn from_the_right(text: &TextItem) -> bool {
+    match (text.glyphs.first(), text.glyphs.last()) {
+        (Some(first), Some(last)) if first.range.start != last.range.start => first.range.start > last.range.start,
+        _ => text.text.chars().next().is_some_and(decker_text::from_the_right),
     }
 }
 
@@ -243,12 +254,13 @@ impl Reader<'_> {
                 FrameItem::Text(text) => {
                     let metrics = text.font.metrics();
                     let (above, below) = (metrics.ascender.at(text.size), metrics.descender.at(text.size));
+                    let rtl = from_the_right(text);
                     let mut x = Abs::zero();
                     for glyph in &text.glyphs {
                         let next = x + glyph.x_advance.at(text.size);
                         // How many characters the glyph shows: several for a ligature.
                         let shown = text.text.get(glyph.range()).map_or(1, |shown| shown.chars().count()).max(1);
-                        let found = spot(page, here, Point::new(x, -above), Point::new(next, -below));
+                        let found = Spot { rtl, ..spot(page, here, Point::new(x, -above), Point::new(next, -below)) };
                         self.glyph(glyph.span, shown, found);
                         x = next;
                     }
@@ -335,14 +347,14 @@ impl Reader<'_> {
             let count = shown.min(placed.chars - within).max(1);
             let step = (found.right - found.left) / f64::from(u32::try_from(count).unwrap_or(1));
             let spots = self.spots(placed.text);
-            let mut left = found.left;
+            let mut left = if found.rtl { found.right - step } else { found.left };
             for place in placed.offset + within..placed.offset + within + count {
                 // The first glyph of a character wins: the hyphen added where a word is
                 // cut comes from the same place as the letter before it.
                 if let Some(slot @ None) = spots.get_mut(place) {
                     *slot = Some(Spot { left, right: left + step, ..found });
                 }
-                left += step;
+                left += if found.rtl { -step } else { step };
             }
             return;
         }

@@ -171,8 +171,8 @@ fn filled() -> ElementKind {
 /// A small text of the foot, with its variables.
 fn foot(words: &str, align: Align) -> ElementKind {
     let text = Text::styled(words, CharStyle { color: Some(Paint::Theme(Role::Quiet)), ..CharStyle::default() });
-    let paragraph = Paragraph { text, align, size: Some(13.0), ..Paragraph::default() };
-    let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+    let paragraph = Paragraph { text, align: Some(align), size: Some(13.0), ..Paragraph::default() };
+    let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
     ElementKind::Text(TextBox { body, ..TextBox::default() })
 }
 

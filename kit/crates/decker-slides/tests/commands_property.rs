@@ -181,7 +181,7 @@ fn on_text(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
         3 => Command::JoinBackward,
         4 => Command::JoinForward,
         5 => Command::Restyle(StyleChange::Italic(true)),
-        6 => Command::FormatParagraphs(ParagraphChange::Align(Align::Right)),
+        6 => Command::FormatParagraphs(ParagraphChange::Align(Some(Align::Right))),
         7 => Command::FormatParagraphs(ParagraphChange::Bullet(Some(1))),
         _ => Command::Indent { deeper: pick.c.is_multiple_of(2) },
     };
@@ -201,7 +201,7 @@ fn on_table(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
         _ => elements(presentation, pick.a, 0),
     };
     let (row, column) = (pick.b % 3, pick.c % 3);
-    let command = match pick.which % 8 {
+    let command = match pick.which % 9 {
         0 => Command::InsertRow { at: row },
         1 => Command::InsertColumn { at: column },
         2 => Command::RemoveRow { row },
@@ -209,6 +209,7 @@ fn on_table(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
         4 => Command::MergeCells(Merge { row: 0, column: 0, rows: 1, columns: 2 }),
         5 => Command::UnmergeCells { row: 0, column },
         6 => Command::SetColumn { column, to: Column { align: Align::Center, width: Some(0.5) } },
+        7 => Command::SetRowHeight { row, share: (column < 2).then_some(0.3) },
         _ => Command::FillCell { row, column, color: Some(Color { red: 1, green: 2, blue: 3 }.into()) },
     };
     (command, selection)

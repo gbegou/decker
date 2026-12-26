@@ -30,4 +30,4 @@ pub use inline::{
 };
 pub use paint::{Paint, Role, Tone};
 pub use style::{CharStyle, Color, Script, StyleChange};
-pub use text::{Text, TextError, ATOM};
+pub use text::{from_the_right, Text, TextError, ATOM};

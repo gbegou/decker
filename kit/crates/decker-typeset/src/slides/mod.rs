@@ -218,6 +218,36 @@ impl Writer<'_> {
         self.parts.insert(number, part);
         content
     }
+
+    /// Writes the text of a cell: its lines, one under another when some are points of a list.
+    fn cell_text(&mut self, text: &decker_text::Text, element: ElementId, part: Part) -> Content {
+        let lines = decker_slides::cell::lines(text);
+        if lines.iter().all(|line| line.point.is_none()) {
+            let content = self.text(text, element, part);
+            if !text.is_rtl() {
+                return content;
+            }
+            let mut out = Content::new();
+            out.value(Call::new("text").named("dir", Value::name("rtl")).arg(content));
+            return out;
+        }
+        let ranges: Vec<_> = lines.iter().map(|line| line.range.clone()).collect();
+        let (written, number) = self.texts.stretches(text, &ranges, BlockId(element.0), decker_doc::Part::Body);
+        self.parts.insert(number, part);
+        let mut call = Call::new("slides.lines");
+        for (line, content) in lines.into_iter().zip(written) {
+            let rtl = text.slice(line.range.clone()).is_ok_and(|words| words.is_rtl());
+            let before = line.point.map_or(Value::None, |point| Value::string(&point.written()));
+            call = call.arg(Value::Array(vec![
+                before,
+                Value::Content(content),
+                Value::name(if rtl { "rtl" } else { "ltr" }),
+            ]));
+        }
+        let mut out = Content::new();
+        out.value(call);
+        out
+    }
 }
 
 /// A color as a Typst value: `rgb("#003366")`.

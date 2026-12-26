@@ -50,7 +50,7 @@ fn a_text_box_has_its_runs_their_styles_its_lists_and_alignment() {
     let paragraphs = vec![
         Paragraph {
             text: words,
-            align: Align::Right,
+            align: Some(Align::Right),
             size: Some(30.0),
             font: Some("Lato".into()),
             ..Paragraph::default()

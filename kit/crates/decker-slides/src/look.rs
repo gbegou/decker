@@ -7,7 +7,7 @@ use decker_text::{Color, Paint};
 
 use crate::colors::{contrast, of_body, Colors, BLACK, WHITE};
 use crate::element::{Element, ElementKind};
-use crate::geometry::Rect;
+use crate::geometry::{Rect, Size};
 use crate::presentation::Presentation;
 use crate::slide::Slide;
 use crate::theme::{Layout, Theme};
@@ -80,7 +80,16 @@ impl Presentation {
     pub fn look_on(&self, mut layout: Layout, background: Option<Paint>) -> Look {
         let mut colors = self.colors_of(&layout);
         let own = layout.background.map_or(WHITE, |paint| colors.color(paint));
-        let behind = background.map_or(own, |paint| colors.color(paint));
+        let behind = match backdrop(&layout, self.settings.size) {
+            // Nothing says the colors of a picture: the theme was made with it, and its texts are read there.
+            Some(None) => {
+                colors.text = layout.style.color.unwrap_or(BLACK);
+                let behind = if is_dark(colors.text) { WHITE } else { BLACK };
+                return Look { layout, colors, behind };
+            }
+            Some(Some(fill)) => colors.color(fill),
+            None => background.map_or(own, |paint| colors.color(paint)),
+        };
         let theme = layout.theme.as_deref().and_then(|name| self.theme(name));
         Reading { usual: [own, colors.background], behind, colors: &colors }.read(&mut layout, theme);
         layout.style.color = readable(layout.style.color, behind);
@@ -152,6 +161,27 @@ impl Reading<'_> {
     }
 }
 
+/// What a layout draws over the whole slide, and so over its background: the inside of a shape, or `Some(None)` for
+/// a picture. `None` when the background is seen.
+fn backdrop(layout: &Layout, size: Size) -> Option<Option<Paint>> {
+    let whole = |element: &&Element| {
+        let Rect { x, y, width, height } = element.attrs.rect;
+        // A hundredth of the slide may be left on each side.
+        let (across, down) = (size.width / 100.0, size.height / 100.0);
+        element.attrs.rotation == 0.0
+            && x <= across
+            && y <= down
+            && x + width >= size.width - across
+            && y + height >= size.height - down
+    };
+    layout.elements.iter().rev().filter(whole).find_map(|element| match &element.kind {
+        ElementKind::Picture(_) => Some(None),
+        ElementKind::Shape(shape) if hides(shape.fill) => Some(shape.fill),
+        ElementKind::Text(text_box) if hides(text_box.fill) => Some(text_box.fill),
+        _ => None,
+    })
+}
+
 /// Whether what is inside a shape hides what is under it: there is something, and it is not seen through.
 fn hides(fill: Option<Paint>) -> bool {
     fill.is_some_and(Paint::hides)
@@ -175,7 +205,7 @@ mod tests {
     use decker_text::Role;
 
     use super::*;
-    use crate::{ElementAttrs, Shape, Size, SlideAttrs, TextBody, TextBox};
+    use crate::{ElementAttrs, PictureBox, Shape, SlideAttrs, TextBody, TextBox};
 
     /// A dark blue.
     const NAVY: Color = Color { red: 0x0b, green: 0x3d, blue: 0x5c };
@@ -193,6 +223,30 @@ mod tests {
         let dark = presentation.new_slide(on(Some(Paint::Theme(Role::Text))));
         assert_eq!((presentation.look_of(&light).colors.text, presentation.look_of(&light).is_dark()), (NAVY, false));
         assert_eq!((presentation.look_of(&dark).colors.text, presentation.look_of(&dark).is_dark()), (WHITE, true));
+    }
+
+    #[test]
+    fn a_text_on_a_picture_over_the_whole_slide_keeps_its_color() {
+        let mut presentation = Presentation::new();
+        let mut theme = Theme::standard("Sea", Size::default());
+        // White words on a light background, which a picture hides.
+        theme.style.color = Some(WHITE);
+        theme.background = Some(Color { red: 0xc4, green: 0xd6, blue: 0xeb }.into());
+        let Size { width, height } = Size::default();
+        let attrs = ElementAttrs { rect: Rect::new(0.0, 0.0, width, height), ..ElementAttrs::default() };
+        let look = |presentation: &Presentation| presentation.look_on(presentation.layout_named("Sea").unwrap(), None);
+        presentation.push_theme(theme.clone());
+        assert_eq!(look(&presentation).colors.text, BLACK);
+        for kind in [
+            ElementKind::Picture(PictureBox::default()),
+            ElementKind::Shape(Shape { fill: Some(NAVY.into()), ..Shape::default() }),
+        ] {
+            let mut presentation = Presentation::new();
+            let mut theme = theme.clone();
+            theme.elements.push(presentation.new_element(attrs.clone(), kind));
+            presentation.push_theme(theme);
+            assert_eq!((look(&presentation).colors.text, look(&presentation).is_dark()), (WHITE, true));
+        }
     }
 
     /// A theme with a blue title and a blue foot, over a band if there is one; and its look on a dark blue.

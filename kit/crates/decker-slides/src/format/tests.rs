@@ -151,21 +151,22 @@ fn table_box() -> TableBox {
     table.caption = text("The runs");
     let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
     let fills = vec![CellFill { row: 0, column: 1, color: color("#eeeeee").into() }];
-    TableBox { table, fills, stroke, size: Some(14.0) }
+    TableBox { table, fills, stroke, size: Some(14.0), heights: vec![0.25, 0.75] }
 }
 
 /// A text of two paragraphs, with most of their fields set.
 fn body() -> TextBody {
     let paragraph = Paragraph {
         text: text("**Lift** $L = 1/2 rho v^2$"),
-        align: Align::Center,
+        align: Some(Align::Center),
         bullet: Some(1),
         size: Some(18.0),
         font: Some("Lato".into()),
         numbers: Some("a)".into()),
         start: Some(3),
+        mark: Some("→".into()),
     };
-    TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: VerticalAlign::Bottom, shrink: true }
+    TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: Some(VerticalAlign::Bottom), shrink: true }
 }
 
 /// One element of each kind but groups, with most of their fields set.

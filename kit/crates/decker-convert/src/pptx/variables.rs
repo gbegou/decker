@@ -24,6 +24,8 @@ impl Writer<'_> {
             subsection: blank(of_slide.subsection),
             title: blank(of_slide.title),
             keeps_slide: true,
+            // PowerPoint numbers the slides it skips too.
+            slides: self.presentation.slides().len(),
             ..of_slide
         }
     }

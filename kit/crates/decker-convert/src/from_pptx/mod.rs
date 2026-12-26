@@ -115,7 +115,7 @@ mod tests_styles;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
-use decker_doc::{Diagnostic, Place};
+use decker_doc::{Align, Diagnostic, Place};
 use decker_slides::{ElementId, Presentation, Size};
 use decker_text::{Color, Paint, Role, Shade};
 use roxmltree::Node;
@@ -160,6 +160,8 @@ struct Reader<'p> {
     diagnostics: Vec<Diagnostic>,
     /// The kinds of things already reported, each said once.
     said: BTreeSet<&'static str>,
+    /// How the texts that fill no placeholder are aligned (`p:defaultTextStyle`).
+    free: Option<Align>,
     /// Whether the text being read is in the place of the slide's number, where decker counts by itself.
     in_number: bool,
 }
@@ -227,6 +229,16 @@ impl Sheet {
         Some(if is_text { Paint::Fixed(color).seen_at(seen) } else { paint })
     }
 
+    /// A line or the inside of a shape as PowerPoint has it: the color of the theme's text is said itself where
+    /// decker gives the texts of this slide another.
+    fn drawn(&self, paint: Paint) -> Paint {
+        let is_text = matches!(paint.parts().0, Shade::Theme(Role::Text));
+        if is_text && self.plain.is_some() {
+            return Paint::Fixed(self.color_of(paint)).seen_at(paint.parts().1);
+        }
+        paint
+    }
+
     /// A color of a text, unless it is the one it has anyway.
     fn chosen(&self, paint: Option<Paint>) -> Option<Paint> {
         paint.filter(|paint| self.plain.map(Paint::Fixed) != Some(*paint))
@@ -268,6 +280,7 @@ pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
     // The properties come first: the language of the presentation tells which runs have a
     // language of their own.
     reader.properties();
+    reader.free = master::aligned(xml::child(tree.root_element(), xml::P, "defaultTextStyle"));
     reader.presentation_part(tree.root_element());
     Ok(Imported { presentation: reader.presentation, files: reader.files, diagnostics: reader.diagnostics })
 }
@@ -315,6 +328,7 @@ impl<'p> Reader<'p> {
             apart: HashMap::new(),
             diagnostics: Vec::new(),
             said: BTreeSet::new(),
+            free: None,
             in_number: false,
         }
     }

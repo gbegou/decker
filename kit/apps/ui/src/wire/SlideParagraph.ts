@@ -11,9 +11,10 @@ export type SlideParagraph = {
  */
 text: Text, 
 /**
- * How its lines are aligned.
+ * How its lines are aligned; `None` for as the placeholder says, else on the side its text starts
+ * from: the left, the right for Arabic or Hebrew.
  */
-align: Align, 
+align: Align | null, 
 /**
  * Its bullet: `None` for none, `Some(0)` for a first-level bullet, `Some(1)` for a
  * bullet under it, and so on.
@@ -28,6 +29,11 @@ numbers: string | null,
  * The number the point has, where the count starts again or does not start at 1; `None` to count on.
  */
 start: number | null, 
+/**
+ * The sign before the point, in the place of the one its level has; `None` for that one. A number comes
+ * before it, and without a level it says nothing.
+ */
+mark: string | null, 
 /**
  * The size of its characters, in points; `None` for the size of the theme.
  */

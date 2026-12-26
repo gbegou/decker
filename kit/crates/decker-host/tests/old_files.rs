@@ -88,6 +88,14 @@ const MENDED: &[(&str, &str)] = &[
     // The title of an entry as it prints: `\TeX` and `\LaTeX` were left out of it.
     (" book The book ", " book The TeXbook "),
     (" book : A Document ", " book LaTeX: A Document "),
+    // A paragraph of a slide on the left, a text at the top of its box were those that had no place of their
+    // own: they say none now.
+    (" Text Top ", " Text "),
+    (" Shape Top ", " Shape "),
+    (" Text Left ", " Text "),
+    (" Left Run ", " Run "),
+    (" Left 0 Run ", " 0 Run "),
+    (" Left 1 Run ", " 1 Run "),
 ];
 
 /// Checks that a file still says what it said: each word of each line, in order. A later decker

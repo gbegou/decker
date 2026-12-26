@@ -1,6 +1,6 @@
 //! How a text looks when it says nothing itself: from its placeholder, its shape, its layout.
 //!
-//! In decker a paragraph on the left and a text at the top yield to the placeholder, and the text of a shape
+//! In decker a paragraph without an alignment and a text without a height yield to the placeholder, and the text of a shape
 //! is centered unless it says otherwise (see `decker-typeset`, `slides/text.rs`). PowerPoint takes every
 //! alignment written as asked for, so what decker works out is written.
 
@@ -16,11 +16,9 @@ pub(super) fn aligned(body: &TextBody, align: Option<Align>, vertical: Option<Ve
     if body.paragraphs.is_empty() {
         return body;
     }
-    if body.align == VerticalAlign::Top {
-        body.align = vertical.unwrap_or_default();
-    }
-    for paragraph in body.paragraphs.iter_mut().filter(|paragraph| paragraph.align == Align::Left) {
-        paragraph.align = align.unwrap_or_default();
+    body.align = body.align.or(vertical);
+    for paragraph in &mut body.paragraphs {
+        paragraph.align = paragraph.align.or(align);
     }
     body
 }

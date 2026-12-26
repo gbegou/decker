@@ -1303,6 +1303,7 @@ name = "decker-slides"
 version = "0.1.0"
 dependencies = [
  "decker-doc",
+ "decker-layout",
  "decker-science",
  "decker-text",
  "proptest",

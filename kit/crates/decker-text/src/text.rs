@@ -145,6 +145,18 @@ impl Text {
         self.inlines.is_empty()
     }
 
+    /// Whether the text is written from the right to the left: its first letter is one of Arabic, Hebrew or
+    /// another such script. (The Unicode rule for a text whose direction nothing says.)
+    ///
+    /// ```
+    /// use decker_text::Text;
+    /// assert!(Text::plain("(1) שלום Navier").is_rtl());
+    /// assert!(!Text::plain("Navier שלום").is_rtl());
+    /// ```
+    pub fn is_rtl(&self) -> bool {
+        self.to_plain().chars().find(|letter| letter.is_alphabetic()).is_some_and(from_the_right)
+    }
+
     /// The characters of the text, with [`ATOM`] in the place of each atom except a line
     /// break, which is a new line. The result has one character per place, so an offset in
     /// it is an offset in the text: this is what searching and spell-checking read.
@@ -400,6 +412,12 @@ fn without_new_lines(inline: Inline) -> Vec<Inline> {
         pieces.push(Inline { kind, ..inline.clone() });
     }
     pieces
+}
+
+/// Whether a letter belongs to a script written from the right to the left: the blocks Unicode keeps for them.
+pub fn from_the_right(letter: char) -> bool {
+    matches!(letter, '\u{590}'..='\u{8FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFE}'
+        | '\u{10800}'..='\u{10FFF}' | '\u{1E800}'..='\u{1EFFF}')
 }
 
 #[cfg(test)]

@@ -285,6 +285,7 @@ impl Reader<'_> {
             bullet: paragraph.bullet,
             numbers: paragraph.numbers,
             start: paragraph.start,
+            mark: paragraph.mark,
             size: paragraph.size,
             font: paragraph.font,
         };
@@ -365,7 +366,10 @@ impl Reader<'_> {
             let color = Paint::parse(&fill.color).ok_or(FormatError::Color(fill.color))?;
             fills.push(CellFill { row: fill.row, column: fill.column, color });
         }
-        Ok(TableBox { table, fills, stroke: stroke(record.stroke)?, size: record.size })
+        let mut read =
+            TableBox { table, fills, stroke: stroke(record.stroke)?, size: record.size, heights: record.heights };
+        read.settle_heights();
+        Ok(read)
     }
 }
 

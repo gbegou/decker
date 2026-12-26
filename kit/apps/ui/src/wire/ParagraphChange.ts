@@ -4,4 +4,4 @@ import type { Align } from "./Align";
 /**
  * One change to paragraphs: what a button of the paragraph toolbar does.
  */
-export type ParagraphChange = { "type": "Align", "value": Align } | { "type": "Bullet", "value": number | null } | { "type": "Numbers", "value": string | null } | { "type": "Start", "value": number | null } | { "type": "Size", "value": number | null } | { "type": "Font", "value": string | null };
+export type ParagraphChange = { "type": "Align", "value": Align | null } | { "type": "Bullet", "value": number | null } | { "type": "Numbers", "value": string | null } | { "type": "Start", "value": number | null } | { "type": "Mark", "value": string | null } | { "type": "Size", "value": number | null } | { "type": "Font", "value": string | null };

@@ -10,6 +10,8 @@ rust-version.workspace = true
 
 [dependencies]
 decker-text.workspace = true
+# How a point of a list is numbered.
+decker-layout.workspace = true
 # The titles of the slides made for a purpose, in the language of the presentation.
 decker-science.workspace = true
 # Tables, pictures, crops, alignment and the title block are the document's own structures,

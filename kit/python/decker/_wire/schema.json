@@ -13667,7 +13667,14 @@
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/Align"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Align"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -13728,6 +13735,25 @@
               "minimum": 0,
               "type": [
                 "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Mark",
+              "type": "string"
+            },
+            "value": {
+              "type": [
+                "string",
                 "null"
               ]
             }
@@ -18492,6 +18518,39 @@
         {
           "properties": {
             "type": {
+              "const": "SetRowHeight",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "row": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "share": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "row"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetHeaderRows",
               "type": "string"
             },
@@ -19742,7 +19801,14 @@
     "SlideParagraph": {
       "properties": {
         "align": {
-          "$ref": "#/$defs/Align"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Align"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "bullet": {
           "format": "uint8",
@@ -19754,6 +19820,13 @@
           ]
         },
         "font": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mark": {
+          "default": null,
           "type": [
             "string",
             "null"
@@ -19787,8 +19860,7 @@
         }
       },
       "required": [
-        "text",
-        "align"
+        "text"
       ],
       "type": "object"
     },
@@ -20995,6 +21067,14 @@
           },
           "type": "array"
         },
+        "heights": {
+          "default": [],
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
         "size": {
           "format": "double",
           "type": [
@@ -21041,7 +21121,14 @@
     "TextBody": {
       "properties": {
         "align": {
-          "$ref": "#/$defs/VerticalAlign"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerticalAlign"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "paragraphs": {
           "items": {
@@ -21055,7 +21142,6 @@
       },
       "required": [
         "paragraphs",
-        "align",
         "shrink"
       ],
       "type": "object"

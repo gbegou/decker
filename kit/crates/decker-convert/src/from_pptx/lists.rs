@@ -14,6 +14,8 @@ pub(super) fn mark(properties: Node<'_, '_>) -> Option<String> {
         return Some(usual_mark(0).to_string());
     }
     let sign = child(properties, A, "buChar")?.attribute("char")?;
+    // PowerPoint shows one character, whatever the file says.
+    let sign = sign.char_indices().nth(1).map_or(sign, |(end, _)| &sign[..end]);
     let font = child(properties, A, "buFont").and_then(|font| font.attribute("typeface")).unwrap_or_default();
     Some(if symbol_fonts::is_of_signs(font) { symbol_fonts::shown(font, sign) } else { sign.to_string() })
 }

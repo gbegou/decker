@@ -32,8 +32,9 @@ pub enum VerticalAlign {
 pub struct Paragraph {
     /// Its text.
     pub text: Text,
-    /// How its lines are aligned.
-    pub align: Align,
+    /// How its lines are aligned; `None` for as the placeholder says, else on the side its text starts
+    /// from: the left, the right for Arabic or Hebrew.
+    pub align: Option<Align>,
     /// Its bullet: `None` for none, `Some(0)` for a first-level bullet, `Some(1)` for a
     /// bullet under it, and so on.
     pub bullet: Option<u8>,
@@ -44,6 +45,10 @@ pub struct Paragraph {
     /// The number the point has, where the count starts again or does not start at 1; `None` to count on.
     #[serde(default)]
     pub start: Option<u32>,
+    /// The sign before the point, in the place of the one its level has; `None` for that one. A number comes
+    /// before it, and without a level it says nothing.
+    #[serde(default)]
+    pub mark: Option<String>,
     /// The size of its characters, in points; `None` for the size of the theme.
     pub size: Option<f64>,
     /// The font of its characters; `None` for the font of the theme.
@@ -60,7 +65,7 @@ impl Paragraph {
     pub(crate) fn set_bullet(&mut self, level: Option<u8>) {
         self.bullet = level;
         if level.is_none() {
-            (self.numbers, self.start) = (None, None);
+            (self.numbers, self.start, self.mark) = (None, None, None);
         }
     }
 }
@@ -70,8 +75,9 @@ impl Paragraph {
 pub struct TextBody {
     /// The paragraphs, in order. An empty box has none.
     pub paragraphs: Vec<Paragraph>,
-    /// Where the text sits in the box.
-    pub align: VerticalAlign,
+    /// Where the text sits in the box; `None` for where the placeholder says, else at the top of a text box and
+    /// in the middle of a shape.
+    pub align: Option<VerticalAlign>,
     /// Whether the text is drawn smaller when it does not fit (PowerPoint's "shrink text
     /// on overflow"). Its sizes stay what they are; only the drawing shrinks.
     pub shrink: bool,

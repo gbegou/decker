@@ -1,10 +1,10 @@
 //! What PowerPoint does not say in a slide but in a style: the colors of a table, the color of the
 //! words in a shape. And the letters that show signs.
 
-use decker_doc::Table;
+use decker_doc::{Align, Table};
 use decker_slides::{
     Container, Element, ElementAttrs, ElementKind, Layout, Placeholder, Presentation, Preset, Rect, Shape, Size,
-    SlideAttrs, Stroke, TableBox, TextBody, TextBox, Theme,
+    SlideAttrs, Stroke, TableBox, TextBody, TextBox, Theme, VerticalAlign,
 };
 use decker_text::{Color, InlineKind, Paint, Role, Text, Tone};
 
@@ -434,4 +434,25 @@ fn a_layout_that_changes_the_names_of_the_colors_gives_its_slides_the_others() {
         _ => None,
     });
     assert_eq!(found.collect::<Vec<_>>(), [None, Some(black)]);
+}
+
+#[test]
+fn a_shape_without_an_alignment_has_that_of_the_file() {
+    let runs = "<a:r><a:t>Tide</a:t></a:r>";
+    let align = |imported: &Imported| {
+        let elements = &imported.presentation.slides()[0].elements;
+        let ElementKind::Shape(shape) = &elements[0].kind else { panic!("a shape") };
+        (shape.body.paragraphs[0].align, shape.body.align)
+    };
+    assert_eq!(align(&file(&rectangle(runs), "", None)), (Some(Align::Left), Some(VerticalAlign::Top)));
+    let centered = |name: &str, text: &mut String| {
+        if name == "ppt/presentation.xml" {
+            let at = text.find("<p:defaultTextStyle>").expect("its default") + "<p:defaultTextStyle>".len();
+            let level = at + text[at..].find("<a:lvl1pPr").expect("its first level");
+            let end = level + text[level..].find('>').expect("its end");
+            text.replace_range(level..end, "<a:lvl1pPr algn=\"ctr\"");
+        }
+    };
+    let found = changed(&rectangle(runs), "", None, centered);
+    assert_eq!(align(&found), (Some(Align::Center), Some(VerticalAlign::Top)));
 }

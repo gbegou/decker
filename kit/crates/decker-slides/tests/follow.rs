@@ -77,7 +77,7 @@ fn a_box_follows_the_theme_unless_it_was_moved() {
     assert_eq!(title(&after, slides[0]).1, place);
     assert_eq!(title(&after, slides[1]).1, MOVED);
     let ElementKind::Text(text) = &after.slide(slides[0]).unwrap().elements[0].kind else { panic!("a text box") };
-    assert_eq!(text.body.align, VerticalAlign::Middle, "its text stands in the box as the theme says");
+    assert_eq!(text.body.align, None, "its text stands in the box as the theme says");
 }
 
 #[test]

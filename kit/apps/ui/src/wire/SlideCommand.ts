@@ -80,7 +80,15 @@ column: number,
 /**
  * Its alignment and width now.
  */
-to: Column, } } | { "type": "SetHeaderRows", "value": number } | { "type": "FillCell", "value": { 
+to: Column, } } | { "type": "SetRowHeight", "value": { 
+/**
+ * The row.
+ */
+row: number, 
+/**
+ * Its share of the height of the table; `None` for rows as high as one another.
+ */
+share: number | null, } } | { "type": "SetHeaderRows", "value": number } | { "type": "FillCell", "value": { 
 /**
  * The row.
  */

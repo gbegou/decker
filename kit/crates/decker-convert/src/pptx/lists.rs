@@ -85,21 +85,31 @@ pub(crate) fn numbering_named(name: &str) -> &'static str {
     NUMBERINGS.iter().find(|(_, own)| *own == name).map_or("1.", |(numbers, _)| *numbers)
 }
 
+/// The room of the sign of a point of a text box, and that of a level: half an inch, as in PowerPoint's bodies.
+pub(super) const BOX_INDENTS: (f64, f64) = (27.0, 36.0);
+
 /// The properties of a paragraph (`a:pPr`): its alignment, always written so that the
-/// placeholder's does not take over, and for a point of a list its level and what is before it. A point of level
-/// `n` is indented half an inch a level, as PowerPoint's bodies are.
-pub(super) fn paragraph_properties(align: Align, point: Option<(u8, String)>) -> String {
-    let align = match align {
+/// placeholder's does not take over, and for a point of a list its level and what is before it.
+/// `indents` are the room of the sign and that of a level, in points.
+pub(super) fn paragraph_properties(
+    align: Option<Align>,
+    rtl: bool,
+    point: Option<(u8, String)>,
+    indents: (f64, f64),
+) -> String {
+    let align = match align.unwrap_or(if rtl { Align::Right } else { Align::Left }) {
         Align::Left => "l",
         Align::Center => "ctr",
         Align::Right => "r",
     };
+    // A paragraph written from the right has its sign and its indents there.
+    let align = if rtl { format!("{align}\" rtl=\"1") } else { align.to_string() };
     match point {
         Some((level, sign)) => {
-            let margin = emu(27.0 + 36.0 * f64::from(level));
+            let margin = emu(indents.0 + indents.1 * f64::from(level));
             format!(
                 "<a:pPr lvl=\"{level}\" marL=\"{margin}\" indent=\"{}\" algn=\"{align}\">{sign}</a:pPr>",
-                -emu(27.0)
+                -emu(indents.0)
             )
         }
         None => format!("<a:pPr marL=\"0\" indent=\"0\" algn=\"{align}\"><a:buNone/></a:pPr>"),

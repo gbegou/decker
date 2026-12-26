@@ -47,7 +47,7 @@ test("a slide's changed attributes become the changes the session takes", () => 
 });
 
 test("a paragraph's changed options become changes of paragraphs", () => {
-  const before = { text: [], align: "Left" as const, bullet: null, numbers: null, start: null, size: null, font: null };
+  const before = { text: [], align: null, bullet: null, numbers: null, start: null, mark: null, size: null, font: null };
   expect(paragraphChanges(before, { ...before, bullet: 0, size: 20 })).toEqual([
     { type: "Bullet", value: 0 },
     { type: "Size", value: 20 },

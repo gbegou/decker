@@ -62,7 +62,8 @@ const THEMED: u32 = 3;
 
 /// The lowest number of the format that has all a presentation has, on its slides and on those proposed; `None` for
 /// the first, so that every decker reads the file. The highest number ([`super::FORMAT`]) is that of gradients, of
-/// what is seen through, of numbered lists and of lists whose levels have their own look.
+/// what is seen through, of numbered lists, of lists whose levels or points have their own look, and of rows with
+/// a height.
 fn format_needed(presentation: &Presentation) -> Option<u32> {
     let slides = presentation.slides().iter().map(of_slide);
     let themes = presentation.themes().iter().map(of_theme);
@@ -117,13 +118,15 @@ fn of_paint(paint: Paint) -> Option<u32> {
 /// The format an element needs, with all it holds.
 fn of_element(element: &Element) -> Option<u32> {
     let numbered = |body: &TextBody| {
-        let numbered = body.paragraphs.iter().any(|own| own.numbers.is_some() || own.start.is_some());
+        let numbered =
+            body.paragraphs.iter().any(|own| own.numbers.is_some() || own.start.is_some() || own.mark.is_some());
         numbered.then_some(super::FORMAT)
     };
     let mut needed = match &element.kind {
         ElementKind::Picture(one) => one.opacity.map(|_| super::FORMAT).or(one.plate.map(|_| THEMED)),
         ElementKind::Text(text_box) => numbered(&text_box.body),
         ElementKind::Shape(shape) => numbered(&shape.body),
+        ElementKind::Table(table) => (!table.heights.is_empty()).then_some(super::FORMAT),
         ElementKind::Group(group) => group.elements.iter().map(of_element).max().flatten(),
         _ => None,
     };
@@ -309,6 +312,7 @@ fn paragraphs(body: &TextBody) -> Vec<ParagraphRecord> {
         bullet: paragraph.bullet,
         numbers: paragraph.numbers.clone(),
         start: paragraph.start,
+        mark: paragraph.mark.clone(),
         size: paragraph.size,
         font: paragraph.font.clone(),
     };
@@ -410,6 +414,7 @@ fn table_record(table_box: &TableBox, common: ElementRecord) -> ElementRecord {
         fills: table_box.fills.iter().map(fill).collect(),
         stroke: stroke(&table_box.stroke),
         size: table_box.size,
+        heights: table_box.heights.clone(),
         ..common
     }
 }

@@ -413,7 +413,7 @@ fn powerpoint_s_placeholders_take_their_place_and_style_from_the_layout() {
     assert_eq!(slides[0].attrs.transition.effect, decker_slides::Effect::Fade);
     let ElementKind::Text(title) = &slides[0].elements[0].kind else { panic!("a text box") };
     assert_eq!(title.placeholder.as_deref(), Some("title"));
-    assert_eq!(title.body.paragraphs[0].align, Align::Center);
+    assert_eq!(title.body.paragraphs[0].align, Some(Align::Center));
     let rect = slides[0].elements[0].attrs.rect;
     assert_eq!((rect.x, rect.width), (120.0, 720.0), "the place comes from the layout");
     assert_eq!(slides[1].attrs.section.as_deref(), Some("Results"));

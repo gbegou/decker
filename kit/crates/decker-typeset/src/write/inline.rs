@@ -64,8 +64,13 @@ impl Writer<'_> {
     /// ([`Writer::text_number`]): the characters written are noted under it.
     pub(super) fn text(&mut self, text: &Text, number: usize) -> Content {
         self.texts[number].len = text.len();
+        self.stretch(text, number, 0)
+    }
+
+    /// Writes a stretch of a text that starts at a place of it.
+    pub(super) fn stretch(&mut self, text: &Text, number: usize, start: usize) -> Content {
         let mut out = Content::new();
-        let mut offset = 0;
+        let mut offset = start;
         for (inline, language) in text.inlines().iter().zip(text.languages()) {
             let origin = Origin { text: number, offset };
             let mut printed = self.inline(inline, origin);

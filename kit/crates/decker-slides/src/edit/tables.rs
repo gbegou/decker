@@ -93,7 +93,9 @@ impl Editor<'_> {
         if new_rows != rows && rows > 0 {
             let attrs = &self.element(id)?.attrs;
             let mut rect = attrs.rect;
-            rect.height *= new_rows as f64 / rows as f64;
+            // The heights still have the shares of the table before.
+            let total = table.settle_heights();
+            rect.height *= if table.heights.is_empty() { new_rows as f64 / rows as f64 } else { total };
             operations.push(Operation::SetElementAttrs { element: id, attrs: ElementAttrs { rect, ..attrs.clone() } });
         }
         let after = match selection {
@@ -113,6 +115,9 @@ impl Editor<'_> {
     pub fn insert_row(&mut self, selection: &Selection, at: usize) -> Result<Change, EditError> {
         self.edit_table(selection, "Insert row", |table| {
             table.fills = shift(&table.fills, Line::RowAdded(at));
+            if let Some(like) = table.heights.get(at.min(table.heights.len().saturating_sub(1))).copied() {
+                table.heights.insert(at.min(table.heights.len()), like);
+            }
             table.table.insert_row(at)
         })
     }
@@ -137,6 +142,9 @@ impl Editor<'_> {
     pub fn remove_row(&mut self, selection: &Selection, row: usize) -> Result<Change, EditError> {
         self.edit_table(selection, "Delete row", |table| {
             table.fills = shift(&table.fills, Line::RowRemoved(row));
+            if row < table.heights.len() {
+                table.heights.remove(row);
+            }
             table.table.rows.len() > 1 && table.table.remove_row(row)
         })
     }
@@ -186,6 +194,46 @@ impl Editor<'_> {
                 true
             }
             None => false,
+        })
+    }
+
+    /// Gives a row a share of the height of the table, from 0 to 1; the others keep their proportions in what is
+    /// left. `None` makes all the rows as high as one another again.
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::insert_row`], and [`EditError::OutOfTable`] when there is no such row.
+    pub fn set_row_height(
+        &mut self,
+        selection: &Selection,
+        row: usize,
+        share: Option<f64>,
+    ) -> Result<Change, EditError> {
+        self.edit_table(selection, "Change row height", |table| {
+            let rows = table.table.rows.len();
+            if row >= rows {
+                return false;
+            }
+            let Some(share) = share.filter(|share| share.is_finite() && rows > 1) else {
+                table.heights.clear();
+                return true;
+            };
+            if table.heights.is_empty() {
+                table.heights = vec![1.0 / rows as f64; rows];
+            }
+            let share = share.clamp(0.01, 0.99);
+            let others = 1.0 - table.heights[row];
+            for (rank, height) in table.heights.iter_mut().enumerate() {
+                *height = if rank == row {
+                    share
+                } else if others > 0.0 {
+                    *height * (1.0 - share) / others
+                } else {
+                    (1.0 - share) / (rows - 1) as f64
+                };
+            }
+            table.settle_heights();
+            true
         })
     }
 

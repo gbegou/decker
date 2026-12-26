@@ -50,15 +50,12 @@ fn put(element: &Element, place: &Placeholder) -> Option<Operation> {
     Some(Operation::SetElementAttrs { element: element.id, attrs })
 }
 
-/// What puts the text of a box as high in it as a placeholder says.
-fn raise(element: &Element, place: &Placeholder) -> Option<Operation> {
+/// What puts the text of a box as high in it as the placeholder it fills says.
+fn raise(element: &Element) -> Option<Operation> {
     let ElementKind::Text(text_box) = &element.kind else { return None };
-    let align = place.style.vertical.unwrap_or_default();
-    if text_box.body.align == align {
-        return None;
-    }
+    text_box.body.align?;
     let mut text_box: TextBox = text_box.clone();
-    text_box.body.align = align;
+    text_box.body.align = None;
     Some(Operation::SetKind { element: element.id, kind: ElementKind::Text(text_box) })
 }
 
@@ -75,8 +72,8 @@ pub(super) fn follow(element: &Element, old: &Layout, new: &Layout) -> Vec<Opera
         operations.extend(put(element, after));
     }
     if let ElementKind::Text(text_box) = &element.kind {
-        if text_box.body.align == before.style.vertical.unwrap_or_default() {
-            operations.extend(raise(element, after));
+        if text_box.body.align == Some(before.style.vertical.unwrap_or_default()) {
+            operations.extend(raise(element));
         }
     }
     operations
@@ -86,7 +83,7 @@ pub(super) fn follow(element: &Element, old: &Layout, new: &Layout) -> Vec<Opera
 pub(super) fn reset(element: &Element, layout: &Layout) -> Vec<Operation> {
     let ElementKind::Text(text_box) = &element.kind else { return Vec::new() };
     let place = text_box.placeholder.as_deref().and_then(|name| place_for(layout, name));
-    place.map_or_else(Vec::new, |place| put(element, place).into_iter().chain(raise(element, place)).collect())
+    place.map_or_else(Vec::new, |place| put(element, place).into_iter().chain(raise(element)).collect())
 }
 
 /// The operations of a change of layouts and themes, and after them those that make the boxes

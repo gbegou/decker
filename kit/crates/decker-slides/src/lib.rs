@@ -57,6 +57,7 @@
 
 mod animation;
 mod apply;
+pub mod cell;
 mod colors;
 mod compare;
 mod design_changes;

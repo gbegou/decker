@@ -33,6 +33,7 @@ const BODY = [
     path: "body.align",
     words: "inspect.vertical" as const,
     choices: [
+      { value: null, words: "inspect.autoAlign" as const },
       { value: "Top", words: "inspect.top" as const },
       { value: "Middle", words: "inspect.middle" as const },
       { value: "Bottom", words: "inspect.bottom" as const },
@@ -171,6 +172,7 @@ export const PARAGRAPHS: Group[] = [
         path: "align",
         words: "inspect.align",
         choices: [
+          { value: null, words: "inspect.autoAlign" },
           { value: "Left", words: "inspect.left" },
           { value: "Center", words: "table.center" },
           { value: "Right", words: "inspect.right" },
@@ -203,6 +205,7 @@ export const PARAGRAPHS: Group[] = [
         ],
       },
       { kind: "decimal", path: "start", words: "inspect.startAt", min: 1, max: 9999, nullable: true },
+      { kind: "text", path: "mark", words: "inspect.mark", hint: "inspect.markHint", nullable: true },
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
       { kind: "font", path: "font", words: "inspect.font", hint: "inspect.themeFont", nullable: true },
     ],
@@ -327,6 +330,7 @@ export function paragraphChanges(before: SlideParagraph, after: SlideParagraph):
   if (before.bullet !== after.bullet) changes.push({ type: "Bullet", value: after.bullet });
   if (before.numbers !== after.numbers) changes.push({ type: "Numbers", value: after.numbers });
   if (before.start !== after.start) changes.push({ type: "Start", value: after.start === null ? null : Math.round(after.start) });
+  if (before.mark !== after.mark) changes.push({ type: "Mark", value: after.mark });
   if (before.size !== after.size) changes.push({ type: "Size", value: after.size });
   if (before.font !== after.font) changes.push({ type: "Font", value: after.font });
   return changes;

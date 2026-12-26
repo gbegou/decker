@@ -23,4 +23,9 @@ stroke: Stroke | null,
 /**
  * The size of the text of the cells, in points; `None` for the theme's.
  */
-size: number | null, };
+size: number | null, 
+/**
+ * The height of each row, as a share of the table's; empty for rows as high as one another. A row whose text
+ * needs more takes it.
+ */
+heights: Array<number>, };

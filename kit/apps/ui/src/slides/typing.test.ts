@@ -17,8 +17,8 @@ const press = (key: string, held: Partial<Pressed> = {}): Pressed => ({
 /** A text box of paragraphs, as the model has it. */
 function textBox(...paragraphs: Text[]): Element {
   const body = {
-    paragraphs: paragraphs.map((text) => ({ text, align: "Left" as const, bullet: null, numbers: null, start: null, size: null, font: null })),
-    align: "Top" as const,
+    paragraphs: paragraphs.map((text) => ({ text, align: null, bullet: null, numbers: null, start: null, mark: null, size: null, font: null })),
+    align: null,
     shrink: false,
   };
   return { id: 7, kind: { type: "Text", value: { placeholder: null, body, fill: null, stroke: null } } } as unknown as Element;

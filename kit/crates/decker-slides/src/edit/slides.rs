@@ -30,7 +30,8 @@ pub(crate) fn placeholder_box(placeholder: &Placeholder) -> (ElementAttrs, Eleme
     let paragraph = Paragraph { bullet: bulleted.then_some(0), ..Paragraph::default() };
     let body = TextBody {
         paragraphs: vec![paragraph],
-        align: style.vertical.unwrap_or_default(),
+        // As the placeholder says, now and when its layout changes.
+        align: None,
         // A body shrinks its text when it overflows, as PowerPoint's bodies do.
         shrink: bulleted || placeholder.kind() == "body",
     };

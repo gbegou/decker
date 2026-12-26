@@ -22,7 +22,7 @@
 use decker_slides::{Paragraph, TextBody, VerticalAlign};
 use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Paint, Script, Text};
 
-use super::lists::{automatic_numbers, bullet, paragraph_properties, usual_mark};
+use super::lists::{automatic_numbers, bullet, paragraph_properties, usual_mark, BOX_INDENTS};
 use super::markup::{hundredths, solid, xml};
 use super::{Part, Writer};
 use crate::languages::{office, NO_PROOFING};
@@ -49,7 +49,7 @@ pub(super) struct RunDefaults {
 impl Writer<'_> {
     /// A text body: `tag` is `p:txBody` for a shape, `a:txBody` for a cell.
     pub(super) fn body(&mut self, part: &mut Part, tag: &str, body: &TextBody) -> String {
-        let anchor = match body.align {
+        let anchor = match body.align.unwrap_or_default() {
             VerticalAlign::Top => "t",
             VerticalAlign::Middle => "ctr",
             VerticalAlign::Bottom => "b",
@@ -75,8 +75,13 @@ impl Writer<'_> {
         let runs = self.runs(part, &paragraph.text, &defaults);
         let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &defaults));
         let mark = |level| part.list.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
-        let sign = numbers.or_else(|| paragraph.bullet.map(|level| bullet(&mark(level))));
-        format!("<a:p>{}{runs}{end}</a:p>", paragraph_properties(paragraph.align, paragraph.bullet.zip(sign)))
+        let rtl = paragraph.text.is_rtl();
+        let own = paragraph.mark.clone();
+        let sign = numbers.or_else(|| paragraph.bullet.map(|level| bullet(&own.unwrap_or_else(|| mark(level)))));
+        format!(
+            "<a:p>{}{runs}{end}</a:p>",
+            paragraph_properties(paragraph.align, rtl, paragraph.bullet.zip(sign), BOX_INDENTS)
+        )
     }
 
     /// The runs of a text, each with `look`.

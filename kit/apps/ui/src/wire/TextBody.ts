@@ -11,9 +11,10 @@ export type TextBody = {
  */
 paragraphs: Array<SlideParagraph>, 
 /**
- * Where the text sits in the box.
+ * Where the text sits in the box; `None` for where the placeholder says, else at the top of a text box and
+ * in the middle of a shape.
  */
-align: VerticalAlign, 
+align: VerticalAlign | null, 
 /**
  * Whether the text is drawn smaller when it does not fit (PowerPoint's "shrink text
  * on overflow"). Its sizes stay what they are; only the drawing shrinks.

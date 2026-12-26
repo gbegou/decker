@@ -259,7 +259,7 @@ impl Writer<'_> {
         let paragraph = format!(
             "<a:p>{}<a14:m><m:oMathPara><m:oMathParaPr><m:jc m:val=\"centerGroup\"/></m:oMathParaPr>\
              <m:oMath>{}</m:oMath></m:oMathPara></a14:m><a:endParaRPr/></a:p>",
-            paragraph_properties(decker_doc::Align::Center, None),
+            paragraph_properties(Some(decker_doc::Align::Center), false, None, (0.0, 0.0)),
             with_run_properties(&omml, &properties)
         );
         let shape = format!(
@@ -280,8 +280,8 @@ impl Writer<'_> {
     fn source_box(&mut self, part: &mut Part, placed: &Placed<'_>, formula: &Formula) -> String {
         let text = Text::styled(&formula.source, CharStyle { code: true, ..CharStyle::default() });
         let paragraph =
-            Paragraph { text, align: decker_doc::Align::Center, size: formula.size, ..Paragraph::default() };
-        let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+            Paragraph { text, align: Some(decker_doc::Align::Center), size: formula.size, ..Paragraph::default() };
+        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",
@@ -310,8 +310,8 @@ impl Writer<'_> {
     ) -> String {
         let grey = Paint::Fixed(Color { red: 0x80, green: 0x80, blue: 0x80 });
         let words = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
-        let paragraph = Paragraph { text: words, align: decker_doc::Align::Center, ..Paragraph::default() };
-        let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+        let paragraph = Paragraph { text: words, align: Some(decker_doc::Align::Center), ..Paragraph::default() };
+        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>\
@@ -391,11 +391,11 @@ impl Writer<'_> {
         let text = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
         let paragraph = Paragraph {
             text,
-            align: decker_doc::Align::Center,
+            align: Some(decker_doc::Align::Center),
             font: Some(String::from(CODE_FONT)),
             ..Paragraph::default()
         };
-        let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>{}</p:spPr>{text}</p:sp>",

@@ -514,6 +514,23 @@ impl<'a> TextWriter<'a> {
         (self.writer.text_or_anchor(text, number), number)
     }
 
+    /// Writes stretches of a text one by one, as [`TextWriter::text`] writes it whole.
+    pub(crate) fn stretches(
+        &mut self,
+        text: &decker_text::Text,
+        ranges: &[std::ops::Range<usize>],
+        block: BlockId,
+        part: Part,
+    ) -> (Vec<Content>, usize) {
+        let number = self.writer.text_number(block, part);
+        self.writer.texts[number].len = text.len();
+        let write = |range: &std::ops::Range<usize>| {
+            let stretch = text.slice(range.clone()).unwrap_or_default();
+            self.writer.stretch(&stretch, number, range.start)
+        };
+        (ranges.iter().map(write).collect(), number)
+    }
+
     /// Says the numbers of the notes written from now on, and whether they are printed.
     pub(crate) fn number_notes(&mut self, notes: NumberedNotes) {
         self.writer.notes = Some(notes);
