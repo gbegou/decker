@@ -148,7 +148,7 @@ impl App {
 /// An app to start, and with what.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Start {
-    /// The app.
+    /// Which of the four apps the program is to be.
     pub app: App,
     /// What it is started with: the arguments without the word that named the app.
     pub arguments: Vec<OsString>,

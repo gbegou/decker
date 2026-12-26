@@ -417,8 +417,8 @@ The owner accepted the five recommended answers:
 - Interpreter order: setting `python`, `DECKER_PYTHON`, `.venv/bin/python` of the document,
   `python3`/`python`. A chosen one is never replaced silently; version 3.10+ and `import decker`
   are probed and the problem is shown in the panel.
-- The package comes from `DECKER_PYTHONPATH`, the app's `python` resource folder (set by the
-  Tauri apps), or a checkout beside the program.
+- The package comes from `DECKER_PYTHONPATH`, the `python` folder the installer puts beside the
+  program (`INSTALLED_LAYOUTS` in `decker-host/src/macros/python.rs`), or a checkout of the repository.
 - Consent is per document folder (`macro_folders` in `settings.toml`), not per file, as the task
   said; the person's own macros never ask. No network use by decker itself.
 

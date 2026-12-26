@@ -1,5 +1,9 @@
 //! The label of a block, or of a panel of a figure: given, changed or removed, with the
 //! cross-references that use it.
+//!
+//! It promises that no reference is left pointing at nothing: a label that changes takes its
+//! references along, and one that is still referred to is not removed. A label two things would
+//! share is refused, with a message for the person who typed it ([`LabelError`]).
 
 use decker_text::{InlineKind, Text};
 

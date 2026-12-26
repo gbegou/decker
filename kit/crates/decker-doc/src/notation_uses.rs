@@ -1,13 +1,16 @@
 //! Where the notations and acronyms of a document are used: in its formulas and its text.
+//!
+//! The panel of notations lists these places, and goes to them. Those inside texts are found by
+//! `spots.rs`, as they are for renaming; the displayed formulas are blocks, and are read here.
 
 use decker_science::notations::formula_words;
-use decker_text::{Inline, InlineKind, Text};
+use decker_text::InlineKind;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::block::{BlockId, BlockKind, Part};
-use crate::citations::around;
+use crate::block::BlockKind;
 use crate::document::{Document, Position};
+use crate::spots::Spot;
 
 /// What kind of use it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -31,21 +34,6 @@ pub struct NotationUse {
     pub context: String,
 }
 
-/// A formula or an acronym found in a text: where it is, and what it holds.
-#[derive(Debug, Clone)]
-pub(crate) struct Spot {
-    /// The block.
-    pub block: BlockId,
-    /// The text of the block it stands in.
-    pub part: Part,
-    /// Its offset in that text.
-    pub offset: usize,
-    /// The element: a formula or an acronym.
-    pub inline: Inline,
-    /// The words around an acronym.
-    pub context: String,
-}
-
 /// About how many characters of a formula are kept as the context of a use.
 const LONGEST: usize = 60;
 
@@ -59,42 +47,11 @@ fn short(source: &str) -> String {
     }
 }
 
-/// Adds the formulas and acronyms of one text, and of the notes whose marks stand in it.
-fn find_in(block: BlockId, part: &Part, text: &Text, found: &mut Vec<Spot>) {
-    let mut offset = 0;
-    for inline in text.inlines() {
-        match &inline.kind {
-            InlineKind::Math(_) => {
-                found.push(Spot { block, part: part.clone(), offset, inline: inline.clone(), context: String::new() });
-            }
-            InlineKind::Acronym(acronym) => {
-                let context = around(text, offset, &acronym.key);
-                found.push(Spot { block, part: part.clone(), offset, inline: inline.clone(), context });
-            }
-            // A note holds a text of its own, named by where its mark stands.
-            InlineKind::Note(note) => {
-                let inner = Part::Note { of: Box::new(part.clone()), at: offset };
-                find_in(block, &inner, &note.content, found);
-            }
-            _ => {}
-        }
-        offset += inline.len();
-    }
-}
-
 impl Document {
     /// Every formula in a line and every acronym of the document, in reading order. The
     /// displayed formulas are not here: they are blocks, not text.
     pub(crate) fn notation_spots(&self) -> Vec<Spot> {
-        let mut found = Vec::new();
-        for block in self.blocks() {
-            for part in block.kind.parts() {
-                if let Some(text) = block.kind.text(&part) {
-                    find_in(block.id, &part, text, &mut found);
-                }
-            }
-        }
-        found
+        self.spots(|kind| matches!(kind, InlineKind::Math(_) | InlineKind::Acronym(_)))
     }
 
     /// Every use of a notation in a formula, and of an acronym in the text, in reading
@@ -112,8 +69,7 @@ impl Document {
     /// ```
     pub fn notation_uses(&self, known: &dyn Fn(&str) -> bool) -> Vec<NotationUse> {
         let mut uses = Vec::new();
-        let spots = self.notation_spots();
-        let mut spots = spots.into_iter().peekable();
+        let mut spots = self.notation_spots().into_iter().peekable();
         for block in self.blocks() {
             if let BlockKind::Equation(equation) = &block.kind {
                 for word in formula_words(&equation.source).into_iter().filter(|word| known(&word.text)) {
@@ -126,8 +82,8 @@ impl Document {
                     });
                 }
             }
-            while let Some(spot) = spots.next_if(|spot| spot.block == block.id) {
-                let at = Position { block: spot.block, part: spot.part.clone(), offset: spot.offset };
+            while let Some(spot) = spots.next_if(|spot| spot.at.block == block.id) {
+                let at = spot.at;
                 match &spot.inline.kind {
                     InlineKind::Math(math) => {
                         for word in formula_words(&math.source).into_iter().filter(|word| known(&word.text)) {
@@ -136,8 +92,8 @@ impl Document {
                         }
                     }
                     InlineKind::Acronym(acronym) => {
-                        let context = spot.context.clone();
-                        uses.push(NotationUse { name: acronym.key.clone(), kind: UseKind::Acronym, at, context });
+                        let (name, context) = (acronym.key.clone(), spot.context);
+                        uses.push(NotationUse { name, kind: UseKind::Acronym, at, context });
                     }
                     _ => {}
                 }

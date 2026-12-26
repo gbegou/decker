@@ -23,7 +23,7 @@ use crate::operation::Operation;
 /// What is looked for.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Query {
-    /// The words.
+    /// The characters to look for, taken as they are (no wildcards); nothing is found when empty.
     pub words: String,
     /// Whether capitals count: `Water` is then not found by `water`.
     pub match_case: bool,

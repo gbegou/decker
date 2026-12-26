@@ -1,4 +1,8 @@
 //! A notation or an acronym renamed: every use of it follows.
+//!
+//! The files that define them (`notations.toml`, `acronyms.toml`) belong to the session, which
+//! changes the definition; this changes the document, in one step of undo. A notation is looked for
+//! in the formulas only, as a whole name: renaming `vel` leaves `velocity` and the sentences alone.
 
 use decker_science::notations::rename_in_formula;
 use decker_text::{InlineKind, Text};
@@ -26,7 +30,7 @@ impl Editor<'_> {
             }
         }
         for spot in self.document.notation_spots() {
-            let mut inline = spot.inline.clone();
+            let mut inline = spot.inline;
             let changed = match &mut inline.kind {
                 InlineKind::Math(math) => match rename_in_formula(&math.source, from, to) {
                     Some(source) => {
@@ -43,10 +47,10 @@ impl Editor<'_> {
             };
             if changed {
                 operations.push(Operation::ReplaceText {
-                    block: spot.block,
-                    part: spot.part,
-                    start: spot.offset,
-                    end: spot.offset + 1,
+                    block: spot.at.block,
+                    part: spot.at.part,
+                    start: spot.at.offset,
+                    end: spot.at.offset + 1,
                     with: Text::from_inlines(vec![inline]),
                 });
             }

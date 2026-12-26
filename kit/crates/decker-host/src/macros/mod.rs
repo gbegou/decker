@@ -54,8 +54,6 @@ pub(crate) struct Run {
 pub(crate) struct Macros {
     /// Where the settings of the person are: the Python they chose, the documents they trust.
     settings: Mutex<Settings>,
-    /// The folder with the `decker` package, when the app says where it put it.
-    package: Mutex<Option<PathBuf>>,
     /// The Pythons known to run macros.
     pythons: python::Tried,
     /// The runs going on, one at most for each session.
@@ -67,7 +65,6 @@ impl Macros {
     pub(crate) fn new() -> Macros {
         Macros {
             settings: Mutex::new(Settings::standard()),
-            package: Mutex::new(None),
             pythons: python::Tried::default(),
             runs: Mutex::new(HashMap::new()),
         }
@@ -84,15 +81,9 @@ impl Macros {
         self.settings.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// The folder with the `decker` package, if it is found.
-    fn package(&self) -> Option<PathBuf> {
-        let given = self.package.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        python::package_folder(given.as_deref())
-    }
-
     /// The Python that runs the macros of a document in this folder, or why there is none.
     fn python_for(&self, folder: &Path) -> python::Found {
-        python::find(&self.settings(), folder, self.package().as_deref(), &self.pythons)
+        python::find(&self.settings(), folder, python::package_folder().as_deref(), &self.pythons)
     }
 }
 
@@ -112,12 +103,6 @@ impl Host {
     /// Keeps the person's settings somewhere else than the usual place: for tests.
     pub fn set_macro_settings(&self, settings: Settings) {
         *self.macros.settings.lock().unwrap_or_else(PoisonError::into_inner) = settings;
-    }
-
-    /// Says where the app put its copy of the `decker` Python package (a folder that holds
-    /// `decker/__init__.py`): macros then import it without the person installing anything.
-    pub fn set_python_package(&self, folder: PathBuf) {
-        *self.macros.package.lock().unwrap_or_else(PoisonError::into_inner) = Some(folder);
     }
 
     /// Answers a call about macros. A call of another kind is given back (`Err`), for the rest

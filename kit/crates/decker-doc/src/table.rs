@@ -1,4 +1,8 @@
 //! Tables: a grid of texts.
+//!
+//! The grid is always full, merged cells included: a cell covered by a merge keeps its place and its
+//! text. So a row and a column mean the same thing to the page, to the file and to a script, and
+//! undoing a merge gives back what was there. `table_edit.rs` has what adds, removes and merges.
 
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
@@ -46,7 +50,7 @@ pub struct Merge {
 /// the operations on tables guarantee.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Table {
-    /// The columns.
+    /// What holds for a whole column, one entry for each; their number is the width of the grid.
     pub columns: Vec<Column>,
     /// The rows, each with one text per column.
     pub rows: Vec<Vec<Text>>,

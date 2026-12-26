@@ -1,4 +1,8 @@
 //! Colors that are seen through, and gradients: what a [`Paint`] can be beside one full color.
+//!
+//! Both are written as one word in the files (`accent/40`), as a plain color is, so that every place
+//! that takes a color takes them too. They are built of [`Shade`]s: a gradient of colors of the theme
+//! follows the theme.
 
 use serde::{Deserialize, Serialize};
 

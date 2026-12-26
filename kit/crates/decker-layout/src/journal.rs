@@ -170,7 +170,7 @@ pub struct TitleBlock {
     pub begin: String,
     /// A line after it (`\end{frontmatter}`); empty for none.
     pub end: String,
-    /// The title: `#1` the title.
+    /// How the title is written; `#1` is the title.
     pub title: String,
     /// One author: `#1` the name, `#2` the mark of their institutions (template `mark`),
     /// `#3` their e-mail address (template `email`).

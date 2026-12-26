@@ -7,7 +7,7 @@ import type { Part } from "./Part";
  */
 export type Position = { 
 /**
- * The block.
+ * The block the text belongs to, by its id: a block moved elsewhere keeps its positions.
  */
 block: BlockId, 
 /**

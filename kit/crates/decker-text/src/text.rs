@@ -25,7 +25,7 @@ pub enum TextError {
     OutOfRange {
         /// The start of the range asked for.
         start: usize,
-        /// Its end.
+        /// The end of the range asked for, itself left out.
         end: usize,
         /// The length of the text.
         length: usize,

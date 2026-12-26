@@ -77,13 +77,12 @@ fn candidates_beside(program_folder: &Path) -> Vec<PathBuf> {
     candidates
 }
 
-/// The folder that holds the `decker` package of the app, when it can be found: in order, what
-/// the app said (`given`, the resource folder Tauri names), `DECKER_PYTHONPATH`, the installed
-/// layouts beside the running program ([`INSTALLED_LAYOUTS`]), and the `python` folder of a
-/// checkout of the repository (for those who build decker from its sources).
-pub(crate) fn package_folder(given: Option<&Path>) -> Option<PathBuf> {
-    let mut candidates: Vec<PathBuf> = given.map(Path::to_path_buf).into_iter().collect();
-    candidates.extend(std::env::var_os("DECKER_PYTHONPATH").map(PathBuf::from));
+/// The folder that holds the `decker` package of the app, when it can be found: in order,
+/// `DECKER_PYTHONPATH`, the installed layouts beside the running program
+/// ([`INSTALLED_LAYOUTS`]), and the `python` folder of a checkout of the repository (for those
+/// who build decker from its sources).
+pub(crate) fn package_folder() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = std::env::var_os("DECKER_PYTHONPATH").map(PathBuf::from).into_iter().collect();
     // The file itself, not a link to it (`/usr/local/bin/decker` on a Mac).
     let own = std::env::current_exe().map(|exe| decker_session::full_path(&exe));
     if let Some(folder) = own.ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
@@ -254,7 +253,7 @@ mod tests {
         assert_eq!(found.program, None);
         assert!(found.report.chosen);
         assert!(found.report.problem.as_deref().is_some_and(|problem| problem.contains("no-such-python")), "{found:?}");
-        assert!(package_folder(None).is_some_and(|folder| folder.join("decker").join("__init__.py").is_file()));
+        assert!(package_folder().is_some_and(|folder| folder.join("decker").join("__init__.py").is_file()));
     }
 
     #[test]
@@ -298,7 +297,7 @@ mod tests {
     fn python_is_found_without_a_setting_when_there_is_one_on_the_path() {
         let folder = tempfile::tempdir().expect("a folder");
         let settings = Settings::at(Some(folder.path().to_path_buf()));
-        let package = package_folder(None);
+        let package = package_folder();
         let tried = Tried::default();
         let found = find(&settings, folder.path(), package.as_deref(), &tried);
         // The machines that run the tests have a Python 3.10 or newer, as the Python tests need.

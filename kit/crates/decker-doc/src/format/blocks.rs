@@ -13,7 +13,7 @@ use decker_text::Text;
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, ListItem, Paragraph};
 
 use super::syntax::{is_plain, write_common};
-use super::{code, containers, equation, figure, lists, scan, table, text_blocks};
+use super::{code, containers, equation, figure, heading, lists, scan, table};
 
 /// A block as it is read, before the document gives it an id.
 pub(super) type Draft = (BlockAttrs, BlockKind);
@@ -90,7 +90,7 @@ fn write_block(block: &Block, inner: Vec<String>, number: u32) -> Vec<String> {
     let attrs = &block.attrs;
     // These kinds write their attributes themselves.
     match &block.kind {
-        BlockKind::Heading(heading) => return text_blocks::write_heading(heading, attrs),
+        BlockKind::Heading(heading) => return heading::write_heading(heading, attrs),
         BlockKind::Equation(equation) => return equation::write(equation, attrs),
         BlockKind::Figure(figure) => return figure::write(figure, attrs),
         BlockKind::Table(table) => return table::write(table, attrs),
@@ -174,8 +174,8 @@ fn read_block(
         return read_paragraph(reader, lines, at, drafts);
     }
     // Each kind is known by how its first line starts.
-    if text_blocks::starts_heading(line) {
-        drafts.push(text_blocks::read_heading(reader, line));
+    if heading::starts_heading(line) {
+        drafts.push(heading::read_heading(reader, line));
         at + 1
     } else if line.trim_start().starts_with("$$") {
         equation::read(reader, lines, at, drafts)

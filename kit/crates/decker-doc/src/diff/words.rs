@@ -1,4 +1,7 @@
 //! The difference between two texts, word by word, as tracked changes.
+//!
+//! Words rather than characters, because a person reads "tank" replaced by "basin", not a few
+//! letters changed among those that stay. A change of style alone is not shown: the text is the same.
 
 use std::ops::Range;
 

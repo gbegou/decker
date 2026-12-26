@@ -5,7 +5,7 @@
  */
 export type Query = { 
 /**
- * The words.
+ * The characters to look for, taken as they are (no wildcards); nothing is found when empty.
  */
 words: string, 
 /**

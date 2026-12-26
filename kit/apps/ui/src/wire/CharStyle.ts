@@ -19,11 +19,11 @@ import type { Script } from "./Script";
  */
 export type CharStyle = { 
 /**
- * Bold.
+ * Set in the bold face of the font.
  */
 bold: boolean, 
 /**
- * Italic.
+ * Set in the italic face of the font.
  */
 italic: boolean, 
 /**

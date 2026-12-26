@@ -82,7 +82,7 @@ pub struct Target {
     pub block: BlockId,
     /// For the label of a panel, its rank in the figure; `None` otherwise.
     pub panel: Option<usize>,
-    /// Its number.
+    /// The number a reference to the label prints.
     pub number: Number,
 }
 

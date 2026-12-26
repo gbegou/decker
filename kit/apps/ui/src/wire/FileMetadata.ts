@@ -31,6 +31,6 @@ subject: string,
  */
 keywords: Array<string> | null, 
 /**
- * The date.
+ * The date the files say they were made at.
  */
 date: FileDate, };

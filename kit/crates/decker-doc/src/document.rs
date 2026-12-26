@@ -20,7 +20,7 @@ use crate::meta::Metadata;
 /// A place in the text of a document: where a caret can stand.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Position {
-    /// The block.
+    /// The block the text belongs to, by its id: a block moved elsewhere keeps its positions.
     pub block: BlockId,
     /// Which text of the block.
     pub part: Part,

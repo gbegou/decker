@@ -1,4 +1,7 @@
-//! Headings, written and read.
+//! Headings, written and read: `## Title {#sec:name}`.
+//!
+//! A heading is always one line, with its attributes at the end. The file a chapter is kept in is
+//! not said here but around the chapter (see `containers.rs`).
 
 use decker_text::markdown::{self, Attrs};
 

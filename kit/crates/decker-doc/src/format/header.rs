@@ -66,13 +66,13 @@ struct Header {
     /// The title, as Markdown.
     #[serde(skip_serializing_if = "is_default")]
     title: String,
-    /// The date.
+    /// The date to print, in the words of the author: it is not read as a date.
     #[serde(skip_serializing_if = "is_default")]
     date: String,
-    /// The language.
+    /// The language of the text, as a code (`en`, `fr`).
     #[serde(skip_serializing_if = "is_default")]
     language: String,
-    /// The keywords.
+    /// The keywords, one per entry, as plain text.
     #[serde(skip_serializing_if = "is_default")]
     keywords: Vec<String>,
     /// The files of the bibliography.
@@ -93,7 +93,7 @@ struct Header {
     /// The abstract, as Markdown, one sentence per line.
     #[serde(rename = "abstract", skip_serializing_if = "is_default")]
     summary: String,
-    /// The authors.
+    /// One `[[authors]]` table for each, in the order they sign.
     #[serde(skip_serializing_if = "is_default")]
     authors: Vec<AuthorEntry>,
     /// The metadata of the files made of the document.
@@ -103,7 +103,7 @@ struct Header {
     /// read into a structure yet; `decker-layout` does that.
     #[serde(skip_serializing_if = "is_default")]
     layout: toml::Table,
-    /// The comments.
+    /// One `[[comments]]` table for each; the passages they are about are marked in the text.
     #[serde(skip_serializing_if = "is_default")]
     comments: Vec<CommentEntry>,
     /// The changes of the layout that wait for a decision.
@@ -115,7 +115,7 @@ struct Header {
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct AuthorEntry {
-    /// The name.
+    /// The name to print; the only field that is always written.
     name: String,
     /// The author's institutions, counted from 1.
     #[serde(skip_serializing_if = "is_default")]
@@ -148,7 +148,7 @@ struct CommentEntry {
     /// Whether it is dealt with.
     #[serde(skip_serializing_if = "is_default")]
     resolved: bool,
-    /// The replies.
+    /// The answers to it, the oldest first.
     #[serde(skip_serializing_if = "is_default")]
     replies: Vec<ReplyEntry>,
 }
@@ -275,9 +275,9 @@ fn comment_entry(comment: &Comment) -> CommentEntry {
 pub(super) struct Read {
     /// The title block.
     pub meta: Metadata,
-    /// The layout.
+    /// The layout, with what the header leaves out taken from its base.
     pub layout: Layout,
-    /// The comments.
+    /// The comments; where each one points is in the text that follows the header.
     pub comments: Vec<Comment>,
     /// The changes proposed for the layout.
     pub proposals: Vec<LayoutProposal>,

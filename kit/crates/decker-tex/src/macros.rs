@@ -55,7 +55,7 @@ pub struct Macro {
 /// One environment defined by `\newenvironment`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnvironmentDefinition {
-    /// Its name.
+    /// The word between the braces of `\begin{…}`.
     pub name: String,
     /// How many arguments `\begin{name}` takes.
     pub parameters: usize,

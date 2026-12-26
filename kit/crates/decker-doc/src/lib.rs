@@ -41,6 +41,7 @@ mod operation;
 mod properties;
 mod proposed_field;
 mod review;
+mod spots;
 mod table;
 mod table_edit;
 mod walk;

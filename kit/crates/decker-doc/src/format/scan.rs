@@ -1,4 +1,8 @@
 //! Finding where a block ends: by its indentation, or by the fence that closes it.
+//!
+//! It is done on lines, before anything in them is read, because a line of code or of a formula can
+//! look like any other markup: a `:::` inside code closes nothing. Whoever reads a block asks here
+//! first, then reads only the lines that are its own.
 
 /// The spaces a line starts with.
 pub(super) fn indent_of(line: &str) -> usize {

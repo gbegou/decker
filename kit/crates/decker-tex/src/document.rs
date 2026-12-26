@@ -52,7 +52,7 @@ pub struct DocumentClass {
 /// A package: `\usepackage[options]{name}`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Package {
-    /// Its name.
+    /// The name between the braces, `amsmath`; a command that names several gives one entry each.
     pub name: String,
     /// The options given with it.
     pub options: Vec<String>,

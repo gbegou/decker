@@ -113,7 +113,7 @@ pub struct Signer {
 pub struct Versions {
     /// The git repository of the folder.
     pub(crate) repository: Repository,
-    /// The folder.
+    /// The folder whose files are kept; the repository is its `.git`.
     pub(crate) folder: PathBuf,
 }
 

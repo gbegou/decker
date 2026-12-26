@@ -36,7 +36,7 @@ pub struct NotAPdf;
 /// made from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct About {
-    /// The title.
+    /// The title it gives itself; empty for none.
     pub title: String,
     /// The authors, as written: often `A. One and B. Two`, or separated by commas.
     pub author: String,

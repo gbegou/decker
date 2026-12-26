@@ -1,4 +1,7 @@
 //! Lengths: a page width, a margin, a font size.
+//!
+//! One type for all of them, so that an option of the page can be given in any unit and is never
+//! mistaken for a number of something else. It is written back in the unit that says it best.
 
 use std::fmt;
 

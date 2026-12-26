@@ -63,7 +63,7 @@ block: BlockId, } } | { "type": "JoinForward", "value": {
  */
 block: BlockId, } } | { "type": "Reshape", "value": { 
 /**
- * The block.
+ * The block whose kind changes; its text stays.
  */
 block: BlockId, 
 /**
@@ -92,11 +92,11 @@ kind: BlockKind,
  */
 continues: boolean, } } | { "type": "RemoveBlock", "value": { 
 /**
- * The block.
+ * The block taken out, with those that continue it.
  */
 block: BlockId, } } | { "type": "MoveBlock", "value": { 
 /**
- * The block.
+ * The block that moves, with those that continue it.
  */
 block: BlockId, 
 /**
@@ -112,7 +112,7 @@ from: Position,
  */
 to: Position, } } | { "type": "ChangeBlock", "value": { 
 /**
- * The block.
+ * The block the inspector shows.
  */
 block: BlockId, 
 /**
@@ -120,7 +120,7 @@ block: BlockId,
  */
 kind: BlockKind, } } | { "type": "ChangeAttrs", "value": { 
 /**
- * The block.
+ * The block the inspector shows.
  */
 block: BlockId, 
 /**
@@ -128,7 +128,7 @@ block: BlockId,
  */
 attrs: BlockAttrs, } } | { "type": "SetLabel", "value": { 
 /**
- * The block.
+ * The block that takes the label, or the figure whose panel takes it.
  */
 block: BlockId, 
 /**
@@ -141,7 +141,7 @@ picture: number | null,
  */
 label: string | null, } } | { "type": "SetBlockLanguage", "value": { 
 /**
- * The block.
+ * The block written in that language.
  */
 block: BlockId, 
 /**
@@ -169,7 +169,7 @@ at: number, } } | { "type": "RemoveRow", "value": {
  */
 block: BlockId, 
 /**
- * The row.
+ * The rank of the row taken out, from 0.
  */
 row: number, } } | { "type": "RemoveColumn", "value": { 
 /**
@@ -177,7 +177,7 @@ row: number, } } | { "type": "RemoveColumn", "value": {
  */
 block: BlockId, 
 /**
- * The column.
+ * The rank of the column taken out, from 0.
  */
 column: number, } } | { "type": "MergeCells", "value": { 
 /**
@@ -197,7 +197,7 @@ block: BlockId,
  */
 row: number, 
 /**
- * Its column.
+ * The column of the merged cell.
  */
 column: number, } } | { "type": "SetColumn", "value": { 
 /**
@@ -205,7 +205,7 @@ column: number, } } | { "type": "SetColumn", "value": {
  */
 block: BlockId, 
 /**
- * The column.
+ * The rank of the column that changes, from 0.
  */
 column: number, 
 /**

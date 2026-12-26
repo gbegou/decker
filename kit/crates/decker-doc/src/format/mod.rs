@@ -63,11 +63,11 @@ mod equation;
 mod figure;
 mod files;
 mod header;
+mod heading;
 mod lists;
 mod scan;
 mod syntax;
 mod table;
-mod text_blocks;
 
 #[cfg(test)]
 mod tests;

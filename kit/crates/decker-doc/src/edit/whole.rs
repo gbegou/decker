@@ -1,4 +1,7 @@
 //! Commands on what applies to the whole document: its title block and its layout.
+//!
+//! Each gives the new value whole rather than the field that changed, so that undo has one thing to
+//! put back, and so that a new option needs no command of its own.
 
 use decker_layout::Layout;
 

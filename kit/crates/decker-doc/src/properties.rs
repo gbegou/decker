@@ -29,7 +29,7 @@ pub struct FileMetadata {
     pub subject: String,
     /// The keywords; `None` for those of the title block.
     pub keywords: Option<Vec<String>>,
-    /// The date.
+    /// The date the files say they were made at.
     pub date: FileDate,
 }
 
@@ -37,25 +37,27 @@ pub struct FileMetadata {
 /// nothing is written for what is left alone, and a misspelled name is refused.
 ///
 /// It is a structure of its own because a window wants the opposite: every field, always.
+// The comments of its fields are sent to the assistants with each tool that takes them: they are
+// kept short, and `FileMetadata` says more.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct FileMetadataEntry {
     /// Whether the files say nothing of who made them, nor of when.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     anonymous: bool,
-    /// The title.
+    /// The title, if not the title block's.
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     /// The names of the authors.
     #[serde(skip_serializing_if = "Option::is_none")]
     authors: Option<Vec<String>>,
-    /// The subject.
+    /// What it is about.
     #[serde(skip_serializing_if = "String::is_empty")]
     subject: String,
-    /// The keywords.
+    /// The keywords, if not the title block's.
     #[serde(skip_serializing_if = "Option::is_none")]
     keywords: Option<Vec<String>>,
-    /// The date.
+    /// The date they give.
     #[serde(skip_serializing_if = "FileDate::is_automatic")]
     date: FileDate,
 }
@@ -91,7 +93,7 @@ pub enum FileDate {
     None,
     /// A date of one's own.
     On {
-        /// The year.
+        /// The year, up to 9999.
         year: u16,
         /// The month, from 1.
         month: u8,
@@ -157,9 +159,9 @@ pub struct WrittenMetadata {
     pub authors: Vec<String>,
     /// The subject; empty for none.
     pub subject: String,
-    /// The keywords.
+    /// The keywords, one per entry; none when the list is empty.
     pub keywords: Vec<String>,
-    /// The date.
+    /// The date to write; [`FileDate::Automatic`] is replaced by the time when the file is made.
     pub date: FileDate,
 }
 

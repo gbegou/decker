@@ -240,7 +240,7 @@ fn file_kinds() -> Check {
 fn macros() -> Check {
     /// What is looked at.
     const WHAT: &str = "macros";
-    let package: Option<PathBuf> = python::package_folder(None);
+    let package: Option<PathBuf> = python::package_folder();
     let found =
         python::find(&Settings::standard(), Path::new("."), package.as_deref(), &python::Tried::default()).report;
     match (found.path, found.version, package) {

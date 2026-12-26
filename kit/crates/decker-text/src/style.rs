@@ -1,4 +1,7 @@
 //! The style of characters: bold, italic, color and the rest.
+//!
+//! A [`CharStyle`] is what an element of a text has, all of it; a [`StyleChange`] is what a button
+//! does to it, one thing at a time, so that making a stretch bold leaves the colors in it alone.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -71,9 +74,9 @@ pub enum Script {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct CharStyle {
-    /// Bold.
+    /// Set in the bold face of the font.
     pub bold: bool,
-    /// Italic.
+    /// Set in the italic face of the font.
     pub italic: bool,
     /// Underlined.
     pub underline: bool,

@@ -1,4 +1,5 @@
-//! What can go wrong in this crate.
+//! What can go wrong in this crate. Each message is shown to the person as it is: it says what
+//! could not be done, and what to do about it when there is something to do.
 
 use std::path::PathBuf;
 

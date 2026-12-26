@@ -23,10 +23,10 @@ authors: Array<string>,
  */
 subject: string, 
 /**
- * The keywords.
+ * The keywords, one per entry; none when the list is empty.
  */
 keywords: Array<string>, 
 /**
- * The date.
+ * The date to write; [`FileDate::Automatic`] is replaced by the time when the file is made.
  */
 date: FileDate, };

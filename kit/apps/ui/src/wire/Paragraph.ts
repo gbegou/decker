@@ -6,6 +6,6 @@ import type { Text } from "./Text";
  */
 export type Paragraph = { 
 /**
- * Its text.
+ * What it says.
  */
 text: Text, };

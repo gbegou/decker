@@ -1,4 +1,9 @@
 //! Commands of review: accepting and rejecting tracked changes, comments.
+//!
+//! What is waiting for a decision is marked in the texts themselves (a [`decker_text::Revision`] on
+//! an element, or on a block), and a decision rewrites the texts it is about: accepted words lose
+//! their mark, rejected ones go. These commands are never tracked, or a review would leave marks
+//! to review.
 
 use decker_text::{Change as Tracked, InlineKind, Text};
 use serde::{Deserialize, Serialize};

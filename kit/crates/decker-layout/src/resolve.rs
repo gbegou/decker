@@ -145,7 +145,7 @@ pub enum HeadPiece {
     Words(String),
     /// The title of the document.
     Title,
-    /// Its authors.
+    /// The names of its authors; nothing when they are hidden for a blind review.
     Authors,
     /// The title of the current section of level 1.
     Section,

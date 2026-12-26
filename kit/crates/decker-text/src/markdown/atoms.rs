@@ -1,4 +1,7 @@
 //! How each atom, and plain characters, are written in Markdown.
+//!
+//! It promises that what is written reads back the same: a character that Markdown would take for a
+//! sign gets a backslash, and only then, so that the file stays pleasant to read.
 
 use crate::inline::{Acronym, AcronymForm, Citation, CitationForm, IndexMark, Reference, ReferenceForm};
 
@@ -76,12 +79,12 @@ pub(super) enum Written {
     Bare {
         /// Whether a hyphen comes before the `@`.
         minus: bool,
-        /// The name.
+        /// What the `@` names: the key of an entry cited, or the label referred to.
         name: String,
     },
     /// As a bare name followed by its locator in brackets: `@name [p. 3]`.
     BareWithLocator {
-        /// The name.
+        /// The key of the entry cited.
         name: String,
         /// The locator, already escaped.
         locator: String,

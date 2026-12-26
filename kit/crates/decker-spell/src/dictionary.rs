@@ -1,4 +1,7 @@
 //! One Hunspell dictionary, loaded and ready to check words.
+//!
+//! It is the only file that knows the library that reads them (`spellbook`): changing the library
+//! is changing this file.
 
 use std::path::Path;
 

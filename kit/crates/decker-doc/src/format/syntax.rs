@@ -1,5 +1,8 @@
 //! Pieces of syntax shared by the block kinds: attributes at the end of a line, the
 //! attributes any block may carry.
+//!
+//! They are here once so that each kind writes them in the same way and reads what it wrote: each
+//! `write_…` or `join_…` has beside it the `read_…` or `split_…` that undoes it.
 
 use decker_text::markdown::{self, Attrs};
 use decker_text::{Change, Revision, Text};

@@ -21,7 +21,7 @@ pub enum Operation {
     /// Puts `with` in place of the range `start..end` of a text. All editing of text is
     /// this (see [`decker_text::Text::replace`]).
     ReplaceText {
-        /// The block.
+        /// The block the text belongs to.
         block: BlockId,
         /// Which text of the block.
         part: Part,
@@ -37,17 +37,17 @@ pub enum Operation {
     InsertBlock {
         /// The rank the block takes, from 0; the blocks from there on move down by one.
         index: usize,
-        /// The block.
+        /// The block to add, whole.
         block: Block,
     },
     /// Takes a block out.
     RemoveBlock {
-        /// The block.
+        /// The block to take out.
         block: BlockId,
     },
     /// Moves a block to another rank.
     MoveBlock {
-        /// The block.
+        /// The block that moves.
         block: BlockId,
         /// The rank it has after the move.
         to: usize,
@@ -56,14 +56,14 @@ pub enum Operation {
     /// level of a heading, the source of an equation, the columns of a table). The texts
     /// inside are better changed with [`Operation::ReplaceText`], which is finer.
     SetKind {
-        /// The block.
+        /// The block that changes; it keeps its id, its rank and its attributes.
         block: BlockId,
         /// Its new content.
         kind: BlockKind,
     },
     /// Gives a block new attributes: its label, its placement, its tracked change.
     SetAttrs {
-        /// The block.
+        /// The block that changes; what it holds stays.
         block: BlockId,
         /// Its new attributes.
         attrs: BlockAttrs,
@@ -86,7 +86,7 @@ pub enum Operation {
     },
     /// Adds a comment, or replaces the one with the same id (a reply added, resolved).
     PutComment {
-        /// The comment.
+        /// The comment as it is to be, whole; its id says which one it replaces.
         comment: Comment,
     },
     /// Removes a comment. Its passage in the text is a separate matter, taken off with
@@ -106,7 +106,7 @@ pub enum OperationError {
     /// The block has no such text.
     #[error("block {block:?} has no text {part:?}")]
     NoPart {
-        /// The block.
+        /// The block that was named.
         block: BlockId,
         /// The part asked for.
         part: Part,

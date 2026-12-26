@@ -1,4 +1,7 @@
 //! The names that follow an `@`: citation keys, labels, acronym keys.
+//!
+//! The writer and the reader share these rules, so that a name written bare is read back whole. A
+//! name they cannot hold is written in braces instead.
 
 /// Whether a character can stand anywhere in a name written bare, as in `@knuth1984`.
 pub(super) fn is_name_end(c: char) -> bool {

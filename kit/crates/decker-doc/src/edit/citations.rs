@@ -1,4 +1,7 @@
 //! Changing the key an entry is cited by.
+//!
+//! The entry itself is in a `.bib` file, which the session changes; the document would then cite a
+//! key that is nowhere. This makes its citations follow, in one step of undo.
 
 use decker_text::{InlineKind, Text};
 
@@ -15,8 +18,8 @@ impl Editor<'_> {
     /// None is expected: the citations are found in the document itself.
     pub fn rename_citations(&mut self, from: &str, to: &str) -> Result<Change, EditError> {
         let mut operations = Vec::new();
-        for found in self.document.citations_found() {
-            let mut inline = found.inline.clone();
+        for spot in self.document.spots(|kind| matches!(kind, InlineKind::Citation(_))) {
+            let mut inline = spot.inline;
             let InlineKind::Citation(citation) = &mut inline.kind else { continue };
             let mut changed = false;
             for item in citation.items.iter_mut().filter(|item| item.key == from) {
@@ -26,10 +29,10 @@ impl Editor<'_> {
             if changed {
                 // A citation is one place in its text: it is replaced by the changed one.
                 operations.push(Operation::ReplaceText {
-                    block: found.block,
-                    part: found.part,
-                    start: found.offset,
-                    end: found.offset + 1,
+                    block: spot.at.block,
+                    part: spot.at.part,
+                    start: spot.at.offset,
+                    end: spot.at.offset + 1,
                     with: Text::from_inlines(vec![inline]),
                 });
             }

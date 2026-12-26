@@ -7,7 +7,7 @@ import type { Part } from "./Part";
  */
 export type Place = { "type": "Document" } | { "type": "Block", "value": BlockId } | { "type": "Text", "value": { 
 /**
- * The block.
+ * The block whose text it is in.
  */
 block: BlockId, 
 /**
@@ -31,7 +31,7 @@ name: string,
  */
 line: number | null, } } | { "type": "Slide", "value": { 
 /**
- * The slide.
+ * The id of the slide, which stays the same when the slides are put in another order.
  */
 slide: number, 
 /**

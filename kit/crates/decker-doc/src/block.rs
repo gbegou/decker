@@ -105,7 +105,7 @@ pub enum BlockKind {
 /// A paragraph.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Paragraph {
-    /// Its text.
+    /// What it says.
     pub text: Text,
 }
 
@@ -281,9 +281,9 @@ pub enum Part {
     Caption,
     /// The text of a table cell. Rows and columns count from 0.
     Cell {
-        /// The row.
+        /// The rank of its row, from 0, header rows counted.
         row: usize,
-        /// The column.
+        /// The rank of its column, from 0.
         column: usize,
     },
     /// The caption of one picture of a figure, counting from 0.

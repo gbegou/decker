@@ -1,4 +1,8 @@
 //! The checker of a session: dictionaries loaded when a language is first used.
+//!
+//! Reading a dictionary takes up to half a second, too long for a key press to wait: a caller
+//! who must not wait asks [`Speller::prepare`] first, which reads it on a thread aside, and checks
+//! once it says yes. A dictionary is read once for all the sessions (`shelf.rs`).
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;

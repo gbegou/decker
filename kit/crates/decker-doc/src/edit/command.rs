@@ -67,7 +67,7 @@ pub enum Command {
     },
     /// [`Editor::reshape`]: the Style menu.
     Reshape {
-        /// The block.
+        /// The block whose kind changes; its text stays.
         block: BlockId,
         /// What it becomes.
         shape: Shape,
@@ -91,12 +91,12 @@ pub enum Command {
     },
     /// [`Editor::remove_block`].
     RemoveBlock {
-        /// The block.
+        /// The block taken out, with those that continue it.
         block: BlockId,
     },
     /// [`Editor::move_block`].
     MoveBlock {
-        /// The block.
+        /// The block that moves, with those that continue it.
         block: BlockId,
         /// Up or down.
         direction: Direction,
@@ -110,21 +110,21 @@ pub enum Command {
     },
     /// [`Editor::change_block`]: an inspector changed a field of a block.
     ChangeBlock {
-        /// The block.
+        /// The block the inspector shows.
         block: BlockId,
         /// What it holds now.
         kind: Box<BlockKind>,
     },
     /// [`Editor::change_attrs`]: an inspector changed an attribute of a block.
     ChangeAttrs {
-        /// The block.
+        /// The block the inspector shows.
         block: BlockId,
         /// Its attributes now.
         attrs: BlockAttrs,
     },
     /// [`Editor::set_label`]: the label changed, and every cross-reference to it.
     SetLabel {
-        /// The block.
+        /// The block that takes the label, or the figure whose panel takes it.
         block: BlockId,
         /// The rank of the panel of a figure whose label it is; `None` for the label of
         /// the block.
@@ -134,7 +134,7 @@ pub enum Command {
     },
     /// [`Editor::set_block_language`]: the language of a whole block, or none.
     SetBlockLanguage {
-        /// The block.
+        /// The block written in that language.
         block: BlockId,
         /// Its language tag now; `None` is the document's.
         language: Option<String>,
@@ -157,14 +157,14 @@ pub enum Command {
     RemoveRow {
         /// The table.
         block: BlockId,
-        /// The row.
+        /// The rank of the row taken out, from 0.
         row: usize,
     },
     /// [`Editor::remove_column`].
     RemoveColumn {
         /// The table.
         block: BlockId,
-        /// The column.
+        /// The rank of the column taken out, from 0.
         column: usize,
     },
     /// [`Editor::merge_cells`].
@@ -180,14 +180,14 @@ pub enum Command {
         block: BlockId,
         /// The row of the merged cell.
         row: usize,
-        /// Its column.
+        /// The column of the merged cell.
         column: usize,
     },
     /// [`Editor::set_column`].
     SetColumn {
         /// The table.
         block: BlockId,
-        /// The column.
+        /// The rank of the column that changes, from 0.
         column: usize,
         /// Its alignment and width now.
         to: Column,

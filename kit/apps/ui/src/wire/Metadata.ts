@@ -8,7 +8,8 @@ import type { Text } from "./Text";
  */
 export type Metadata = { 
 /**
- * The title.
+ * The title to print; the files made of the document take it too, unless [`Metadata::file`]
+ * gives another.
  */
 title: Text, 
 /**
@@ -24,7 +25,7 @@ affiliations: Array<string>,
  */
 summary: Text, 
 /**
- * The keywords.
+ * The keywords, one per entry, as plain text, in the order they are printed.
  */
 keywords: Array<string>, 
 /**

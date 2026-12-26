@@ -1,4 +1,7 @@
-//! Displayed formulas, written and read.
+//! Displayed formulas, written and read: `$$ a = b $$ {#eq:name}`.
+//!
+//! What is between the `$$` is Typst's math syntax and is kept to the letter: whether it makes sense
+//! is for the typesetting to say, not for the file.
 
 use decker_text::markdown::Attrs;
 

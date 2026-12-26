@@ -1,4 +1,10 @@
 //! What a document says about itself: its title, its authors, its abstract.
+//!
+//! [`Metadata`] is what the person wrote. What the pages show of it goes through
+//! [`Metadata::printed_authors`] and [`Metadata::printed_affiliations`], and what the exported files
+//! say of themselves through [`Metadata::written`]: these leave out what is hidden for a blind
+//! review, so whoever prints asks them rather than reading `authors`. (The Word and LaTeX exports
+//! read a copy of the document with the authors already taken out: `decker-convert/src/anonymous`.)
 
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
@@ -9,7 +15,8 @@ use crate::properties::FileMetadata;
 /// The title block of a document, and what applies to the whole of it.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Metadata {
-    /// The title.
+    /// The title to print; the files made of the document take it too, unless [`Metadata::file`]
+    /// gives another.
     pub title: Text,
     /// The authors, in the order they sign.
     pub authors: Vec<Author>,
@@ -17,7 +24,7 @@ pub struct Metadata {
     pub affiliations: Vec<String>,
     /// The abstract.
     pub summary: Text,
-    /// The keywords.
+    /// The keywords, one per entry, as plain text, in the order they are printed.
     pub keywords: Vec<String>,
     /// The date, as it is to be printed; empty for none.
     pub date: String,

@@ -1,4 +1,9 @@
 //! Typing, deleting and character styles: commands inside one text.
+//!
+//! All of them end as one operation, `ReplaceText`: a text is put in place of a stretch. This is
+//! where tracking is decided for them: with it on, the old words stay, marked as deleted, and the
+//! new ones come after, marked as inserted. The page sends the same command either way, and so does
+//! a script.
 
 use decker_text::{StyleChange, Text};
 

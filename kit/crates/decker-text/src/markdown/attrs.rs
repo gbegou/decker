@@ -1,5 +1,8 @@
 //! Attributes: the `{#label .class key="value"}` that follows a bracketed span in a text,
 //! and that blocks carry in the file of a document.
+//!
+//! They are read without judging: an attribute nobody knows is kept in [`Attrs`], and whoever asks
+//! decides what to do with it.
 
 /// Attributes in pandoc's syntax: an identifier (`#fig:tank`), classes (`.underline`) and
 /// named values (`color="#c00000"`).

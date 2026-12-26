@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use decker_session::{Event, MacroEnd, MacroEvent, MacroOutcome};
 use serde_json::Value;
 
-use super::python::Program;
+use super::python::{self, Program};
 use super::{Place, Run};
 use crate::frame::{Answer, Asked};
 use crate::host::Host;
@@ -116,7 +116,7 @@ impl Host {
     /// Finds the interpreter and starts a run with it, once it is agreed that the macro may
     /// run.
     fn launch(&self, session: SessionId, place: &Place, file: &Path, name: String) -> Result<Arc<Run>, String> {
-        let package = self.macros.package();
+        let package = python::package_folder();
         let found = self.macros.python_for(&place.folder);
         let Some(program) = found.program else {
             return Err(found.report.problem.unwrap_or_else(|| "Python was not found.".to_string()));

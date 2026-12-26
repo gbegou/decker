@@ -7,7 +7,7 @@ import type { Part } from "./Part";
  */
 export type Span = { 
 /**
- * The block.
+ * The block the text belongs to.
  */
 block: BlockId, 
 /**

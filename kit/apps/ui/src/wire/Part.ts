@@ -8,11 +8,11 @@
  */
 export type Part = { "type": "Body" } | { "type": "Caption" } | { "type": "Cell", "value": { 
 /**
- * The row.
+ * The rank of its row, from 0, header rows counted.
  */
 row: number, 
 /**
- * The column.
+ * The rank of its column, from 0.
  */
 column: number, } } | { "type": "Picture", "value": number } | { "type": "Note", "value": { 
 /**

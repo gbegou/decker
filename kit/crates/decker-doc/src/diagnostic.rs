@@ -37,7 +37,7 @@ pub enum Place {
     Block(BlockId),
     /// A stretch of one text of a block. Offsets are those of [`crate::Position`].
     Text {
-        /// The block.
+        /// The block whose text it is in.
         block: BlockId,
         /// Which of its texts.
         part: Part,
@@ -57,7 +57,7 @@ pub enum Place {
     /// `decker_slides` (`SlideId`, `ElementId`) as plain numbers: this crate comes
     /// before the presentation's and cannot name its types.
     Slide {
-        /// The slide.
+        /// The id of the slide, which stays the same when the slides are put in another order.
         slide: u64,
         /// The element of the slide, when the problem is about one.
         element: Option<u64>,

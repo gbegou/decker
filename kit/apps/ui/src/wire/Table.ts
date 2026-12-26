@@ -11,7 +11,7 @@ import type { Text } from "./Text";
  */
 export type Table = { 
 /**
- * The columns.
+ * What holds for a whole column, one entry for each; their number is the width of the grid.
  */
 columns: Array<Column>, 
 /**
