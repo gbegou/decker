@@ -126,6 +126,16 @@ difficulties are in [the installer's page](installer.md#first-test-on-windows).
 | `cargo doc --workspace --no-deps --open` | Builds the reference and opens it |
 | `node check.mjs` (or `./check.sh`) | Everything CI checks; run it before each commit |
 
+**The first build is the long one.** The dependencies (Typst, Tauri) are compiled with some optimization, so that the tests that
+typeset take a fifth of the time afterwards. From nothing, that is 27 minutes of processor time instead of 11, shared by the cores: on four of
+them, some 7 minutes instead of 3, and more on a slow laptop. It comes back when a dependency or Rust itself is updated, not when you change
+decker. To do without it, put this line at the top of `.cargo/config.toml` in your home folder (`%USERPROFILE%\.cargo\config.toml` on
+Windows); no environment variable does it:
+
+```toml
+profile.dev.package."*".opt-level = 0
+```
+
 ## Running decker Write while working on it
 
 The front end of an app is a web page (Svelte, in `kit/apps/`), shown in a window by
@@ -376,17 +386,18 @@ GitHub Actions builds and checks the Kit on every push to `rebuild` that changes
 It can also be started by hand: on GitHub, Actions, "Kit", "Run workflow" (branch
 `rebuild`), or `gh workflow run kit.yml --ref rebuild`. Started by hand with "debug"
 ticked, it keeps the pictures of the app windows and the logs even when everything passes. Any start by hand also
-compares the pages of a long document typeset by parts with those of the whole, on Windows and macOS (Linux does at every push). When GitHub has no Mac free
+does two long things on Windows and macOS, which Linux does at every push: it compares the pages of a long document typeset by parts with
+those of the whole, and prints the times of `budgets.rs` in a release build (on which nothing fails there yet). When GitHub has no Mac free
 (the job ends as "cancelled" after 15 minutes), ask for an Intel one: `-f mac=macos-15-intel`.
 
 | Job | Machine | What it does |
 |---|---|---|
 | check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licenses and known faults of the libraries) |
 | check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
-| app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls; prints the times of `budgets.rs` in a release build, on which nothing fails yet |
+| app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
 | app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the four apps); `npm run e2e`; the time budgets of a release build |
 | outside programs | Ubuntu | [`kit/tests/outside/run.sh`](#what-other-programs-say), every check; the tests of `decker-convert` again, with LaTeX there to compile the journals' classes |
-| macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds; prints the times of `budgets.rs`, as on Windows |
+| macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |
 | check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only when the workflow is started by hand |
 
 The Windows jobs take 30 to 60 minutes the first time; Cargo's and npm's caches make the

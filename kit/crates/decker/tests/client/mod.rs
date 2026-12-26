@@ -94,9 +94,10 @@ impl Host {
         self.child.wait().expect("the program ends");
     }
 
-    /// Closes the input, as a script that ends does, and waits for the program to end.
+    /// Closes the input, as a script that ends does, reads what is left, and waits for the program to end.
     pub fn finish(mut self) -> bool {
         self.input = None;
+        std::io::copy(&mut self.output, &mut std::io::sink()).expect("read to the end");
         self.child.wait().expect("the program ends").success()
     }
 }

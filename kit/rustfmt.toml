@@ -1,2 +1,4 @@
 max_width = 120
 use_small_heuristics = "Max"
+# The layout of the 2021 edition, which all the code has.
+style_edition = "2021"

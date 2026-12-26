@@ -20,7 +20,8 @@
 //! recovery copy on this computer, which the next opening offers.
 
 use std::io::{BufRead, Write};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::mpsc::{channel, Receiver};
+use std::thread;
 
 use decker_host::frame::{answer, line, Heard, Told};
 use decker_host::Host;
@@ -36,13 +37,16 @@ pub fn run(_: &Arguments) -> Result<(), String> {
 
 /// Reads calls, one to a line, from `input`, and writes answers and pushes, one to a
 /// line, to `output`, until `input` ends. The pushes come from the threads of the
-/// sessions, the answers from this thread: they share `output` one line at a time.
+/// sessions, the answers from this one, and a thread of its own writes them, in order: a
+/// script that is slow to read makes nobody wait, least of all the session that is to write
+/// its recovery copy. What it has not read is kept in memory until it does.
 fn serve(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(), String> {
-    let output = Arc::new(Mutex::new(output));
-    let pushed_to = Arc::clone(&output);
+    let (sender, lines) = channel::<String>();
+    let writer = thread::spawn(move || write_out(output, &lines));
+    let pushes = sender.clone();
     let host = Host::new(move |push| {
         // A client that no longer reads has gone: there is nobody to tell.
-        let _ = line(&Told { push: &push }).and_then(|text| write_line(&pushed_to, &text));
+        let _ = line(&Told { push: &push }).map(|text| pushes.send(text));
     });
     let mut heard = Heard::default();
     let mut ended = Ok(());
@@ -57,19 +61,30 @@ fn serve(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(),
         if text.trim().is_empty() {
             continue;
         }
-        let answered = line(&answer(&host, &text, &mut heard)).and_then(|text| write_line(&output, &text));
-        if let Err(message) = answered {
-            ended = Err(message);
-            break;
+        match line(&answer(&host, &text, &mut heard)) {
+            Ok(text) => {
+                // The writer has ended: it says why, below.
+                if sender.send(text).is_err() {
+                    break;
+                }
+            }
+            Err(message) => {
+                ended = Err(message);
+                break;
+            }
         }
     }
+    // What was not saved is on the disk before the last lines are waited for.
     heard.close_all(&host);
-    ended
+    drop((host, sender));
+    let written = writer.join().unwrap_or(Ok(()));
+    ended.and(written)
 }
 
-/// Writes one line and sends it on. The lock is held for that line only, so that two
-/// threads never mix their lines.
-fn write_line(output: &Mutex<impl Write>, text: &str) -> Result<(), String> {
-    let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
-    writeln!(output, "{text}").and_then(|()| output.flush()).map_err(|error| error.to_string())
+/// Writes the lines as they come, each sent on at once, until nobody has more to say.
+fn write_out(mut output: impl Write, lines: &Receiver<String>) -> Result<(), String> {
+    for text in lines {
+        writeln!(output, "{text}").and_then(|()| output.flush()).map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }

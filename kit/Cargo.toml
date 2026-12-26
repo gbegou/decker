@@ -12,7 +12,9 @@ members = ["crates/*"]
 # written once.
 [workspace.package]
 version = "0.1.0"
-edition = "2021"
+# From this edition on, the examples of the doc comments of a crate are compiled as one program
+# instead of one each, which took 4.7 minutes on Windows (docs/dev/audits/2026-12-tests-3.md).
+edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gbegou/decker"
 rust-version = "1.89"
@@ -70,6 +72,8 @@ too_many_lines = "deny"
 unwrap_used = "deny"
 # Left-over debugging.
 dbg_macro = "deny"
+# An `if` alone inside an `if let` may stay so: 80 places were written before the two could be joined.
+collapsible_if = "allow"
 todo = "deny"
 
 # How development builds (`cargo build`, `cargo test`) are compiled.

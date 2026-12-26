@@ -147,7 +147,7 @@ machine.
 
 ### On Windows and macOS
 
-The CI runs `budgets.rs` there too in a release build and prints the times (the step "Speed (printed only)" of the
+Started by hand, the CI runs `budgets.rs` there too in a release build and prints the times (the step "Speed (printed only)" of the
 Windows installer job and of the macOS job). **Nothing fails on them yet.** The limits of a build for tests hold on all
 three. The first run, 25 December 2026, all of the same version, on GitHub's machines:
 

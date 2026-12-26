@@ -2,7 +2,8 @@
 name = "decker"
 description = "decker, the one program: its apps (Write, Stage, Talk, Library) and its command line"
 version.workspace = true
-edition.workspace = true
+# Not 2024 as the others: there, the build script cannot set the `PATH` without `unsafe`, which is forbidden here.
+edition = "2021"
 license.workspace = true
 publish.workspace = true
 repository.workspace = true

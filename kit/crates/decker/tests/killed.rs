@@ -119,8 +119,6 @@ fn work_typed_before_the_program_was_killed_is_offered_to_its_document_on_this_c
     let started = Instant::now();
     while copies(&here) < 4 {
         assert!(started.elapsed() < PATIENCE, "{} copies", copies(&here));
-        // Each answer reads the pages sent before it: a program whose output nobody reads waits, copies and all.
-        source(&mut host, session);
         std::thread::sleep(Duration::from_millis(100));
     }
     host.kill();
@@ -150,6 +148,35 @@ fn work_typed_before_the_program_was_killed_is_offered_to_its_document_on_this_c
         assert!(source(&mut host, session).contains(word), "{}", path.display());
     }
     assert!(std::fs::read_to_string(thesis.join("chapters/tides.md")).expect("read").contains("Fast."));
+    assert!(host.finish());
+}
+
+#[test]
+fn unsaved_work_is_kept_though_nobody_reads_what_the_program_says() {
+    let home = tempfile::tempdir().expect("a folder to write in");
+    let here = home.path().join("here");
+    let text = format!("# Water\n\n{}", "Deep water is slow, and a pipe holds little.\n\n".repeat(400));
+    let paper = folder(home.path(), "Paper", &[("document.md", &text)]);
+    let mut host = Host::start_on(&here);
+    let (session, _) = open(&mut host, &paper);
+    // Every change moves all the pages, which the program sends: many times what a pipe holds.
+    for round in 1..=3 {
+        let moved = text.replacen("Water\n\n", &format!("Water\n\n{}", "Shallow water.\n\n".repeat(round)), 1);
+        let set = json!({"type": "SetSource", "value": {"session": session, "text": moved}});
+        host.write(&json!({"id": 1000 + round, "call": set}).to_string());
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    let started = Instant::now();
+    while copies(&here) == 0 {
+        assert!(started.elapsed() < PATIENCE, "no copy");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    host.kill();
+    let mut host = Host::start_on(&here);
+    let (session, offered) = open(&mut host, &paper);
+    assert!(offered);
+    take(&mut host, session);
+    assert!(source(&mut host, session).contains("Shallow water."));
     assert!(host.finish());
 }
 

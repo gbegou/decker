@@ -389,10 +389,10 @@ jobs:
             if (Test-Path $left) { throw "still there after uninstall: $left" }
           }
 
-      # The times are printed and nothing fails: the limits were set on Linux, and are to be set here from what
-      # these runs say (docs/dev/speed.md, "The budgets").
+      # Only when started by hand: it takes 8 to 16 minutes, and nothing fails on it. The limits were set
+      # on Linux, and are to be set here from what these runs say (docs/dev/speed.md, "The budgets").
       - name: Speed (printed only)
-        if: success() || failure()
+        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 30
         working-directory: kit
@@ -528,10 +528,10 @@ jobs:
           name: decker-installer-macos
           path: kit/target/installer/*.dmg
           if-no-files-found: ignore
-      # The times are printed and nothing fails: the limits were set on Linux, and are to be set here from what
-      # these runs say (docs/dev/speed.md, "The budgets").
+      # Only when started by hand: it takes 8 to 16 minutes, and nothing fails on it. The limits were set
+      # on Linux, and are to be set here from what these runs say (docs/dev/speed.md, "The budgets").
       - name: Speed (printed only)
-        if: success() || failure()
+        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 30
         working-directory: kit
