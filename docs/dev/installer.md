@@ -192,7 +192,8 @@ what a release would be with what exists today, then what is missing for one tha
 
    The `version` of the `package.json` files is read by nothing.
 2. **The check**, on your computer: `node kit/check.mjs`. Then commit and push to `rebuild`.
-3. **CI, started by hand**, so that it also checks with Microsoft's toolchain: `gh workflow run kit.yml --ref rebuild`
+3. **CI, started by hand with the extras**, so that it also checks with Microsoft's toolchain:
+   `gh workflow run kit.yml --ref rebuild -f extras=true`
    ([Builds by a machine](building.md#builds-by-a-machine-ci)). Every job must be green: they check, build the three installers,
    start the apps from them and, on Windows and Linux, drive them.
 4. **The installers** are kept by that run for 90 days: `decker-installer-windows`, `-linux` and `-macos`. Download the three from the
@@ -233,7 +234,7 @@ another Debian release.
 
 Written for someone running it for the first time, from an **Anaconda PowerShell prompt**. Nothing needs a Unix shell. CI
 does all this at each push, with the GNU toolchain; this list is for your own computer, where **nobody has tried it**.
-With Microsoft's toolchain (MSVC), CI runs the checks when it is started by hand (they passed on 23 December 2026) and
+With Microsoft's toolchain (MSVC), CI runs the checks when it is started by hand with `extras` (they passed on 23 December 2026) and
 does not make the installer.
 
 There are two ways to have a compiler on Windows; either works, do not mix them:

@@ -385,10 +385,15 @@ GitHub Actions builds and checks the Kit on every push to `rebuild` that changes
 `.cargo/`, `conda/` or the workflow: `.github/workflows/kit.yml` (commented step by step).
 It can also be started by hand: on GitHub, Actions, "Kit", "Run workflow" (branch
 `rebuild`), or `gh workflow run kit.yml --ref rebuild`. Started by hand with "debug"
-ticked, it keeps the pictures of the app windows and the logs even when everything passes. Any start by hand also
-does two long things on Windows and macOS, which Linux does at every push: it compares the pages of a long document typeset by parts with
-those of the whole, and prints the times of `budgets.rs` in a release build (on which nothing fails there yet). When GitHub has no Mac free
-(the job ends as "cancelled" after 15 minutes), ask for an Intel one: `-f mac=macos-15-intel`.
+ticked, it keeps the pictures of the app windows and the logs even when everything passes.
+
+Two more choices, which do not depend on each other:
+
+- `-f mac=macos-15-intel` runs the same steps on an Intel Mac, for when GitHub has no other free (the job ends as "cancelled" after
+  15 minutes). It takes two hours.
+- `-f extras=true` adds what is too slow for every push: the check with Microsoft's toolchain, and on Windows and macOS the pages of a long
+  document typeset by parts, compared with those of the whole, and the times of `budgets.rs` in a release build (on which nothing
+  fails there yet).
 
 | Job | Machine | What it does |
 |---|---|---|
@@ -398,7 +403,7 @@ those of the whole, and prints the times of `budgets.rs` in a release build (on 
 | app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the four apps); `npm run e2e`; the time budgets of a release build |
 | outside programs | Ubuntu | [`kit/tests/outside/run.sh`](#what-other-programs-say), every check; the tests of `decker-convert` again, with LaTeX there to compile the journals' classes |
 | macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |
-| check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only when the workflow is started by hand |
+| check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only with `extras` |
 
 The Windows jobs take 30 to 60 minutes the first time; Cargo's and npm's caches make the
 next runs faster.

@@ -19,13 +19,14 @@
 #                        and the tests of the four apps in a browser (npm run e2e).
 #   macOS                the same checks, then the disk image of the installer, opened and looked
 #                        at. No smoke test: WebDriver does not drive the web view of macOS.
-#   check (MSVC)         only when started by hand: the same checks with Microsoft's own
+#   check (MSVC)         only when started by hand with "extras": the same checks with Microsoft's own
 #                        compiler, which people who build on Windows outside conda use.
 #
 # When: on a push to the branch `rebuild` that changes kit/, .cargo/, conda/ or this file;
 # and by hand: Actions tab, "Kit", "Run workflow" (or `gh workflow run kit.yml --ref rebuild`).
 # Started by hand, "debug" keeps the pictures of the app windows and the logs even when all
-# passes (they are kept anyway when a smoke test fails).
+# passes (they are kept anyway when a smoke test fails); "extras" adds what a push does not
+# run: MSVC, the speed, long documents typeset by parts.
 #
 # How to read a failed run: docs/dev/building.md, "CI".
 name: Kit
@@ -49,6 +50,10 @@ on:
         description: "The Mac to run on: macos-latest (Apple silicon), or macos-15-intel when GitHub has none of those free"
         type: string
         default: macos-latest
+      extras:
+        description: "Also the slow extras: speed, long documents typeset by parts, Microsoft's compiler"
+        type: boolean
+        default: false
 
 # One run at a time on a branch. A run that has started finishes (the Windows jobs take long,
 # and a stopped job keeps no cache); of the pushes made meanwhile, only the last one runs
@@ -389,10 +394,10 @@ jobs:
             if (Test-Path $left) { throw "still there after uninstall: $left" }
           }
 
-      # Only when started by hand: it takes 8 to 16 minutes, and nothing fails on it. The limits were set
+      # Only with "extras": it takes 8 to 16 minutes, and nothing fails on it. The limits were set
       # on Linux, and are to be set here from what these runs say (docs/dev/speed.md, "The budgets").
       - name: Speed (printed only)
-        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
+        if: (success() || failure()) && inputs.extras
         continue-on-error: true
         timeout-minutes: 30
         working-directory: kit
@@ -400,7 +405,7 @@ jobs:
       # The pages of a document of 200 pages typeset by parts are those of the whole build. At each push on
       # Linux only: the short documents of the same tests are in every check, on each system.
       - name: Long documents, typeset by parts
-        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
+        if: (success() || failure()) && inputs.extras
         working-directory: kit
         run: cargo test --release -p decker-typeset --test parts -- --include-ignored
 
@@ -488,8 +493,8 @@ jobs:
   macos:
     name: macOS (check, disk image)
     runs-on: ${{ inputs.mac || 'macos-latest' }}
-    # An Intel Mac takes 80.
-    timeout-minutes: 130
+    # An Intel Mac takes 120, and the extras an hour more.
+    timeout-minutes: ${{ inputs.extras && 220 || 150 }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -528,10 +533,10 @@ jobs:
           name: decker-installer-macos
           path: kit/target/installer/*.dmg
           if-no-files-found: ignore
-      # Only when started by hand: it takes 8 to 16 minutes, and nothing fails on it. The limits were set
+      # Only with "extras": it takes 8 to 16 minutes, and nothing fails on it. The limits were set
       # on Linux, and are to be set here from what these runs say (docs/dev/speed.md, "The budgets").
       - name: Speed (printed only)
-        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
+        if: (success() || failure()) && inputs.extras
         continue-on-error: true
         timeout-minutes: 30
         working-directory: kit
@@ -539,13 +544,13 @@ jobs:
       # The pages of a document of 200 pages typeset by parts are those of the whole build. At each push on
       # Linux only: the short documents of the same tests are in every check, on each system.
       - name: Long documents, typeset by parts
-        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
+        if: (success() || failure()) && inputs.extras
         working-directory: kit
         run: cargo test --release -p decker-typeset --test parts -- --include-ignored
 
   check-msvc:
     name: check (Windows, MSVC)
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.extras
     runs-on: windows-latest
     timeout-minutes: 120
     steps:

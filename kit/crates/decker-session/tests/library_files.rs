@@ -74,8 +74,22 @@ fn a_file_that_is_missing_stays_named_until_the_person_says_where_it_is() {
     let found = download(place.path(), "found.pdf", "x");
     open.locate("roe", &written, &found).expect("found");
     assert_eq!(paths(&open, "roe"), ["downloads/found.pdf"]);
-    assert_eq!(open.attached_at("roe", "downloads/found.pdf"), Ok(found.clone()));
+    // Windows may write a folder in two ways: `RUNNER~1` and `runneradmin`.
+    let whole = |path: &Path| path.canonicalize().expect("there");
+    assert_eq!(whole(&open.attached_at("roe", "downloads/found.pdf").expect("there")), whole(&found));
     assert!(open.attached_at("roe", "settings/settings.toml").is_err(), "only what the entry has");
+}
+
+#[test]
+fn a_file_outside_the_folder_of_the_library_is_written_as_the_person_gave_it() {
+    let (mut open, _place, path) = library(TEXT);
+    let elsewhere = tempfile::tempdir().expect("a folder");
+    let file = download(elsewhere.path(), "far.pdf", "x");
+    open.attach("poe", &file).expect("attached");
+    // Not the form Windows gives to programs, `\\?\C:\…`, nor a short name made long.
+    assert_eq!(paths(&open, "poe"), [file.display().to_string()]);
+    assert_eq!(open.attached_at("poe", &file.display().to_string()), Ok(file));
+    assert!(!read(&path).contains('?'));
 }
 
 #[test]
