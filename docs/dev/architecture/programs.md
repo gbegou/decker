@@ -31,7 +31,7 @@ is `decker-mcp`; its `lib.rs` has a table of the modules.
 
 Six of the tools are about the person's libraries and need no document: see [the managers](managers.md#assistants).
 
-**The tools are made for their reader.** They are thirty, not the hundred and twenty calls of a
+**The tools are made for their reader.** They are some thirty, not the hundred and twenty calls of a
 window. An assistant has little room and asks once for all it wants: `edit_document` and
 `edit_presentation` take a list of edits, made one after the other on a draft
 (`edit::Draft` of `decker-doc` and `decker-slides`: a copy, with the operations that made
@@ -40,9 +40,27 @@ all. An answer names things by the ids the other tools take, is cut at about fou
 the place to go on from, and says what to do next. Blocks travel as the Markdown of
 `document.md`, slides and elements as the fields of `presentation.toml`
 (`decker_slides::format::fields`), so that there is no third way to write a document. The
-schemas of the arguments are generated from the Rust types and their comments
-(`schema.rs`). What is wrong with a call is said by the tool, in words the assistant can act
+schemas of the arguments are generated from the Rust types (`schema.rs`). What is wrong with a call is said by the tool, in words the assistant can act
 on, not by an error of the protocol.
+
+**What the list of the tools may take.** A program gives its assistant the whole list, with every
+schema, at the start of a conversation, and it stays there: what it takes is taken from the
+person's text. We allow it **58,500 letters**, some 14,500 tokens at four letters to a token. That number
+is ours: it is no limit of a program or of the protocol, which gives none. It is the size the list had
+in December 2026, when we stopped it from growing. It is measured on the JSON of `tools/list`, answers' schemas
+included, by the test `every_tool_is_described_within_reason` (`tools/mod.rs`), and stood at 52,400
+when this was written. To make room, in this order:
+
+1. **Words for an assistant are not comments for a maintainer.** The arguments of a tool are types of
+   `decker-mcp`, whose comments are written for the assistant and sent. The fields of a slide, an element, a
+   title block or the metadata of a file are types of the documents: their comments are not
+   sent, and their words are in `decker-mcp/src/words_of_fields.rs`. A field without an entry there
+   fails a test.
+2. **What few calls need is told when asked.** An element has some seventy fields:
+   `edit_presentation` describes the sixteen usual ones and names the others, which the tool `describe_fields`
+   describes. The same can be done for any long list.
+3. **A type is described once**; the other places name it in words ("as for `add_elements`"), since some
+   programs do not follow a `$ref`.
 
 **The tools are given the open document itself**, on the thread of its session
 (`decker-host/src/inside.rs`): they are Rust beside the host, and what they do does not fit in

@@ -197,6 +197,19 @@ fn what_a_document_can_refer_to_is_listed_and_a_notation_set_by_name_is_printed_
 }
 
 #[test]
+fn a_field_the_list_of_the_tools_only_names_is_described_when_asked() {
+    let home = tempfile::tempdir().expect("a folder");
+    let mut server = Server::start(home.path(), &[]);
+    let said = server.text("describe_fields", json!({"of": "element"}));
+    let schema: serde_json::Value = serde_json::from_str(&said).expect("a schema");
+    assert_eq!(schema["properties"]["reveal"]["description"], "That it comes part by part.");
+    assert_eq!(schema["properties"]["steps"]["items"]["properties"]["at"]["type"], "integer");
+    assert!(server.text("describe_fields", json!({"of": "slide"})).contains("transition"));
+    assert!(server.text("describe_fields", json!({"of": "presentation"})).contains("anonymous"));
+    server.end();
+}
+
+#[test]
 fn a_talk_gets_its_entries_its_pictures_and_lists_its_layouts() {
     let home = tempfile::tempdir().expect("a folder");
     sample_talk(&home.path().join("talk"));

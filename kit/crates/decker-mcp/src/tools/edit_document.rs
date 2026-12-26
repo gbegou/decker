@@ -24,6 +24,7 @@ use super::{words, Effect, Tool};
 use crate::consent::Caller;
 use crate::desk::Desk;
 use crate::outcome::{refuse, Answer, Outcome};
+use crate::schema;
 
 /// The arguments of `edit_document`.
 #[derive(Deserialize, JsonSchema)]
@@ -185,6 +186,8 @@ pub(super) fn tool() -> Tool {
         edit,
     )
     .answering::<Edited>()
+    // The metadata of the files, in the list of the edits above.
+    .describing("/properties/edits/items/oneOf/6/properties/file", schema::file())
 }
 
 /// Makes the edits of a call.

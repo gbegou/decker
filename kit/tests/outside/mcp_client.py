@@ -21,6 +21,7 @@ async def talk(decker: str, folder: pathlib.Path) -> None:
     paper, slides = str(folder / "paper"), str(folder / "talk")
     calls = [
         ("list_documents", {}),
+        ("describe_fields", {"of": "element"}),
         ("outline", {"document": paper}),
         ("read", {"document": slides}),
         ("render", {"document": paper, "page": 1}),

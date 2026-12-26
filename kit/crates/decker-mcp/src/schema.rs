@@ -1,13 +1,17 @@
 //! The description of a tool's arguments, as JSON Schema.
 //!
-//! The schemas are written from the Rust types, whose comments become the descriptions an
-//! assistant reads. What `schemars` writes is then made shorter and plainer: some programs
-//! do not follow references inside a schema, and every word of a tool's description takes
-//! room in what the assistant can keep in mind.
+//! The schemas are written from the Rust types. For the arguments of a tool, which are types of this
+//! crate, the comments become the descriptions an assistant reads: they are written for it. For the
+//! fields of a slide or a title block, which are types of the documents, the words are those of
+//! `words_of_fields.rs`, and no comment is sent. What `schemars` writes is then made shorter and
+//! plainer: some programs do not follow references inside a schema, and every word of a tool's
+//! description takes room in what the assistant can keep in mind.
 
 use schemars::generate::SchemaSettings;
 use schemars::JsonSchema;
 use serde_json::{json, Map, Value};
+
+use crate::words_of_fields::{Words, ELEMENT, FILE, HEAD, SLIDE};
 
 /// The schema of a type, with everything written in place.
 pub fn of<T: JsonSchema>() -> Value {
@@ -23,30 +27,64 @@ pub fn of<T: JsonSchema>() -> Value {
     schema
 }
 
-/// The schema of the fields of an element of a slide, from the comments of the file format.
-/// The elements a group holds are described once: a schema that contains itself is refused
-/// by some programs.
+/// The fields of an element of a slide that most calls use. The list of the tools has these; the
+/// others are described when they are asked for (`tools/describe.rs`).
+const USUAL: [&str; 16] = [
+    "type",
+    "rect",
+    "text",
+    "placeholder",
+    "source",
+    "alt",
+    "caption",
+    "shape",
+    "fill",
+    "stroke",
+    "color",
+    "size",
+    "rows",
+    "appear",
+    "disappear",
+    "elements",
+];
+
+/// The schema of all the fields of an element of a slide. The elements a group holds are described
+/// once: a schema that contains itself is refused by some programs.
 pub fn element() -> Value {
     let mut schema = in_place(decker_slides::format::element_schema());
-    let properties = schema.get_mut("properties").and_then(Value::as_object_mut);
-    if let Some(properties) = properties {
-        let held = json!({"type": "array", "items": {"type": "object"},
-            "description": "Group: its elements, each with these same fields; rects are fractions of the group."});
-        properties.insert("elements".into(), held);
-        let text = json!({"type": "string", "description": "Text box, shape: `paragraphs` in short: \
-            Markdown, a line for each; `- ` starts a bullet, `1. ` a number, after two spaces a level."});
-        properties.insert("text".into(), text);
-        for (name, what) in [("appear", "appears"), ("disappear", "goes away")] {
-            let about = format!("The click at which it {what}, from 1: in short, instead of `steps`.");
-            properties.insert(name.into(), json!({"type": "integer", "description": about}));
-        }
+    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        properties.insert("elements".into(), json!({"type": "array", "items": {"type": "object"}}));
+        // Three short forms an assistant may use, which the file does not have (`slide_edits.rs`).
+        properties.insert("text".into(), json!({"type": "string"}));
+        properties.insert("appear".into(), json!({"type": "integer"}));
+        properties.insert("disappear".into(), json!({"type": "integer"}));
     }
+    told(schema, ELEMENT)
+}
+
+/// The schema of the usual fields of an element, with the names of the others.
+pub fn usual_element() -> Value {
+    let mut schema = element();
+    let Some(fields) = schema.as_object_mut() else { return schema };
+    let mut others = Vec::new();
+    if let Some(properties) = fields.get_mut("properties").and_then(Value::as_object_mut) {
+        properties.retain(|name, _| {
+            let usual = USUAL.contains(&name.as_str());
+            if !usual {
+                others.push(name.clone());
+            }
+            usual
+        });
+    }
+    fields.insert("additionalProperties".into(), json!(true));
+    let about = format!("The usual fields. `describe_fields` tells of the others: {}.", others.join(", "));
+    fields.insert("description".into(), about.into());
     schema
 }
 
 /// The schema of the fields of a slide, without its elements.
 pub fn slide() -> Value {
-    without(in_place(decker_slides::format::slide_schema()), &["elements", "hidden"])
+    told(without(in_place(decker_slides::format::slide_schema()), &["elements", "hidden"]), SLIDE)
 }
 
 /// The schema of the title block and the settings of a presentation, without what the tool
@@ -54,7 +92,66 @@ pub fn slide() -> Value {
 pub fn head() -> Value {
     const ELSEWHERE: [&str; 7] =
         ["themes", "layouts", "slides", "comments", "proposals", "bibliography", "track_changes"];
-    without(in_place(decker_slides::format::file_schema()), &ELSEWHERE)
+    let mut schema = told(without(in_place(decker_slides::format::file_schema()), &ELSEWHERE), HEAD);
+    if let Some(place) = schema.pointer_mut("/properties/file") {
+        let own = place["description"].clone();
+        *place = file();
+        place["description"] = own;
+    }
+    schema
+}
+
+/// The schema of the metadata of the PDFs made of a document or a presentation.
+pub fn file() -> Value {
+    told(of::<decker_doc::FileMetadataEntry>(), FILE)
+}
+
+/// A schema whose comments are replaced by the words written for an assistant.
+fn told(mut schema: Value, words: Words) -> Value {
+    without_comments(&mut schema);
+    each_field(&mut schema, "", &mut |path, field| {
+        let said = words.iter().find(|(name, _)| *name == path).map_or("", |(_, said)| said);
+        if let Some(field) = field.as_object_mut().filter(|_| !said.is_empty()) {
+            field.insert("description".into(), said.into());
+        }
+    });
+    schema
+}
+
+/// Takes the comments out of a schema. A field may be called `description`: its schema is an object,
+/// where a comment is a text.
+fn without_comments(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            if fields.get("description").is_some_and(Value::is_string) {
+                fields.remove("description");
+            }
+            fields.values_mut().for_each(without_comments);
+        }
+        Value::Array(items) => items.iter_mut().for_each(without_comments),
+        _ => {}
+    }
+}
+
+/// Calls `visit` with each field of a schema and its path (`steps.at`), those inside lists and
+/// inside a choice with nothing included.
+///
+/// `&mut dyn FnMut` is "any function that may change what it holds on to": one that gathers the
+/// paths, or one that writes in the fields.
+fn each_field(schema: &mut Value, path: &str, visit: &mut dyn FnMut(&str, &mut Value)) {
+    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        for (name, field) in properties {
+            let path = if path.is_empty() { name.clone() } else { format!("{path}.{name}") };
+            each_field(field, &path, visit);
+            visit(&path, field);
+        }
+    }
+    if let Some(items) = schema.get_mut("items") {
+        each_field(items, path, visit);
+    }
+    for one in schema.get_mut("anyOf").and_then(Value::as_array_mut).into_iter().flatten() {
+        each_field(one, path, visit);
+    }
 }
 
 /// A schema without some of its properties.
@@ -224,6 +321,34 @@ mod tests {
     fn a_link_of_a_comment_is_the_name_of_what_it_leads_to() {
         assert_eq!(sentence("When [`Shape::flip`]\nis set, as [`flip`]."), "When `flip` is set, as `flip`.");
         assert_eq!(sentence("A key, `[@key]`, and [`open"), "A key, `[@key]`, and [`open");
+    }
+
+    #[test]
+    fn every_field_of_a_slide_has_words_and_every_word_a_field() {
+        for (mut schema, words) in [(element(), ELEMENT), (slide(), SLIDE), (file(), FILE)] {
+            let mut fields = Vec::new();
+            each_field(&mut schema, "", &mut |path, _| fields.push(path.to_string()));
+            let named: Vec<&str> = words.iter().map(|(name, _)| *name).collect();
+            let silent: Vec<&String> = fields.iter().filter(|field| !named.contains(&field.as_str())).collect();
+            assert!(silent.is_empty(), "say in `words_of_fields.rs` what these are: {silent:?}");
+            let gone: Vec<&&str> = named.iter().filter(|name| !fields.iter().any(|field| field == *name)).collect();
+            assert!(gone.is_empty(), "no field has these names any more: {gone:?}");
+        }
+        let mut fields = Vec::new();
+        each_field(&mut head(), "", &mut |path, _| fields.push(path.to_string()));
+        fields.retain(|field| !field.starts_with("file."));
+        assert!(fields.iter().all(|field| HEAD.iter().any(|(name, _)| name == field)), "{fields:?}");
+        assert_eq!(fields.len(), HEAD.len(), "{fields:?}");
+    }
+
+    #[test]
+    fn the_usual_fields_are_there_and_the_others_are_named() {
+        let schema = usual_element();
+        for name in USUAL {
+            assert!(schema["properties"][name].is_object(), "{name}");
+        }
+        let about = schema["description"].as_str().expect("the names of the others");
+        assert!(about.contains("steps") && about.contains("reveal") && !about.contains("placeholder"), "{about}");
     }
 
     #[test]
