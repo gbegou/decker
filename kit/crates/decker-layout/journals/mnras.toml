@@ -13,6 +13,8 @@ not_loaded = ["natbib", "amsthm"]
 
 [title_block]
 form = "listed"
+# The class prints none.
+title_note = ''
 author = '#1#2#3'
 mark = '$^{#1}$'
 email = '\thanks{E-mail: #1}'

@@ -88,6 +88,9 @@ const RANGES = /\b(bars|values|sums)\((\d+), (\d+)\)/g;
 /** The columns of a stacked series: the first of its stack, its own, the last. */
 const STACKED = /\bstacked\((\d+), (\d+)(?:, of: (\d+))?\)/g;
 
+/** The columns of the values written on a series: the first of its plot, its own, the last. */
+const WRITTEN = /\bplaces\((\d+), (\d+), (\d+)/g;
+
 /** What a drawing takes by its rank from 0: a color, the points of a series. */
 const RANKS = /\b(data|colors)\.at\((\d+)\)/g;
 
@@ -102,9 +105,14 @@ function renumbered(drawing: string, column: (old: number) => number, last: (old
       const whole = of === undefined ? "" : `, of: ${last(+of)}`;
       return `stacked(${column(+from)}, ${column(+own)}${whole})`;
     })
+    .replace(WRITTEN, (_, from: string, own: string, to: string) => `places(${column(+from)}, ${column(+own)}, ${last(+to)}`)
     .replace(RANKS, (_, what: string, rank: string) => `${what}.at(${column(+rank + 1) - 1})`)
     .replace(POINTS, (_, own: string) => `points(${column(+own)})`);
 }
+
+/** Whether a line of a drawing is the call that writes the values of a column on the plot. */
+const writes = (line: string, column: number) =>
+  line.includes("write-values(") && new RegExp(`\\b(?:places\\(\\d+, ${column},|data\\.at\\(${column - 1}\\))`).test(line);
 
 /** Whether a line of a drawing is the call that draws the line, the area or the points in a column. */
 function draws(line: string, column: number): boolean {
@@ -131,10 +139,10 @@ function withColumn(drawing: string, after: number): string {
   return moved
     .split("\n")
     .flatMap((line) => {
-      if (!draws(line, after)) return [line];
+      if (!draws(line, after) && !writes(line, after)) return [line];
       const own = renumbered(line, (old) => (old === after ? old + 1 : old), (old) => old)
         // The start of its stack stays, also when the series copied is the first.
-        .replace(/stacked\(\d+/, /stacked\(\d+/.exec(line)?.[0] ?? "");
+        .replace(/\b(?:stacked|places)\(\d+/, /\b(?:stacked|places)\(\d+/.exec(line)?.[0] ?? "");
       // What is on top of a stack is drawn first: the others cover the rest of its area.
       return /\bstacked\(|, fill: true/.test(line) ? [own, line] : [line, own];
     })
@@ -143,7 +151,7 @@ function withColumn(drawing: string, after: number): string {
 
 /** The drawing without a column. */
 function withoutColumn(drawing: string, column: number): string {
-  const kept = drawing.split("\n").filter((line) => !draws(line, column)).join("\n");
+  const kept = drawing.split("\n").filter((line) => !draws(line, column) && !writes(line, column)).join("\n");
   return renumbered(kept, (old) => (old > column ? old - 1 : old), (old) => (old >= column ? old - 1 : old))
     .split("\n")
     .filter((line) => !([...line.matchAll(RANGES)].some((found) => found[1] === "bars" && +found[3]! < +found[2]!)))

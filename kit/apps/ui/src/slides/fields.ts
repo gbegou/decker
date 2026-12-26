@@ -206,6 +206,16 @@ export const PARAGRAPHS: Group[] = [
       },
       { kind: "decimal", path: "start", words: "inspect.startAt", min: 1, max: 9999, nullable: true },
       { kind: "text", path: "mark", words: "inspect.mark", hint: "inspect.markHint", nullable: true },
+      {
+        kind: "choice",
+        path: "rtl",
+        words: "inspect.direction",
+        choices: [
+          { value: null, words: "inspect.autoAlign" },
+          { value: false, words: "inspect.fromLeft" },
+          { value: true, words: "inspect.fromRight" },
+        ],
+      },
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
       { kind: "font", path: "font", words: "inspect.font", hint: "inspect.themeFont", nullable: true },
     ],
@@ -331,6 +341,7 @@ export function paragraphChanges(before: SlideParagraph, after: SlideParagraph):
   if (before.numbers !== after.numbers) changes.push({ type: "Numbers", value: after.numbers });
   if (before.start !== after.start) changes.push({ type: "Start", value: after.start === null ? null : Math.round(after.start) });
   if (before.mark !== after.mark) changes.push({ type: "Mark", value: after.mark });
+  if (before.rtl !== after.rtl) changes.push({ type: "Direction", value: after.rtl });
   if (before.size !== after.size) changes.push({ type: "Size", value: after.size });
   if (before.font !== after.font) changes.push({ type: "Font", value: after.font });
   return changes;

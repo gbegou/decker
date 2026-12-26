@@ -123,7 +123,7 @@ class Element:
         if kind["type"] == "Text":
             old = value["body"]["paragraphs"]
             # Every new paragraph looks as the first old one did: bullet, alignment, size.
-            model = old[0] if old else {"text": [], "align": None, "bullet": None, "numbers": None, "start": None, "mark": None, "size": None, "font": None}
+            model = old[0] if old else {"text": [], "align": None, "bullet": None, "numbers": None, "start": None, "mark": None, "rtl": None, "size": None, "font": None}
             value["body"]["paragraphs"] = [{**model, "text": runs(line)} for line in words.split("\n")]
         elif kind["type"] in ("Formula", "Typst"):
             value["source"] = words

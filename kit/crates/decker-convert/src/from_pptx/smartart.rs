@@ -15,11 +15,11 @@ use std::collections::HashMap;
 
 use decker_doc::Diagnostic;
 use decker_slides::{
-    format, new_drawing, Container, ElementAttrs, ElementKind, Group, Presentation, Rect, Size, TypstBox,
+    format, new_drawing, Container, ElementAttrs, ElementKind, Group, Presentation, Rect, Size, TextBox, TypstBox,
 };
 use roxmltree::Node;
 
-use super::shapes::Space;
+use super::shapes::{frame, Read, Space};
 use super::xml::{child, relation, P};
 use super::{charts, outline, scheme_of, Reader, Sheet};
 use crate::from_docx::package::{Package, Relationship};
@@ -30,6 +30,9 @@ const DRAWN: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
 
 /// The size in English Metric Units of a point, the unit of the frames of shapes.
 const EMU_PER_POINT: f64 = 12_700.0;
+
+/// How far the room of the words of a shape may be from its frame, as a share of its side, for them to stay on it.
+const SAME_PLACE: f64 = 0.08;
 
 /// What a graphic of a text became: the file of its drawing and the files it names.
 pub(crate) struct Drawn {
@@ -143,10 +146,44 @@ impl Reader<'_> {
         };
         let mut elements = Vec::new();
         for node in super::xml::elements(shapes) {
-            for read in self.shapes(&sheet, &[node], &Space { offset: (0.0, 0.0), unit }) {
+            let space = Space { offset: (0.0, 0.0), unit };
+            for mut read in self.shapes(&sheet, &[node], &space) {
+                let words = words_apart(node, &space, &mut read);
                 elements.push(self.presentation.new_element(read.attrs, read.kind));
+                elements.extend(words.map(|(attrs, kind)| self.presentation.new_element(attrs, kind)));
             }
         }
         (!elements.is_empty()).then_some(Group { elements })
     }
+}
+
+/// The words of a shape of a diagram that stand elsewhere than on it (`dsp:txXfrm`), taken out of it, as a text box of
+/// their own: beside a drop, or upright on an arrow that is not. `None` for words that stay on their shape.
+fn words_apart(node: Node<'_, '_>, space: &Space, read: &mut Read) -> Option<(ElementAttrs, ElementKind)> {
+    let shape = &read.attrs;
+    let (rect, orientation) = frame(child(node, P, "txXfrm")?, space);
+    // The room of the words says how they are turned on their shape: with their own margins, they fill it.
+    let near = |own: f64, shape: f64, side: f64| (own - shape).abs() <= side * SAME_PLACE;
+    let on_it = near(rect.x, shape.rect.x, shape.rect.width)
+        && near(rect.y, shape.rect.y, shape.rect.height)
+        && near(rect.width, shape.rect.width, 2.0 * shape.rect.width)
+        && near(rect.height, shape.rect.height, 2.0 * shape.rect.height);
+    if on_it && orientation.rotation == 0.0 {
+        return None;
+    }
+    let drawn = match &mut read.kind {
+        ElementKind::Shape(shape) => shape,
+        ElementKind::Group(group) => match &mut group.elements.last_mut()?.kind {
+            ElementKind::Shape(shape) => shape,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if drawn.body.to_plain().trim().is_empty() {
+        return None;
+    }
+    let body = std::mem::take(&mut drawn.body);
+    let rotation = (read.attrs.rotation + orientation.rotation).rem_euclid(360.0);
+    let attrs = ElementAttrs { rect, rotation, ..ElementAttrs::default() };
+    Some((attrs, ElementKind::Text(TextBox { body, ..TextBox::default() })))
 }

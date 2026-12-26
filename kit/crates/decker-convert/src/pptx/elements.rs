@@ -259,7 +259,7 @@ impl Writer<'_> {
         let paragraph = format!(
             "<a:p>{}<a14:m><m:oMathPara><m:oMathParaPr><m:jc m:val=\"centerGroup\"/></m:oMathParaPr>\
              <m:oMath>{}</m:oMath></m:oMathPara></a14:m><a:endParaRPr/></a:p>",
-            paragraph_properties(Some(decker_doc::Align::Center), false, None, (0.0, 0.0)),
+            paragraph_properties(Some(decker_doc::Align::Center), None, None, (0.0, 0.0)),
             with_run_properties(&omml, &properties)
         );
         let shape = format!(

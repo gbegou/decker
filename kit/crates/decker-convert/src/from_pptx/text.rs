@@ -93,7 +93,13 @@ pub(super) fn dress(text: &mut Text, color: Option<Paint>, bold: bool) {
 impl Reader<'_> {
     /// A text body; `inherit` is the style of its placeholder, for what its paragraphs do
     /// not say.
-    pub(super) fn body(&mut self, sheet: &Sheet, body: Node<'_, '_>, inherit: &PlaceholderStyle) -> TextBody {
+    pub(super) fn body(
+        &mut self,
+        sheet: &Sheet,
+        body: Node<'_, '_>,
+        inherit: &PlaceholderStyle,
+        rtl: Option<bool>,
+    ) -> TextBody {
         let properties = child(body, A, "bodyPr");
         let anchor = properties.and_then(|properties| properties.attribute("anchor"));
         // The top is where a text stands that says nothing, unless its placeholder says another place.
@@ -119,7 +125,7 @@ impl Reader<'_> {
         };
         let points: Vec<_> = paragraphs.iter().map(list).collect();
         for paragraph in paragraphs {
-            let mut read = self.paragraph(sheet, paragraph, inherit);
+            let mut read = self.paragraph(sheet, paragraph, inherit, rtl);
             // In a placeholder with a color, the color of the other texts is a choice.
             if inherit.color.is_none() && sheet.plain.is_some() {
                 read.text = plainer(sheet, read.text);
@@ -131,7 +137,13 @@ impl Reader<'_> {
     }
 
     /// One paragraph.
-    pub(super) fn paragraph(&mut self, sheet: &Sheet, node: Node<'_, '_>, inherit: &PlaceholderStyle) -> Paragraph {
+    pub(super) fn paragraph(
+        &mut self,
+        sheet: &Sheet,
+        node: Node<'_, '_>,
+        inherit: &PlaceholderStyle,
+        rtl: Option<bool>,
+    ) -> Paragraph {
         let properties = child(node, A, "pPr");
         let level = super::lists::level(properties);
         // A deeper level may have a sign where the first has none, or room and no sign.
@@ -161,16 +173,21 @@ impl Reader<'_> {
             self.once(&sheet.place, "pptx.sizes", message);
         }
         let text = Text::from_inlines(inlines);
+        // The file's word wins over the first letter: a name in Latin letters may start an Arabic sentence.
+        let own = properties.and_then(|properties| on(properties, "rtl"));
+        let rtl = own.or(rtl).filter(|rtl| !text.is_empty() && *rtl != text.is_rtl());
         // The left is where a text stands that says nothing, unless its placeholder says another place or it
         // is written from the right.
         let align = align.or(inherit.align).unwrap_or_default();
-        let usual = align == Align::Left && inherit.align.unwrap_or_default() == Align::Left && !text.is_rtl();
+        let usual =
+            align == Align::Left && inherit.align.unwrap_or_default() == Align::Left && rtl.is_none() && !text.is_rtl();
         Paragraph {
             text,
             align: (!usual).then_some(align),
             bullet,
             size: common.size,
             font: common.font,
+            rtl,
             mark: mark.filter(|_| bullet.is_some()),
             ..Paragraph::default()
         }

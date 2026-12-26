@@ -172,6 +172,11 @@ pub struct TitleBlock {
     pub end: String,
     /// How the title is written; `#1` is the title.
     pub title: String,
+    /// A footnote of the title, where it is called in it: `#1` its text, `#2` its number, from 1. Empty when the class
+    /// takes none there.
+    pub title_note: String,
+    /// The same footnote, on a line of its own after the title; empty when it is all in `title_note`.
+    pub title_note_text: String,
     /// One author: `#1` the name, `#2` the mark of their institutions (template `mark`),
     /// `#3` their e-mail address (template `email`).
     pub author: String,
@@ -226,6 +231,8 @@ impl Default for TitleBlock {
             begin: String::new(),
             end: String::new(),
             title: String::from("\\title{#1}"),
+            title_note: String::from("\\footnote{#1}"),
+            title_note_text: String::new(),
             author: String::from("\\author{#1}#2#3"),
             mark: String::from("\\textsuperscript{#1}"),
             email: String::from("\\thanks{\\texttt{#1}}"),

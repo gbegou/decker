@@ -80,7 +80,7 @@ fill = "accent"
 - **An assistant** (MCP) gives them by name too: `edit_presentation` says which there are.
 - **Files written so far go on opening**: a fixed color stays valid. A presentation with roles starts with `format = 3`, the
   [format number](files.md), in a folder as in a `.dks` file. A decker that knows the line, and not the number, says "saved by a
-  newer version". Gradients, what is seen through, numbered lists, the looks of the levels of a list, a sign of one paragraph (`mark`) and the heights of the rows of a table (`heights`) ask for `format = 4`, and nothing else does. The versions before this line say that they do not know the field `format`.
+  newer version". Gradients, what is seen through, numbered lists, the looks of the levels of a list, a sign or a direction of one paragraph (`mark`, `rtl`) and the heights of the rows of a table (`heights`) ask for `format = 4`, and nothing else does. The versions before this line say that they do not know the field `format`.
 - **decker Write** has no theme: a color of one, in a text brought from slides, is no color there.
 
 In the code: `decker_text::Paint` (a color or a `Role`), and `decker_slides::Colors`, which says what each role is on the slides of

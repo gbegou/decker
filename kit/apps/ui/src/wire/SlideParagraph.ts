@@ -35,6 +35,11 @@ start: number | null,
  */
 mark: string | null, 
 /**
+ * Whether it is written from the right to the left; `None` for as its first letter says
+ * ([`Text::is_rtl`]).
+ */
+rtl: boolean | null, 
+/**
  * The size of its characters, in points; `None` for the size of the theme.
  */
 size: number | null, 

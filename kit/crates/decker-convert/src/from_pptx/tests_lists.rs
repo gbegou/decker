@@ -167,3 +167,29 @@ fn a_text_on_the_left_of_a_centered_placeholder_stays_there() {
     presentation.apply(decker_slides::Operation::SetLayout { name: layout.name.clone(), layout }).unwrap();
     assert_eq!(points(&back(&presentation)).paragraphs[0].align, Some(Align::Left));
 }
+
+#[test]
+fn a_paragraph_goes_the_way_the_file_says() {
+    let own = |rtl, words: &str| Paragraph { rtl, ..point(0, None, words) };
+    // "The Navier equations", in Arabic: from the right though it starts in Latin letters. A name in a Hebrew
+    // alphabet quoted in an English slide goes from the left.
+    let mut presentation = talk(vec![
+        own(Some(true), "Navier معادلات"),
+        own(Some(true), "1822"),
+        own(Some(false), "שלום is a word"),
+        own(None, "معادلات Navier"),
+    ]);
+    let sides = |found: &Presentation| points(found).paragraphs.iter().map(|one| one.rtl).collect::<Vec<_>>();
+    assert_eq!(sides(&back(&presentation)), [Some(true), Some(true), Some(false), None]);
+    // A cell says it with a mark that is not seen, once however often it goes.
+    let mut table = Table::new(1, 1);
+    table.rows[0][0] = cell::joined(points(&presentation).paragraphs.clone());
+    assert_eq!(
+        table.rows[0][0].to_plain(),
+        "• \u{200F}Navier معادلات\n• \u{200F}1822\n• \u{200E}שלום is a word\n• معادلات Navier"
+    );
+    let slide = Container::Slide(presentation.slides()[0].id);
+    let boxed = TableBox { table: table.clone(), ..TableBox::default() };
+    presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Table(boxed));
+    assert_eq!(table_of(&back(&presentation)).table.rows, table.rows);
+}

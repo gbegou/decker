@@ -13,6 +13,8 @@ package_lines = { nomencl = '\usepackage[notocbasic]{nomencl}' }
 
 [title_block]
 form = "each"
+title_note = ''
+title_note_text = '\thanks{#1}'
 author = '''
 \author{#1}
 #3'''

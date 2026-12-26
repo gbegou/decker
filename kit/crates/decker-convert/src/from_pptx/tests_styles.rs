@@ -456,3 +456,54 @@ fn a_shape_without_an_alignment_has_that_of_the_file() {
     let found = changed(&rectangle(runs), "", None, centered);
     assert_eq!(align(&found), (Some(Align::Center), Some(VerticalAlign::Top)));
 }
+
+#[test]
+fn the_direction_of_a_paragraph_is_that_of_the_file_when_it_says_none() {
+    let runs = "<a:r><a:t>Navier معادلات</a:t></a:r>";
+    let rtl = |imported: &Imported| {
+        let ElementKind::Shape(shape) = &imported.presentation.slides()[0].elements[0].kind else { panic!("a shape") };
+        shape.body.paragraphs[0].rtl
+    };
+    assert_eq!(rtl(&file(&rectangle(runs), "", None)), None, "the file is silent");
+    let arabic = |name: &str, text: &mut String| {
+        if name == "ppt/presentation.xml" {
+            *text = text.replace("<a:lvl1pPr", "<a:lvl1pPr algn=\"r\" rtl=\"1\"");
+        }
+    };
+    assert_eq!(rtl(&changed(&rectangle(runs), "", None, arabic)), Some(true));
+    let own = rectangle(runs).replace("<a:p>", "<a:p><a:pPr rtl=\"0\"/>");
+    assert_eq!(rtl(&changed(&own, "", None, arabic)), None, "its first letter says the same");
+}
+
+#[test]
+fn a_shape_of_several_paths_is_a_group_of_them() {
+    let shape = rectangle("<a:r><a:t>Inside</a:t></a:r>");
+    assert!(shape.contains("<a:prstGeom"), "{shape}");
+    let start = shape.find("<a:prstGeom").expect("a geometry");
+    let end = shape
+        .find("</a:prstGeom>")
+        .map_or_else(|| start + shape[start..].find("/>").expect("an end") + 2, |end| end + "</a:prstGeom>".len());
+    let with = |own: &str| format!("{}{own}{}", &shape[..start], &shape[end..]);
+    // A ring: its hole is a second path, and it is outlined on both.
+    let ring = with(
+        "<a:custGeom><a:pathLst><a:path w=\"100\" h=\"100\"><a:moveTo><a:pt x=\"0\" y=\"50\"/></a:moveTo>\
+         <a:arcTo wR=\"50\" hR=\"50\" stAng=\"10800000\" swAng=\"21600000\"/><a:close/>\
+         <a:moveTo><a:pt x=\"25\" y=\"50\"/></a:moveTo>\
+         <a:arcTo wR=\"25\" hR=\"25\" stAng=\"10800000\" swAng=\"-21600000\"/><a:close/></a:path></a:pathLst></a:custGeom>",
+    );
+    let imported = file(&ring.replace("</a:custGeom>", "</a:custGeom><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill><a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"0000FF\"/></a:solidFill></a:ln>"), "", None);
+    let ElementKind::Group(group) = &imported.presentation.slides()[0].elements[0].kind else {
+        panic!("{:?}", imported.presentation.slides()[0].elements[0].kind)
+    };
+    let shapes: Vec<_> = group
+        .elements
+        .iter()
+        .map(|element| match &element.kind {
+            ElementKind::Shape(shape) => (shape.fill.is_some(), shape.stroke.is_some(), shape.body.to_plain()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let words = |words: &str| words.to_string();
+    assert_eq!(shapes, [(true, false, words("")), (false, true, words("")), (false, true, words("Inside"))]);
+    assert_eq!(imported.diagnostics, [], "nothing is lost");
+}

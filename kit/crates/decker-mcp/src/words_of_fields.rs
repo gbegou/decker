@@ -52,6 +52,7 @@ pub(crate) const ELEMENT: Words = &[
     ("paragraphs.font", ""),
     ("paragraphs.mark", "The sign before it, in place of the bullet of its level: `–`."),
     ("paragraphs.numbers", "Its number instead of a bullet: `1.`, `a)`, `(i)`."),
+    ("paragraphs.rtl", "Whether it is written from the right; nothing for what its first letter says."),
     ("paragraphs.size", "In points."),
     ("paragraphs.start", "The number it starts at."),
     ("paragraphs.text", "Its text, as Markdown on one line."),

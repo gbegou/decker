@@ -41,7 +41,7 @@ export type Field =
   /** Several lines of code (Typst markup, a formula), in a box of `rows` lines, kept as typed. */
   | (Common & { kind: "code"; rows: number })
   /** One of a few values; `null` may be one of them ("none"). */
-  | (Common & { kind: "choice"; choices: { value: string | number | null; words: keyof Words }[] })
+  | (Common & { kind: "choice"; choices: { value: string | number | boolean | null; words: keyof Words }[] })
   /** A color (`Paint`: one of its own or one of the theme's), or none (`null`): a box to tick, and
       the color. `own`: a color the theme itself gives, which cannot be another of the theme's. `blends`: it can
       be a gradient; `clears`: it can be seen through. */

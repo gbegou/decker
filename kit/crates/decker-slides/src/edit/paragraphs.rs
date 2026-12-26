@@ -32,6 +32,8 @@ pub enum ParagraphChange {
     Start(Option<u32>),
     /// The sign before it, `None` for that of its level. A paragraph outside a list comes into one.
     Mark(Option<String>),
+    /// Whether it is written from the right to the left; `None` as its first letter says.
+    Direction(Option<bool>),
     /// The size of the characters, in points; `None` for the theme's.
     Size(Option<f64>),
     /// The font; `None` for the theme's.
@@ -56,6 +58,7 @@ impl ParagraphChange {
                     paragraph.bullet = paragraph.bullet.or(Some(0));
                 }
             }
+            ParagraphChange::Direction(rtl) => paragraph.rtl = *rtl,
             ParagraphChange::Start(start) => paragraph.start = *start,
             ParagraphChange::Size(size) => paragraph.size = *size,
             ParagraphChange::Font(font) => paragraph.font.clone_from(font),

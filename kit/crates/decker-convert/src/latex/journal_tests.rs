@@ -105,6 +105,28 @@ fn the_aas_follows_each_author_and_epl_lists_the_institutions_after_their_marks(
 }
 
 #[test]
+fn a_footnote_of_the_title_is_written_as_the_class_takes_it() {
+    let written = |class: &str| {
+        let head = format!(
+            "+++\ntitle = \"Waves^[A grant.] at sea\"\n[layout.output.latex_class]\nname = \"{class}\"\n+++\n\nText.\n"
+        );
+        super::write(&read(&head), None)
+    };
+    for (class, title) in [
+        ("article", "\\title{Waves\\footnote{A grant.} at sea}\n"),
+        ("llncs", "\\title{Waves\\thanks{A grant.} at sea}\n"),
+        ("acmart", "\\title{Waves at sea}\n\\titlenote{A grant.}\n"),
+        ("elsarticle", "\\title{Waves\\tnoteref{t1} at sea}\n\\tnotetext[t1]{A grant.}\n"),
+        ("amsart", "\\title{Waves at sea}\n\\thanks{A grant.}\n"),
+        ("mnras", "{Waves at sea}\n"),
+    ] {
+        let written = written(class);
+        assert!(written.tex.contains(title), "{class}: {}", written.tex);
+        assert_eq!(written.diagnostics.iter().any(|one| one.message.contains("no footnote")), class == "mnras");
+    }
+}
+
+#[test]
 fn a_class_that_numbers_no_heading_gets_neither_stars_nor_an_appendix_nor_their_numbers() {
     let headings = "# Tank\n\n### Depth\n\n# Data {#sec:data .appendix}\n\n## Runs {.unnumbered}\n\nSee @sec:data.\n";
     let paper = read(&format!("+++\n[layout.output.latex_class]\nname = \"epl2\"\n+++\n\n{headings}"));

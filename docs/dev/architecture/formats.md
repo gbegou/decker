@@ -56,6 +56,12 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
   two, last column…), as a shade of the theme (`accent+75` for the pale rows): the nearest decker has, so that the table
   follows the theme. The style of every new table is known without its description, which python-pptx does not write. decker
   has one line for a whole table: the one inside it. On the way out the cells say their colors and no style is named.
+- A ready-made shape (`a:prstGeom`) becomes a path by the formulas of the standard: `presets.rs` for straight ones, `drawings.rs`
+  for those with curves or several paths. A free one (`a:custGeom`) is drawn by the same pen (`pen.rs`). Paths that are not filled
+  and outlined alike (the lid of a can, the eyes of a face) are the elements of a group.
+- In a SmartArt diagram, words that have a place of their own (`dsp:txXfrm`) are a text box over the shape.
+- The direction of a paragraph (`rtl`) is that of the file: its own, its list style's, its placeholder's, its master's. Only when
+  none says it does the first letter.
 - The words of a shape take the color of the shape's style (`a:fontRef`): white, most often.
 - The picture behind a slide, a layout or a master (`a:blipFill` of `p:bg`) is an element at the back, since decker's
   backgrounds are colors. A slide with a background of its own, or that hides the shapes of its master (`showMasterSp`), must
