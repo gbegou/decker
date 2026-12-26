@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use crate::place::{call, close, open, Place};
 
 /// What each test opens: a document, a chapter of it alone, a presentation and a Typst project.
+/// The paths have the separators of the system throughout, as the sentences that name them do.
 fn folders(place: &Place) -> [PathBuf; 4] {
     let (host, _) = place.host();
     let talk = place.path("Exposé");
@@ -20,8 +21,9 @@ fn folders(place: &Place) -> [PathBuf; 4] {
     };
     let thesis = place.path("Thèse");
     write(thesis.join("document.md"), "::: {.chapter file=\"chapters/tank.md\"}\n:::\n");
-    let tank = write(thesis.join("chapters/tank.md"), "+++\nmain = \"../document.md\"\n+++\n\n# Tank\n\nDeep.\n");
-    let project = write(place.path("projet/main.typ"), "Deep water.\n");
+    let tank =
+        write(thesis.join("chapters").join("tank.md"), "+++\nmain = \"../document.md\"\n+++\n\n# Tank\n\nDeep.\n");
+    let project = write(place.path("projet").join("main.typ"), "Deep water.\n");
     [thesis, tank, talk, project]
 }
 
