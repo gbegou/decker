@@ -114,7 +114,14 @@ fn picture() -> impl Strategy<Value = PictureBox> {
     let crop = proptest::option::of(Just(Crop { left: 1.0, bottom: 2.5, right: 0.0, top: 3.0 }));
     (one_of(&["wave.png", "my fig (1).pdf", ""]), text(), mask, crop, any::<bool>()).prop_map(
         |(source, caption, mask, crop, flip)| PictureBox {
-            picture: Picture { source, caption, label: None, alt: "A wave".into(), crop },
+            picture: Picture {
+                source,
+                caption,
+                label: None,
+                alt: "A wave".into(),
+                crop,
+                credit: decker_doc::CreditPlace::Hidden,
+            },
             mask,
             flip_horizontal: flip,
             flip_vertical: !flip,

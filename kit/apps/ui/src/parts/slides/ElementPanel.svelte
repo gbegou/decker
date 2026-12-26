@@ -17,6 +17,7 @@
   import type { ElementAttrs } from "../../wire/ElementAttrs";
   import type { Element } from "../../wire/Element";
   import type { ElementKind } from "../../wire/ElementKind";
+  import type { PictureInfo } from "../../wire/PictureInfo";
   import type { Rect } from "../../wire/Rect";
   import type { Size } from "../../wire/Size";
   import type { SlideCommand } from "../../wire/SlideCommand";
@@ -33,6 +34,7 @@
   import Builds from "./Builds.svelte";
   import CellPanel from "./CellPanel.svelte";
   import ChartTable from "./ChartTable.svelte";
+  import PictureCredit from "../inspect/PictureCredit.svelte";
   import PictureCut from "./PictureCut.svelte";
 
   interface Props {
@@ -49,6 +51,8 @@
     cell: CellPlace | null;
     /** The rank of the paragraph whose options are shown: that of the caret. */
     rank?: number;
+    /** What is known of the pictures of the presentation: captions and credits. */
+    pictures: PictureInfo[];
     /** Asks for the natural size of a picture. */
     measure: (source: string) => Promise<Size | null>;
     /** What can complete a name in a formula. */
@@ -63,7 +67,7 @@
     onundo: () => void;
     onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -200,6 +204,16 @@
         onchange={(seen) => changeKind({ ...picture, opacity: seen >= 100 ? null : Math.round(seen) / 100 })}
       />
     </label>
+    <PictureCredit
+      file={picture.picture.source}
+      {pictures}
+      captioned={picture.picture.caption.length > 0}
+      credit={picture.picture.credit}
+      onSlide={clicks !== null}
+      onchange={(info) => run({ type: "SetPictureInfo", value: info })}
+      oncaption={(shown) => run({ type: "ShowPictureCaption", value: shown })}
+      oncredit={(credit) => changeKind({ ...picture, picture: { ...picture.picture, credit } })}
+    />
     <PictureCut box={picture} {measure} {run} />
   {/if}
   {#if paragraph}

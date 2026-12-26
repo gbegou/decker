@@ -10,6 +10,7 @@ use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::picture_info::PictureInfo;
 use crate::properties::FileMetadata;
 
 /// The title block of a document, and what applies to the whole of it.
@@ -50,6 +51,9 @@ pub struct Metadata {
     /// The metadata of the files made of the document.
     #[serde(default)]
     pub file: FileMetadata,
+    /// What is known of the pictures, by file: captions and credits (see [`PictureInfo`]).
+    #[serde(default)]
+    pub pictures: Vec<PictureInfo>,
 }
 
 impl Metadata {

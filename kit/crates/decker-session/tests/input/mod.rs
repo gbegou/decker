@@ -503,6 +503,20 @@ fn a_block_is_put_after_the_caret_and_an_empty_paragraph_becomes_it() {
 }
 
 #[test]
+fn a_figure_of_a_picture_that_has_a_caption_starts_with_it() {
+    let head = "+++\n[[pictures]]\nfile = \"tank.svg\"\ncaption = \"The *tank*.\"\n+++\n\n";
+    let (_place, mut open) = open(&format!("{head}One.\n"));
+    for (source, caption) in [("wave.svg", ""), ("tank.svg", "The tank.")] {
+        caret_at(&mut open, 0, 4);
+        let picture = decker_doc::Picture { source: source.into(), ..decker_doc::Picture::default() };
+        let figure = decker_doc::Figure { pictures: vec![picture], ..decker_doc::Figure::default() };
+        open.input(Input::PutBlock(Box::new(BlockKind::Figure(figure)))).expect("put");
+        let BlockKind::Figure(figure) = &open.document().blocks()[1].kind else { panic!("a figure") };
+        assert_eq!(figure.caption.to_plain(), caption);
+    }
+}
+
+#[test]
 fn at_the_start_of_a_heading_a_block_is_put_before_it() {
     let contents = || Input::PutBlock(Box::new(BlockKind::Listing(decker_doc::Listing::Contents)));
     let (_place, mut open) = open("# One\n\nText.\n");

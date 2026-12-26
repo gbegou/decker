@@ -17,6 +17,7 @@ use crate::block::{BlockAttrs, BlockId, BlockKind};
 use crate::comment::CommentId;
 use crate::document::Position;
 use crate::meta::Metadata;
+use crate::picture_info::PictureChange;
 use crate::table::{Column, Merge};
 
 /// One command, with its arguments. Each variant is documented by the method of
@@ -234,6 +235,17 @@ pub enum Command {
     },
     /// [`Editor::set_metadata`].
     SetMetadata(Box<Metadata>),
+    /// [`Editor::set_picture_info`]: the caption and the credit of a picture, wherever it is used.
+    SetPictureInfo(Box<PictureChange>),
+    /// [`Editor::show_picture_caption`]: whether a figure prints the caption of a picture.
+    ShowPictureCaption {
+        /// The figure.
+        block: BlockId,
+        /// Which of its pictures, from 0.
+        picture: usize,
+        /// Printed, or not.
+        shown: bool,
+    },
     /// [`Editor::set_layout`].
     SetLayout(Box<Layout>),
     /// [`Editor::set_tracking`]: whether edits are recorded as tracked changes.
@@ -342,6 +354,8 @@ impl Editor<'_> {
             Command::ChangeAttrs { block, attrs } => self.change_attrs(block, attrs),
             Command::SetBlockLanguage { block, language } => self.set_block_language(block, language),
             Command::SetLabel { block, picture, label } => self.set_label(block, picture, label.as_deref()),
+            Command::SetPictureInfo(info) => self.set_picture_info(*info),
+            Command::ShowPictureCaption { block, picture, shown } => self.show_picture_caption(block, picture, shown),
             other => self.run_more(other),
         }
     }

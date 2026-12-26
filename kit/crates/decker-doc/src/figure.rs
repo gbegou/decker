@@ -10,6 +10,8 @@ use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::picture_info::CreditPlace;
+
 /// A figure: one picture, or several side by side as panels (a), (b)…, with a caption for
 /// the whole.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -38,6 +40,10 @@ pub struct Picture {
     pub alt: String,
     /// What is cut off the picture; `None` shows all of it.
     pub crop: Option<Crop>,
+    /// Where its credit is printed here. The credit itself is the picture's, wherever it is used:
+    /// see [`crate::PictureInfo`].
+    #[serde(default)]
+    pub credit: CreditPlace,
 }
 
 /// The ending of the name of a drawing's folder.

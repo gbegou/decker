@@ -89,6 +89,7 @@ decide nothing about a document: they send what the person did and draw the answ
 |---|---|
 | [From a key to the page](architecture/typing.md) | the road of an edit, the messages, the session, the typesetting; long documents, numbers that wait, borrowed fonts |
 | [Labels, and what is under the hood](architecture/labels.md) | the labels a person sets, the names decker proposes, the exports shown in the window |
+| [Pictures: their caption and their credit](architecture/pictures.md) | what is kept with a picture wherever it is used, and what a figure or a slide prints of it |
 | [Where things live](architecture/state.md) | who holds the document, the selection, the settings; saving in short; how each app starts |
 | [The apps and their windows](architecture/apps.md) | the folders of the front end, several windows on one document, the managers of entries and notations |
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, visibility, layouts |

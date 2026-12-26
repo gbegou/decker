@@ -3,7 +3,7 @@
 //! Every element and slide gets a new id here, from the presentation being built: ids
 //! are not saved.
 
-use decker_doc::{Author, Column, Crop, Merge, Metadata, Picture, Table};
+use decker_doc::{Author, Column, CreditPlace, Crop, Merge, Metadata, Picture, Table};
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Paint, Text};
 
@@ -164,6 +164,7 @@ impl Reader<'_> {
             numbers_on_demand: false,
             hide_authors: record.hide_authors,
             file: record.file.into(),
+            pictures: record.pictures.into_iter().map(|entry| entry.read(self.names)).collect(),
         };
         self.presentation.settings = Settings {
             size: Size { width: record.width, height: record.height },
@@ -312,8 +313,14 @@ impl Reader<'_> {
             _ => return Err(FormatError::Mask(record.mask)),
         };
         let crop = record.crop.map(|[left, bottom, right, top]| Crop { left, bottom, right, top });
-        let picture =
-            Picture { source: record.source, caption: self.text(&record.caption), label: None, alt: record.alt, crop };
+        let picture = Picture {
+            source: record.source,
+            caption: self.text(&record.caption),
+            label: None,
+            alt: record.alt,
+            crop,
+            credit: CreditPlace::of_word(&record.credit),
+        };
         Ok(PictureBox {
             picture,
             mask,

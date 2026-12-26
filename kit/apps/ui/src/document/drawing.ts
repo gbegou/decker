@@ -3,12 +3,11 @@
 // A drawing is a figure whose picture is a folder ending in `.drawing`, holding a
 // presentation of one slide (see `decker_doc::Picture::is_drawing` on the Rust side).
 // It is edited with the canvas of decker Stage, in a session of its own; these
-// functions say which figure is one, what to put in the document for a new one, and
+// functions say which figure is one, and
 // the command that resizes the drawing's area.
 
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
-import type { BlockKind } from "../wire/BlockKind";
 import type { Selection } from "../wire/Selection";
 import type { Settings } from "../wire/Settings";
 import type { SlideCommand } from "../wire/SlideCommand";
@@ -46,11 +45,6 @@ export function figureCandidate(selection: Selection | null | undefined): BlockI
   return part === "Caption" || part === "Picture" ? selection.value.focus.block : null;
 }
 
-/** The figure to put in the document for a drawing: as for a picture, with no caption yet. */
-export function drawingFigure(source: string): BlockKind {
-  const picture = { source, caption: [], label: null, alt: "", crop: null };
-  return { type: "Figure", value: { pictures: [picture], caption: [], width: null } };
-}
 
 /** A side typed by the person, made whole and kept between the smallest and largest. */
 export function side(typed: number): number | null {

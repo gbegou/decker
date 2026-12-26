@@ -11,6 +11,8 @@
 //!   [`LAYER_MARGIN`] around it (what an element draws may go beyond its frame). It has
 //!   one picture for each of its *states*: what it draws besides where it is (its size,
 //!   its colors, the parts that have come);
+//! - the credits printed at the edge of the slide, with the elements that do not change in front of
+//!   the others;
 //! - the notes at the foot of the slide, last, when it has any: one picture for each
 //!   click that shows others. The elements only mark them.
 //!
@@ -150,6 +152,8 @@ impl Writer<'_> {
             }
             rank += 1;
         }
+        // In front of everything, where they are read whatever comes.
+        waiting |= self.foot_credits(&scene, slide, &mut still);
         if waiting {
             self.still_layer(&scene, slide, rank, still, out);
             rank += 1;

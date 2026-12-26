@@ -6,11 +6,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{Block, BlockId, BlockKind, Code, Document, Equation, Figure, Heading, Listing, Part, Theorem};
+use decker_doc::{
+    Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading, Listing, Part, Theorem,
+};
 use decker_text::nesting::brackets;
 
 use super::inline::{with_change, wrap};
-use super::{language_call, math, Writer, DEFINITIONS_NAME};
+use super::{credit_line, language_call, math, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
 
 /// How many brackets inside one another raw Typst may have.
@@ -250,6 +252,11 @@ impl Writer<'_> {
             if let Some(crop) = picture.crop {
                 let cut = [("left", crop.left), ("bottom", crop.bottom), ("right", crop.right), ("top", crop.top)];
                 call = call.named("crop", Value::dict(cut.map(|(side, points)| (side, Value::Pt(points)))));
+            }
+            if let Some(credit) =
+                self.document.meta.credit(&picture.source).filter(|_| picture.credit != CreditPlace::Hidden)
+            {
+                call = Call::new("decker.credited").arg(call).arg(credit_line(credit));
             }
             // The picture is in a box that says which block it is: a picture on the page
             // does not say where in the source it comes from.

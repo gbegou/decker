@@ -9,8 +9,8 @@
 use typst_syntax::ast::{self, AstNode};
 
 use decker_doc::{
-    Author, BlockAttrs, BlockKind, Code, Column, Crop, Equation, Figure, Listing, Merge, Picture, Quote, Styled, Table,
-    Theorem,
+    Author, BlockAttrs, BlockKind, Code, Column, CreditPlace, Crop, Equation, Figure, Listing, Merge, Picture, Quote,
+    Styled, Table, Theorem,
 };
 use decker_text::{Change, Revision, Text};
 
@@ -231,7 +231,14 @@ impl Importer<'_> {
                 _ => None,
             };
             let caption = self.caption(&panel);
-            found.push(Picture { source, alt, label, caption, crop: named(&facts, "crop").map(crop) });
+            found.push(Picture {
+                source,
+                alt,
+                label,
+                caption,
+                crop: named(&facts, "crop").map(crop),
+                credit: CreditPlace::Hidden,
+            });
         }
         let width = named(args, "width").and_then(share);
         Some(BlockKind::Figure(Figure { pictures: found, caption: self.caption(args), width }))

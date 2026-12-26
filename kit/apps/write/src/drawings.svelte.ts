@@ -3,7 +3,7 @@
 // (Drawing.svelte), which takes the place of the pages until it is closed.
 
 import type { Backend } from "$ui/backend/backend";
-import { drawingFigure } from "$ui/document/drawing";
+import { figureOf } from "$ui/document/figures";
 import type { OpenDocument } from "$ui/document/open.svelte";
 import type { FileWork } from "$ui/session/fileWork.svelte";
 import { OpenPresentation } from "$ui/slides/open.svelte";
@@ -30,7 +30,7 @@ export class Drawings {
   async insert(): Promise<void> {
     await this.work.attempt(async () => {
       const source = await this.document.addDrawing();
-      this.document.input({ type: "PutBlock", value: drawingFigure(source) });
+      this.document.input({ type: "PutBlock", value: figureOf(source) });
       await this.edit(source);
     });
   }

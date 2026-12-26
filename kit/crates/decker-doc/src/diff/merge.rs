@@ -30,6 +30,7 @@ use crate::comment_ids::SharedIds;
 use crate::document::Document;
 use crate::meta::Metadata;
 use crate::operation::Operation;
+use crate::picture_info::PictureInfo;
 
 /// What [`merge`] gives.
 #[derive(Debug, Clone, PartialEq)]
@@ -122,6 +123,19 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
     Merged { document, conflicts: conflicts.len(), conflict_files }
 }
 
+/// What is known of the pictures, picture by picture: theirs where they changed it, else ours.
+fn pictures(base: &[PictureInfo], ours: &[PictureInfo], theirs: &[PictureInfo]) -> Vec<PictureInfo> {
+    let of = |infos: &[PictureInfo], file: &str| infos.iter().find(|info| info.file == file).cloned();
+    let mut merged = Metadata { pictures: ours.to_vec(), ..Metadata::default() };
+    for file in base.iter().chain(theirs).map(|info| &info.file) {
+        let new = of(theirs, file);
+        if new != of(base, file) {
+            merged.set_picture(new.unwrap_or_else(|| PictureInfo { file: file.clone(), ..PictureInfo::default() }));
+        }
+    }
+    merged.pictures
+}
+
 /// The file of the chapter a block is in, when that chapter has one.
 fn kept_in(document: &Document, block: BlockId) -> Option<&str> {
     let rank = document.index_of(block)?;
@@ -149,8 +163,10 @@ fn title_block(base: &Metadata, ours: &Metadata, theirs: &Metadata) -> Metadata 
         track_changes,
         numbers_on_demand,
         hide_authors,
-        file
+        file,
+        pictures
     );
+    meta.pictures = pictures(&base.pictures, &ours.pictures, &theirs.pictures);
     // Authors point at their institutions by rank: the two lists go together.
     if theirs.authors != base.authors || theirs.affiliations != base.affiliations {
         meta.authors.clone_from(&theirs.authors);
@@ -325,6 +341,23 @@ mod tests {
         let merged = merge(&base, &ours, &theirs).document.meta;
         assert_eq!(merged.title.to_plain(), "Tides");
         assert_eq!((merged.authors, merged.hide_authors), (ours.meta.authors, true));
+    }
+
+    #[test]
+    fn the_credits_two_people_wrote_for_two_pictures_are_both_kept() {
+        let credited = |document: &mut Document, file: &str, author: &str| {
+            let credit = crate::Credit { author: author.into(), ..crate::Credit::default() };
+            document.meta.set_picture(crate::PictureInfo { file: file.into(), credit, ..Default::default() });
+        };
+        let mut base = document(&["One."]);
+        credited(&mut base, "a.png", "Ana");
+        let (mut ours, mut theirs) = (base.clone(), base.clone());
+        credited(&mut ours, "b.png", "Ben");
+        credited(&mut theirs, "c.png", "Cleo");
+        theirs.meta.set_picture(crate::PictureInfo { file: "a.png".into(), ..Default::default() });
+        let merged = merge(&base, &ours, &theirs).document.meta;
+        let files: Vec<&str> = merged.pictures.iter().map(|info| info.file.as_str()).collect();
+        assert_eq!(files, ["b.png", "c.png"]);
     }
 
     /// The words of the paragraphs of a document.

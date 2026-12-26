@@ -9,6 +9,7 @@ import type { Direction } from "./Direction";
 import type { Layout } from "./Layout";
 import type { Merge } from "./Merge";
 import type { Metadata } from "./Metadata";
+import type { PictureChange } from "./PictureChange";
 import type { Position } from "./Position";
 import type { Query } from "./Query";
 import type { Scope } from "./Scope";
@@ -255,7 +256,19 @@ id: CommentId,
 /**
  * Resolved, or open again.
  */
-resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean } | { "type": "SetNumbersOnDemand", "value": boolean } | { "type": "KeepInFiles", "value": { 
+resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetPictureInfo", "value": PictureChange } | { "type": "ShowPictureCaption", "value": { 
+/**
+ * The figure.
+ */
+block: BlockId, 
+/**
+ * Which of its pictures, from 0.
+ */
+picture: number, 
+/**
+ * Printed, or not.
+ */
+shown: boolean, } } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean } | { "type": "SetNumbersOnDemand", "value": boolean } | { "type": "KeepInFiles", "value": { 
 /**
  * The headings of the chapters; none means all the chapters of the document.
  */

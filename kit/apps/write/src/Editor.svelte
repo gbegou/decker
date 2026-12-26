@@ -7,7 +7,8 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
   import type { Backend } from "$ui/backend/backend";
-  import { loadFonts } from "$ui/document/fonts.svelte";
+  import { figureOf } from "$ui/document/figures";
+import { loadFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
@@ -335,8 +336,7 @@
   async function insertFigure(): Promise<void> {
     const source = await choosePanel();
     if (source !== null) {
-      const picture = { source, caption: [], label: null, alt: "", crop: null };
-      document.input({ type: "PutBlock", value: { type: "Figure", value: { pictures: [picture], caption: [], width: null } } });
+      document.input({ type: "PutBlock", value: figureOf(source) });
       view.inspector = true;
     }
     pages?.focus();

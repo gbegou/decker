@@ -34,6 +34,7 @@
 //! | `geometry.rs` | where the letters of their texts are, for the caret |
 
 mod alone;
+mod credits;
 mod elements;
 mod frames;
 mod geometry;
@@ -51,6 +52,8 @@ mod tests;
 mod tests_builds;
 #[cfg(test)]
 mod tests_colors;
+#[cfg(test)]
+mod tests_credits;
 
 use std::collections::BTreeMap;
 use std::ops::Range;

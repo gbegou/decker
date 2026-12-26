@@ -27,6 +27,9 @@ use crate::on_disk::{main_name, Changed, OnDisk};
 use crate::others::Others;
 use crate::places::Places;
 
+/// What a refusal calls the captions and the credits of the pictures (see [`EditError::InMain`]).
+const PICTURES: &str = "the credits of the pictures";
+
 /// What a chapter open alone has around it.
 #[derive(Debug)]
 pub(super) struct Alone {
@@ -174,6 +177,11 @@ impl OpenDocument {
         let what = match command {
             Command::SetMetadata(_) => "the title block",
             Command::ReplaceInTitleBlock { .. } => "the title block",
+            Command::SetPictureInfo(_) => PICTURES,
+            // Its words would go to the picture, which the file of the document keeps.
+            Command::ShowPictureCaption { block, picture, shown: false } if !self.caption_kept(*block, *picture) => {
+                PICTURES
+            }
             Command::SetLayout(_) => "the layout",
             Command::SetTracking(_) => "whether changes are tracked",
             Command::SetNumbersOnDemand(_) => "when the numbers are updated",
@@ -186,6 +194,13 @@ impl OpenDocument {
             _ => return Ok(()),
         };
         Err(EditError::InMain(what))
+    }
+
+    /// Whether the picture of a figure has a caption of its own, beside the words under the figure.
+    fn caption_kept(&self, block: BlockId, rank: usize) -> bool {
+        let Some(BlockKind::Figure(figure)) = self.document.block(block).map(|found| &found.kind) else { return false };
+        let info = figure.pictures.get(rank).and_then(|picture| self.document.meta.picture(&picture.source));
+        info.is_some_and(|info| !info.caption.is_empty())
     }
 
     /// Refuses a label that another chapter has, and the change of one that another refers to: its

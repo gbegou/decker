@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use decker_doc::PictureInfo;
 use decker_text::{InlineKind, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -46,6 +47,8 @@ pub struct Brought {
     /// A file of entries to add to the bibliography of the presentation they go to, when it
     /// has none to put the entries they cite in.
     pub bibliography: Option<String>,
+    /// What is known of the pictures they show: captions and credits.
+    pub pictures: Vec<PictureInfo>,
 }
 
 impl Brought {
@@ -60,7 +63,8 @@ impl Brought {
         let of_layouts: BTreeSet<&str> = layouts.iter().filter_map(|layout| layout.theme.as_deref()).collect();
         let needed = |theme: &&Theme| used.contains(theme.name.as_str()) || of_layouts.contains(theme.name.as_str());
         let themes = presentation.themes().iter().filter(needed).cloned().collect();
-        Brought { themes, size: presentation.settings.size, layouts, slides, bibliography: None }
+        Brought { themes, size: presentation.settings.size, layouts, slides, bibliography: None, pictures: Vec::new() }
+            .knowing(presentation)
     }
 
     /// The design of a presentation: every layout and theme, no slide.
@@ -71,13 +75,24 @@ impl Brought {
             themes: presentation.themes().to_vec(),
             size: presentation.settings.size,
             bibliography: None,
+            pictures: Vec::new(),
         }
+        .knowing(presentation)
+    }
+
+    /// The same, with what `presentation` knows of the pictures shown.
+    fn knowing(mut self, presentation: &Presentation) -> Brought {
+        let files = self.needs().files;
+        let known = presentation.meta.pictures.iter().filter(|info| files.contains(&info.file));
+        self.pictures = known.cloned().collect();
+        self
     }
 
     /// A presentation of this design with no slide: what a file of layouts holds.
     pub fn into_presentation(self) -> Presentation {
         let mut presentation = Presentation::new();
         presentation.settings.size = self.size;
+        presentation.meta.pictures = self.pictures;
         // The ids of the elements are those of the other presentation: new ones are given, or
         // those of the first slide added would be taken already.
         for mut theme in self.themes {
@@ -114,6 +129,11 @@ impl Brought {
     /// [`Needs::quoted`]).
     pub fn rename_files(&mut self, names: &BTreeMap<String, String>) {
         self.elements_mut().for_each(|elements| rename_files(elements, names));
+        for info in &mut self.pictures {
+            if let Some(new) = names.get(&info.file) {
+                info.file.clone_from(new);
+            }
+        }
     }
 
     /// Gives entries other keys, wherever they are cited (see [`Needs::entries`]).

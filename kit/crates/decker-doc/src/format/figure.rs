@@ -18,6 +18,7 @@ use decker_text::Text;
 
 use crate::block::{BlockAttrs, BlockKind};
 use crate::figure::{Crop, Figure, Picture};
+use crate::picture_info::CreditPlace;
 
 use super::blocks::{Draft, Reader};
 use super::containers::fenced;
@@ -61,10 +62,13 @@ pub(super) fn write(figure: &Figure, block: &BlockAttrs) -> Vec<String> {
     fenced(&attrs, lines)
 }
 
-/// Adds what a picture has of its own: its description and what is cut off it.
+/// Adds what a picture has of its own: its description, where its credit is printed, what is cut off it.
 fn picture_attrs(picture: &Picture, attrs: &mut Attrs) {
     if !picture.alt.is_empty() {
         attrs.pair("alt", &picture.alt);
+    }
+    if picture.credit != CreditPlace::Hidden {
+        attrs.pair("credit", picture.credit.word());
     }
     if let Some(crop) = &picture.crop {
         attrs.pair("trim", &format!("{} {} {} {}", crop.left, crop.bottom, crop.right, crop.top));
@@ -143,6 +147,7 @@ fn picture_of(parsed: &PictureLine, panel: bool) -> Picture {
         // `fig-alt` is the name some other tools give it.
         alt: attrs.get("alt").or(attrs.get("fig-alt")).unwrap_or_default().to_string(),
         crop: attrs.get("trim").and_then(read_crop),
+        credit: CreditPlace::of_word(attrs.get("credit").unwrap_or_default()),
     }
 }
 

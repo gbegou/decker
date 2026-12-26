@@ -42,6 +42,7 @@ use crate::comment::{Comment, CommentId, Message};
 use crate::document::Document;
 use crate::layout_proposal::LayoutProposal;
 use crate::meta::{Author, Metadata};
+use crate::picture_info::PictureEntry;
 use crate::properties::FileMetadataEntry;
 
 /// The line before and after the header.
@@ -99,6 +100,9 @@ struct Header {
     /// The metadata of the files made of the document.
     #[serde(skip_serializing_if = "is_default")]
     file: FileMetadataEntry,
+    /// What is known of the pictures.
+    #[serde(skip_serializing_if = "is_default")]
+    pictures: Vec<PictureEntry>,
     /// The layout: its base and what differs from it. `toml::Table` is TOML that is not
     /// read into a structure yet; `decker-layout` does that.
     #[serde(skip_serializing_if = "is_default")]
@@ -236,6 +240,7 @@ pub(super) fn write(document: &Document, comments: &[Comment]) -> Result<String,
         summary: markdown::write(&meta.summary),
         authors: meta.authors.iter().map(author_entry).collect(),
         file: (&meta.file).into(),
+        pictures: meta.pictures.iter().map(PictureEntry::from).collect(),
         layout,
         comments: comments.iter().map(comment_entry).collect(),
         proposals: document.proposals.clone(),
@@ -307,6 +312,7 @@ pub(super) fn read(source: &str, names: &Names) -> Result<Read, FormatError> {
         numbers_on_demand: header.numbers_on_demand,
         hide_authors: header.hide_authors,
         file: header.file.into(),
+        pictures: header.pictures.into_iter().map(|entry| entry.read(names)).collect(),
     };
     let layout = Layout::from_table(&header.layout)?;
     let comments = header.comments.into_iter().map(comment).collect();

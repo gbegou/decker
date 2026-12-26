@@ -12,6 +12,7 @@ import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { nameOf } from "../settings/settings";
 import { say } from "../words/words";
+import { figureOf } from "./figures";
 import type { Access } from "../wire/Access";
 import type { VersionId } from "../wire/VersionId";
 import type { Block } from "../wire/Block";
@@ -296,8 +297,7 @@ export class OpenDocument extends DocumentCalls {
   async pastePicture(picture: Blob, name = ""): Promise<void> {
     const bytes = new Uint8Array(await picture.arrayBuffer());
     const source = await this.addPictureData(pictureName(name, picture.type), base64Of(bytes));
-    const pictures = [{ source, caption: [], label: null, alt: "", crop: null }];
-    this.input({ type: "PutBlock", value: { type: "Figure", value: { pictures, caption: [], width: null } } });
+    this.input({ type: "PutBlock", value: figureOf(source) });
   }
 
   /**

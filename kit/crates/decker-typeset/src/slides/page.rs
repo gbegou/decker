@@ -115,6 +115,7 @@ impl Writer<'_> {
             for element in &slide.elements {
                 self.element(&scene, element, None, &mut body);
             }
+            self.foot_credits(&scene, slide, &mut body);
             // The bookmarks are given once a slide, on its first page.
             let marks = if rank == 0 { self.marks(slide) } else { Vec::new() };
             let call = match self.options.pages {

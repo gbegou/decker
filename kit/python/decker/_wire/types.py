@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "740ce86f1d814553"
+SCHEMA_FINGERPRINT = "ee40f233cedf6ac7"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2235,6 +2235,22 @@ class Command_SetMetadata(t.TypedDict):
     value: "Metadata"
 
 
+class Command_SetPictureInfo(t.TypedDict):
+    type: t.Literal["SetPictureInfo"]
+    value: "PictureChange"
+
+
+class Command_ShowPictureCaption_Value(t.TypedDict):
+    block: "BlockId"
+    picture: int
+    shown: bool
+
+
+class Command_ShowPictureCaption(t.TypedDict):
+    type: t.Literal["ShowPictureCaption"]
+    value: "Command_ShowPictureCaption_Value"
+
+
 class Command_SetLayout(t.TypedDict):
     type: t.Literal["SetLayout"]
     value: "Layout"
@@ -2318,7 +2334,7 @@ class Command_ReplaceInTitleBlock(t.TypedDict):
     value: "Command_ReplaceInTitleBlock_Value"
 
 
-Command = t.Union["Command_Insert", "Command_Replace", "Command_Delete", "Command_Restyle", "Command_Split", "Command_JoinBackward", "Command_JoinForward", "Command_Reshape", "Command_Indent", "Command_InsertBlock", "Command_RemoveBlock", "Command_MoveBlock", "Command_DeleteBetween", "Command_ChangeBlock", "Command_ChangeAttrs", "Command_SetLabel", "Command_SetBlockLanguage", "Command_InsertRow", "Command_InsertColumn", "Command_RemoveRow", "Command_RemoveColumn", "Command_MergeCells", "Command_UnmergeCells", "Command_SetColumn", "Command_SetHeaderRows", "Command_Decide", "Command_AddComment", "Command_RemoveComment", "Command_Reply", "Command_SetResolved", "Command_SetMetadata", "Command_SetLayout", "Command_SetTracking", "Command_SetNumbersOnDemand", "Command_KeepInFiles", "Command_KeepInMain", "Command_RenameChapterFile", "Command_ReplaceFound", "Command_RenameCitations", "Command_RenameNotation", "Command_ReplaceAll", "Command_ReplaceInTitleBlock"]
+Command = t.Union["Command_Insert", "Command_Replace", "Command_Delete", "Command_Restyle", "Command_Split", "Command_JoinBackward", "Command_JoinForward", "Command_Reshape", "Command_Indent", "Command_InsertBlock", "Command_RemoveBlock", "Command_MoveBlock", "Command_DeleteBetween", "Command_ChangeBlock", "Command_ChangeAttrs", "Command_SetLabel", "Command_SetBlockLanguage", "Command_InsertRow", "Command_InsertColumn", "Command_RemoveRow", "Command_RemoveColumn", "Command_MergeCells", "Command_UnmergeCells", "Command_SetColumn", "Command_SetHeaderRows", "Command_Decide", "Command_AddComment", "Command_RemoveComment", "Command_Reply", "Command_SetResolved", "Command_SetMetadata", "Command_SetPictureInfo", "Command_ShowPictureCaption", "Command_SetLayout", "Command_SetTracking", "Command_SetNumbersOnDemand", "Command_KeepInFiles", "Command_KeepInMain", "Command_RenameChapterFile", "Command_ReplaceFound", "Command_RenameCitations", "Command_RenameNotation", "Command_ReplaceAll", "Command_ReplaceInTitleBlock"]
 
 
 class Comment(t.TypedDict):
@@ -2378,6 +2394,15 @@ class Counts(t.TypedDict):
 
 
 Cover = t.Literal["Nothing", "Black", "White"]
+
+
+class Credit(t.TypedDict):
+    author: str
+    license: str
+    link: str
+
+
+CreditPlace = t.Literal["Hidden", "Under", "Corner", "Footer"]
 
 
 class Crop(t.TypedDict):
@@ -4033,6 +4058,7 @@ class _Metadata_Optional(t.TypedDict, total=False):
     file: "FileMetadata"
     hide_authors: bool
     numbers_on_demand: bool
+    pictures: t.List["PictureInfo"]
 
 
 class Metadata(_Metadata_Optional):
@@ -4659,6 +4685,7 @@ PersonSaid = t.Literal["Once", "WhileRunning", "No"]
 
 
 class _Picture_Optional(t.TypedDict, total=False):
+    credit: "CreditPlace"
     crop: t.Optional["Crop"]
     label: t.Optional[str]
 
@@ -4679,6 +4706,24 @@ class PictureBox(_PictureBox_Optional):
     flip_vertical: bool
     mask: "Mask"
     picture: "Picture"
+
+
+class _PictureChange_Optional(t.TypedDict, total=False):
+    author: t.Optional[str]
+    caption: t.Optional["Text"]
+    file: str
+    license: t.Optional[str]
+    link: t.Optional[str]
+
+
+class PictureChange(_PictureChange_Optional):
+    pass
+
+
+class PictureInfo(t.TypedDict):
+    caption: "Text"
+    credit: "Credit"
+    file: str
 
 
 class Place_Document(t.TypedDict):
@@ -6246,12 +6291,22 @@ class SlideCommand_SetMetadata(t.TypedDict):
     value: "Metadata"
 
 
+class SlideCommand_SetPictureInfo(t.TypedDict):
+    type: t.Literal["SetPictureInfo"]
+    value: "PictureChange"
+
+
+class SlideCommand_ShowPictureCaption(t.TypedDict):
+    type: t.Literal["ShowPictureCaption"]
+    value: bool
+
+
 class SlideCommand_Review(t.TypedDict):
     type: t.Literal["Review"]
     value: "ReviewCommand"
 
 
-SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetRowHeight", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeFields", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata", "SlideCommand_Review"]
+SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetRowHeight", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeFields", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata", "SlideCommand_SetPictureInfo", "SlideCommand_ShowPictureCaption", "SlideCommand_Review"]
 
 
 class SlideComment(t.TypedDict):

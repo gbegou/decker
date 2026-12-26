@@ -1,6 +1,7 @@
 // What the panel of a figure works out: the crop of a picture as its four fields give
 // it, and a new panel of a figure.
 
+import type { BlockKind } from "../wire/BlockKind";
 import type { Crop } from "../wire/Crop";
 import type { Picture } from "../wire/Picture";
 
@@ -27,7 +28,12 @@ export function cropField(crop: Crop | null, side: Side): string {
   return value === 0 ? "" : String(value);
 }
 
-/** A new panel of a figure, showing a picture of the document's folder. */
-export function panelOf(source: string): Picture {
-  return { source, caption: [], label: null, alt: "", crop: null };
+/** A picture of a figure or a panel of one, with nothing said of it yet: a file of the document's folder. */
+export function pictureOf(source: string): Picture {
+  return { source, caption: [], label: null, alt: "", crop: null, credit: "Hidden" };
+}
+
+/** A new figure of one picture of the document's folder, with no caption yet. */
+export function figureOf(source: string): BlockKind {
+  return { type: "Figure", value: { pictures: [pictureOf(source)], caption: [], width: null } };
 }

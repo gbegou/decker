@@ -203,11 +203,22 @@ impl OpenDocument {
         self.document.blocks().get(rank).map(|block| block.id)
     }
 
+    /// Gives a new figure of one picture the caption known of that picture, to start from: it is one the
+    /// document has already, elsewhere.
+    fn caption_known(&self, kind: &mut BlockKind) {
+        let BlockKind::Figure(figure) = kind else { return };
+        if let ([picture], true) = (figure.pictures.as_slice(), figure.caption.is_empty()) {
+            let known = self.document.meta.picture(&picture.source);
+            figure.caption = known.map(|info| info.caption.clone()).unwrap_or_default();
+        }
+    }
+
     /// Adds a block after the one the selection is in, or before it when the caret is at its
     /// start, and selects it: the caret goes
     /// in its first text, or the block is selected as a whole when it has none (an
     /// equation). An empty paragraph is not left above the new block: it becomes it.
-    pub(super) fn put_block(&mut self, kind: BlockKind) -> Result<bool, EditError> {
+    pub(super) fn put_block(&mut self, mut kind: BlockKind) -> Result<bool, EditError> {
+        self.caption_known(&mut kind);
         let here = match &self.selection {
             Selection::Nothing => self.document.blocks().last().map(|block| block.id),
             Selection::Block(block) => Some(*block),

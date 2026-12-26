@@ -10,7 +10,7 @@
 //! when that has one already or is not there, with the next one (a table's caption is
 //! often above it). The words "Figure 2:" are taken off: decker prints them.
 
-use decker_doc::{BlockAttrs, BlockKind, Code, Crop, Equation, Figure, Paragraph, Picture};
+use decker_doc::{BlockAttrs, BlockKind, Code, CreditPlace, Crop, Equation, Figure, Paragraph, Picture};
 use decker_text::{Inline, InlineKind, Text};
 use roxmltree::Node;
 
@@ -171,7 +171,7 @@ impl Importer<'_> {
         });
         // decker's export describes a picture without words of its own by its file.
         let alt = if drawing.description == drawing.name { String::new() } else { drawing.description.clone() };
-        let picture = Picture { source, caption: Text::new(), label: None, alt, crop };
+        let picture = Picture { source, caption: Text::new(), label: None, alt, crop, credit: CreditPlace::Hidden };
         Some((picture, natural.0 * (1.0 - left - right)))
     }
 

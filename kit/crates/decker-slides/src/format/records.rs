@@ -19,7 +19,7 @@
 //! which fields mean something. It is plainer to read than one structure per kind, and
 //! the file stays flat.
 
-use decker_doc::{Align, FileMetadataEntry};
+use decker_doc::{Align, FileMetadataEntry, PictureEntry};
 use serde::{Deserialize, Serialize};
 
 use super::review::{CommentRecord, ProposalRecord};
@@ -94,6 +94,9 @@ pub(super) struct FileRecord {
     /// The metadata of its PDFs; what is left out is as the title block.
     #[serde(skip_serializing_if = "is_default")]
     pub file: FileMetadataEntry,
+    /// What is known of the pictures, by file.
+    #[serde(skip_serializing_if = "is_default")]
+    pub pictures: Vec<PictureEntry>,
     /// The authors, in the order printed.
     #[serde(skip_serializing_if = "is_default")]
     pub authors: Vec<AuthorRecord>,
@@ -571,6 +574,9 @@ pub(super) struct ElementRecord {
     /// Picture: what is cut off each side, `[left, bottom, right, top]` in points.
     #[serde(skip_serializing_if = "is_default")]
     pub crop: Option<[f64; 4]>,
+    /// Picture: where its credit is printed, `under`, `corner` or `footer`; nothing for nowhere.
+    #[serde(skip_serializing_if = "is_default")]
+    pub credit: String,
     /// Picture: `ellipse`, or `rounded` with `radius`; nothing for a rectangle.
     #[serde(skip_serializing_if = "is_default")]
     pub mask: String,

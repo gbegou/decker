@@ -107,6 +107,7 @@
           {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)}
           cell={cellOf(presentation.selection)}
           rank={paragraphOf(presentation.selection)}
+          pictures={presentation.model?.meta.pictures ?? []}
           measure={(source) => presentation.pictureSize(source)}
           onundo={() => presentation.undo()}
           onredo={() => presentation.redo()}

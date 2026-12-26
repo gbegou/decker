@@ -7,6 +7,8 @@
 
 use std::collections::BTreeMap;
 
+use decker_doc::PictureInfo;
+
 use super::follow::{follow, with_followers};
 use super::slides::refresh;
 use super::{transaction, Change, EditError, Editor, Selection};
@@ -170,12 +172,18 @@ fn main_theme(presentation: &Presentation) -> Option<String> {
 }
 
 impl Editor<'_> {
-    /// What adds a file of entries to those the presentation names, unless it does already.
-    fn naming(&self, file: Option<String>) -> Option<Operation> {
+    /// What adds a file of entries to those the presentation names, and what is known of the pictures
+    /// brought; `None` when all of it is there already. A picture known here keeps what is said
+    /// of it here.
+    fn naming(&self, file: Option<String>, pictures: Vec<PictureInfo>) -> Option<Operation> {
         let mut meta = self.presentation.meta.clone();
-        let new = file.filter(|file| !meta.bibliography.contains(file))?;
-        meta.bibliography.push(new);
-        Some(Operation::SetMetadata { meta: Box::new(meta) })
+        meta.bibliography.extend(file.filter(|file| !self.presentation.meta.bibliography.contains(file)));
+        for info in pictures {
+            if meta.picture(&info.file).is_none() {
+                meta.set_picture(info);
+            }
+        }
+        (meta != self.presentation.meta).then(|| Operation::SetMetadata { meta: Box::new(meta) })
     }
 
     /// Inserts slides brought from another presentation after those selected (or at the
@@ -207,7 +215,7 @@ impl Editor<'_> {
         let mut ours = self.presentation.clone();
         ours.apply_all(transaction("", arrived.operations.clone()))?;
         let mut operations = arrived.operations;
-        operations.extend(self.naming(brought.bibliography.take()));
+        operations.extend(self.naming(brought.bibliography.take(), std::mem::take(&mut brought.pictures)));
         let mut ids = Vec::new();
         for (offset, mut slide) in brought.slides.into_iter().enumerate() {
             slide.id = SlideId(self.presentation.fresh_id());
@@ -249,7 +257,8 @@ impl Editor<'_> {
         // Everything of the old design goes out, then the new one comes in: a name may go
         // from a theme to a layout.
         let mut kept: Vec<Layout> = Vec::new();
-        let mut operations: Vec<Operation> = self.naming(brought.bibliography.clone()).into_iter().collect();
+        let mut operations: Vec<Operation> =
+            self.naming(brought.bibliography.take(), std::mem::take(&mut brought.pictures)).into_iter().collect();
         for layout in self.presentation.layouts() {
             operations.push(Operation::RemoveLayout { name: layout.name.clone() });
             if !replaced(&layout.name) {

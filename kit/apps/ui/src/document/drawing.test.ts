@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { Block } from "../wire/Block";
 import type { Settings } from "../wire/Settings";
-import { drawingFigure, drawingOf, figureCandidate, isDrawing, MAX_SIDE, MIN_SIDE, resized } from "./drawing";
+import { drawingOf, figureCandidate, isDrawing, MAX_SIDE, MIN_SIDE, resized } from "./drawing";
+import { figureOf } from "./figures";
 
 /** A block of a kind, with usual attributes. */
 const block = (kind: Block["kind"]): Block => ({
@@ -22,10 +23,9 @@ test("only a folder whose name ends in .drawing is a drawing", () => {
 });
 
 test("the drawing of a block is that of a figure that has one", () => {
-  const figure = drawingFigure("figures/drawing-1.drawing");
+  const figure = figureOf("figures/drawing-1.drawing");
   expect(drawingOf(block(figure))).toBe("figures/drawing-1.drawing");
-  const picture = { source: "tank.png", caption: [], label: null, alt: "", crop: null };
-  expect(drawingOf(block({ type: "Figure", value: { pictures: [picture], caption: [], width: null } }))).toBeNull();
+  expect(drawingOf(block(figureOf("tank.png")))).toBeNull();
   expect(drawingOf(block({ type: "PageBreak" }))).toBeNull();
   expect(drawingOf(null)).toBeNull();
 });

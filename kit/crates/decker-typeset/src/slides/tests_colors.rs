@@ -121,3 +121,25 @@ fn what_is_seen_through_and_every_form_of_gradient_typeset() {
     let around = "slides.blend((rgb(\"#ffffff\"), 0%), (rgb(\"#1f4e8c00\"), 100%), around: (50%, (-80%)))";
     assert!(source.contains(around), "{source}");
 }
+
+#[test]
+fn a_cropped_picture_stays_in_its_box() {
+    let page = |covered: bool| {
+        let mut presentation = Presentation::new();
+        let white = SlideAttrs { background: Some(decker_slides::WHITE.into()), ..SlideAttrs::default() };
+        let slide = Container::Slide(presentation.push_slide(white));
+        let crop = Some(decker_doc::Crop { left: 20.0, right: 20.0, ..Default::default() });
+        let picture = decker_doc::Picture { source: "tank.png".into(), crop, ..Default::default() };
+        let picture = ElementKind::Picture(PictureBox { picture, ..PictureBox::default() });
+        let at = |x: f64| ElementAttrs { rect: Rect::new(x, 100.0, 300.0, 200.0), ..ElementAttrs::default() };
+        presentation.push_element(&slide, at(0.0), picture);
+        if covered {
+            // White, on a white page: seen only if it hides something of the picture.
+            let white = Shape { fill: Some(decker_slides::WHITE.into()), stroke: None, ..Shape::default() };
+            presentation.push_element(&slide, at(300.0), ElementKind::Shape(white));
+        }
+        sound(&presentation, &Options::default()).compiled.png(0, 0.25)
+    };
+    assert!(page(false).is_some());
+    assert_eq!(page(false), page(true));
+}

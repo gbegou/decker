@@ -6563,6 +6563,56 @@
         {
           "properties": {
             "type": {
+              "const": "SetPictureInfo",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/PictureChange"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ShowPictureCaption",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "block": {
+                  "$ref": "#/$defs/BlockId"
+                },
+                "picture": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "shown": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "block",
+                "picture",
+                "shown"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetLayout",
               "type": "string"
             },
@@ -7014,6 +7064,45 @@
         },
         {
           "const": "White",
+          "type": "string"
+        }
+      ]
+    },
+    "Credit": {
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "author",
+        "license",
+        "link"
+      ],
+      "type": "object"
+    },
+    "CreditPlace": {
+      "oneOf": [
+        {
+          "const": "Hidden",
+          "type": "string"
+        },
+        {
+          "const": "Under",
+          "type": "string"
+        },
+        {
+          "const": "Corner",
+          "type": "string"
+        },
+        {
+          "const": "Footer",
           "type": "string"
         }
       ]
@@ -12493,6 +12582,13 @@
           "default": false,
           "type": "boolean"
         },
+        "pictures": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PictureInfo"
+          },
+          "type": "array"
+        },
         "summary": {
           "$ref": "#/$defs/Text"
         },
@@ -14532,6 +14628,10 @@
         "caption": {
           "$ref": "#/$defs/Text"
         },
+        "credit": {
+          "$ref": "#/$defs/CreditPlace",
+          "default": "Hidden"
+        },
         "crop": {
           "anyOf": [
             {
@@ -14592,6 +14692,66 @@
         "mask",
         "flip_horizontal",
         "flip_vertical"
+      ],
+      "type": "object"
+    },
+    "PictureChange": {
+      "properties": {
+        "author": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "file": {
+          "default": "",
+          "type": "string"
+        },
+        "license": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "PictureInfo": {
+      "properties": {
+        "caption": {
+          "$ref": "#/$defs/Text"
+        },
+        "credit": {
+          "$ref": "#/$defs/Credit"
+        },
+        "file": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "caption",
+        "credit"
       ],
       "type": "object"
     },
@@ -19724,6 +19884,38 @@
             },
             "value": {
               "$ref": "#/$defs/Metadata"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetPictureInfo",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/PictureChange"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ShowPictureCaption",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
             }
           },
           "required": [

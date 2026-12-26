@@ -45,6 +45,7 @@
           run={(command) => drawing.run(command)}
           spoken={(source) => drawing.sayFormula(source)}
           cell={cellOf(drawing.selection)}
+          pictures={drawing.model?.meta.pictures ?? []}
           measure={(source) => drawing.pictureSize(source)}
           onundo={() => drawing.undo()}
           onredo={() => drawing.redo()}
