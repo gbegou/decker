@@ -6,6 +6,8 @@
   the caller's. The arrow keys move, Enter chooses, Escape and a click elsewhere close it.
 -->
 <script lang="ts">
+  import { onMount, tick } from "svelte";
+  import { nobodyHasKeyboard } from "../commands/panes";
   import Icon from "../icons/Icon.svelte";
   /** One line of the menu. */
   export interface Line {
@@ -44,6 +46,13 @@
   /** Where the menu really is: moved so that it does not run out of the window. */
   let left = $state(0);
   let top = $state(0);
+
+  // The menu takes the keyboard. What had it gets it back when the menu goes, unless what was chosen
+  // gave it to something else.
+  onMount(() => {
+    const before = document.activeElement;
+    return () => void tick().then(() => before instanceof HTMLElement && nobodyHasKeyboard() && before.focus());
+  });
 
   /** The ranks of the lines that can be chosen. */
   const choosable = $derived(lines.flatMap((line, rank) => (line.enabled === false ? [] : [rank])));
@@ -105,7 +114,8 @@
       {#if line.rule}<li class="rule" role="separator"></li>{/if}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <li
-        role="menuitem"
+        role={line.ticked === undefined ? "menuitem" : "menuitemcheckbox"}
+        aria-checked={line.ticked}
         data-line={line.name}
         class:current={rank === current}
         class:ticked={line.ticked}
@@ -141,7 +151,7 @@
     font-size: var(--text);
     color: var(--ink);
   }
-  li[role="menuitem"] {
+  li[role^="menuitem"] {
     display: flex;
     align-items: center;
     gap: 6px;

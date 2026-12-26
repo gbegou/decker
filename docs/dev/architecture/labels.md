@@ -49,6 +49,7 @@ written in the file until a label is typed or referred to.
 | | From | Example |
 |---|---|---|
 | Section, figure, table, listing, theorem | the title, the caption or the name, as today | `fig:wave-tank` |
+| Figure without a caption | the name of its picture | `fig:map` |
 | Equation whose left side is one of the notations | the name of the notation | `eq:energy` for `E = m c^2` |
 | Equation whose left side is one symbol | the symbol | `eq:E`, `eq:E_k` |
 | Any other equation | the label of its section, or its title | `eq:method`, then `eq:method-2` |

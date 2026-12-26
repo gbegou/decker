@@ -13,9 +13,11 @@
   import { keptRatio } from "../../slides/arrange";
   import { changeFields } from "../../slides/changes";
   import { providedColors } from "../../slides/colors";
+  import { inGroup, onPage } from "../../slides/geometry";
   import type { ElementAttrs } from "../../wire/ElementAttrs";
   import type { Element } from "../../wire/Element";
   import type { ElementKind } from "../../wire/ElementKind";
+  import type { Rect } from "../../wire/Rect";
   import type { Size } from "../../wire/Size";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { SlideParagraph } from "../../wire/SlideParagraph";
@@ -33,10 +35,12 @@
 
   interface Props {
     element: Element;
+    /** Where the group it is in stands on the page; `null` for an element in no group. */
+    group?: Rect | null;
     /** Whether it is on a layout or a theme, not on a slide. */
     onLayout?: boolean;
-    /** How many clicks its slide has. */
-    clicks: number;
+    /** How many clicks its slide has; `null` in a drawing of a document, which is never presented. */
+    clicks: number | null;
     /** Runs a command on the element (it is the one selected). */
     run: (command: SlideCommand) => void;
     /** For a table: the cell the caret is in; `null` for none. */
@@ -52,7 +56,7 @@
     /** Called when the person is done with a formula: the keyboard goes back to the canvas. */
     onwent?: () => void;
   }
-  let { element, onLayout = false, clicks, run, cell, measure, names, latex, spoken, onwent }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, measure, names, latex, spoken, onwent }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -94,9 +98,13 @@
   // svelte-ignore state_referenced_locally
   let keepRatio = $state(element.kind.type === "Picture" || element.kind.type === "Video");
 
+  /** The attributes with the rectangle in points of the page, which an element in a group has in fractions of it. */
+  const placed = $derived(group ? { ...element.attrs, rect: onPage(element.attrs.rect, group) } : element.attrs);
+
   /** Sends changed attributes, the proportions kept when asked. */
   function changeAttrs(attrs: ElementAttrs): void {
-    const rect = keepRatio ? keptRatio(element.attrs.rect, attrs.rect) : attrs.rect;
+    const kept = keepRatio ? keptRatio(placed.rect, attrs.rect) : attrs.rect;
+    const rect = group ? inGroup(element.attrs.rect, kept, group) : kept;
     const command = changeFields({ type: "Attributes" }, element.attrs, { ...attrs, rect });
     if (command) run(command);
   }
@@ -115,7 +123,7 @@
 </script>
 
 <div class="panel" data-element-panel={element.id}>
-  <Fields of={element.attrs} groups={PLACE} onchange={changeAttrs} />
+  <Fields of={placed} groups={PLACE} onchange={changeAttrs} />
   <label class="keep"><input type="checkbox" data-keep-ratio bind:checked={keepRatio} /> {say("inspect.keepRatio")}</label>
   {#if element.kind.type === "Formula"}
     {@const box = element.kind}
@@ -179,7 +187,7 @@
   {#if paragraph}
     <Fields of={paragraph} groups={PARAGRAPHS} onchange={changeParagraphs} />
   {/if}
-  <Builds {element} {clicks} {run} />
+  {#if clicks !== null}<Builds {element} {clicks} {run} />{/if}
 </div>
 
 <style>

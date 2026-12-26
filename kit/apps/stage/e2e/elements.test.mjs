@@ -235,3 +235,17 @@ test("a line is drawn by hand, and a curve point by point, whose points are then
   assert.equal(toml.match(/shape = "Path"/g)?.length, 2);
   await page.close();
 });
+
+test("Escape closes a menu opened with the mouse, and what is selected on the slide stays", async () => {
+  const { page } = await rig.open();
+  await page.locator("rect.frame[data-element]").first().click({ force: true });
+  await page.locator("[data-element-panel]").waitFor();
+  await page.getByRole("menuitem", { name: "Insert", exact: true }).click();
+  await page.locator("[data-menu-command=insertPlot]").waitFor();
+  // As when the keyboard is still in the slide: some systems do not give it to a button clicked.
+  await page.locator("[data-pane=text] [tabindex]").first().focus();
+  await page.keyboard.press("Escape");
+  await until(async () => (await page.locator("[data-menu-command=insertPlot]").count()) === 0, "the menu to close");
+  assert.equal(await page.locator("[data-element-panel]").count(), 1);
+  await page.close();
+});

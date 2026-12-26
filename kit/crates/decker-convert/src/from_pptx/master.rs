@@ -12,7 +12,8 @@
 //! over the master's text style of its kind.
 //!
 //! A theme that chose no colors or fonts is written by decker's export with Office's,
-//! under Office's name: what is named so is not taken as a choice. Two layouts the export
+//! under Office's name: what is named so is not taken as a choice, but for the fonts of a file
+//! made by PowerPoint ([`chooses_fonts`]). Two layouts the export
 //! adds are not layouts of the presentation: a theme a slide used as its layout (named
 //! as the theme) and the blank layout without a name.
 
@@ -156,8 +157,10 @@ impl Reader<'_> {
         let spots = spots
             .into_iter()
             .map(|spot| {
-                let base = styles.of(&spot.kind);
-                Spot { style: spot.style.over(base), ..spot }
+                let mut style = spot.style.over(styles.of(&spot.kind));
+                // "The font of the headings", "of the rest": that of the theme, which needs no name.
+                style.font = style.font.filter(|font| !font.starts_with('+'));
+                Spot { style, ..spot }
             })
             .collect();
         let name = theme.name.clone();
@@ -299,7 +302,7 @@ impl Reader<'_> {
                 found.palette = palette(&found.scheme);
             }
         }
-        if let Some(fonts) = descendant(root, A, "fontScheme").filter(|fonts| fonts.attribute("name") != Some(OFFICE)) {
+        if let Some(fonts) = descendant(root, A, "fontScheme").filter(|fonts| chooses_fonts(*fonts)) {
             let face = |tag: &str| {
                 let latin = child(child(fonts, A, tag)?, A, "latin")?;
                 latin.attribute("typeface").filter(|face| !face.is_empty()).map(String::from)
@@ -443,6 +446,13 @@ fn text_styles(root: Node<'_, '_>, scheme: &Scheme) -> TextStyles {
     TextStyles { title: first("titleStyle"), body: first("bodyStyle"), other: first("otherStyle") }
 }
 
+/// Whether a font scheme says the fonts of a talk. Office's own, Calibri, does too in a file of
+/// PowerPoint, which gives fonts for other scripts with it: without its name the talk would be
+/// shown in another. decker's export writes Office's alone, for a theme that chose no font.
+fn chooses_fonts(scheme: Node<'_, '_>) -> bool {
+    scheme.attribute("name") != Some(OFFICE) || descendant(scheme, A, "font").is_some()
+}
+
 /// The theme's style: the size, color and font of the master's other text, with a font
 /// that names the theme part's taken from it, and the accents chosen.
 fn theme_style(other: &PlaceholderStyle, theme: &ThemePart) -> Style {
@@ -489,4 +499,23 @@ fn master_background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> 
         scheme.color_in(reference).filter(|color| *color != WHITE)
     };
     background(tree_node, scheme).and_then(Paint::fixed).or_else(referred)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fonts_of_office_are_chosen_in_a_file_of_powerpoint_only() {
+        let scheme = |name: &str, others: &str| {
+            let text = format!(
+                "<a:fontScheme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"{name}\">\
+                 <a:minorFont><a:latin typeface=\"Calibri\"/>{others}</a:minorFont></a:fontScheme>"
+            );
+            chooses_fonts(roxmltree::Document::parse(&text).unwrap().root_element())
+        };
+        assert!(scheme("Office", "<a:font script=\"Jpan\" typeface=\"Yu Gothic\"/>"));
+        assert!(!scheme("Office", ""), "what decker writes for a theme without a font");
+        assert!(scheme("Concourse", ""));
+    }
 }

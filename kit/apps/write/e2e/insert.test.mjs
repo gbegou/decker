@@ -66,6 +66,18 @@ test("an equation is added on its own line, with its number and a label", async 
   await page.close();
 });
 
+test("what is typed at once after an equation is added is the equation", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("Control+Shift+m");
+  await page.keyboard.type("a = b");
+  await until(async () => (await page.getByLabel("Typst math").inputValue().catch(() => "")) === "a = b", "the formula");
+  await page.keyboard.press("Escape");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\$\$\s*a = b\s*\$\$\n\nThe second paragraph/);
+  await page.close();
+});
+
 test("an at sign offers the labels and the entries, and the chosen one is put in the line", async () => {
   const { page, file, folder } = await rig.open(
     `+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nSee .\n\n$$ x $$ {#eq:wave}\n`,

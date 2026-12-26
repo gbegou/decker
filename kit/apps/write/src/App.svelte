@@ -16,6 +16,7 @@
   import { showLibrary } from "$ui/library/open.svelte";
   import { Leaving } from "$ui/session/leaving.svelte";
   import KeyFields from "$ui/parts/KeyFields.svelte";
+  import ImportNotice from "$ui/parts/ImportNotice.svelte";
   import LeaveBox from "$ui/parts/LeaveBox.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
@@ -242,18 +243,7 @@
     <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void closeFile()} onsaved={saved} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
-    <!-- What the import did not understand, until the person has read it. -->
-    <div class="toast" role="status">
-      {say("import.done")}
-      {#if imported.length > 0}
-        <ul class="problems" aria-label={say("import.problems")}>
-          {#each imported as problem}
-            <li>{problem.message}</li>
-          {/each}
-        </ul>
-      {/if}
-      <button type="button" onclick={() => (imported = null)}>{say("news.close")}</button>
-    </div>
+    <ImportNotice {imported} now={document.diagnostics} onclose={() => (imported = null)} />
   {/if}
   {#if failure}
     <!-- Another document was asked for and could not be had: this one stays. -->
@@ -317,9 +307,5 @@
   }
   form.join button {
     align-self: flex-end;
-  }
-  .problems {
-    margin: 6px 0;
-    padding-left: 1.2rem;
   }
 </style>

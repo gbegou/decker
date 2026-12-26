@@ -130,6 +130,9 @@ test("a LaTeX file is imported as a new document, with what was not understood",
   await menu(page, "File", "importFile");
   const problems = page.getByRole("list", { name: "Parts not imported" });
   await problems.getByText("nosuchcommand").waitFor();
+  // The button stays outside the list that scrolls, and closes the news.
+  await page.locator(".toast").getByRole("button", { name: "Close" }).click();
+  await problems.waitFor({ state: "detached" });
   page.off("dialog", answer);
   assert.match(inside(target, "document.md"), /Imported words\./);
   await page.close();

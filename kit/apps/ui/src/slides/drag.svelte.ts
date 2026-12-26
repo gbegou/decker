@@ -16,6 +16,7 @@ import {
   centerOf,
   handleAt,
   hitAt,
+  inGroup,
   moved,
   onKnob,
   rectBetween,
@@ -49,7 +50,7 @@ export interface DragView {
   readonly source: SlideSource;
   /** Where the elements shown are; `null` when there is no slide. */
   readonly place: Container | null;
-  /** The frames of the elements selected, not those inside groups. */
+  /** The frames of the elements selected. */
   readonly chosen: ElementFrame[];
   /** How many pixels a point takes. */
   readonly scale: number;
@@ -215,7 +216,7 @@ export class CanvasDrag {
     }
     const { source } = this.view;
     if (done.kind === "rotate") source.run({ type: "Rotate", value: done.angle });
-    else source.run({ type: "Place", value: done.frames.map((frame, rank) => [frame.element, this.ghosts[rank]!.rect]) });
+    else source.run({ type: "Place", value: done.frames.map((frame, rank) => [frame.element, this.own(frame, this.ghosts[rank]!.rect)]) });
     // The ghosts stay until the session answers (or, if it refuses, for a moment).
     const asked = source.revision;
     this.waitingFor = asked;
@@ -223,6 +224,14 @@ export class CanvasDrag {
       if (this.waitingFor === asked) this.ghosts = [];
     }, PATIENCE);
     return null;
+  }
+
+  /** A rectangle of the page as the element has it: in fractions of its group when it is in one. */
+  private own(frame: ElementFrame, rect: Rect): Rect {
+    const { source } = this.view;
+    const group = source.frames.find((one) => one.element === frame.group);
+    const element = source.element(frame.element);
+    return group && element ? inGroup(element.attrs.rect, rect, group.rect) : rect;
   }
 
   /** A rubber band let go: what it touched is selected (with Shift, added). */

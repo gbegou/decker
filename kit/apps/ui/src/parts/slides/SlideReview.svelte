@@ -8,6 +8,7 @@
 <script lang="ts">
   import { signedOn } from "../../document/dates";
   import { onDestroy, untrack } from "svelte";
+  import { keepKeyboardInCards } from "../../commands/cards";
   import type { Backend } from "../../backend/backend";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { SlideImages } from "../../slides/pages";
@@ -120,7 +121,7 @@
   <p class="by">{signedOn(said)}</p>
 {/snippet}
 
-<section class="pane review" bind:this={panel} aria-label={say("review.title")}>
+<section class="pane review" bind:this={panel} use:keepKeyboardInCards aria-label={say("review.title")}>
   <h2 class="pane-title">{say("review.title")}</h2>
 
   {#if model}

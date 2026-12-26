@@ -7,9 +7,11 @@ import type { SlideLayout } from "../wire/SlideLayout";
 import type { Theme } from "../wire/Theme";
 import type { ElementId } from "../wire/ElementId";
 import type { Presentation } from "../wire/Presentation";
+import type { Rect } from "../wire/Rect";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 import { hexOf } from "../document/fields";
+import { onPage } from "./geometry";
 import { kindOf } from "./placeholders";
 
 /** An element among some, those inside groups too; `null` when it is not there. */
@@ -30,6 +32,30 @@ export function findElement(presentation: Presentation | null, id: ElementId): E
   for (const holder of all) {
     const found = findIn(holder.elements, id);
     if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * The rectangle on the page of the group an element is in: its own is in fractions of that
+ * one. `null` for an element in no group.
+ */
+export function groupRect(presentation: Presentation | null, id: ElementId): Rect | null {
+  /** The same among some elements, whose own group stands at a rectangle. */
+  const among = (elements: readonly Element[], around: Rect | null): Rect | null | undefined => {
+    for (const element of elements) {
+      if (element.id === id) return around;
+      if (element.kind.type !== "Group") continue;
+      const rect = around ? onPage(element.attrs.rect, around) : element.attrs.rect;
+      const inside = among(element.kind.value.elements, rect);
+      if (inside !== undefined) return inside;
+    }
+    return undefined;
+  };
+  const all = [...(presentation?.slides ?? []), ...(presentation?.layouts ?? []), ...(presentation?.themes ?? [])];
+  for (const holder of all) {
+    const found = among(holder.elements, null);
+    if (found !== undefined) return found;
   }
   return null;
 }

@@ -56,11 +56,21 @@ pub(super) fn notes_in(text: &Text) -> usize {
     text.inlines().iter().map(of).sum()
 }
 
+/// A font of the slides, followed by the one that stands in for it where it is not found: slides
+/// brought from PowerPoint name fonts decker cannot carry, and a talk in Calibri shown in the
+/// letters of a book would look like another talk.
+pub(super) fn font_value(family: &str) -> Value {
+    match crate::fonts::stand_in(family) {
+        Some(other) => Value::Array(vec![Value::string(family), Value::string(other)]),
+        None => Value::string(family),
+    }
+}
+
 /// The call of a page with the font of its layout, which everything on it that names no
 /// font of its own is set in.
 pub(super) fn in_layout_font(call: Call, layout: &Layout) -> Call {
     match &layout.style.font {
-        Some(font) => call.named("font", font.as_str()),
+        Some(font) => call.named("font", font_value(font)),
         None => call,
     }
 }

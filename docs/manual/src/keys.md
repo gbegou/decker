@@ -48,6 +48,7 @@ Ctrl and **⌥** for Alt.
 | Update numbers | `F9` | Update the numbers of sections, equations, figures and tables, and the references to them. |
 | Number on demand |  | Keep the numbers as they are while you type, until you update them. Exported files always have the right numbers. |
 | Keep chapters in files |  | Keep each chapter in a file of its own, or all of them in the main file again. The files change when you save. |
+| Open chapter alone |  | Open the chapter of the caret in a window of its own. It must be kept in a file. |
 | All commands… | `Ctrl+Shift+P` | Find a command by its name. |
 
 ### Insert

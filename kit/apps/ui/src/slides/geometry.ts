@@ -55,6 +55,17 @@ export function hitAt(frames: readonly ElementFrame[], point: Point): ElementFra
   return null;
 }
 
+/** The frontmost frame under a point inside a group, not a group itself; `null` when only the group is there. */
+export function hitInside(frames: readonly ElementFrame[], group: ElementFrame, point: Point): ElementFrame | null {
+  const inside = frames.filter((frame) => frame.group === group.element);
+  for (const frame of inside.reverse()) {
+    const isGroup = frames.some((one) => one.group === frame.element);
+    const found = isGroup ? hitInside(frames, frame, point) : contains(frame, point) ? frame : null;
+    if (found) return found;
+  }
+  return null;
+}
+
 /** The smallest rectangle that holds all the rectangles given (they must not be none). */
 export function boundsOf(rects: readonly Rect[]): Rect {
   const left = Math.min(...rects.map((rect) => rect.x));
@@ -204,6 +215,33 @@ export function resizedRotated(frame: Rotated, handle: Handle, dx: number, dy: n
   const before = rotated(handlePoint(frame.rect, anchor), centerOf(frame.rect), frame.rotation);
   const now = rotated(handlePoint(after, anchor), centerOf(after), frame.rotation);
   return moved(after, before.x - now.x, before.y - now.y);
+}
+
+/** A rectangle in fractions of a group, as it stands on the page, in points. */
+export function onPage(rect: Rect, group: Rect): Rect {
+  return {
+    x: group.x + rect.x * group.width,
+    y: group.y + rect.y * group.height,
+    width: rect.width * group.width,
+    height: rect.height * group.height,
+  };
+}
+
+/**
+ * A rectangle in fractions of a group after it was changed on the page. What was not changed keeps
+ * its very number, so that a new width does not move the element by a rounding. Along a side of the
+ * group without length nothing can change.
+ */
+export function inGroup(before: Rect, changed: Rect, group: Rect): Rect {
+  const shown = onPage(before, group);
+  const part = (side: keyof Rect, start: number, length: number): number =>
+    changed[side] === shown[side] || length <= 0 ? before[side] : (changed[side] - start) / length;
+  return {
+    x: part("x", group.x, group.width),
+    y: part("y", group.y, group.height),
+    width: part("width", 0, group.width),
+    height: part("height", 0, group.height),
+  };
 }
 
 /**

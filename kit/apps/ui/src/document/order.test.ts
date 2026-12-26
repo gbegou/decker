@@ -71,6 +71,29 @@ it("what a field sends as a command takes the keyboard from it is done, unlike a
   expect(did).toEqual(["a = 1", "field: E"]);
 });
 
+it("what is typed waits for the field of something just put in, also when a command put it in", async () => {
+  for (const byCommand of [false, true]) {
+    const did: string[] = [];
+    let keyboard = "page";
+    let opened = (): void => {};
+    const order = new InOrder(
+      () => Promise.resolve(),
+      () => keyboard,
+      (letters) => did.push(`field: ${letters}`),
+    );
+    const insert = () => order.until(new Promise<void>((open) => (opened = open)));
+    if (byCommand) order.run(insert);
+    else insert();
+    order.send(() => did.push("text"), "x");
+    await settled();
+    expect(did).toEqual([]);
+    keyboard = "formula";
+    opened();
+    await settled();
+    expect(did).toEqual(["field: x"]);
+  }
+});
+
 it("goes on when the answer fails", async () => {
   const did: string[] = [];
   const order = new InOrder(

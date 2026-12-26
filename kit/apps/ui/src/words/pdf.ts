@@ -49,6 +49,7 @@ export const pdf = {
   "pdf.hideAuthorsHint": hint(
     "Leaves the authors, their institutions and addresses out of the title block and the headers. Check the rest yourself, such as the acknowledgments.",
   ),
+  "pdf.metadataChapterHint": hint("What PDF viewers show under Properties. What you change here is for this file only. To keep it, open the main document."),
   "pdf.projectHint": hint("The Typst source sets the metadata, with set document."),
   "pdf.documentTitle": label("Title"),
   "pdf.authors": label("Authors"),

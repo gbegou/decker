@@ -21,6 +21,7 @@ would give. Nothing is written until you type a label or refer to the thing.
 | | The label decker gives | |
 |---|---|---|
 | **Section**, **figure**, **table**, **code**, **theorem** | from its title, caption or name | `fig:wave-tank` |
+| **Figure** without a caption | the name of its picture | `fig:map` |
 | **Equation** of one of your [notations](notations.md) | the name of the notation | `eq:energy` |
 | **Equation** of one symbol, as `E = m c^2` | the symbol | `eq:E` |
 | **Anything else** | from its section | `eq:method`, `eq:method-2` |

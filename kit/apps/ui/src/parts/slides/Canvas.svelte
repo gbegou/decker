@@ -14,7 +14,8 @@
     mouse selected; Enter types at the end of its text. While a text is typed, the
     keys (TypingField.svelte) and the mouse go to the session, which moves the caret; the
     caret and the selected letters are drawn by the Overlay, rotated with the box.
-    Escape, or a click outside the box, leaves the text. Enter on a group types in the
+    Escape, or a click outside the box, leaves the text; the box is then selected, also inside
+    a group (as is one without a text at a double click), and Escape goes out to the group. Enter on a group types in the
     first element inside it with a text; on a picture, in its caption.
   - A picture dropped from the file manager is put where it was dropped (when the
     source takes pictures as bytes: `addPictureData`).
@@ -32,19 +33,21 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
   import type { Container } from "../../wire/Container";
+  import type { ElementFrame } from "../../wire/ElementFrame";
   import type { ElementId } from "../../wire/ElementId";
   import type { Point } from "../../wire/Point";
   import type { Rect } from "../../wire/Rect";
   import { CanvasDrag, HANDLE, STEM } from "../../slides/drag.svelte";
-  import { centerOf, contains, hitAt, rotated } from "../../slides/geometry";
+  import { centerOf, contains, hitAt, hitInside, rotated } from "../../slides/geometry";
   import { canvasAction } from "../../slides/keys";
   import { SlideImages } from "../../slides/pages";
   import { isPicture, placePicture } from "../../slides/pictures";
-  import { afterClick, chosenElements, editedElement, nextElement, nothingIn } from "../../slides/selection";
+  import { afterClick, chosenElements, editedElement, nextElement, nothingIn, oneChosen } from "../../slides/selection";
+  import { providedColors } from "../../slides/colors";
   import { SNAPPING, type Snapping } from "../../slides/snap";
   import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
-  import { emptyPlaceholder, enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
+  import { emptyPlaceholder, enteredBy, nextPress, startOfBlank, startOfTyping, typable as typableElement, typingIn, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
   import LayeredSlide from "./LayeredSlide.svelte";
   import Overlay from "./Overlay.svelte";
@@ -96,8 +99,8 @@
     Math.max(0.05, Math.min((areaWidth - 2 * MARGIN) / size.width, (areaHeight - 2 * MARGIN) / size.height)) * zoom,
   );
   const chosen = $derived(chosenElements(source.selection));
-  /** The frames of the elements chosen, of the slide itself (not inside groups). */
-  const chosenFrames = $derived(source.frames.filter((frame) => frame.group === null && chosen.includes(frame.element)));
+  /** The frames of the elements chosen. */
+  const chosenFrames = $derived(source.frames.filter((frame) => chosen.includes(frame.element)));
   /** The element whose text is typed, if any, and its frame. */
   const editing = $derived(editedElement(source.selection));
   const editedFrame = $derived(source.frames.find((frame) => frame.element === editing) ?? null);
@@ -182,6 +185,8 @@
   const stillness = matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** The cursor over the slide: what a press there would do. */
   let cursor = $state("default");
+  /** The colors of the theme, for whether the slide is dark. */
+  const colors = providedColors();
 
   // Once the session has answered a drag (a new revision), the ghosts go: the frames
   // are where the ghosts were.
@@ -218,7 +223,7 @@
   function startTyping(id: ElementId): void {
     const element = source.element(id);
     const at = element ? startOfTyping(element) : null;
-    if (at) source.select({ type: "Text", value: { from: at, to: at } });
+    if (at) source.select(typingIn(at));
   }
 
   /**
@@ -236,6 +241,9 @@
     // left to the session, which puts no caret in an element without a text.
     const element = source.element(hit.element);
     if (element && !(typable(hit.element) || element.kind.type === "Group")) return;
+    // One of a group without a text (a line, a picture) is selected alone.
+    const inside = element?.kind.type === "Group" ? hitInside(source.frames, hit, point) : null;
+    if (inside && place && !typable(inside.element)) return source.select(oneChosen(source.frames, place, inside.element));
     source.input({ type: "Click", value: { x: point.x, y: point.y, extend: false, count: 2 } });
     // The field takes the keyboard at once: what is typed before the session has answered
     // goes to the text too.
@@ -257,6 +265,11 @@
     return true;
   }
 
+  /** What a press takes: one chosen inside its group, which is then dragged alone, else what is in front. */
+  function under(point: Point): ElementFrame | null {
+    return chosenFrames.find((frame) => frame.group !== null && contains(frame, point)) ?? hitAt(source.frames, point);
+  }
+
   function pressed(event: PointerEvent): void {
     const slide = place;
     if (event.button !== 0 || slide === null) return;
@@ -267,7 +280,7 @@
     area?.focus({ preventScroll: true });
     const grab = dragging.grabbed(point);
     if (grab) return drag(event, dragging.begin(grab.kind, event, grab.frames, grab.handle));
-    const hit = hitAt(source.frames, point);
+    const hit = under(point);
     if (event.shiftKey || !hit) {
       source.select(afterClick(source.selection, slide, hit?.element ?? null, event.shiftKey));
       if (hit) return;
@@ -335,14 +348,24 @@
   /**
    * A letter pressed while no text is typed: typing starts at the end of the text of the box
    * selected, or of the first one of the slide (its title). The field takes the keyboard before
-   * the browser gives it the letter, and keeps it until the caret is there.
+   * the browser gives it the letter, and keeps it until the caret is there. What is selected may
+   * be a shape asked for a moment ago, that the window has not heard of: it is asked first.
    */
   function typeHere(): void {
-    const top = source.frames.filter((frame) => frame.group === null).map((frame) => frame.element);
-    const wanted = chosen.length === 0 ? top.find(typable) : chosen.length === 1 ? enteredBy(source.element(chosen[0]!))?.id : undefined;
-    if (wanted === undefined) return;
-    startTyping(wanted);
     field?.focus();
+    if (source.order) source.order.run(startHere);
+    else startHere();
+  }
+
+  /** Puts the caret where a letter pressed on the slide goes; the area keeps the keyboard when there is no text. */
+  function startHere(): void {
+    const top = source.frames.filter((frame) => frame.group === null).map((frame) => frame.element);
+    const only = chosen.length === 1 ? chosen[0]! : null;
+    // The element is known a moment after its frame: a shape just drawn has no words yet.
+    if (only !== null && !source.element(only)) return source.select(typingIn(startOfBlank(only)));
+    const wanted = chosen.length === 0 ? top.find(typable) : only !== null ? enteredBy(source.element(only))?.id : undefined;
+    if (wanted === undefined) area?.focus({ preventScroll: true });
+    else startTyping(wanted);
   }
 
   /** Selects the whole text of the first box, the title of a presentation just made: typing replaces it. */
@@ -382,6 +405,8 @@
         break;
       case "deselect":
         if (chosen.length === 0) onleave?.();
+        // From inside a group, one goes out to the group first.
+        else if (chosenFrames[0]?.group != null) source.select(oneChosen(source.frames, slide, chosenFrames[0].group));
         else source.select(nothingIn(slide));
         break;
       case "next": {
@@ -407,7 +432,7 @@
   /** The person left the text of a box: the box itself is selected again. */
   function leaveText(): void {
     const slide = place;
-    if (editing !== null && slide !== null) source.select(afterClick(null, slide, editing, false));
+    if (editing !== null && slide !== null) source.select(oneChosen(source.frames, slide, editing));
     area?.focus({ preventScroll: true });
   }
 
@@ -436,7 +461,7 @@
   /** Selects the element under the mouse, or nothing, and opens the menu of what is selected. */
   function elementMenu(event: MouseEvent, point: Point): void {
     if (!onmenu || place === null) return;
-    const hit = hitAt(source.frames, point)?.element ?? null;
+    const hit = under(point)?.element ?? null;
     if (hit === null || !chosen.includes(hit)) source.select(afterClick(source.selection, place, hit, false));
     area?.focus({ preventScroll: true });
     onmenu(event.clientX, event.clientY);
@@ -472,6 +497,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="sheet"
+      class:dark={colors()?.dark}
       bind:this={sheet}
       data-slide={source.slide}
       data-design={source.design?.value}
@@ -546,6 +572,15 @@
     background: var(--paper);
     box-shadow: var(--shadow-page);
     touch-action: none;
+  }
+  /* A dark slide: what is drawn over it would be dark on dark. */
+  .sheet.dark {
+    --paper-ink-soft: var(--paper-dark-ink-soft);
+    --paper-accent: var(--paper-dark-accent);
+    --paper-accent-soft: var(--paper-dark-accent-soft);
+    --paper-found: var(--paper-dark-found);
+    --paper-found-blend: screen; /* it lights the slide behind the words, as it darkens a white one */
+    --paper-error: var(--paper-dark-error);
   }
   img {
     display: block;

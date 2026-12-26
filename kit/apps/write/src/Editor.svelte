@@ -196,6 +196,7 @@
     },
     drawing: null,
     openMain: () => void openMain(),
+    openChapter: (file) => void openChapter(file),
     open: () => onopen(),
     create: () => oncreate(),
     importFile: () => onimport(),
@@ -265,7 +266,7 @@
     document.input(input);
     if (inLine) document.input({ type: "Key", value: { key: "Left", extend: true, word: false } });
     view.inspector = true;
-    void openPanel(before, inLine);
+    document.order.until(openPanel(before, inLine));
   }
 
   /**
@@ -276,7 +277,7 @@
     const arrived = () => JSON.stringify(document.shown?.selection) !== before && (!inLine || Boolean(document.shown?.atom));
     for (let tries = 0; tries < 3 && !arrived(); tries++) await document.nextShown();
     await tick();
-    inspector?.focusSoon();
+    await inspector?.focusSoon();
   }
 
   /**
@@ -609,7 +610,8 @@
     border-right: 1px solid var(--line);
   }
   .of-main {
-    padding: 4px 12px 12px;
+    /* The button that closes the panel is at the right. */
+    padding: 6px 44px 12px 12px;
     color: var(--ink-soft);
   }
   aside {

@@ -123,8 +123,11 @@ test("what an assistant proposes waits in the panel, and comments go both ways",
   await until(async () => (await waiting.locator("img").count()) === 2, "the two pictures");
   assert.equal(await slides.count(), 3);
   if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "review.png") });
-  await page.locator("[data-proposal=Change] [data-decide=Reject]").click();
+  // By keyboard: the next change gets it, on the same button.
+  await page.locator("[data-proposal=Change] [data-decide=Reject]").focus();
+  await page.keyboard.press("Enter");
   await until(async () => (await waiting.count()) === 1, "one proposal to be left");
+  await until(() => waiting.locator("[data-decide=Reject]").evaluate((one) => one === document.activeElement), "the keyboard on the next change");
   await waiting.locator("[data-decide=Accept]").click();
   await until(async () => (await slides.count()) === 4, "the slide that was accepted");
   await until(async () => (await waiting.count()) === 0, "nothing to wait");

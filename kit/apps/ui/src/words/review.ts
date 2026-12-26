@@ -101,6 +101,7 @@ export const review = {
   "review.onAll": heading("Presentation"),
   "review.onSlide": heading("Slide {number}"),
   "review.onElement": heading("Element, slide {number}"),
+  "review.onNamed": heading("{name}, slide {number}"),
   "review.slideGone": heading("Deleted slide"),
   "review.newSlideComment": label("Comment"),
   // Assistants that work on what is open (parts/assistants).

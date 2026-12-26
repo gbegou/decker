@@ -5,7 +5,6 @@ import { command, empty, heading, hint, label, option, status, type Table } from
 
 export const inspect = {
   // Fields of the panels drawn from a description (parts/inspect/Fields.svelte).
-  "fields.color": label("Color"),
   "fields.lineWidth": label("Line width (pt)"),
   "fields.addColor": command("Add color"),
   "fields.removeColor": command("Remove last color"),

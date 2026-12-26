@@ -27,6 +27,7 @@
 //! edited by a session of this kind (`drawing.rs`).
 
 mod assistant;
+mod called;
 mod carry;
 mod compare;
 mod create;

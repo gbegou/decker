@@ -123,8 +123,15 @@
   onmousedown={(event) => {
     if (open !== null && !(event.target as HTMLElement).closest(".menus")) close();
   }}
+  onkeydowncapture={(event) => {
+    // Before the slide or the text hears it: opened with the mouse, the menu leaves the keyboard
+    // there, and Escape would let go of what is selected under it.
+    if (event.key !== "Escape" || open === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  }}
   onkeydown={(event) => {
-    if (event.key === "Escape") close();
     // F10, as everywhere: the keyboard goes to the menus.
     if (event.key === "F10" && !event.shiftKey && !event.defaultPrevented) {
       event.preventDefault();
@@ -170,7 +177,8 @@
               {@const command = commands.get(item)}
               <button
                 type="button"
-                role="menuitem"
+                role={command.active ? "menuitemcheckbox" : "menuitem"}
+                aria-checked={command.active?.()}
                 data-menu-command={item}
                 data-tip={commands.explanation(item)}
                 disabled={command.enabled?.() === false}

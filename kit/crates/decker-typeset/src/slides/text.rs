@@ -18,7 +18,7 @@ use decker_slides::{ElementId, Part, TextBody, TextBox, VerticalAlign};
 use decker_text::Paint;
 
 use super::elements::Shown;
-use super::page::Scene;
+use super::page::{font_value, Scene};
 use super::{maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Value};
 
@@ -137,7 +137,7 @@ impl Writer<'_> {
                 call = call.named("size", Value::Pt(size));
             }
             if let Some(font) = &paragraph.font {
-                call = call.named("font", font.as_str());
+                call = call.named("font", font_value(font));
             }
             self.texts.print_notes(printing);
             let call = call.arg(content);
@@ -158,7 +158,7 @@ impl Writer<'_> {
             call = call.named("size", Value::Pt(size));
         }
         if let Some(font) = &text_style.font {
-            call = call.named("font", font.as_str());
+            call = call.named("font", font_value(font));
         }
         if let Some(color) = shown.appearance.color.or(text_style.color) {
             call = call.named("color", super::color(color));

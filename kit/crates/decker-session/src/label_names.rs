@@ -9,14 +9,16 @@
 //! | a section, a figure, a table, a listing, a theorem | the title, the caption, the name | `fig:wave-tank` |
 //! | an equation whose left side is a notation | the name of the notation | `eq:energy` |
 //! | an equation whose left side is one symbol | the symbol | `eq:E` |
+//! | a figure without a caption | the name of its picture | `fig:map` |
 //! | anything else | the label of the section it is in, or its title | `eq:method`, `eq:method-2` |
 //!
 //! A number alone would make a bad name: `eq:1` stays when the equation becomes the fourth. One is
 //! added only when the name is taken.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
-use decker_doc::{slug, BlockId, BlockKind, Document, Part};
+use decker_doc::{slug, BlockId, BlockKind, Document, Figure, Part};
 use decker_text::Text;
 
 use crate::companions::Companions;
@@ -37,6 +39,7 @@ pub(crate) fn suggested(document: &Document, others: Others<'_>, companions: &Co
         if let (None, Some((prefix, words))) = (&block.attrs.label, prefix_and_words(&block.kind)) {
             let words = match &block.kind {
                 BlockKind::Equation(equation) => of_formula(&equation.source, companions, &document.meta.language),
+                BlockKind::Figure(figure) if words.trim().is_empty() => slug(&name_of_picture(figure)),
                 _ => slug(&words),
             };
             let label = free_label(prefix, if words.is_empty() { &section } else { &words }, &taken);
@@ -51,6 +54,12 @@ pub(crate) fn suggested(document: &Document, others: Others<'_>, companions: &Co
         }
     }
     found
+}
+
+/// The name of the file of the first picture of a figure, without its folder and its extension.
+fn name_of_picture(figure: &Figure) -> String {
+    let source = figure.pictures.first().map_or("", |picture| picture.source.as_str());
+    Path::new(source).file_stem().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 /// The label decker would give to a panel of a figure: that of the figure and the letter of
@@ -164,7 +173,7 @@ mod tests {
             "[notations.energy]\nsymbol = 'E'\ndescription = 'Kinetic énergie'\n\n[notations.speed]\nsymbol = 'c'\n";
         let text =
             "$$ a $$\n\n# Method {#sec:how}\n\n$$ energy = m c^2 $$\n\n$$ E &= m c^2 $$\n\n$$ speed(x) := 2 $$\n\n\
-                    $$ a <= b $$\n\n$$ b $$\n\n$$ E_k = 1 $$\n\n$$ f(x) = x $$\n\n$$ hat(x) = 2 $$\n\n# Results\n\n$$ c + d = 1 $$\n\n![](t.png)\n";
+                    $$ a <= b $$\n\n$$ b $$\n\n$$ E_k = 1 $$\n\n$$ f(x) = x $$\n\n$$ hat(x) = 2 $$\n\n# Results\n\n$$ c + d = 1 $$\n\n![](media/Map of Brest.png)\n";
         let expected = [
             "eq:main",
             "eq:energy",
@@ -177,7 +186,7 @@ mod tests {
             "eq:how-3",
             "sec:results",
             "eq:results",
-            "fig:results",
+            "fig:map-of-brest",
         ];
         assert_eq!(labels(text, notations), expected);
     }

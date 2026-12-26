@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import type { Presentation } from "../wire/Presentation";
-import { designToEdit, findDesign, findElement, freeName, layoutAfter } from "./model";
+import { designToEdit, findDesign, findElement, freeName, groupRect, layoutAfter } from "./model";
 
 /** A presentation with a theme and a layout, each holding one element, and no slide. */
 const model = {
@@ -47,4 +47,18 @@ describe("the layout of a slide added after another", () => {
     expect([1, 2, 3, 4].map((id) => layoutAfter(model, id))).toEqual(["Text", "Two texts", null, "Empty"]);
     expect(layoutAfter(null, 1)).toBe(null);
   });
+});
+
+test("the group of an element is found with its place on the page, a group in a group too", () => {
+  const box = (id: number, x: number, width: number, elements?: unknown[]) => ({
+    id,
+    attrs: { rect: { x, y: 0, width, height: 1 } },
+    kind: elements ? { type: "Group", value: { elements } } : { type: "Shape", value: {} },
+  });
+  const slides = [{ elements: [box(1, 0, 5), box(2, 100, 200, [box(3, 0.5, 0.5, [box(4, 0, 1)])])] }];
+  const grouped = { slides, layouts: [], themes: [] } as unknown as Presentation;
+  expect(groupRect(grouped, 1)).toBeNull();
+  expect(groupRect(grouped, 3)).toEqual({ x: 100, y: 0, width: 200, height: 1 });
+  expect(groupRect(grouped, 4)).toEqual({ x: 200, y: 0, width: 100, height: 1 });
+  expect(groupRect(grouped, 9)).toBeNull();
 });

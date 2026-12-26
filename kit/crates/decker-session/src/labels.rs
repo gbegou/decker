@@ -49,6 +49,7 @@ impl Referables {
             candidate: Candidate { insert: label.to_string(), label: label.to_string(), detail },
             number: number.to_string(),
         };
+        let chapters = layout.headings.chapters;
         let names = suggested(document, others, companions);
         let (mut labeled, mut unlabeled) = (Vec::new(), Vec::new());
         for block in others.with(document) {
@@ -57,17 +58,18 @@ impl Referables {
                 // Something that prints no number (a proof) is not offered: a reference to it
                 // would be printed as missing.
                 if printed.labels.contains_key(label) {
-                    labeled.push(one(label, number, described(block, number)));
+                    labeled.push(one(label, number, described(block, number, chapters)));
                 }
             } else if let Some(label) = names.get(&block.id) {
-                unlabeled.push(one(label, number, described(block, number)));
+                unlabeled.push(one(label, number, described(block, number, chapters)));
             }
             let BlockKind::Figure(figure) = &block.kind else { continue };
             for picture in &figure.pictures {
                 let Some(label) = &picture.label else { continue };
                 let Some(number) = numbers_of.get(label.as_str()) else { continue };
                 let words = first_words(&picture.caption.to_plain());
-                let detail = if words.is_empty() { described(block, number) } else { named("Figure", number, &words) };
+                let detail =
+                    if words.is_empty() { described(block, number, chapters) } else { named("Figure", number, &words) };
                 labeled.push(one(label, number, detail));
             }
         }
@@ -129,12 +131,21 @@ fn fitting(among: &[Referable], typed: &str, limit: usize) -> Fitting {
 
 /// A block in a few words, to name it for a person: "Figure: A wave tank seen from…".
 pub fn describe_block(block: &Block) -> String {
-    described(block, "")
+    described(block, "", false)
 }
 
-/// A block in a few words, with its number: "Figure 2: A wave tank seen from…".
-fn described(block: &Block, number: &str) -> String {
+/// A block in a few words, with its number: "Figure 2: A wave tank seen from…". With `chapters`, a
+/// heading of level 1 is called what its page and a reference to it call it.
+fn described(block: &Block, number: &str, chapters: bool) -> String {
     let kind = match &block.kind {
+        // The appendices have letters.
+        BlockKind::Heading(heading) if chapters && heading.level == 1 => {
+            if number.starts_with(char::is_alphabetic) {
+                "Appendix"
+            } else {
+                "Chapter"
+            }
+        }
         BlockKind::Heading(_) => "Section",
         BlockKind::Figure(_) => "Figure",
         BlockKind::Table(_) => "Table",

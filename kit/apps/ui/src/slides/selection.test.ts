@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
+import type { ElementFrame } from "../wire/ElementFrame";
 import type { SlideSelection } from "../wire/SlideSelection";
-import { afterBand, afterClick, afterSorterClick, chosenElements, designOf, editedElement, nextElement, sameContainer } from "./selection";
+import { afterBand, afterClick, afterSorterClick, chosenElements, designOf, editedElement, nextElement, oneChosen, sameContainer } from "./selection";
 
 const slide = { type: "Slide" as const, value: 7 };
 
@@ -55,4 +56,13 @@ test("a layout or a theme is being edited when the selection is in it", () => {
   expect(sameContainer(layout, { type: "Layout", value: "Title" })).toBe(true);
   expect(sameContainer(layout, { type: "Theme", value: "Title" })).toBe(false);
   expect(afterClick(null, layout, 4, false)).toEqual({ type: "Elements", value: { container: layout, elements: [4] } });
+});
+
+test("a box left inside a group is selected there; in a layout, its group is", () => {
+  const frames = [{ element: 9, group: null }, { element: 1, group: 9 }] as unknown as ElementFrame[];
+  const slide = { type: "Slide", value: 3 } as const;
+  const layout = { type: "Layout", value: "Title" } as const;
+  expect(oneChosen(frames, slide, 9)).toEqual({ type: "Elements", value: { container: slide, elements: [9] } });
+  expect(oneChosen(frames, slide, 1)).toEqual({ type: "Elements", value: { container: { type: "Group", value: 9 }, elements: [1] } });
+  expect(oneChosen(frames, layout, 1)).toEqual({ type: "Elements", value: { container: layout, elements: [9] } });
 });

@@ -202,6 +202,12 @@
     if (shown) shown.hidden = view.presenting;
   });
 
+  /** Goes back from the layouts to the slides. The button goes with its panel: the slide takes the keyboard. */
+  function leaveDesign(): void {
+    commands.choose("editLayouts");
+    void tick().then(() => canvas?.focus());
+  }
+
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
   function keyDown(event: KeyboardEvent): void {
     // While presenting, the keys are the presentation's.
@@ -336,7 +342,7 @@
       presentation.run({ type: "InsertElement", value: { what: { type: "Formula", value: { source: "E = m c^2" } }, rect: null } });
     }
     view.inspector = true;
-    void tick().then(() => inspector?.focusSoon());
+    presentation.order.until(tick().then(() => inspector?.focusSoon()));
   }
 
   /** What the status bar counts: the slides, and which one is shown. */
@@ -349,6 +355,8 @@
     // The talk's number, and the handout's when it differs (see `shownNumber`).
     const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.slide);
     if (shown) all.push({ name: "shown", text: say(shown.words, shown.values) });
+    // A talk just imported takes seconds before its first page: a white slide alone would look like a failure.
+    if (presentation.slide !== null && !presentation.page) all.push({ name: "laying", text: say("status.laying") });
     return all;
   });
 
@@ -448,7 +456,7 @@
       <aside class="left" data-pane="sorter">
         <!-- While layouts and themes are edited, the strip lists them instead of the slides. -->
         {#if presentation.design}
-          <DesignSorter {presentation} {commands} items={["newLayout", "newTheme"]} onleave={() => commands.choose("editLayouts")} />
+          <DesignSorter {presentation} {commands} items={["newLayout", "newTheme"]} onleave={leaveDesign} />
         {:else}
           <Sorter
             {presentation}

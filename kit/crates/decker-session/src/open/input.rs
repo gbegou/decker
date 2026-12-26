@@ -10,14 +10,12 @@
 
 use decker_doc::edit::{Command, EditError, Shape, Span};
 use decker_doc::{word_around, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
-use decker_text::{CharStyle, InlineKind, StyleChange, Text};
-use decker_typeset::{Caret, Spot};
+use decker_text::{InlineKind, StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::OpenDocument;
 use crate::complete::{Offer, Offered};
-use crate::count::{count_section, count_text, Counts};
 
 /// What is selected in an open document.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -99,6 +97,10 @@ pub enum Key {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Input {
+    /// The pages are shown for the first time: the caret goes to the start, unless it is somewhere.
+    /// The first pages of a long document come seconds after it opened, and what was typed or
+    /// chosen meanwhile, which the window may not know of yet, keeps its place.
+    Begin,
     /// Pressed a key. `extend` is Shift (the selection grows instead of moving);
     /// `word` is the key that makes arrows and deletions go by words (Ctrl, or Option
     /// on a Mac).
@@ -186,39 +188,6 @@ pub enum Input {
     Redo,
 }
 
-/// What a window draws of the selection.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, TS, schemars::JsonSchema)]
-pub struct Shown {
-    /// The selection.
-    pub selection: Selection,
-    /// Where the caret stands, when text is selected and its place is on the pages.
-    pub caret: Option<Caret>,
-    /// The boxes to paint: behind selected text, or around a selected block.
-    pub boxes: Vec<Spot>,
-    /// The character style at the selection: that of its first character, or the one
-    /// typing would take at a bare caret. A toolbar shows it (bold is on) and knows
-    /// from it what its buttons switch to.
-    pub style: CharStyle,
-    /// What kind of text the block of the caret is (a paragraph, a heading of a level,
-    /// a list item…); `None` without a caret, or in a block that is not a plain text
-    /// (a table, a figure). A window shows it as the paragraph style.
-    pub shape: Option<Shape>,
-    /// The atom that is selected, when the selection is exactly one (a formula, a
-    /// citation, a reference, a note): a window shows its panel.
-    pub atom: Option<InlineKind>,
-    /// How long the selected text is; `None` for a caret, or when no text is selected.
-    pub selected: Option<Counts>,
-    /// How long the section of the caret is, its sub-sections included; `None` without
-    /// a caret or a selected block.
-    pub section: Option<Counts>,
-    /// Whether the caret is in a caption that has no words yet. Nothing on the page tells
-    /// where it is: a window writes there that a caption is typed.
-    pub empty_caption: bool,
-    /// The part of the title block that was just clicked: the window goes to its field. The
-    /// selection stays where it was.
-    pub title_part: Option<TitlePart>,
-}
-
 /// How close to a line of text a click must be, in points, to put the caret in it
 /// rather than select the block under it.
 const NEAR_A_LINE: f64 = 3.0;
@@ -247,6 +216,8 @@ impl OpenDocument {
         // The column the up and down arrows follow is kept only between such moves.
         let keeps_column = matches!(input, Input::Key { key: Key::Up | Key::Down, .. });
         let changed = match input {
+            Input::Begin if self.selection != Selection::Nothing => false,
+            Input::Begin => self.key(Key::DocumentStart, false, false)?,
             Input::Key { key, extend, word } => self.key(key, extend, word)?,
             Input::Type(text) => {
                 let changed = self.put(Text::plain(&text))?;
@@ -287,88 +258,6 @@ impl OpenDocument {
             self.put_block(BlockKind::Paragraph(Paragraph::default()))?;
         }
         self.key(Key::DocumentStart, false, false).map(drop)
-    }
-
-    /// What a window draws of the selection, on the pages as last typeset.
-    pub fn shown(&self) -> Shown {
-        let Some(geometry) = self.view.geometry() else {
-            return Shown {
-                selection: self.selection.clone(),
-                style: self.selection_style(),
-                shape: self.selection_shape(),
-                atom: self.selected_atom().map(|(_, kind)| kind),
-                selected: self.selected_counts(),
-                section: self.section_counts(),
-                ..Shown::default()
-            };
-        };
-        let (caret, boxes) = match &self.selection {
-            Selection::Nothing => (None, Vec::new()),
-            Selection::Block(block) => {
-                (None, geometry.block(*block).map(|found| found.boxes.clone()).unwrap_or_default())
-            }
-            Selection::Text { anchor, focus } => {
-                let (from, to) = self.ordered(anchor, focus);
-                let spans = self.stretches(&from, &to);
-                let boxes =
-                    spans.iter().flat_map(|span| geometry.stretch(span.block, &span.part, span.start, span.end));
-                (geometry.caret(focus), boxes.collect())
-            }
-        };
-        let (style, shape) = (self.selection_style(), self.selection_shape());
-        let atom = self.selected_atom().map(|(_, kind)| kind);
-        let (selected, section) = (self.selected_counts(), self.section_counts());
-        let empty_caption = self.selection.focus().is_some_and(|focus| {
-            focus.part == Part::Caption && self.document.text(focus.block, &focus.part).is_none_or(Text::is_empty)
-        });
-        let (selection, title_part) = (self.selection.clone(), self.title_part);
-        Shown { selection, caret, boxes, style, shape, atom, selected, section, empty_caption, title_part }
-    }
-
-    /// The counts of the selected text (see [`Shown::selected`]).
-    fn selected_counts(&self) -> Option<Counts> {
-        let (from, to) = self.range()?;
-        let mut total = Counts::default();
-        for span in self.stretches(&from, &to) {
-            let text = self.document.text(span.block, &span.part)?;
-            let piece = text.slice(span.start..span.end).ok()?;
-            let counts = count_text(&piece);
-            total.words += counts.words;
-            total.characters += counts.characters;
-        }
-        Some(total)
-    }
-
-    /// The counts of the section the selection is in (see [`Shown::section`]).
-    fn section_counts(&self) -> Option<Counts> {
-        let block = match &self.selection {
-            Selection::Text { focus, .. } => focus.block,
-            Selection::Block(block) => *block,
-            Selection::Nothing => return None,
-        };
-        Some(count_section(&self.document, block))
-    }
-
-    /// The shape of the block the caret is in (see [`Shown::shape`]).
-    fn selection_shape(&self) -> Option<Shape> {
-        let Selection::Text { focus, .. } = &self.selection else { return None };
-        // Only the body of a block has a shape: a caption or a cell is not a paragraph
-        // that could become a heading.
-        if focus.part != Part::Body {
-            return None;
-        }
-        Shape::of(&self.document.block(focus.block)?.kind)
-    }
-
-    /// The character style at the selection (see [`Shown::style`]).
-    fn selection_style(&self) -> CharStyle {
-        let Selection::Text { anchor, focus } = &self.selection else { return CharStyle::default() };
-        let (from, to) = self.ordered(anchor, focus);
-        let Some(text) = self.document.text(from.block, &from.part) else { return CharStyle::default() };
-        // `style_at` gives the style of the character before an offset. With a stretch
-        // selected, its first character is the one after its start.
-        let offset = if from == to { from.offset } else { (from.offset + 1).min(text.len()) };
-        text.style_at(offset)
     }
 
     /// Makes the selection one the document still has: a block may have gone with an
@@ -497,6 +386,11 @@ impl OpenDocument {
     fn reshape(&mut self, shape: &Shape) -> Result<bool, EditError> {
         let blocks: Vec<BlockId> = match &self.selection {
             Selection::Nothing => return Ok(false),
+            Selection::Block(block)
+                if self.document.block(*block).is_some_and(|found| Shape::of(&found.kind).is_none()) =>
+            {
+                return self.shape_after(*block, shape);
+            }
             Selection::Block(block) => vec![*block],
             Selection::Text { anchor, focus } => {
                 let (from, to) = self.ordered(anchor, focus);
@@ -582,14 +476,21 @@ mod insert;
 mod keys;
 mod mouse;
 mod paste;
+mod shown;
 
 pub use clipboard::Copied;
 pub use mouse::TitlePart;
+pub use shown::Shown;
 
 /// A paragraph to add after a block.
 fn paragraph_after(block: BlockId) -> Command {
+    paragraph_at(Some(block))
+}
+
+/// The command that puts an empty paragraph after a block, or first (`None`).
+fn paragraph_at(after: Option<BlockId>) -> Command {
     let kind = Box::new(BlockKind::Paragraph(Paragraph::default()));
-    Command::InsertBlock { after: Some(block), kind, continues: false }
+    Command::InsertBlock { after, kind, continues: false }
 }
 
 /// The word around a position, as a selection.

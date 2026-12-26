@@ -9,6 +9,7 @@
   import type { Backend } from "$ui/backend/backend";
   import { receive } from "$ui/backend/handed";
   import { showLibrary } from "$ui/library/open.svelte";
+  import ImportNotice from "$ui/parts/ImportNotice.svelte";
   import LeaveBox from "$ui/parts/LeaveBox.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
@@ -221,15 +222,7 @@
     <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void close()} {onmoved} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
   {/key}
   {#if imported}
-    <div class="toast" role="status">
-      {say("import.done")}
-      {#if imported.length > 0}
-        <ul class="problems" aria-label={say("import.problems")}>
-          {#each imported as problem}<li>{problem.message}</li>{/each}
-        </ul>
-      {/if}
-      <button type="button" onclick={() => (imported = null)}>{say("news.close")}</button>
-    </div>
+    <ImportNotice {imported} now={presentation.diagnostics} onclose={() => (imported = null)} />
   {/if}
   {#if failure}
     <!-- Another presentation was asked for and could not be had: this one stays. -->
@@ -262,10 +255,3 @@
 {#if settings}
   <Settings {name} ondone={sign} />
 {/if}
-
-<style>
-  .problems {
-    margin: 6px 0;
-    padding-left: 1.2rem;
-  }
-</style>

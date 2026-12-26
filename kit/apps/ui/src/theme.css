@@ -56,7 +56,14 @@
   --paper-accent: #2456c7; /* the caret, the frame of what is chosen */
   --paper-accent-soft: rgba(36, 86, 199, 0.2); /* behind selected text */
   --paper-found: #ffe58a; /* behind what the find bar found */
+  --paper-found-blend: multiply;
   --paper-error: #b3261e; /* spelling marks, guides */
+  /* The same over a dark slide, where these would be dark on dark. */
+  --paper-dark-ink-soft: #a9b3c6;
+  --paper-dark-accent: #6b95f5;
+  --paper-dark-accent-soft: rgba(107, 149, 245, 0.35);
+  --paper-dark-found: #8a6d00;
+  --paper-dark-error: #ff8a80;
   --screen: #000000; /* around a slide being presented, as on a projector */
   --screen-ink: #ffffff; /* text on it */
   --pointer: #ff2a1a; /* the speaker's pointer on a slide presented, as a laser's dot */

@@ -7991,6 +7991,25 @@
         {
           "properties": {
             "type": {
+              "const": "ChaptersRead",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SlideDelta",
               "type": "string"
             },
@@ -9158,6 +9177,18 @@
     },
     "Input": {
       "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Begin",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
         {
           "properties": {
             "type": {
@@ -17407,8 +17438,24 @@
             }
           ]
         },
+        "chapter_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "empty_caption": {
           "type": "boolean"
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockId"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "section": {
           "anyOf": [

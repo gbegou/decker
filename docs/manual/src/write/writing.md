@@ -4,7 +4,8 @@ You type on the pages as they will be printed.
 
 ![The window of decker Write](../images/write-window.png)
 
-- On the left, the **outline**: a click goes to that heading.
+- On the left, the **outline**: a click goes to that heading. The section you are in is marked, and the arrow keys go from one to
+  the next.
 - At the bottom, the status bar: the page you read and how many there are, words (of the text, of what is selected, of this section),
   whether the file is saved, the language, the spelling, the zoom. When the window is narrow, the
   page is drawn smaller so that its whole width shows, until you choose a zoom.

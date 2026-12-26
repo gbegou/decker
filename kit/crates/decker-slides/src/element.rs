@@ -13,7 +13,7 @@ use crate::animation::{Appearance, Step};
 use crate::geometry::Rect;
 use crate::kinds::{Formula, Group, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::reveal::Reveal;
-use crate::shape::Shape;
+use crate::shape::{Shape, ShapeKind};
 
 /// The identity of an element while the presentation is open.
 ///
@@ -152,6 +152,19 @@ impl ElementKind {
             }
             ElementKind::Picture(_) => vec![Part::Caption],
             _ => Vec::new(),
+        }
+    }
+
+    /// Whether the element is a surface with no paragraph yet: a shape just drawn. Typing in it
+    /// makes its first one, so a caret can be there although there is no text. A line is no
+    /// surface: words on it would cross it.
+    pub fn is_blank(&self) -> bool {
+        match self {
+            ElementKind::Text(text_box) => text_box.body.paragraphs.is_empty(),
+            ElementKind::Shape(shape) => {
+                shape.body.paragraphs.is_empty() && !matches!(shape.kind, ShapeKind::Line | ShapeKind::Arrow)
+            }
+            _ => false,
         }
     }
 

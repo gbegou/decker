@@ -2,6 +2,7 @@
 // (`SlideSelection`): which elements, which slides, what a click makes of it.
 
 import type { Container } from "../wire/Container";
+import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
 import type { SlideId } from "../wire/SlideId";
 import type { SlideSelection } from "../wire/SlideSelection";
@@ -70,6 +71,17 @@ export function afterClick(
   if (!add) return { type: "Elements", value: { container, elements: [element] } };
   const elements = before.includes(element) ? before.filter((id) => id !== element) : [...before, element];
   return { type: "Elements", value: { container, elements } };
+}
+
+/**
+ * One element selected, inside its group when it is in one: its text was left, or it was clicked
+ * twice. In a layout or a theme it is the group that is, as the selection says which one is edited.
+ */
+export function oneChosen(frames: readonly ElementFrame[], place: Container, element: ElementId): SlideSelection {
+  const group = frames.find((frame) => frame.element === element)?.group ?? null;
+  if (group === null) return { type: "Elements", value: { container: place, elements: [element] } };
+  if (place.type !== "Slide") return oneChosen(frames, place, group);
+  return { type: "Elements", value: { container: { type: "Group", value: group }, elements: [element] } };
 }
 
 /**

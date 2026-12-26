@@ -18,6 +18,7 @@ use decker_slides::{format, Container, OperationError, SlideId};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
+use super::called::{as_first_slide, follow_first_slide};
 use super::shown::{ElementFrame, SlideDelta, SlideLayers, SlidePage, SlideShown};
 use super::typing::follows;
 use super::view::{Asked, SlideView};
@@ -84,7 +85,12 @@ impl OpenPresentation {
                 .as_ref()
                 .is_some_and(|last| follows(&last.selection, &before) && last.at.elapsed() < TYPING_PAUSE);
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
-        let change = Editor::new(&mut self.presentation, stamp).run(command, &before)?;
+        let called = typing && as_first_slide(&self.presentation);
+        let mut change = Editor::new(&mut self.presentation, stamp).run(command, &before)?;
+        if let Some(back) = called.then(|| follow_first_slide(&mut self.presentation)).flatten() {
+            // Undone with the letters, and before them: the last done first.
+            change.undo.operations.splice(..0, back.operations);
+        }
         self.history.did(change.undo, before, continues);
         self.selection = change.selection;
         self.changed();

@@ -59,6 +59,14 @@ test("a new shape has the accent of the theme, and another color of it is one cl
   await panel.locator('[data-field="style.palette"] input[type=color]').fill("#33aa55");
   await until(async () => (await panel.locator('[data-field="style.palette"] input[type=color]').inputValue()) === "#33aa55", "the color of the palette");
   assert.equal(await panel.locator('[data-field="style.palette"] [data-role]').count(), 0, "a color of the theme is not another of it");
+  // A background starts as white paper, not as a gray that covers every slide.
+  const ground = panel.locator('[data-field="background"]');
+  await ground.uncheck();
+  const well = panel.getByRole("group", { name: "Custom background" });
+  await until(async () => (await well.count()) === 0, "no background");
+  await ground.check();
+  await well.waitFor();
+  assert.equal(await well.locator("input").inputValue(), "#ffffff");
   await page.locator("[data-design-leave]").click();
   await until(async () => (await page.locator("[data-slide-item]").count()) === 3, "the slides in the strip");
   await page.waitForSelector(".sheet[data-slide] img");

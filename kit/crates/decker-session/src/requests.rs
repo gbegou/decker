@@ -159,6 +159,10 @@ pub enum Event {
     Saved,
     /// The files changed outside decker.
     Outside(Outside),
+    /// These chapters, by their files, were changed by someone else and read again. It comes before
+    /// the [`Event::Outside`] that says so, for the window to name them. The host leaves out those
+    /// that are open alone in a window of the same program: it was the person who saved them.
+    ChaptersRead(Vec<String>),
     /// The presentation as it is now: the pages of the slides that changed, what is
     /// selected, the diagnostics. What a presentation sends where a document sends
     /// [`Event::Delta`] (see [`crate::SlideSession`]).

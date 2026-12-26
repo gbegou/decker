@@ -18,7 +18,7 @@ use crate::kinds::{Formula, Outline, PictureBox, References, TableBox, TextBox, 
 use crate::operation::Operation;
 use crate::shape::{PathNode, Polygon, Shape, ShapeKind};
 use crate::style::Stroke;
-use crate::text::{Paragraph, TextBody};
+use crate::text::{Paragraph, TextBody, VerticalAlign};
 
 /// The most rows and columns a new table is given: more is a table for a document.
 const LARGEST_TABLE: (usize, usize) = (30, 12);
@@ -83,10 +83,15 @@ fn part_of(size: Size, x: f64, y: f64, width: f64, height: f64) -> Rect {
 /// What a new shape is painted with: the accent of the theme, whichever it is.
 pub(super) const ACCENT: Paint = Paint::Theme(Role::Accent);
 
-/// A shape of a kind: filled for a surface, a line for a line. A path starts as a
+/// A body with no words yet, whose words will be half way down.
+fn in_the_middle() -> TextBody {
+    TextBody { align: VerticalAlign::Middle, ..TextBody::default() }
+}
+
+/// A shape of a kind: filled for a surface, with its words in the middle, a line for a line. A path starts as a
 /// triangle, to be reshaped.
 fn shape(kind: ShapeKind, size: Size) -> (Rect, ElementKind) {
-    let filled = Shape { kind, fill: Some(ACCENT), ..Shape::default() };
+    let filled = Shape { kind, fill: Some(ACCENT), body: in_the_middle(), ..Shape::default() };
     let (rect, shape) = match kind {
         ShapeKind::Rectangle => (part_of(size, 0.35, 0.35, 0.3, 0.3), filled),
         ShapeKind::Ellipse => (part_of(size, 0.4, 0.35, 0.2, 0.3), filled),
@@ -129,6 +134,7 @@ fn made(what: NewElement, size: Size) -> (Rect, ElementKind) {
                 path: polygon.path(),
                 closed: true,
                 fill: Some(ACCENT),
+                body: in_the_middle(),
                 ..Shape::default()
             };
             // A callout and an arrow are wider than tall; the others fit a square.
@@ -200,7 +206,11 @@ impl Editor<'_> {
         let attrs = ElementAttrs { rect: place, ..ElementAttrs::default() };
         let element = self.presentation.new_element(attrs, kind);
         let id = element.id;
-        let name = format!("Insert {}", element.kind.word().to_lowercase());
+        let name = match &element.kind {
+            // Typst is a name.
+            ElementKind::Typst(_) => "Insert Typst drawing".to_string(),
+            kind => format!("Insert {}", kind.word().to_lowercase()),
+        };
         let after = match typed_in {
             Some(part) => Selection::caret(Position { element: id, part, offset: 0 }),
             None => Selection::elements(container.clone(), vec![id]),

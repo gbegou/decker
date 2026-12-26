@@ -6,8 +6,8 @@
   import { resized } from "$ui/document/drawing";
   import ElementPanel from "$ui/parts/slides/ElementPanel.svelte";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
-  import { clicksOf } from "$ui/slides/present";
-  import { findSlide } from "$ui/slides/model";
+  import { provideColors } from "$ui/slides/colors";
+  import { findSlide, groupRect } from "$ui/slides/model";
   import { chosenElements } from "$ui/slides/selection";
   import { cellOf } from "$ui/slides/tables";
   import { say } from "$ui/words/words";
@@ -16,6 +16,9 @@
     drawing: OpenPresentation;
   }
   let { drawing }: Props = $props();
+
+  // A new shape has the accent color: without the colors of the drawing its field would show black.
+  provideColors(() => drawing.colors);
 
   const chosen = $derived(chosenElements(drawing.selection));
   const element = $derived(chosen.length === 1 ? drawing.element(chosen[0]!) : null);
@@ -37,7 +40,8 @@
       {#key element.id}
         <ElementPanel
           {element}
-          clicks={clicksOf(slide)}
+          group={groupRect(drawing.model, element.id)}
+          clicks={null}
           run={(command) => drawing.run(command)}
           spoken={(source) => drawing.sayFormula(source)}
           cell={cellOf(drawing.selection)}

@@ -3,6 +3,7 @@
 mod labels;
 mod pasting;
 mod review;
+mod shapes;
 
 use decker_doc::{BlockId, BlockKind, Part, Position};
 use decker_session::{Input, Key, OpenDocument, Selection, TitlePart, DOCUMENT_FILE};
@@ -275,6 +276,33 @@ fn down_from_a_table_at_the_end_of_the_document_makes_a_paragraph_after_it() {
     assert!(!press(&mut open, Key::Down));
     open.input(Input::Undo).expect("undone");
     assert_eq!(open.document().blocks().len(), 1);
+}
+
+#[test]
+fn up_from_a_figure_at_the_start_of_the_document_makes_a_paragraph_before_it() {
+    for text in ["![A tank.](t.png)\n\nText.\n", "$$ x $$\n\nText.\n"] {
+        let (_place, mut open) = open(text);
+        press(&mut open, Key::DocumentStart);
+        if caret(&open).is_none() {
+            // An equation has no text: it is selected whole.
+            open.input(Input::Select(Selection::Block(block(&open, 0)))).expect("selected");
+        }
+        assert!(press(&mut open, Key::Up), "{text}");
+        assert_eq!((open.document().blocks().len(), caret(&open)), (3, Some((0, 0))), "{text}");
+        open.refresh(&Engine::new());
+        assert!(!press(&mut open, Key::Up), "once is enough");
+    }
+}
+
+#[test]
+fn the_caret_goes_to_the_start_with_the_first_pages_unless_it_is_somewhere() {
+    let (_place, mut open) = open("One.\n\nTwo.\n");
+    open.input(Input::Begin).expect("begun");
+    assert_eq!(caret(&open), Some((0, 0)));
+    // Typed before the pages were there: the caret stays after the words.
+    caret_at(&mut open, 1, 4);
+    open.input(Input::Begin).expect("begun");
+    assert_eq!(caret(&open), Some((1, 4)));
 }
 
 /// Clicks once at a point of the first page.

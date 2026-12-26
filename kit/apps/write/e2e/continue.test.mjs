@@ -68,6 +68,21 @@ test("the offer goes away on the first key and on the first scroll, and moves no
   await page.close();
 });
 
+test("a thesis opens at its title page, though its first block is the table of contents some pages on", async () => {
+  const front = '+++\ntitle = "Tides"\n[layout]\nbase = "Thesis"\nbase_version = 1\n+++\n\n::: {.contents}\n:::\n\n';
+  const { page, folder } = await rig.open(front + TEXT);
+  await page.locator("[data-pane=outline]").getByText("Section 9").click();
+  await until(async () => (await top(page)) > 1000, "the ninth section");
+  await again(page, folder);
+  await offered(page).waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await top(page), 0);
+  // The first key goes from the contents, which are brought in sight.
+  await page.keyboard.press("ArrowDown");
+  await until(async () => (await top(page)) > 100, "the caret in sight");
+  await page.close();
+});
+
 test("the offer is taken without a mouse", async () => {
   const { page } = await left();
   await page.keyboard.press("Shift+F6");

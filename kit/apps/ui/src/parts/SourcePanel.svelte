@@ -69,6 +69,7 @@
   .head {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;

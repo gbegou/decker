@@ -39,7 +39,8 @@
 // ---------------------------------------------------------------------------------------
 
 // Whether a font is Fira Sans, the font of new presentations, which has its own habits below.
-#let is-fira(font) = lower(font) == "fira sans"
+// A font of another computer comes as a list: its name, then the one that stands in for it.
+#let is-fira(font) = type(font) == str and lower(font) == "fira sans"
 
 // The fonts of the formulas beside a font of text, in the order they are tried. Beside Fira
 // Sans the thin serif letters of New Computer Modern look like those of another slide: Fira
@@ -183,12 +184,26 @@
   scale(factor * 100%, origin: top + left, reflow: true, block(width: size.width / factor, body))
 })
 
-// Something scaled down, never up, to fit in its box: a formula, a Typst drawing.
+// The width of the widest thing in a content that cannot be broken into lines: a drawing, a table.
+// Words count for nothing, through what only holds them (a paragraph, an alignment, set rules).
+#let widest(it) = {
+  let kind = repr(it.func())
+  if it.has("children") and kind == "sequence" { calc.max(0pt, ..it.children.map(widest)) }
+  else if it.has("child") { widest(it.child) }
+  else if kind in ("align", "par", "strong", "emph") { widest(it.body) }
+  else if kind in ("text", "space", "parbreak", "linebreak", "symbol", "h", "v") { 0pt }
+  else { measure(it).width }
+}
+
+// Something scaled down, never up, to fit in its box: a formula, a Typst drawing. Its words take
+// lines in the width of the box: the long title of a chart, measured on one line, would make the
+// whole chart tiny.
 #let fitted(body) = layout(size => {
   let natural = measure(body)
+  if natural.width > size.width { natural = measure(width: calc.max(size.width, widest(body)), body) }
   if natural.width == 0pt or natural.height == 0pt { return body }
   let factor = calc.min(1, size.width / natural.width, size.height / natural.height)
-  if factor >= 1 { body } else { scale(factor * 100%, reflow: true, body) }
+  if factor >= 1 { body } else { scale(factor * 100%, reflow: true, block(width: natural.width, body)) }
 })
 
 // ---------------------------------------------------------------------------------------

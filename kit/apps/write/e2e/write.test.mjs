@@ -165,7 +165,7 @@ test("the paragraph style follows the caret and changes the block", async () => 
 test("the document is edited as source, and the pages and the source follow each other", async () => {
   const { page, file } = await rig.open(TEXT);
   await page.getByRole("menuitem", { name: "View", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Source" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Source" }).click();
   const source = page.getByLabel("Document source");
   await until(async () => (await source.innerText()).includes("## Method"), "the source to show");
 

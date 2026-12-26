@@ -49,8 +49,10 @@ test("a layout that is proposed shows its options and a page, and is made or ref
 
   await size.locator("[data-decide=Reject]").click();
   await until(async () => (await cards.count()) === 1, "one to be left");
-  await columns.locator("[data-decide=Accept]").click();
+  await columns.locator("[data-decide=Accept]").focus();
+  await page.keyboard.press("Enter");
   await until(async () => (await cards.count()) === 0, "nothing to wait");
+  await until(() => page.evaluate(() => document.activeElement.closest("[data-pane=text]") !== null), "the pages to have the keyboard when the list is empty");
   await page.keyboard.press("Control+s");
   const saved = await until(async () => {
     const text = await readFile(file, "utf8");

@@ -34,7 +34,7 @@ export type Tone = Exclude<Paint, Rgb | Role>;
 const rgb = (red: number, green: number, blue: number): Rgb => ({ red, green, blue });
 
 /** White and black, the background and the text where nobody chose them. */
-const WHITE = rgb(255, 255, 255);
+export const WHITE = rgb(255, 255, 255);
 const BLACK = rgb(0, 0, 0);
 
 /** The luminance of a color, from 0 to 1 (as `luminance` of the session). */

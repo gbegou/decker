@@ -234,7 +234,7 @@
   }
   .found {
     fill: var(--paper-found);
-    mix-blend-mode: multiply;
+    mix-blend-mode: var(--paper-found-blend);
   }
   .letters {
     fill: var(--paper-accent-soft);

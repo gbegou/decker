@@ -104,6 +104,8 @@ export abstract class OpenFile {
   fileChanged = $state(false);
   /** The files of the chapters that question is about; none when it is about the whole. */
   chaptersChanged = $state<string[]>([]);
+  /** The files of the chapters that were read again since someone else changed them, until the person has seen it. */
+  chaptersRead = $state<string[]>([]);
 
   /** What its fields hold back until a pause in the typing. */
   readonly unsent = new Unsent((holds) => {
@@ -285,6 +287,7 @@ export abstract class OpenFile {
     // What was still to be answered was about the file it came from.
     this.recovery = this.fileChanged = this.unwritten = false;
     this.outside = "Nothing";
+    this.chaptersRead = [];
     this.refused = null;
   }
 
@@ -294,6 +297,7 @@ export abstract class OpenFile {
    */
   reload(): void {
     this.outside = "Nothing";
+    this.chaptersRead = [];
     const type = this.fileChanged && this.chaptersChanged.length > 0 ? "ReloadChapters" : "Reload";
     this.ask({ type, value: { session: this.session } }, () => {
       this.fileChanged = this.unwritten = false;
@@ -446,6 +450,9 @@ export abstract class OpenFile {
         this.outside = event.value;
         // The fields showed what was read before.
         if (event.value === "Reloaded" || event.value === "Chapters") this.readings += 1;
+        break;
+      case "ChaptersRead":
+        this.chaptersRead = [...new Set([...this.chaptersRead, ...event.value])];
         break;
       case "MadeAgain":
         this.told = say("outside.madeAgain", { path: event.value });

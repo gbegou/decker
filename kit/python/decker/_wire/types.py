@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "813b763f7ab86d6f"
+SCHEMA_FINGERPRINT = "4b401ec8c1b6616a"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2674,6 +2674,11 @@ class Event_Outside(t.TypedDict):
     value: "Outside"
 
 
+class Event_ChaptersRead(t.TypedDict):
+    type: t.Literal["ChaptersRead"]
+    value: t.List[str]
+
+
 class Event_SlideDelta(t.TypedDict):
     type: t.Literal["SlideDelta"]
     value: "SlideDelta"
@@ -2733,7 +2738,7 @@ class Event_MadeAgain(t.TypedDict):
     value: str
 
 
-Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Library", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged", "Event_LeftBehind", "Event_MadeAgain"]
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_ChaptersRead", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Library", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged", "Event_LeftBehind", "Event_MadeAgain"]
 
 
 ExportForm = t.Literal["Bibtex", "BibtexWhole", "Notations", "LatexPreamble", "TypstModule", "LatexTable", "TypstTable"]
@@ -3036,6 +3041,10 @@ class InlineKind_LineBreak(t.TypedDict):
 InlineKind = t.Union["InlineKind_Run", "InlineKind_Math", "InlineKind_Note", "InlineKind_Citation", "InlineKind_Reference", "InlineKind_IndexMark", "InlineKind_Acronym", "InlineKind_LineBreak"]
 
 
+class Input_Begin(t.TypedDict):
+    type: t.Literal["Begin"]
+
+
 class Input_Key_Value(t.TypedDict):
     extend: bool
     key: "Key"
@@ -3151,7 +3160,7 @@ class Input_Redo(t.TypedDict):
     type: t.Literal["Redo"]
 
 
-Input = t.Union["Input_Key", "Input_Type", "Input_Click", "Input_Drag", "Input_SelectAll", "Input_Style", "Input_Select", "Input_Put", "Input_PutNote", "Input_Paste", "Input_PasteBlocks", "Input_Complete", "Input_SetAtom", "Input_PutBlock", "Input_Shape", "Input_Undo", "Input_Redo"]
+Input = t.Union["Input_Begin", "Input_Key", "Input_Type", "Input_Click", "Input_Drag", "Input_SelectAll", "Input_Style", "Input_Select", "Input_Put", "Input_PutNote", "Input_Paste", "Input_PasteBlocks", "Input_Complete", "Input_SetAtom", "Input_PutBlock", "Input_Shape", "Input_Undo", "Input_Redo"]
 
 
 class _Interpreter_Optional(t.TypedDict, total=False):
@@ -5542,6 +5551,8 @@ Showing = t.Union["Showing_Slide", "Showing_Page"]
 class _Shown_Optional(t.TypedDict, total=False):
     atom: t.Optional["InlineKind"]
     caret: t.Optional["Caret"]
+    chapter_file: t.Optional[str]
+    heading: t.Optional["BlockId"]
     section: t.Optional["Counts"]
     selected: t.Optional["Counts"]
     shape: t.Optional["Shape"]

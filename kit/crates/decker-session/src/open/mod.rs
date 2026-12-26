@@ -162,6 +162,8 @@ pub struct OpenDocument {
     seen: Vec<Option<SystemTime>>,
     /// See [`outside::Asked`].
     asked: Option<outside::Asked>,
+    /// See [`OpenDocument::chapters_read`].
+    chapters_read: Vec<String>,
     /// The spell checking: what was found, and what the window was told.
     spelling: Spelling,
     /// The person's library of entries, as last read.
@@ -259,6 +261,7 @@ impl OpenDocument {
             column: None,
             seen: Vec::new(),
             asked: None,
+            chapters_read: Vec::new(),
             spelling,
             library: Library::new(Settings::standard()),
             step: None,

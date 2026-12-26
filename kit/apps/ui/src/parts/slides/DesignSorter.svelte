@@ -45,6 +45,12 @@
     }));
     return [...themes, ...layouts];
   });
+
+  let list = $state<HTMLOListElement>();
+  // The one on the canvas stays in view: an imported talk has a dozen layouts, and the one of the slide may be last.
+  $effect(() => {
+    if (presentation.design) list?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
+  });
 </script>
 
 <section class="pane designs" aria-label={say("design.title")}>
@@ -52,7 +58,7 @@
   <div class="buttons">
     <button type="button" class="add back" data-design-leave aria-keyshortcuts="Escape" onclick={onleave}><Icon name="previous" size={14} />{say("design.leave")}</button>
   </div>
-  <ol>
+  <ol bind:this={list}>
     {#each items as item (`${item.container.type}:${item.container.value}`)}
       {@const shown = sameContainer(item.container, presentation.design)}
       <li>

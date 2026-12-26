@@ -195,10 +195,14 @@ impl Selection {
     }
 }
 
-/// Whether a place is in a text that exists and is long enough.
+/// Whether a place is in a text that exists and is long enough, or where the first one of a blank
+/// shape will be.
 fn fits(presentation: &Presentation, at: &Position) -> bool {
-    let text = presentation.element(at.element).and_then(|element| element.kind.text(&at.part));
-    text.is_some_and(|text| at.offset <= text.len())
+    let Some(element) = presentation.element(at.element) else { return false };
+    match element.kind.text(&at.part) {
+        Some(text) => at.offset <= text.len(),
+        None => element.kind.is_blank() && at.part == Part::Paragraph(0) && at.offset == 0,
+    }
 }
 
 #[cfg(test)]

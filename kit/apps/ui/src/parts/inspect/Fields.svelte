@@ -6,7 +6,7 @@
 <script lang="ts" generics="T">
   import { decimalOf, GREY, type Group, type Rgb, valueAt, withValue } from "../../document/fields";
   import { fonts } from "../../document/fonts.svelte";
-  import { PALETTE_SIZE, providedColors } from "../../slides/colors";
+  import { PALETTE_SIZE, providedColors, WHITE } from "../../slides/colors";
   import type { Paint } from "../../wire/Paint";
   import { say } from "../../words/words";
   import ColorField from "../ColorField.svelte";
@@ -34,9 +34,15 @@
   /** A line as a stroke field shows it: a color and a width. */
   type Line = { color: Paint; width: number };
 
+  /** The rows of a field of code: enough for what it holds, up to `LONGEST`, where it scrolls. */
+  const LONGEST = 24;
+  const rowsFor = (code: string, least: number): number => Math.max(least, Math.min(code.split("\n").length, LONGEST));
+
   /** What a color starts with when its box is ticked: the accent of the theme, or a gray where there is none. */
   const themed = providedColors();
   const first = (own: boolean | undefined): Paint => (own || !themed() ? GREY : "accent");
+  /** What a background starts with: that of the theme, or white paper. Ticking the box alone changes next to nothing. */
+  const firstBackground = (own: boolean | undefined): Paint => (own || !themed() ? WHITE : "background");
 </script>
 
 {#if groups.some((group) => group.fields.some((field) => field.kind === "font"))}
@@ -113,12 +119,12 @@
               type="checkbox"
               data-field={field.path}
               checked={color !== null}
-              onchange={(event) => onchange(withValue(of, field.path, event.currentTarget.checked ? first(field.own) : null))}
+              onchange={(event) => onchange(withValue(of, field.path, event.currentTarget.checked ? (field.path === "background" ? firstBackground : first)(field.own) : null))}
             />
             <span>{say(field.words)}</span>
           </label>
           {#if color}
-            <ColorField value={color} label={say("fields.color")} own={field.own} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
+            <ColorField value={color} label={say(field.words)} own={field.own} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
           {/if}
         </div>
       {:else if field.kind === "stroke"}
@@ -135,7 +141,7 @@
             <span>{say(field.words)}</span>
           </label>
           {#if line}
-            <ColorField value={line.color} label={say("fields.color")} onchange={(color) => onchange(withValue(of, field.path, { ...line, color }))} />
+            <ColorField value={line.color} label={say(field.words)} onchange={(color) => onchange(withValue(of, field.path, { ...line, color }))} />
             <input
               type="number"
               class="width"
@@ -175,7 +181,7 @@
           <span>{say(field.words)}</span>
           <textarea
             class="code"
-            rows={field.rows}
+            rows={rowsFor(String(value ?? ""), field.rows)}
             spellcheck="false"
             data-field={field.path}
             value={String(value ?? "")}

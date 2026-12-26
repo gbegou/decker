@@ -130,6 +130,10 @@ test("Enter on a group types in its first element with a text, and on a picture 
   const { page, file } = await rig.open();
   await showThird(page);
   const all = await elements(page);
+  const ellipse = await page.locator(`rect.frame[data-element="${all[3]}"]`).boundingBox();
+  await page.mouse.click(ellipse.x + ellipse.width / 2, ellipse.y + ellipse.height / 4);
+  await until(async () => (await chosen(page))[0] === all[3], "the ellipse chosen");
+  const before = Number(await page.locator('[data-field="rect.x"]').inputValue());
   // The ellipse ("Crest") and the arrow, chosen by a band and grouped: the group is chosen.
   await band(page, [380, 300], [650, 340]);
   await until(async () => (await chosen(page)).length === 2, "two elements chosen");
@@ -142,6 +146,22 @@ test("Enter on a group types in its first element with a text, and on a picture 
   await page.keyboard.type("s");
   await page.keyboard.press("Escape");
   await until(async () => (await page.locator("[data-editing]").count()) === 0, "the text to be left");
+  // Its place is said in points of the page, as before it was grouped, and a new one typed in points.
+  const left = page.locator('[data-field="rect.x"]');
+  assert.equal(Number(await left.inputValue()), before, "the left side in points");
+  await left.fill(String(before + 20));
+  await left.press("Enter");
+  await until(async () => Number(await left.inputValue()) === before + 20, "the ellipse moved in its group");
+  // It is dragged alone too; Escape then goes out to the group, which was there all along.
+  const grown = await page.locator("rect.selection").boundingBox();
+  await page.mouse.move(grown.x + grown.width / 2, grown.y + grown.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grown.x + grown.width / 2, grown.y + grown.height / 2 + 30, { steps: 4 });
+  await page.mouse.up();
+  await until(async () => (await page.locator("rect.selection").boundingBox())?.y > grown.y + 20, "the ellipse dragged alone");
+  assert.equal((await chosen(page)).length, 0, "the group is not what is selected");
+  await page.keyboard.press("Escape");
+  await until(async () => (await chosen(page)).length === 1, "the group selected again");
 
   // The picture: Enter puts the caret at the end of its caption, drawn on the slide.
   const picture = await page.locator(`rect.frame[data-element="${all[1]}"]`).boundingBox();

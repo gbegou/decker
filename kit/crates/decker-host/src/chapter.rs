@@ -10,12 +10,13 @@
 //!   whole document, with the chapter as its window has it.
 //! - What changes every chapter at once is refused, with a sentence that says where it is done.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use decker_container::{full_path, Home, Kind, Working};
 use decker_history::{HistoryError, Signer, VersionId, Versions};
-use decker_session::{ChapterAt, Folder, OpenDocument};
+use decker_session::{ChapterAt, Event, Folder, OpenDocument};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -31,6 +32,33 @@ pub struct OpenedChapter {
     pub file: String,
     /// What to open to have the whole document: the file of its text, or the `.dkw` file.
     pub main: String,
+}
+
+/// The chapters that have windows of their own, by session: the folder of the document and the file.
+/// A list apart from that of the sessions, since it is asked on the threads of the sessions, which a
+/// caller may be waiting for with that list locked.
+#[derive(Debug, Default)]
+pub(crate) struct OpenAlone(Mutex<HashMap<SessionId, (PathBuf, String)>>);
+
+impl OpenAlone {
+    /// Notes that a chapter of the document in `folder` has a window.
+    pub(crate) fn opened(&self, session: SessionId, folder: &Path, file: &str) {
+        locked(&self.0).insert(session, (full_path(folder), file.to_string()));
+    }
+
+    /// Forgets a window that was closed.
+    pub(crate) fn closed(&self, session: SessionId) {
+        locked(&self.0).remove(&session);
+    }
+
+    /// Leaves the chapters that have a window here out of what a document says it read again: the
+    /// person saved them there, and each of those windows tells of what someone else did to it.
+    pub(crate) fn without_ours(&self, folder: &Path, event: Event) -> Event {
+        let Event::ChaptersRead(files) = event else { return event };
+        let (folder, alone) = (full_path(folder), locked(&self.0));
+        let ours = |file: &String| alone.values().any(|(of, name)| *of == folder && name == file);
+        Event::ChaptersRead(files.into_iter().filter(|file| !ours(file)).collect())
+    }
 }
 
 impl From<ChapterAt> for OpenedChapter {

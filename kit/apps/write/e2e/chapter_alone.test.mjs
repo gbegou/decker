@@ -89,6 +89,12 @@ test("a chapter opens alone from the outline, is written beside the whole, and g
   await menu(page, "View", "toggleSource");
   await page.locator("[data-pane=source] .cm-line", { hasText: "Cold." }).waitFor();
 
+  // It was the person who saved it: nothing to tell. What someone else does to another one is told.
+  assert.equal(await page.locator(".question").count(), 0);
+  await writeFile(join(folder, "chapters", "theory.md"), THEORY.replace("Long.", "Longer."));
+  await page.getByText("Reloaded: chapters/theory.md changed on disk").waitFor();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
   // Work here that is not saved would not be in the window of the chapter.
   await row(page, "Theory").click();
   await page.keyboard.press("ArrowDown");

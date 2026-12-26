@@ -9,7 +9,7 @@ export const FOCUSABLE = [
   "input:not([type=hidden], [hidden], :disabled)",
   "select:not(:disabled)",
   "textarea:not(:disabled)",
-  "button:not(:disabled, [data-close-panel])",
+  "button:not(:disabled, [data-close-panel], [tabindex='-1'])",
   "a[href]",
   "[contenteditable=true]",
   "[tabindex='0']",
@@ -23,10 +23,14 @@ function panes(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>("[data-pane]")];
 }
 
-/** Gives the keyboard to a field; its words are selected, as when Tab goes to it. */
+/**
+ * Gives the keyboard to a field; its words are selected, as when Tab goes to it. So are those of a
+ * line of text that is drawn on several (`data-one-line`): what is typed takes their place.
+ */
 function take(field: HTMLElement): void {
   field.focus();
-  if (field instanceof HTMLInputElement) field.select();
+  const oneLine = field instanceof HTMLTextAreaElement && field.hasAttribute("data-one-line");
+  if (field instanceof HTMLInputElement || oneLine) field.select();
 }
 
 /** How long a pane still empty may take to show its fields, in milliseconds. */

@@ -17,7 +17,7 @@ export const PROJECT_MENUS: Menu[] = [
 ];
 
 /** What is of the whole document, and not in the menus of a chapter that is open alone. */
-const OF_WHOLE: readonly (CommandId | "|")[] = ["saveAs", "saveAsFolder", "mergeWord", "numbersOnDemand", "chaptersInFiles", "trackChanges"];
+const OF_WHOLE: readonly (CommandId | "|")[] = ["saveAs", "saveAsFolder", "mergeWord", "numbersOnDemand", "chaptersInFiles", "openChapter", "trackChanges"];
 
 /** The menu bar of a chapter that is open alone: that of a document, with the way to the whole. */
 export function chapterMenus(macros: Macros): Menu[] {
@@ -34,7 +34,7 @@ export function chapterMenus(macros: Macros): Menu[] {
 export function documentMenus(macros: Macros): Menu[] {
   return [
     { title: "menu.file", items: ["newDocument", "open", "openFolder", "closeFile", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings", "quit"] },
-    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "updateNumbers", "numbersOnDemand", "|", "chaptersInFiles", "|", "palette"] },
+    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "updateNumbers", "numbersOnDemand", "|", "chaptersInFiles", "openChapter", "|", "palette"] },
     {
       title: "menu.insert",
       items: [

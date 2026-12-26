@@ -43,6 +43,11 @@ impl OpenDocument {
         held_up
     }
 
+    /// The files of the chapters the last look read again ([`Outside::Chapters`]).
+    pub(crate) fn chapters_read(&self) -> &[String] {
+        &self.chapters_read
+    }
+
     /// The document as the texts of its files, as saving would write them now.
     ///
     /// # Errors
@@ -147,6 +152,7 @@ impl OpenDocument {
             if let Some(news) = self.news_alone(&quiet) {
                 return news;
             }
+            self.chapters_read = quiet.chapters.into_iter().collect();
             return if quiet.main { Outside::Reloaded } else { Outside::Chapters };
         }
         // What was seen is left as it was: the question stays until a save or a reload settles

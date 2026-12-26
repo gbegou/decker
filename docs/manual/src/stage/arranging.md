@@ -17,7 +17,8 @@ The arrow keys move what is selected by small steps.
 ![The Arrange menu](../images/stage-arrange.png)
 
 - **Bring to front**, **Send to back**: what is over what.
-- **Group** (Ctrl+G) makes several elements move as one.
+- **Group** (Ctrl+G) makes several elements move as one. Double-click one of them to write in it or to select it; it
+  then moves and changes size alone. **Escape** goes back to the group.
 - **Align** and **Distribute** place several elements with respect to each other. With **Align to slide** on,
   they go to the edges and the middle of the slide.
 - **Rotate right 90°**, **Rotate left 90°**, **Flip horizontal**, **Flip vertical** turn an element or show it as in a mirror.

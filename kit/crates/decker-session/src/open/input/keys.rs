@@ -3,7 +3,7 @@
 use decker_doc::edit::{Command, EditError, Span};
 use decker_doc::{word_boundary, BlockKind, Part, Position, Stop};
 
-use super::{paragraph_after, Key, Selection};
+use super::{paragraph_after, paragraph_at, Key, Selection};
 use crate::open::OpenDocument;
 
 impl OpenDocument {
@@ -61,18 +61,20 @@ impl OpenDocument {
         (!down && first && leaves).then_some(Stop::At(Position { block: from.block, part: Part::Caption, offset: 0 }))
     }
 
-    /// Down past the end of a document that ends with a table, a figure or an equation: a new
-    /// paragraph after it, since no other place is there to go to. Gives whether it was made.
-    fn past_the_end(&mut self) -> Result<bool, EditError> {
+    /// Down past the end of a document that ends with a table, a figure or an equation, or up past
+    /// the start of one that begins with it (an imported file that opens with a chart): a new
+    /// paragraph there, since no other place is there to go to. Gives whether it was made.
+    fn past_the_edge(&mut self, down: bool) -> Result<bool, EditError> {
         let from = match &self.selection {
             Selection::Text { focus, .. } if focus.part != Part::Body => focus.block,
             Selection::Block(block) => *block,
             _ => return Ok(false),
         };
-        if self.document.blocks().last().is_none_or(|last| last.id != from) {
+        let blocks = self.document.blocks();
+        if if down { blocks.last() } else { blocks.first() }.is_none_or(|edge| edge.id != from) {
             return Ok(false);
         }
-        self.command(paragraph_after(from))
+        self.command(paragraph_at(down.then_some(from)))
     }
 
     /// The up and down arrows: one line on the pages.
@@ -94,7 +96,7 @@ impl OpenDocument {
                 caption.or_else(|| found.map(Stop::At))
             }
         };
-        if down && !extend && target.is_none() && self.past_the_end()? {
+        if !extend && target.is_none() && self.past_the_edge(down)? {
             return Ok(true);
         }
         // Past the first or the last line: the start or the end of the text.

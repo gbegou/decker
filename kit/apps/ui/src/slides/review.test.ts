@@ -10,7 +10,7 @@ import type { SlideComment } from "../wire/SlideComment";
 import { aboutInWords, commentedNow, commentMarks, headline, selectionOn } from "./review";
 
 /** A presentation of two slides, 1 and 2, the first with an element, 10. */
-const model = { slides: [{ id: 1, elements: [{ id: 10 }] }, { id: 2, elements: [] }] } as unknown as Presentation;
+const model = { slides: [{ id: 1, elements: [{ id: 10, attrs: { name: "Tank" }, kind: { type: "Picture" } }] }, { id: 2, elements: [] }], layouts: [], themes: [] } as unknown as Presentation;
 
 /** A proposal that does something. */
 const proposal = (what: unknown): Proposal => ({ id: 1, label: "", author: "", date: "", what: what as Proposed });
@@ -32,6 +32,8 @@ describe("comments", () => {
   });
   it("say what they are about and lead to it", () => {
     expect(aboutInWords(model, { slide: 5, element: null })).toBe("Deleted slide");
+    expect(aboutInWords(model, { slide: 1, element: 10 })).toBe("Tank, slide 1");
+    expect(aboutInWords(model, { slide: 1, element: 99 })).toBe("Element, slide 1");
     expect(selectionOn(model, { slide: 1, element: 10 })).toEqual({ type: "Elements", value: { container, elements: [10] } });
     expect(selectionOn(model, { slide: 1, element: 99 })).toEqual({ type: "Elements", value: { container, elements: [] } });
     expect(selectionOn(model, { slide: 5, element: null })).toBeNull();

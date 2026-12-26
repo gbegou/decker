@@ -13,6 +13,9 @@
 The **Slide** menu also makes whole slides: **New outline slide** (your sections, the current one
 standing out), **New bibliography slide** (the entries you cite).
 
+The title typed on the first slide is also the title of the presentation, which the footers show, until you give it another
+in the panel.
+
 ## Text
 
 Type: the letters go to the title, or to the box you selected. **Tab** goes from the title to the next placeholder

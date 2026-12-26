@@ -32,17 +32,37 @@
 
   onMount(() => screen?.focus());
 
+  /** Whether the person is leaving: the keyboard then goes back to where it was. */
+  let left = false;
+
+  function leave(): void {
+    left = true;
+    onleave();
+  }
+
+  /** Keeps the keyboard here: Tab would take it to the window under the slides, and Escape be dead. */
+  function keepKeyboard(event: FocusEvent): void {
+    if (!left && !screen?.contains(event.target as Node)) screen?.focus();
+  }
+
+  /**
+   * Every key is for the presentation: one that does nothing here must not do something to the slides,
+   * unseen behind it.
+   */
   function keyDown(event: KeyboardEvent): void {
+    event.stopPropagation();
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = presentKey(event.key);
     if (!key) return;
     event.preventDefault();
-    event.stopPropagation();
-    if (key === "leave") onleave();
+    if (key === "leave") leave();
     else rank = stepped(rank, key, moments.length);
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<svelte:window onkeydowncapture={keyDown} onfocusincapture={keepKeyboard} />
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <div
   class="present"
   bind:this={screen}
@@ -51,7 +71,6 @@
   tabindex="-1"
   data-present
   data-moment={moment ? `${moment.slide}:${moment.click}` : ""}
-  onkeydown={keyDown}
   onclick={() => (rank = stepped(rank, "next", moments.length))}
   oncontextmenu={(event) => {
     event.preventDefault();

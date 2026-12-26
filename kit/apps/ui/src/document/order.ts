@@ -8,6 +8,9 @@
 
 import { tick } from "svelte";
 
+/** How long what is typed waits for the field of something just put in, in milliseconds. */
+export const FIELD_PATIENCE = 2000;
+
 /** Something typed or pressed that waits for a command to be done. */
 interface Held {
   /** Does it as it would have been done. */
@@ -28,6 +31,8 @@ export class InOrder {
   private held: Held[] | null = null;
   /** Whether the command is being done: what it sends goes at once. */
   private running = false;
+  /** Settles when the field that the command being done opens has the keyboard; `null` when it opens none. */
+  private opening: Promise<unknown> | null = null;
 
   constructor(
     /** Sends what the fields hold back, asks the session where things stand and takes the answer in. */
@@ -62,6 +67,22 @@ export class InOrder {
     go();
   }
 
+  /**
+   * Has what is typed from now on wait until a field has opened: that of an equation just put in,
+   * which the window shows only when the session has said what the equation is. In the text, the
+   * letters meant for it would go under the equation.
+   */
+  until(opened: Promise<unknown>): void {
+    if (this.running) {
+      this.opening = opened;
+      return;
+    }
+    if (this.held) return;
+    this.held = [];
+    const before = this.keyboard();
+    void opened.catch(() => {}).finally(() => this.release(before));
+  }
+
   /** Runs a command once the window knows what was done before it: now, when it does. */
   run(command: () => void): void {
     if (this.held && !this.running) {
@@ -88,7 +109,9 @@ export class InOrder {
           this.running = false;
           // A field the command opened has the keyboard once the window is drawn again. What
           // waited goes there at once: a timer would let the next key in before it.
-          void tick().then(() => this.release(before));
+          const opened = this.opening ?? tick();
+          this.opening = null;
+          void opened.catch(() => {}).then(() => this.release(before));
         }
       });
   }

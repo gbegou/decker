@@ -160,6 +160,8 @@ export const editing = {
   "openMain.help": help("Show the whole document that this chapter belongs to."),
   "chaptersInFiles": command("Keep chapters in files"),
   "chaptersInFiles.help": help("Keep each chapter in a file of its own, or all of them in the main file again. The files change when you save."),
+  "openChapter": command("Open chapter alone"),
+  "openChapter.help": help("Open the chapter of the caret in a window of its own. It must be kept in a file."),
   "acceptAll": command("Accept all changes"),
   "acceptAll.help": help("Accept every tracked change of the document."),
   "rejectAll": command("Reject all changes"),

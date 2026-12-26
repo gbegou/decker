@@ -376,6 +376,26 @@ test("present mode goes from click to click and slide to slide, and Escape leave
   await page.close();
 });
 
+test("Tab does not take the keyboard to what is behind the slides presented", async () => {
+  const { page, file } = await rig.open();
+  const text = await readFile(file, "utf8");
+  const [first] = await slides(page);
+  await page.locator("rect.frame[data-element]").first().dblclick({ force: true });
+  await until(() => page.evaluate(() => document.activeElement.matches("textarea.field")), "the text to be typed in");
+  await page.keyboard.press("Control+Enter");
+  const screen = page.locator("[data-present]");
+  await screen.waitFor();
+  for (const key of ["Tab", "Tab", "a", "Control+b", "Shift+Tab", "Home"]) await page.keyboard.press(key);
+  assert.equal(await screen.getAttribute("data-moment"), `${first}:0`);
+  await page.keyboard.press("Escape");
+  await until(async () => (await screen.count()) === 0, "one Escape to end it");
+  assert.equal(await page.evaluate(() => document.activeElement.matches("textarea.field")), true, "back in the text");
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator("[data-status=saved]").innerText(), "Saved", "nothing was typed behind it");
+  assert.equal(await readFile(file, "utf8"), text);
+  await page.close();
+});
+
 test("F5 presents with decker Talk from the first slide, Shift+F5 from the slide shown", async () => {
   const { page } = await rig.open();
   const [, second] = await slides(page);
@@ -477,5 +497,35 @@ test("a presentation kept as a file is saved as a folder and back", async () => 
   await menu(page, "File", "saveAs");
   await until(async () => (await stat(`${typed}.dks`).catch(() => ({ size: 0 }))).size > 0, "the file to be written");
   assert.match(inside(`${typed}.dks`, "presentation.toml"), /title = /);
+  await page.close();
+});
+
+/** Has the pages of the slides come a second after the rest, as in a talk of many slides just imported. */
+const pagesLast = (page) => page.addInitScript(() => {
+  const own = Object.getOwnPropertyDescriptor(WebSocket.prototype, "onmessage");
+  Object.defineProperty(WebSocket.prototype, "onmessage", {
+    ...own,
+    set(hear) {
+      own.set.call(this, (message) => {
+        if (!message.data.includes('"type":"SlideDelta"')) return hear.call(this, message);
+        const without = JSON.parse(message.data, (name, value) => (name === "pages" ? [] : value));
+        hear.call(this, new MessageEvent("message", { data: JSON.stringify(without) }));
+        setTimeout(() => hear.call(this, message), 1000);
+      });
+    },
+  });
+  window.said = [];
+  const look = () => {
+    const now = document.querySelector("[data-status=laying]")?.textContent.trim();
+    if (now && !window.said.includes(now)) window.said.push(now);
+    requestAnimationFrame(look);
+  };
+  look();
+});
+
+test("a white slide says that it is being typeset, until it is there", async () => {
+  const { page } = await rig.open(1, pagesLast);
+  assert.deepEqual(await page.evaluate(() => window.said), ["Typesetting…"], "said while the slide was white");
+  await page.locator("[data-status=laying]").waitFor({ state: "detached" });
   await page.close();
 });

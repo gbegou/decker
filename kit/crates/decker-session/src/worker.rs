@@ -491,6 +491,9 @@ impl Worker {
             }
             self.open.files_changed();
             self.stale = true;
+            if outside == Outside::Chapters {
+                self.emit(Event::ChaptersRead(self.open.chapters_read().to_vec()));
+            }
             self.emit(Event::Outside(outside));
         }
     }

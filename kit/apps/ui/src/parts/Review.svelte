@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { keepKeyboardInCards } from "../commands/cards";
   import type { Backend } from "../backend/backend";
   import { signedOn } from "../document/dates";
   import type { OpenDocument } from "../document/open.svelte";
@@ -135,7 +136,7 @@
   <p class="by">{signedOn(said)}</p>
 {/snippet}
 
-<section class="pane review" bind:this={panel} aria-label={say("review.title")}>
+<section class="pane review" bind:this={panel} use:keepKeyboardInCards={onwent} aria-label={say("review.title")}>
   <h2 class="pane-title">{say("review.title")}</h2>
 
   {#if commenting}

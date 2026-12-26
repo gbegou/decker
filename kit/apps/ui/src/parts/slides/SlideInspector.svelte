@@ -8,12 +8,13 @@
 -->
 <script lang="ts">
   import type { OpenPresentation } from "../../slides/open.svelte";
-  import { findDesign, findSlide } from "../../slides/model";
+  import { findDesign, findSlide, groupRect } from "../../slides/model";
   import { clicksOf } from "../../slides/present";
   import { chosenElements } from "../../slides/selection";
   import { cellOf } from "../../slides/tables";
   import { say } from "../../words/words";
   import { hasPanel } from "../../document/atoms";
+  import { FIELD_PATIENCE } from "../../document/order";
   import AtomPanel from "../inspect/AtomPanel.svelte";
   import DesignPanel from "./DesignPanel.svelte";
   import ElementPanel from "./ElementPanel.svelte";
@@ -35,11 +36,21 @@
   let elementPanel: ElementPanel | undefined = $state();
   /** Whether the keyboard is wanted in that panel as soon as it is there. */
   let wanted = false;
+  /** Called when the keyboard that was wanted is there. */
+  let taken: () => void = () => {};
 
-  /** Gives the keyboard to the field of a formula just put in (in a text or as a box), now or when it shows. */
-  export function focusSoon(): void {
+  /**
+   * Gives the keyboard to the field of a formula just put in (in a text or as a box), now or when it shows.
+   * Resolves when it has it, or after a moment without a field.
+   */
+  export function focusSoon(): Promise<void> {
     wanted = true;
+    const there = new Promise<void>((resolve) => {
+      taken = resolve;
+      setTimeout(resolve, FIELD_PATIENCE);
+    });
     take();
+    return there;
   }
 
   function take(): void {
@@ -47,6 +58,7 @@
     if (atomPanel) atomPanel.focus();
     else if (!elementPanel?.focusFormula()) return;
     wanted = false;
+    taken();
   }
 
   $effect(() => {
@@ -90,6 +102,7 @@
           latex={(source) => presentation.readLatex(source)}
           {onwent}
           onLayout={presentation.design !== null}
+          group={groupRect(presentation.model, element.id)}
           {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)}
           cell={cellOf(presentation.selection)}
           measure={(source) => presentation.pictureSize(source)}

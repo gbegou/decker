@@ -67,6 +67,20 @@ test("the theme's elements are moved on the canvas and its font set in its panel
   await page.close();
 });
 
+test("the layout edited is in view in a talk with many of them", async () => {
+  const many = Array.from({ length: 14 }, (_, rank) => `[[layouts]]\nname = "Extra ${rank}"\ntheme = "Ocean"\n\n`).join("");
+  const { page } = await rig.open(1, undefined, (toml) => toml.replace("[[layouts]]", `${many}[[layouts]]`));
+  await menu(page, "Slide", "editLayouts");
+  const item = page.locator('[data-design-item="Layout:Title slide"][aria-current="true"]');
+  await item.waitFor();
+  const inView = () => item.evaluate((one) => {
+    const [own, list] = [one.getBoundingClientRect(), one.closest("ol").getBoundingClientRect()];
+    return own.top >= list.top - 1 && own.bottom <= list.bottom + 1;
+  });
+  await until(inView, "the list to show the layout edited");
+  await page.close();
+});
+
 test("the layouts are left with their button, or with Escape", async () => {
   const { page } = await rig.open();
   const back = async () => {
@@ -76,6 +90,7 @@ test("the layouts are left with their button, or with Escape", async () => {
   await menu(page, "Slide", "editLayouts");
   await page.locator("[data-design-leave]").click();
   await back();
+  await until(() => page.evaluate(() => document.activeElement.closest("[data-pane=text]") !== null), "the slide to have the keyboard");
   // The first Escape chooses nothing, the second leaves.
   await menu(page, "Slide", "editLayouts");
   await page.locator('[data-design-item="Theme:Ocean"]').click();

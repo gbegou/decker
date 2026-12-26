@@ -11,7 +11,7 @@ import type { Text } from "./Text";
 /**
  * What a person did.
  */
-export type Input = { "type": "Key", "value": { 
+export type Input = { "type": "Begin" } | { "type": "Key", "value": { 
 /**
  * The key.
  */

@@ -149,6 +149,7 @@
         <textarea
           class="title"
           data-title-part="Title"
+          data-one-line
           rows={Math.min(4, Math.ceil((title.length + 1) / 34))}
           value={title}
           onkeydown={(event) => {

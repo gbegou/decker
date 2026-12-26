@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { ElementFrame } from "../wire/ElementFrame";
 import {
+  hitInside, inGroup, onPage,
   angleAt,
   boundsOf,
   contains,
@@ -124,4 +125,20 @@ test("a rubber band selects the elements of the slide it touches, not those insi
   const touched = touchedBy(frames, { x: 8, y: 8, width: 45, height: 2 });
   expect(touched.map((one) => one.element)).toEqual([1, 4]);
   expect(touchedBy(frames, { x: 200, y: 200, width: 5, height: 5 })).toEqual([]);
+});
+
+test("an element of a group is shown in points of the page, and only what was changed is written back", () => {
+  const group = { x: 100, y: 50, width: 300, height: 0 };
+  const own = { x: 0.1, y: 0, width: 0.7, height: 1 };
+  const shown = onPage(own, group);
+  expect(round(shown)).toEqual({ x: 130, y: 50, width: 210, height: 0 });
+  const wider = inGroup(own, { ...shown, width: 150, height: 9 }, group);
+  expect(wider).toEqual({ x: 0.1, y: 0, width: 0.5, height: 1 });
+});
+
+test("inside a group, a click finds the element in front, also in a group of the group", () => {
+  const all = [frame(9, 0, 0, 100, 100), frame(1, 0, 0, 50, 50, 0, 9), frame(8, 40, 40, 60, 60, 0, 9), frame(2, 40, 40, 10, 10, 0, 8)];
+  expect(hitInside(all, all[0]!, { x: 45, y: 45 })?.element).toBe(2);
+  expect(hitInside(all, all[0]!, { x: 20, y: 20 })?.element).toBe(1);
+  expect(hitInside(all, all[0]!, { x: 90, y: 90 })).toBeNull();
 });

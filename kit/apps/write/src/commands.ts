@@ -114,6 +114,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   mergeWord: () => void;
   /** Shows the whole document, from a chapter that is open alone. */
   openMain: () => void;
+  /** Opens a chapter alone, by its file, in a window of its own. */
+  openChapter: (file: string) => void;
   /** Asks which document and opens it. */
   open: () => void;
   /** Asks where and makes a new document. */
@@ -297,6 +299,14 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       run: () => document.keepChapters(document.chapters.in_files < document.chapters.all),
       enabled: () => whole() && document.chapters.all > 0,
       active: () => document.chapters.all > 0 && document.chapters.in_files === document.chapters.all,
+    },
+    {
+      id: "openChapter",
+      run: () => {
+        const file = document.shown?.chapter_file;
+        if (file) window.openChapter(file);
+      },
+      enabled: () => whole() && Boolean(document.shown?.chapter_file),
     },
     {
       id: "acceptAll",

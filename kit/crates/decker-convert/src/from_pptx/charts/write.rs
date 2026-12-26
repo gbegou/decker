@@ -102,10 +102,11 @@ pub(super) fn names_and_colors(out: &mut String, names: &[String], colors: &[Col
     let _ = writeln!(out, "#let names = ({})\n#let colors = ({})", names.trim_end(), colors.trim_end());
 }
 
-/// The title of a chart, on a line of its own.
+/// The title of a chart, on a line of its own. It is the first line of the drawing: measured from
+/// its capitals, as usual, its tall letters would be cut at the edge.
 pub(super) fn title(out: &mut String, title: &str) {
     if !title.is_empty() {
-        let _ = writeln!(out, "  #text(size: 1.2em, weight: \"bold\", {})\n", string(title));
+        let _ = writeln!(out, "  #text(size: 1.2em, weight: \"bold\", top-edge: \"ascender\", {})\n", string(title));
     }
 }
 

@@ -14,7 +14,9 @@ import type { SlideComment } from "../wire/SlideComment";
 import type { SlideId } from "../wire/SlideId";
 import type { SlideSelection } from "../wire/SlideSelection";
 import { say } from "../words/words";
+import { labelOf } from "./arrange";
 import { centerOf, rotated } from "./geometry";
+import { findElement } from "./model";
 import { chosenElements, onSlide } from "./selection";
 
 /** The slide a proposal is about: one of the presentation, or the one it would add; `null` for a layout, a theme or the title block. */
@@ -66,7 +68,9 @@ export function aboutInWords(model: Presentation, on: CommentOn): string {
   if (on.slide === null) return say("review.onAll");
   const number = rankOf(model, on.slide);
   if (number === 0) return say("review.slideGone");
-  return say(on.element === null ? "review.onSlide" : "review.onElement", { number });
+  if (on.element === null) return say("review.onSlide", { number });
+  const element = findElement(model, on.element);
+  return element ? say("review.onNamed", { name: labelOf(element), number }) : say("review.onElement", { number });
 }
 
 /** What to select to show what a comment is about; `null` when it is gone, or is about everything. */

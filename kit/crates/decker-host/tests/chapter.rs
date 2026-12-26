@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use decker_host::Host;
 use serde_json::{json, Value};
 
-use crate::place::{call, close, open, source, write, Place};
+use crate::place::{call, close, next, open, source, write, Place};
 
 /// A document of two chapters in files, each on a page of its own after the title page.
 const FILES: [(&str, &str); 3] = [
@@ -314,4 +314,22 @@ fn the_latex_of_a_document_says_where_each_chapter_is_and_that_of_a_chapter_is_i
     let places: Vec<_> = view["places"].as_array().expect("places").iter().map(|place| cut(&view, place)).collect();
     assert_eq!(places, ["\\chapter{Tank}", "Deep water."]);
     assert_eq!(view["files"][0]["file"], "chapters/tank.md");
+}
+
+#[test]
+fn a_chapter_read_again_is_named_unless_it_was_saved_in_a_window_of_its_own() {
+    let place = Place::new();
+    let (host, received) = place.host();
+    let folder = thesis(&place);
+    let whole = open(&host, &folder);
+    let alone = open(&host, &folder.join("chapters/tank.md"));
+    let deeper = source(&host, alone).replace("Deep", "Deeper");
+    assert_eq!(write(&host, alone, &deeper), json!({"type": "Done"}));
+    assert_eq!(next(&received, "ChaptersRead"), json!([]), "the person saved it");
+    assert!(source(&host, whole).contains("Deeper"));
+    std::fs::write(folder.join("chapters/theory.md"), FILES[1].1.replace("Long", "Longer")).expect("written");
+    assert_eq!(next(&received, "ChaptersRead"), json!(["chapters/theory.md"]));
+    close(&host, alone);
+    std::fs::write(folder.join("chapters/tank.md"), FILES[2].1.replace("Deep", "Very deep")).expect("written");
+    assert_eq!(next(&received, "ChaptersRead"), json!(["chapters/tank.md"]));
 }

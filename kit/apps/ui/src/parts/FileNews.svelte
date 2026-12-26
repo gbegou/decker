@@ -48,9 +48,8 @@
     <button type="button" data-answer="keep" onclick={() => (file.fileChanged = false)}>{say("fileChanged.keep")}</button>
   </div>
 {/if}
-{#if file.outside === "Reloaded" || file.outside === "Chapters"}
-  <div class="question">
-    {say(file.outside === "Chapters" ? "outside.chapters" : "outside.reloaded")}
-    <button type="button" onclick={() => (file.outside = "Nothing")}>{say("news.close")}</button>
-  </div>
+{#if file.outside === "Reloaded"}
+  <Told text={say("outside.reloaded")} onclose={() => (file.outside = "Nothing")} />
+{:else if file.chaptersRead.length > 0}
+  <Told text={say("outside.chapters", { files: file.chaptersRead.join(", ") })} onclose={() => (file.chaptersRead = [])} />
 {/if}

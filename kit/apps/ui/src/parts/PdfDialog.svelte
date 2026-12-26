@@ -217,7 +217,7 @@
 
         <fieldset>
           <legend>{say("pdf.metadata")}</legend>
-          {@render hint("pdf-metadata", say(kept && !kept.meta ? "pdf.projectHint" : "pdf.metadataHint"))}
+          {@render hint("pdf-metadata", say(kept && !kept.meta ? "pdf.projectHint" : subject.chapter ? "pdf.metadataChapterHint" : "pdf.metadataHint"))}
           <label class="check">
             <input type="checkbox" bind:checked={file.anonymous} aria-describedby="pdf-anonymous" />
             <span>{say("pdf.anonymous")}</span>

@@ -59,6 +59,8 @@ pub struct Host {
     projects: Arc<Mutex<HashMap<SessionId, ProjectSession>>>,
     /// The open presentations (see `slides.rs`), under numbers of the same row.
     pub(crate) presentations: Arc<Mutex<HashMap<SessionId, OpenedSlides>>>,
+    /// Which chapters have windows of their own.
+    alone: Arc<crate::chapter::OpenAlone>,
     /// The number the next session gets. "Atomic" means it can be raised from several
     /// threads without a lock.
     next: Arc<AtomicU32>,
@@ -95,6 +97,7 @@ impl Host {
             sessions: Arc::default(),
             projects: Arc::default(),
             presentations: Arc::default(),
+            alone: Arc::default(),
             next: Arc::new(AtomicU32::new(1)),
             macros: Arc::new(Macros::new()),
             area: Area::standard(),
@@ -314,6 +317,7 @@ impl Host {
         // Taken out of the list first, so that the lock is not held while the
         // session's thread stops.
         let closed = self.sessions().remove(&session);
+        self.alone.closed(session);
         match closed {
             Some(opened) => {
                 opened.session.close();
@@ -350,20 +354,27 @@ impl Host {
         // The session gets its own copy of the pointer to the pusher, and adds its
         // number to what it says.
         let pusher = Arc::clone(&self.pusher);
-        let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
         let chapter = ChapterAt::of(Path::new(path));
+        let folder = Folder::at(chapter.as_ref().map_or(Path::new(path), |at| &at.main)).path().to_path_buf();
+        let (alone, of) = (Arc::clone(&self.alone), folder.clone());
+        let listener = move |event| {
+            let event = alone.without_ours(&of, crate::diagnosis::noted(id, event));
+            pusher(Push { session: id, event });
+        };
         match Session::open_keeping(Path::new(path), author, self.kept_work(), Arc::clone(&self.engine), listener) {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
                 let file = chapter.as_ref().map(|at| at.file.clone());
                 self.sessions().insert(id, Opened { session, recovery, chapter: file });
-                let of = chapter.as_ref().map_or(Path::new(path), |at| &at.main);
+                if let Some(at) = &chapter {
+                    self.alone.opened(id, &folder, &at.file);
+                }
                 Reply::Opened {
                     session: id,
                     recovery: found,
                     source_only: false,
                     kind: OpenedKind::Document,
-                    folder: Folder::at(of).path().display().to_string(),
+                    folder: folder.display().to_string(),
                     chapter: chapter.map(|at| Box::new(at.into())),
                 }
             }

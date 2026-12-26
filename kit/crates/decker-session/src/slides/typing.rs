@@ -20,14 +20,18 @@ mod keys;
 
 use decker_doc::word_around;
 use decker_slides::edit::{stretches, Command, EditError, Editor, Position, Selection, SlideChange, Stamp};
-use decker_slides::{Container, ElementId, ElementKind, Part, Point, SlideId};
+use decker_slides::{Container, ElementId, ElementKind, Part, Point, SlideId, VerticalAlign};
 use decker_text::{CharStyle, Inline, InlineKind, StyleChange, Text};
 use decker_typeset::slides::{frames, Frame};
+use decker_typeset::Caret;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::shown::TextShown;
 use super::OpenPresentation;
+
+/// How tall the caret of a shape without words is, in points: about a line of a slide.
+const BLANK_CARET: f64 = 28.0;
 use crate::complete::Offer;
 use crate::open::Key;
 
@@ -177,13 +181,35 @@ impl OpenPresentation {
             Ok((first, last)) if first != last => stretches(&self.presentation, &first, &last),
             _ => Vec::new(),
         };
+        let blank = self.caret_of_blank(&to);
         let letters = self.view.letters(slide).and_then(|found| found.element(from.element));
-        let caret = letters.and_then(|letters| letters.caret(&to));
+        let caret = letters.and_then(|letters| letters.caret(&to)).or(blank);
         let boxes = letters.map_or_else(Vec::new, |letters| {
             ranges.iter().flat_map(|(part, start, end)| letters.stretch(part, *start, *end)).collect()
         });
         let atom = self.selected_atom();
         Some(TextShown { element: from.element, caret, boxes, style, atom })
+    }
+
+    /// The caret in a shape with no words yet: no letter says where it is, so it is where the
+    /// first one will be, in the middle (a box whose words start at its top left, there).
+    fn caret_of_blank(&self, at: &Position) -> Option<Caret> {
+        let kind = &self.presentation.element(at.element)?.kind;
+        let (align, centered) = match kind {
+            _ if !kind.is_blank() => return None,
+            ElementKind::Shape(shape) => (shape.body.align, true),
+            ElementKind::Text(text_box) => (text_box.body.align, false),
+            _ => return None,
+        };
+        let rect = self.frame_of(at.element)?.rect;
+        let height = BLANK_CARET.min(rect.height);
+        let top = match align {
+            VerticalAlign::Top => rect.y,
+            VerticalAlign::Middle => rect.y + (rect.height - height) / 2.0,
+            VerticalAlign::Bottom => rect.bottom() - height,
+        };
+        let x = if centered { rect.x + rect.width / 2.0 } else { rect.x };
+        Some(Caret { page: 0, x, top, bottom: top + height })
     }
 
     /// The style letters typed at the selection take: the one set at this very caret
@@ -269,7 +295,8 @@ impl OpenPresentation {
             ElementKind::Picture(picture) => {
                 Some(Position { element, part: Part::Caption, offset: picture.picture.caption.len() })
             }
-            _ => kind.text(&Part::Paragraph(0)).is_some().then(|| Position::paragraph(element, 0, 0)),
+            _ => (kind.is_blank() || kind.text(&Part::Paragraph(0)).is_some())
+                .then(|| Position::paragraph(element, 0, 0)),
         };
         found.or(fallback)
     }
@@ -285,8 +312,9 @@ impl OpenPresentation {
                 return Some(from.element);
             }
         }
-        let has_text =
-            |id: ElementId| self.presentation.element(id).is_some_and(|found| !found.kind.parts().is_empty());
+        let has_text = |id: ElementId| {
+            self.presentation.element(id).is_some_and(|found| !found.kind.parts().is_empty() || found.kind.is_blank())
+        };
         // The last drawn is in front; an element of a group comes after its group.
         all.iter().rev().find(|frame| frame.contains(point) && has_text(frame.element)).map(|frame| frame.element)
     }

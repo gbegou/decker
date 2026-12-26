@@ -10,8 +10,10 @@
 import type { Pressed } from "../commands/shortcut";
 import { inputOf } from "../document/keys";
 import type { Element } from "../wire/Element";
+import type { ElementId } from "../wire/ElementId";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlidePosition } from "../wire/SlidePosition";
+import type { SlideSelection } from "../wire/SlideSelection";
 import type { Text } from "../wire/Text";
 
 /**
@@ -32,6 +34,8 @@ export function leavesText(pressed: Pressed): boolean {
 /** Whether an element has a text that can be typed in on the canvas (a picture: its caption). */
 export function typable(element: Element | null | undefined): boolean {
   const kind = element?.kind.type;
+  // Words on a line would cross it: a line has them only when its file gave it some.
+  if (element?.kind.type === "Shape" && ["Line", "Arrow"].includes(element.kind.value.kind)) return element.kind.value.body.paragraphs.length > 0;
   return kind === "Text" || kind === "Shape" || kind === "Table" || kind === "Picture";
 }
 
@@ -78,6 +82,16 @@ export function startOfTyping(element: Element): SlidePosition | null {
     return { element: id, part: { type: "Caption" }, offset: placesOf(element.kind.value.picture.caption) };
   }
   return null;
+}
+
+/** Where the caret goes in an element with no words yet. */
+export function startOfBlank(element: ElementId): SlidePosition {
+  return { element, part: { type: "Paragraph", value: 0 }, offset: 0 };
+}
+
+/** The selection with a bare caret at a place. */
+export function typingIn(at: SlidePosition): SlideSelection {
+  return { type: "Text", value: { from: at, to: at } };
 }
 
 /** A press of the mouse, and how many presses in a row it ends. */

@@ -7,6 +7,9 @@ can move or delete the first file. You can also paste a picture.
 
 The cursor is then in its **caption**, on the page, under the picture: type it. **Enter** goes on with the text.
 
+When a document begins with a figure, a table or an equation, **↑** from it makes a paragraph before it; **↓**
+from the last one makes a paragraph after it.
+
 A click on the picture selects the figure again and shows its panel.
 
 ![A figure and its panel](../images/write-figure.png)

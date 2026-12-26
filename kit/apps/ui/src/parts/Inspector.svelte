@@ -10,6 +10,7 @@
   import type { OpenDocument } from "../document/open.svelte";
   import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
+  import { FIELD_PATIENCE } from "../document/order";
   import type { Block } from "../wire/Block";
   import type { LabelHints } from "../wire/LabelHints";
   import { say } from "../words/words";
@@ -98,14 +99,22 @@
 
   /** Whether the keyboard is wanted in the panel as soon as its field is there. */
   let wanted = false;
+  /** Called when the keyboard that was wanted is there. */
+  let taken: () => void = () => {};
 
   /**
    * Gives the keyboard to the field of the formula, now or as soon as it shows (the
-   * panel of something just inserted appears a moment after it is asked for).
+   * panel of something just inserted appears a moment after it is asked for). Resolves when
+   * it has it, or after a moment without a field.
    */
-  export function focusSoon(): void {
+  export function focusSoon(): Promise<void> {
     wanted = true;
+    const there = new Promise<void>((resolve) => {
+      taken = resolve;
+      setTimeout(resolve, FIELD_PATIENCE);
+    });
     if (hasField()) take();
+    return there;
   }
 
   /** The panel's element, to give the keyboard to its first field. */
@@ -152,6 +161,7 @@
     codeField?.focus();
     rawPanel?.focus();
     atomPanel?.focus();
+    taken();
   }
 
   // Runs when the field of the formula appears.

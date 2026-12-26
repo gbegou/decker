@@ -5,6 +5,7 @@
 //! of a text box (Enter, joining two paragraphs, deleting across them) gives the element
 //! its whole new body with one [`Operation::SetKind`]: undoing puts the old body back.
 
+use decker_doc::Align;
 use decker_text::{StyleChange, Text};
 
 use super::{restyle, transaction, Change, EditError, Editor, Position, Selection};
@@ -91,6 +92,11 @@ impl Editor<'_> {
         body(kind).cloned().ok_or(EditError::Unfit("Select a text box or a shape first."))
     }
 
+    /// Whether an element is a shape.
+    fn is_shape(&self, element: ElementId) -> bool {
+        self.element(element).is_ok_and(|found| matches!(found.kind, ElementKind::Shape(_)))
+    }
+
     /// The operation that gives a text box or a shape a new body.
     pub(super) fn set_body(&self, element: ElementId, new: TextBody) -> Result<Operation, EditError> {
         let kind = &self.element(element)?.kind;
@@ -100,7 +106,8 @@ impl Editor<'_> {
 
     /// Types or pastes a text over the selection; the caret goes after it.
     ///
-    /// A text box with no paragraph gets one, with the text.
+    /// A text box with no paragraph gets one, with the text; a shape too, in its middle, where
+    /// everyone puts the words of a box or a circle.
     ///
     /// # Errors
     ///
@@ -119,7 +126,8 @@ impl Editor<'_> {
             let mut body = self.body_of(element)?;
             let (first, last) = (paragraph_of(&from)?, paragraph_of(&to)?);
             if body.paragraphs.is_empty() && first == 0 {
-                body.paragraphs.push(Paragraph::default());
+                let align = if self.is_shape(element) { Align::Center } else { Align::default() };
+                body.paragraphs.push(Paragraph { align, ..Paragraph::default() });
             }
             delete_across(&mut body, (first, from.offset), (last, to.offset))?;
             let head = &mut body.paragraphs[first].text;

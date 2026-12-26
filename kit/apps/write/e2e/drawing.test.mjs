@@ -63,6 +63,9 @@ test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and 
   // A rectangle, then a text box typed in on the canvas, as in decker Stage.
   await drawing.locator("[data-command=insertRectangle]").click();
   await until(async () => (await drawn(page)).length === 1, "the rectangle");
+  // Its fill is the accent color, and the field shows the blue that is on the page.
+  await page.locator("[data-role=accent][aria-pressed=true]").first().waitFor();
+  assert.notEqual(await page.locator("[data-element-panel] input[type=color]").first().inputValue(), "#000000");
   await drawing.locator("[data-command=insertTextBox]").click();
   await page.locator("[data-editing]").waitFor();
   await page.keyboard.type("Pump");
@@ -89,6 +92,7 @@ test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and 
   const middle = await middleOfDrawn(page, rectangle);
   await page.mouse.click(middle.x, middle.y);
   const left = page.locator('[data-field="rect.x"]');
+  assert.equal(await page.getByText("Builds", { exact: true }).count(), 0, "a drawing of a document is never presented");
   await left.waitFor();
   const start = Number(await left.inputValue());
   await page.mouse.move(middle.x, middle.y);

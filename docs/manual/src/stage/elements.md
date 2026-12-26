@@ -12,7 +12,7 @@ there. On a full slide it lands on top; drag it where you want it.
 | **Video…** | MP4, WebM or an animated GIF. The panel says when it plays, whether it starts again, with or without sound. Give it a **poster frame** for the handout. |
 | **Table** | Type at once: the cursor is in the first cell, and **Tab** goes to the next. The panel adds rows and columns. |
 | **Formula** | Write it in the panel, in [Typst's math](../write/formulas.md). |
-| **Shapes** | Rectangle, ellipse, line, arrow, star… A shape can hold text. |
+| **Shapes** | Rectangle, ellipse, line, arrow, star… Type to write in the shape you just drew, or double-click it later. |
 | **Freehand** | Draw with the button held. |
 | **Curve** | Click the points. **Arrange, Edit points** changes them. |
 | **Typst drawing**, **Plot** | A drawing made by code: see below. |

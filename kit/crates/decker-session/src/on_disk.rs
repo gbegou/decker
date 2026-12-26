@@ -404,7 +404,10 @@ impl OnDisk {
             }
             // Without a heading, the person removed the chapter.
             let place = Place::Block(heading(file)?);
-            let hint = "The file is left as it is. Put it right, or remove the chapter from the document.";
+            let hint = match fault {
+                ChapterFault::NotFound => "Put the file back, or remove the chapter from the document.",
+                _ => "The file is left as it is. Put it right, or remove the chapter from the document.",
+            };
             Some(Diagnostic::error("chapter.file", place, message).with_hint(hint))
         });
         said.collect()

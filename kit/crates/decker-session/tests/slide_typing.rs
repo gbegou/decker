@@ -5,7 +5,7 @@ use std::path::Path;
 
 use decker_session::{create_presentation, Key, LibraryKind, Offered, OpenPresentation, Settings, SlideInput};
 use decker_slides::edit::{Command, NewElement, NewSlide, Position, Selection};
-use decker_slides::{Container, ElementId, Part, Rect, SlideId};
+use decker_slides::{Container, ElementId, Part, Rect, ShapeKind, SlideId};
 use decker_text::{InlineKind, Math, StyleChange};
 use decker_typeset::Engine;
 
@@ -334,4 +334,76 @@ fn a_new_section_takes_the_name_typed_as_its_title() {
     // The letters and the name are one step of undo.
     open.undo().unwrap();
     assert_eq!(section(&open).as_deref(), Some("New section"));
+}
+
+#[test]
+fn a_new_presentation_is_called_as_the_title_typed_on_its_first_slide() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    let called = |open: &OpenPresentation| open.presentation().meta.title.to_plain();
+    // The whole title is selected, as it is when the presentation is made, and typed over.
+    let whole = Selection::Text { from: Position::paragraph(id, 0, 0), to: Position::paragraph(id, 0, 5) };
+    open.select(&whole);
+    for letter in ["D", "e", "e", "p", " ", "water"] {
+        open.input(SlideInput::Type(letter.into())).unwrap();
+    }
+    assert_eq!(called(&open), "Deep water");
+    for _ in 0..10 {
+        key(&mut open, Key::Backspace);
+    }
+    assert_eq!(called(&open), "", "an empty title is still the same as the slide's");
+    open.input(SlideInput::Type("Deep water".into())).unwrap();
+    // Taken away and typed again: still the same thing.
+    open.undo().unwrap();
+    assert_eq!((called(&open).as_str(), paragraphs(&open)), ("Tides", vec!["Tides".to_string()]));
+    open.redo().unwrap();
+    assert_eq!(called(&open), "Deep water");
+    // Another title given in the panel is the person's: the slide no longer changes it.
+    let mut meta = open.presentation().meta.clone();
+    meta.title = decker_text::Text::plain("Group meeting");
+    open.run(Command::SetMetadata(Box::new(meta))).unwrap();
+    open.input(SlideInput::Type("s".into())).unwrap();
+    assert_eq!((called(&open).as_str(), paragraphs(&open)), ("Group meeting", vec!["Deep waters".to_string()]));
+}
+
+/// The first slide with a new shape, selected.
+fn with_shape(open: &mut OpenPresentation, kind: ShapeKind) -> ElementId {
+    let (slide, _) = title(open);
+    open.select(&Selection::on(Container::Slide(slide)));
+    open.run(Command::InsertElement { what: NewElement::Shape(kind), rect: None }).expect("the shape is made");
+    open.refresh(&Engine::new());
+    open.presentation().slides()[0].elements.last().expect("the shape").id
+}
+
+#[test]
+fn a_shape_just_drawn_takes_words_in_its_middle() {
+    let place = folder();
+    let mut open = open(place.path());
+    let shape = with_shape(&mut open, ShapeKind::Rectangle);
+    // Where the caret is before there is a letter: in the middle of the shape.
+    open.select(&Selection::caret(Position::paragraph(shape, 0, 0)));
+    let rect = open.presentation().element(shape).unwrap().attrs.rect;
+    let caret = open.shown().text.and_then(|text| text.caret).expect("a caret");
+    assert!((caret.x - rect.x - rect.width / 2.0).abs() < 0.01, "{caret:?} in {rect:?}");
+    // The caret drawn once there is a letter is there too.
+    assert!(open.input(SlideInput::Type("I".into())).unwrap());
+    open.refresh(&Engine::new());
+    let after = open.shown().text.and_then(|text| text.caret).expect("a caret");
+    assert!((after.x - caret.x).abs() < 10.0 && (after.top - caret.top).abs() < 15.0, "{after:?} after {caret:?}");
+    open.undo().unwrap();
+
+    // A double click finds it as well.
+    let (x, y) = (rect.x + 20.0, rect.y + 20.0);
+    open.input(SlideInput::Click { x, y, extend: false, count: 2 }).unwrap();
+    assert_eq!(open.shown().selection, Selection::caret(Position::paragraph(shape, 0, 0)));
+}
+
+#[test]
+fn a_line_takes_no_words() {
+    let place = folder();
+    let mut open = open(place.path());
+    let line = with_shape(&mut open, ShapeKind::Arrow);
+    open.select(&Selection::caret(Position::paragraph(line, 0, 0)));
+    assert!(matches!(open.shown().selection, Selection::Elements { .. }));
 }

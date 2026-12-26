@@ -209,6 +209,8 @@
 
   /** Gives the keyboard to the document. */
   export function focus(): void {
+    // Something in the window sent the person here: what is selected next is where they went.
+    opening = false;
     field?.focus({ preventScroll: true });
   }
 
@@ -323,11 +325,18 @@
     return true;
   }
 
+  /** Whether the document was opened and nobody went anywhere yet, and what is selected meanwhile. */
+  let opening = false;
+  let openedOn: string | null = null;
+
   /**
    * Scrolls so that the caret is in view and moves the hidden field to it. `force` scrolls even
    * while the mouse is dragging a selection.
    */
   function keepCaretInView(force = false): void {
+    // The document was just opened: it shows its start, whatever the caret was put on (in a thesis
+    // the table of contents, some pages on).
+    const selection = opening ? JSON.stringify(document.shown?.selection) : "";
     // Without a caret (a block selected whole: an equation, a table of contents just put
     // in), the first box around what is selected.
     const place = caret ?? selectedBox;
@@ -338,6 +347,11 @@
       field.style.left = `${sheet.offsetLeft + ("x" in place ? place.x : place.left) * scale}px`;
       field.style.top = `${sheet.offsetTop + place.top * scale}px`;
     }
+    if (opening && !force) {
+      openedOn ??= selection;
+      if (selection === openedOn) return;
+    }
+    opening = false;
     if (movedWithPages(sheet.offsetTop + place.top * scale) && !force) return;
     if (dragging && !force) return;
     const view = area.getBoundingClientRect();
@@ -369,9 +383,10 @@
     ready = true;
     const selection = untrack(() => document.shown?.selection);
     if (!selection || selection.type === "Nothing") {
-      document.input({ type: "Key", value: { key: "DocumentStart", extend: false, word: false } });
+      document.input({ type: "Begin" });
+      opening = true;
     }
-    if (nobodyHasKeyboard()) focus();
+    if (nobodyHasKeyboard()) field.focus({ preventScroll: true });
   });
 
   /**

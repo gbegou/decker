@@ -45,13 +45,14 @@ then a section.
 
 In a long thesis, a window with a single chapter opens and types as fast as a short paper.
 
-Right-click the chapter in the outline, **Open chapter alone**. The chapter is read from its file: if the thesis has
+Put the cursor in the chapter and choose **Edit, Open chapter alone**, or right-click it in the outline. The chapter is read from its file: if the thesis has
 changes, decker first asks to save them.
 
 Or open the file of the chapter (`chapters/tank.md`) as you open a document: the thesis itself need not be open.
 
 The window has the pages of that chapter, with the numbers they have in the thesis: its sections, formulas and figures go
-on from the chapters before, and **@** offers the labels of the others. The numbers of pages and lines are those of the last time the
+on from the chapters before, and **@** offers the labels of the others. A heading, a figure or an equation of another chapter that nothing refers to yet
+has no label in the file, and is not in this list: give it one in its own chapter first. The numbers of pages and lines are those of the last time the
 whole thesis was open.
 
 - **Saving** writes this chapter only. When the thesis is open beside, its window shows what you saved.

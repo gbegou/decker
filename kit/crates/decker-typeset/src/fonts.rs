@@ -11,10 +11,62 @@ use std::sync::LazyLock;
 use typst::foundations::Regex;
 use typst::text::{Coverage, FontInfo};
 
+use decker_slides::ElementKind;
+
 use crate::{Engine, Files};
 
 /// The font Typst falls back to when none of those named can be found.
 const DEFAULT_FONT: &str = "Libertinus Serif";
+
+/// The font decker comes with that looks most like one it may not have: one without serifs for
+/// Calibri or Arial, one with for Times, one of equal widths for Consolas. `None` for a font decker
+/// comes with, which needs no other.
+pub(crate) fn stand_in(family: &str) -> Option<&'static str> {
+    /// The fonts for text decker comes with.
+    const OWN: [&str; 5] = [crate::SLIDE_FONT, DEFAULT_FONT, "New Computer Modern", "DejaVu Sans", EQUAL];
+    /// The one whose letters are all as wide.
+    const EQUAL: &str = "DejaVu Sans Mono";
+    /// Words in the names of the fonts whose letters are all as wide.
+    const EQUALS: [&str; 7] = [" mono", "courier", "consol", "menlo", "typewriter", " code", "terminal"];
+    /// Words in the names of the fonts with serifs. Most of the others have none.
+    const SERIFS: [&str; 25] = [
+        "serif",
+        "times",
+        "roman",
+        "georgia",
+        "cambria",
+        "garamond",
+        "palatino",
+        "antiqua",
+        "bookman",
+        "schoolbook",
+        "baskerville",
+        "didot",
+        "bodoni",
+        "caslon",
+        "minion",
+        "charter",
+        "constantia",
+        "rockwell",
+        "perpetua",
+        "libertin",
+        "pagella",
+        "termes",
+        "bonum",
+        "stix",
+        "computer modern",
+    ];
+    if OWN.iter().any(|own| own.eq_ignore_ascii_case(family)) {
+        return None;
+    }
+    let name = family.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|word| name.contains(word));
+    Some(match () {
+        () if has(&EQUALS) => EQUAL,
+        () if has(&SERIFS) && !name.contains("sans") => DEFAULT_FONT,
+        () => crate::SLIDE_FONT,
+    })
+}
 
 /// The families a person can choose for text, in alphabetical order: those decker comes with and
 /// those of the `fonts/` folder of the document. Fonts of formulas are left out: words set in one
@@ -99,14 +151,43 @@ pub fn missing_document_fonts(engine: &Engine, files: &Files, document: &decker_
     missing_fonts(engine, files, &wanted)
 }
 
-/// The fonts the themes of a presentation name that cannot be used.
+/// The fonts named in a presentation: by its themes and layouts, their placeholders, and the paragraphs
+/// of its slides.
+fn fonts_named(presentation: &decker_slides::Presentation) -> impl Iterator<Item = &String> {
+    let themes = presentation.themes().iter().flat_map(|theme| {
+        std::iter::once(&theme.style.font).chain(theme.placeholders.iter().map(|place| &place.style.font))
+    });
+    let layouts = presentation.layouts().iter().flat_map(|layout| {
+        std::iter::once(&layout.style.font).chain(layout.placeholders.iter().map(|place| &place.style.font))
+    });
+    let paragraphs = presentation.slides().iter().flat_map(|slide| &slide.elements).flat_map(paragraph_fonts);
+    themes.chain(layouts).chain(paragraphs).flatten()
+}
+
+/// The fonts of the paragraphs of an element, and of those inside a group.
+fn paragraph_fonts(element: &decker_slides::Element) -> Vec<&Option<String>> {
+    match &element.kind {
+        ElementKind::Text(text) => text.body.paragraphs.iter().map(|one| &one.font).collect(),
+        ElementKind::Shape(shape) => shape.body.paragraphs.iter().map(|one| &one.font).collect(),
+        kind => kind.children().iter().flat_map(paragraph_fonts).collect(),
+    }
+}
+
+/// The fonts a presentation names that cannot be used.
 pub fn missing_presentation_fonts(
     engine: &Engine,
     files: &Files,
     presentation: &decker_slides::Presentation,
 ) -> Vec<MissingFont> {
-    let wanted: Vec<String> = presentation.themes().iter().filter_map(|theme| theme.style.font.clone()).collect();
-    missing_fonts(engine, files, &wanted)
+    let mut missing: Vec<MissingFont> = Vec::new();
+    for family in fonts_named(presentation) {
+        if engine.has_family(family, files) || missing.iter().any(|one| &one.family == family) {
+            continue;
+        }
+        let fallback = stand_in(family).unwrap_or(DEFAULT_FONT).to_string();
+        missing.push(MissingFont { family: family.clone(), fallback });
+    }
+    missing
 }
 
 impl MissingFont {
@@ -123,6 +204,21 @@ impl MissingFont {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_font_that_is_not_there_is_replaced_by_one_of_its_kind() {
+        let kinds = [
+            ("Calibri", Some("Fira Sans")),
+            ("Microsoft Sans Serif", Some("Fira Sans")),
+            ("Times New Roman", Some("Libertinus Serif")),
+            ("Consolas", Some("DejaVu Sans Mono")),
+            ("Lucida Sans Unicode", Some("Fira Sans")),
+            ("fira sans", None),
+        ];
+        for (family, other) in kinds {
+            assert_eq!(stand_in(family), other, "{family}");
+        }
+    }
 
     #[test]
     fn the_fonts_offered_are_for_text() {

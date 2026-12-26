@@ -1,7 +1,7 @@
 //! Putting things in the document at the selection: text with what it holds
 //! (formulas, citations), an atom edited in its panel, a whole block.
 
-use decker_doc::edit::{Command, EditError, Span};
+use decker_doc::edit::{Command, EditError, Shape, Span};
 use decker_doc::{BlockId, BlockKind, Part, Position};
 use decker_text::{Inline, InlineKind, Note, Text};
 
@@ -36,16 +36,36 @@ impl OpenDocument {
     /// references at the end): in a paragraph after it, made in the same step unless an empty
     /// one is there. Words are never lost, and never replace a block that Delete removes.
     fn put_after(&mut self, block: BlockId, text: Text) -> Result<bool, EditError> {
+        let depth = self.history.depth();
+        self.go_after(block)?;
+        let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
+        self.command(Command::Insert { at, text })?;
+        self.history.join_since(depth, "Typing");
+        Ok(true)
+    }
+
+    /// Puts the caret in an empty paragraph after a block: one that is there, else a new one.
+    fn go_after(&mut self, block: BlockId) -> Result<(), EditError> {
         let next = self.document.index_of(block).and_then(|rank| self.document.blocks().get(rank + 1));
         let empty = next.filter(|next| matches!(&next.kind, BlockKind::Paragraph(found) if found.text.is_empty()));
-        let depth = self.history.depth();
         match empty.map(|next| next.id) {
             Some(next) => self.selection = Selection::caret(Position::body(next, 0)),
             None => drop(self.command(super::paragraph_after(block))?),
         }
-        let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
-        self.command(Command::Insert { at, text })?;
-        self.history.join_since(depth, "Typing");
+        Ok(())
+    }
+
+    /// Starts a text of a shape after a block that has none, selected as a whole: a heading chosen
+    /// right after the table of contents was put in is the one that comes next. Otherwise the
+    /// choice would do nothing, and the words typed then be a paragraph.
+    pub(super) fn shape_after(&mut self, block: BlockId, shape: &Shape) -> Result<bool, EditError> {
+        let depth = self.history.depth();
+        self.go_after(block)?;
+        if let (Some(at), false) = (self.selection.focus().cloned(), *shape == Shape::Paragraph) {
+            self.command(Command::Reshape { block: at.block, shape: shape.clone() })?;
+            self.selection = Selection::caret(at);
+        }
+        self.join_gesture(depth);
         Ok(true)
     }
 

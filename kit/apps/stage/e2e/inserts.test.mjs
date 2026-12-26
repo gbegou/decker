@@ -139,3 +139,23 @@ test("what is typed right after Insert ▸ Table goes in its first cells", async
   assert.match(await saved(page, file), /"Straight away"/);
   await page.close();
 });
+
+test("what is typed right after a shape is drawn goes in it", async () => {
+  const { page } = await rig.open();
+  await page.waitForSelector(".sheet[data-slide] img");
+  await menu(page, "Insert", "insertRectangle");
+  await page.keyboard.type("Peak");
+  await page.getByRole("button", { name: "Shape “Peak”", exact: true }).waitFor();
+  await page.close();
+});
+
+test("what is typed right after a formula is put on the slide is the formula", async () => {
+  const { page, file } = await rig.open();
+  await showSecond(page);
+  await menu(page, "Insert", "insertFormulaBox");
+  await page.keyboard.type("a = b");
+  await until(async () => (await page.getByLabel("Typst math").inputValue().catch(() => "")) === "a = b", "the formula");
+  await page.keyboard.press("Enter");
+  assert.match(await saved(page, file), /a = b/);
+  await page.close();
+});
