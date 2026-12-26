@@ -436,18 +436,54 @@ allocator that notes who asks for each piece (one run each; 305 pages; "used", i
 | Closed, before | 780 | **1470** | 1460, 1480, 1490 |
 | Closed, now | 215 | 410 | 410, 425, 435 |
 | Closed, if Typst's empty tables were given back too | – | 60 | 60, 75, 85 |
+| Closed, if all its tables were (see the note below) | – | 8 | 8, 8, 8 |
 
 - **Most of it was what Typst remembers**, and nothing had it forgotten: that is done after each run, and a closed document has no
   more. The 510 and 220 MB measured first were with that already forgotten: the fault was larger than it looked. Now each open
   document says so (`InUse`, `decker-typeset/src/memory.rs`), and when one closes, what no other open document may use
   goes at once, on another thread. With no other, everything goes. With another that was typeset in the last ten runs, what is as recent
   as its own stays until its next runs, because Typst cannot say which document a result is of.
-- **What is left is nearly all empty tables of Typst's**: the library that remembers for it (`comemo`) empties its tables
-  and keeps their room, for the most that was ever in them. That is the difference between a document that was edited
-  and one that was not. The next document uses that room again: it does not add up. Giving it back takes four lines
-  in `comemo`, tried for the last line of the table and not kept: decker would have to carry a copy of that library.
-- **Some 12 MB more at each opening and closing** of a thesis with 20 edits, 1 MB of 40 pages with five, under all this. Not looked into: a
-  day of thirty theses makes 400 MB.
+- **What is left is empty tables of Typst's**: the library that remembers for it (`comemo`) empties its tables and
+  keeps their room, for the most that was ever in them. The next document uses that room again. Giving it back takes four
+  lines in `comemo`, tried for the last line of the table and not kept: decker would have to carry a copy of that library.
+- **So are the some 12 MB more at each opening and closing** of a thesis with 20 edits (1 MB for 60 pages with ten).
+  They are tables of another kind in the same library, looked into with the allocator above, switched on once ten
+  openings were past: nearly all that was added since was theirs, and nothing was decker's. With both kinds given back,
+  8 MB are in use after each closing, the first or the twelfth. decker has no way to reach them.
+
+#### A note for a report to Typst
+
+Not sent: the owner may file it. It is about `comemo` 0.5.1, as Typst 0.14.2 uses it.
+
+`comemo::evict(0)` forgets every result, but not the room they took. A program that stays open and compiles one large
+document after another keeps it for good. In use after a document of 305 pages was compiled, edited in 20 places
+(compiled after each) and dropped, with `evict(0)` after it; the same four times in a row in one process, in MB:
+
+| | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| comemo 0.5.1 | 414 | 428 | 439 | 453 |
+| with the call trees shrunk | 62 | 76 | 86 | 94 |
+| with the accelerators dropped too | 8 | 8 | 8 | 8 |
+
+With 60 pages and ten edits, twelve times in a row, the whole took 65 s with the accelerators dropped and 70 s without
+(one run each): they are not missed.
+
+1. **The call trees.** `CallTree::retain` (`tree.rs`) removes the entries, and `HashMap::retain` and `Slab` keep their
+   capacity. Four lines at its end give it back, when less than a quarter of it is used:
+
+   ```rust
+   if self.edges.capacity() > 4 * self.edges.len() { self.edges.shrink_to_fit(); }
+   if self.start.capacity() > 4 * self.start.len() { self.start.shrink_to_fit(); }
+   if self.inner.capacity() > 4 * self.inner.len() { self.inner.shrink_to_fit(); }
+   if self.leaves.capacity() > 4 * self.leaves.len() { self.leaves.shrink_to_fit(); }
+   ```
+
+2. **The accelerators.** `accelerate::evict` clears each map "while keeping the memory allocated". There is one map for
+   each tracked value since the last eviction, tens of thousands for such a document, and a map is given to whichever
+   value has its rank in the next compilation. So each map grows, one after the other, to the most that any value ever
+   needed at its rank: that is what adds up from one document to the next. Dropping them does away with it:
+   `vec.clear(); vec.shrink_to_fit();` in place of the loop. Tried so, at each eviction; dropping only the maps that are
+   much larger than what was in them was not tried.
 
 ### On Windows, and with another allocator
 

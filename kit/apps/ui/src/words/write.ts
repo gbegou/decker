@@ -240,6 +240,7 @@ export const write = {
   "completion.Acronym": heading("Acronym"),
   "completion.Notation": heading("Notation"),
   // Questions and news.
+  "continue.at": command("Continue at {section}"),
   "recovery.question": question("decker closed before this document was saved. Recover the unsaved changes?"),
   "recovery.take": command("Recover"),
   "recovery.drop": command("Discard"),

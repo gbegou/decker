@@ -84,6 +84,13 @@ has come (a click in the outline, a search), the pages around that place are typ
 place of the first ones (`open/stretch.rs`), with the numbers and references they have in the whole; only their page
 numbers count from 1. The window keeps them where they are on the screen when all the pages come (`Pages.svelte`).
 
+**Going on where it was left.** A document always opens at its start. When it was closed (or last saved) with the caret
+in a section, `ContinueLine.svelte` offers that section over the pages, until a key or a scroll. The place is kept on
+this computer (`decker-container/src/left_at.rs`), said by the title of the section and how many blocks after it
+(`decker-session/src/open/left_at.rs`): the ids are new at each opening. Nothing is offered when the section is gone, on
+a single page, or for a document that was renamed since. A caret still at the start leaves the place of before as it is.
+It follows the caret, not the scroll: who only reads, and clicks nowhere, is not followed.
+
 **Closing** a document has Typst forget what it remembers of it, unless another open document may use it
 (`decker-typeset/src/memory.rs`).
 

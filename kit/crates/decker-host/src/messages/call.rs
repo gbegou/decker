@@ -154,6 +154,13 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
+    /// Where the document was left the last time it was open on this computer, to offer to go on
+    /// from there. Answered by [`Reply::LeftAt`]. Asked again when the person takes the offer: the
+    /// blocks have other ids once the document was read again.
+    LeftAt {
+        /// The session.
+        session: SessionId,
+    },
     /// The headings of the document, for an outline. Answered by [`Reply::Outline`].
     Outline {
         /// The session.

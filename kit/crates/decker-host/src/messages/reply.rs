@@ -18,8 +18,8 @@ use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
-    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundChange, FoundMisspelt, LabelHints, LabelMark,
-    LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations,
+    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
+    LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations,
     NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared,
     SlidesOverview, SourceView, Squiggle, Suggestion,
 };
@@ -61,6 +61,9 @@ pub enum Reply {
     },
     /// What is selected and what can be undone.
     Now(Box<Now>),
+    /// Where the document was left; `None` when that is not known on this computer, when it was left
+    /// at its start, or when the section is no longer there.
+    LeftAt(Option<FoundAgain>),
     /// The headings of the document, in order.
     Outline(Vec<OutlineEntry>),
     /// A block; `None` when the document has no such block (any more).

@@ -141,6 +141,7 @@ impl Host {
     /// The work of [`Host::call`].
     fn answered(&self, call: Call) -> Reply {
         let closing = if let Call::Close { session } = &call { Some(*session) } else { None };
+        self.note_place(&call);
         let reply = match self.macro_guard(&call).or_else(|| self.chapter_guard(&call)) {
             Some(refusal) => refusal,
             None => self.dispatch(call),

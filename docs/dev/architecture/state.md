@@ -46,6 +46,7 @@ second is rebuilt at any time from what the first says.
 | The document | a `.dkw` or `.dks` file, or a folder | Save |
 | The unpacked copy of an open `.dkw` or `.dks` | `open/` in the data folder of decker | `decker-container` |
 | The recovery copy | in `kept/` of the data folder of this computer; for a `.dkw` or `.dks`, in its working folder | the session, every 15 s while there is unsaved work |
+| Where each document was left: its section, and how far in it | `left/` in the data folder of this computer, never in the document | `decker-host/src/left_at.rs`, at Save and at Close |
 | The settings: the libraries, the Python of macros, the documents whose macros are trusted | `settings.toml` | `decker-session/src/settings.rs`, `macros.rs` |
 | The words added to the dictionary | `words.txt` | `decker-session/src/spelling.rs` |
 | Dictionaries the person added | `dictionaries/` | the person |

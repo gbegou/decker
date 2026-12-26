@@ -107,9 +107,9 @@ pub use notations::{
     MacroReview, NotationChange, NotationRow, Notations, ReviewStatus, Spelled, Words,
 };
 pub use open::{
-    BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, FoundChange, Input, Key,
-    LabelHints, LabelMark, NotationsChanged, NotationsError, OpenDocument, Outside, Selection, Shown, SourceError,
-    Squiggle, TitlePart,
+    BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, FoundAgain, FoundChange, Input,
+    Key, LabelHints, LabelMark, LeftAt, NotationsChanged, NotationsError, OpenDocument, Outside, Selection, Shown,
+    SourceError, Squiggle, TitlePart,
 };
 pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};

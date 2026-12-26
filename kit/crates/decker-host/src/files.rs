@@ -17,7 +17,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_container::{recover, recovered_name, ContainerError, Home, KeptWork, Kind, Working};
+use decker_container::{recover, recovered_name, ContainerError, Home, KeptWork, Kind, LeftPlaces, Working};
 use decker_history::Access;
 use decker_session::{create_presentation_with, Folder};
 
@@ -95,6 +95,7 @@ impl Host {
             Call::Reload { session } => self.reread(session),
             Call::Recover { session, take: false } => self.drop_earlier(session),
             Call::Close { session } => self.close_with_file(session),
+            Call::LeftAt { session } => self.left_at(session),
             other => return Err(other),
         };
         Ok(reply)
@@ -119,12 +120,13 @@ impl Host {
         }
     }
 
-    /// Once per run, removes the working folders a crash left with nothing unsaved in them, and the
-    /// unsaved work of documents that have been gone for long.
+    /// Once per run, removes the working folders a crash left with nothing unsaved in them, the
+    /// unsaved work of documents that have been gone for long, and the places noted long ago.
     fn tidy_once(&self) {
         if !self.swept.swap(true, std::sync::atomic::Ordering::Relaxed) {
             self.area.sweep();
             KeptWork::beside(&self.area).sweep();
+            LeftPlaces::beside(&self.area).sweep();
         }
     }
 

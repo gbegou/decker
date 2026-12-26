@@ -9,6 +9,7 @@ import type { DiagnosisReply } from "./DiagnosisReply";
 import type { Diagnostic } from "./Diagnostic";
 import type { EntrySummary } from "./EntrySummary";
 import type { Followed } from "./Followed";
+import type { FoundAgain } from "./FoundAgain";
 import type { FoundChange } from "./FoundChange";
 import type { FoundMisspelt } from "./FoundMisspelt";
 import type { Interpreter } from "./Interpreter";
@@ -90,7 +91,7 @@ folder: string,
 /**
  * The chapter, when a chapter was opened alone: `folder` is then that of its document.
  */
-chapter: OpenedChapter | null, } } | { "type": "Now", "value": Now } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
+chapter: OpenedChapter | null, } } | { "type": "Now", "value": Now } | { "type": "LeftAt", "value": FoundAgain | null } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */

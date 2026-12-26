@@ -17,6 +17,7 @@ import type { LibraryView } from "../wire/LibraryView";
 import type { LibraryKind } from "../wire/LibraryKind";
 import type { NotationLibraryChange } from "../wire/NotationLibraryChange";
 import type { NotationLibraryView } from "../wire/NotationLibraryView";
+import type { FoundAgain } from "../wire/FoundAgain";
 import type { FoundChange } from "../wire/FoundChange";
 import type { Review } from "../wire/Review";
 import type { MacroReview } from "../wire/MacroReview";
@@ -39,6 +40,12 @@ import { OpenFile } from "../session/openFile.svelte";
 
 /** The calls about one open document. */
 export abstract class DocumentCalls extends OpenFile {
+  /** Where the document was left the last time on this computer; `null` when there is nothing to offer. */
+  async leftAt(): Promise<FoundAgain | null> {
+    const reply = await this.backend.call({ type: "LeftAt", value: { session: this.session } });
+    return reply.type === "LeftAt" ? reply.value : null;
+  }
+
   /** The headings of the document, in order. */
   async outline(): Promise<OutlineEntry[]> {
     const reply = await this.backend.call({ type: "Outline", value: { session: this.session } });

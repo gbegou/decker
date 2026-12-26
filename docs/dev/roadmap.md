@@ -18,8 +18,8 @@ A thesis of 300 pages was [measured](audits/2026-12-long-documents.md#a-thesis-o
 by its [chapter files](architecture/chapters.md). Left, if somebody misses it: a new section or a new citation in one
 chapter has the others typeset again (2 to 3 s, behind the person's back). To do: have the
 [limits](speed.md#on-windows-and-macos) hold on Windows and macOS too, once a few more runs of the CI have been under them.
-To decide: whether a document opens again where it was left. It opens at its start today; the pages of any other place
-would now be there as fast.
+A [note for Typst](audits/2026-12-long-documents.md#a-note-for-a-report-to-typst) on the memory it keeps once a document is closed
+is written, for the owner to send or not.
 
 ### Working with an AI agent: what is left
 

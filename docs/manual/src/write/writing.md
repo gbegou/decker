@@ -11,6 +11,9 @@ You type on the pages as they will be printed.
 - On the right, a **panel** opens when something can be changed: a formula, a figure, a heading.
   **F4** puts the keyboard in it, and **View, Properties** shows or hides it.
 
+A document opens at its start, with a button to **continue at** the section you left it in. That place is kept on your
+computer, never in the document.
+
 ## Kinds of paragraph
 
 The list at the left of the toolbar says what the paragraph is: ordinary text, a heading of three

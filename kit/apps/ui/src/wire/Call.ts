@@ -147,6 +147,10 @@ last: number, } } | { "type": "Now", "value": {
 /**
  * The session.
  */
+session: SessionId, } } | { "type": "LeftAt", "value": { 
+/**
+ * The session.
+ */
 session: SessionId, } } | { "type": "Outline", "value": { 
 /**
  * The session.

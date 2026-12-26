@@ -1650,6 +1650,30 @@
         {
           "properties": {
             "type": {
+              "const": "LeftAt",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Outline",
               "type": "string"
             },
@@ -8482,6 +8506,21 @@
       ],
       "type": "object"
     },
+    "FoundAgain": {
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/BlockId"
+        },
+        "section": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "section"
+      ],
+      "type": "object"
+    },
     "FoundChange": {
       "properties": {
         "scope": {
@@ -14994,6 +15033,29 @@
             },
             "value": {
               "$ref": "#/$defs/Now"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LeftAt",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FoundAgain"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [

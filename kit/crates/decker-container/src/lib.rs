@@ -14,6 +14,7 @@
 //! | a file that is open: unpacked in a working folder, locked, packed again on save | [`Working`] |
 //! | where the working folders are, and their cleaning | [`Area`] |
 //! | where the unsaved work of a document that is a folder is kept, away from the folder | [`KeptWork`] |
+//! | where each document was left, on this computer | [`LeftPlaces`] |
 //! | what is whole in a damaged file, as a new file | [`recover()`] |
 //! | the zip itself | [`pack`], [`unpack`], [`peek`] |
 //!
@@ -52,6 +53,7 @@ mod full_path;
 mod home;
 mod kept;
 mod kind;
+mod left_at;
 mod listing;
 mod mark;
 mod recover;
@@ -71,6 +73,7 @@ pub use full_path::{existing_path, full_path};
 pub use home::Home;
 pub use kept::{KeptPlace, KeptWork};
 pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION_EXTENSION};
+pub use left_at::LeftPlaces;
 pub use listing::CopiedText;
 pub use recover::{recover, recovered_name, Recovered};
 pub use scratch::Scratch;

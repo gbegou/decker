@@ -13,6 +13,7 @@
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentFinder } from "$ui/document/finder";
   import ChapterBar from "$ui/parts/ChapterBar.svelte";
+  import ContinueLine from "$ui/parts/ContinueLine.svelte";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
   import FindBar from "$ui/parts/FindBar.svelte";
   import FormatBar from "$ui/parts/FormatBar.svelte";
@@ -54,7 +55,7 @@
   import type { PanelWindows } from "$ui/panels/windows";
   import Boxes from "./Boxes.svelte";
   import { commandsOf, OF_THE_FILE, type Window } from "./commands";
-  import { gotoBlock, gotoChange, gotoMisspelt } from "./goto";
+  import { continueWhereLeft, gotoBlock, gotoChange, gotoMisspelt } from "./goto";
   import { FileWork } from "$ui/session/fileWork.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
@@ -506,7 +507,10 @@
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} bind:reading readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} ontitle={writeTitle} onlabel={openLabel} /></main>
+    <div class="text">
+      <ContinueLine {document} ongo={() => void continueWhereLeft(document).then(() => pages?.reveal())} />
+      <main data-pane="text" ondblclick={() => drawings.doubleClick(view.drawing)}><Pages bind:this={pages} {document} zoom={view.zoom ?? view.fits} bind:fits={view.fits} bind:reading readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} ontitle={writeTitle} onlabel={openLabel} /></main>
+    </div>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.problems}
@@ -582,6 +586,12 @@
     flex: 1;
     display: flex;
     min-height: 0;
+  }
+  .text {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
   }
   main {
     flex: 1;

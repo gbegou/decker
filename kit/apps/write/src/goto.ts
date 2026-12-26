@@ -78,6 +78,15 @@ export async function gotoBlock(document: OpenDocument, id: BlockId | null): Pro
   document.input({ type: "Select", value: TEXTS.includes(block.kind.type) ? caret : { type: "Block", value: id } });
 }
 
+/**
+ * Puts the caret where the document was left the last time. The place is asked again rather than kept
+ * from the opening: its block has another id once the file was read again.
+ */
+export async function continueWhereLeft(document: OpenDocument): Promise<void> {
+  const left = await document.leftAt();
+  await gotoBlock(document, left?.block ?? null);
+}
+
 /** Whether the session's selection is `wanted`, waiting for its next descriptions up to a second and a half. */
 async function selected(document: OpenDocument, wanted: { anchor: Position; focus: Position }): Promise<boolean> {
   const same = () => {
