@@ -17,6 +17,7 @@ mod macros;
 mod manager;
 mod managers;
 mod old_files;
+mod one_window;
 mod place;
 mod promise;
 mod reuse;

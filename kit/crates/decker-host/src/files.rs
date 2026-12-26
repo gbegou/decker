@@ -17,7 +17,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_container::{recover, recovered_name, ContainerError, Home, KeptWork, Kind, LeftPlaces, Working};
+use decker_container::{recover, recovered_name, ContainerError, Held, Home, KeptWork, Kind, LeftPlaces, Working};
 use decker_history::Access;
 use decker_session::{create_presentation_with, Folder};
 
@@ -134,6 +134,33 @@ impl Host {
     /// looks at files, which has none and takes none.
     pub(crate) fn kept_work(&self) -> Option<KeptWork> {
         (!self.viewing).then(|| KeptWork::beside(&self.area))
+    }
+
+    /// Makes the caller the only one with a text that is in a folder, as long as it keeps what is given.
+    /// An app that only looks at files does not ask, and stops nobody.
+    pub(crate) fn held_text(&self, text: &Path, shown: &Path) -> Result<Option<Held>, ContainerError> {
+        self.kept_work().map_or(Ok(None), |kept| kept.hold(text, shown))
+    }
+
+    /// Notes what a session holds from now on; what it held before is let go.
+    pub(crate) fn note_held(&self, session: SessionId, held: Option<Held>) {
+        let mut all = locked(&self.held);
+        match held {
+            Some(held) => all.insert(session, held),
+            None => all.remove(&session),
+        };
+    }
+
+    /// Has a session that is to open hold its text; the reply that refuses it when a window has it already.
+    pub(crate) fn hold(&self, session: SessionId, text: &Path, shown: &Path) -> Result<(), Reply> {
+        let held = self.held_text(text, shown).map_err(|busy| Reply::Failed(busy.to_string()))?;
+        self.note_held(session, held);
+        Ok(())
+    }
+
+    /// Lets other windows open what a session had.
+    pub(crate) fn let_other_windows(&self, session: SessionId) {
+        self.note_held(session, None);
     }
 
     /// Unpacks a file in a working folder and locks it; a sentence when it cannot be.
@@ -263,6 +290,8 @@ impl Host {
     fn close_with_file(&self, session: SessionId) -> Reply {
         let reply = self.dispatch_in_folder(Call::Close { session });
         locked(&self.drawings).remove(&session);
+        // Once its thread has ended: it wrote what was not saved.
+        self.let_other_windows(session);
         // In a statement of its own, so that the list is free again for `let_go`.
         let working = locked(&self.files).remove(&session);
         if let Some(working) = working {

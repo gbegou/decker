@@ -14,7 +14,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 use decker_doc::format::{
     blocks_of_chapter, comments_of_chapter, join, read_again, write_chapter_alone, write_files_beside, ChapterFault,
@@ -22,7 +21,7 @@ use decker_doc::format::{
 };
 use decker_doc::{is_chapter_file_name, same_file_key, BlockKind, Diagnostic, Document, Place};
 
-use crate::folder::{Folder, FolderError};
+use crate::folder::{Folder, FolderError, Written};
 
 /// A file as it was when it was last read or written here.
 #[derive(Debug, Clone, Default)]
@@ -34,7 +33,7 @@ struct Kept {
     /// is to be written at the next save whatever happened.
     written: Option<String>,
     /// When it was written.
-    stamp: Option<SystemTime>,
+    stamp: Option<Written>,
 }
 
 /// What the files of chapters gave when they were read: see [`OnDisk::read`].
@@ -43,7 +42,7 @@ struct Found {
     /// Those that were read.
     kept: BTreeMap<String, Kept>,
     /// The dates of those that were not.
-    unread: BTreeMap<String, Option<SystemTime>>,
+    unread: BTreeMap<String, Option<Written>>,
 }
 
 /// The files of a document that someone else wrote since they were read or written here.
@@ -79,7 +78,7 @@ pub(crate) struct OnDisk {
     /// The files of the chapters that were read or written here.
     chapters: BTreeMap<String, Kept>,
     /// The files of chapters that could not be read, and their dates when it was tried.
-    unread: BTreeMap<String, Option<SystemTime>>,
+    unread: BTreeMap<String, Option<Written>>,
     /// Why, for the person.
     faults: Vec<(String, ChapterFault)>,
 }
@@ -249,7 +248,7 @@ impl OnDisk {
     }
 
     /// The dates of the files of the chapters, to see at a glance that nothing happened.
-    pub fn stamps<'a>(&'a self, folder: &'a Folder) -> impl Iterator<Item = Option<SystemTime>> + 'a {
+    pub fn stamps<'a>(&'a self, folder: &'a Folder) -> impl Iterator<Item = Option<Written>> + 'a {
         self.chapters.keys().chain(self.unread.keys()).map(|name| folder.written(name))
     }
 
@@ -273,7 +272,7 @@ impl OnDisk {
     /// The files someone else wrote since. One that is gone is no version of anybody: what was
     /// read of it is still here, and saving makes it again.
     pub fn changed(&self, folder: &Folder) -> Changed {
-        let is_new = |now: Option<SystemTime>, known: Option<SystemTime>| now.is_some() && now != known;
+        let is_new = |now: Option<Written>, known: Option<Written>| now.is_some() && now != known;
         let read = self.chapters.iter().map(|(name, kept)| (name, kept.stamp));
         let unread = self.unread.iter().map(|(name, stamp)| (name, *stamp));
         let new = read.chain(unread).filter(|(name, stamp)| is_new(folder.written(name), *stamp));

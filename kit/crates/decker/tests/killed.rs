@@ -180,6 +180,56 @@ fn unsaved_work_is_kept_though_nobody_reads_what_the_program_says() {
     assert!(host.finish());
 }
 
+/// Why a path is not opened.
+fn refused(host: &mut Host, path: &Path) -> String {
+    let reply = host.call(&json!({"type": "Open", "value": {"path": path, "author": "Ana"}}));
+    assert_eq!(reply["type"], "Failed", "{}: {reply}", path.display());
+    reply["value"].as_str().expect("a sentence").to_string()
+}
+
+#[test]
+fn a_folder_has_one_window_on_a_computer_and_is_free_at_once_when_its_program_is_killed() {
+    let home = tempfile::tempdir().expect("a folder to write in");
+    let (here, there) = (home.path().join("here"), home.path().join("there"));
+    let paper = folder(home.path(), "Mon mémoire", &[("document.md", "# Paper\n\nDeep water.\n")]);
+    let mut first = Host::start_on(&here);
+    let (session, _) = open(&mut first, &paper);
+    change(&mut first, session, "Deep water", "Shallow water");
+    let started = Instant::now();
+    while copies(&here) == 0 {
+        assert!(started.elapsed() < PATIENCE, "no copy");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    // Another program of this computer is told so, and does not see the unsaved work as that of a crash.
+    let mut second = Host::start_on(&here);
+    let why = refused(&mut second, &paper);
+    assert!(why.contains("Mon mémoire is already open in another decker window"), "{why}");
+    assert_eq!(copies(&here), 1);
+
+    // Nothing of the lock is in the folder, for a synchronizer to carry: a copy of it on another computer is
+    // free, and so is the folder itself on a disk that two computers share.
+    let names: Vec<_> = std::fs::read_dir(&paper).expect("listed").flatten().map(|entry| entry.file_name()).collect();
+    assert_eq!(names, ["document.md"]);
+    let theirs = home.path().join("their computer/Mon mémoire");
+    synchronize(&paper, &theirs);
+    let mut other = Host::start_on(&there);
+    for path in [&theirs, &paper] {
+        let (session, offered) = open(&mut other, path);
+        assert!(!offered);
+        assert_eq!(ask(&mut other, session, "Close"), json!({"type": "Done"}));
+    }
+    assert!(other.finish());
+
+    // No old lock is left by a program that did not end by itself.
+    first.kill();
+    let (session, offered) = open(&mut second, &paper);
+    assert!(offered);
+    take(&mut second, session);
+    assert!(source(&mut second, session).contains("Shallow water"));
+    assert!(second.finish());
+}
+
 /// How often the program is killed while it saves.
 const ROUNDS: u64 = 12;
 

@@ -7,7 +7,6 @@
 //! undone in it.
 
 use std::collections::BTreeSet;
-use std::time::SystemTime;
 
 use decker_doc::edit::{Editor, Stamp};
 use decker_doc::format::Texts;
@@ -15,13 +14,13 @@ use decker_doc::{BlockId, BlockKind, Diagnostic, Place};
 
 use super::{OpenDocument, Outside, SourceError};
 use crate::companions::Companions;
-use crate::folder::{Folder, FolderError};
+use crate::folder::{Folder, FolderError, Written};
 use crate::history::History;
 use crate::on_disk::{Changed, OnDisk};
 use crate::slides::drawing_folder;
 
 /// The state of the document and of its files when the person was last asked about them.
-pub(super) type Asked = (u64, Vec<Option<SystemTime>>);
+pub(super) type Asked = (u64, Vec<Option<Written>>);
 
 impl OpenDocument {
     /// The file that keeps the work from being saved, when there is one: someone else wrote it
@@ -171,7 +170,7 @@ impl OpenDocument {
     }
 
     /// Reads the notations and the bibliography again: something that is not the text changed.
-    fn read_companions(&mut self, now: Vec<Option<SystemTime>>) -> Outside {
+    fn read_companions(&mut self, now: Vec<Option<Written>>) -> Outside {
         self.companions.read_notations(&self.folder);
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.read_places();

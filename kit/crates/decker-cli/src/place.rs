@@ -127,7 +127,7 @@ fn unsaved(path: &Path) -> String {
 /// saved after it; when anything fails it stays as it was, and nothing half done is kept for the
 /// person to be asked about.
 ///
-/// A folder has no lock. One with unsaved work kept on this computer, by an app that has it open or
+/// A folder that is open is not refused for that alone, as a file is. One with unsaved work kept on this computer, by an app that has it open or
 /// by an earlier run, is refused; one that an app has open without such work changes under it, and
 /// the app takes the change in, or asks when something was typed in the last seconds.
 ///

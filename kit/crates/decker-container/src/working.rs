@@ -470,6 +470,14 @@ fn tree_name(file: &Path) -> String {
 #[derive(Debug)]
 pub(crate) struct Lock(File);
 
+impl Lock {
+    /// Dates the lock file of today, for who removes those nobody used for long.
+    pub(crate) fn touch(&self) {
+        // Without the date, the file goes sooner, and is made again.
+        let _ = self.0.set_modified(std::time::SystemTime::now());
+    }
+}
+
 impl Drop for Lock {
     /// The lock is given back, not left to the closing of the file: a program that decker is starting at
     /// this very moment (a macro) has the file open too for an instant, and the lock with it.
@@ -481,9 +489,13 @@ impl Drop for Lock {
 
 /// Locks the file of a folder of the area.
 pub(crate) fn lock(root: &Path, source: &Path) -> Result<Lock, ContainerError> {
-    let path = root.join(LOCK_FILE);
-    let file = File::options().create(true).write(true).truncate(false).open(&path);
-    let file = file.map_err(|error| ContainerError::io(&path, error))?;
+    lock_file(&root.join(LOCK_FILE), source)
+}
+
+/// Locks a file, which is made when it is not there. `source` is what is open meanwhile.
+pub(crate) fn lock_file(path: &Path, source: &Path) -> Result<Lock, ContainerError> {
+    let file = File::options().create(true).write(true).truncate(false).open(path);
+    let file = file.map_err(|error| ContainerError::io(path, error))?;
     match file.try_lock() {
         Ok(()) => Ok(Lock(file)),
         Err(std::fs::TryLockError::WouldBlock) => {
@@ -495,7 +507,7 @@ pub(crate) fn lock(root: &Path, source: &Path) -> Result<Lock, ContainerError> {
             log::warn!("the disk cannot lock {}: the file is opened without a lock", path.display());
             Ok(Lock(file))
         }
-        Err(std::fs::TryLockError::Error(error)) => Err(ContainerError::io(&path, error)),
+        Err(std::fs::TryLockError::Error(error)) => Err(ContainerError::io(path, error)),
     }
 }
 

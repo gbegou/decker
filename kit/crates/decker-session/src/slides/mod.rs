@@ -49,7 +49,7 @@ mod whole;
 mod worker;
 
 use std::path::Path;
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 use decker_container::KeptWork;
 use decker_slides::edit::Selection;
@@ -58,7 +58,7 @@ use decker_text::CharStyle;
 use decker_typeset::Files;
 
 use crate::companions::Companions;
-use crate::folder::{Folder, FolderError};
+use crate::folder::{Folder, FolderError, Written};
 use crate::library::Library;
 use crate::open::Outside;
 use crate::saving::Saving;
@@ -120,7 +120,7 @@ pub struct OpenPresentation {
     /// What is selected.
     selection: Selection,
     /// When each file was last written, as last seen (see [`Folder::stamps`]).
-    seen: Vec<Option<SystemTime>>,
+    seen: Vec<Option<Written>>,
     /// Where the up and down arrows aim, across the page, while they are pressed one
     /// after the other (see `typing/keys.rs`).
     column: Option<f64>,
@@ -426,7 +426,7 @@ impl OpenPresentation {
 
     /// When each file was last written: the presentation, the notations, the
     /// bibliography files.
-    fn stamps(&self) -> Vec<Option<SystemTime>> {
+    fn stamps(&self) -> Vec<Option<Written>> {
         self.folder.stamps(&self.presentation.meta.bibliography)
     }
 }

@@ -22,6 +22,9 @@ impl Host {
     /// Opens a Typst project.
     pub(crate) fn open_project(&self, path: &str) -> Reply {
         let id = self.next_id();
+        if let Err(busy) = self.hold(id, Path::new(path), Path::new(path)) {
+            return busy;
+        }
         let pusher = Arc::clone(&self.pusher);
         let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
         match ProjectSession::open(Path::new(path), Arc::clone(&self.engine), listener) {
@@ -37,7 +40,10 @@ impl Host {
                     chapter: None,
                 }
             }
-            Err(error) => Reply::Failed(error.to_string()),
+            Err(error) => {
+                self.let_other_windows(id);
+                Reply::Failed(error.to_string())
+            }
         }
     }
 

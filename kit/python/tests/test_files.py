@@ -54,6 +54,14 @@ def test_the_same_file_opened_twice_is_refused(tmp_path: Path, program: str):
             decker.open(file)
 
 
+def test_a_folder_opened_twice_is_refused_as_a_file_is(tmp_path: Path, program: str):
+    folder = tmp_path / "once"
+    with decker.create(folder, title="Once"):
+        with pytest.raises(decker.Refused, match="already open"):
+            decker.open(folder / "document.md")
+    decker.open(folder).close()
+
+
 def test_a_presentation_file_and_a_folder_are_opened_the_same_way(tmp_path: Path, program: str):
     file = tmp_path / "Conférence.dks"
     with decker.create_presentation(file, title="La mer", theme="Plain", author="Test") as talk:

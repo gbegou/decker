@@ -198,6 +198,10 @@ impl Host {
     /// Opens a presentation.
     pub(crate) fn open_presentation(&self, path: &str, author: &str) -> Reply {
         let id = self.next_id();
+        let own = decker_session::Folder::of_presentation(Path::new(path));
+        if let Err(busy) = self.hold(id, own.file(), own.path()) {
+            return busy;
+        }
         let pusher = Arc::clone(&self.pusher);
         let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
         match SlideSession::open_keeping(Path::new(path), author, self.kept_work(), Arc::clone(&self.engine), listener)
@@ -205,7 +209,7 @@ impl Host {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
                 self.presentations().insert(id, OpenedSlides { session, recovery });
-                let folder = decker_session::Folder::of_presentation(Path::new(path)).path().display().to_string();
+                let folder = own.path().display().to_string();
                 Reply::Opened {
                     session: id,
                     recovery: found,
@@ -215,7 +219,10 @@ impl Host {
                     chapter: None,
                 }
             }
-            Err(error) => Reply::Failed(error.to_string()),
+            Err(error) => {
+                self.let_other_windows(id);
+                Reply::Failed(error.to_string())
+            }
         }
     }
 

@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use decker_container::{Home, Kind, Working};
-use decker_session::Done;
+use decker_session::{Done, Folder};
 
 use crate::files::locked;
 use crate::host::Host;
@@ -18,14 +18,16 @@ impl Host {
     /// Has a session go on with the copy at `path`, just made of its state `revision`: the file is
     /// unpacked and locked as when it is opened, and the one the session came from is let go.
     pub(crate) fn go_on(&self, session: SessionId, path: &Path, kind: Kind, revision: u64) -> Reply {
-        let working = match Home::of(path) {
-            Home::Folder(_) => None,
-            Home::File { path, .. } => match Working::open(&self.area, &path) {
-                Ok(working) => Some(working),
-                Err(error) => {
-                    return Reply::Failed(format!("The copy was saved, but could not be opened. {error}"));
-                }
-            },
+        let taken = match Home::of(path) {
+            Home::Folder(_) => {
+                let own = if kind == Kind::Presentation { Folder::of_presentation(path) } else { Folder::at(path) };
+                self.held_text(own.file(), own.path()).map(|held| (None, held))
+            }
+            Home::File { path, .. } => Working::open(&self.area, &path).map(|working| (Some(working), None)),
+        };
+        let (working, held) = match taken {
+            Ok(taken) => taken,
+            Err(error) => return Reply::Failed(format!("The copy was saved, but could not be opened. {error}")),
         };
         let folder = working.as_ref().map_or(path, Working::folder).to_path_buf();
         let place = folder.display().to_string();
@@ -42,6 +44,7 @@ impl Host {
                 ((), Some(Done { revision: open.revision(), caret: None }))
             });
         }
+        self.note_held(session, held);
         let working = working.map(|working| Arc::new(Mutex::new(working)));
         let before = match &working {
             Some(working) => locked(&self.files).insert(session, Arc::clone(working)),

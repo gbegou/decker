@@ -66,8 +66,8 @@ def open(  # noqa: A001
 
     ``path`` is the ``.dkw`` file of a document (``.dks`` for a presentation), or the
     folder, or the file in it (``document.md``, ``presentation.toml``). A file is unpacked
-    while it is open, and ``save()`` packs it again, the versions with it; a file that is
-    open in an app is refused (:class:`Refused`) rather than opened twice.
+    while it is open, and ``save()`` packs it again, the versions with it. What is open in
+    an app is refused (:class:`Refused`) rather than opened twice, a folder too.
     ``author`` signs tracked changes and comments (default: the person logged in, or
     ``DECKER_AUTHOR``). A recovery copy left by an earlier run that did not save is
     dropped, unless ``recover=True`` takes it as the document.

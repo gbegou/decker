@@ -68,7 +68,7 @@
       failure = error instanceof Error ? error.message : String(error);
       report("open", `${path}: ${failure}`);
       // A document that is gone is not offered again.
-      forget(localStorage, path);
+      forget(localStorage, path, failure);
     }
     lately = recent(localStorage);
   }

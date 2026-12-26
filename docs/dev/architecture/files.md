@@ -38,7 +38,7 @@ incremental zip was left out as not needed at these sizes.
 
 **Two protections.** The lock is an operating-system file lock on `<hash>/lock`: opening the
 same file twice reports it is open already (it cannot be silently half-shared); a crash frees
-the lock by itself. The file's length and modified time are noted at unpack; at save, a
+the lock by itself. A folder has one too, `locks/<hash>` ([below](#one-window-for-a-folder)). The file's length and modified time are noted at unpack; at save, a
 different stamp means someone else changed it, the save stops and the window asks (replace
 their version, save a copy, keep working). A missing file is made again.
 
@@ -70,6 +70,17 @@ compares a checksum of the contents. Not done: no incremental save, no encryptio
 What a person can count on, whatever happens to the file. It holds for documents and presentations, files and
 folders, unless a line says otherwise. Each line has a test (listed below); a change of the code that breaks one
 is a bug, not a choice.
+
+**One window**
+
+- On one computer, for one person, a document, a presentation or a Typst project is open in one window at a time, whether it is a file or a
+  folder, and whoever opens it: an app, a script, an assistant. The second is told that it is open already.
+- When the program that has it ends, in whatever way, it can be opened again at once. There is no lock to remove by hand.
+- A chapter open alone has its window beside that of the whole document; the same chapter has one.
+- What only reads does not ask and stops nobody: decker Talk, `decker check`, `typeset` and `export`.
+- A command that changes a folder (`decker copy`, `decker notations --import`) is no window: it changes one that is open when nothing is
+  unsaved there, and the window reads it again.
+- Nothing of this is in the folder or in the file: a synchronizer has nothing to carry, and git nothing to see.
 
 **Save** (Ctrl+S)
 
@@ -159,7 +170,7 @@ is a bug, not a choice.
   code that is never closed. What decker shows elsewhere is saved elsewhere too. Notes in a TOML header (`# …`) and
   attributes decker does not know are not kept, as in `document.md`.
 
-**What is not promised**: undo across a closing; merging two versions by itself (that is what
+**What is not promised**: that a document is open on one computer only (see [below](#one-window-for-a-folder)); undo across a closing; merging two versions by itself (that is what
 [sharing](sharing.md) is for), nor two versions of one chapter; the last 15 seconds before a power cut. Nor:
 
 - After a crash, a document on a USB stick or another disk that is opened on another computer does not offer the unsaved
@@ -171,8 +182,28 @@ is a bug, not a choice.
   was moved. The work is never given to a wrong file there, and opening the file at the old place offers it.
 - A file or a folder on a disk that is unplugged looks like one that is gone. A copy of it opened meanwhile can be offered
   its unsaved work, and when the disk stays away for 180 days, the unsaved work of a folder on it is removed.
+- What someone else writes in a file within the same step of the clock of the disk as a save here (some milliseconds; 2 seconds on a USB
+  stick), and with the same number of bytes, is not noticed.
 - Two new documents with the same title and nothing else in them hold the same text. If the first is removed with unsaved
   work, the second can be offered it.
+
+### One window for a folder
+
+Two windows with one folder did not write over each other, since each looks at what the other saved. But the second was
+offered the unsaved work of the first as that of a crash, and "Drop" there, or a script, which drops it unasked, removed the
+only copy of it. So the text that is open is locked (`decker-container/src/one_window.rs`), with a lock of the system on an empty file in the
+data folder, `locks/<hash>`, named by the full path of the text. The host holds it for each session (`held` in `host.rs`), and
+"Save as" goes from the lock of the original to that of the copy.
+
+**Why the lock is not in the folder.** A lock file there would travel. A synchronizer brings it to the other computer some
+seconds or some hours late, so two people can both have "the" lock; and after a crash, or on a computer that was closed
+and taken away, it stays, and nobody can tell it from that of a colleague who is writing. A person who is told so too often learns to
+remove it. The system's own lock has neither fault, but it does not leave the computer. So between computers, or between two people on one computer or
+one shared disk, the folder can be open twice, and what protects the work is the promise above: what someone else wrote is
+read when nothing is unsaved here, and asked about when something is, never written over.
+
+What is not covered, and does no harm: a folder renamed while it is open can be opened under its new name (the unsaved work stays with the first
+window); on a computer whose data folder cannot be written or has no locks, the document opens without one.
 
 **How it is kept.** `decker-session/src/saving.rs` holds what is saved, kept aside and offered, for documents and
 presentations alike; `on_disk.rs` which files the text of a document is in, what they held when read, and the order they
@@ -185,7 +216,7 @@ For files, `decker-container/src/working.rs` and `earlier.rs` (finding the work 
 `decker-host/src/saving.rs` (Save as, the question, reading the version of someone else) and `going_on.rs` (the session that goes on with its
 copy).
 
-**The tests.** `decker-session/tests/kept.rs` (two computers with one folder, a folder renamed, moved and copied);
+**The tests.** `decker/tests/killed.rs` (the real program, killed: what is offered, and that its lock is gone); `decker-host/tests/one_window.rs`; `decker-session/tests/kept.rs` (two computers with one folder, a folder renamed, moved and copied);
 `decker-container/src/kept.rs` and `mark.rs` (what is found again, what is removed and when);
 `decker-container/src/tests_faults.rs` (every write failing in turn) and `tests/promise.rs` (renames, a
 stop between two steps); `decker-session/tests/open.rs`; `decker-session/tests/chapters.rs` (a stop after each file of a save, a chapter

@@ -27,8 +27,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::area::{name_for, Area};
+use crate::error::ContainerError;
 use crate::full_path::existing_path;
 use crate::mark::Mark;
+use crate::one_window::{self, Held};
 use crate::stamp::bytes_stamp;
 use crate::waiting::Waiting;
 
@@ -127,9 +129,22 @@ impl KeptWork {
         Some(KeptPlace { root: self.root.clone(), path, note: Note::of(&source) })
     }
 
-    /// The work there is, of every document: see [`crate::Waiting`].
+    /// Makes the caller the only window with the text `file`, until what is given is dropped; another
+    /// one is refused, in this program or not, on this computer (see `one_window.rs`). `shown` is what
+    /// the person calls it. Nothing is locked for the text of a `.dkw` or `.dks` file, which has a lock
+    /// already, nor when this computer cannot.
+    ///
+    /// # Errors
+    ///
+    /// [`ContainerError::Busy`] when a window has it.
+    pub fn hold(&self, file: &Path, shown: &Path) -> Result<Option<Held>, ContainerError> {
+        self.place_of(file).map(|place| one_window::hold(&place.path, shown)).transpose()
+    }
+
+    /// The work there is, of every document that no window has open: see [`crate::Waiting`].
     pub(crate) fn waiting(&self) -> impl Iterator<Item = Waiting> {
-        let places = folders(&self.root).into_iter().filter(|place| !copies(place).is_empty());
+        let places = folders(&self.root).into_iter();
+        let places = places.filter(|place| !copies(place).is_empty() && !one_window::is_held(place));
         places.map(|place| Waiting { document: Note::read(&place).map(|note| note.source), place })
     }
 
@@ -144,6 +159,7 @@ impl KeptWork {
 
     /// Does the work of [`KeptWork::sweep`], at a given time.
     fn sweep_at(&self, now: SystemTime) -> usize {
+        one_window::sweep(&self.root, now);
         let places = folders(&self.root);
         places.into_iter().filter(|place| is_over(place, now) && std::fs::remove_dir_all(place).is_ok()).count()
     }
@@ -203,9 +219,10 @@ impl KeptPlace {
     }
 
     /// Brings here the work of this text from when its folder had another path, if there is some;
-    /// the latest, if there are several. Meant for when nothing waits here. Says whether it did.
+    /// the latest, if there are several. Meant for when nothing waits here. Says whether it did. The work
+    /// of a window that is open under the other path is left to it.
     pub fn take_moved(&self) -> bool {
-        let Some(from) = self.moved() else { return false };
+        let Some(from) = self.latest_moved(|place| !one_window::is_held(place)) else { return false };
         if !copies(&self.path).is_empty() {
             return false;
         }
@@ -222,8 +239,14 @@ impl KeptPlace {
 
     /// The latest work of this text from when its folder had another path. Nothing is moved.
     pub fn moved(&self) -> Option<PathBuf> {
+        self.latest_moved(|_| true)
+    }
+
+    /// As [`KeptPlace::moved`], among the folders that `may_be` allows.
+    fn latest_moved(&self, may_be: impl Fn(&Path) -> bool) -> Option<PathBuf> {
         let others = folders(&self.root).into_iter().filter(|other| *other != self.path);
         let mine = others.filter(|other| Note::read(other).is_some_and(|theirs| theirs.became(&self.note)));
+        let mine = mine.filter(|other| may_be(other));
         mine.filter_map(|other| Some((latest_copy(&other)?, other))).max().map(|(_, place)| place)
     }
 

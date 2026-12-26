@@ -11,7 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 use ts_rs::TS;
 
 use decker_container::KeptWork;
@@ -21,7 +21,7 @@ use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest};
 
 use crate::chapter_at::ChapterAt;
 use crate::companions::{read_template, Companions};
-use crate::folder::{Folder, FolderError};
+use crate::folder::{Folder, FolderError, Written};
 use crate::history::{History, Stepped};
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
@@ -159,7 +159,7 @@ pub struct OpenDocument {
     column: Option<f64>,
     /// When each file was last written, as last seen: the text, the notations, then
     /// the bibliography files and the chapters.
-    seen: Vec<Option<SystemTime>>,
+    seen: Vec<Option<Written>>,
     /// See [`outside::Asked`].
     asked: Option<outside::Asked>,
     /// See [`OpenDocument::chapters_read`].
@@ -602,7 +602,7 @@ impl OpenDocument {
 
     /// When each file was last written: the text, the notations, the bibliography
     /// files, the chapters.
-    fn stamps(&self) -> Vec<Option<SystemTime>> {
+    fn stamps(&self) -> Vec<Option<Written>> {
         let mut stamps = self.folder.stamps(&self.document.meta.bibliography);
         stamps.extend(self.disk.stamps(&self.folder));
         // Written by the window of the whole document, for the ones of its chapters.

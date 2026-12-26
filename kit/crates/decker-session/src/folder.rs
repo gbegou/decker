@@ -148,6 +148,16 @@ pub enum FolderError {
     NotPicture(String),
 }
 
+/// When a file was written, and its size: what tells that someone else wrote it. The date alone does not. The
+/// clock of a disk goes by steps, up to 2 seconds on a USB stick, so two versions can have the same.
+pub(crate) type Written = (SystemTime, u64);
+
+/// The date and the size of a file; `None` when there is none.
+fn written_at(path: &Path) -> Option<Written> {
+    let data = std::fs::metadata(path).ok()?;
+    Some((data.modified().ok()?, data.len()))
+}
+
 /// Where a document lives on the disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folder {
@@ -310,16 +320,16 @@ impl Folder {
         put_whole(&self.file, text.as_bytes(), true).map_err(|source| self.io(&self.file, source))
     }
 
-    /// When the file of the text was last written, by this program or another; `None`
+    /// The date and the size of the file of the text, written by this program or another; `None`
     /// when there is no file. Comparing two of these tells that someone else changed the
     /// file.
-    pub fn changed(&self) -> Option<SystemTime> {
-        std::fs::metadata(&self.file).and_then(|metadata| metadata.modified()).ok()
+    pub(crate) fn changed(&self) -> Option<Written> {
+        written_at(&self.file)
     }
 
-    /// When a file of the folder was last written; `None` when there is none.
-    pub(crate) fn written(&self, name: &str) -> Option<SystemTime> {
-        std::fs::metadata(self.folder.join(name)).and_then(|metadata| metadata.modified()).ok()
+    /// The date and the size of a file of the folder; `None` when there is none.
+    pub(crate) fn written(&self, name: &str) -> Option<Written> {
+        written_at(&self.folder.join(name))
     }
 
     /// When each file a document or a presentation reads was last written, as the
@@ -327,7 +337,7 @@ impl Folder {
     /// the Typst definitions, the font files of `fonts/`
     /// (`None` for a file that is not there). Two of these lists that differ tell that
     /// something changed outside decker.
-    pub fn stamps(&self, bibliography: &[String]) -> Vec<Option<SystemTime>> {
+    pub(crate) fn stamps(&self, bibliography: &[String]) -> Vec<Option<Written>> {
         let written = |name: &str| self.written(name);
         let mut stamps = vec![self.changed(), written(decker_science::notations::NOTATIONS_FILE)];
         stamps.extend(bibliography.iter().map(|name| written(name)));
@@ -337,7 +347,7 @@ impl Folder {
         let fonts = std::fs::read_dir(self.folder.join(decker_typeset::FONTS_FOLDER));
         let mut fonts: Vec<_> = fonts.into_iter().flatten().flatten().map(|entry| entry.path()).collect();
         fonts.sort();
-        stamps.extend(fonts.iter().map(|path| std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok()));
+        stamps.extend(fonts.iter().map(|path| written_at(path)));
         stamps
     }
 

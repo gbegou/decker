@@ -6,11 +6,11 @@
 //! state (its revision) and its text, and [`Saving`] decides what is written.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use decker_container::KeptWork;
 
-use crate::folder::{Folder, FolderError};
+use crate::folder::{Folder, FolderError, Written};
 use crate::recovery::{Copies, Held};
 
 /// How long the word of a window that a field holds something is believed. A field sends after a pause in
@@ -40,7 +40,7 @@ pub(crate) struct Saving {
     elsewhere: Option<u64>,
     /// The files someone else wrote that were reported already, with their dates, not to say it
     /// again at every look.
-    told: Vec<(String, Option<SystemTime>)>,
+    told: Vec<(String, Option<Written>)>,
     /// See [`Watch`].
     watch: Option<Watch>,
     /// Since when a field of a window holds something typed that the session was not sent.
@@ -205,7 +205,7 @@ impl Saving {
 
     /// Whether the versions someone else wrote, files with their dates, while there is unsaved work
     /// here, are still to be reported.
-    pub fn is_news(&mut self, now: Vec<(String, Option<SystemTime>)>) -> bool {
+    pub fn is_news(&mut self, now: Vec<(String, Option<Written>)>) -> bool {
         let is_news = self.told != now;
         self.told = now;
         is_news

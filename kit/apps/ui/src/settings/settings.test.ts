@@ -21,6 +21,8 @@ test("the document opened last comes first, once, and only a few are kept", () =
   const paths = recent(kept);
   expect(paths.slice(0, 3)).toEqual(["/papers/5", "/papers/10", "/papers/9"]);
   expect(paths).toHaveLength(8);
+  forget(kept, "/papers/10", "/papers/10 is already open in another decker window. Close it there, then try again.");
+  expect(recent(kept)[1]).toBe("/papers/10");
   forget(kept, "/papers/10");
   expect(recent(kept)[1]).toBe("/papers/9");
 });

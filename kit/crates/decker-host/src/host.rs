@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_container::{Area, Working};
+use decker_container::{Area, Held, Working};
 use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::{families_for_text, Engine, Files};
 
@@ -71,6 +71,9 @@ pub struct Host {
     /// The files that are open, by session: a `.dkw` or `.dks` file is unpacked in a working
     /// folder, which the session opens. Documents and presentations alike.
     pub(crate) files: Arc<Mutex<HashMap<SessionId, Arc<Mutex<Working>>>>>,
+    /// What makes this host the only one with a document that is a folder, by session. A file has
+    /// that from its working folder.
+    pub(crate) held: Arc<Mutex<HashMap<SessionId, Held>>>,
     /// The drawings that are open, by session, with the session of the document they belong
     /// to: saving a drawing saves the file of its document.
     pub(crate) drawings: Arc<Mutex<HashMap<SessionId, SessionId>>>,
@@ -102,6 +105,7 @@ impl Host {
             macros: Arc::new(Macros::new()),
             area: Area::standard(),
             files: Arc::default(),
+            held: Arc::default(),
             drawings: Arc::default(),
             swept: Arc::new(AtomicBool::new(false)),
             viewing: false,
@@ -356,6 +360,13 @@ impl Host {
         let pusher = Arc::clone(&self.pusher);
         let chapter = ChapterAt::of(Path::new(path));
         let folder = Folder::at(chapter.as_ref().map_or(Path::new(path), |at| &at.main)).path().to_path_buf();
+        let (text, named) = match &chapter {
+            Some(at) => (at.path(), at.path()),
+            None => (Folder::at(Path::new(path)).file().to_path_buf(), folder.clone()),
+        };
+        if let Err(busy) = self.hold(id, &text, &named) {
+            return busy;
+        }
         let (alone, of) = (Arc::clone(&self.alone), folder.clone());
         let listener = move |event| {
             let event = alone.without_ours(&of, crate::diagnosis::noted(id, event));
@@ -378,7 +389,10 @@ impl Host {
                     chapter: chapter.map(|at| Box::new(at.into())),
                 }
             }
-            Err(error) => Reply::Failed(error.to_string()),
+            Err(error) => {
+                self.let_other_windows(id);
+                Reply::Failed(error.to_string())
+            }
         }
     }
 

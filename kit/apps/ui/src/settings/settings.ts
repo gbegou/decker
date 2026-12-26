@@ -41,8 +41,12 @@ export function remember(storage: Storage, path: string): void {
   storage.setItem("decker.recent", JSON.stringify([path, ...others].slice(0, REMEMBERED)));
 }
 
-/** Takes a document out of those opened lately: it could not be opened any more. */
-export function forget(storage: Storage, path: string): void {
+/**
+ * Takes a document out of those opened lately: it could not be opened any more. One that another window has is still
+ * there, and stays; `why` is what was said of it.
+ */
+export function forget(storage: Storage, path: string, why = ""): void {
+  if (why.includes("is already open in another decker window")) return;
   storage.setItem("decker.recent", JSON.stringify(recent(storage).filter((known) => known !== path)));
 }
 

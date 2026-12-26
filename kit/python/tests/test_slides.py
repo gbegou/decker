@@ -98,6 +98,7 @@ def test_the_presentation_is_saved_and_read_again(pres: decker.Presentation, tmp
     slide = pres.add_slide(layout="Title and content")
     slide.placeholder("title").text = "Saved"
     pres.save()
+    pres.close()
     with decker.open(tmp_path / "talk") as again:
         assert isinstance(again, decker.Presentation)
         assert [one.title for one in again.slides] == ["Tides", "Saved"]

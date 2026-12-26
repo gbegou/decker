@@ -21,8 +21,7 @@ pub struct Waiting {
 }
 
 impl Waiting {
-    /// All there is beside the area, by document. What is open now is left out where that can be told:
-    /// for the files, whose working folder is locked.
+    /// All there is beside the area, by document. What a window has open now is left out.
     ///
     /// ```
     /// use decker_container::{Area, KeptWork, Waiting};

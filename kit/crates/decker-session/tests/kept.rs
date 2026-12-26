@@ -204,6 +204,30 @@ fn the_work_of_a_presentation_stays_on_its_computer_too() {
 }
 
 #[test]
+fn what_someone_else_writes_in_the_same_instant_is_noticed() {
+    let ana = Computer::new();
+    let talk = ana.home.path().join("talk");
+    decker_session::create_presentation(&talk, "Title", "").expect("made");
+    let (mut document, _) = ana.open(&ana.paper());
+    let (mut slides, _) = OpenPresentation::open_keeping(&talk, "Ana", ana.kept()).expect("it opens");
+    for (file, theirs) in [
+        (ana.paper().join("document.md"), "By Ben, in the step of the clock of a USB stick.\n".to_string()),
+        (
+            talk.join("presentation.toml"),
+            std::fs::read_to_string(talk.join("presentation.toml")).expect("read").replace("Title", "Their title"),
+        ),
+    ] {
+        let date = std::fs::metadata(&file).and_then(|data| data.modified()).expect("dated");
+        std::fs::write(&file, theirs).expect("written");
+        std::fs::File::options().write(true).open(&file).and_then(|file| file.set_modified(date)).expect("dated");
+    }
+    document.set_source("By Ana.\n").expect("read");
+    assert_eq!(document.look_outside(), Outside::Conflict);
+    assert!(document.save().is_err());
+    assert_eq!(slides.look_outside(), Outside::Reloaded);
+}
+
+#[test]
 fn files_are_not_read_again_while_a_field_holds_what_was_typed() {
     let ana = Computer::new();
     let file = ana.paper().join("document.md");
