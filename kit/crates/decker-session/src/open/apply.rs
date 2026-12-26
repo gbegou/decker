@@ -7,10 +7,15 @@
 
 use std::collections::BTreeSet;
 
-use decker_science::bib::{fold, keywords_of, same_entry, BibSource, ImportReport};
+use decker_science::bib::{
+    fold, keywords_of, same_content, same_entry, BibEntry, BibSource, ImportReport, KeyClash, KeyRule,
+};
 use decker_science::BibError;
 
-use super::bibliography::BibChange;
+use super::bibliography::{BibChange, OnClash};
+
+/// The undo menu's name for keys that change together.
+pub(super) const RENAME_KEYS: &str = "Rename citation keys";
 
 /// What changing a file's text left to do besides writing it.
 pub(crate) struct Applied {
@@ -28,6 +33,9 @@ pub(crate) struct Applied {
     pub clashes: Vec<String>,
     /// How many entries a keyword change or a removal concerned.
     pub count: usize,
+    /// The entries that are here under another key than theirs, since it was taken: theirs, and the
+    /// one they have.
+    pub told_apart: Vec<(String, String)>,
     /// The keys to put a citation of at the caret.
     pub cite: Vec<String>,
 }
@@ -38,6 +46,8 @@ pub(crate) struct Context<'a> {
     pub library: Option<&'a BibSource>,
     /// The keys the document cites.
     pub cited: BTreeSet<String>,
+    /// How this person's keys are made.
+    pub keys: KeyRule,
 }
 
 /// Makes `change` in the text of a file.
@@ -50,11 +60,16 @@ pub(crate) fn apply(source: &mut BibSource, change: BibChange, context: &Context
         copied: Vec::new(),
         clashes: Vec::new(),
         count: 0,
+        told_apart: Vec::new(),
         cite: Vec::new(),
     };
     match change {
         BibChange::Put { old, entry } => {
-            let entry = entry.entry();
+            let mut entry = entry.entry();
+            if old.is_none() && entry.key.trim().is_empty() {
+                entry.key = source.key_for(&context.keys, &entry, None);
+                note_apart(context.keys.key_of(&entry), &entry.key, &mut applied);
+            }
             applied.key = Some(entry.key.trim().to_string());
             applied.name = if old.is_some() { "Change entry" } else { "Add entry" };
             let mut old = old;
@@ -74,7 +89,7 @@ pub(crate) fn apply(source: &mut BibSource, change: BibChange, context: &Context
         }
         BibChange::Duplicate { key } => {
             applied.name = "Duplicate entry";
-            applied.key = Some(source.duplicate(&key)?);
+            applied.key = Some(source.duplicate(&key, &context.keys)?);
         }
         BibChange::Rename { key, new_key } => {
             applied.name = "Rename citation key";
@@ -86,8 +101,9 @@ pub(crate) fn apply(source: &mut BibSource, change: BibChange, context: &Context
         }
         BibChange::Import { text } => {
             applied.name = "Import entries";
-            let report = source.import(&text)?;
+            let report = source.import(&text, &context.keys)?;
             applied.key = report.added.first().cloned();
+            applied.told_apart.clone_from(&report.renamed);
             applied.import = Some(report);
         }
         other => apply_bulk(source, other, context, &mut applied)?,
@@ -112,17 +128,14 @@ fn apply_bulk(
             applied.name = "Delete keyword";
             applied.count = source.change_keyword(&keyword, None);
         }
-        BibChange::FromLibrary { keys, replace, cite } => {
-            applied.name = match (cite, replace) {
+        BibChange::FromLibrary { keys, clash, cite } => {
+            applied.name = match (cite, clash) {
                 (true, _) => "Cite from library",
-                (false, true) => "Update from library",
-                (false, false) => "Add from library",
+                (false, OnClash::Replace) => "Update from library",
+                (false, _) => "Add from library",
             };
-            copy_from_library(source, &keys, replace, context, applied)?;
-            // A clash waits for the person's choice: nothing is cited before it.
-            if cite && applied.clashes.is_empty() {
-                applied.cite = keys.into_iter().filter(|key| source.entry(key).is_some()).collect();
-            }
+            copy_from_library(source, &keys, clash, context, applied)?;
+            cite_taken(source, cite, keys, applied);
         }
         BibChange::RemoveUncited => {
             applied.name = "Remove uncited entries";
@@ -130,20 +143,90 @@ fn apply_bulk(
                 source.entries().map(|entry| entry.key.clone()).filter(|key| !context.cited.contains(key)).collect();
             applied.count = uncited.iter().filter(|key| source.remove(key)).count();
         }
-        BibChange::Take { text, replace, cite } => {
+        BibChange::Take { text, clash, cite } => {
             applied.name = if cite { "Cite from library" } else { "Add from library" };
-            take(source, &text, replace, applied)?;
-            if cite && applied.clashes.is_empty() {
-                applied.cite = BibSource::parse(&text).entries().map(|entry| entry.key.clone()).collect();
-            }
+            take(source, &text, clash, context, applied)?;
+            let keys = BibSource::parse(&text).entries().map(|entry| entry.key.clone()).collect();
+            cite_taken(source, cite, keys, applied);
+        }
+        BibChange::MakeKeys { .. } | BibChange::TellApart { .. } | BibChange::RenameMany { .. } => {
+            apply_keys(source, change, context, applied)?;
         }
         other => apply_care(source, other, applied)?,
     }
     Ok(())
 }
 
-/// The changes by which a person keeps a library in order: merging records of one work,
-/// making the keys alike, giving a keyword to several.
+/// Remembers that an entry has the key `given` because `wanted` was taken, when it was.
+fn note_apart(wanted: String, given: &str, applied: &mut Applied) {
+    if wanted != given {
+        applied.told_apart.push((wanted, given.to_string()));
+    }
+}
+
+/// Has entries that were taken cited, each under the key it has here. A clash waits for the person's
+/// choice: nothing is cited before it.
+fn cite_taken(source: &BibSource, cite: bool, keys: Vec<String>, applied: &mut Applied) {
+    if !cite || !applied.clashes.is_empty() {
+        return;
+    }
+    let now = |key: String| {
+        let other = applied.told_apart.iter().find(|(had, _)| *had == key);
+        other.map_or(key, |(_, has)| has.clone())
+    };
+    applied.cite = keys.into_iter().map(now).filter(|key| source.entry(key).is_some()).collect();
+}
+
+/// The changes of the keys of several entries at once.
+fn apply_keys(
+    source: &mut BibSource,
+    change: BibChange,
+    context: &Context,
+    applied: &mut Applied,
+) -> Result<(), BibError> {
+    applied.name = RENAME_KEYS;
+    match change {
+        BibChange::MakeKeys { keys } => {
+            applied.name = "Regenerate keys";
+            for key in keys {
+                let entry = source.entry(&key).cloned().ok_or_else(|| BibError::NoSuchKey(key.clone()))?;
+                let made = source.key_for(&context.keys, &entry, Some(&key));
+                if made != key {
+                    note_apart(context.keys.key_of(&entry), &made, applied);
+                    source.rename(&key, &made)?;
+                    applied.renamed.push((key, made));
+                }
+            }
+        }
+        BibChange::TellApart { keys } => {
+            // By a word, whatever the option says: that is what the command is for.
+            let by_word = KeyRule { clash: KeyClash::TitleWord, ..context.keys.clone() };
+            for key in keys {
+                let entry = source.entry(&key).cloned().ok_or_else(|| BibError::NoSuchKey(key.clone()))?;
+                let made = source.free_key(&by_word, &key, &entry);
+                source.rename(&key, &made)?;
+                applied.renamed.push((key, made));
+            }
+        }
+        BibChange::RenameMany { keys } => {
+            for (from, to) in keys {
+                if source.entry(&to).is_some() {
+                    applied.clashes.push(from);
+                } else {
+                    source.rename(&from, &to)?;
+                    applied.renamed.push((from, to));
+                }
+            }
+        }
+        _ => {}
+    }
+    applied.count = applied.renamed.len();
+    applied.key = applied.renamed.first().map(|(_, made)| made.clone());
+    Ok(())
+}
+
+/// The changes by which a person keeps a library in order: merging records of one work, deleting
+/// several entries, giving them a keyword.
 fn apply_care(source: &mut BibSource, change: BibChange, applied: &mut Applied) -> Result<(), BibError> {
     match change {
         BibChange::Merge { into, from, entry } => {
@@ -159,19 +242,6 @@ fn apply_care(source: &mut BibSource, change: BibChange, applied: &mut Applied) 
             entry.key.clone_from(&into);
             source.put(Some(&into), entry)?;
             applied.key = Some(into);
-        }
-        BibChange::MakeKeys { keys, pattern } => {
-            applied.name = "Regenerate keys";
-            for key in keys {
-                let entry = source.entry(&key).cloned().ok_or_else(|| BibError::NoSuchKey(key.clone()))?;
-                let made = source.key_for(&pattern, &entry, Some(&key));
-                if made != key {
-                    source.rename(&key, &made)?;
-                    applied.renamed.push((key, made));
-                }
-            }
-            applied.count = applied.renamed.len();
-            applied.key = applied.renamed.first().map(|(_, made)| made.clone());
         }
         BibChange::RemoveMany { keys } => {
             applied.name = "Delete entries";
@@ -224,16 +294,76 @@ fn apply_note(source: &mut BibSource, change: BibChange, applied: &mut Applied) 
     Ok(())
 }
 
+/// What becomes of an entry that comes from a library.
+enum Fate {
+    /// The file has it, under this key.
+    There(String),
+    /// It is written, in the place of the one of its key if there is one.
+    Written,
+    /// It is written under another key: the file has its key with another content.
+    KeptToo,
+    /// The person must say.
+    Asked,
+}
+
+/// What becomes of `theirs`, an entry that comes with a key.
+fn fate(source: &BibSource, theirs: &BibEntry, clash: OnClash, context: &Context) -> Fate {
+    let mine = source.entry(&theirs.key);
+    if mine.is_some_and(|mine| same_entry(mine, theirs)) {
+        return Fate::There(theirs.key.clone());
+    }
+    // Cited already and in no file: the citation waits for this key.
+    if mine.is_none() && context.cited.contains(&theirs.key) {
+        return Fate::Written;
+    }
+    // It may be there under another key: it was kept beside the one of its key, or the library
+    // changed its key since. A second copy would print twice.
+    let twin = source.entries().find(|one| theirs.get("title").is_some() && same_content(one, theirs));
+    match (mine, twin, clash) {
+        (Some(_), _, OnClash::Replace) => Fate::Written,
+        (_, Some(twin), _) => Fate::There(twin.key.clone()),
+        (None, None, _) => Fate::Written,
+        (Some(_), None, OnClash::KeepBoth) => Fate::KeptToo,
+        (Some(_), None, OnClash::Ask) => Fate::Asked,
+    }
+}
+
+/// Puts an entry, whose text is given, in the file under a key that tells it apart from the one that
+/// has its key there.
+fn keep_both(
+    source: &mut BibSource,
+    text: &str,
+    theirs: &BibEntry,
+    context: &Context,
+    applied: &mut Applied,
+) -> Result<(), BibError> {
+    let free = source.free_key(&context.keys, &theirs.key, theirs);
+    let mut given = BibSource::parse(text);
+    given.rename(&theirs.key, &free)?;
+    source.take_text(given.entry_text(&free).unwrap_or_default())?;
+    applied.copied.push(free.clone());
+    applied.told_apart.push((theirs.key.clone(), free));
+    Ok(())
+}
+
 /// Puts the entries of a text in the file, under the keys they have. One the file has the same
-/// is left; one that differs is replaced when `replace`, else left and reported.
-fn take(source: &mut BibSource, text: &str, replace: bool, applied: &mut Applied) -> Result<(), BibError> {
+/// is left; `clash` says what becomes of one that differs.
+fn take(
+    source: &mut BibSource,
+    text: &str,
+    clash: OnClash,
+    context: &Context,
+    applied: &mut Applied,
+) -> Result<(), BibError> {
     let given = BibSource::parse(text);
     for entry in given.entries() {
-        match source.entry(&entry.key) {
-            Some(mine) if same_entry(mine, entry) => {}
-            Some(_) if !replace => applied.clashes.push(entry.key.clone()),
-            _ => {
-                source.take_text(given.entry_text(&entry.key).unwrap_or_default())?;
+        let written = given.entry_text(&entry.key).unwrap_or_default();
+        match fate(source, entry, clash, context) {
+            Fate::There(key) => note_apart(entry.key.clone(), &key, applied),
+            Fate::Asked => applied.clashes.push(entry.key.clone()),
+            Fate::KeptToo => keep_both(source, written, entry, context, applied)?,
+            Fate::Written => {
+                source.take_text(written)?;
                 applied.copied.push(entry.key.clone());
             }
         }
@@ -246,12 +376,11 @@ fn take(source: &mut BibSource, text: &str, replace: bool, applied: &mut Applied
 }
 
 /// Copies the entries of `keys` from the library into the file, as the text they were written
-/// in. An entry the file has the same is left; one that differs is replaced when `replace`,
-/// else left and reported.
+/// in. An entry the file has the same is left; `clash` says what becomes of one that differs.
 fn copy_from_library(
     source: &mut BibSource,
     keys: &[String],
-    replace: bool,
+    clash: OnClash,
     context: &Context,
     applied: &mut Applied,
 ) -> Result<(), BibError> {
@@ -260,10 +389,12 @@ fn copy_from_library(
         let (Some(theirs), Some(text)) = (library.entry(key), library.public_text(key)) else {
             return Err(BibError::NoSuchKey(key.clone()));
         };
-        match source.entry(key) {
-            Some(mine) if same_entry(mine, &library.written_out(theirs)) => {}
-            Some(_) if !replace => applied.clashes.push(key.clone()),
-            _ => {
+        let theirs = library.written_out(theirs);
+        match fate(source, &theirs, clash, context) {
+            Fate::There(there) => note_apart(key.clone(), &there, applied),
+            Fate::Asked => applied.clashes.push(key.clone()),
+            Fate::KeptToo => keep_both(source, &text, &theirs, context, applied)?,
+            Fate::Written => {
                 source.put_text(&text)?;
                 applied.copied.push(key.clone());
             }

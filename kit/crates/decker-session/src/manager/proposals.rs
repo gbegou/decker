@@ -12,7 +12,7 @@ use decker_science::bib::is_private;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::OpenLibrary;
+use super::{Added, OpenLibrary};
 use crate::bib_entries::BibEntryEdit;
 use crate::notations::{EntryEdit, NotationChange};
 use crate::settings::{write_atomic, Settings};
@@ -231,14 +231,14 @@ impl OpenLibrary {
         list
     }
 
-    /// Does what the person said about a proposal, which is then gone. Gives the key or the name
-    /// of the entry changed.
+    /// Does what the person said about a proposal, which is then gone. Gives the
+    /// entry changed.
     ///
     /// # Errors
     ///
     /// A sentence when there is no such proposal or the library cannot be changed; the proposal
     /// then stays.
-    pub fn answer(&mut self, settings: &Settings, id: u64, answer: ProposalAnswer) -> Result<Option<String>, String> {
+    pub fn answer(&mut self, settings: &Settings, id: u64, answer: ProposalAnswer) -> Result<Option<Added>, String> {
         let proposals = Proposals::of(settings, &self.path);
         let proposal = proposals.list().into_iter().find(|one| one.id == id).ok_or(
             "This proposal no longer \
@@ -250,7 +250,8 @@ impl OpenLibrary {
                 Some(self.take_fields(old.as_deref(), kind, key, fields)?)
             }
             (ProposalKind::Notation { old, .. }, ProposalAnswer::Notation(entry)) => {
-                self.change_notations(NotationChange::Put { old, entry, was: None })?.name
+                let name = self.change_notations(NotationChange::Put { old, entry, was: None })?.name;
+                name.map(|key| Added { key, new: false, taken: None })
             }
             _ => return Err("This answer does not match the proposal.".to_string()),
         };
@@ -259,7 +260,7 @@ impl OpenLibrary {
     }
 
     /// Writes some fields of an entry, or a new entry with them: what is taken of a proposal or
-    /// of a record looked up. The other fields stay. Gives the key.
+    /// of a record looked up. The other fields stay.
     ///
     /// # Errors
     ///
@@ -270,8 +271,9 @@ impl OpenLibrary {
         kind: Option<String>,
         key: Option<String>,
         fields: Vec<BibEntryField>,
-    ) -> Result<String, String> {
+    ) -> Result<Added, String> {
         self.look();
+        let rule = self.keys();
         let source = self.bibliography().ok_or("This library holds notations, not entries.")?;
         let mut entry = match old {
             Some(old) => source.entry(old).cloned().ok_or_else(|| format!("There is no entry with the key {old}."))?,
@@ -289,14 +291,20 @@ impl OpenLibrary {
                 set.raw = field.raw;
             }
         }
+        let mut taken = None;
         match (key, old) {
-            (Some(key), _) => entry.key = key,
-            (None, None) => entry.key = source.free_key(&entry.suggested_key()),
+            (Some(key), Some(_)) => entry.key = key,
             (None, Some(_)) => {}
+            // A key somebody proposed may be another entry's by now, like one the pattern gives.
+            (wanted, None) => {
+                let base = wanted.unwrap_or_else(|| rule.key_of(&entry));
+                entry.key = source.free_key(&rule, &base, &entry);
+                taken = (entry.key != base).then_some(base);
+            }
         }
         let key = entry.key.clone();
         let entry = BibEntryEdit::of(&entry);
         self.change_bib_entries(BibChange::Put { old: old.map(str::to_string), entry })?;
-        Ok(key)
+        Ok(Added { key, new: old.is_none(), taken })
     }
 }

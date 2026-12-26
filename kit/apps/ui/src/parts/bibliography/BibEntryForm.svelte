@@ -19,7 +19,6 @@
     isRequired,
     isUsableKey,
     kindLabel,
-    suggestKey,
     valueOf,
     withField,
     withKind,
@@ -30,7 +29,7 @@
     entry: BibEntryEdit;
     /** The key the entry has in the file; `null` for a new entry. */
     old: string | null;
-    /** The keys of the other entries, so that a suggested key is a free one. */
+    /** The keys of the other entries, which this one cannot have. */
     taken: string[];
     /** The keywords the entry has now, as the Rust side read them. */
     keywords?: string[];
@@ -38,6 +37,10 @@
     known?: KeywordCount[];
     /** What the file puts between keywords, for an entry that has fewer than two. */
     separator?: string;
+    /** Gives the key of the person's pattern for what the form holds. */
+    makeKey: (entry: BibEntryEdit) => Promise<string>;
+    /** What a new key means for the citations. */
+    keyNote?: string;
     /** Whether the key may be left empty: whoever saves makes one. */
     makesKey?: boolean;
     /** The fields that are edited elsewhere (the summary, in decker Library). */
@@ -45,7 +48,7 @@
     onsave: (entry: BibEntryEdit) => void;
     oncancel: () => void;
   }
-  let { entry, old, taken, keywords = [], known = [], separator = ", ", makesKey = false, hidden = [], onsave, oncancel }: Props = $props();
+  let { entry, old, taken, keywords = [], known = [], separator = ", ", makeKey, keyNote = say("bibliography.keyNote"), makesKey = false, hidden = [], onsave, oncancel }: Props = $props();
 
   /** The keywords being edited as chips. */
   // The form starts from the keywords it is given and is then its own, like `edit`.
@@ -120,13 +123,13 @@
     <span>{say("bibliography.key")}</span>
     <span class="key">
       <input bind:this={keyField} bind:value={edit.key} aria-invalid={!usable} spellcheck="false" placeholder={makesKey ? say("bibliography.keyMade") : ""} />
-      <button type="button" onclick={() => (edit.key = suggestKey(edit, taken.filter((key) => key !== old)))}>
+      <button type="button" onclick={async () => (edit.key = await makeKey($state.snapshot(edit)))}>
         {say("bibliography.suggestKey")}
       </button>
     </span>
   </label>
   {#if old !== null && edit.key.trim() !== old}
-    <p class="note">{say("bibliography.keyNote")}</p>
+    <p class="note">{keyNote}</p>
   {/if}
   {#each names as name (name)}
     <label>

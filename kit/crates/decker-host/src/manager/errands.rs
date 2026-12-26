@@ -9,11 +9,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use decker_session::{BibChange, LibraryKind, NotationChange, Selection, SlideInput};
+use decker_session::{BibChange, LibraryKind, NotationChange, OnClash, Selection, SlideInput};
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citing::Citing;
 use crate::host::Host;
 use crate::messages::{Call, OpenedKind, Reply, SessionId};
 
@@ -28,6 +29,13 @@ pub struct OpenPlace {
     pub kind: OpenedKind,
 }
 
+impl OpenPlace {
+    /// One that is open here.
+    pub(super) fn of(one: &crate::OpenedPlace) -> OpenPlace {
+        OpenPlace { name: name_of(&one.place), place: one.place.display().to_string(), kind: one.kind }
+    }
+}
+
 /// Entries given to a document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Gift {
@@ -37,8 +45,8 @@ pub struct Gift {
     pub text: String,
     /// Their keys or names.
     pub names: Vec<String>,
-    /// Whether they take the place of those the document has differently.
-    pub replace: bool,
+    /// What becomes of those the document has differently.
+    pub clash: OnClash,
     /// Whether to cite them, or put the notation, at the caret.
     pub insert: bool,
 }
@@ -53,6 +61,10 @@ pub enum Errand {
     Used(LibraryKind, PathBuf),
     /// To put entries in the document at a full path.
     Give(PathBuf, Gift),
+    /// Where the entries of the library at a full path are cited, these keys.
+    Cited(PathBuf, Vec<String>),
+    /// To give entries of the document at a full path other keys: the key each has, and the new one.
+    Follow(PathBuf, Vec<(String, String)>),
     /// To show the window of a library.
     Show(Shown),
 }
@@ -78,8 +90,15 @@ pub enum Done {
     Places(Vec<OpenPlace>),
     /// Keys or names of notations.
     Names(Vec<String>),
-    /// What was given; the names the document has differently, which were left.
-    Given(Vec<String>),
+    /// The entries were given, or their keys changed.
+    Given {
+        /// Those the document has differently, which were left.
+        clashes: Vec<String>,
+        /// Those that have another key in the document than they came with, or than they had.
+        renamed: Vec<(String, String)>,
+    },
+    /// Where entries are cited.
+    Cited(Vec<Citing>),
     /// The window is shown.
     Shown,
     /// It could not be done, with why.
@@ -137,6 +156,11 @@ impl Host {
                 Some((session, _)) => self.give_document(session, gift),
                 None => Done::NotHere,
             },
+            Errand::Cited(library, keys) => Done::Cited(self.cited_here(&library, &keys)),
+            Errand::Follow(place, keys) => match self.session_at(&place) {
+                Some((session, kind)) => self.follow_keys(session, kind, keys),
+                None => Done::NotHere,
+            },
             Errand::Show(shown) => match self.libraries.shows.get() {
                 Some(show) => {
                     show(&shown);
@@ -159,12 +183,7 @@ impl Host {
 
     /// What is open here.
     fn places_here(&self) -> Vec<OpenPlace> {
-        let open = |one: crate::OpenedPlace| OpenPlace {
-            name: name_of(&one.place),
-            place: one.place.display().to_string(),
-            kind: one.kind,
-        };
-        self.opened_places().into_iter().map(open).collect()
+        self.opened_places().iter().map(OpenPlace::of).collect()
     }
 
     /// What is open here and elsewhere, each once.
@@ -198,30 +217,32 @@ impl Host {
 
     /// Puts entries in an open document, as its own manager would.
     fn give_document(&self, session: SessionId, gift: Gift) -> Done {
-        let Gift { kind, text, names, replace, insert } = gift;
+        let Gift { kind, text, names, clash, insert } = gift;
         let nowhere = |open: &mut decker_session::OpenDocument| (*open.selection() == Selection::Nothing, None);
         if insert && self.on_document(session, nowhere) == Some(true) {
             return Done::Failed("Place the cursor in the document first.".to_string());
         }
         let reply = match kind {
             LibraryKind::Bibliography => {
-                let change = Box::new(BibChange::Take { text, replace, cite: insert });
+                let change = Box::new(BibChange::Take { text, clash, cite: insert });
                 self.call(Call::ChangeBibEntries { session, file: None, change })
             }
             LibraryKind::Notations => {
+                let replace = clash == OnClash::Replace;
                 let change = Box::new(NotationChange::Take { text, names, replace, insert });
                 self.call(Call::ChangeNotations { session, change })
             }
         };
         match reply {
-            Reply::BibEntriesChanged(done) => Done::Given(done.clashes),
-            Reply::NotationsChanged(done) => Done::Given(done.clashes),
+            Reply::BibEntriesChanged(done) => Done::Given { clashes: done.clashes, renamed: done.told_apart },
+            Reply::NotationsChanged(done) => Done::Given { clashes: done.clashes, renamed: Vec::new() },
             Reply::Failed(why) => Done::Failed(why),
             _ => Done::NotHere,
         }
     }
 
-    /// Puts entries in an open presentation. What it has already stays as it is.
+    /// Puts entries in an open presentation. What it has already stays as it is; one whose key it
+    /// has with another content gets another key.
     fn give_presentation(&self, session: SessionId, gift: Gift) -> Done {
         if gift.kind == LibraryKind::Notations {
             return Done::Failed(
@@ -237,16 +258,19 @@ impl Host {
             _ => return Done::NotHere,
         };
         if gift.insert {
-            // An entry that was there under another key is cited by that key.
-            let duplicates = added.import.as_ref().map(|import| import.duplicates.clone()).unwrap_or_default();
-            let known = |key: &String| duplicates.iter().find(|one| one.key == *key).map(|one| one.of.clone());
-            let keys: Vec<String> = gift.names.iter().map(|key| known(key).unwrap_or_else(|| key.clone())).collect();
+            // An entry is cited by the key it has here: that of the same work, when it was there, or
+            // the one it got when its own was taken.
+            let duplicates = added.import.as_ref().map(|import| import.duplicates.as_slice()).unwrap_or_default();
+            let there = duplicates.iter().map(|one| (&one.key, &one.of));
+            let other: Vec<_> = there.chain(added.told_apart.iter().map(|(had, has)| (had, has))).collect();
+            let here = |key: &String| other.iter().find(|(had, _)| *had == key).map_or(key, |(_, has)| has).clone();
+            let keys: Vec<String> = gift.names.iter().map(here).collect();
             let input = SlideInput::Put(citation(&keys));
             if let Reply::Failed(why) = self.call(Call::SlidesInput { session, input }) {
                 return Done::Failed(why);
             }
         }
-        Done::Given(Vec::new())
+        Done::Given { clashes: Vec::new(), renamed: added.told_apart }
     }
 }
 

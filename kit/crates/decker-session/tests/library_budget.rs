@@ -48,7 +48,7 @@ fn five_thousand_entries_are_listed_summarised_and_changed_within_the_budget() {
     let started = Instant::now();
     open.change_bibliography(
         None,
-        BibChange::FromLibrary { keys: vec!["key4999".into()], replace: false, cite: false },
+        BibChange::FromLibrary { keys: vec!["key4999".into()], clash: decker_session::OnClash::Ask, cite: false },
     )
     .expect("copied");
     let copying = started.elapsed();

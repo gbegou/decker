@@ -6,6 +6,7 @@
 //! | `mod.rs` | the libraries that are open, and their part of the calls a document's manager makes |
 //! | `messages.rs` | [`ManagerCall`], [`ManagerReply`] |
 //! | `answers.rs` | the answers to them |
+//! | `citing.rs` | where the entries are cited, and the documents that follow a new key |
 //! | `errands.rs` | what the programs of a person do for each other |
 //! | `watch.rs` | the thread that notices what other programs write |
 //!
@@ -14,6 +15,7 @@
 //! for the entries again.
 
 mod answers;
+mod citing;
 mod errands;
 mod messages;
 mod watch;
@@ -24,6 +26,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use decker_session::{Event, LibraryKind, OpenLibrary, Settings};
 
+pub use citing::Citing;
 pub use errands::{Done, Errand, Gift, Neighbors, OpenPlace, Shown};
 pub use messages::{ManagerCall, ManagerOptions, ManagerReply};
 
@@ -68,7 +71,8 @@ impl Host {
 
     /// Opens a library file, and gives its number.
     fn open_library(&self, path: &Path, kind: LibraryKind) -> Result<SessionId, String> {
-        let open = OpenLibrary::open(path, kind)?;
+        let mut open = OpenLibrary::open(path, kind)?;
+        open.use_settings(self.library_settings());
         let session = self.next_id();
         locked(&self.libraries.open).insert(session, Arc::new(Mutex::new(open)));
         self.watch_libraries();
@@ -119,12 +123,14 @@ impl Host {
             | Call::Notations { session }
             | Call::ChangeNotations { session, .. }
             | Call::ReadPreamble { session, .. }
+            | Call::MakeKey { session, .. }
             | Call::Close { session } => *session,
             _ => return Err(call),
         };
         let Some(library) = self.library_of(session) else { return Err(call) };
         Ok(match call {
             Call::BibEntries { .. } => Reply::BibEntries(Box::new(locked(&library).bib_entries_view())),
+            Call::MakeKey { entry, old, .. } => Reply::KeyMade(locked(&library).key_for(&entry, old.as_deref())),
             Call::Notations { .. } => Reply::Notations(Box::new(locked(&library).notations_view())),
             Call::ChangeBibEntries { change, .. } => {
                 self.change_library_of(session, |open| match open.change_bib_entries(*change) {

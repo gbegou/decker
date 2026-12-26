@@ -9,13 +9,15 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use std::collections::BTreeSet;
+
 use decker_doc::edit::{Command, EditError};
 use decker_doc::Transaction;
 use decker_science::bib::{BibSource, ImportReport};
 use decker_science::BibError;
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 
-use super::apply::{apply, Applied, Context};
+use super::apply::{apply, Applied, Context, RENAME_KEYS};
 use super::{Done, Input, OpenDocument};
 use crate::bib_entries::BibEntryEdit;
 use crate::folder::FolderError;
@@ -84,26 +86,24 @@ pub enum BibChange {
         keyword: String,
     },
     /// Copies entries of the person's library into the file, as the text they were written in.
-    /// An entry already there and the same is left; one that differs is replaced when `replace`
-    /// is set, else reported as a clash and left.
+    /// An entry already there and the same is left.
     FromLibrary {
         /// The keys of the entries to copy.
         keys: Vec<String>,
-        /// Whether the library's entry takes the place of the document's one of the same key.
-        replace: bool,
+        /// What becomes of an entry whose key the document has with another content.
+        clash: OnClash,
         /// Whether to put a citation of them at the caret, in the same step of undo.
         cite: bool,
     },
     /// Removes the entries of the file that the document never cites.
     RemoveUncited,
     /// Puts entries given as BibTeX in the file, under the keys they have: what the library
-    /// program sends for "Cite" and "Add to document". One already there and different is
-    /// replaced when `replace` is set, else reported as a clash and left.
+    /// program sends for "Cite" and "Add to document". One already there and the same is left.
     Take {
         /// The entries, as BibTeX.
         text: String,
-        /// Whether they take the place of entries of the same key.
-        replace: bool,
+        /// What becomes of an entry whose key the document has with another content.
+        clash: OnClash,
         /// Whether to put a citation of them at the caret, in the same step of undo.
         cite: bool,
     },
@@ -116,12 +116,22 @@ pub enum BibChange {
         /// What the entry becomes.
         entry: BibEntryEdit,
     },
-    /// Gives entries the keys a pattern makes (`[auth:lower][year]`), citations following.
+    /// Gives entries the keys the person's pattern makes, citations following.
     MakeKeys {
         /// The entries.
         keys: Vec<String>,
-        /// The pattern.
-        pattern: String,
+    },
+    /// Puts a word of its title after the key of each of these entries, citations following: what
+    /// is left to do when another entry got such a key because theirs was taken.
+    TellApart {
+        /// The entries.
+        keys: Vec<String>,
+    },
+    /// Gives entries other keys, citations following: what a document does when the library it took
+    /// them from changed theirs. A key that another entry has is not given.
+    RenameMany {
+        /// The key of each entry, and the one it takes.
+        keys: Vec<(String, String)>,
     },
     /// Writes the person's summary of an entry; an empty one removes it.
     SetSummary {
@@ -137,6 +147,18 @@ pub enum BibChange {
         /// The path of the file, as it is written in the entry.
         path: String,
     },
+}
+
+/// What to do with an entry that comes with a key the document has with another content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub enum OnClash {
+    /// Leave the document's, and say so: the person is asked.
+    #[default]
+    Ask,
+    /// Put it in the place of the document's.
+    Replace,
+    /// Keep both: the one that comes gets another key.
+    KeepBoth,
 }
 
 /// What a change of the entries did.
@@ -156,6 +178,12 @@ pub struct BibEntriesChanged {
     pub clashes: Vec<String>,
     /// How many entries a keyword change or a removal wrote again or took out.
     pub count: usize,
+    /// The entries that have another key now: the key they had, and the one they have. The citations
+    /// of the document follow.
+    pub renamed: Vec<(String, String)>,
+    /// The entries that are here under another key than theirs, since another entry has it: theirs,
+    /// and the one they have.
+    pub told_apart: Vec<(String, String)>,
 }
 
 /// Why the entries could not be changed. Nothing is changed then.
@@ -178,6 +206,9 @@ pub enum BibliographyError {
     NotListed(String),
 }
 
+/// Keys that change: the one each entry has, and the new one.
+type KeyPairs = Vec<(String, String)>;
+
 impl OpenDocument {
     /// The file a change goes to, and whether it must first be named in the title block.
     fn bibliography_target(&self, file: Option<&str>, change: &BibChange) -> Result<(String, bool), BibliographyError> {
@@ -197,9 +228,11 @@ impl OpenDocument {
             | BibChange::Merge { into: key, .. }
             | BibChange::SetSummary { key, .. }
             | BibChange::Attach { key, .. } => Some(key.as_str()),
-            BibChange::MakeKeys { keys, .. } | BibChange::RemoveMany { keys } | BibChange::AddKeyword { keys, .. } => {
-                keys.first().map(String::as_str)
-            }
+            BibChange::MakeKeys { keys }
+            | BibChange::TellApart { keys }
+            | BibChange::RemoveMany { keys }
+            | BibChange::AddKeyword { keys, .. } => keys.first().map(String::as_str),
+            BibChange::RenameMany { keys } => keys.first().map(|(from, _)| from.as_str()),
             BibChange::Import { .. }
             | BibChange::RenameKeyword { .. }
             | BibChange::DeleteKeyword { .. }
@@ -239,6 +272,10 @@ impl OpenDocument {
         file: Option<&str>,
         change: BibChange,
     ) -> Result<BibEntriesChanged, BibliographyError> {
+        let change = match change {
+            BibChange::RenameMany { keys } if file.is_none() => return self.rename_entries(keys),
+            other => other,
+        };
         let (name, naming) = self.bibliography_target(file, &change)?;
         if matches!(change, BibChange::FromLibrary { .. }) {
             self.library.load(false);
@@ -246,7 +283,10 @@ impl OpenDocument {
         let before = self.folder.read_beside(&name)?;
         let mut source = BibSource::parse(before.as_deref().unwrap_or(""));
         let cited = self.document.citation_uses().into_iter().map(|used| used.key).collect();
-        let applied = apply(&mut source, change, &Context { library: self.library.source(), cited })?;
+        let applied = {
+            let context = Context { library: self.library.source(), cited, keys: self.library.key_rule() };
+            apply(&mut source, change, &context)?
+        };
         let after = source.text();
         let file_changed = before.as_deref().unwrap_or("") != after;
         if !file_changed && applied.renamed.is_empty() && !naming && applied.cite.is_empty() {
@@ -273,6 +313,56 @@ impl OpenDocument {
         self.seen = self.stamps();
         let done = self.changed(None);
         Ok(applied.told(done, name))
+    }
+
+    /// Gives entries other keys, in whichever files they are, as one step of undo. One that is only
+    /// cited, and in no file of the document, changes in the text alone. A key that another entry of
+    /// the document has is refused, and told as a clash: two works would become one.
+    fn rename_entries(&mut self, keys: KeyPairs) -> Result<BibEntriesChanged, BibliographyError> {
+        // In the order given, since a key may have been freed for the next: only neighbors go together.
+        let mut runs: Vec<(Option<String>, KeyPairs)> = Vec::new();
+        for pair in keys {
+            let file = self.file_of(&pair.0);
+            match runs.last_mut() {
+                Some((last, pairs)) if *last == file => pairs.push(pair),
+                _ => runs.push((file, vec![pair])),
+            }
+        }
+        let depth = self.history.depth();
+        let mut whole = BibEntriesChanged::nothing(self.revision);
+        for (file, pairs) in runs {
+            let elsewhere = |key: &str| self.file_of(key).is_some_and(|holding| Some(&holding) != file.as_ref());
+            let (taken, free): (Vec<_>, Vec<_>) = pairs.into_iter().partition(|(_, to)| elsewhere(to));
+            whole.clashes.extend(taken.into_iter().map(|(from, _)| from));
+            let Some(name) = file else {
+                self.rename_cited(free, &mut whole)?;
+                continue;
+            };
+            let part = self.change_bibliography(Some(&name), BibChange::RenameMany { keys: free })?;
+            whole.renamed.extend(part.renamed);
+            whole.clashes.extend(part.clashes);
+            (whole.done, whole.file) = (part.done, part.file);
+        }
+        whole.count = whole.renamed.len();
+        self.history.join_since(depth, RENAME_KEYS);
+        Ok(whole)
+    }
+
+    /// The bibliography file that has an entry.
+    fn file_of(&self, key: &str) -> Option<String> {
+        let holding = self.companions.bibliography.iter().find(|one| one.file.entry(key).is_some());
+        holding.map(|one| one.name.clone())
+    }
+
+    /// Changes keys in the citations alone.
+    fn rename_cited(&mut self, keys: KeyPairs, whole: &mut BibEntriesChanged) -> Result<(), BibliographyError> {
+        let cited: BTreeSet<String> = self.document.citation_uses().into_iter().map(|used| used.key).collect();
+        for (from, to) in keys.into_iter().filter(|(from, _)| cited.contains(from)) {
+            self.run(Command::RenameCitations { from: from.clone(), to: to.clone() }, None)?;
+            whole.renamed.push((from, to));
+        }
+        whole.done = self.changed(None);
+        Ok(())
     }
 
     /// The changes of the text that go with the file: the file named in the title block,
@@ -335,6 +425,25 @@ impl Applied {
             copied: self.copied,
             clashes: self.clashes,
             count: self.count,
+            renamed: self.renamed,
+            told_apart: self.told_apart,
+        }
+    }
+}
+
+impl BibEntriesChanged {
+    /// What is said when nothing changed at a revision.
+    pub(crate) fn nothing(revision: u64) -> BibEntriesChanged {
+        BibEntriesChanged {
+            done: Done { revision, caret: None },
+            file: String::new(),
+            key: None,
+            import: None,
+            copied: Vec::new(),
+            clashes: Vec::new(),
+            count: 0,
+            renamed: Vec::new(),
+            told_apart: Vec::new(),
         }
     }
 }

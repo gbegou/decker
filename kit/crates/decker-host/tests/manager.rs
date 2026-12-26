@@ -8,7 +8,10 @@ use std::time::Duration;
 use decker_host::{
     Area, Call, Errand, ErrandDone, Host, ManagerCall, ManagerReply, Neighbors, Push, Reply, SessionId, Shown,
 };
-use decker_session::{BibChange, Event, ExportForm, Input, Key, LibraryKind, ProposalKind, Proposals, Settings};
+use decker_session::{
+    BibChange, Event, ExportForm, Input, Key, LibraryKind, OnClash, ProposalKind, Proposals, Settings,
+};
+use serde_json::json;
 
 /// A small library.
 const TEXT: &str = "@article{roe, title = {Tides}, author = {Roe, Anna}, journal = {J. Made Up}, year = 2001, \
@@ -177,19 +180,24 @@ fn an_entry_goes_to_the_document_another_program_has_open() {
     let used = ManagerCall::UsedIn { kind: LibraryKind::Bibliography, place: place.clone() };
     assert_eq!(managers.asks(used), ManagerReply::Names(vec!["poe".into()]));
 
-    let give = |names: &[&str], replace| {
+    let give = |names: &[&str], clash| {
         let names = names.iter().map(ToString::to_string).collect();
-        managers.asks(ManagerCall::Use { session, names, place: place.clone(), replace, insert: true })
+        managers.asks(ManagerCall::Use { session, names, place: place.clone(), clash, insert: true })
     };
-    let ask =
-        ManagerCall::Use { session, names: vec!["roe".into()], place: place.clone(), replace: false, insert: true };
+    let ask = ManagerCall::Use {
+        session,
+        names: vec!["roe".into()],
+        place: place.clone(),
+        clash: OnClash::Ask,
+        insert: true,
+    };
     // Nobody has clicked in the document: there is no place for the citation.
     assert!(matches!(managers.host.call(Call::Manager(ask)), Reply::Failed(why) if why.contains("first")));
     write.host.call(Call::Input {
         session: document,
         input: Input::Key { key: Key::DocumentEnd, extend: false, word: false },
     });
-    assert_eq!(give(&["roe"], false), ManagerReply::Clashes(vec![]));
+    assert_eq!(give(&["roe"], OnClash::Ask), given(&[]));
     assert_eq!(write.keys(document), ["roe"]);
     let Reply::Source(text) = write.host.call(Call::Source { session: document }) else { panic!("a text") };
     assert!(text.contains("@roe"), "it is cited: {text}");
@@ -201,8 +209,87 @@ fn an_entry_goes_to_the_document_another_program_has_open() {
     managers.host.call(Call::ChangeBibEntries { session, file: None, change });
     let fields = vec![decker_session::BibEntryField { name: "title".into(), value: "Tides at sea".into(), raw: false }];
     managers.asks(ManagerCall::TakeFields { session, old: Some("roe".into()), kind: None, key: None, fields });
-    assert_eq!(give(&["roe"], false), ManagerReply::Clashes(vec!["roe".into()]));
-    assert_eq!(give(&["roe"], true), ManagerReply::Clashes(vec![]));
+    assert_eq!(give(&["roe"], OnClash::Ask), given(&["roe"]));
+    assert_eq!(give(&["roe"], OnClash::Replace), given(&[]));
+}
+
+/// What a document answers when nothing got another key.
+fn given(clashes: &[&str]) -> ManagerReply {
+    ManagerReply::Used { clashes: clashes.iter().map(ToString::to_string).collect(), renamed: vec![] }
+}
+
+#[test]
+fn where_a_key_is_cited_is_known_before_it_changes_and_an_open_document_follows() {
+    let (here, there) = (tempfile::tempdir().expect("a folder"), tempfile::tempdir().expect("a folder"));
+    let (managers, write) = (program(here.path()), program(there.path()));
+    let (document, folder) = write.opens_document();
+    // A document that is closed, and one that is open in no program that can be asked.
+    let closed = there.path().join("closed");
+    std::fs::create_dir_all(&closed).expect("made");
+    std::fs::write(closed.join("document.md"), "See @poe, [@poe; @roe].\n").expect("written");
+    managers.host.set_neighbors(Arc::new(Others { hosts: vec![write.host.clone()], started: Arc::default() }));
+    let session = managers.opens(Some(&library(here.path())), LibraryKind::Bibliography);
+    let keys = vec!["roe".to_string(), "poe".to_string()];
+    let ManagerReply::NewKeys(new) = managers.asks(ManagerCall::NewKeys { session, keys: keys.clone() }) else {
+        panic!("the keys")
+    };
+    let expected = [("roe", "roe2001tides"), ("poe", "poe2002waves")];
+    assert_eq!(new, expected.map(|(from, to)| (from.to_string(), to.to_string())));
+
+    let also = Some(closed.display().to_string());
+    let ManagerReply::Cited(cited) = managers.asks(ManagerCall::CitedIn { session, keys: keys.clone(), also }) else {
+        panic!("where")
+    };
+    let told: Vec<_> = cited.iter().map(|one| (one.place.name.as_str(), one.counts.clone(), one.follows)).collect();
+    let twice = vec![("roe".to_string(), 1), ("poe".to_string(), 2)];
+    assert_eq!(told, [("paper", vec![("poe".to_string(), 1)], true), ("closed", twice, false)]);
+
+    let place = folder.display().to_string();
+    let follow = ManagerCall::FollowKeys { place, renamed: new.clone() };
+    assert_eq!(managers.asks(follow), ManagerReply::Used { clashes: vec![], renamed: vec![new[1].clone()] });
+    let Reply::Source(text) = write.host.call(Call::Source { session: document }) else { panic!("a text") };
+    assert!(text.contains("[@poe2002waves]"), "{text}");
+}
+
+#[test]
+fn a_presentation_that_has_the_key_cites_the_entry_that_comes_by_its_new_one() {
+    let home = tempfile::tempdir().expect("a folder");
+    let app = program(home.path());
+    // A call given as JSON, as a window of slides makes it.
+    let call = |call: serde_json::Value| {
+        let call: Call = serde_json::from_value(call).expect("a call the host knows");
+        serde_json::to_value(app.host.call(call)).expect("a reply is JSON")
+    };
+    let talk = home.path().join("talk");
+    call(json!({"type": "CreatePresentation", "value": {"path": talk, "title": "Tides", "theme": "Ocean"}}));
+    let slides = call(json!({"type": "Open", "value": {"path": talk, "author": "A"}}))["value"]["session"].clone();
+    let mine = json!({"type": "Import", "value": {"text": "@misc{poe, title = {Mine}}"}});
+    call(json!({"type": "ChangeBibEntries", "value": {"session": slides, "file": null, "change": mine}}));
+    let model = || call(json!({"type": "SlidesModel", "value": {"session": slides}}))["value"].clone();
+    let title = model()["slides"][0]["elements"][0]["id"].clone();
+    let caret = json!({"element": title, "part": {"type": "Paragraph", "value": 0}, "offset": 5});
+    let selection = json!({"type": "Text", "value": {"from": caret, "to": caret}});
+    call(json!({"type": "SlidesSelect", "value": {"session": slides, "selection": selection}}));
+
+    let session = app.opens(Some(&library(home.path())), LibraryKind::Bibliography);
+    let ManagerReply::Places(places) = app.asks(ManagerCall::Places) else { panic!("places") };
+    let place = places[0].place.clone();
+    let give = ManagerCall::Use {
+        session,
+        names: vec!["poe".into()],
+        place: place.clone(),
+        clash: OnClash::Ask,
+        insert: true,
+    };
+    let renamed = vec![("poe".to_string(), "poewaves".to_string())];
+    assert_eq!(app.asks(give), ManagerReply::Used { clashes: vec![], renamed: renamed.clone() });
+    assert!(model().to_string().contains("poewaves"), "the one that came is cited");
+    // It is found when keys change, but its presentation keeps the old ones, and says so.
+    let ask = ManagerCall::CitedIn { session, keys: vec!["poewaves".into()], also: None };
+    let ManagerReply::Cited(cited) = app.asks(ask) else { panic!("where") };
+    assert_eq!((cited[0].counts.clone(), cited[0].follows), (vec![("poewaves".to_string(), 1)], false));
+    let follow = Call::Manager(ManagerCall::FollowKeys { place, renamed });
+    assert!(matches!(app.host.call(follow), Reply::Failed(why) if why.contains("keeps the old keys")));
 }
 
 #[test]

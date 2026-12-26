@@ -14,7 +14,7 @@ use std::path::Path;
 
 use decker_doc::BlockKind;
 use decker_host::{Call, OpenedKind, OpenedPlace, Reply};
-use decker_science::bib::{BibEntry, BibSource, ImportReport};
+use decker_science::bib::{BibEntry, BibSource, ImportReport, KeyRule};
 use decker_session::{
     describe_block, BibChange, EntryEdit, EntryKind, NotationChange, OpenDocument, OpenPresentation, Spelled, Words,
 };
@@ -353,7 +353,10 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
             let step = step("add entries");
             let report = if opened.kind == OpenedKind::Presentation {
                 let author = caller.name.clone();
-                desk.change_presentation(opened.session, move |open| import_for_slides(open, &bibtex, &step, &author))?
+                let rule = desk.host().library_settings().key_rule();
+                desk.change_presentation(opened.session, move |open| {
+                    import_for_slides(open, &bibtex, &rule, (&step, &author))
+                })?
             } else {
                 let change = BibChange::Import { text: bibtex };
                 desk.change_document(opened.session, move |open| {
@@ -459,15 +462,15 @@ fn put(open: &OpenDocument, given: Notation) -> NotationChange {
 fn import_for_slides(
     open: &mut OpenPresentation,
     bibtex: &str,
-    step: &str,
-    author: &str,
+    rule: &KeyRule,
+    (step, author): (&str, &str),
 ) -> Result<(Option<ImportReport>, bool), String> {
     let mut meta = open.presentation().meta.clone();
     let named = meta.bibliography.iter().find(|name| name.ends_with(".bib")).cloned();
     let name = named.clone().unwrap_or_else(|| NEW_BIBLIOGRAPHY.to_string());
     let before = open.folder().read_beside(&name).map_err(|error| error.to_string())?;
     let mut file = BibSource::parse(before.as_deref().unwrap_or_default());
-    let report = file.import(bibtex).map_err(|error| error.to_string())?;
+    let report = file.import(bibtex, rule).map_err(|error| error.to_string())?;
     if !report.added.is_empty() {
         open.folder().write_beside(&name, Some(&file.text())).map_err(|error| error.to_string())?;
     }

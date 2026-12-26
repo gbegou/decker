@@ -13,8 +13,8 @@ use decker_doc::edit::{Command, Query};
 use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
-    BibChange, InkChange, Input, LibraryChange, LibraryKind, NotationChange, NotationLibraryChange, PdfChoices,
-    PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, WindowRequest,
+    BibChange, BibEntryEdit, InkChange, Input, LibraryChange, LibraryKind, NotationChange, NotationLibraryChange,
+    PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{BroughtFormatting, SampleWords, SlideId};
@@ -719,6 +719,16 @@ pub enum Call {
         file: Option<String>,
         /// What to do. Boxed because it is large.
         change: Box<BibChange>,
+    },
+    /// The key an entry being written would get by the person's pattern, free in the document or the
+    /// library. Answered by [`Reply::KeyMade`]; nothing is written.
+    MakeKey {
+        /// The document or the library.
+        session: SessionId,
+        /// The entry as it is in the form.
+        entry: Box<BibEntryEdit>,
+        /// The key it has in the file; `None` for a new one.
+        old: Option<String>,
     },
     /// The person's library, for the panel: summaries of its entries. `reload` reads
     /// the file again. Answered by [`Reply::Library`].

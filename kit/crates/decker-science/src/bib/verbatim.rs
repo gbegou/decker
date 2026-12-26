@@ -24,10 +24,15 @@ use super::personal::is_private;
 use super::source::{BibSource, Piece};
 use super::{BibEntry, BibError};
 
-/// Whether two entries are one work: the same type, key and fields, whatever the order of
-/// the fields and the spacing inside their values. What a person keeps for themselves (their
-/// summary, their file) does not count: a document has the entry without it.
+/// Whether two entries are the same: one key, and [the same content](same_content).
 pub fn same_entry(a: &BibEntry, b: &BibEntry) -> bool {
+    a.key == b.key && same_content(a, b)
+}
+
+/// Whether two entries say the same, under whatever keys: the same type and fields, whatever the
+/// order of the fields and the spacing inside their values. What a person keeps for themselves (their
+/// summary, their file) does not count: a document has the entry without it.
+pub fn same_content(a: &BibEntry, b: &BibEntry) -> bool {
     let squeeze = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let fields = |entry: &BibEntry| {
         let mut fields: Vec<(String, String)> =
@@ -36,7 +41,7 @@ pub fn same_entry(a: &BibEntry, b: &BibEntry) -> bool {
         fields.sort();
         fields
     };
-    a.key == b.key && a.kind == b.kind && fields(a) == fields(b)
+    a.kind == b.kind && fields(a) == fields(b)
 }
 
 impl BibSource {

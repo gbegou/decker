@@ -114,7 +114,7 @@ impl OpenDocument {
         self.typing = None;
         let depth = self.history.depth();
         self.command(Command::Replace { span, text: Text::new() })?;
-        let change = BibChange::FromLibrary { keys: vec![key.to_string()], replace: false, cite: true };
+        let change = BibChange::FromLibrary { keys: vec![key.to_string()], clash: crate::OnClash::Ask, cite: true };
         let done = self.change_bibliography(None, change);
         self.history.join_since(depth, "Cite from library");
         done.map(|_| true).map_err(|error| EditError::File(error.to_string()))

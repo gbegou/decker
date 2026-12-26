@@ -105,9 +105,38 @@ An assistant can write a first version for you: see [With an assistant](#with-an
   ("wave", "waves") to merge.
 - **Duplicates**: select two entries, **Merge…**, and choose field by field. The documents' citations do not change:
   keep the key they use.
-- **Keys**: **Options** has a pattern, such as `[auth:lower][year]` for `roe2001`. New entries follow it; select entries and
-  **Regenerate keys** to change old ones.
+- **Keys**: a new entry gets its key by the pattern in **Options**: see [Keys](#keys).
 - **PDF**: **Attach PDF…**, then **Open PDF**. The path is written in the field `file`, as JabRef and Zotero do.
+
+## Keys
+
+A key is made of the first author, the year and a word of the title: the paper of Roe in 1981, "Approximate Riemann
+solvers…", is `roe1981approximate`. **Options** has other patterns ready, and you can write yours:
+
+| Pattern | Gives |
+|---|---|
+| `[auth:lower][year][veryshorttitle:lower]` | `roe1981approximate` |
+| `[auth:lower][year]` | `roe1981` |
+| `[auth][year][shorttitle]` | `Roe1981ApproximateRiemannSolvers` |
+| `[auth:lower]_[veryshorttitle:lower]_[year]` | `roe_approximate_1981` |
+
+With a title word in the pattern, two entries almost never get the same key. When they do, the entry you have keeps its
+key and the new one gets one more word of its title: `roe1981` is taken, so `roe1981riemann`. There is no `a` or `b`,
+which would mean nothing in a document that cites only one of the two; if you prefer letters, choose **Add letter** in
+**Options**. decker says which key was taken, and **Rename both** gives a title word to the other entry too, when no open
+document cites it.
+
+A key you have never changes by itself. To change some, select the entries and **Regenerate keys**. If one is cited in a
+document that is open, or in the one chosen under **Cited in**, decker first shows where and how many times, and you
+choose:
+
+- **Change all**. With **Update open documents**, the citations and the document's own entries get the new keys too, in
+  one step that you can undo there. Without it, and in a presentation, the old keys stay, and still work.
+- **Change uncited only**.
+- **Cancel**.
+
+decker cannot check documents that are closed. They have their own copy of the entries, so their citations keep working
+with the old keys.
 
 ## With a document
 
@@ -117,7 +146,7 @@ When a document is open in decker Write or decker Stage, its name is at the top 
 - **Add to document** only copies it.
 
 The document has its own copy, so your co-authors have what they need. If it already has that key with another
-content, decker asks which to keep. What you then change in your library does not change the document.
+content, decker asks which to keep: the one of the document, yours, or both, yours then under a new key. What you then change in your library does not change the document.
 
 ## Exporting
 

@@ -191,10 +191,8 @@ fn carry_entries(
         let mut entry = entry.clone();
         if there.is_some() {
             // The key must be free in every file, not only in the one written.
-            let mut free = source.free_key(&entry.key);
-            for file in &own {
-                free = file.free_key(&free);
-            }
+            let taken = |key: &str| own.iter().chain([&source]).any(|file| file.entry(key).is_some());
+            let free = from.library.key_rule().free_key(&entry.key, &entry, taken);
             keys.insert(std::mem::replace(&mut entry.key, free.clone()), free);
         }
         added |= source.put(None, entry).is_ok();

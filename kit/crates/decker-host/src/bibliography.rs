@@ -33,6 +33,9 @@ impl Host {
             Call::Summaries { session, keys } => {
                 self.with_names(session, move |names| Reply::Summaries(names.summaries(&keys)))
             }
+            Call::MakeKey { session, entry, old } => {
+                self.question(session, Box::new(move |open| Reply::KeyMade(open.key_for(&entry, old.as_deref()))))
+            }
             Call::ChangeBibEntries { session, file, change } => self.change_bib_entries(session, file, *change),
             other => return Err(other),
         };

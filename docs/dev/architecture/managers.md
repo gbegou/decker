@@ -67,11 +67,29 @@ In a browser (`decker serve`) there is no second program: a page is a window.
 ## With an open document
 
 `errands.rs` has what a program does for another: say what it has open (`Places`), what a document uses (`Used`), take
-entries (`Give`), show a library (`Show`). A program first asks its own host, then the others through their doors
+entries (`Give`), say where keys are cited (`Cited`), take other keys (`Follow`), show a library (`Show`). A program first asks its own host, then the others through their doors
 (`Neighbors`). Citing from decker Library is `Give`: the document's session makes one step of undo of it, with the
 entry copied and the citation at the caret, as from the docked panel. The entry travels as text, without the person's
 own fields and with its abbreviations written out. A key the document has with another content comes back as a clash,
-and the person chooses.
+and the person chooses (`OnClash`): leave it, replace it, or keep both, the newcomer under a key that tells it apart. The
+same entry is then found again by its content, whatever its key, so it is never copied twice.
+
+## Keys
+
+Every key is made by one function, `BibSource::key_for` in `bib/patterns.rs`, from the person's `KeyRule`: a pattern, and
+what is done when the key is taken. A new entry, a record looked up, a PDF dropped, an import, a paste in a document and the
+button of the form all go through it; the window asks for a key (`MakeKey`) and makes none.
+
+- **The default has a word of the title** (`roe1981approximate`), so keys clash rarely.
+- **A clash is told apart by the next telling word of the title**, a letter only when there is none left (or when the
+  person prefers letters). `roe2001b` says nothing in a document that cites only that one.
+- **The entry that is there never changes.** `TellApart` renames it when the person asks.
+
+A key is not only the library's: it is written in every document that cites it. So before keys are made again the window
+asks what would change (`NewKeys`) and where it is cited (`citing.rs`), in every program that runs. A document that is open
+can follow, its citations and its copy in one step of undo (`RenameMany`). A presentation cannot: it can take entries, but
+a change of its bibliography file is not in its undo yet. It keeps the old keys, which its own copy still has. Where a
+document reads the library itself instead of a copy, the box says that citations with an old key will find nothing.
 
 ## The person's own fields
 

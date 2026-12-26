@@ -26,6 +26,7 @@ import type { Notations } from "../wire/Notations";
 import type { NotationsChanged } from "../wire/NotationsChanged";
 import type { BibEntriesChanged } from "../wire/BibEntriesChanged";
 import type { BibEntries } from "../wire/BibEntries";
+import type { BibEntryEdit } from "../wire/BibEntryEdit";
 import type { Access } from "../wire/Access";
 import type { Received } from "../wire/Received";
 import type { VersionList } from "../wire/VersionList";
@@ -118,6 +119,12 @@ export abstract class DocumentCalls extends OpenFile {
     });
     if (reply.type === "BibEntriesChanged") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** The key an entry being written would get in this document; `old` is the one it has. */
+  async makeKey(entry: BibEntryEdit, old: string | null): Promise<string> {
+    const reply = await this.backend.call({ type: "MakeKey", value: { session: this.session, entry, old } });
+    return reply.type === "KeyMade" ? reply.value : entry.key;
   }
 
   /** The person's library, as summaries; `reload` reads its file again. */

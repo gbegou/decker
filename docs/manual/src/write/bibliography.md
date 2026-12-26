@@ -23,8 +23,8 @@ In the manager:
 
 - **Paste BibTeX**: copy the BibTeX of a paper from the site of the journal, paste, **Add entries**.
 - **Import file…**: a whole `.bib` file. Entries you already have are not added twice.
-- **New entry**: fill in the form. The fields with a star are needed. **Generate key** makes one from
-  the author and the year.
+- **New entry**: fill in the form. The fields with a star are needed. Leave the key empty, or click
+  **Generate key**: it is made of the author, the year and a word of the title ([other patterns](../library/bibliography.md#keys)).
 
 While a form is open, click **Save** or **Cancel** before you edit another entry.
 
@@ -48,7 +48,8 @@ Most people keep one `.bib` file with everything they have read. Click **Library
 library…**, and pick it. decker remembers it for all your documents.
 
 From the library, **Cite** puts a citation in the text and copies it into the document, so that your
-co-authors have it. **Add to document** only copies it.
+co-authors have it. **Add to document** only copies it. If the document has that key for another entry, you choose the
+one to keep, or **Keep both**: the entry of your library then gets another key in this document.
 
 You can also type **@** in the text: once a library is chosen, the list has its entries too, after those of the document.
 The one you choose is copied into the document in the same way.

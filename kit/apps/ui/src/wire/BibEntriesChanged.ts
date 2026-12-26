@@ -33,4 +33,14 @@ clashes: Array<string>,
 /**
  * How many entries a keyword change or a removal wrote again or took out.
  */
-count: number, };
+count: number, 
+/**
+ * The entries that have another key now: the key they had, and the one they have. The citations
+ * of the document follow.
+ */
+renamed: Array<[string, string]>, 
+/**
+ * The entries that are here under another key than theirs, since another entry has it: theirs,
+ * and the one they have.
+ */
+told_apart: Array<[string, string]>, };

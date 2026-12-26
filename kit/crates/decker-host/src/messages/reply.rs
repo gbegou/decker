@@ -176,6 +176,8 @@ pub enum Reply {
     BibEntries(Box<BibEntries>),
     /// What a change of the entries did.
     BibEntriesChanged(Box<BibEntriesChanged>),
+    /// A key for an entry being written.
+    KeyMade(String),
     /// The library, as summaries. Boxed because it is large.
     Library(Box<LibraryView>),
     /// What a change of a library file did.

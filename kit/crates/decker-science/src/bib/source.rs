@@ -21,6 +21,7 @@
 //! ```
 
 use super::parse::{scan, Read, Scanned};
+use super::patterns::KeyRule;
 use super::render::{render, Style};
 use super::rules::{is_balanced, is_usable_key};
 use super::{BibEntry, BibError};
@@ -102,15 +103,6 @@ impl BibSource {
     /// The first entry of key `key`.
     pub fn entry(&self, key: &str) -> Option<&BibEntry> {
         self.entries().find(|entry| entry.key == key)
-    }
-
-    /// A key no entry has: `base`, else `basea`, `baseb`…
-    pub fn free_key(&self, base: &str) -> String {
-        if self.entry(base).is_none() {
-            return base.to_string();
-        }
-        let mut candidates = ('a'..='z').map(|letter| format!("{base}{letter}"));
-        candidates.find(|key| self.entry(key).is_none()).unwrap_or_else(|| format!("{base}-new"))
     }
 
     /// The place of the first entry of key `key` among the pieces.
@@ -227,15 +219,15 @@ impl BibSource {
         Ok(changed)
     }
 
-    /// Adds a copy of the entry `key` under a free key (`key` and a letter), at the end.
+    /// Adds a copy of the entry `key` at the end, under a key told apart by `rule`.
     /// Returns the new key.
     ///
     /// # Errors
     ///
     /// [`BibError::NoSuchKey`] when no entry has the key.
-    pub fn duplicate(&mut self, key: &str) -> Result<String, BibError> {
+    pub fn duplicate(&mut self, key: &str, rule: &KeyRule) -> Result<String, BibError> {
         let mut entry = self.entry(key).cloned().ok_or_else(|| BibError::NoSuchKey(key.to_string()))?;
-        entry.key = self.free_key(key);
+        entry.key = self.free_key(rule, key, &entry);
         let new = entry.key.clone();
         self.put(None, entry)?;
         Ok(new)

@@ -135,9 +135,9 @@ fn what_has_the_same_name_here_is_never_replaced() {
     assert!(source.contains("source = \"figures/tank-2.svg\""), "{source}");
     assert!(source.contains("#image(\"figures/tank-2.svg\")"), "{source}");
     // The key was another entry's: the citation brought follows the new one.
-    assert!(source.contains("[@gill1982a]"), "{source}");
+    assert!(source.contains("[@gill1982ocean]"), "{source}");
     let entries = &ours.companions().bibliography[0].file;
-    assert_eq!(entries.entry("gill1982a").and_then(|entry| entry.get("title")), Some("Ocean dynamics"));
+    assert_eq!(entries.entry("gill1982ocean").and_then(|entry| entry.get("title")), Some("Ocean dynamics"));
     // A second time, nothing is copied again.
     ours.bring_slides(&from, &[1], BroughtFormatting::Ours).expect("brought again");
     assert!(!path.join("figures/tank-3.svg").exists());

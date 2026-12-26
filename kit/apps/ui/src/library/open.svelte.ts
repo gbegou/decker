@@ -10,6 +10,7 @@
 
 import { CallFailed, type Backend } from "../backend/backend";
 import type { BibChange } from "../wire/BibChange";
+import type { Citing } from "../wire/Citing";
 import type { ExportForm } from "../wire/ExportForm";
 import type { LibraryProposal } from "../wire/LibraryProposal";
 import type { LibraryState } from "../wire/LibraryState";
@@ -21,6 +22,7 @@ import type { LibraryKind } from "../wire/LibraryKind";
 import type { NotationChange } from "../wire/NotationChange";
 import type { Notations } from "../wire/Notations";
 import type { NotationsChanged } from "../wire/NotationsChanged";
+import type { OnClash } from "../wire/OnClash";
 import type { OpenPlace } from "../wire/OpenPlace";
 import type { ProposalAnswer } from "../wire/ProposalAnswer";
 import type { SessionId } from "../wire/SessionId";
@@ -48,6 +50,22 @@ export async function libraryOptions(backend: Backend, call: ManagerCall = { typ
 /** Shows the window of a library, whoever has it: `from` is the document that asks. */
 export async function showLibrary(backend: Backend, kind: LibraryKind, from: SessionId | null = null, path: string | null = null): Promise<void> {
   await askLibraries(backend, { type: "Show", value: { kind, path, from } });
+}
+
+/** An entry that was written. */
+export interface TakenEntry {
+  /** Its key or its name; `null` when nothing was written. */
+  key: string | null;
+  /** The key a new entry would have, which another entry has. */
+  taken: string | null;
+}
+
+/** What became of entries in a document. */
+export interface UsedEntries {
+  /** Those it has with another content, which were left. */
+  clashes: string[];
+  /** Those with another key there than they came with, or than they had. */
+  renamed: [string, string][];
 }
 
 export class OpenLibrary {
@@ -173,7 +191,7 @@ export class OpenLibrary {
   }
 
   /** Makes an entry from a PDF, or attaches it to the entry of the same work. */
-  async takePaper(paper: string | File): Promise<{ key: string; new: boolean }> {
+  async takePaper(paper: string | File): Promise<{ key: string; new: boolean; taken: string | null }> {
     const session = this.session;
     const call: ManagerCall =
       typeof paper === "string"
@@ -200,16 +218,16 @@ export class OpenLibrary {
     return reply?.type === "Found" ? reply.value : null;
   }
 
-  /** Writes the fields the person took, in an entry or a new one. Gives the key. */
-  async takeFields(old: string | null, kind: string | null, key: string | null, fields: BibEntryField[]): Promise<string | null> {
+  /** Writes the fields the person took, in an entry or a new one. */
+  async takeFields(old: string | null, kind: string | null, key: string | null, fields: BibEntryField[]): Promise<TakenEntry> {
     const reply = await this.ask({ type: "TakeFields", value: { session: this.session, old, kind, key, fields } });
-    return reply?.type === "Taken" ? reply.value : null;
+    return reply?.type === "Taken" ? reply.value : { key: null, taken: null };
   }
 
-  /** Answers a proposal. Gives the key or the name of what was written. */
-  async answer(id: number, answer: ProposalAnswer): Promise<string | null> {
+  /** Answers a proposal. */
+  async answer(id: number, answer: ProposalAnswer): Promise<TakenEntry> {
     const reply = await this.ask({ type: "AnswerProposal", value: { session: this.session, id, answer } });
-    return reply?.type === "Taken" ? reply.value : null;
+    return reply?.type === "Taken" ? reply.value : { key: null, taken: null };
   }
 
   /** The documents and presentations open in any decker app. */
@@ -225,12 +243,36 @@ export class OpenLibrary {
   }
 
   /**
-   * Puts entries in an open document; `insert` cites them at the caret too. Gives those the
-   * document has with another content, which were left unless `replace` is set.
+   * Puts entries in an open document; `insert` cites them at the caret too, `clash` says what to do
+   * with those the document has with another content.
    */
-  async use(names: string[], place: string, how: { insert: boolean; replace: boolean }): Promise<string[]> {
+  async use(names: string[], place: string, how: { insert: boolean; clash: OnClash }): Promise<UsedEntries> {
     const reply = await this.ask({ type: "Use", value: { session: this.session, names, place, ...how } });
-    return reply?.type === "Clashes" ? reply.value : [];
+    return reply?.type === "Used" ? reply.value : { clashes: [], renamed: [] };
+  }
+
+  /** The keys entries would get if they were made again: those that would change, old and new. */
+  async newKeys(keys: string[]): Promise<[string, string][]> {
+    const reply = await this.ask({ type: "NewKeys", value: { session: this.session, keys } });
+    return reply?.type === "NewKeys" ? reply.value : [];
+  }
+
+  /** Where entries are cited, in all that is open, and in the document at `also` even closed. */
+  async citedIn(keys: string[], also: string | null): Promise<Citing[]> {
+    const reply = await this.ask({ type: "CitedIn", value: { session: this.session, keys, also } });
+    return reply?.type === "Cited" ? reply.value : [];
+  }
+
+  /** Has an open document take keys that changed, in its text and in its own entries. */
+  async followKeys(place: string, renamed: [string, string][]): Promise<UsedEntries> {
+    const reply = await this.ask({ type: "FollowKeys", value: { place, renamed } });
+    return reply?.type === "Used" ? reply.value : { clashes: [], renamed: [] };
+  }
+
+  /** The key an entry being written would get; `old` is the one it has. */
+  async makeKey(entry: BibEntryEdit, old: string | null): Promise<string> {
+    const reply = await this.backend.call({ type: "MakeKey", value: { session: this.session, entry, old } });
+    return reply.type === "KeyMade" ? reply.value : entry.key;
   }
 
   private ask(call: ManagerCall): Promise<ManagerReply | null> {

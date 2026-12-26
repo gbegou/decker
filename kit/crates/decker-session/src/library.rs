@@ -7,7 +7,9 @@
 
 use std::collections::HashMap;
 
-use decker_science::bib::{count_keywords, keywords_of, near_duplicates, plain, same_entry, BibEntry, BibSource};
+use decker_science::bib::{
+    count_keywords, keywords_of, near_duplicates, plain, same_entry, BibEntry, BibSource, KeyRule,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -122,6 +124,11 @@ impl Library {
     /// abbreviations of the library are written out.
     pub fn is_same(&self, theirs: &BibEntry, mine: &BibEntry) -> bool {
         same_entry(theirs, mine) || self.source().is_some_and(|source| same_entry(&source.written_out(theirs), mine))
+    }
+
+    /// How this person's citation keys are made, in their documents too.
+    pub fn key_rule(&self) -> KeyRule {
+        self.file.key_rule()
     }
 
     /// The library as last read, in pieces.

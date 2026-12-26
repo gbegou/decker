@@ -4,7 +4,7 @@
 
   "Cite" and "Add to document" copy the entry into the document's `.bib` file as the text
   it was written in, if the document does not have it; an entry the document has with other
-  content is a clash, and the person says which one is kept. The list is long, so only the
+  content is a clash, and the person says which one is kept, or both. The list is long, so only the
   first entries are drawn and "Show more" draws more: the Rust side sent summaries of all of
   them at once, the page does not draw thousands of rows.
 -->
@@ -12,6 +12,7 @@
   import type { OpenDocument } from "../../document/open.svelte";
   import type { KeywordCount } from "../../wire/KeywordCount";
   import type { LibraryView } from "../../wire/LibraryView";
+  import type { OnClash } from "../../wire/OnClash";
   import type { LibraryEntry } from "../../wire/LibraryEntry";
   import { say } from "../../words/words";
   import ClashNotice from "../library/ClashNotice.svelte";
@@ -42,9 +43,9 @@
   let clash: { keys: string[]; cite: boolean; all: string[] } | null = $state(null);
 
   /** Copies entries into the document, and cites them when asked: one step of undo. */
-  async function copy(keys: string[], cite: boolean, replace = false): Promise<void> {
+  async function copy(keys: string[], cite: boolean, onClash: OnClash = "Ask"): Promise<void> {
     await run(async () => {
-      const done = await document.changeBibEntries({ type: "FromLibrary", value: { keys, replace, cite } });
+      const done = await document.changeBibEntries({ type: "FromLibrary", value: { keys, clash: onClash, cite } });
       await refresh(false);
       if (done.clashes.length > 0) {
         clash = { keys: done.clashes, cite, all: keys };
@@ -53,7 +54,8 @@
       clash = null;
       selected = [];
       if (cite) onwent?.();
-      return done.copied.length > 0 ? say("library.added", { keys: done.copied.join(", ") }) : say("library.nothingToAdd");
+      if (done.copied.length > 0) return say("library.added", { keys: done.copied.join(", ") });
+      return done.told_apart.length > 0 ? say("library.thereAs", { keys: done.told_apart.map(([, key]) => key).join(", ") }) : say("library.nothingToAdd");
     });
   }
 
@@ -85,7 +87,8 @@
     <ClashNotice
       message={say("library.clash", { keys: clash.keys.join(", ") })}
       onkeep={keepMine}
-      ontake={() => void copy(clash?.all ?? [], clash?.cite ?? false, true)}
+      ontake={() => void copy(clash?.all ?? [], clash?.cite ?? false, "Replace")}
+      onboth={() => void copy(clash?.all ?? [], clash?.cite ?? false, "KeepBoth")}
     />
   {/if}
   {#if library?.path && !library.error}

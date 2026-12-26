@@ -12,12 +12,11 @@ use std::path::{Component, Path, PathBuf};
 
 use decker_papers::identifier::{self, Identifier};
 use decker_papers::pdf::Paper;
-use decker_science::bib::Known;
-use decker_science::bib::{plain, BibEntry};
+use decker_science::bib::{plain, BibEntry, KeyRule, Known};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::OpenLibrary;
+use super::{Added, OpenLibrary};
 use crate::bib_entries::BibEntryEdit;
 use crate::{BibChange, BibEntryField};
 
@@ -184,12 +183,12 @@ impl OpenLibrary {
     }
 
     /// Makes an entry from a PDF file, or attaches the file to the entry the library has of the
-    /// same work. Gives the key, and whether the entry is new.
+    /// same work.
     ///
     /// # Errors
     ///
     /// A sentence when the file is no PDF or the library cannot be written.
-    pub fn take_pdf(&mut self, file: &Path) -> Result<(String, bool), String> {
+    pub fn take_pdf(&mut self, file: &Path) -> Result<Added, String> {
         let paper = open(file)?;
         self.look();
         let about = paper.about();
@@ -201,20 +200,23 @@ impl OpenLibrary {
         let source = self.bibliography().ok_or("This library holds notations. Drop the PDF on a bibliography.")?;
         if let Some((key, _)) = Known::of(source).same_as(&entry.entry(), None) {
             self.attach(&key, file)?;
-            return Ok((key, false));
+            return Ok(Added { key, new: false, taken: None });
         }
-        entry.key = source.free_key(&draft_key(&entry.entry(), file));
+        let work = entry.entry();
+        let base = draft_key(&self.keys(), &work, file);
+        entry.key = source.free_key(&self.keys(), &base, &work);
+        let taken = (entry.key != base).then_some(base);
         entry.fields.push(field("file", self.with_file(None, file)));
         let key = entry.key.clone();
         self.change_bib_entries(BibChange::Put { old: None, entry })?;
-        Ok((key, true))
+        Ok(Added { key, new: true, taken })
     }
 }
 
 /// The key of a draft: from its author when it has one, else from the name of the file.
-fn draft_key(entry: &BibEntry, file: &Path) -> String {
+fn draft_key(rule: &KeyRule, entry: &BibEntry, file: &Path) -> String {
     if !entry.first_author().is_empty() {
-        return entry.suggested_key();
+        return rule.key_of(entry);
     }
     let stem = file.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     let key: String = plain(&stem).chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();

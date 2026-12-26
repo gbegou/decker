@@ -73,6 +73,45 @@ test("an entry is cited in the document that is open, and the document keeps its
   await page.close();
 });
 
+test("a key that is cited changes only once the person said where, and the open document follows", async () => {
+  const { page: paper, folder } = await rig.document(`+++\nbibliography = ["r.bib"]\n+++\n\nSee [@roe2001] and @roe2001.\n`, { "r.bib": "@article{roe2001,\n  title = {Tidal bores},\n}\n" });
+  const library = LIBRARY.replace("Tidal Bores in a Narrow Channel", "Sand of a Bay");
+  const { page, file } = await rig.open(library);
+  await page.locator(".entries").focus();
+  await page.keyboard.press("Control+a");
+  await button(page, "Regenerate keys").click();
+  const box = page.getByRole("dialog", { name: "Regenerate keys" });
+  await box.getByText(/^roe2001 → roe2001tidal: cited 2 times in decker-e2e-paper/).waitFor();
+  assert.equal(await readFile(file, "utf8"), library, "nothing yet");
+  await button(page, "Cancel").click();
+  await button(page, "Regenerate keys").click();
+  await button(page, "Change uncited only").click();
+  await until(async () => (await readFile(file, "utf8")).includes("@book{poe2002channels,"), "the others changed");
+  assert.ok((await readFile(file, "utf8")).includes("@article{roe2001,"));
+  await button(page, "Regenerate keys").click();
+  await box.getByRole("checkbox", { name: "Update open documents" }).waitFor();
+  await button(page, "Change all").click();
+  await page.getByText(/changed, also in decker-e2e-paper/).waitFor();
+  await until(async () => (await readFile(join(folder, "r.bib"), "utf8")).includes("@article{roe2001tidal,"), "the document's copy");
+  await saved(paper);
+  assert.match(await readFile(join(folder, "document.md"), "utf8"), /\[@roe2001tidal\] and @roe2001tidal\./);
+  await paper.keyboard.press("Control+z");
+  await until(async () => (await readFile(join(folder, "r.bib"), "utf8")).includes("@article{roe2001,"), "one step back");
+
+  // The same key with another content: both are kept, and the citation is of the one that came.
+  await button(page, "Undo").click();
+  await until(async () => (await readFile(file, "utf8")).includes("@article{roe2001,"), "the key of the library again");
+  await page.locator(".entries [role=option]").filter({ hasText: "Tidal bores" }).first().click();
+  await page.getByRole("article", { name: "roe2001", exact: true }).waitFor();
+  await button(page, "Add to document").click();
+  await button(page, "Keep both").click();
+  await page.getByText(/^In decker-e2e-paper.* as roe2001tidal/).waitFor();
+  const copy = await readFile(join(folder, "r.bib"), "utf8");
+  assert.ok(copy.includes("@article{roe2001,") && copy.includes("@article{roe2001tidal,"), copy);
+  await paper.close();
+  await page.close();
+});
+
 test("without the program, the button of the document says why no window opens", async () => {
   const { page } = await rig.document(TEXT);
   await page.getByRole("button", { name: "Bibliography library" }).first().click();
