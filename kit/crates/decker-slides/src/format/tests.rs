@@ -176,18 +176,22 @@ fn body() -> TextBody {
     TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: Some(VerticalAlign::Bottom), shrink: true }
 }
 
-/// One element of each kind but groups, with most of their fields set.
-fn every_kind() -> Vec<ElementKind> {
-    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
-    let body = body();
-    let picture = Picture {
+/// A picture with everything a picture can have on a slide.
+fn picture() -> Picture {
+    Picture {
         source: "figures/wave.png".into(),
         caption: text("A wave"),
         label: None,
         alt: "A breaking wave".into(),
         crop: Some(Crop { left: 1.0, bottom: 2.0, right: 3.0, top: 4.0 }),
         credit: CreditPlace::Corner,
-    };
+    }
+}
+
+/// One element of each kind but groups, with most of their fields set.
+fn every_kind() -> Vec<ElementKind> {
+    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
+    let body = body();
     let node = PathNode { point: Point { x: 0.0, y: 1.0 }, before: None, after: Some(Point { x: 0.2, y: -0.1 }) };
     vec![
         ElementKind::Text(TextBox {
@@ -197,7 +201,7 @@ fn every_kind() -> Vec<ElementKind> {
             stroke,
         }),
         ElementKind::Picture(PictureBox {
-            picture,
+            picture: picture(),
             mask: Mask::Rounded(0.2),
             flip_horizontal: true,
             flip_vertical: false,
