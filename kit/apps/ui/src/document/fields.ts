@@ -44,8 +44,8 @@ export type Field =
   | (Common & { kind: "choice"; choices: { value: string | number | null; words: keyof Words }[] })
   /** A color (`Paint`: one of its own or one of the theme's), or none (`null`): a box to tick, and
       the color. `own`: a color the theme itself gives, which cannot be another of the theme's. `blends`: it can
-      be a gradient. */
-  | (Common & { kind: "color"; own?: boolean; blends?: boolean })
+      be a gradient; `clears`: it can be seen through. */
+  | (Common & { kind: "color"; own?: boolean; blends?: boolean; clears?: boolean })
   /** The palette of a theme: a few colors, added and taken away at the end. */
   | (Common & { kind: "palette" })
   /** A line (`Stroke`: a color and a width), or none (`null`). */

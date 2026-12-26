@@ -23,6 +23,11 @@ const ACCENT: Color = Color { red: 0x44, green: 0x72, blue: 0xC4 };
 /// A file with one slide and `elements` on it, as PowerPoint writes them, and its table styles. The slide has
 /// the background given.
 fn file(elements: &str, styles: &str, background: Option<Paint>) -> Imported {
+    changed(elements, styles, background, |_, _| {})
+}
+
+/// As [`file`], `change` changing the text of each part, whose name it gets.
+fn changed(elements: &str, styles: &str, background: Option<Paint>, change: impl Fn(&str, &mut String)) -> Imported {
     let mut theme = Theme::standard("Sea", Size::default());
     theme.style.accent = Some(ACCENT);
     theme.style.color = Some(color(0, 0, 0));
@@ -38,6 +43,11 @@ fn file(elements: &str, styles: &str, background: Option<Paint>) -> Imported {
     let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
     let mut parts: Vec<(String, Vec<u8>)> = parts(&written.bytes).into_iter().collect();
     for (name, bytes) in &mut parts {
+        if name.ends_with(".xml") {
+            let mut text = String::from_utf8_lossy(bytes).into_owned();
+            change(name, &mut text);
+            *bytes = text.into_bytes();
+        }
         if name == "ppt/slides/slide1.xml" {
             let text = String::from_utf8_lossy(bytes).into_owned();
             let at = text.find(MARK).expect("the mark");
@@ -130,8 +140,7 @@ fn a_style_the_file_describes_is_followed() {
     // A header without a color, in words of the accent: decker would draw the accent behind it.
     assert_eq!(found.fill(0, 0), Some(Paint::Theme(Role::Background)));
     assert_eq!(look(&found.table, 0, 0), (Some(Paint::Theme(Role::Accent)), true));
-    // Black seen through at 20 % on white is a gray.
-    assert_eq!(found.fill(1, 0), Some(Paint::Toned(Tone { role: Role::Text, light: 80 })));
+    assert_eq!(found.fill(1, 0), Paint::parse("text/20"));
     assert_eq!(found.fill(1, 1), None, "the last column is not one of the two colors");
     assert_eq!(look(&found.table, 1, 1), (None, true));
     assert_eq!(found.fill(2, 0), Some(Paint::Theme(Role::Accent)));
@@ -211,6 +220,12 @@ fn the_words_in_a_shape_have_the_color_of_its_style() {
         })
         .collect();
     assert_eq!(colors, [Some(Paint::Theme(Role::Background)), Some(Paint::Fixed(color(255, 0, 0)))]);
+    // Also in a placeholder, whose own color comes after it.
+    let title = rectangle("<a:r><a:t>Tide</a:t></a:r>").replace("<p:nvPr/>", "<p:nvPr><p:ph type=\"title\"/></p:nvPr>");
+    let imported = file(&title, "", None);
+    let ElementKind::Text(title) = &imported.presentation.slides()[0].elements[0].kind else { panic!("a text") };
+    let InlineKind::Run(run) = &title.body.paragraphs[0].text.inlines()[0].kind else { panic!("a run") };
+    assert_eq!(run.style.color, Some(Paint::Theme(Role::Background)));
     // White is the color decker gives by itself on a dark slide.
     let dark = words(&file(&rectangle("<a:r><a:t>Tide</a:t></a:r>"), "", Some(Paint::Fixed(color(0, 0, 40)))));
     let InlineKind::Run(run) = &dark.inlines()[0].kind else { panic!("a run") };
@@ -289,45 +304,134 @@ fn a_picture_behind_a_slide_is_an_element_behind_the_others() {
     let picture = picture.expect("a picture");
     let Size { width, height } = Size::default();
     assert_eq!(picture.attrs.rect, Rect::new(0.0, height / 2.0, width * 1.1, height / 2.0));
-    assert_eq!(picture.attrs.steps[0].changes.opacity, Some(0.46));
+    assert!(picture.attrs.steps.is_empty());
     let ElementKind::Picture(shown) = &picture.kind else { panic!("a picture") };
     assert_eq!((shown.picture.source.as_str(), shown.plate), ("media/a.png", Some(false)));
+    assert_eq!(shown.opacity, Some(0.46));
     assert_eq!((color, said), (None, 0));
 }
 
 #[test]
-fn a_gradient_behind_a_slide_keeps_two_colors_and_says_what_it_lost() {
+fn a_gradient_keeps_its_colors_and_its_form_and_says_what_it_lost() {
     let stop = |at: u32, value: &str| format!("<a:gs pos=\"{at}\"><a:srgbClr val=\"{value}\"/></a:gs>");
     let fill = |stops: &[String], more: &str| {
-        behind(&format!("<a:gradFill><a:gsLst>{}</a:gsLst>{more}</a:gradFill>", stops.concat()))
+        let (picture, color, said) =
+            behind(&format!("<a:gradFill><a:gsLst>{}</a:gsLst>{more}</a:gradFill>", stops.concat()));
+        assert_eq!(picture, None);
+        (color.map(|color| color.to_string()).unwrap_or_default(), said)
     };
+    let is = |text: &str, said: usize| (text.to_string(), said);
     let (red, blue) = (stop(0, "FF0000"), stop(100_000, "0000FF"));
     let down = "<a:lin ang=\"5400000\" scaled=\"0\"/>";
-    let both = Paint::parse("#ff0000 to #0000ff at 90");
     // The order is that of the places, not that of the file.
-    assert_eq!(fill(&[blue.clone(), red.clone()], down), (None, both, 0));
-    assert_eq!(fill(&[red.clone(), stop(50_000, "00FF00"), blue.clone()], down), (None, both, 1));
-    let first = Some(Paint::Fixed(color(255, 0, 0)));
-    assert_eq!(fill(&[red.clone(), blue], "<a:path path=\"circle\"/>"), (None, first, 1));
-    assert_eq!(fill(std::slice::from_ref(&red), down), (None, first, 0));
-    assert_eq!(behind("<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>"), (None, first, 0));
+    assert_eq!(fill(&[blue.clone(), red.clone()], down), is("#ff0000 to #0000ff at 90", 0));
+    let three = [red.clone(), stop(35_000, "00FF00"), blue.clone()];
+    assert_eq!(fill(&three, down), is("#ff0000 to #00ff00 35% to #0000ff at 90", 0));
+    let clear = String::from("<a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"><a:alpha val=\"0\"/></a:srgbClr></a:gs>");
+    assert_eq!(fill(&[red.clone(), clear.clone()], down), is("#ff0000 to #0000ff/0 at 90", 0));
+    assert_eq!(fill(&[clear.clone(), clear], down), is("", 0), "nothing is seen");
+    // Around a point, which is said from the four sides.
+    let around = |form: &str, sides: &str| format!("<a:path path=\"{form}\"><a:fillToRect {sides}/></a:path>");
+    let ends = [red.clone(), blue.clone()];
+    let above = around("circle", "l=\"50000\" t=\"-80000\" r=\"50000\" b=\"180000\"");
+    assert_eq!(fill(&ends, &above), is("#ff0000 to #0000ff around 50 -80", 0));
+    let corner = around("rect", "l=\"100000\" t=\"100000\"");
+    assert_eq!(fill(&ends, &corner), is("#ff0000 to #0000ff around 100 100", 1), "a rectangle is made a circle");
+    // Of seven, the one its neighbors would give anyway goes.
+    let seven = [
+        (0, "000000"),
+        (10, "FF0000"),
+        (20, "000000"),
+        (40, "404040"),
+        (60, "808080"),
+        (80, "000000"),
+        (100, "FFFFFF"),
+    ];
+    let seven = seven.map(|(at, value)| stop(at * 1000, value));
+    let six = "#000000 to #ff0000 10% to #000000 20% to #808080 to #000000 to #ffffff at 90";
+    assert_eq!(fill(&seven, down), is(six, 1));
+    assert_eq!(fill(std::slice::from_ref(&red), down), is("#ff0000", 0));
+    assert_eq!(fill(&[red.clone(), red], down), is("#ff0000", 0));
+    let plain = Some(Paint::Fixed(color(255, 0, 0)));
+    assert_eq!(behind("<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>"), (None, plain, 0));
+}
+
+/// The shape of a file.
+fn shape(imported: &Imported) -> &Shape {
+    let elements = &imported.presentation.slides()[0].elements;
+    let shapes = elements.iter().find_map(|element| match &element.kind {
+        ElementKind::Shape(shape) => Some(shape),
+        _ => None,
+    });
+    shapes.expect("a shape")
 }
 
 #[test]
-fn a_color_seen_through_is_mixed_with_the_slide_or_is_none() {
+fn what_is_seen_through_stays_so_and_what_is_not_seen_is_none() {
     let of = |alpha: u32| {
-        let shape = format!(
-            "<p:sp><p:nvSpPr><p:cNvPr id=\"5\" name=\"Veil\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm>\
-             <a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"900000\"/></a:xfrm><a:prstGeom prst=\"rect\"/><a:solidFill>\
-             <a:srgbClr val=\"FF0000\"><a:alpha val=\"{alpha}\"/></a:srgbClr></a:solidFill></p:spPr></p:sp>"
-        );
-        let blue = Some(color(0, 0, 255).into());
-        match &file(&shape, "", blue).presentation.slides()[0].elements[0].kind {
-            ElementKind::Shape(shape) => shape.fill,
-            _ => panic!("a shape"),
+        let clear = |name: &str| format!("<a:schemeClr val=\"{name}\"><a:alpha val=\"{alpha}\"/></a:schemeClr>");
+        let fill = format!("<a:solidFill>{}</a:solidFill>", clear("accent1"));
+        let runs = format!("<a:r><a:rPr><a:solidFill>{}</a:solidFill></a:rPr><a:t>x</a:t></a:r>", clear("tx1"));
+        let shape = rectangle(&runs).replace("</p:spPr>", &format!("{fill}<a:ln w=\"12700\">{fill}</a:ln></p:spPr>"));
+        file(&shape, "", None)
+    };
+    let look = |imported: &Imported| {
+        let shape = shape(imported);
+        let InlineKind::Run(run) = &shape.body.paragraphs[0].text.inlines()[0].kind else { panic!("a run") };
+        [shape.fill, shape.stroke.map(|line| line.color), run.style.color].map(|paint| paint.map(|own| own.to_string()))
+    };
+    let clear = of(40_000);
+    let said = [Some("accent/40".into()), Some("accent/40".into()), Some("text/40".into())];
+    assert_eq!(look(&clear), said);
+    // The same once written and read again.
+    let again = write(&clear.presentation, None, std::path::Path::new(".")).expect("written");
+    assert_eq!(look(&read(&again.bytes).expect("read")), said);
+    assert_eq!(look(&of(0))[0], None, "it would hide what is under it");
+}
+
+#[test]
+fn a_shape_has_the_fill_and_the_line_of_the_style_of_its_theme() {
+    let gradient = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"/></a:gs><a:gs pos=\"100000\">\
+                    <a:schemeClr val=\"phClr\"><a:lumMod val=\"75000\"/></a:schemeClr></a:gs></a:gsLst>\
+                    <a:lin ang=\"5400000\"/></a:gradFill>";
+    let theme = |name: &str, text: &mut String| {
+        if name.starts_with("ppt/theme/theme") {
+            let fills = format!("<a:fillStyleLst>{gradient}");
+            *text = text.replace("<a:fillStyleLst>", &fills).replace("<a:ln w=\"6350\">", "<a:ln w=\"25400\">");
         }
     };
-    assert_eq!(of(100_000), Some(color(255, 0, 0).into()));
-    assert_eq!(of(40_000), Some(color(102, 0, 153).into()));
-    assert_eq!(of(0), None, "it would hide what is under it");
+    let styled = rectangle("").replace("lnRef idx=\"0\"", "lnRef idx=\"1\"");
+    let imported = changed(&styled, "", None, theme);
+    let shape = shape(&imported);
+    assert_eq!(shape.fill, Paint::parse("accent to accent-25 at 90"));
+    assert_eq!(shape.stroke, Some(Stroke { color: Paint::Theme(Role::Accent), width: 2.0 }));
+}
+
+#[test]
+fn a_layout_that_changes_the_names_of_the_colors_gives_its_slides_the_others() {
+    let names = "<a:overrideClrMapping bg1=\"dk1\" tx1=\"lt1\" bg2=\"dk2\" tx2=\"lt2\" accent1=\"accent1\"/>";
+    let dark = |name: &str, text: &mut String| {
+        if name.starts_with("ppt/slideLayouts/") {
+            let behind =
+                "<p:bg><p:bgPr><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill></p:bgPr></p:bg><p:spTree>";
+            *text = text.replace("<a:masterClrMapping/>", names).replacen("<p:spTree>", behind, 1);
+        }
+    };
+    let runs = "<a:r><a:t>Tide</a:t></a:r><a:r><a:rPr><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill></a:rPr>\
+                <a:t>Moon</a:t></a:r>";
+    let shape = rectangle(runs).replace("<a:schemeClr val=\"lt1\"/>", "<a:schemeClr val=\"tx1\"/>");
+    let presentation = changed(&shape, "", None, dark).presentation;
+    let layout = presentation.layout_named("Content").expect("the layout");
+    let (white, black) = (color(255, 255, 255), color(0, 0, 0));
+    let look = presentation.look_on(layout.clone(), None);
+    assert_eq!((look.behind, look.colors.text), (black, white));
+    let title = layout.placeholder("title").and_then(|title| title.style.color).expect("a color");
+    assert_eq!(look.colors.color(title), white);
+    // A text that says no color is white by itself, and the color of the background is black there.
+    let ElementKind::Shape(shape) = &presentation.slides()[0].elements[0].kind else { panic!("a shape") };
+    let found = shape.body.paragraphs[0].text.inlines().iter().map(|inline| match &inline.kind {
+        InlineKind::Run(run) => run.style.color.map(|paint| look.colors.color(paint)),
+        _ => None,
+    });
+    assert_eq!(found.collect::<Vec<_>>(), [None, Some(black)]);
 }

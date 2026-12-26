@@ -14,7 +14,7 @@ use decker_slides::{
     TextBody, TextBox, Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
 };
 use decker_text::markdown::{self, Names};
-use decker_text::{Blend, BlendEnd, Color, Paint, Text};
+use decker_text::{Blend, Color, Paint, Stop, Text, Way};
 use proptest::prelude::*;
 
 /// A text: read from random characters, many of them signs of Markdown, then kept only if
@@ -111,6 +111,7 @@ fn picture() -> impl Strategy<Value = PictureBox> {
             flip_horizontal: flip,
             flip_vertical: !flip,
             plate: Some(flip),
+            opacity: flip.then_some(0.35),
         },
     )
 }
@@ -242,12 +243,16 @@ fn theme(name: &'static str) -> impl Strategy<Value = Theme> {
         let level = LevelStyle { size, color: background.map(Paint::Fixed), mark: Some("–".into()) };
         let style = PlaceholderStyle { size, bold: Some(true), ..PlaceholderStyle::default() };
         let style = PlaceholderStyle { mark: Some("▪".into()), levels: vec![level], ..style };
-        let to = BlendEnd::Fixed(Color { red: 9, green: 8, blue: 7 });
-        let behind = |from| Paint::Blend(Blend { from: BlendEnd::Fixed(from), to, angle: 45 });
+        let behind = |from| {
+            let middle = Paint::Fixed(from).seen_at(30);
+            let end = Color { red: 9, green: 8, blue: 7 }.into();
+            let stops = [Stop::of(Paint::Fixed(from), 0), Stop::of(middle, 20), Stop::of(end, 100)];
+            Blend::new(&stops, Way::Around(50, -10)).map(Paint::Blend)
+        };
         Theme {
             name: name.into(),
             style: Style { font: Some("Lato".into()), palette: background.into_iter().collect(), ..Style::default() },
-            background: background.map(behind),
+            background: background.and_then(behind),
             elements: Vec::new(),
             placeholders: vec![Placeholder { name: "title".into(), rect, style, prefix: "{{section}}".into() }],
         }

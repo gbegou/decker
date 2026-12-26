@@ -58,7 +58,7 @@ use std::ops::Range;
 use decker_doc::{BlockId, Document};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_slides::{ElementId, Output, Part, Presentation, Slide, SlideId, Stroke};
-use decker_text::Paint;
+use decker_text::{Paint, Way};
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
 use crate::write::{language, region, TextWriter};
@@ -227,11 +227,24 @@ impl Writer<'_> {
 fn color(paint: impl Into<Paint>) -> Value {
     let paint = paint.into();
     if let Paint::Blend(blend) = paint {
-        let (from, to) = (color(Paint::from(blend.from)), color(Paint::from(blend.to)));
-        return Value::Call(Call::new("slides.blend").arg(from).arg(to).arg(i64::from(blend.angle)));
+        let mut call = Call::new("slides.blend");
+        for stop in blend.stops() {
+            call = call.arg(Value::Array(vec![color(stop.paint()), Value::Percent(f64::from(stop.at))]));
+        }
+        let call = match blend.way {
+            Way::Line(angle) => call.named("angle", i64::from(angle)),
+            Way::Around(x, y) => {
+                let point = [x, y].map(|share| Value::Percent(f64::from(share)));
+                call.named("around", Value::Array(point.to_vec()))
+            }
+        };
+        return Value::Call(call);
     }
-    let color = paint.fixed().unwrap_or(decker_slides::BLACK);
-    Value::Call(Call::new("rgb").arg(color.to_hex()))
+    let own = paint.fixed().unwrap_or(decker_slides::BLACK);
+    let seen = paint.parts().1;
+    // How much of it is seen is a fourth pair of digits, from 00 to ff.
+    let clear = if seen < 100 { format!("{:02x}", u16::from(seen) * 255 / 100) } else { String::new() };
+    Value::Call(Call::new("rgb").arg(own.to_hex() + &clear))
 }
 
 /// A color that may be absent, as a Typst value: `none` when it is.

@@ -27,4 +27,8 @@ flip_vertical: boolean,
  * Whether a white plate is behind it, for a figure made for a white page whose axes are not seen
  * on a dark slide. `None`: there is one when the slide is dark (see [`PictureBox::has_plate`]).
  */
-plate: boolean | null, };
+plate: boolean | null, 
+/**
+ * How much of it is seen, from 0 (nothing) to 1; `None` for all of it.
+ */
+opacity: number | null, };

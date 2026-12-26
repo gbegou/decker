@@ -210,9 +210,19 @@
 // Text
 // ---------------------------------------------------------------------------------------
 
-// A gradient from one color to another, going right at 0 degrees and down at 90. Its colors are
+// A gradient: `stops` are its colors, each with its place, as `(red, 0%)`. It goes right at an `angle` of 0
+// degrees and down at 90, or in circles from the point `around` to the farthest corner. Its colors are
 // mixed as PowerPoint mixes them, so that a slide looks the same in both.
-#let blend(from, to, angle) = gradient.linear(from, to, angle: angle * 1deg, space: rgb)
+#let blend(..stops, angle: 0, around: none) = {
+  let stops = stops.pos()
+  // Typst wants a color at both ends.
+  if stops.first().at(1) > 0% { stops.insert(0, (stops.first().at(0), 0%)) }
+  if stops.last().at(1) < 100% { stops.push((stops.last().at(0), 100%)) }
+  if around == none { return gradient.linear(..stops, angle: angle * 1deg, space: rgb) }
+  let far = around.map(place => calc.max(calc.abs(place / 100%), calc.abs(1 - place / 100%)))
+  let radius = calc.norm(..far) * 100%
+  gradient.radial(..stops, center: around, radius: radius, space: rgb)
+}
 
 // The number of a point of a list, in a room as wide for 1 as for 9, so that the texts of its
 // points start under one another.
@@ -323,11 +333,28 @@
 // Pictures and videos
 // ---------------------------------------------------------------------------------------
 
+// A picture of which only a part is seen, `opacity` from 0 to 1. Typst draws pictures in full: it is put in an SVG
+// that draws it so. A page of a PDF cannot go in one, and is drawn in full.
+#let seen-through(source, opacity, ..size) = {
+  let natural = measure(image(source))
+  let (width, height) = (str(natural.width.pt()), str(natural.height.pt()))
+  let end = lower(source.split(".").last())
+  let drawn = if end == "pdf" { return image(source, ..size) } else if end == "svg" {
+    let text = read(source)
+    "<g opacity='" + str(opacity) + "'>" + text.slice(text.position("<svg")) + "</g>"
+  } else {
+    let file = source.replace("&", "&amp;").replace("<", "&lt;").replace("'", "&#39;")
+    "<image href='" + file + "' opacity='" + str(opacity) + "' preserveAspectRatio='none' width='" + width + "' height='" + height + "'/>"
+  }
+  let page = "<svg xmlns='http://www.w3.org/2000/svg' width='" + width + "' height='" + height + "'>" + drawn + "</svg>"
+  image(bytes(page), format: "svg", ..size)
+}
+
 // A picture filling its box. `crop` is what is cut off its edges (left, bottom, right,
 // top, in points of its natural size); what is left is stretched to the box, as
 // PowerPoint does. `radius` rounds the corners, `ellipse` cuts to an ellipse;
-// `flip-x` and `flip-y` flip it.
-#let picture(source, crop: none, radius: 0pt, ellipse: false, plate: false, flip-x: false, flip-y: false, alt: none) = {
+// `flip-x` and `flip-y` flip it; `opacity` is how much of it is seen, from 0 to 1.
+#let picture(source, crop: none, radius: 0pt, ellipse: false, plate: false, flip-x: false, flip-y: false, opacity: 1, alt: none) = {
   // The file is read here, before `layout`: a missing file is then reported at the call
   // of `picture`, in the element it belongs to. Inside `layout`, Typst no longer knows
   // where the call came from.
@@ -338,7 +365,8 @@
     let kept-width = calc.max(1pt, natural.width - crop.left - crop.right)
     let kept-height = calc.max(1pt, natural.height - crop.top - crop.bottom)
     let (across, down) = (size.width / kept-width, size.height / kept-height)
-    let whole = image(source, width: natural.width * across, height: natural.height * down, fit: "stretch", alt: alt)
+    let size = (width: natural.width * across, height: natural.height * down, fit: "stretch", alt: alt)
+    let whole = if opacity < 1 { seen-through(source, opacity, ..size) } else { image(source, ..size) }
     let shown = move(dx: -crop.left * across, dy: -crop.top * down, whole)
     // Under a figure made for a white page, on a dark slide.
     let paper = if plate { white }

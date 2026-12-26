@@ -126,9 +126,12 @@ fn plain(value: &mut Value) {
             }
             if let Some(words) = fields.get("oneOf").and_then(words_of) {
                 fields.remove("oneOf");
+                // "`Left`: To the left" says nothing that `Left` does not.
+                let is_plain = words.iter().all(|(name, about)| repeats(name, about));
                 let (names, about): (Vec<Value>, Vec<String>) = words.into_iter().unzip();
+                let about = if is_plain { String::new() } else { about.join(" ") };
                 let own = fields.get("description").and_then(Value::as_str).unwrap_or_default();
-                let description = format!("{own} {}", about.join(" ")).trim().to_string();
+                let description = format!("{own} {about}").trim().to_string();
                 fields.insert("type".into(), "string".into());
                 fields.insert("enum".into(), names.into());
                 fields.insert("description".into(), description.into());
@@ -158,6 +161,13 @@ fn sentence(comment: &str) -> String {
     said
 }
 
+/// Whether what is said of a word ("`Left`: To the left.") is that word again, in a few more.
+fn repeats(name: &Value, about: &str) -> bool {
+    let name = name.as_str().unwrap_or_default().to_lowercase();
+    let said = about.split_once(": ").map_or("", |(_, said)| said).to_lowercase();
+    said.split_whitespace().count() <= 3 && said.contains(&name)
+}
+
 /// The words of a choice where each is a constant, with what each means; `None` for a choice
 /// between other things.
 fn words_of(choice: &Value) -> Option<Vec<(Value, String)>> {
@@ -185,6 +195,10 @@ mod tests {
         assert_eq!(schema["properties"]["source"]["type"], "string");
         assert!(has(&schema["properties"]["steps"], "opacity"));
         assert!(schema["properties"]["shape"]["enum"].is_array(), "{}", schema["properties"]["shape"]);
+        // Where the text sits: the names say it all.
+        assert!(schema["properties"]["vertical"]["enum"].is_array());
+        assert!(!has(&schema["properties"]["vertical"], "At the top"), "{}", schema["properties"]["vertical"]);
+        assert!(has(&schema["properties"]["shape"], "A path through"));
     }
 
     #[test]

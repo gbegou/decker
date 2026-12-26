@@ -584,6 +584,9 @@ pub(super) struct ElementRecord {
     /// Picture: whether it is on a white plate; nothing for "on a dark slide".
     #[serde(skip_serializing_if = "is_default")]
     pub plate: Option<bool>,
+    /// Picture: how much of it is seen, from 0 to 1.
+    #[serde(skip_serializing_if = "is_default")]
+    pub opacity: Option<f64>,
     /// Video: the still shown before it plays.
     #[serde(skip_serializing_if = "is_default")]
     pub poster: Option<String>,

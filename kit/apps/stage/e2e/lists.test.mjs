@@ -18,6 +18,8 @@ async function saved(page, file) {
   await until(async () => (await page.locator("[data-status=saved]").innerText()) !== "Saved", "the change to arrive");
   await page.keyboard.press("Control+s");
   await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Saved", "the presentation to be saved");
+  // The slide drawn again has the panel say what is saved, which the next change starts from.
+  await page.waitForTimeout(300);
   return readFile(file, "utf8");
 }
 
@@ -36,6 +38,24 @@ test("a shape takes a gradient, and one color again", async () => {
   await panel.locator('[data-field="angle"]').first().press("Enter");
   assert.match(await saved(page, file), /fill = "accent to #ffffff at 45"/);
   await until(() => gradient.isChecked(), "the gradient to stay");
+  // One more color in the middle, then circles from a corner, and a first color that is seen through.
+  await panel.locator("[data-add-stop]").click();
+  assert.match(await saved(page, file), /fill = "accent to #[0-9a-f]{6} to #ffffff at 45"/);
+  await panel.locator('[data-stop="1"] [data-field="at"]').fill("30");
+  await panel.locator('[data-stop="1"] [data-field="at"]').press("Enter");
+  assert.match(await saved(page, file), /fill = "accent to #[0-9a-f]{6} 30% to #ffffff at 45"/);
+  await panel.locator('[data-field="way"]').selectOption("circle");
+  await until(() => panel.locator('[data-field="centerX"]').isVisible(), "the center of the circles");
+  await panel.locator('[data-field="centerX"]').fill("0");
+  await panel.locator('[data-field="centerX"]').press("Enter");
+  assert.match(await saved(page, file), /fill = "accent to #[0-9a-f]{6} 30% to #ffffff around 0 50"/);
+  const clear = panel.locator('[data-field="transparency"]').first();
+  await clear.fill("60");
+  await clear.press("Enter");
+  assert.match(await saved(page, file), /fill = "accent\/40 to #[0-9a-f]{6} 30% to #ffffff around 0 50"/);
+  await clear.fill("0");
+  await clear.press("Enter");
+  assert.match(await saved(page, file), /fill = "accent to #[0-9a-f]{6} 30% to #ffffff around 0 50"/);
   await gradient.uncheck();
   assert.match(await saved(page, file), /fill = "accent"/);
   await page.close();

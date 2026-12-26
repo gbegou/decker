@@ -17,7 +17,7 @@ sharing travel with it. The first entry is `.decker`, stored, a line like
 refused as saved by a newer version of decker). It is 1; 2 for a document with
 [chapters in files of their own](chapters.md), which an older decker would show empty; and 3 for a presentation painted
 with [the colors of its theme](themes.md#colors-by-role), which one would refuse without saying why;
-and 4 for a presentation with a [gradient](themes.md#gradients), a numbered list or a look for the levels of its lists. For a presentation the number is that of the first line of its
+and 4 for a presentation with a [gradient](themes.md#gradients), something [seen through](themes.md#what-is-seen-through), a numbered list or a look for the levels of its lists. For a presentation the number is that of the first line of its
 `presentation.toml` (`format = 3`), written only when it is needed, so that a folder is refused in the same words. Entries are sorted and dated 1980, so the same folder
 always gives the same bytes. Pictures, fonts, PDFs and git objects are stored; the rest is
 deflated. Left out of the zip: recovery copies, temporary files, `.DS_Store`, git lock files,

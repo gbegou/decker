@@ -1,4 +1,4 @@
-//! What a thing is painted with: a color of its own, one of the theme's, or two of them in a gradient.
+//! What a thing is painted with: a color of its own, one of the theme's, or several of them in a gradient.
 //!
 //! A theme gives a few colors a role: its text, its accent, what is said quietly. A word, a
 //! shape or a table painted with a role follows the theme when it changes; painted with a color
@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::blend::{Blend, Clear, Shade};
 use crate::style::Color;
 
 /// A color of a theme, by what it is for.
@@ -132,110 +133,7 @@ impl schemars::JsonSchema for Tone {
     }
 }
 
-/// One color of a gradient: whatever a [`Paint`] can be, but a gradient.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum BlendEnd {
-    /// A color of its own.
-    Fixed(Color),
-    /// The color the theme gives a role.
-    Theme(Role),
-    /// That color made lighter or darker.
-    Toned(Tone),
-}
-
-impl From<BlendEnd> for Paint {
-    fn from(end: BlendEnd) -> Paint {
-        match end {
-            BlendEnd::Fixed(color) => Paint::Fixed(color),
-            BlendEnd::Theme(role) => Paint::Theme(role),
-            BlendEnd::Toned(tone) => Paint::Toned(tone),
-        }
-    }
-}
-
-impl From<Paint> for BlendEnd {
-    /// A gradient is no end of another: its own first color is taken.
-    fn from(paint: Paint) -> BlendEnd {
-        match paint {
-            Paint::Fixed(color) => BlendEnd::Fixed(color),
-            Paint::Theme(role) => BlendEnd::Theme(role),
-            Paint::Toned(tone) => BlendEnd::Toned(tone),
-            Paint::Blend(blend) => blend.from,
-        }
-    }
-}
-
-/// A gradient: one color that becomes another along a line.
-///
-/// ```
-/// use decker_text::{Blend, BlendEnd, Role};
-///
-/// let blend = Blend::parse("accent to #ffffff at 90").unwrap();
-/// assert_eq!((blend.from, blend.angle), (BlendEnd::Theme(Role::Accent), 90));
-/// assert_eq!(blend.to_string(), "accent to #ffffff at 90");
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-// Written as a few words, as a tone is one: a file and a script say it where they say a color.
-#[serde(into = "String", try_from = "String")]
-pub struct Blend {
-    /// The color it starts with.
-    pub from: BlendEnd,
-    /// The color it ends with.
-    pub to: BlendEnd,
-    /// Where it goes, in degrees from 0 to 359: 0 to the right, 90 down, as PowerPoint counts.
-    pub angle: u16,
-}
-
-impl Blend {
-    /// Reads `accent to #ffffff at 90`: two colors and an angle below 360. `None` for anything else.
-    pub fn parse(text: &str) -> Option<Blend> {
-        let (from, rest) = text.split_once(" to ")?;
-        let (to, angle) = rest.split_once(" at ")?;
-        let end = |text: &str| Paint::parse(text).filter(|paint| !matches!(paint, Paint::Blend(_))).map(BlendEnd::from);
-        let angle = angle.parse().ok().filter(|angle| *angle < 360)?;
-        Some(Blend { from: end(from)?, to: end(to)?, angle })
-    }
-
-    /// The same gradient with its colors changed.
-    #[must_use]
-    pub fn map(self, change: impl Fn(Paint) -> Paint) -> Blend {
-        Blend { from: change(self.from.into()).into(), to: change(self.to.into()).into(), ..self }
-    }
-}
-
-/// As [`Blend::parse`] reads it.
-impl std::fmt::Display for Blend {
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(out, "{} to {} at {}", Paint::from(self.from), Paint::from(self.to), self.angle)
-    }
-}
-
-impl From<Blend> for String {
-    fn from(blend: Blend) -> String {
-        blend.to_string()
-    }
-}
-
-impl TryFrom<String> for Blend {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Blend, String> {
-        Blend::parse(&text).ok_or_else(|| format!("{text:?} is not a gradient"))
-    }
-}
-
-/// In JSON a gradient is a text of a certain form.
-impl schemars::JsonSchema for Blend {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "Blend".into()
-    }
-
-    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({ "type": "string", "pattern": "^\\S+ to \\S+ at [0-9]{1,3}$" })
-    }
-}
-
-/// A color of its own, one of the theme's, or two of them in a gradient.
+/// A color of its own, one of the theme's, one that is seen through, or several in a gradient.
 ///
 /// ```
 /// use decker_text::{Color, Paint, Role};
@@ -245,10 +143,12 @@ impl schemars::JsonSchema for Blend {
 /// assert_eq!(red, Paint::from(Color { red: 0xc0, green: 0, blue: 0 }));
 /// assert_eq!(red.to_string(), "#c00000");
 /// assert_eq!(Paint::parse("accent+40").unwrap().role(), Some(Role::Accent));
+/// assert_eq!(red.seen_at(30).to_string(), "#c00000/30");
 /// assert!(matches!(Paint::parse("accent to #ffffff at 90"), Some(Paint::Blend(_))));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
-// Written as the color itself (`{"red": …}`) or in words: the name of the role (`"accent"`, `"accent+40"`), the gradient.
+// Written as the color itself (`{"red": …}`) or in words: the name of the role (`"accent"`, `"accent+40"`), how much
+// of it is seen (`"accent/40"`), the gradient.
 #[serde(untagged)]
 pub enum Paint {
     /// A color of its own.
@@ -257,24 +157,31 @@ pub enum Paint {
     Theme(Role),
     /// That color made lighter or darker.
     Toned(#[ts(type = "`${Role}${'+' | '-'}${number}`")] Tone),
+    /// One of these that is seen through.
+    Clear(#[ts(type = "`${string}/${number}`")] Clear),
     /// A gradient from one color to another.
-    Blend(#[ts(type = "`${string} to ${string} at ${number}`")] Blend),
+    Blend(#[ts(type = "`${string} to ${string}`")] Blend),
 }
 
 impl Paint {
-    /// Reads `#rrggbb`, the name of a role, a [`Tone`] or a [`Blend`]; `None` for anything else.
+    /// Reads `#rrggbb`, the name of a role, a [`Tone`], a [`Clear`] or a [`Blend`]; `None` for anything else.
     pub fn parse(text: &str) -> Option<Paint> {
-        let role = Role::ALL.into_iter().find(|role| role.name() == text);
-        let themed = role.map(Paint::Theme).or_else(|| Tone::parse(text).map(Paint::Toned));
-        let plain = themed.or_else(|| Color::from_hex(text).map(Paint::Fixed));
-        plain.or_else(|| Blend::parse(text).map(Paint::Blend))
+        let plain = Paint::parse_shade(text).map(Paint::from);
+        plain.or_else(|| Clear::parse(text).map(Paint::Clear)).or_else(|| Blend::parse(text).map(Paint::Blend))
     }
 
-    /// The color, when it is one of its own: all there is where no theme gives the others.
+    /// Reads one full color.
+    pub(crate) fn parse_shade(text: &str) -> Option<Shade> {
+        let role = Role::ALL.into_iter().find(|role| role.name() == text);
+        let themed = role.map(Shade::Theme).or_else(|| Tone::parse(text).map(Shade::Toned));
+        themed.or_else(|| Color::from_hex(text).map(Shade::Fixed))
+    }
+
+    /// The color, when it is one of its own, seen through or not: all there is where no theme gives the others.
     pub fn fixed(self) -> Option<Color> {
         match self {
-            Paint::Fixed(color) => Some(color),
-            Paint::Theme(_) | Paint::Toned(_) | Paint::Blend(_) => None,
+            Paint::Fixed(color) | Paint::Clear(Clear { shade: Shade::Fixed(color), .. }) => Some(color),
+            _ => None,
         }
     }
 
@@ -284,7 +191,47 @@ impl Paint {
         match self {
             Paint::Fixed(_) => None,
             Paint::Theme(role) | Paint::Toned(Tone { role, .. }) => Some(role),
-            Paint::Blend(blend) => Paint::from(blend.from).role().or(Paint::from(blend.to).role()),
+            Paint::Clear(clear) => Paint::from(clear.shade).role(),
+            Paint::Blend(blend) => blend.stops().iter().find_map(|stop| Paint::from(stop.shade).role()),
+        }
+    }
+
+    /// Its full color and how much of it is seen, in percent; of a gradient, those of its first color.
+    pub fn parts(self) -> (Shade, u8) {
+        match self {
+            Paint::Fixed(color) => (Shade::Fixed(color), 100),
+            Paint::Theme(role) => (Shade::Theme(role), 100),
+            Paint::Toned(tone) => (Shade::Toned(tone), 100),
+            Paint::Clear(clear) => (clear.shade, clear.seen),
+            Paint::Blend(blend) => blend.stops().first().map_or((Shade::Theme(Role::Text), 100), |s| (s.shade, s.seen)),
+        }
+    }
+
+    /// The same color of which only a part is seen, in percent; all of it from 100 on. A gradient stays as it is.
+    #[must_use]
+    pub fn seen_at(self, seen: u8) -> Paint {
+        match self {
+            Paint::Blend(_) => self,
+            one if seen >= 100 => one.parts().0.into(),
+            one => Paint::Clear(Clear { shade: one.parts().0, seen }),
+        }
+    }
+
+    /// Whether most of what is under it is hidden by it.
+    pub fn hides(self) -> bool {
+        match self {
+            Paint::Blend(blend) => blend.stops().iter().all(|stop| stop.seen >= 50),
+            one => one.parts().1 >= 50,
+        }
+    }
+
+    /// The same paint with its colors changed, all those of a gradient; how much of each is seen stays.
+    #[must_use]
+    pub fn map(self, change: impl Fn(Paint) -> Paint) -> Paint {
+        match self {
+            Paint::Clear(clear) => change(clear.shade.into()).seen_at(clear.seen),
+            Paint::Blend(blend) => Paint::Blend(blend.map(change)),
+            one => change(one),
         }
     }
 }
@@ -302,6 +249,7 @@ impl std::fmt::Display for Paint {
             Paint::Fixed(color) => out.write_str(&color.to_hex()),
             Paint::Theme(role) => out.write_str(role.name()),
             Paint::Toned(tone) => tone.fmt(out),
+            Paint::Clear(clear) => clear.fmt(out),
             Paint::Blend(blend) => blend.fmt(out),
         }
     }
@@ -328,11 +276,6 @@ mod tests {
             (blend.to_string().as_str(), blend.role(), blend.fixed()),
             ("#ffffff to accent-25 at 45", Some(Role::Accent), None)
         );
-        for wrong in
-            ["accent to white at 3", "accent to text", "accent to text at 360", "text to text at 1 to text at 2"]
-        {
-            assert_eq!(Paint::parse(wrong), None, "{wrong}");
-        }
         assert_eq!((Role::Color3.in_palette(), Role::Quiet.in_palette()), (Some(2), None));
     }
 }

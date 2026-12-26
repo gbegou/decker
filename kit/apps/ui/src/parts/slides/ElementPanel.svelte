@@ -27,6 +27,7 @@
   import { say } from "../../words/words";
   import type { Offer } from "../../wire/Offer";
   import Fields from "../inspect/Fields.svelte";
+  import Transparency from "../inspect/Transparency.svelte";
   import Formula from "../inspect/Formula.svelte";
   import Spoken from "../inspect/Spoken.svelte";
   import Builds from "./Builds.svelte";
@@ -191,6 +192,13 @@
         }}
       />
       {say("picture.plate")}
+    </label>
+    <label class="keep">
+      {say("fields.transparency")}
+      <Transparency
+        seen={(picture.opacity ?? 1) * 100}
+        onchange={(seen) => changeKind({ ...picture, opacity: seen >= 100 ? null : Math.round(seen) / 100 })}
+      />
     </label>
     <PictureCut box={picture} {measure} {run} />
   {/if}

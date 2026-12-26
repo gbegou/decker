@@ -33,9 +33,8 @@ is written, for the owner to send or not.
 
 - Leftovers of the importers: Word's shapes drawn by hand (their text is read), its charts
   of the kinds of Office 2016 (read as pictures) and its EMF pictures (nothing here draws
-  them); in PowerPoint, gradients of more than two colors or in a circle and those of the theme's shape styles, transparency, a
-  bullet sign given to one paragraph, lists in the cells of a table, the heights given to its rows, text written from
-  right to left, and a layout or a slide that swaps the light and dark colors of its master (`a:overrideClrMapping`).
+  them); in PowerPoint, a bullet sign given to one paragraph, lists in the cells of a table, the heights given to its rows, and
+  text written from right to left.
 - Figures at the top of a column, in a document where another spans the columns: they stay where
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `eplbib`, the BibTeX style of EPL, was not at hand: the class `epl2` was tried, the list of references of a paper

@@ -124,6 +124,8 @@ pub(super) struct Scheme {
     colors: HashMap<String, Color>,
     /// What the roles of the theme are where the scheme is used, once the theme is read.
     pub roles: Option<Colors>,
+    /// The role of the color that `phClr` stands for, in the fills of the theme part.
+    standing: Option<Role>,
 }
 
 impl Scheme {
@@ -136,7 +138,7 @@ impl Scheme {
                 colors.insert(entry.tag_name().name().to_string(), color);
             }
         }
-        let mut scheme = Scheme { colors, roles: None };
+        let mut scheme = Scheme { colors, ..Scheme::default() };
         // The names of Office's usual mapping, for a master that has none.
         scheme.map([("tx1", "dk1"), ("bg1", "lt1"), ("tx2", "dk2"), ("bg2", "lt2")].into_iter());
         scheme
@@ -149,12 +151,36 @@ impl Scheme {
         self.colors.extend(found);
     }
 
+    /// The roles the color of a name may be, the likeliest first.
+    fn roles_of(&self, name: &str) -> Vec<Role> {
+        if name == STANDING {
+            self.standing.into_iter().collect()
+        } else {
+            roles_of(name)
+        }
+    }
+
+    /// As [`Scheme::map`], from the attributes of the node that says the names.
+    pub(super) fn map_as(&mut self, names: Node<'_, '_>) {
+        self.map(names.attributes().map(|one| (one.name(), one.value())));
+    }
+
+    /// The names a layout gives the colors in the place of its master's. Gives the color its text has then.
+    pub(super) fn rename(&mut self, names: Node<'_, '_>) -> Option<Color> {
+        self.map_as(names);
+        let text = self.named("tx1");
+        if let Some(roles) = &mut self.roles {
+            roles.text = text.unwrap_or(roles.text);
+        }
+        text
+    }
+
     /// As [`Scheme::color_in`], but a color of the theme that decker has a role for stays one, made lighter
-    /// or darker or not: when the role gives that very color.
+    /// or darker or not: when the role gives that very color. One that is seen through stays so.
     pub(super) fn paint_in(&self, holder: Node<'_, '_>) -> Option<Paint> {
         let node = holder.children().filter(Node::is_element).find(|node| self.color(*node).is_some())?;
         let color = self.color(node)?;
-        Some(self.themed(node, color).unwrap_or(Paint::Fixed(color)))
+        Some(self.themed(node, color).unwrap_or(Paint::Fixed(color)).seen_at(seen(node)))
     }
 
     /// The color of the theme a color node names, as it is or made lighter or darker, `color` being the
@@ -164,21 +190,19 @@ impl Scheme {
         let name = node.attribute("val").filter(|_| node.tag_name().name() == "schemeClr")?;
         let light = lightened(node)?;
         let paint = |role| if light == 0 { Paint::Theme(role) } else { Paint::Toned(Tone { role, light }) };
-        roles_of(name).into_iter().map(paint).find(|paint| roles.color(*paint) == color)
+        self.roles_of(name).into_iter().map(paint).find(|paint| roles.color(*paint) == color)
     }
 
-    /// As [`Scheme::paint_in`], for a color that is a shade of the theme's: paler (`a:tint`), or see-through over the
-    /// color `behind`. The nearest shade decker has of that role is taken, so that it follows the theme;
-    /// when none is near, the color itself.
-    pub(super) fn softened(&self, holder: Node<'_, '_>, behind: Color) -> Option<Paint> {
+    /// As [`Scheme::paint_in`], for a color that is a shade of the theme's, paler (`a:tint`). The nearest shade decker
+    /// has of that role is taken, so that it follows the theme; when none is near, the color itself.
+    pub(super) fn softened(&self, holder: Node<'_, '_>) -> Option<Paint> {
         let exact = self.paint_in(holder)?;
-        let node = holder.children().filter(Node::is_element).find(|node| self.color(*node).is_some())?;
-        let alpha = opacity(holder);
-        if matches!(exact, Paint::Theme(_) | Paint::Toned(_)) && alpha >= 1.0 {
+        if exact.role().is_some() {
             return Some(exact);
         }
-        let color = mixed(self.color(node)?, behind, alpha);
-        Some(self.nearest(node, color).unwrap_or(Paint::Fixed(color)))
+        let node = holder.children().filter(Node::is_element).find(|node| self.color(*node).is_some())?;
+        let near = self.nearest(node, self.color(node)?);
+        Some(near.map_or(exact, |near| near.seen_at(exact.parts().1)))
     }
 
     /// The shade of a color of the theme that is nearest to `color`, a color made from the one a node names.
@@ -186,7 +210,7 @@ impl Scheme {
         let roles = self.roles.as_ref()?;
         let name = node.attribute("val").filter(|_| node.tag_name().name() == "schemeClr")?;
         let named = self.named(name)?;
-        let role = roles_of(name).into_iter().find(|role| roles.role(*role) == named)?;
+        let role = self.roles_of(name).into_iter().find(|role| roles.role(*role) == named)?;
         let shades = (-19..=19).map(|step| Tone { role, light: step * 5 }).map(|tone| match tone.light {
             0 => Paint::Theme(role),
             _ => Paint::Toned(tone),
@@ -195,9 +219,10 @@ impl Scheme {
         shades.min_by_key(far).filter(|paint| far(paint) <= NEAR)
     }
 
-    /// Gives a color to a name, as the color of a reference has inside the theme part (`phClr`).
-    pub(super) fn name_color(&mut self, name: &str, color: Color) {
-        self.colors.insert(name.to_string(), color);
+    /// Gives the color of a reference to the name it has inside the theme part (`phClr`).
+    pub(super) fn stand_for(&mut self, paint: Paint, color: Color) {
+        self.colors.insert(STANDING.to_string(), color);
+        self.standing = if let Paint::Theme(role) = paint { Some(role) } else { None };
     }
 
     /// A color of the scheme by its name.
@@ -231,6 +256,9 @@ impl Scheme {
     }
 }
 
+/// The name a fill of the theme part gives the color of what refers to it.
+const STANDING: &str = "phClr";
+
 /// How far apart two colors may be, on the channel where they differ most (of 255), for one to be taken for the
 /// other: a difference that is seen only side by side.
 const NEAR: u8 = 12;
@@ -251,16 +279,11 @@ fn distance(one: Color, other: Color) -> u8 {
     channels.into_iter().map(|(one, other)| one.abs_diff(other)).max().unwrap_or(0)
 }
 
-/// How much of a color shows (`a:alpha`): 1 for all of it, 0 when only what is behind it is seen.
-pub(super) fn opacity(holder: Node<'_, '_>) -> f64 {
-    let alpha = holder.children().find_map(|color| child(color, A, "alpha"));
-    (alpha.and_then(|alpha| number(alpha, "val")).unwrap_or(100_000.0) / 100_000.0).clamp(0.0, 1.0)
-}
-
-/// A color seen through at `alpha` (1 for not at all) over another.
-fn mixed(color: Color, behind: Color, alpha: f64) -> Color {
-    let mix = |over: u8, under: u8| (f64::from(over) * alpha + f64::from(under) * (1.0 - alpha)).round() as u8;
-    Color { red: mix(color.red, behind.red), green: mix(color.green, behind.green), blue: mix(color.blue, behind.blue) }
+/// How much of a color is seen (`a:alpha` in its node), in percent.
+fn seen(color: Node<'_, '_>) -> u8 {
+    let alpha = child(color, A, "alpha").and_then(|alpha| number(alpha, "val"));
+    // Between 0 and 100, it fits.
+    alpha.map_or(100, |alpha| (alpha / 1000.0).clamp(0.0, 100.0).round() as u8)
 }
 
 /// Six hexadecimal digits as a color.
@@ -291,7 +314,8 @@ fn preset(name: &str) -> Option<Color> {
 /// How much lighter (or darker, below 0) a color of the theme is made, in percent: 40 for `lumMod` 60 % and
 /// `lumOff` 40 %, -25 for `lumMod` 75 % alone, 0 for none. `None` for any other change.
 fn lightened(node: Node<'_, '_>) -> Option<i8> {
-    let changes: Vec<_> = node.children().filter(Node::is_element).collect();
+    let is_change = |child: &Node<'_, '_>| child.is_element() && child.tag_name().name() != "alpha";
+    let changes: Vec<_> = node.children().filter(is_change).collect();
     let percent = |change: &Node<'_, '_>, name: &str| {
         let value = number(*change, "val").filter(|_| change.tag_name().name() == name)? / 1000.0;
         // A share with decimals is no choice of PowerPoint's palette: the color itself is kept.
@@ -327,7 +351,7 @@ fn from_light(light: f64) -> f64 {
 }
 
 /// A color changed by the children of its node: brightness scaled and moved (`lumMod`,
-/// `lumOff`), saturation scaled (`satMod`), mixed with white (`tint`) or black (`shade`). Transparency is not kept.
+/// `lumOff`), saturation scaled (`satMod`), mixed with white (`tint`) or black (`shade`). How much of it is seen is read apart ([`seen`]).
 ///
 /// PowerPoint mixes with white and black as light does, not as the numbers of the channels do: the blue
 /// `4472C4` with a tint of 40 % is `CFD5EA` on its slides.

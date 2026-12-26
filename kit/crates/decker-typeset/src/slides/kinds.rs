@@ -117,6 +117,9 @@ impl Writer<'_> {
         if picture_box.has_plate(scene.dark, scene.variables.is_some()) {
             call = call.named("plate", true);
         }
+        if let Some(seen) = picture_box.opacity.filter(|seen| *seen < 1.0) {
+            call = call.named("opacity", Value::Float(seen.max(0.0)));
+        }
         if let Some(crop) = picture.crop {
             let cut = [("left", crop.left), ("bottom", crop.bottom), ("right", crop.right), ("top", crop.top)];
             call = call.named("crop", Value::dict(cut.map(|(side, points)| (side, Value::Pt(points)))));

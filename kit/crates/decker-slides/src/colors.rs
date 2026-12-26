@@ -4,7 +4,7 @@
 //! ([`Paint`]). Whoever draws asks for the [`Colors`] of a slide and puts them in the place
 //! of the roles ([`Slide::painted`], [`Layout::painted`]).
 
-use decker_text::{Color, Inline, InlineKind, Paint, Role, Text};
+use decker_text::{Blend, Color, Inline, InlineKind, Paint, Role, Text};
 use serde::{Deserialize, Serialize};
 
 use crate::element::{Element, ElementKind};
@@ -36,18 +36,21 @@ pub fn contrast(one: Color, other: Color) -> f64 {
     one.max(other) / one.min(other)
 }
 
-/// The color halfway between two.
-fn middle(one: Color, other: Color) -> Color {
-    let half = |a: u8, b: u8| a.midpoint(b);
-    Color { red: half(one.red, other.red), green: half(one.green, other.green), blue: half(one.blue, other.blue) }
+/// The color in the middle of a gradient, `color` giving that of each of its own.
+fn middle(blend: &Blend, color: impl Fn(Paint) -> Color) -> Color {
+    let (one, other, share) = blend.around_middle();
+    let (one, other) = (color(one.shade.into()), color(other.shade.into()));
+    // It lies between the two, so it fits; rounded down, as in the windows (`shownColor`).
+    let mix = |a: u8, b: u8| (f64::from(a) + (f64::from(b) - f64::from(a)) * share) as u8;
+    Color { red: mix(one.red, other.red), green: mix(one.green, other.green), blue: mix(one.blue, other.blue) }
 }
 
 /// The background of a theme as one color. It has no color of the theme in it: it is what gives them.
 fn own_color(background: Paint) -> Color {
-    let end = |end: Paint| end.fixed().unwrap_or(WHITE);
+    let own = |paint: Paint| paint.fixed().unwrap_or(WHITE);
     match background {
-        Paint::Blend(blend) => middle(end(blend.from.into()), end(blend.to.into())),
-        plain => end(plain),
+        Paint::Blend(blend) => middle(&blend, own),
+        plain => own(plain),
     }
 }
 
@@ -89,7 +92,7 @@ impl Colors {
         }
     }
 
-    /// The color a paint is here; of a gradient, the color in its middle, for where one color must do.
+    /// The color a paint is here, seen in full; of a gradient, the color in its middle, for where one color must do.
     ///
     /// ```
     /// use decker_slides::{Colors, Style};
@@ -104,16 +107,14 @@ impl Colors {
             Paint::Fixed(color) => color,
             Paint::Theme(role) => self.role(role),
             Paint::Toned(tone) => toned(self.role(tone.role), tone.light),
-            Paint::Blend(blend) => middle(self.color(blend.from.into()), self.color(blend.to.into())),
+            Paint::Clear(clear) => self.color(clear.shade.into()),
+            Paint::Blend(blend) => middle(&blend, |own| self.color(own)),
         }
     }
 
-    /// The paint with the colors in the place of the roles: a gradient stays one.
+    /// The paint with the colors in the place of the roles: a gradient stays one, and so does a color seen through.
     pub fn settled(&self, paint: Paint) -> Paint {
-        match paint {
-            Paint::Blend(blend) => Paint::Blend(blend.map(|end| Paint::Fixed(self.color(end)))),
-            plain => Paint::Fixed(self.color(plain)),
-        }
+        paint.map(|one| Paint::Fixed(self.color(one)))
     }
 
     /// The color of a text on the accent (the header of a table): white, else the background or

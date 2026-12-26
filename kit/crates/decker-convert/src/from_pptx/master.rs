@@ -49,6 +49,13 @@ pub(super) struct Spot {
     pub style: PlaceholderStyle,
 }
 
+impl Spot {
+    /// The placeholder of decker it is.
+    fn placeholder(&self) -> Placeholder {
+        Placeholder { name: self.name.clone(), rect: self.rect, style: self.style.clone(), ..Placeholder::default() }
+    }
+}
+
 /// A master read: the theme it is, its colors, and its placeholders.
 #[derive(Debug, Clone)]
 pub(super) struct Master {
@@ -62,17 +69,27 @@ pub(super) struct Master {
     pub spots: Vec<Spot>,
 }
 
+/// The names a layout or a slide gives the colors of the theme in the place of its master's
+/// (`p:clrMapOvr`): a light design has a dark layout so.
+pub(super) fn mapping<'a, 'input>(root: Node<'a, 'input>) -> Option<Node<'a, 'input>> {
+    child(child(root, P, "clrMapOvr")?, A, "overrideClrMapping")
+}
+
 /// A layout part read: the layout its slides use, and the placeholders their own take
 /// from.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(super) struct LayoutPart {
     /// The name of the layout (or theme) slides on it use; `None` for the blank layout
     /// of decker's export.
     pub layout: Option<String>,
-    /// The part of its master.
-    pub master: String,
+    /// The theme part of its master.
+    pub theme_part: String,
     /// Its placeholders, with what they leave unset taken from the master's.
     pub spots: Vec<Spot>,
+    /// The colors of its slides: the master's, under the names it gives them.
+    pub scheme: Scheme,
+    /// The placeholders of its master, in those colors.
+    pub fallback: Vec<Spot>,
 }
 
 /// The fonts of a theme part, and whether they are Office's (no choice).
@@ -143,7 +160,7 @@ impl Reader<'_> {
         let theme_name = theme_part.unwrap_or_default();
         let mut theme_part = if theme_name.is_empty() { ThemePart::default() } else { self.theme_part(&theme_name) };
         if let Some(map) = child(root, P, "clrMap") {
-            theme_part.scheme.map(map.attributes().map(|one| (one.name(), one.value())));
+            theme_part.scheme.map_as(map);
         }
         let styles = text_styles(root, &theme_part.scheme);
         // The master as a theme: its colors and fonts, its background, its placeholders, its elements.
@@ -161,25 +178,11 @@ impl Reader<'_> {
         let (spots, others) = self.spots(&sheet, slide_node, true);
         for spot in &spots {
             let base = styles.of(&spot.kind);
-            let own = Placeholder {
-                name: spot.name.clone(),
-                rect: spot.rect,
-                style: spot.style.clone(),
-                ..Placeholder::default()
-            };
+            let own = spot.placeholder();
             theme.placeholders.push(Placeholder { style: own.style.over(&minus(base, &theme.style)), ..own });
         }
         theme.elements = self.elements_of(&sheet, slide_node, &others);
-        // The same placeholders as its layouts and slides look for them, with their whole style.
-        let spots = spots
-            .into_iter()
-            .map(|spot| {
-                let mut style = spot.style.over(styles.of(&spot.kind));
-                // "The font of the headings", "of the rest": that of the theme, which needs no name.
-                style.font = style.font.filter(|font| !font.starts_with('+'));
-                Spot { style, ..spot }
-            })
-            .collect();
+        let spots = whole(spots, &styles);
         let name = theme.name.clone();
         self.presentation.push_theme(theme);
         let master = Master { theme: name, scheme: theme_part.scheme, part: theme_name, spots };
@@ -198,22 +201,27 @@ impl Reader<'_> {
     /// A layout part, as a layout of its master's theme (or as the theme or the blank
     /// layout decker's export adds).
     fn layout_part(&mut self, part: &str, master_part: &str) {
-        let Some(master) = self.masters.get(master_part).cloned() else { return };
+        let Some(mut master) = self.masters.get(master_part).cloned() else { return };
         let Some(text) = self.text_of(part, &format!("The layout {part}")) else { return };
         let Ok(tree) = roxmltree::Document::parse(&text) else { return };
         let root = tree.root_element();
         let tree_node = child(root, P, "cSld");
         let name = tree_node.and_then(|node| node.attribute("name")).unwrap_or_default().to_string();
-        let place = format!("The layout “{name}”");
-        let relationships = self.package.relationships(part);
-        let sheet = Sheet {
-            place,
-            relationships,
+        let mut sheet = Sheet {
+            place: format!("The layout “{name}”"),
+            relationships: self.package.relationships(part),
             scheme: master.scheme.clone(),
             theme_part: master.part.clone(),
-            placeholders: master.spots.clone(),
             ..Sheet::default()
         };
+        let names = mapping(root);
+        let mut style = Style::default();
+        let mut behind = None;
+        if let Some(names) = names {
+            style.color = sheet.scheme.rename(names);
+            (master.spots, behind) = self.master_again(&sheet, master_part);
+        }
+        sheet.placeholders.clone_from(&master.spots);
         let (mut own, others) = self.spots(&sheet, tree_node, false);
         // A subtitle looks as the texts of the master, which has none of its own.
         let has_subtitle = master.spots.iter().any(|base| base.kind == "subTitle");
@@ -223,7 +231,13 @@ impl Reader<'_> {
             }
         }
         // Where the layout says nothing, its placeholders stand and look as the master's.
-        let spots = own.iter().map(|spot| over_master(spot, &master.spots)).collect();
+        let spots: Vec<Spot> = own.iter().map(|spot| over_master(spot, &master.spots)).collect();
+        // The theme has the colors of the master's names: under others, the layout says them itself.
+        if names.is_some() {
+            for (spot, whole) in own.iter_mut().zip(&spots) {
+                spot.style.color = whole.style.color.or(Some(Paint::Theme(Role::Text)));
+            }
+        }
         let blank = name.is_empty() && root.attribute("type") == Some("blank");
         let used_as = if blank {
             None
@@ -233,19 +247,12 @@ impl Reader<'_> {
             let mut layout = Layout {
                 name: self.unique_layout(&name),
                 theme: Some(master.theme.clone()),
-                background: self.background(&sheet, tree_node),
+                style,
+                background: self.background(&sheet, tree_node).or(behind),
                 hide_theme_elements: on(root, "showMasterSp") == Some(false),
                 ..Layout::default()
             };
-            for spot in &own {
-                let placeholder = Placeholder {
-                    name: spot.name.clone(),
-                    rect: spot.rect,
-                    style: spot.style.clone(),
-                    ..Placeholder::default()
-                };
-                layout.placeholders.push(placeholder);
-            }
+            layout.placeholders = own.iter().map(Spot::placeholder).collect();
             layout.elements = self.elements_of(&sheet, tree_node, &others);
             let is_picture = layout.elements.first().is_some_and(|first| self.behind.contains(&first.id));
             let has_own = is_picture || layout.background.is_some();
@@ -254,7 +261,20 @@ impl Reader<'_> {
             self.presentation.push_layout(layout);
             Some(name)
         };
-        self.layouts.insert(part.to_string(), LayoutPart { layout: used_as, master: master_part.to_string(), spots });
+        let (scheme, fallback) = (sheet.scheme, master.spots);
+        let read = LayoutPart { layout: used_as, theme_part: master.part, spots, scheme, fallback };
+        self.layouts.insert(part.to_string(), read);
+    }
+
+    /// The placeholders of a master, with their whole style, and its background, in the colors of a layout that
+    /// names them otherwise.
+    fn master_again(&mut self, sheet: &Sheet, master_part: &str) -> (Vec<Spot>, Option<Paint>) {
+        let Some(text) = self.package.text(master_part) else { return Default::default() };
+        let Ok(tree) = roxmltree::Document::parse(&text) else { return Default::default() };
+        let root = tree.root_element();
+        let slide_node = child(root, P, "cSld");
+        let (spots, _) = self.spots(sheet, slide_node, true);
+        (whole(spots, &text_styles(root, &sheet.scheme)), self.background(sheet, slide_node))
     }
 
     /// The placeholders of a master's or a layout's shapes, and the other shapes.
@@ -336,6 +356,17 @@ impl Reader<'_> {
         let name = if name.is_empty() { "Layout" } else { name };
         unique(name, |candidate| self.presentation.layout(candidate).is_some())
     }
+}
+
+/// The placeholders of a master as its layouts and slides look for them, with their whole style.
+fn whole(spots: Vec<Spot>, styles: &TextStyles) -> Vec<Spot> {
+    let whole = |spot: Spot| {
+        let mut style = spot.style.over(styles.of(&spot.kind));
+        // "The font of the headings", "of the rest": that of the theme, which needs no name.
+        style.font = style.font.filter(|font| !font.starts_with('+'));
+        Spot { style, ..spot }
+    };
+    spots.into_iter().map(whole).collect()
 }
 
 /// `name`, or `name 2`, `name 3`… when it is taken.
@@ -513,7 +544,7 @@ fn theme_style(other: &PlaceholderStyle, theme: &ThemePart) -> Style {
 /// A text style without what the theme's style says already, and without fonts that
 /// name the theme part's: what is left is the placeholder's own.
 fn minus(style: &PlaceholderStyle, theme: &Style) -> PlaceholderStyle {
-    let chosen = |own: &Paint| *own != Paint::Theme(Role::Text) && own.fixed() != theme.color;
+    let chosen = |own: &Paint| *own != Paint::Theme(Role::Text) && Some(*own) != theme.color.map(Paint::Fixed);
     let level = |own: &LevelStyle| LevelStyle { color: own.color.filter(chosen), ..own.clone() };
     PlaceholderStyle {
         levels: style.levels.iter().map(level).collect(),

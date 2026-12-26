@@ -125,7 +125,7 @@
             <span>{say(field.words)}</span>
           </label>
           {#if color && field.blends}
-            <BlendField value={color} label={say(field.words)} own={field.own} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
+            <BlendField value={color} label={say(field.words)} own={field.own} clears={field.clears} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
           {:else if color}
             <ColorField value={color} label={say(field.words)} own={field.own} onchange={(chosen) => onchange(withValue(of, field.path, chosen))} />
           {/if}
@@ -144,7 +144,7 @@
             <span>{say(field.words)}</span>
           </label>
           {#if line}
-            <ColorField value={line.color} label={say(field.words)} onchange={(color) => onchange(withValue(of, field.path, { ...line, color }))} />
+            <ColorField value={line.color} label={say(field.words)} clears onchange={(color) => onchange(withValue(of, field.path, { ...line, color }))} />
             <input
               type="number"
               class="width"

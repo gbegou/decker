@@ -2,7 +2,7 @@
 //!
 //! A picture (`p:pic`) names its file by a relationship of the part (`a:blip r:embed`),
 //! says what is cut off it (`a:srcRect`, in 100 000ths of the picture off each edge), and
-//! has a frame, flipped or not, the shape it is cut to (`a:prstGeom`), and sometimes a fill
+//! may be seen through (`a:alphaModFix`), has a frame, flipped or not, the shape it is cut to (`a:prstGeom`), and sometimes a fill
 //! behind it: white is decker's plate. decker
 //! measures a crop in points of the picture's natural size, read from the header of its
 //! file ([`crate::docx::pictures::size`]).
@@ -64,6 +64,7 @@ impl Reader<'_> {
             flip_horizontal: orientation.flip_horizontal,
             flip_vertical: orientation.flip_vertical,
             plate: self.is_on_white(sheet, properties).then_some(true),
+            opacity: blip.and_then(seen),
         };
         Some(Read { id, attrs, kind: ElementKind::Picture(picture) })
     }
@@ -102,6 +103,12 @@ impl Reader<'_> {
             }
         }
     }
+}
+
+/// How much of a picture is seen (`a:alphaModFix` of its `a:blip`), from 0 to 1; `None` for all of it.
+pub(super) fn seen(blip: Node<'_, '_>) -> Option<f64> {
+    let share = number(child(blip, A, "alphaModFix")?, "amt")? / 100_000.0;
+    (share < 1.0).then_some(share.max(0.0))
 }
 
 /// What is cut off a picture (`a:srcRect`), in points of its natural size; `None` when

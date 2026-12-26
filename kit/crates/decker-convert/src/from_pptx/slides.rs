@@ -14,7 +14,7 @@ use decker_text::Text;
 use roxmltree::Node;
 
 use super::backgrounds::Apart;
-use super::master::{placeholder_of, Spot};
+use super::master::{mapping, placeholder_of, LayoutPart, Spot};
 use super::shapes::{Read, Space};
 use super::xml::{child, children, on, A, P};
 use super::{Reader, Sheet};
@@ -84,13 +84,11 @@ impl Reader<'_> {
         let relationships = self.package.relationships(part);
         let related = |kind| relationships.values().find(|found| found.kind == kind).map(|found| found.target.clone());
         let notes_part = related("notesSlide");
-        let layout = related("slideLayout").and_then(|name| self.layouts.get(&name).cloned());
-        let master = layout.as_ref().and_then(|layout| self.masters.get(&layout.master).cloned());
-        let mut scheme = master.as_ref().map(|master| master.scheme.clone()).unwrap_or_default();
-        let mut placeholders = layout.as_ref().map(|layout| layout.spots.clone()).unwrap_or_default();
-        let theme_part = master.as_ref().map(|master| master.part.clone()).unwrap_or_default();
-        let fallback = master.map(|master| master.spots).unwrap_or_default();
-        let layout_name = layout.as_ref().and_then(|layout| layout.layout.clone());
+        let layout = related("slideLayout").and_then(|name| self.layouts.get(&name).cloned()).unwrap_or_default();
+        let LayoutPart { layout: layout_name, theme_part, spots: mut placeholders, mut scheme, fallback } = layout;
+        if let Some(names) = mapping(root) {
+            scheme.map_as(names);
+        }
         // On the blank layout a slide has no theme, and its roles other colors.
         if layout_name.is_none() {
             scheme.roles = Some(Colors::of(&Style::default(), None));

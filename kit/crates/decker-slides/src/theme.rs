@@ -423,13 +423,13 @@ impl Layout {
             if old.background.is_some() {
                 let background = Colors::of(&old.style, Some(old)).background;
                 alone.each_paint(&mut |paint| {
-                    *paint = match *paint {
+                    *paint = paint.map(|one| match one {
                         Paint::Theme(Role::Background) => Paint::Fixed(background),
                         Paint::Toned(tone) if tone.role == Role::Background => {
                             Paint::Fixed(toned(background, tone.light))
                         }
                         other => other,
-                    };
+                    });
                 });
             }
             return alone;

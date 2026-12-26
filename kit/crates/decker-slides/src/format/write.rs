@@ -62,7 +62,7 @@ const THEMED: u32 = 3;
 
 /// The lowest number of the format that has all a presentation has, on its slides and on those proposed; `None` for
 /// the first, so that every decker reads the file. The highest number ([`super::FORMAT`]) is that of gradients, of
-/// numbered lists and of lists whose levels have their own look.
+/// what is seen through, of numbered lists and of lists whose levels have their own look.
 fn format_needed(presentation: &Presentation) -> Option<u32> {
     let slides = presentation.slides().iter().map(of_slide);
     let themes = presentation.themes().iter().map(of_theme);
@@ -109,7 +109,7 @@ fn of_proposal(proposal: &Proposal) -> Option<u32> {
 /// The format a paint needs.
 fn of_paint(paint: Paint) -> Option<u32> {
     match paint {
-        Paint::Blend(_) => Some(super::FORMAT),
+        Paint::Blend(_) | Paint::Clear(_) => Some(super::FORMAT),
         plain => plain.role().map(|_| THEMED),
     }
 }
@@ -121,7 +121,7 @@ fn of_element(element: &Element) -> Option<u32> {
         numbered.then_some(super::FORMAT)
     };
     let mut needed = match &element.kind {
-        ElementKind::Picture(one) => one.plate.map(|_| THEMED),
+        ElementKind::Picture(one) => one.opacity.map(|_| super::FORMAT).or(one.plate.map(|_| THEMED)),
         ElementKind::Text(text_box) => numbered(&text_box.body),
         ElementKind::Shape(shape) => numbered(&shape.body),
         ElementKind::Group(group) => group.elements.iter().map(of_element).max().flatten(),
@@ -348,6 +348,7 @@ fn picture_box(picture_box: &PictureBox, common: ElementRecord) -> ElementRecord
         flip_horizontal: picture_box.flip_horizontal,
         flip_vertical: picture_box.flip_vertical,
         plate: picture_box.plate,
+        opacity: picture_box.opacity,
         ..common
     }
 }

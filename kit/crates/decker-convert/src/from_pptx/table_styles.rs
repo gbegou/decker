@@ -71,15 +71,15 @@ impl Look {
         // A color of its own, or one that goes through the fills of the theme.
         let fill = own.and_then(|own| child(own, A, "fill")).map(|fill| {
             let solid = fill.children().find(|kind| kind.is_element() && kind.tag_name().name() != "noFill");
-            solid.and_then(|solid| sheet.softened(solid))
+            solid.and_then(|solid| sheet.scheme.softened(solid))
         });
         let fill = fill.or_else(|| {
             let reference = child(own?, A, "fillRef").filter(|fill| number(*fill, "idx").unwrap_or(0.0) > 0.0)?;
-            Some(sheet.softened(reference))
+            Some(sheet.scheme.softened(reference))
         });
         Look {
             fill,
-            color: text.and_then(|text| sheet.softened(text)),
+            color: text.and_then(|text| sheet.scheme.softened(text)),
             bold: text.and_then(|text| text.attribute("b")).map(|bold| bold == "on"),
         }
     }
@@ -223,10 +223,10 @@ fn inside(borders: Node<'_, '_>, sheet: &Sheet) -> Option<Stroke> {
     ["insideH", "insideV"].iter().find_map(|name| {
         let side = child(borders, A, name)?;
         if let Some(line) = child(side, A, "ln") {
-            let color = sheet.softened(child(line, A, "solidFill")?)?;
+            let color = sheet.scheme.softened(child(line, A, "solidFill")?)?;
             return Some(Stroke { color, width: number(line, "w").map_or(0.75, points) });
         }
         let reference = child(side, A, "lnRef").filter(|line| number(*line, "idx").unwrap_or(0.0) > 0.0)?;
-        Some(Stroke { color: sheet.softened(reference)?, width: 0.75 })
+        Some(Stroke { color: sheet.scheme.softened(reference)?, width: 0.75 })
     })
 }

@@ -7,6 +7,7 @@ use decker_slides::{
 };
 use decker_text::{CharStyle, Color, Paint, Role, Text};
 
+use super::tests::{sound, WAVE};
 use super::{write, Options};
 
 /// A color from its digits.
@@ -88,4 +89,35 @@ fn a_figure_stands_on_a_white_plate_on_a_dark_slide_unless_it_is_told_not_to() {
     assert!(plated(true, None, true) && !plated(false, None, true));
     assert!(!plated(true, Some(false), true) && plated(false, Some(true), true));
     assert!(!plated(true, None, false), "a logo of the layout was made for it");
+}
+
+#[test]
+fn what_is_seen_through_and_every_form_of_gradient_typeset() {
+    let mut presentation = Presentation::new();
+    let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+    let mut fill = |paint: &str| {
+        let shape = Shape { fill: Some(Paint::parse(paint).expect(paint)), ..Shape::default() };
+        let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 90.0, 40.0), ..ElementAttrs::default() };
+        presentation.push_element(&slide, attrs, ElementKind::Shape(shape));
+    };
+    // A gradient whose colors are not at the ends, and one from outside of the shape.
+    fill("#ff0000/40");
+    fill("accent 10% to text/50 60% at 30");
+    fill("#ffffff to accent/0 around 50 -80");
+    // Pictures seen through are drawn by an SVG made for each.
+    for source in ["tank.png", WAVE.0] {
+        let picture = decker_doc::Picture { source: source.into(), ..Default::default() };
+        let picture = PictureBox { picture, opacity: Some(0.4), ..PictureBox::default() };
+        let attrs = ElementAttrs { rect: Rect::new(10.0, 90.0, 90.0, 40.0), ..ElementAttrs::default() };
+        presentation.push_element(&slide, attrs, ElementKind::Picture(picture));
+    }
+    let typeset = sound(&presentation, &Options::default());
+    let page = typeset.compiled.svg(0).expect("a page");
+    assert!(page.matches("opacity=\"0.4").count() + page.matches("data:image").count() >= 2, "{page}");
+    let source = typeset.written.source;
+    assert!(source.contains("opacity: 0.4"), "{source}");
+    assert!(source.contains("rgb(\"#ff000066\")"), "{source}");
+    assert!(source.contains("slides.blend((rgb(\"#1f4e8c\"), 10%), (rgb(\"#0000007f\"), 60%), angle: 30)"), "{source}");
+    let around = "slides.blend((rgb(\"#ffffff\"), 0%), (rgb(\"#1f4e8c00\"), 100%), around: (50%, (-80%)))";
+    assert!(source.contains(around), "{source}");
 }

@@ -5,10 +5,11 @@
 -->
 <script lang="ts">
   import { colorOf, hexOf, type Rgb } from "../document/fields";
-  import { isBlend, isTone, partsOf, providedColors, rolesOffered, shownColor, type Tone } from "../slides/colors";
+  import { clearnessOf, isBlend, isClear, isTone, partsOf, providedColors, rolesOffered, seenAt, shownColor, type FullColor, type Tone } from "../slides/colors";
   import type { Paint } from "../wire/Paint";
   import type { Role } from "../wire/Role";
   import { say } from "../words/words";
+  import Transparency from "./inspect/Transparency.svelte";
 
   interface Props {
     value: Paint;
@@ -18,16 +19,21 @@
     onchange: (chosen: Paint) => void;
     /** It is a color the theme itself gives: it cannot be another of the theme's. */
     own?: boolean;
+    /** It can be seen through: how much is asked. A color that is already so has it anyway. */
+    clears?: boolean;
     /** Each key pressed in the field of other colors. */
     onkeydown?: (event: KeyboardEvent) => void;
     /** The field of other colors, to give it the keyboard. */
     field?: HTMLInputElement;
   }
-  let { value, label, onchange, own = false, onkeydown, field = $bindable() }: Props = $props();
+  let { value, label, onchange, own = false, clears = false, onkeydown, field = $bindable() }: Props = $props();
 
   const provided = providedColors();
   const colors = $derived(own ? null : provided());
   const shown = $derived(shownColor(value, colors));
+  /** The color when all of it is seen, and how much is: another color is seen as much. */
+  const full = $derived(isBlend(value) ? { color: value, seen: 100 } : clearnessOf(value));
+  const choose = (color: FullColor) => onchange(seenAt(color, full.seen));
 
   /** What a color of the theme is called. */
   function nameOf(paint: Role | Tone): string {
@@ -40,16 +46,16 @@
 
 <span class="colors" role="group" aria-label={label}>
   {#if colors}
-    {#each rolesOffered(colors, value) as role (role)}
+    {#each rolesOffered(colors, full.color) as role (role)}
       <button
         type="button"
         class="swatch"
         data-role={role}
         aria-label={nameOf(role)}
         data-tip={nameOf(role)}
-        aria-pressed={value === role}
+        aria-pressed={full.color === role}
         style:background={css(shownColor(role, colors))}
-        onclick={() => onchange(role)}
+        onclick={() => choose(role)}
       ></button>
     {/each}
   {/if}
@@ -58,14 +64,17 @@
     bind:this={field}
     aria-label={colors ? say("color.other") : label}
     data-tip={colors ? say("color.other") : undefined}
-    class:unused={colors !== null && typeof value === "string" && !isBlend(value)}
+    class:unused={colors !== null && typeof full.color === "string" && !isBlend(full.color)}
     value={hexOf(shown)}
     onchange={(event) => {
       const chosen = colorOf(event.currentTarget.value);
-      if (chosen) onchange(chosen);
+      if (chosen) choose(chosen);
     }}
     {onkeydown}
   />
+  {#if !isBlend(value) && (clears || isClear(value))}
+    <Transparency seen={full.seen} onchange={(seen) => onchange(seenAt(clearnessOf(value).color, seen))} />
+  {/if}
 </span>
 
 <style>
@@ -88,7 +97,7 @@
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
-  input {
+  input[type="color"] {
     width: 36px;
   }
   /* The color is one of the theme's: the field of other colors stands back. */

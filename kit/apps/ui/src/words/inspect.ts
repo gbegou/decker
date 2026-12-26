@@ -6,7 +6,15 @@ import { command, empty, error, heading, hint, label, name, option, status, type
 export const inspect = {
   // Fields of the panels drawn from a description (parts/inspect/Fields.svelte).
   "fields.gradient": label("Gradient"),
-  "fields.secondColor": label("Second color"),
+  "fields.colorOf": label("Color {rank}"),
+  "fields.place": label("Position (%)"),
+  "fields.dropColor": command("Remove color {rank}"),
+  "fields.way": label("Gradient direction"),
+  "fields.wayLine": option("Linear"),
+  "fields.wayCircle": option("Radial"),
+  "fields.centerX": label("Horizontal center (%)"),
+  "fields.centerY": label("Vertical center (%)"),
+  "fields.transparency": label("Transparency (%)"),
   "fields.angle": label("Angle (°)"),
   "fields.lineWidth": label("Line width (pt)"),
   "fields.addColor": command("Add color"),

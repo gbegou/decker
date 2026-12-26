@@ -15,6 +15,11 @@ use crate::{Engine, Files};
 
 /// The picture the tests place.
 const TANK: &[u8] = include_bytes!("../../tests/samples/tank.png");
+/// A drawing, whose name has signs that mean something in an SVG.
+pub(super) const WAVE: (&str, &str) = (
+    "a & b's 50%.svg",
+    "<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'><path d='M0 0 L9 9 L0 9'/></svg>",
+);
 
 /// The rectangle most tests place their element in.
 const RECT: Rect = Rect::new(100.0, 80.0, 400.0, 200.0);
@@ -28,9 +33,9 @@ fn one(kind: ElementKind) -> (Presentation, SlideId, ElementId) {
     (presentation, slide, id)
 }
 
-/// Typesets a presentation with the test picture, and checks that nothing was set aside.
-fn sound(presentation: &Presentation, options: &Options) -> Typeset {
-    let files = Files::none().with("tank.png", TANK.to_vec());
+/// Typesets a presentation with the test pictures, and checks that nothing was set aside.
+pub(super) fn sound(presentation: &Presentation, options: &Options) -> Typeset {
+    let files = Files::none().with("tank.png", TANK.to_vec()).with(WAVE.0, WAVE.1.as_bytes().to_vec());
     let typeset = typeset(&Engine::new(), presentation, &files, options).unwrap_or_else(|errors| {
         panic!("{errors:?}\n{}", write(presentation, options).source);
     });
@@ -604,5 +609,8 @@ fn a_list_has_the_signs_and_the_numbers_of_its_levels() {
         source.contains("bullet: 1, mark: \"→\", numbered: false, color: rgb(\"#1f4e8c\"), size: 17pt"),
         "{source}"
     );
-    assert!(source.contains("background: slides.blend(rgb(\"#ffffff\"), rgb(\"#dde8f4\"), 90)"), "{source}");
+    assert!(
+        source.contains("background: slides.blend((rgb(\"#ffffff\"), 0%), (rgb(\"#dde8f4\"), 100%), angle: 90)"),
+        "{source}"
+    );
 }

@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use decker_doc::{FileDate, WrittenMetadata};
 use typst::foundations::{Datetime, Smart};
@@ -222,7 +223,12 @@ fn written(document: &PagedDocument, options: PdfOptions, standard: &str) -> Res
     let describe = |errors: &[typst::diag::SourceDiagnostic]| {
         errors.iter().map(|error| error.message.to_string()).collect::<Vec<_>>().join("; ")
     };
-    match typst_pdf::pdf(document, &options) {
+    // Typst stops short where a standard refuses a picture that is inside another.
+    let whole = catch_unwind(AssertUnwindSafe(|| typst_pdf::pdf(document, &options)));
+    let Ok(whole) = whole else {
+        return Err(PdfError::Typst(String::from("this standard does not allow one of the pictures")));
+    };
+    match whole {
         Ok(pdf) => Ok(pdf),
         // Typst can fail on the tags of an accessible PDF where the document itself
         // is sound. Unless an accessible PDF (PDF/UA) was asked for, the PDF is then

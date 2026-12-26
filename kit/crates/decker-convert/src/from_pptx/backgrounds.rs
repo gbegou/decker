@@ -7,39 +7,81 @@
 //! draws ("Hide background graphics") gets one in the same way.
 
 use decker_doc::Picture;
-use decker_slides::{Changes, Element, ElementAttrs, ElementKind, Layout, PictureBox, Rect, Size, Step};
-use decker_text::{Blend, Paint};
+use decker_slides::{Element, ElementAttrs, ElementKind, Layout, PictureBox, Rect, Size};
+use decker_text::{Blend, Color, Paint, Stop, Way};
 use roxmltree::Node;
 
-use super::pictures::crop;
+use super::pictures::{crop, seen};
 use super::xml::{child, children, descendant, number, relation, A, P};
 use super::{Reader, Sheet};
 use crate::docx::pictures::size;
 
-/// A gradient (`a:gradFill`): its first color and its last, along its line. One that spreads from a point, or that
-/// ends with the color it starts with, is its first color.
+/// A gradient (`a:gradFill`): its colors, along its line or around its point, those that tell the most when it has
+/// more than decker keeps. One whose colors are all the same is that color, and one of which nothing is seen is none.
 pub(super) fn gradient(fill: Node<'_, '_>, sheet: &Sheet) -> Option<Paint> {
-    let mut stops: Vec<_> = descendant(fill, A, "gsLst").into_iter().flat_map(|list| children(list, A, "gs")).collect();
-    stops.sort_by(|a, b| number(*a, "pos").unwrap_or(0.0).total_cmp(&number(*b, "pos").unwrap_or(0.0)));
-    // An end that hardly shows is what is behind; when neither shows, there is nothing.
-    let (first, last) = (*stops.first()?, *stops.last()?);
-    let ends = (sheet.paint(first), sheet.paint(last));
-    if ends == (None, None) {
+    let stop = |node: Node<'_, '_>| {
+        // Between 0 and 100, it fits.
+        let at = (number(node, "pos").unwrap_or(0.0) / 1000.0).clamp(0.0, 100.0).round() as u8;
+        Some(Stop::of(sheet.scheme.softened(node)?, at))
+    };
+    let list = descendant(fill, A, "gsLst")?;
+    let mut stops: Vec<Stop> = children(list, A, "gs").filter_map(stop).collect();
+    stops.sort_by_key(|stop| stop.at);
+    let first = *stops.first()?;
+    if stops.iter().all(|stop| stop.seen == 0) {
         return None;
     }
-    let from = ends.0.or_else(|| sheet.softened(first))?;
-    let to = ends.1.or_else(|| sheet.softened(last)).filter(|to| *to != from);
-    let Some(to) = to.filter(|_| child(fill, A, "path").is_none()) else { return Some(from) };
-    // In sixty-thousandths of a degree; the remainder is below 360, which fits.
-    let angle = child(fill, A, "lin").and_then(|line| number(line, "ang")).unwrap_or(0.0) / 60_000.0;
-    let angle = angle.rem_euclid(360.0).round() as u16 % 360;
-    Some(Paint::Blend(Blend { from: from.into(), to: to.into(), angle }))
+    if stops.iter().all(|stop| stop.paint() == first.paint()) {
+        return Some(first.paint());
+    }
+    let color = |stop: &Stop| sheet.color_of(stop.shade.into());
+    while stops.len() > Blend::MOST {
+        let told = |rank: &usize| match stops.get(rank - 1..rank + 2) {
+            Some([before, own, after]) => added(own, [before, after], color),
+            _ => 0.0,
+        };
+        let least = (1..stops.len() - 1).min_by(|one, other| told(one).total_cmp(&told(other)))?;
+        stops.remove(least);
+    }
+    let way = match child(fill, A, "path") {
+        Some(path) => {
+            let far = descendant(path, A, "fillToRect");
+            let side = |name: &str| far.and_then(|far| number(far, name)).unwrap_or(0.0) / 1000.0;
+            // The middle of the rectangle, whose sides are said from those of the shape; as far as decker goes.
+            let (lowest, highest) = Way::FARTHEST;
+            let middle = |low: f64, high: f64| {
+                f64::midpoint(low, 100.0 - high).round().clamp(f64::from(lowest), f64::from(highest)) as i16
+            };
+            Way::Around(middle(side("l"), side("r")), middle(side("t"), side("b")))
+        }
+        None => {
+            // In sixty-thousandths of a degree; the remainder is below 360, which fits.
+            let angle = child(fill, A, "lin").and_then(|line| number(line, "ang")).unwrap_or(0.0) / 60_000.0;
+            Way::Line(angle.rem_euclid(360.0).round() as u16 % 360)
+        }
+    };
+    Blend::new(&stops, way).map(Paint::Blend)
 }
 
-/// Whether a gradient has more than decker keeps of it: colors in between, or another form than a line.
+/// How far a stop of a gradient is from what its neighbors would give in its place, on the channel where it is the
+/// farthest, from 0 to 255.
+fn added(own: &Stop, [before, after]: [&Stop; 2], color: impl Fn(&Stop) -> Color) -> f64 {
+    let way = f64::from(after.at) - f64::from(before.at);
+    let share = if way > 0.0 { (f64::from(own.at) - f64::from(before.at)) / way } else { 0.0 };
+    let parts = |stop: &Stop| {
+        let Color { red, green, blue } = color(stop);
+        [f64::from(red), f64::from(green), f64::from(blue), f64::from(stop.seen) * 2.55]
+    };
+    let ends = parts(before).into_iter().zip(parts(after)).map(|(one, other)| one + (other - one) * share);
+    parts(own).into_iter().zip(ends).map(|(own, between)| (own - between).abs()).fold(0.0, f64::max)
+}
+
+/// Whether a gradient has more than decker keeps of it: too many colors, or a form that is neither a line nor a
+/// circle.
 fn is_simplified(fill: Node<'_, '_>) -> bool {
     let stops = descendant(fill, A, "gsLst").map_or(0, |list| children(list, A, "gs").count());
-    stops > 2 || child(fill, A, "path").is_some()
+    let path = child(fill, A, "path").and_then(|path| path.attribute("path"));
+    stops > Blend::MOST || path.is_some_and(|path| path != "circle")
 }
 
 /// What a slide does with what its layout and its master draw.
@@ -60,8 +102,7 @@ impl Reader<'_> {
             return sheet.paint(fill);
         }
         if is_simplified(fill) {
-            let message =
-                "Gradients keep two colors along a line: those in between, and the other forms, were left out.";
+            let message = "Gradients keep six colors, and go along a line or in circles: the others were made simpler.";
             self.once(&sheet.place, "pptx.gradient", message);
         }
         gradient(fill, sheet)
@@ -77,23 +118,26 @@ impl Reader<'_> {
         }
         let reference = child(node, P, "bgRef")?;
         let plain = sheet.scheme.paint_in(reference)?;
-        Some(self.of_theme(sheet, reference, plain).unwrap_or(plain))
+        self.of_theme(sheet, reference, plain).unwrap_or(Some(plain))
     }
 
-    /// The gradient a reference to the backgrounds of the theme part means (`a:bgFillStyleLst`, counted from 1001),
-    /// with the color of the reference in it; `None` when it is of one color.
-    fn of_theme(&mut self, sheet: &Sheet, reference: Node<'_, '_>, plain: Paint) -> Option<Paint> {
-        let rank = number(reference, "idx").filter(|index| *index >= 1001.0)? as usize - 1001;
+    /// The fill of the theme part a reference means, with the color of the reference in it: one of those of its shapes
+    /// (`a:fillStyleLst`, counted from 1) or of its backgrounds (`a:bgFillStyleLst`, from 1001). `None` when it names
+    /// none, or a picture.
+    pub(super) fn of_theme(&self, sheet: &Sheet, reference: Node<'_, '_>, plain: Paint) -> Option<Option<Paint>> {
+        let index = number(reference, "idx").filter(|index| *index >= 1.0)? as usize;
+        let (list, rank) = if index > 1000 { ("bgFillStyleLst", index - 1000) } else { ("fillStyleLst", index) };
         let text = self.package.text(&sheet.theme_part)?;
         let tree = roxmltree::Document::parse(&text).ok()?;
-        let fills = descendant(tree.root_element(), A, "bgFillStyleLst")?;
-        let fill = fills.children().filter(Node::is_element).nth(rank)?;
-        if fill.tag_name().name() != "gradFill" {
-            return None;
-        }
+        let fills = descendant(tree.root_element(), A, list)?;
+        let fill = fills.children().filter(Node::is_element).nth(rank.checked_sub(1)?)?;
         let mut scheme = sheet.scheme.clone();
-        scheme.name_color("phClr", sheet.color_of(plain));
-        gradient(fill, &Sheet { scheme, ..Sheet::default() })
+        scheme.stand_for(plain, sheet.color_of(plain));
+        match fill.tag_name().name() {
+            "gradFill" => Some(gradient(fill, &Sheet { scheme, ..Sheet::default() })),
+            "solidFill" => Some(scheme.softened(fill)),
+            _ => None,
+        }
     }
 
     /// The picture behind a slide, a layout or a master (`a:blipFill` of its `p:bg`), as an element: decker's
@@ -112,15 +156,16 @@ impl Reader<'_> {
         let (across, down) = (1.0 - left - share(edges, "r"), 1.0 - top - share(edges, "b"));
         let Size { width, height } = self.presentation.settings.size;
         let rect = Rect::new(left * width, top * height, across * width, down * height);
-        let mut attrs = ElementAttrs { rect, ..ElementAttrs::default() };
-        if let Some(seen) = child(blip, A, "alphaModFix").and_then(|alpha| number(alpha, "amt")) {
-            let changes = Changes { opacity: Some(seen / 100_000.0), ..Changes::default() };
-            attrs.steps.push(Step { changes, ..Step::default() });
-        }
+        let attrs = ElementAttrs { rect, ..ElementAttrs::default() };
         let natural = self.package.bytes(&part).and_then(size).map(|size| size.points());
         let crop = child(fill, A, "srcRect").and_then(|cut| crop(cut, natural));
         let picture = Picture { source, crop, ..Picture::default() };
-        let kind = ElementKind::Picture(PictureBox { picture, plate: Some(false), ..PictureBox::default() });
+        let kind = ElementKind::Picture(PictureBox {
+            picture,
+            plate: Some(false),
+            opacity: seen(blip),
+            ..PictureBox::default()
+        });
         let element = self.presentation.new_element(attrs, kind);
         self.behind.insert(element.id);
         Some(element)

@@ -319,6 +319,7 @@ impl Reader<'_> {
             flip_horizontal: record.flip_horizontal,
             flip_vertical: record.flip_vertical,
             plate: record.plate,
+            opacity: record.opacity,
         })
     }
 

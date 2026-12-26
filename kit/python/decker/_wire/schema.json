@@ -935,7 +935,7 @@
       "type": "object"
     },
     "Blend": {
-      "pattern": "^\\S+ to \\S+ at [0-9]{1,3}$",
+      "pattern": "^\\S+( [0-9]+%)?( to \\S+( [0-9]+%)?)+ (at [0-9]+|around -?[0-9]+ -?[0-9]+)$",
       "type": "string"
     },
     "Block": {
@@ -5383,6 +5383,10 @@
         }
       },
       "type": "object"
+    },
+    "Clear": {
+      "pattern": "^[^ /]+/[0-9]{1,2}$",
+      "type": "string"
     },
     "Clipboard": {
       "oneOf": [
@@ -13636,6 +13640,9 @@
           "$ref": "#/$defs/Tone"
         },
         {
+          "$ref": "#/$defs/Clear"
+        },
+        {
           "$ref": "#/$defs/Blend"
         }
       ]
@@ -14111,6 +14118,13 @@
         },
         "mask": {
           "$ref": "#/$defs/Mask"
+        },
+        "opacity": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "picture": {
           "$ref": "#/$defs/Picture"

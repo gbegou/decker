@@ -80,7 +80,7 @@ fill = "accent"
 - **An assistant** (MCP) gives them by name too: `edit_presentation` says which there are.
 - **Files written so far go on opening**: a fixed color stays valid. A presentation with roles starts with `format = 3`, the
   [format number](files.md), in a folder as in a `.dks` file. A decker that knows the line, and not the number, says "saved by a
-  newer version". Gradients, numbered lists and the looks of the levels of a list ask for `format = 4`, and nothing else does. The versions before this line say that they do not know the field `format`.
+  newer version". Gradients, what is seen through, numbered lists and the looks of the levels of a list ask for `format = 4`, and nothing else does. The versions before this line say that they do not know the field `format`.
 - **decker Write** has no theme: a color of one, in a text brought from slides, is no color there.
 
 In the code: `decker_text::Paint` (a color or a `Role`), and `decker_slides::Colors`, which says what each role is on the slides of
@@ -89,10 +89,22 @@ knows them. The window does the same for its color fields in `slides/colors.ts`.
 
 ## Gradients
 
-A gradient is written as a color is: `fill = "accent to #ffffff at 90"`, two colors (each fixed or a role) and an angle in degrees,
-0 to the right and 90 down (`decker_text::Blend`). It is allowed wherever a color is, so that no field has two forms. It is drawn
+A gradient is written as a color is: `fill = "accent to #ffffff at 90"`, colors (each fixed or a role) and an angle in degrees,
+0 to the right and 90 down (`decker_text::Blend`). It has two to six colors, at the same distance from each other unless a place is
+said: `"accent to text 30% to #ffffff at 0"`. One in circles names its center in percent of the width and of the height, which
+can be outside: `"#ffffff to accent around 50 -80"`; it ends at the farthest corner. It is allowed wherever a color is, so that no field has two forms. It is drawn
 where something is filled: a shape, a text box, the background of a slide, a layout or a theme. A place that takes one color, such as
 a word, a line or the choice between white and black text, takes the color in the middle (`Colors::color`).
+
+## What is seen through
+
+`accent/40` is the accent of which 40 % is seen (`decker_text::Clear`), wherever a color is, also in a gradient. A picture has
+`opacity = 0.4`. The windows say the other share, **Transparency**, as PowerPoint does. Where decker chooses a color
+by itself (the text that is read on a background) it takes the full color. A fill that hides less than half of what is under it is
+no ground for a text (`Paint::hides`).
+
+Typst draws colors with a transparency but not pictures: `slides.typ` puts such a picture in an SVG that draws it so. It cannot do it
+for a page of a PDF, which is drawn in full. PDF/A-1 allows no transparency: that PDF is refused, with the reason.
 
 ## The levels of a list
 

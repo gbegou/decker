@@ -9,7 +9,7 @@
 //! layouts and placeholders are PresentationML (`p:`).
 
 use decker_slides::{Rect, Stroke};
-use decker_text::{BlendEnd, Color, Paint, Role, Tone};
+use decker_text::{Color, Paint, Role, Shade, Tone, Way};
 
 pub(super) use crate::docx::markup::{emu, HEAD};
 pub(super) use crate::math::omml::xml;
@@ -78,16 +78,23 @@ pub(crate) fn slot(role: Role) -> &'static str {
 /// A color as DrawingML writes it: `<a:srgbClr val="1F4E79"/>`, or `<a:schemeClr val="accent1"/>` for a
 /// color of the theme. Of a gradient, the first color: this is for the places where the file can only have one.
 pub(super) fn rgb(paint: impl Into<Paint>) -> String {
-    match paint.into() {
-        Paint::Fixed(color) => format!("<a:srgbClr val=\"{}\"/>", hex(color)),
-        Paint::Theme(role) => format!("<a:schemeClr val=\"{}\"/>", slot(role)),
-        Paint::Toned(Tone { role, light }) => {
-            let part = |name: &str, percent: i8| format!("<a:{name} val=\"{}\"/>", i32::from(percent) * 1000);
+    let (shade, seen) = paint.into().parts();
+    let part = |name: &str, percent: i8| format!("<a:{name} val=\"{}\"/>", i32::from(percent) * 1000);
+    let (kind, value, mut changes) = match shade {
+        Shade::Fixed(color) => ("srgbClr", hex(color), String::new()),
+        Shade::Theme(role) => ("schemeClr", slot(role).to_string(), String::new()),
+        Shade::Toned(Tone { role, light }) => {
             let added = if light > 0 { part("lumOff", light) } else { String::new() };
-            let kept = 100 - light.abs();
-            format!("<a:schemeClr val=\"{}\">{}{added}</a:schemeClr>", slot(role), part("lumMod", kept))
+            ("schemeClr", slot(role).to_string(), part("lumMod", 100 - light.abs()) + &added)
         }
-        Paint::Blend(blend) => rgb(blend.from),
+    };
+    if seen < 100 {
+        changes += &format!("<a:alpha val=\"{}\"/>", u32::from(seen) * 1000);
+    }
+    if changes.is_empty() {
+        format!("<a:{kind} val=\"{value}\"/>")
+    } else {
+        format!("<a:{kind} val=\"{value}\">{changes}</a:{kind}>")
     }
 }
 
@@ -100,13 +107,25 @@ pub(super) fn hex(color: Color) -> String {
 pub(super) fn solid(color: impl Into<Paint>) -> String {
     let color = color.into();
     if let Paint::Blend(blend) = color {
-        let stop = |at: u32, end: BlendEnd| format!("<a:gs pos=\"{at}\">{}</a:gs>", rgb(end));
-        // Angles are in sixty-thousandths of a degree.
-        let angle = u32::from(blend.angle) * 60_000;
-        let stops = stop(0, blend.from) + &stop(100_000, blend.to);
-        return format!(
-            "<a:gradFill rotWithShape=\"1\"><a:gsLst>{stops}</a:gsLst><a:lin ang=\"{angle}\" scaled=\"0\"/></a:gradFill>"
-        );
+        let stops: String = (blend.stops().iter())
+            .map(|stop| format!("<a:gs pos=\"{}\">{}</a:gs>", u32::from(stop.at) * 1000, rgb(stop.paint())))
+            .collect();
+        let way = match blend.way {
+            // Angles are in sixty-thousandths of a degree.
+            Way::Line(angle) => format!("<a:lin ang=\"{}\" scaled=\"0\"/>", u32::from(angle) * 60_000),
+            // The point, as a rectangle without a size: how far each of its sides is from that of the shape.
+            Way::Around(x, y) => {
+                let far = |percent: i16| i32::from(percent) * 1000;
+                format!(
+                    "<a:path path=\"circle\"><a:fillToRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/></a:path>",
+                    far(x),
+                    far(y),
+                    far(100 - x),
+                    far(100 - y)
+                )
+            }
+        };
+        return format!("<a:gradFill rotWithShape=\"1\"><a:gsLst>{stops}</a:gsLst>{way}</a:gradFill>");
     }
     format!("<a:solidFill>{}</a:solidFill>", rgb(color))
 }

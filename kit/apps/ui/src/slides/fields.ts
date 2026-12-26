@@ -47,7 +47,7 @@ export const TEXT_BOX: Group[] = [
     fields: [
       ...BODY,
       { kind: "check", path: "body.shrink", words: "inspect.shrink" },
-      { kind: "color", path: "fill", words: "inspect.fill", blends: true },
+      { kind: "color", path: "fill", words: "inspect.fill", blends: true, clears: true },
       { kind: "stroke", path: "stroke", words: "inspect.stroke" },
     ],
   },
@@ -70,7 +70,7 @@ export const SHAPE: Group[] = [
           { value: "Path", words: "slideShape.path" },
         ],
       },
-      { kind: "color", path: "fill", words: "inspect.fill", blends: true },
+      { kind: "color", path: "fill", words: "inspect.fill", blends: true, clears: true },
       { kind: "stroke", path: "stroke", words: "inspect.stroke" },
       ...BODY,
     ],

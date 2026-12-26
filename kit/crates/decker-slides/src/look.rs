@@ -145,18 +145,23 @@ impl Reading<'_> {
             }
         };
         match &mut element.kind {
-            ElementKind::Text(text_box) if text_box.fill.is_none() => of_body(&mut text_box.body, see),
-            ElementKind::Shape(shape) if shape.fill.is_none() => of_body(&mut shape.body, see),
+            ElementKind::Text(text_box) if !hides(text_box.fill) => of_body(&mut text_box.body, see),
+            ElementKind::Shape(shape) if !hides(shape.fill) => of_body(&mut shape.body, see),
             _ => {}
         }
     }
 }
 
+/// Whether what is inside a shape hides what is under it: there is something, and it is not seen through.
+fn hides(fill: Option<Paint>) -> bool {
+    fill.is_some_and(Paint::hides)
+}
+
 /// Whether an element of a layout is behind most of a place: something filled, or a picture.
 fn covers(element: &Element, place: Rect) -> bool {
     let filled = match &element.kind {
-        ElementKind::Text(text_box) => text_box.fill.is_some(),
-        ElementKind::Shape(shape) => shape.fill.is_some(),
+        ElementKind::Text(text_box) => hides(text_box.fill),
+        ElementKind::Shape(shape) => hides(shape.fill),
         ElementKind::Picture(_) | ElementKind::Video(_) | ElementKind::Group(_) => true,
         _ => false,
     };

@@ -193,6 +193,7 @@ fn every_kind() -> Vec<ElementKind> {
             flip_horizontal: true,
             flip_vertical: false,
             plate: Some(true),
+            opacity: Some(0.4),
         }),
         ElementKind::Picture(PictureBox { mask: Mask::Ellipse, ..PictureBox::default() }),
         ElementKind::Video(Video {

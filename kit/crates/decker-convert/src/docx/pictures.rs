@@ -117,7 +117,8 @@ impl Writer<'_> {
             source = xml(&picture.source),
             blip = crate::painted::blip(
                 &format!("rIdImage{rank}"),
-                self.media[rank - 1].svg.as_ref().map(|_| format!("rIdSvg{rank}")).as_deref()
+                self.media[rank - 1].svg.as_ref().map(|_| format!("rIdSvg{rank}")).as_deref(),
+                None
             ),
         );
         Ok(self.run("", &drawing))

@@ -55,20 +55,24 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
   describes (`from_pptx/table_styles.rs`). Each cell gets the color, the bold and the line its place gives it (header, one row in
   two, last column…), as a shade of the theme (`accent+75` for the pale rows): the nearest decker has, so that the table
   follows the theme. The style of every new table is known without its description, which python-pptx does not write. decker
-  has one line for a whole table and no transparency: the line is the one inside the table, and a color seen
-  through is mixed with the background. On the way out the cells say their colors and no style is named.
+  has one line for a whole table: the one inside it. On the way out the cells say their colors and no style is named.
 - The words of a shape take the color of the shape's style (`a:fontRef`): white, most often.
 - The picture behind a slide, a layout or a master (`a:blipFill` of `p:bg`) is an element at the back, since decker's
   backgrounds are colors. A slide with a background of its own, or that hides the shapes of its master (`showMasterSp`), must
   not show them: it uses a variant of its layout, named after it ("Title Slide 2"), without that picture or those shapes
   (`from_pptx/backgrounds.rs`). Slides with the same needs share one.
-- A gradient (`a:gradFill`) keeps its first and last color and its angle, both ways, in a shape, behind a slide and on the
-  master, also when it is one the theme part keeps for backgrounds (`p:bgRef`). Colors in between and circles are lost, and said.
+- A gradient (`a:gradFill`) keeps its colors, their places and its angle or its center, both ways, in a shape, behind a slide and
+  on the master. Of more than six colors, those that tell the most stay; a gradient in rectangles (`a:path path="rect"`) becomes one
+  in circles. Both are said.
+- A shape or a background that names a style of the theme (`a:fillRef`, `a:lnRef`, `p:bgRef`) has the fill the theme part gives
+  it, with its own color in the place of `phClr`, and the width of its line.
+- A layout can swap the light and dark colors of its master (`a:overrideClrMapping`): it is read under these names, with the color
+  of its text said on it and on its placeholders. A slide that swaps them itself has its texts in the colors they have there.
 - The numbers of a list are `a:buAutoNum` both ways, with `startAt` where the count does not go on; the patterns are those of
   Typst (`1.`, `a)`, `(i)`; table `NUMBERINGS` of `pptx/lists.rs`). The sign, the size and the color of each level of a list are
   in the text styles of the master (`p:bodyStyle`, levels 1 to 5) and in those of a layout's placeholders.
-- A color seen through (`a:alpha`) is mixed with the background of the slide. At 10% or less it is no fill, since a flat color
-  would hide what is under it.
+- A color seen through (`a:alpha`) and a picture seen through (`a:alphaModFix`) stay so, both ways. A fill of which nothing is seen
+  is none.
 - An object of another program (`p:oleObj`) is read as the picture PowerPoint keeps of it.
 - The number of the slide is `{{slide}}` on a layout, and on a slide in the layout's place for it; elsewhere on a slide, where
   decker does not count, it is the number the file shows.

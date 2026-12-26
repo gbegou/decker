@@ -13,6 +13,7 @@
 //! - [`InlineKind`]: what a text can hold.
 //! - `revise.rs`: tracked changes.
 
+mod blend;
 mod inline;
 pub mod markdown;
 mod marks;
@@ -22,10 +23,11 @@ mod revise;
 mod style;
 mod text;
 
+pub use blend::{Blend, Clear, Shade, Stop, Way};
 pub use inline::{
     Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem, IndexMark, Inline, InlineKind, Math, Note,
     Reference, ReferenceForm, Revision, Run,
 };
-pub use paint::{Blend, BlendEnd, Paint, Role, Tone};
+pub use paint::{Paint, Role, Tone};
 pub use style::{CharStyle, Color, Script, StyleChange};
 pub use text::{Text, TextError, ATOM};

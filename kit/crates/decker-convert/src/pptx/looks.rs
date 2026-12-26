@@ -42,15 +42,14 @@ impl Writer<'_> {
     /// A color as this slide has it: a color of the theme stays one when it is the master's here too, else
     /// it is written as the color itself, since the file has one master.
     pub(super) fn fitted(&self, here: &Colors, paint: Paint) -> Paint {
-        if let Paint::Blend(blend) = paint {
-            return Paint::Blend(blend.map(|end| self.fitted(here, end)));
-        }
-        let color = here.color(paint);
-        if color == self.colors.color(paint) {
-            paint
-        } else {
-            Paint::Fixed(color)
-        }
+        paint.map(|one| {
+            let color = here.color(one);
+            if color == self.colors.color(one) {
+                one
+            } else {
+                Paint::Fixed(color)
+            }
+        })
     }
 
     /// How the slides of a layout look, or of a theme used as one, by its name; those of no layout when

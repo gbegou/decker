@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "35eb4b4d1e6308cb"
+SCHEMA_FINGERPRINT = "197c904c297c3f98"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1842,6 +1842,9 @@ class _Citations_Optional(t.TypedDict, total=False):
 
 class Citations(_Citations_Optional):
     pass
+
+
+Clear = str
 
 
 class Clipboard_Slides(t.TypedDict):
@@ -4411,7 +4414,7 @@ class PageView(_PageView_Optional):
     width: float
 
 
-Paint = t.Union["Color", "Role", "Tone", "Blend"]
+Paint = t.Union["Color", "Role", "Tone", "Clear", "Blend"]
 
 
 class Paragraph(t.TypedDict):
@@ -4548,6 +4551,7 @@ class Picture(_Picture_Optional):
 
 
 class _PictureBox_Optional(t.TypedDict, total=False):
+    opacity: t.Optional[float]
     plate: t.Optional[bool]
 
 

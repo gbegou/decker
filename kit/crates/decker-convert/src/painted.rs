@@ -33,16 +33,26 @@ pub(crate) fn painted(engine: &mut Option<Engine>, extension: &str, content: Vec
 }
 
 /// The element that names a picture of an Office file by the id of its relationship, with the SVG
-/// it was painted from when there is one. `crop` and what follows stand beside it, not in it.
-pub(crate) fn blip(picture: &str, svg: Option<&str>) -> String {
-    match svg {
-        None => format!("<a:blip r:embed=\"{picture}\"/>"),
-        // The address in braces is the one Office gives this extension.
-        Some(svg) => format!(
-            "<a:blip r:embed=\"{picture}\"><a:extLst><a:ext uri=\"{{96DAC541-7B7A-43D3-8B79-37D633B846F1}}\">\
+/// it was painted from when there is one. `seen` is how much of it is seen, from 0 to 1. `crop`
+/// and what follows stand beside it, not in it.
+pub(crate) fn blip(picture: &str, svg: Option<&str>, seen: Option<f64>) -> String {
+    let clear = seen.filter(|seen| *seen < 1.0).map(|seen| {
+        let share = (seen.max(0.0) * 100_000.0).round();
+        format!("<a:alphaModFix amt=\"{share}\"/>")
+    });
+    // The address in braces is the one Office gives this extension.
+    let svg = svg.map(|svg| {
+        format!(
+            "<a:extLst><a:ext uri=\"{{96DAC541-7B7A-43D3-8B79-37D633B846F1}}\">\
              <asvg:svgBlip xmlns:asvg=\"http://schemas.microsoft.com/office/drawing/2016/SVG/main\" \
-             r:embed=\"{svg}\"/></a:ext></a:extLst></a:blip>"
-        ),
+             r:embed=\"{svg}\"/></a:ext></a:extLst>"
+        )
+    });
+    let inside = clear.unwrap_or_default() + &svg.unwrap_or_default();
+    if inside.is_empty() {
+        format!("<a:blip r:embed=\"{picture}\"/>")
+    } else {
+        format!("<a:blip r:embed=\"{picture}\">{inside}</a:blip>")
     }
 }
 

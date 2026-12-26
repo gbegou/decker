@@ -116,13 +116,14 @@ pub(super) fn identity(node: Node<'_, '_>) -> (u32, ElementAttrs, String) {
 }
 
 /// Gives the words of a shape that say no color the one of the style of the shape (`a:fontRef`): white on the
-/// accents of the theme, most often.
-fn colored(body: &mut TextBody, sheet: &Sheet, node: Node<'_, '_>) {
+/// accents of the theme, most often. `usual` is the color of its placeholder, which this one goes before.
+fn colored(body: &mut TextBody, sheet: &Sheet, node: Node<'_, '_>, usual: Option<Paint>) {
     let font = child(node, P, "style").and_then(|style| child(style, A, "fontRef"));
-    let Some(color) = font.and_then(|font| sheet.scheme.paint_in(font)).and_then(|color| sheet.text_color(color))
-    else {
-        return;
-    };
+    let color = font.and_then(|font| sheet.scheme.paint_in(font)).and_then(|color| match usual {
+        Some(usual) => Some(color).filter(|color| sheet.color_of(*color) != sheet.color_of(usual)),
+        None => sheet.text_color(color),
+    });
+    let Some(color) = color else { return };
     for paragraph in &mut body.paragraphs {
         super::text::dress(&mut paragraph.text, Some(color), false);
     }
@@ -183,7 +184,8 @@ impl Reader<'_> {
             }
             let inherit = spot.as_ref().map(|spot| spot.style.clone()).unwrap_or_default();
             self.in_number = spot.as_ref().is_some_and(|spot| spot.kind == "sldNum");
-            let body = body.map(|body| self.body(sheet, body, &inherit)).unwrap_or_default();
+            let mut body = body.map(|body| self.body(sheet, body, &inherit)).unwrap_or_default();
+            colored(&mut body, sheet, node, inherit.color);
             self.in_number = false;
             let placeholder = spot.map(|spot| spot.name);
             let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
@@ -195,13 +197,13 @@ impl Reader<'_> {
                 return Some(Read { id, attrs, kind: ElementKind::Formula(formula) });
             }
             let mut body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
-            colored(&mut body, sheet, node);
+            colored(&mut body, sheet, node, None);
             let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
             let kind = ElementKind::Text(TextBox { placeholder: None, body, fill, stroke });
             return Some(Read { id, attrs, kind });
         }
         let mut body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
-        colored(&mut body, sheet, node);
+        colored(&mut body, sheet, node, None);
         // What decker's own export draws for a Typst element: its source is the description.
         let dashed = properties.and_then(|properties| descendant(properties, A, "prstDash")).is_some();
         if dashed && !description.is_empty() && body.to_plain() == TYPST_WORDS {
@@ -379,28 +381,39 @@ impl Reader<'_> {
             }
         }
         let reference = child(child(node, P, "style")?, A, "fillRef")?;
-        (number(reference, "idx").unwrap_or(0.0) > 0.0).then(|| sheet.scheme.paint_in(reference)).flatten()
+        let plain = sheet.scheme.softened(reference).filter(|_| number(reference, "idx").unwrap_or(0.0) > 0.0)?;
+        self.of_theme(sheet, reference, plain).unwrap_or(Some(plain))
     }
 
     /// The outline of a shape (`a:ln`, else the theme's line its style names); `None`
     /// for none.
     pub(super) fn stroke(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> Option<Stroke> {
         let line = child(node, P, "spPr").and_then(|properties| child(properties, A, "ln"));
-        let width = line.and_then(|line| number(line, "w")).map_or(0.75, super::xml::points);
+        let reference = child(node, P, "style").and_then(|style| child(style, A, "lnRef"));
+        let reference = reference.filter(|line| number(*line, "idx").unwrap_or(0.0) > 0.0);
+        let own = line.and_then(|line| number(line, "w"));
+        let width = own.or_else(|| self.line_of_theme(sheet, reference?)).map_or(0.75, super::xml::points);
         if let Some(line) = line {
             if child(line, A, "noFill").is_some() {
                 return None;
             }
-            if let Some(fill) = child(line, A, "solidFill") {
-                // An outline that hardly shows stays: decker draws a line of its own on a shape with nothing at all.
-                return sheet.paint(fill).or_else(|| sheet.softened(fill)).map(|color| Stroke { color, width });
+            // An outline that is not seen stays: decker draws a line of its own on a shape with nothing at all.
+            let fill = child(line, A, "solidFill").and_then(|fill| sheet.scheme.softened(fill));
+            let fill = fill.or_else(|| super::backgrounds::gradient(child(line, A, "gradFill")?, sheet));
+            if let Some(color) = fill {
+                return Some(Stroke { color, width });
             }
         }
-        let reference = child(child(node, P, "style")?, A, "lnRef")?;
-        if number(reference, "idx").unwrap_or(0.0) <= 0.0 {
-            return None;
-        }
-        sheet.scheme.paint_in(reference).map(|color| Stroke { color, width })
+        sheet.scheme.softened(reference?).map(|color| Stroke { color, width })
+    }
+
+    /// The width of the line of the theme part a reference means (`a:lnStyleLst`, counted from 1).
+    fn line_of_theme(&self, sheet: &Sheet, reference: Node<'_, '_>) -> Option<f64> {
+        let rank = (number(reference, "idx")? as usize).checked_sub(1)?;
+        let text = self.package.text(&sheet.theme_part)?;
+        let tree = roxmltree::Document::parse(&text).ok()?;
+        let line = descendant(tree.root_element(), A, "lnStyleLst")?.children().filter(Node::is_element).nth(rank)?;
+        number(line, "w")
     }
 
     /// A shape's own geometry (`a:custGeom`) as a path, in fractions of its rectangle:

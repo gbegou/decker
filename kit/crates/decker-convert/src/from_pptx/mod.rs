@@ -117,7 +117,7 @@ use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
 use decker_slides::{ElementId, Presentation, Size};
-use decker_text::{Color, Paint};
+use decker_text::{Color, Paint, Role, Shade};
 use roxmltree::Node;
 
 use crate::from_docx::package::{Package, Relationship};
@@ -164,9 +164,6 @@ struct Reader<'p> {
     in_number: bool,
 }
 
-/// How much of a color shows, at the most, when it is taken for none.
-const HARDLY_SEEN: f64 = 0.1;
-
 /// A part with shapes being read: a slide, a layout or a master.
 #[derive(Default)]
 struct Sheet {
@@ -189,25 +186,14 @@ struct Sheet {
     /// The color decker gives by itself to a text of the slide without one, when PowerPoint would give it
     /// another: white on a dark slide of a light theme. A text of that color has none of its own.
     plain: Option<Color>,
-    /// What is behind everything, on a slide: a color that is seen through is mixed with it.
+    /// What is behind everything, on a slide.
     behind: Option<Color>,
 }
 
 impl Sheet {
-    /// A color that may be see-through or a paler one of the theme's, as a color of the theme when it can be
-    /// (see [`Scheme::softened`]).
-    fn softened(&self, holder: Node<'_, '_>) -> Option<Paint> {
-        self.scheme.softened(holder, self.under())
-    }
-
-    /// The color inside a shape or of its outline: one that is seen through is mixed with what is behind the slide,
-    /// and one that hardly shows is none, for it would hide what decker draws under it.
+    /// The color inside a shape: `None` for one that is not seen at all.
     fn paint(&self, holder: Node<'_, '_>) -> Option<Paint> {
-        match xml::opacity(holder) {
-            shown if shown >= 1.0 => self.scheme.paint_in(holder),
-            shown if shown <= HARDLY_SEEN => None,
-            _ => self.softened(holder),
-        }
+        self.scheme.softened(holder).filter(|paint| paint.parts().1 > 0)
     }
 
     /// Whether the part is a slide, and not a layout or a master.
@@ -232,12 +218,13 @@ impl Sheet {
     fn text_color(&self, paint: Paint) -> Option<Paint> {
         let color = self.color_of(paint);
         let own = self.plain.or_else(|| self.scheme.roles.as_ref().map(|roles| roles.text));
-        if color == own.unwrap_or(decker_slides::BLACK) {
+        let seen = paint.parts().1;
+        if color == own.unwrap_or(decker_slides::BLACK) && seen == 100 {
             return None;
         }
         // The text of the theme is not the text of this slide.
-        let is_text = matches!(paint, Paint::Theme(decker_text::Role::Text));
-        Some(if is_text { Paint::Fixed(color) } else { paint })
+        let is_text = matches!(paint.parts().0, Shade::Theme(Role::Text));
+        Some(if is_text { Paint::Fixed(color).seen_at(seen) } else { paint })
     }
 
     /// A color of a text, unless it is the one it has anyway.

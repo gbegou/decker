@@ -16,12 +16,12 @@ pub enum ShapeKind {
     Rectangle,
     /// The ellipse inside its rectangle.
     Ellipse,
-    /// A straight line from the top-left corner of its rectangle to the bottom-right one
-    /// (bottom-left to top-right when [`Shape::flip`] is set).
+    /// A line from the top left corner of its rectangle to the bottom right one, or from the
+    /// bottom left one with [`Shape::flip`].
     Line,
     /// A line ending in an arrowhead.
     Arrow,
-    /// A path of straight and curved pieces through [`Shape::path`]; filled when closed.
+    /// A path through [`Shape::path`]; filled when closed.
     Path,
 }
 

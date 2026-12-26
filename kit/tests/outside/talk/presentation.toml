@@ -170,6 +170,7 @@ text = "In the tank"
 type = "picture"
 rect = [57.6, 130.0, 300.0, 220.0]
 source = "tank.png"
+opacity = 0.85
 caption = "The wave tank"
 alt = "A long glass tank with a wave in it"
 crop = [10.0, 0.0, 10.0, 0.0]
@@ -188,7 +189,7 @@ fills = [{ row = 2, column = 1, color = "color2" }]
 type = "shape"
 rect = [400.0, 320.0, 160.0, 80.0]
 shape = "Ellipse"
-fill = "#d6e9f5"
+fill = "accent/20"
 stroke = { color = "accent", width = 2.0 }
 
 [[slides.elements.paragraphs]]
@@ -237,12 +238,13 @@ looping = true
 type = "picture"
 rect = [500.0, 130.0, 300.0, 200.0]
 source = "flux.svg"
+opacity = 0.7
 alt = "Flux"
 
 # A gradient behind the slide and in a shape, a numbered list, and a table with a row higher than the others.
 [[slides]]
 layout = "Title and content"
-background = "accent+80 to #ffffff at 45"
+background = "#ffffff to accent+80 60% to accent+60 around 80 -10"
 
 [[slides.elements]]
 type = "text"
@@ -273,7 +275,7 @@ start = 5
 [[slides.elements]]
 type = "shape"
 rect = [500.0, 130.0, 160.0, 80.0]
-fill = "color2 to accent-25 at 270"
+fill = "color2/60 to accent-25 40% to #ffffff/20 at 270"
 
 [[slides.elements]]
 type = "table"

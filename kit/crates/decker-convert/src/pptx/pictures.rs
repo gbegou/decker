@@ -52,7 +52,7 @@ impl Writer<'_> {
         // nothing says that every PowerPoint does: such a figure goes in as its PNG alone.
         let plated = picture.has_plate(part.dark, false);
         let svg = svg.filter(|_| !plated).map(|name| part.relations.id("image", &format!("../media/{name}")));
-        let blip = crate::painted::blip(&id, svg.as_deref());
+        let blip = crate::painted::blip(&id, svg.as_deref(), picture.opacity);
         let crop = picture.picture.crop.unwrap_or_default();
         // Each cut as a share of the picture's natural size, off its edge.
         let cut = |cut: f64, whole: f64| if whole > 0.0 { share(cut.max(0.0) / whole) } else { 0 };
