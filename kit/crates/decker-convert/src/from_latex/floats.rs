@@ -184,7 +184,9 @@ impl Importer<'_> {
                 (false, _) => None,
             }
         });
-        (Picture { source, ..Picture::default() }, width.filter(|share| *share > 0.0 && *share < 1.0))
+        // The whole width is said too: a picture without a width has its own size, which may be smaller.
+        let width = width.filter(|share| *share > 0.0).map(|share| share.min(1.0));
+        (Picture { source, ..Picture::default() }, width)
     }
 
     /// The file of a picture the source names: beside the source, or in one of the

@@ -12,7 +12,7 @@
 
 use decker_slides::{
     Changes, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder, Point, Rect, Shape,
-    ShapeKind, Step, Stroke, TextBox, TypstBox,
+    ShapeKind, Step, Stroke, TextBody, TextBox, TypstBox,
 };
 use decker_text::Paint;
 use roxmltree::Node;
@@ -115,6 +115,19 @@ pub(super) fn identity(node: Node<'_, '_>) -> (u32, ElementAttrs, String) {
     (id, attrs, own.attribute("descr").unwrap_or_default().to_string())
 }
 
+/// Gives the words of a shape that say no color the one of the style of the shape (`a:fontRef`): white on the
+/// accents of the theme, most often.
+fn colored(body: &mut TextBody, sheet: &Sheet, node: Node<'_, '_>) {
+    let font = child(node, P, "style").and_then(|style| child(style, A, "fontRef"));
+    let Some(color) = font.and_then(|font| sheet.scheme.paint_in(font)).and_then(|color| sheet.text_color(color))
+    else {
+        return;
+    };
+    for paragraph in &mut body.paragraphs {
+        super::text::dress(&mut paragraph.text, Some(color), false);
+    }
+}
+
 impl Reader<'_> {
     /// The elements of the shapes `nodes`, measured in `space`.
     pub(super) fn shapes(&mut self, sheet: &Sheet, nodes: &[Node<'_, '_>], space: &Space) -> Vec<Read> {
@@ -169,7 +182,9 @@ impl Reader<'_> {
                 attrs.rect = spot.as_ref().and_then(|spot| spot.rect).unwrap_or_default();
             }
             let inherit = spot.as_ref().map(|spot| spot.style.clone()).unwrap_or_default();
+            self.in_number = spot.as_ref().is_some_and(|spot| spot.kind == "sldNum");
             let body = body.map(|body| self.body(sheet, body, &inherit)).unwrap_or_default();
+            self.in_number = false;
             let placeholder = spot.map(|spot| spot.name);
             let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
             let kind = ElementKind::Text(TextBox { placeholder, body, fill, stroke });
@@ -179,12 +194,14 @@ impl Reader<'_> {
             if let Some(formula) = body.and_then(|body| self.lone_formula(sheet, body)) {
                 return Some(Read { id, attrs, kind: ElementKind::Formula(formula) });
             }
-            let body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
+            let mut body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
+            colored(&mut body, sheet, node);
             let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
             let kind = ElementKind::Text(TextBox { placeholder: None, body, fill, stroke });
             return Some(Read { id, attrs, kind });
         }
-        let body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
+        let mut body = body.map(|body| self.body(sheet, body, &Default::default())).unwrap_or_default();
+        colored(&mut body, sheet, node);
         // What decker's own export draws for a Typst element: its source is the description.
         let dashed = properties.and_then(|properties| descendant(properties, A, "prstDash")).is_some();
         if dashed && !description.is_empty() && body.to_plain() == TYPST_WORDS {

@@ -33,7 +33,9 @@ is written, for the owner to send or not.
   `unpack`, the notations' commands.
 - Leftovers of the importers: Word's shapes drawn by hand (their text is read), its charts
   of the kinds of Office 2016 (read as pictures) and its EMF pictures (nothing here draws
-  them); PowerPoint's table styles and symbol fonts (Wingdings).
+  them); in PowerPoint, gradients (their first color), the look of the second level of a list, and its numbers.
+- The rows of a table on a slide are all as high as one another: in a PowerPoint table whose rows are not, a long
+  text runs over the next row. A row should be as high as its text needs (`table-box` of `template/slides.typ`).
 - Figures at the top of a column, in a document where another spans the columns: they stay where
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `epl2` was written from the journal's template, not tried with the class, which is not

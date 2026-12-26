@@ -70,7 +70,7 @@ fn a_text_box_has_its_runs_their_styles_its_lists_and_alignment() {
 
 #[test]
 fn the_slide_number_is_a_field() {
-    let (slide, _) = alone(at(0.0, 0.0, 50.0, 20.0), text_box(vec![Paragraph::plain("Page {{number}}")]));
+    let (slide, _) = alone(at(0.0, 0.0, 50.0, 20.0), text_box(vec![Paragraph::plain("Page {{slide}}")]));
     assert!(slide.contains("<a:t>Page </a:t>"), "{slide}");
     assert!(slide.contains("type=\"slidenum\""), "{slide}");
 }

@@ -15,7 +15,7 @@
 //!
 //! decker gives a size and a font to a paragraph, PowerPoint to each run: every run of a
 //! paragraph gets the paragraph's. The slide number is a field (`a:fld`), written where a
-//! text says `{{number}}`. A formula in the text is Office math (`a14:m`), which only the
+//! text says `{{slide}}`. A formula in the text is Office math (`a14:m`), which only the
 //! programs that know Office 2010's extensions read: a shape that has one is written a
 //! second time with the formulas as their source, for the others (see `elements.rs`).
 
@@ -28,7 +28,7 @@ use super::{Part, Writer};
 use crate::languages::{office, NO_PROOFING};
 
 /// The words that stand for the slide number in a text.
-pub(super) const NUMBER: [&str; 2] = ["{{number}}", "{{slide}}"];
+pub(super) const NUMBER: [&str; 2] = ["{{slide}}", "{{number}}"];
 
 /// The bullet character.
 const BULLET: &str = "•";
@@ -133,7 +133,7 @@ impl Writer<'_> {
     ) -> String {
         let mut out = String::new();
         let mut rest = characters;
-        // Each turn writes the characters before the next `{{number}}`, then its field.
+        // Each turn writes the characters before the next `{{slide}}`, then its field.
         while let Some((at, word)) = NUMBER.iter().filter_map(|word| rest.find(word).map(|at| (at, *word))).min() {
             out.push_str(&self.plain_run(part, &rest[..at], style, defaults));
             out.push_str(&self.number_field(part, style, defaults));

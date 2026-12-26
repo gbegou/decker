@@ -209,6 +209,13 @@ used by `decker-convert` for Word and PowerPoint files) and checksums contents (
 Apache-2.0, already there through `zip`). On Windows it asks the system for the number of a
 file with `winapi-util` (Unlicense or MIT, already there through `walkdir`). Nothing is copied into the source.
 
+## The signs of Wingdings and Symbol
+
+`kit/crates/decker-convert/src/symbol_fonts.rs` says which character each letter of Symbol, Wingdings, Wingdings 2 and
+Wingdings 3 shows. The table is copied from `dingbat-to-unicode` 1.0.2 (npm, BSD-2-Clause, whose text is beside it in
+`symbol_fonts.LICENSE` and goes in the notices of the installer), except some arrows, circles and squares that
+few fonts draw: the usual ones are given.
+
 ## Letters without their accents
 
 The label suggested for a heading or a figure, and the name of the file of a chapter, are made of its

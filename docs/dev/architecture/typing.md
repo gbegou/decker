@@ -276,7 +276,9 @@ What `decker-typeset` does, in the order of its modules:
    function named like the style. When Typst refuses one of these files outside a block,
    `typeset` leaves the file out and reports it (`Typeset::file_problems`).
 4. `typeset`: if Typst refuses a block, that block is set aside, shown as a red box, and
-   the rest is compiled again. It chooses between one source and [parts](#a-long-document-by-parts).
+   the rest is compiled again. For two mistakes Typst gives no place: a damaged picture (each picture is
+   tried alone, `damaged.rs`), and what a package such as CeTZ refuses (the source is compiled without some of the
+   blocks until the mistake is gone, `blame.rs`; slides do the same). It chooses between one source and [parts](#a-long-document-by-parts).
 5. `echo`: one block alone, on the pages of before ([above](#a-long-document-in-two-steps)).
 6. `geometry`: the compiled pages are read back to know where each character of each
    text is: that is how the caret is drawn and how a click finds its place.

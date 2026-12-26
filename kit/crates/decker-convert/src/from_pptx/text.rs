@@ -7,17 +7,18 @@
 //!
 //! What a paragraph does not say comes from its placeholder: its alignment, and whether
 //! its paragraphs have bullets. A run's size and font are the paragraph's in decker: the
-//! first run's are taken. The slide number field is `{{number}}`; a run in a font for
+//! first run's are taken. The slide number field is `{{slide}}`; a run in a font for
 //! code (`Consolas`, `Courier New`) is code.
 
 use decker_slides::{Paragraph, PlaceholderStyle, TextBody};
-use decker_text::{CharStyle, Inline, InlineKind, Script, Text};
+use decker_text::{CharStyle, Inline, InlineKind, Paint, Script, Text};
 use roxmltree::Node;
 
 use super::master::{align, vertical};
 use super::xml::{child, children, number, on, relation, A};
 use super::{Reader, Sheet};
 use crate::languages::{from_office, same, NO_PROOFING};
+use crate::symbol_fonts;
 
 /// The fonts a run in code is written in.
 const CODE_FONTS: [&str; 3] = ["Consolas", "Courier New", "Courier"];
@@ -62,6 +63,29 @@ fn plainer(sheet: &Sheet, text: Text) -> Text {
         }
     }
     Text::from_inlines(inlines)
+}
+
+/// The words of a run as they are seen: in Wingdings or Symbol, the letters show signs. A run may also have such
+/// a font for its signs alone (`a:sym`), beside the font of its words.
+fn signs(properties: Option<Node<'_, '_>>, words: String) -> String {
+    let font = |name: &str| child(properties?, A, name)?.attribute("typeface");
+    match (font("latin").filter(|font| symbol_fonts::is_of_signs(font)), font("sym")) {
+        (Some(font), _) => symbol_fonts::shown(font, &words),
+        (None, Some(font)) => symbol_fonts::private_shown(font, &words),
+        (None, None) => words,
+    }
+}
+
+/// Gives the words of a text that say no color a color, and makes them bold when asked.
+pub(super) fn dress(text: &mut Text, color: Option<Paint>, bold: bool) {
+    let mut inlines = text.inlines().to_vec();
+    for inline in &mut inlines {
+        if let InlineKind::Run(run) = &mut inline.kind {
+            run.style.color = run.style.color.or(color);
+            run.style.bold |= bold;
+        }
+    }
+    *text = Text::from_inlines(inlines);
 }
 
 impl Reader<'_> {
@@ -111,6 +135,8 @@ impl Reader<'_> {
         let mut common = CommonStyle::default();
         let inlines = self.inlines(sheet, node, &mut common);
         if inlines.is_empty() {
+            // PowerPoint shows no bullet before nothing.
+            bullet = None;
             let end = child(node, A, "endParaRPr");
             common.take(end.and_then(|end| number(end, "sz")).map(|size| size / 100.0), None);
         }
@@ -155,8 +181,11 @@ impl Reader<'_> {
                     let (style, size, font) = self.run_style(sheet, properties);
                     common.take(size, font);
                     let words: String = children(node, A, "t").filter_map(|text| text.text()).collect();
-                    let slide_number = node.tag_name().name() == "fld" && node.attribute("type") == Some("slidenum");
-                    let words = if slide_number { String::from("{{number}}") } else { words };
+                    // Elsewhere on a slide decker does not count: the number the file shows is kept.
+                    let slide_number = node.tag_name().name() == "fld"
+                        && node.attribute("type") == Some("slidenum")
+                        && (self.in_number || !sheet.is_slide());
+                    let words = if slide_number { String::from("{{slide}}") } else { signs(properties, words) };
                     if !words.is_empty() {
                         inlines.push(Inline::run(&words, style));
                     }
@@ -235,7 +264,9 @@ impl Reader<'_> {
             style.language = None;
             font = None;
         }
-        let font = font.filter(|font| !font.starts_with('+') && !font.is_empty() && font != MATH_FONT);
+        // Of a font of signs, the signs are kept, not the font (see [`signs`]).
+        let is_plain = |font: &String| !font.starts_with('+') && !font.is_empty() && !symbol_fonts::is_of_signs(font);
+        let font = font.filter(|font| is_plain(font) && font != MATH_FONT);
         (style, size, font)
     }
 }

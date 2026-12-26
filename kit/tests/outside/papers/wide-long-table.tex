@@ -1,0 +1,43 @@
+% A table across two columns, longer than half a page: it has to float whole. Marked as one that
+% breaks between pages, it stopped the typesetting.
+\documentclass[twocolumn]{article}
+\begin{document}
+Words before.
+\begin{table*}
+\caption{The thirty runs.}\label{tab:runs}
+\begin{tabular}{llll}
+Run & Depth & State & Remark \\
+Run 1 & 1.5 & steady & a remark on this run \\
+Run 2 & 2.5 & steady & a remark on this run \\
+Run 3 & 3.5 & steady & a remark on this run \\
+Run 4 & 4.5 & steady & a remark on this run \\
+Run 5 & 5.5 & steady & a remark on this run \\
+Run 6 & 6.5 & steady & a remark on this run \\
+Run 7 & 7.5 & steady & a remark on this run \\
+Run 8 & 8.5 & steady & a remark on this run \\
+Run 9 & 9.5 & steady & a remark on this run \\
+Run 10 & 10.5 & steady & a remark on this run \\
+Run 11 & 11.5 & steady & a remark on this run \\
+Run 12 & 12.5 & steady & a remark on this run \\
+Run 13 & 13.5 & steady & a remark on this run \\
+Run 14 & 14.5 & steady & a remark on this run \\
+Run 15 & 15.5 & steady & a remark on this run \\
+Run 16 & 16.5 & steady & a remark on this run \\
+Run 17 & 17.5 & steady & a remark on this run \\
+Run 18 & 18.5 & steady & a remark on this run \\
+Run 19 & 19.5 & steady & a remark on this run \\
+Run 20 & 20.5 & steady & a remark on this run \\
+Run 21 & 21.5 & steady & a remark on this run \\
+Run 22 & 22.5 & steady & a remark on this run \\
+Run 23 & 23.5 & steady & a remark on this run \\
+Run 24 & 24.5 & steady & a remark on this run \\
+Run 25 & 25.5 & steady & a remark on this run \\
+Run 26 & 26.5 & steady & a remark on this run \\
+Run 27 & 27.5 & steady & a remark on this run \\
+Run 28 & 28.5 & steady & a remark on this run \\
+Run 29 & 29.5 & steady & a remark on this run \\
+Run 30 & 30.5 & steady & a remark on this run \\
+\end{tabular}
+\end{table*}
+Words after Table~\ref{tab:runs}.
+\end{document}

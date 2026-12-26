@@ -50,7 +50,7 @@
 //!   lines, arrows and paths; tables with merged cells, fills and rules; groups; rotations.
 //! - Formulas as Office math (the Word export's [`crate::math::omml`]), in the text and
 //!   as elements of their own; speaker notes; the slide number as PowerPoint's field
-//!   (`{{number}}` in a text); transitions; builds as PowerPoint's animations (fades in
+//!   (`{{slide}}` in a text); transitions; builds as PowerPoint's animations (fades in
 //!   and out, motion, growing, rotating, colors).
 //!
 //! What PowerPoint cannot be given is not dropped silently: each such place is a

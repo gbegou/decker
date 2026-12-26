@@ -336,7 +336,7 @@ Kit paths are under `kit/`.
 | PowerPoint export: formulas and figures as pictures with their source kept | `export.md`, lines 44–47 | **has**: `pptx/elements.rs` |
 | PowerPoint export: shrink scale (`normAutofit fontScale`) | `export.md`, line 41 | **partly**: `normAutofit` without the scale |
 | PowerPoint import: masters as themes, placeholders, text, pictures, shapes, tables, groups, videos, notes, sections, builds | `docs/src/import.md` | **has**: `decker-convert/src/from_pptx` (transitions too) |
-| PowerPoint import: table styles baked in; symbol fonts (Wingdings) to Unicode | `import.md`, lines 30–35, 25–28 | **missing**: not found in `from_pptx` |
+| PowerPoint import: table styles baked in; symbol fonts (Wingdings) to Unicode | `import.md`, lines 30–35, 25–28 | **has**: `from_pptx/table_styles.rs` (in colors of the theme), `symbol_fonts.rs` (Word too) |
 | Typst project of a presentation | `export.md`, lines 62–92 | **has**: `exportTypst` in Stage, `decker export talk --to typst` (`decker-convert/src/typst_project.rs`) |
 | SVG of each slide | `docs/src/converter.md` (`render`) | **has**: `exportSvg`, `exportPng`, `decker export talk --to svg` (or `png`) |
 | Insert slides from another presentation | `docs/src/reuse.md` | **has**: `slidesFrom` (thumbnails, several at once, their look or ours), from a `.dks`, a folder or a `.pptx`; pictures, videos, drawings, notations, entries and definitions come along (`decker-session/src/slides/{reuse,carry}.rs`); Python `insert_from` |

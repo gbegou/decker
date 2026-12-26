@@ -48,8 +48,21 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
 - A theme without colors is written with decker's own, under the name `decker`; read back, that name is no choice, and
   neither is `Office`.
 - "Lighter 40%" and "Darker 25%" of PowerPoint (`lumMod`, `lumOff`) are `accent+40` and `accent-25`, both ways. Another change of
-  a color of the theme (`tint`, `shade`) makes it a fixed color, since decker has no such change. The names follow the mapping of the master
+  a color of the theme (`tint`, `shade`) makes it a fixed color, since decker has no such change, except in the style of a
+  table (below). The names follow the mapping of the master
   (`p:clrMap`), so the text of a dark design is its text.
+- The cells of a table made in PowerPoint say no color: they come from the table's style, which `ppt/tableStyles.xml`
+  describes (`from_pptx/table_styles.rs`). Each cell gets the color, the bold and the line its place gives it (header, one row in
+  two, last column…), as a shade of the theme (`accent+75` for the pale rows): the nearest decker has, so that the table
+  follows the theme. The style of every new table is known without its description, which python-pptx does not write. decker
+  has one line for a whole table and no transparency: the line is the one inside the table, and a color seen
+  through is mixed with the background. On the way out the cells say their colors and no style is named.
+- The words of a shape take the color of the shape's style (`a:fontRef`): white, most often.
+- The picture behind a slide, a layout or a master (`a:blipFill` of `p:bg`) is an element at the back, since decker's
+  backgrounds are colors. A slide with a background of its own over such a master shows the picture still.
+- The number of the slide is `{{slide}}` on a layout, and on a slide in the layout's place for it; elsewhere on a slide, where
+  decker does not count, it is the number the file shows.
+- In Wingdings and Symbol the letters show signs: they become the signs (`symbol_fonts.rs`, for Word too).
 - decker turns a text white or black by itself where it would not be read on its slide. PowerPoint does not, so the file says
   that color (`pptx/looks.rs`); read back, it is dropped where decker would give it anyway.
 - The white plate of a picture on a [dark slide](themes.md#dark-slides-and-figures) is a white fill of the picture. An SVG on a
@@ -151,4 +164,5 @@ chart is not kept.
 
 The LaTeX importer is checked on real papers: `kit/tests/arxiv/` holds the list of
 papers, the results of the code the Kit replaces, and `run.sh`, which makes the same
-table with the Kit.
+table with the Kit. That run is [by hand](../building.md#real-papers-by-hand); the shapes that once failed in it are in
+`kit/tests/outside/papers/`, which the tests read.

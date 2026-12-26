@@ -154,9 +154,7 @@ pub fn typeset_showing(
             file_problems.push(problem);
             continue;
         }
-        if round < ROUNDS
-            && crate::damaged::set_aside(engine, files, &errors, pictures(document, &written), &mut options.failed)
-        {
+        if round < ROUNDS && set_aside_unplaced(engine, document, files, &written, before, &errors, &mut options) {
             continue;
         }
         // A mistake that is not in the source and comes with notations is taken to be
@@ -166,9 +164,9 @@ pub fn typeset_showing(
             options.notations = None;
             continue;
         }
-        let before = options.failed.len() + options.refused.len();
+        let known = options.failed.len() + options.refused.len();
         set_aside(&errors, &written, &mut options);
-        let stuck = options.failed.len() + options.refused.len() == before || round >= ROUNDS;
+        let stuck = options.failed.len() + options.refused.len() == known || round >= ROUNDS;
         if stuck && parted {
             // It may be that only a part of the document is wrong without the rest.
             way.whole = true;
@@ -182,6 +180,35 @@ pub fn typeset_showing(
             return Err(errors);
         }
     }
+}
+
+/// Sets aside the blocks whose mistake Typst gives no place for: a damaged picture (`damaged.rs`), or
+/// what a package refuses (`blame.rs`). Gives whether there was one.
+fn set_aside_unplaced(
+    engine: &Engine,
+    document: &Document,
+    files: &Files,
+    written: &Written,
+    before: Option<&Typeset>,
+    errors: &CompileError,
+    options: &mut Options,
+) -> bool {
+    if crate::damaged::set_aside(engine, files, errors, pictures(document, written), &mut options.failed) {
+        return true;
+    }
+    let is_typst = |id| document.block(id).is_some_and(|block| matches!(block.kind, decker_doc::BlockKind::Raw(_)));
+    let suspects =
+        crate::blame::suspects(written.blocks.iter().cloned(), before.map(|before| &before.failed), is_typst);
+    let mut failed = std::mem::take(&mut options.failed);
+    let compile = |failed: &BTreeMap<BlockId, String>| {
+        let options = Options { failed: failed.clone(), ..options.clone() };
+        let source = write(document, &options).source;
+        let from = before.map(|before| &before.compiled);
+        engine.compile_after(&source, files, &crate::write::modules(&options), from).err()
+    };
+    let found = crate::blame::set_aside(errors, &suspects, &mut failed, compile);
+    options.failed = failed;
+    found
 }
 
 /// The pages of a chapter alone from where it starts: what the document's own template prints before is

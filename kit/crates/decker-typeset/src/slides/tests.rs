@@ -474,6 +474,29 @@ fn the_variables_of_a_text_are_filled_run_by_run() {
     assert!(source.contains("{{slide}}"), "{source}");
 }
 
+#[test]
+fn a_slide_counts_in_its_place_for_the_number_and_says_the_section_before_its_title() {
+    let mut presentation = Presentation::new();
+    let place =
+        |name: &str, prefix: &str| Placeholder { name: name.into(), prefix: prefix.into(), ..Placeholder::default() };
+    let placeholders = vec![place("number", ""), place("title", "{{slides}} slide: ")];
+    presentation.push_layout(Layout { name: "Own".into(), placeholders, ..Layout::default() });
+    let attrs = SlideAttrs { layout: Some("Own".into()), ..SlideAttrs::default() };
+    let slide = Container::Slide(presentation.push_slide(attrs));
+    for (name, words) in [("number", "No. {{slide}}"), ("title", "Tides {{slide}}")] {
+        let text = TextBox { placeholder: Some(name.into()), body: TextBody::plain(&[words]), ..TextBox::default() };
+        presentation.push_element(
+            &slide,
+            ElementAttrs { rect: RECT, ..ElementAttrs::default() },
+            ElementKind::Text(text),
+        );
+    }
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(source.contains("No. 1"), "{source}");
+    assert!(source.contains("1 slide: "), "{source}");
+    assert!(source.contains("Tides {{slide}}"), "{source}");
+}
+
 /// A presentation of four slides: talk only, handout only, draft, everywhere, all of a
 /// layout whose footer numbers them.
 fn four_visibilities() -> Presentation {

@@ -325,6 +325,9 @@ fn powerpoint_s_master_and_layouts_are_a_theme_and_its_layouts() {
     assert_eq!(layouts, ["Title Slide", "Title and Content"]);
     let title = presentation.layout("Title Slide").and_then(|layout| layout.placeholder("title")).expect("a title");
     assert_eq!((title.style.align, title.style.size), (Some(Align::Center), Some(60.0)));
+    // The subtitle is in the color and size of the texts of the master, but for what the layout says.
+    let subtitle = presentation.layout("Title Slide").and_then(|layout| layout.placeholder("subtitle"));
+    assert_eq!(subtitle.map(|own| (own.style.size, own.style.bullets)), Some((Some(28.0), Some(false))));
     assert_eq!(presentation.layouts()[1].placeholders[1].name, "body1");
     assert_eq!(presentation.settings.size, decker_slides::Size { width: 960.0, height: 540.0 });
     assert_eq!(presentation.meta.title.to_plain(), "Tides");

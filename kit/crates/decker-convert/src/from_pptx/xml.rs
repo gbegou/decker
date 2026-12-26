@@ -163,14 +163,36 @@ impl Scheme {
         let roles = self.roles.as_ref()?;
         let name = node.attribute("val").filter(|_| node.tag_name().name() == "schemeClr")?;
         let light = lightened(node)?;
-        let candidates = match name {
-            "tx1" | "dk1" => vec![Role::Text, Role::Background],
-            "bg1" | "lt1" => vec![Role::Background, Role::Text],
-            "tx2" | "dk2" => vec![Role::Quiet],
-            _ => Role::ALL.into_iter().filter(|role| crate::pptx::markup::slot(*role) == name).collect(),
-        };
         let paint = |role| if light == 0 { Paint::Theme(role) } else { Paint::Toned(Tone { role, light }) };
-        candidates.into_iter().map(paint).find(|paint| roles.color(*paint) == color)
+        roles_of(name).into_iter().map(paint).find(|paint| roles.color(*paint) == color)
+    }
+
+    /// As [`Scheme::paint_in`], for a color that is a shade of the theme's: paler (`a:tint`), or see-through over the
+    /// color `behind`. The nearest shade decker has of that role is taken, so that it follows the theme;
+    /// when none is near, the color itself.
+    pub(super) fn softened(&self, holder: Node<'_, '_>, behind: Color) -> Option<Paint> {
+        let exact = self.paint_in(holder)?;
+        let node = holder.children().filter(Node::is_element).find(|node| self.color(*node).is_some())?;
+        let alpha = child(node, A, "alpha").and_then(|alpha| number(alpha, "val")).unwrap_or(100_000.0) / 100_000.0;
+        if matches!(exact, Paint::Theme(_) | Paint::Toned(_)) && alpha >= 1.0 {
+            return Some(exact);
+        }
+        let color = mixed(self.color(node)?, behind, alpha.clamp(0.0, 1.0));
+        Some(self.nearest(node, color).unwrap_or(Paint::Fixed(color)))
+    }
+
+    /// The shade of a color of the theme that is nearest to `color`, a color made from the one a node names.
+    fn nearest(&self, node: Node<'_, '_>, color: Color) -> Option<Paint> {
+        let roles = self.roles.as_ref()?;
+        let name = node.attribute("val").filter(|_| node.tag_name().name() == "schemeClr")?;
+        let named = self.named(name)?;
+        let role = roles_of(name).into_iter().find(|role| roles.role(*role) == named)?;
+        let shades = (-19..=19).map(|step| Tone { role, light: step * 5 }).map(|tone| match tone.light {
+            0 => Paint::Theme(role),
+            _ => Paint::Toned(tone),
+        });
+        let far = |paint: &Paint| distance(roles.color(*paint), color);
+        shades.min_by_key(far).filter(|paint| far(paint) <= NEAR)
     }
 
     /// A color of the scheme by its name.
@@ -202,6 +224,32 @@ impl Scheme {
         };
         Some(changed(base, node))
     }
+}
+
+/// How far apart two colors may be, on the channel where they differ most (of 255), for one to be taken for the
+/// other: a difference that is seen only side by side.
+const NEAR: u8 = 12;
+
+/// The roles a color of the theme may be, by its name in the file, the likeliest first.
+fn roles_of(name: &str) -> Vec<Role> {
+    match name {
+        "tx1" | "dk1" => vec![Role::Text, Role::Background],
+        "bg1" | "lt1" => vec![Role::Background, Role::Text],
+        "tx2" | "dk2" => vec![Role::Quiet],
+        _ => Role::ALL.into_iter().filter(|role| crate::pptx::markup::slot(*role) == name).collect(),
+    }
+}
+
+/// The largest difference between two colors on one channel.
+fn distance(one: Color, other: Color) -> u8 {
+    let channels = [(one.red, other.red), (one.green, other.green), (one.blue, other.blue)];
+    channels.into_iter().map(|(one, other)| one.abs_diff(other)).max().unwrap_or(0)
+}
+
+/// A color seen through at `alpha` (1 for not at all) over another.
+fn mixed(color: Color, behind: Color, alpha: f64) -> Color {
+    let mix = |over: u8, under: u8| (f64::from(over) * alpha + f64::from(under) * (1.0 - alpha)).round() as u8;
+    Color { red: mix(color.red, behind.red), green: mix(color.green, behind.green), blue: mix(color.blue, behind.blue) }
 }
 
 /// Six hexadecimal digits as a color.
@@ -249,8 +297,29 @@ fn lightened(node: Node<'_, '_>) -> Option<i8> {
     }
 }
 
+/// The light a channel of a color gives (both from 0 to 1), as sRGB defines it.
+fn to_light(channel: f64) -> f64 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// The channel that gives this light: the reverse of [`to_light`].
+fn from_light(light: f64) -> f64 {
+    if light <= 0.003_130_8 {
+        light * 12.92
+    } else {
+        1.055 * light.powf(1.0 / 2.4) - 0.055
+    }
+}
+
 /// A color changed by the children of its node: brightness scaled and moved (`lumMod`,
 /// `lumOff`), mixed with white (`tint`) or black (`shade`). Transparency is not kept.
+///
+/// PowerPoint mixes with white and black as light does, not as the numbers of the channels do: the blue
+/// `4472C4` with a tint of 40 % is `CFD5EA` on its slides.
 fn changed(color: Color, node: Node<'_, '_>) -> Color {
     let mut channels = [f64::from(color.red), f64::from(color.green), f64::from(color.blue)].map(|c| c / 255.0);
     for change in node.children().filter(Node::is_element) {
@@ -262,8 +331,8 @@ fn changed(color: Color, node: Node<'_, '_>) -> Color {
                     if change.tag_name().name() == "lumMod" { lightness * value } else { lightness + value };
                 channels = from_hsl(hue, saturation, lightness.clamp(0.0, 1.0));
             }
-            "tint" => channels = channels.map(|c| c + (1.0 - c) * (1.0 - value)),
-            "shade" => channels = channels.map(|c| c * value),
+            "tint" => channels = channels.map(|c| from_light(to_light(c) * value + 1.0 - value)),
+            "shade" => channels = channels.map(|c| from_light(to_light(c) * value)),
             _ => {}
         }
     }
@@ -279,7 +348,8 @@ mod tests {
     fn colors_are_read_with_their_changes() {
         let text = format!(
             "<a:x xmlns:a=\"{A}\"><a:srgbClr val=\"FF0000\"/><a:schemeClr val=\"accent1\"><a:lumMod val=\"50000\"/>\
-             </a:schemeClr><a:srgbClr val=\"000000\"><a:tint val=\"50000\"/></a:srgbClr></a:x>"
+             </a:schemeClr><a:schemeClr val=\"accent1\"><a:tint val=\"40000\"/></a:schemeClr>\
+             <a:srgbClr val=\"FFFFFF\"><a:shade val=\"50000\"/></a:srgbClr></a:x>"
         );
         let tree = roxmltree::Document::parse(&text).expect("well formed");
         let mut scheme = Scheme::default();
@@ -287,7 +357,9 @@ mod tests {
         let found: Vec<Option<Color>> = tree.root_element().children().map(|node| scheme.color(node)).collect();
         assert_eq!(found[0], Some(Color { red: 255, green: 0, blue: 0 }));
         assert_eq!(found[1], Some(Color { red: 0x20, green: 0x38, blue: 0x64 }));
-        assert_eq!(found[2], Some(Color { red: 128, green: 128, blue: 128 }));
+        // The colors PowerPoint shows.
+        assert_eq!(found[2], Some(Color { red: 0xCF, green: 0xD5, blue: 0xEA }));
+        assert_eq!(found[3], Some(Color { red: 0xBC, green: 0xBC, blue: 0xBC }));
     }
 
     #[test]

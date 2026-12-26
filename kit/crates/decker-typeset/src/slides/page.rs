@@ -37,6 +37,8 @@ pub(super) struct Scene<'s> {
     /// The values of `{{slide}}`, `{{section}}`… while the elements of the layout are
     /// written; `None` for the slide's own elements, whose texts are written as they are.
     pub(super) variables: Option<&'s Variables>,
+    /// The same values, whatever is being written: the number of a slide is one on the slide itself too.
+    pub(super) values: &'s Variables,
     /// Whether the notes of the texts are printed at the foot of the page; a layer only
     /// marks them, and a layer of its own prints them.
     pub(super) prints_notes: bool,
@@ -84,6 +86,7 @@ impl Writer<'_> {
             colors: &colors,
             dark,
             variables: None,
+            values: &variables,
             prints_notes: true,
             draft: false,
         };

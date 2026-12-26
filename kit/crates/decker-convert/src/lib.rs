@@ -50,6 +50,7 @@ mod notation_latex;
 mod painted;
 pub mod pandoc;
 pub mod pptx;
+mod symbol_fonts;
 pub mod typst_project;
 mod words;
 

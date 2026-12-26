@@ -280,6 +280,26 @@ tests/outside/run.sh typst verapdf
 The top of the script says what each one needs. A program that is not installed fails its check, so name those you
 have; CI has them all, on Linux. The script is for bash: on Windows, let CI run it.
 
+### Real papers, by hand
+
+Fifty-five papers of arXiv, of every field and class, are the widest test of the LaTeX importer and of the typesetter.
+No machine runs them: they belong to their authors, so they are downloaded and never committed. Run them after a change
+of `decker-tex`, of the LaTeX importer or of the typesetter's template (about 20 minutes, 1 GB):
+
+```bash
+tests/arxiv/fetch.sh                      # once: the sources, in tests/arxiv/papers/
+cargo build --release -p decker
+tests/arxiv/run.sh
+```
+
+It ends with two lines, `before` (the old converter) and `now`. **Every paper must typeset** (`52 of 52`), and the
+other numbers must not be worse than those of the last run in [the history](history.md). `results/results.tsv` has a line for each paper,
+and `results/<paper>.errors` what the typesetter said. More is in `tests/arxiv/README.md`.
+
+A paper that fails is first made small: a few lines of your own that fail the same way go in
+`tests/outside/papers/<shape>.tex`. Two checks read that folder at each push: `cargo test -p decker-convert --test papers`
+imports each file and looks at its pages, and `tests/outside/run.sh papers` exports it and gives it to LaTeX.
+
 ## What the tests cover
 
 - **Rust, by crate and by file**: `cargo llvm-cov --workspace --html` in `kit/`

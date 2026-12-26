@@ -8,6 +8,7 @@
 #   typst     the Typst projects, by Typst's own command: the pages must be decker's (needs `pdftoppm`)
 #   verapdf   the PDFs in the standards for archives and for screen readers (needs `mvn` and Java 17)
 #   latex     the LaTeX folder in the layout of each journal whose class is installed (latexmk)
+#   papers    the LaTeX papers of `papers/`, imported, typeset and exported again (latexmk)
 #   mcp       the MCP server, by the official Python SDK (needs `pip install mcp jsonschema`)
 #
 # A program that is not installed fails its check: name the checks you can run. `DECKER` is the program to
@@ -167,16 +168,29 @@ aastex631:AAS journal
 LAYOUTS
 }
 
+# Small LaTeX papers, each with one shape that a real one had and that stopped decker or LaTeX: read,
+# typeset, and written again as LaTeX. `cargo test -p decker-convert --test papers` looks at their pages.
+papers() {
+  local paper name
+  for paper in "$here"/papers/*.tex; do
+    name="$(basename "$paper" .tex)"
+    try "decker reads the paper $name" "$decker" import "$paper" -o "$work/papers/$name"
+    try "decker typesets $name" "$decker" typeset "$work/papers/$name" -o "$work/papers/$name.pdf"
+    try "decker writes $name as LaTeX" "$decker" export "$work/papers/$name" --to latex -o "$work/papers/$name-latex"
+    try "LaTeX typesets $name" latexmk_makes "$work/papers/$name-latex"
+  done
+}
+
 mcp() {
   mkdir -p "$work/assistant"
   cp -r "$here/paper" "$here/talk" "$work/assistant"
   try "the MCP Python SDK drives the server" "${PYTHON:-python3}" "$here/mcp_client.py" "$decker" "$work/assistant"
 }
 
-if [ $# -eq 0 ]; then set -- openxml pandoc typst verapdf latex mcp; fi
+if [ $# -eq 0 ]; then set -- openxml pandoc typst verapdf latex papers mcp; fi
 for check in "$@"; do
   case "$check" in
-    openxml | pandoc | typst | verapdf | latex | mcp) "$check" ;;
+    openxml | pandoc | typst | verapdf | latex | papers | mcp) "$check" ;;
     *) echo "no check named $check" >&2; exit 1 ;;
   esac
 done

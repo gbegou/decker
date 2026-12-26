@@ -1,0 +1,12 @@
+% Symbols of the author that need packages: the export writes a preamble of its own, and has to load them.
+\documentclass{article}
+\usepackage{amsmath,amssymb,bm,mathrsfs,dsfont,cancel,xcolor}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\Lag}{\mathscr{L}}
+\newcommand{\one}{\mathds{1}}
+\newcommand{\gone}[1]{\cancel{#1}}
+\newcommand{\Rey}{\ensuremath{\mathrm{Re}}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\begin{document}
+At \Rey, $\Lag(\vect{u}) = \one_A + \gone{x}$ and $\argmax_x f$, with $\Rey > 1$.
+\end{document}

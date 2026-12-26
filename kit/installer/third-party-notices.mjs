@@ -164,6 +164,19 @@ function fonts() {
   }));
 }
 
+/** What is copied into the source from elsewhere, under a license that asks to be said. */
+function copied() {
+  const licence = join(kit, "crates", "decker-convert", "src", "symbol_fonts.LICENSE");
+  return [
+    {
+      name: "dingbat-to-unicode",
+      version: "1.0.2",
+      licence: "BSD-2-Clause",
+      files: [{ name: "LICENSE", text: readFileSync(licence, "utf8").trim() }],
+    },
+  ];
+}
+
 /**
  * One part of the notices: the list of what it holds, then each distinct license text once,
  * after the names of those that carry it. A package without license files is listed with
@@ -207,6 +220,7 @@ export function notices() {
     part("3. Spelling dictionaries", dictionaries()),
     part("4. Fonts for slides", fonts()),
     part("5. JavaScript packages compiled into the windows", npmPackages()),
+    part("6. Tables copied into the programs", copied()),
     "",
   ].join("\n\n");
 }

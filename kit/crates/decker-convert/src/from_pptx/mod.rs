@@ -21,7 +21,7 @@
 //! [`decker_slides::TableBox`], a group a [`decker_slides::Group`], a text box of one
 //! formula a [`decker_slides::Formula`], a chart a [`decker_slides::TypstBox`], a SmartArt
 //! diagram the group of its shapes. Formulas are read from Office math
-//! ([`crate::math::from_omml`]); the slide number field is `{{number}}`.
+//! ([`crate::math::from_omml`]); the slide number field is `{{slide}}`.
 //!
 //! Reading never fails on what PowerPoint wrote: what is not understood
 //! (embedded objects, ink, sound) is left out and said, as a [`Diagnostic`]
@@ -92,6 +92,7 @@ mod presets;
 mod shapes;
 mod slides;
 pub(crate) mod smartart;
+mod table_styles;
 mod tables;
 mod text;
 mod xml;
@@ -104,6 +105,8 @@ mod tests_colors;
 mod tests_languages;
 #[cfg(test)]
 mod tests_powerpoint;
+#[cfg(test)]
+mod tests_styles;
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -148,6 +151,8 @@ struct Reader<'p> {
     diagnostics: Vec<Diagnostic>,
     /// The kinds of things already reported, each said once.
     said: BTreeSet<&'static str>,
+    /// Whether the text being read is in the place of the slide's number, where decker counts by itself.
+    in_number: bool,
 }
 
 /// A part with shapes being read: a slide, a layout or a master.
@@ -170,9 +175,47 @@ struct Sheet {
     /// The color decker gives by itself to a text of the slide without one, when PowerPoint would give it
     /// another: white on a dark slide of a light theme. A text of that color has none of its own.
     plain: Option<Color>,
+    /// What is behind everything, on a slide: a color that is seen through is mixed with it.
+    behind: Option<Color>,
 }
 
 impl Sheet {
+    /// A color that may be see-through or a paler one of the theme's, as a color of the theme when it can be
+    /// (see [`Scheme::softened`]).
+    fn softened(&self, holder: Node<'_, '_>) -> Option<Paint> {
+        self.scheme.softened(holder, self.under())
+    }
+
+    /// Whether the part is a slide, and not a layout or a master.
+    fn is_slide(&self) -> bool {
+        self.behind.is_some()
+    }
+
+    /// The color behind the elements.
+    fn under(&self) -> Color {
+        let theme = self.scheme.roles.as_ref().map(|roles| roles.background);
+        self.behind.or(theme).unwrap_or(decker_slides::WHITE)
+    }
+
+    /// The color a paint is in PowerPoint.
+    fn color_of(&self, paint: Paint) -> Color {
+        let roles = self.scheme.roles.as_ref();
+        roles.map_or_else(|| paint.fixed().unwrap_or(decker_slides::BLACK), |roles| roles.color(paint))
+    }
+
+    /// The color PowerPoint gives by itself to a text, where decker must say it: `None` when decker gives the
+    /// same one by itself.
+    fn text_color(&self, paint: Paint) -> Option<Paint> {
+        let color = self.color_of(paint);
+        let own = self.plain.or_else(|| self.scheme.roles.as_ref().map(|roles| roles.text));
+        if color == own.unwrap_or(decker_slides::BLACK) {
+            return None;
+        }
+        // The text of the theme is not the text of this slide.
+        let is_text = matches!(paint, Paint::Theme(decker_text::Role::Text));
+        Some(if is_text { Paint::Fixed(color) } else { paint })
+    }
+
     /// A color of a text, unless it is the one it has anyway.
     fn chosen(&self, paint: Option<Paint>) -> Option<Paint> {
         paint.filter(|paint| self.plain.map(Paint::Fixed) != Some(*paint))
@@ -259,6 +302,7 @@ impl<'p> Reader<'p> {
             written: HashMap::new(),
             diagnostics: Vec::new(),
             said: BTreeSet::new(),
+            in_number: false,
         }
     }
 

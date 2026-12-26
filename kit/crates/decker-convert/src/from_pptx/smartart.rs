@@ -17,11 +17,10 @@ use decker_doc::Diagnostic;
 use decker_slides::{
     format, new_drawing, Container, ElementAttrs, ElementKind, Group, Presentation, Rect, Size, TypstBox,
 };
-use decker_text::{InlineKind, Paint, Text};
 use roxmltree::Node;
 
 use super::shapes::Space;
-use super::xml::{child, relation, A, P};
+use super::xml::{child, relation, P};
 use super::{charts, outline, scheme_of, Reader, Sheet};
 use crate::from_docx::package::{Package, Relationship};
 use crate::from_docx::File;
@@ -96,21 +95,6 @@ fn written(presentation: &Presentation) -> Option<String> {
     format::write(presentation).ok()
 }
 
-/// Gives the words of a shape that say no color the one of the style of the shape: white on
-/// the accents of the theme, most often.
-fn tint(kind: &mut ElementKind, color: Paint) {
-    let ElementKind::Shape(shape) = kind else { return };
-    for paragraph in &mut shape.body.paragraphs {
-        let mut inlines = paragraph.text.inlines().to_vec();
-        for inline in &mut inlines {
-            if let InlineKind::Run(run) = &mut inline.kind {
-                run.style.color = run.style.color.or(Some(color));
-            }
-        }
-        paragraph.text = Text::from_inlines(inlines);
-    }
-}
-
 impl Reader<'_> {
     /// What the chart or the SmartArt of a graphic (`a:graphicData`) of `size` points becomes:
     /// a Typst element, or the group of its shapes, in shares of its frame. `None` for another
@@ -153,15 +137,13 @@ impl Reader<'_> {
             place: sheet.place.clone(),
             relationships: self.package.relationships(part),
             scheme: sheet.scheme.clone(),
+            plain: sheet.plain,
+            behind: sheet.behind,
             ..Sheet::default()
         };
         let mut elements = Vec::new();
         for node in super::xml::elements(shapes) {
-            for mut read in self.shapes(&sheet, &[node], &Space { offset: (0.0, 0.0), unit }) {
-                let color = child(node, P, "style").and_then(|style| child(style, A, "fontRef"));
-                if let Some(color) = color.and_then(|font| sheet.scheme.paint_in(font)) {
-                    tint(&mut read.kind, color);
-                }
+            for read in self.shapes(&sheet, &[node], &Space { offset: (0.0, 0.0), unit }) {
                 elements.push(self.presentation.new_element(read.attrs, read.kind));
             }
         }

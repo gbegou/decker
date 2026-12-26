@@ -106,6 +106,17 @@ struct TextStyles {
     other: PlaceholderStyle,
 }
 
+impl TextStyles {
+    /// The style of a kind of placeholder (see [`kind_of`]).
+    fn of(&self, kind: &str) -> &PlaceholderStyle {
+        match kind {
+            "title" => &self.title,
+            "body" | "subTitle" => &self.body,
+            _ => &self.other,
+        }
+    }
+}
+
 impl Reader<'_> {
     /// A slide master, as a theme with its elements and placeholders, then its layouts.
     pub(super) fn master_part(&mut self, part: &str) {
@@ -131,11 +142,7 @@ impl Reader<'_> {
         let sheet = Sheet { place, relationships, scheme: theme_part.scheme.clone(), ..Sheet::default() };
         let (spots, others) = self.spots(&sheet, slide_node, true);
         for spot in &spots {
-            let base = match spot.kind.as_str() {
-                "title" => &styles.title,
-                "body" | "subTitle" => &styles.body,
-                _ => &styles.other,
-            };
+            let base = styles.of(&spot.kind);
             let own = Placeholder {
                 name: spot.name.clone(),
                 rect: spot.rect,
@@ -144,12 +151,12 @@ impl Reader<'_> {
             };
             theme.placeholders.push(Placeholder { style: own.style.over(&minus(base, &theme.style)), ..own });
         }
-        theme.elements = self.elements_of(&sheet, &others);
+        theme.elements = self.elements_of(&sheet, slide_node, &others);
         // The same placeholders as its layouts and slides look for them, with their whole style.
         let spots = spots
             .into_iter()
             .map(|spot| {
-                let base = if spot.kind == "title" { &styles.title } else { &styles.body };
+                let base = styles.of(&spot.kind);
                 Spot { style: spot.style.over(base), ..spot }
             })
             .collect();
@@ -186,7 +193,14 @@ impl Reader<'_> {
             placeholders: master.spots.clone(),
             ..Sheet::default()
         };
-        let (own, others) = self.spots(&sheet, tree_node, false);
+        let (mut own, others) = self.spots(&sheet, tree_node, false);
+        // A subtitle looks as the texts of the master, which has none of its own.
+        let has_subtitle = master.spots.iter().any(|base| base.kind == "subTitle");
+        if let Some(base) = master.spots.iter().find(|base| base.kind == "body" && !has_subtitle) {
+            for spot in own.iter_mut().filter(|spot| spot.kind == "subTitle") {
+                spot.style = spot.style.over(&base.style);
+            }
+        }
         // Where the layout says nothing, its placeholders stand and look as the master's.
         let spots: Vec<Spot> = own
             .iter()
@@ -219,7 +233,7 @@ impl Reader<'_> {
                 };
                 layout.placeholders.push(placeholder);
             }
-            layout.elements = self.elements_of(&sheet, &others);
+            layout.elements = self.elements_of(&sheet, tree_node, &others);
             let name = layout.name.clone();
             self.presentation.push_layout(layout);
             Some(name)
@@ -262,10 +276,12 @@ impl Reader<'_> {
         (spots, others)
     }
 
-    /// The elements of a master or a layout, made with ids.
-    fn elements_of(&mut self, sheet: &Sheet, nodes: &[Node<'_, '_>]) -> Vec<Element> {
+    /// The elements of a master or a layout, made with ids: the picture of its background, then its shapes.
+    fn elements_of(&mut self, sheet: &Sheet, tree_node: Option<Node<'_, '_>>, nodes: &[Node<'_, '_>]) -> Vec<Element> {
+        let mut elements: Vec<Element> = self.behind_all(sheet, tree_node).into_iter().collect();
         let read = self.shapes(sheet, nodes, &Space::SLIDE);
-        read.into_iter().map(|one| self.presentation.new_element(one.attrs, one.kind)).collect()
+        elements.extend(read.into_iter().map(|one| self.presentation.new_element(one.attrs, one.kind)));
+        elements
     }
 
     /// A theme part: its name, its colors, the accents chosen and the fonts chosen.
@@ -458,11 +474,11 @@ fn minus(style: &PlaceholderStyle, theme: &Style) -> PlaceholderStyle {
 }
 
 /// The background color of a slide, a layout or a master (`p:bg` in `p:cSld`): one of
-/// its own (`p:bgPr`) only; a reference to the theme's backgrounds is none.
+/// its own (`p:bgPr`) only; a reference to the theme's backgrounds is none. Of a gradient, the first color.
 pub(super) fn background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Paint> {
     let properties = child(child(tree_node, P, "bg")?, P, "bgPr")?;
-    let fill = child(properties, A, "solidFill")?;
-    scheme.paint_in(fill)
+    let gradient = || child(properties, A, "gradFill").and_then(|fill| descendant(fill, A, "gs"));
+    scheme.paint_in(child(properties, A, "solidFill").or_else(gradient)?)
 }
 
 /// The background of a master. One that refers to the theme's backgrounds is that color; white, which

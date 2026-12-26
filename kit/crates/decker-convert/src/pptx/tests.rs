@@ -55,7 +55,7 @@ pub(crate) fn sample() -> (Presentation, tempfile::TempDir) {
     presentation.meta.authors =
         vec![decker_doc::Author { name: "Ana Le Gall".into(), ..decker_doc::Author::default() }];
     presentation.push_theme(theme());
-    let footer = ElementKind::Text(TextBox { body: TextBody::plain(&["{{number}}"]), ..TextBox::default() });
+    let footer = ElementKind::Text(TextBox { body: TextBody::plain(&["{{slide}}"]), ..TextBox::default() });
     let footer_attrs = ElementAttrs { rect: Rect::new(860.0, 500.0, 80.0, 30.0), ..ElementAttrs::default() };
     presentation.push_element(&Container::Theme("Ocean".into()), footer_attrs, footer);
     let size = presentation.settings.size;

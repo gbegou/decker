@@ -20,6 +20,9 @@
 //! or after the last only when that one has, so a missing value leaves no dangling
 //! separator. Inside quotes, `\"` is a quote and commas are kept.
 //!
+//! The texts of a slide itself are written as they are, but for the one in its layout's place for
+//! the number (`placeholder = "number"`), where presentations of PowerPoint have it.
+//!
 //! A name decker does not know is left as it is written, braces included, so that a
 //! mistake shows on the slide. The date is the one the presentation gives, never the
 //! day it is typeset on: a PDF made twice is the same.
@@ -97,10 +100,11 @@ impl Variables {
     /// The value of a variable; `None` for a name decker does not know.
     fn named(&self, name: &str) -> Option<String> {
         match name.trim() {
-            "slide" if self.keeps_slide => Some(String::from("{{slide}}")),
+            // `number` is in presentations that an earlier decker read from PowerPoint.
+            "slide" | "number" if self.keeps_slide => Some(String::from("{{slide}}")),
             // 0 is no number: the slide is a draft, or not in the output.
-            "slide" if self.slide == 0 => Some(String::new()),
-            "slide" => Some(self.slide.to_string()),
+            "slide" | "number" if self.slide == 0 => Some(String::new()),
+            "slide" | "number" => Some(self.slide.to_string()),
             "slides" => Some(self.slides.to_string()),
             "section" => Some(self.section.clone()),
             "subsection" => Some(self.subsection.clone()),
@@ -118,6 +122,7 @@ impl Variables {
     ///
     /// let variables = Variables { slide: 3, slides: 12, ..Variables::default() };
     /// assert_eq!(variables.fill("{{slide}} / {{slides}}"), "3 / 12");
+    /// assert_eq!(variables.fill("{{number}}"), "3");
     /// assert_eq!(variables.fill("{{nothing}} {{slide"), "{{nothing}} {{slide");
     /// ```
     pub fn fill(&self, text: &str) -> String {

@@ -42,22 +42,25 @@ pub(super) fn sections(root: Node<'_, '_>) -> HashMap<String, String> {
 
 /// Whether an element of a slide is one of its layout, written on the slide by decker because PowerPoint would
 /// show the layout's in a color that is not read there: decker draws the layout's own, in the right color.
-fn is_copy(read: &Read, of_layout: &Element) -> bool {
+/// `number` is that of the slide, which the copy has written out.
+fn is_copy(read: &Read, of_layout: &Element, number: usize) -> bool {
     let (one, other) = (read.attrs.rect, of_layout.attrs.rect);
     let near = |a: f64, b: f64| (a - b).abs() < 0.1;
     let there = near(one.x, other.x) && near(one.y, other.y);
     let sized = near(one.width, other.width) && near(one.height, other.height);
-    there && sized && said(&read.kind) == said(&of_layout.kind)
+    let (kind, texts) = said(&of_layout.kind);
+    let texts = texts.iter().map(|text| text.replace("{{slide}}", &number.to_string())).collect();
+    there && sized && said(&read.kind) == (kind, texts)
 }
 
 /// The kind of an element and the text in it, whatever its look.
-fn said(kind: &ElementKind) -> (std::mem::Discriminant<ElementKind>, Vec<&Text>) {
+fn said(kind: &ElementKind) -> (std::mem::Discriminant<ElementKind>, Vec<String>) {
     let body = match kind {
         ElementKind::Text(text_box) => Some(&text_box.body),
         ElementKind::Shape(shape) => Some(&shape.body),
         _ => None,
     };
-    let texts = body.into_iter().flat_map(|body| &body.paragraphs).map(|paragraph| &paragraph.text);
+    let texts = body.into_iter().flat_map(|body| &body.paragraphs).map(|paragraph| paragraph.text.to_plain());
     (std::mem::discriminant(kind), texts.collect())
 }
 
@@ -90,7 +93,9 @@ impl Reader<'_> {
         let drawn = resolved.as_ref().map(|layout| layout.elements.clone()).unwrap_or_default();
         let look = self.presentation.look_on(resolved.unwrap_or_default(), background);
         let plain = Some(look.colors.text).filter(|text| scheme.named("tx1") != Some(*text));
-        let sheet = Sheet { place, relationships, scheme, placeholders, fallback, layout: layout_name.clone(), plain };
+        let behind = Some(look.behind);
+        let layout = layout_name.clone();
+        let sheet = Sheet { place, relationships, scheme, placeholders, fallback, layout, plain, behind };
         let attrs = SlideAttrs {
             name: tree_node.and_then(|node| node.attribute("name")).unwrap_or_default().to_string(),
             layout: layout_name,
@@ -109,11 +114,12 @@ impl Reader<'_> {
         let nodes = shapes.map(super::xml::elements).unwrap_or_default();
         let mut reads = self.shapes(&sheet, &nodes, &Space::SLIDE);
         if on(root, "showMasterSp") == Some(false) {
-            reads.retain(|read| !drawn.iter().any(|own| is_copy(read, own)));
+            reads.retain(|read| !drawn.iter().any(|own| is_copy(read, own, rank + 1)));
         }
         self.timing(&sheet, root, &mut reads);
         let mut slide = self.presentation.new_slide(attrs);
-        slide.elements = reads.into_iter().map(|read| self.presentation.new_element(read.attrs, read.kind)).collect();
+        slide.elements = self.behind_all(&sheet, tree_node).into_iter().collect();
+        slide.elements.extend(reads.into_iter().map(|read| self.presentation.new_element(read.attrs, read.kind)));
         if look.is_dark() {
             slide.elements.iter_mut().for_each(super::pictures::plate_said);
         }

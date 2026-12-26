@@ -1,0 +1,14 @@
+% Brackets that the end of a line or an alignment parts: LaTeX has no \left without its \right in one cell.
+\documentclass{article}
+\usepackage{amsmath}
+\begin{document}
+\begin{align}
+a &= b \left\{ \frac{c}{d} + e \right. \nonumber \\
+  &\quad \left. + \frac{f}{g} \right\}
+\end{align}
+\begin{eqnarray}
+h & = & \{ \frac{i}{j} + k \\
+  &   & + \frac{l}{m} \}
+\end{eqnarray}
+\[ R \propto \left\{ \begin{array}{ll} x & y \to 0 \\ z & y \to 1 \end{array} \right. \]
+\end{document}

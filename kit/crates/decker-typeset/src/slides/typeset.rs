@@ -128,6 +128,9 @@ pub fn typeset_after(
         {
             continue;
         }
+        if set_aside_refused_by_packages(engine, presentation, files, &written, before, &errors, &mut options) {
+            continue;
+        }
         let first = || errors.0.first().map(|error| error.message.clone());
         // A mistake that is not in the source and comes with notations is taken to be
         // theirs: the presentation is typeset without them, once.
@@ -144,11 +147,11 @@ pub fn typeset_after(
                 continue;
             }
         }
-        let before = options.failed.len() + options.texts.refused.len();
+        let known = options.failed.len() + options.texts.refused.len();
         set_aside(&errors, &written, &mut options);
         // No element is to blame: it may be the notes, which are then written as plain
         // words, once.
-        if options.failed.len() + options.texts.refused.len() == before
+        if options.failed.len() + options.texts.refused.len() == known
             && options.pages == Pages::Notes
             && !options.plain_notes
         {
@@ -156,10 +159,36 @@ pub fn typeset_after(
             continue;
         }
         // Nothing more to set aside: the errors are the answer.
-        if options.failed.len() + options.texts.refused.len() == before || round == ROUNDS {
+        if options.failed.len() + options.texts.refused.len() == known || round == ROUNDS {
             return Err(errors);
         }
     }
+}
+
+/// Sets aside the elements whose mistake a Typst package found, which Typst gives no place for (see
+/// `blame.rs`). Gives whether there was one.
+fn set_aside_refused_by_packages(
+    engine: &Engine,
+    presentation: &Presentation,
+    files: &Files,
+    written: &Written,
+    before: Option<&Typeset>,
+    errors: &CompileError,
+    options: &mut Options,
+) -> bool {
+    let is_typst = |id| presentation.element(id).is_some_and(|element| matches!(element.kind, ElementKind::Typst(_)));
+    let elements = written.elements.iter().map(|(range, one)| (range.clone(), one.element));
+    let suspects = crate::blame::suspects(elements, before.map(|before| &before.failed), is_typst);
+    let mut failed = std::mem::take(&mut options.failed);
+    let compile = |failed: &std::collections::BTreeMap<ElementId, String>| {
+        let options = Options { failed: failed.clone(), ..options.clone() };
+        let source = write(presentation, &options).source;
+        let from = before.map(|before| &before.compiled);
+        engine.compile_after(&source, files, &crate::write::modules(&options.texts), from).err()
+    };
+    let found = crate::blame::set_aside(errors, &suspects, &mut failed, compile);
+    options.failed = failed;
+    found
 }
 
 /// The pictures the presentation shows, each with its element; for a video, the picture shown

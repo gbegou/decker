@@ -15,6 +15,7 @@ use super::package::{attr, child, is, on, value, R, W};
 use super::Importer;
 use crate::languages::{from_office, same, NO_PROOFING};
 use crate::math::from_omml;
+use crate::symbol_fonts;
 
 /// What a paragraph holds, read.
 #[derive(Debug, Clone, Default)]
@@ -170,11 +171,9 @@ impl Importer<'_> {
     /// A run: its style, then its content.
     fn run(&mut self, node: Node<'_, '_>, line: &mut Line) {
         let style = self.style(child(node, "rPr"));
-        let symbol_font = value(child(node, "rPr"), "rFonts").is_none()
-            && child(node, "rPr")
-                .and_then(|properties| child(properties, "rFonts"))
-                .and_then(|fonts| attr(fonts, "ascii"))
-                .is_some_and(|font| font.eq_ignore_ascii_case("symbol"));
+        // A run in a font of signs (Symbol, Wingdings) shows others than its letters.
+        let signs = child(node, "rPr").and_then(|properties| child(properties, "rFonts"));
+        let signs = signs.and_then(|fonts| attr(fonts, "ascii")).filter(|font| symbol_fonts::is_of_signs(font));
         let mut characters = String::new();
         for element in node.children().filter(Node::is_element) {
             if element.tag_name().namespace() == Some(from_omml::MATH) {
@@ -192,10 +191,9 @@ impl Importer<'_> {
             match element.tag_name().name() {
                 "t" | "delText" => {
                     let text = element.text().unwrap_or_default();
-                    if symbol_font {
-                        characters.extend(text.chars().map(symbol));
-                    } else {
-                        characters.push_str(text);
+                    match signs {
+                        Some(font) => characters.push_str(&symbol_fonts::shown(font, text)),
+                        None => characters.push_str(text),
                     }
                 }
                 "tab" | "ptab" => characters.push('\t'),
@@ -418,18 +416,8 @@ fn sym(node: Node<'_, '_>) -> Option<char> {
     let code = attr(node, "char").and_then(|code| u32::from_str_radix(code, 16).ok())?;
     let code = if code >= 0xf000 { code - 0xf000 } else { code };
     let character = char::from_u32(code)?;
-    let symbol_font = attr(node, "font").is_some_and(|font| font.eq_ignore_ascii_case("symbol"));
-    Some(if symbol_font { symbol(character) } else { character })
-}
-
-/// A letter of the Symbol font, as the Greek letter it shows.
-fn symbol(character: char) -> char {
-    const LATIN: &str = "abgdezhqiklmnxoprstuvwcyjfABGDEZHQIKLMNXOPRSTUWCYF";
-    const GREEK: &str = "αβγδεζηθικλμνξοπρστυϖωχψϕφΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΩΧΨΦ";
-    match LATIN.chars().position(|latin| latin == character) {
-        Some(at) => GREEK.chars().nth(at).unwrap_or(character),
-        None => character,
-    }
+    let font = attr(node, "font").unwrap_or_default();
+    symbol_fonts::shown(font, &character.to_string()).chars().next()
 }
 
 /// The address of an external link of `w:hyperlink`, from the relationships of the part.
@@ -471,17 +459,5 @@ fn settle_languages(inlines: &mut [Inline]) {
             }
         }
         start = end;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn symbol_letters_are_greek() {
-        assert_eq!(symbol('a'), 'α');
-        assert_eq!(symbol('W'), 'Ω');
-        assert_eq!(symbol('1'), '1');
     }
 }

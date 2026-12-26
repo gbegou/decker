@@ -224,3 +224,21 @@ fn the_styles_pandoc_gives_ordinary_paragraphs_say_nothing() {
     assert!(written(&imported.document).ends_with(expected), "{}", written(&imported.document));
     assert_eq!(imported.diagnostics.len(), 1, "{:?}", imported.diagnostics);
 }
+
+#[test]
+fn letters_of_wingdings_and_symbol_are_the_signs_they_show() {
+    let run = |font: &str, words: &str| {
+        format!("<w:r><w:rPr><w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\"/></w:rPr><w:t>{words}</w:t></w:r>")
+    };
+    let sign = |font: &str, code: &str| format!("<w:r><w:sym w:font=\"{font}\" w:char=\"{code}\"/></w:r>");
+    let runs = [
+        run("Wingdings", "\u{f0fc}"),
+        run("Calibri", " \u{e0} "),
+        run("Symbol", "W"),
+        sign("Wingdings", "F0E0"),
+        sign("Symbol", "61"),
+    ];
+    let document = import(&p("", &runs.concat()), &[]).document;
+    let BlockKind::Paragraph(paragraph) = &document.blocks()[0].kind else { panic!("a paragraph") };
+    assert_eq!(paragraph.text.to_plain(), "✓ à Ω→α");
+}

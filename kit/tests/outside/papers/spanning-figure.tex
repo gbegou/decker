@@ -1,0 +1,16 @@
+% A figure across two columns, then one that is higher than what is left of a column under it: Typst
+% printed it over the foot of the page.
+\documentclass[twocolumn]{article}
+\usepackage{graphicx}
+\begin{document}
+Words before.
+\begin{figure*}
+\includegraphics[width=\linewidth]{wide.png}
+\caption{The wide one.}\label{fig:wide}
+\end{figure*}
+\begin{figure}
+\includegraphics[width=\linewidth]{tall.png}
+\caption{The tall one.}\label{fig:tall}
+\end{figure}
+Words after Figures~\ref{fig:wide} and~\ref{fig:tall}.
+\end{document}

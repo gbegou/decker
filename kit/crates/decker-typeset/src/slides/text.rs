@@ -81,10 +81,18 @@ fn vertical_value(vertical: VerticalAlign) -> Value {
     })
 }
 
+/// Whether a text fills the place of the number of the slide.
+fn is_number(text_box: &TextBox) -> bool {
+    text_box.placeholder.as_deref().is_some_and(|name| name.trim_end_matches(|c: char| c.is_ascii_digit()) == "number")
+}
+
 impl Writer<'_> {
     /// Writes a text box.
     pub(super) fn text_box(&mut self, scene: &Scene, id: ElementId, text_box: &TextBox, shown: &Shown) -> Content {
         let text_style = text_style(scene, text_box.placeholder.as_deref());
+        // A slide may write its number itself, in the place its layout has for it (those of PowerPoint do).
+        let variables = scene.variables.or_else(|| is_number(text_box).then_some(scene.values));
+        let scene = &Scene { variables, ..*scene };
         let call = self
             .text_call(scene, id, &text_box.body, &text_style, shown)
             .named("fill", maybe_color(shown.appearance.fill.or(text_box.fill)))
@@ -113,8 +121,7 @@ impl Writer<'_> {
             let printing = self.texts.print_notes(there && scene.prints_notes);
             let mut content = Content::new();
             if index == 0 && !text_style.prefix.is_empty() {
-                content
-                    .text(&scene.variables.map_or_else(|| text_style.prefix.clone(), |v| v.fill(&text_style.prefix)));
+                content.text(&scene.values.fill(&text_style.prefix));
             }
             // The texts of a layout's elements have their variables filled in.
             let text = match scene.variables {

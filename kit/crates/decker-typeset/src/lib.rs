@@ -23,6 +23,7 @@
 //! typeset as a presentation and put on the page as an SVG picture (`drawing.rs`).
 
 mod alike;
+mod blame;
 mod borrowed;
 mod bundled;
 mod compile;
