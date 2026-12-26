@@ -360,6 +360,9 @@ pub(super) struct ParagraphRecord {
     /// Its sign.
     #[serde(skip_serializing_if = "is_default")]
     pub mark: Option<String>,
+    /// Whether it is written from right to left.
+    #[serde(skip_serializing_if = "is_default")]
+    pub rtl: Option<bool>,
     /// Its size.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,

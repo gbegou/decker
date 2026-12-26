@@ -135,7 +135,8 @@ impl Reader<'_> {
     /// The text of a cell, its paragraphs separated by line breaks and with their signs; its alignment and size go to `cells`.
     fn cell_text(&mut self, sheet: &Sheet, cell: Node<'_, '_>, cells: &mut Cells) -> Text {
         let body = child(cell, A, "txBody");
-        let paragraphs = body.map(|body| self.body(sheet, body, &PlaceholderStyle::default())).unwrap_or_default();
+        let rtl = self.free_rtl;
+        let paragraphs = body.map(|body| self.body(sheet, body, &PlaceholderStyle::default(), rtl)).unwrap_or_default();
         for paragraph in &paragraphs.paragraphs {
             cells.sizes.push((paragraph.size.unwrap_or(SIZE), paragraph.text.to_plain().chars().count()));
         }

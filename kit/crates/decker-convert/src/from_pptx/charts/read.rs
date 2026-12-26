@@ -3,7 +3,7 @@
 use decker_text::Color;
 use roxmltree::Node;
 
-use super::{Axis, Chart, Grouping, Kind, Plot, Series, Written};
+use super::{Axis, Chart, Format, Grouping, Kind, Plot, Series, Written};
 use crate::from_pptx::xml::{child, children, descendant, Scheme, A};
 
 /// The namespace of charts (`c:`).
@@ -165,12 +165,36 @@ fn series(node: Node<'_, '_>, rank: usize, kind: &str, scheme: &Scheme) -> Serie
         marks: !unmarked && (matches!(kind, "scatterChart" | "bubbleChart") || marker.is_some()),
         smooth: child(node, C, "smooth").is_some_and(|smooth| !matches!(smooth.attribute("val"), Some("0" | "false"))),
         written: written(node),
+        format: format(node),
+        side: marked(node).and_then(|labels| value(labels, "dLblPos")).unwrap_or_default().to_string(),
     }
 }
 
-/// How a series writes its values: on its own marks, or on those of its plot.
+/// What says how the values of a series are written on it: its own marks, or those of its plot.
+fn marked<'a, 'input>(series: Node<'a, 'input>) -> Option<Node<'a, 'input>> {
+    child(series, C, "dLbls").or_else(|| child(series.parent()?, C, "dLbls"))
+}
+
+/// The format of the numbers written on a series: that of its marks, or of the cells they come from.
+fn format(series: Node<'_, '_>) -> Format {
+    let own = marked(series).and_then(|labels| child(labels, C, "numFmt"));
+    let own = own.filter(|format| !matches!(format.attribute("sourceLinked"), Some("1" | "true")));
+    let of_cells = || {
+        let values = child(series, C, "val").or_else(|| child(series, C, "yVal"))?;
+        descendant(values, C, "formatCode")?.text()
+    };
+    let code = own.and_then(|format| format.attribute("formatCode")).or_else(of_cells).unwrap_or_default();
+    // The first part is that of the numbers above 0.
+    let code = code.split(';').next().unwrap_or_default();
+    let digits = code.split_once('.').map_or("", |(_, digits)| digits);
+    let digits = digits.chars().take_while(|digit| matches!(digit, '0' | '#')).count();
+    let known = code.contains('0');
+    Format { percent: code.contains('%'), digits: known.then_some(u8::try_from(digits).unwrap_or(9)) }
+}
+
+/// How a series writes its values.
 fn written(series: Node<'_, '_>) -> Option<Written> {
-    let labels = child(series, C, "dLbls").or_else(|| child(series.parent()?, C, "dLbls"))?;
+    let labels = marked(series)?;
     let shown = |name: &str| value(labels, name) == Some("1");
     if shown("showPercent") {
         Some(Written::Shares)

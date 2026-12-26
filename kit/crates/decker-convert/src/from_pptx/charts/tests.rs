@@ -179,6 +179,10 @@ fn samples() -> Vec<(&'static str, String)> {
         ("second_axis", second),
         ("stacked", format!("<c:areaChart><c:grouping val=\"percentStacked\"/>{two}{IDS}</c:areaChart>{AXES}")),
         ("points", format!("<c:scatterChart>{points}{IDS}</c:scatterChart>{axes}")),
+        ("labels", {
+            let marks = "<c:dLbls><c:showVal val=\"1\"/></c:dLbls>";
+            format!("<c:barChart><c:barDir val=\"col\"/>{two}{marks}{IDS}</c:barChart>{AXES}")
+        }),
         ("pie", format!("<c:pieChart>{one}</c:pieChart>")),
         ("radar", format!("<c:radarChart>{two}{IDS}</c:radarChart>{AXES}")),
     ]
@@ -211,6 +215,48 @@ fn what_the_panel_writes_is_drawn() {
         .filter(|(_, problems)| !problems.is_empty())
         .collect();
     assert_eq!(refused, []);
+}
+
+/// A series that writes its values, on a side when it says one, in a format.
+fn written(values: &[&str], side: &str, format: &str) -> String {
+    let side = if side.is_empty() { String::new() } else { format!("<c:dLblPos val=\"{side}\"/>") };
+    let labels = format!(
+        "<c:dLbls><c:numFmt formatCode=\"{format}\" sourceLinked=\"0\"/>{side}<c:showVal val=\"1\"/></c:dLbls><c:cat>"
+    );
+    series("Run", values).replacen("<c:cat>", &labels, 1)
+}
+
+#[test]
+fn values_are_written_on_bars_and_by_points() {
+    let bars = |grouping: &str, across: &str, side: &str| {
+        let (one, other) = (written(&["0.5", "", "0.25"], side, "0.0%"), written(&["1", "-2", "3"], side, "General"));
+        part(&format!(
+            "<c:barChart><c:barDir val=\"{across}\"/><c:grouping val=\"{grouping}\"/>{one}{other}{IDS}</c:barChart>{AXES}"
+        ))
+    };
+    let text = source(&bars("clustered", "col", ""));
+    assert!(
+        text.contains("places(1, 1, 2, \"apart\", bars: true), top, digits: 1, percent: true, turns: true)"),
+        "{text}"
+    );
+    assert!(text.contains("places(1, 2, 2, \"apart\", bars: true), top, turns: true)"), "{text}");
+    draws(&text);
+    for (grouping, across, side) in [
+        ("clustered", "bar", "outEnd"),
+        ("clustered", "col", "ctr"),
+        ("stacked", "col", ""),
+        ("percentStacked", "bar", ""),
+    ] {
+        draws(&source(&bars(grouping, across, side)));
+    }
+    for (kind, side) in [("lineChart", "t"), ("areaChart", ""), ("scatterChart", "r")] {
+        let one = written(&["1", "", "3"], side, "0.00");
+        let one =
+            if kind == "scatterChart" { one.replace("c:cat>", "c:xVal>").replace("c:val>", "c:yVal>") } else { one };
+        let text = source(&part(&format!("<c:{kind}>{one}{IDS}</c:{kind}>{AXES}")));
+        assert!(text.contains("write-values("), "{text}");
+        draws(&text);
+    }
 }
 
 #[test]

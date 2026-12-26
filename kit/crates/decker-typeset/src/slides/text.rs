@@ -172,7 +172,7 @@ fn paragraph_call(
     shown: &Shown,
 ) -> Call {
     // Arabic and Hebrew are written from the right, and stand there unless something says otherwise.
-    let rtl = paragraph.text.is_rtl();
+    let rtl = paragraph.is_rtl();
     let start = if rtl { Align::Right } else { Align::Left };
     let align = paragraph.align.or(text_style.align).unwrap_or(start);
     let mut call = Call::new("slides.paragraph").named("align", align_value(align));

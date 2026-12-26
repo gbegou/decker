@@ -22,7 +22,7 @@ const FILES: Record<string, string> = import.meta.glob("../../../../crates/decke
 const { process } = globalThis as { process?: { env: Record<string, string | undefined> } };
 const writing = process?.env["DECKER_GOLDEN"] === "write";
 const { writeFileSync } = await import(/* @vite-ignore */ ["node", "fs"].join(":"));
-const NAMES = ["columns", "second_axis", "stacked", "points", "pie", "radar"];
+const NAMES = ["columns", "labels", "second_axis", "stacked", "points", "pie", "radar"];
 
 const source = (name: string) => FILES[`${SAMPLES}/${name}.typ`] ?? "";
 const ink = (used: Ink[]): Ink => nextInk(used, null);
@@ -108,11 +108,16 @@ describe("the changes of a chart", () => {
     expect(stacked.match(/stacked\(\d+, \d+, of: \d+\)/g)).toEqual(["stacked(1, 3, of: 3)", "stacked(1, 2, of: 3)", "stacked(1, 1, of: 3)"]);
     expect(kept("points-series", withSeries(sample("points"), 1, ink))).toContain("data.at(2)");
     kept("radar-series", withSeries(sample("radar"), 1, ink));
+    // The values written on a series are written on the one made from it.
+    const labels = kept("labels-series", withSeries(sample("labels"), 0, ink));
+    expect(labels.match(/\bplaces\(\d+, \d+, \d+/g)).toEqual(["places(1, 1, 3", "places(1, 2, 3", "places(1, 3, 3"]);
     expect(takesSeries(sample("pie"))).toBe(false);
   });
 
   it("take a series out of the drawing", () => {
     expect(kept("columns-less", withoutSeries(sample("columns"), 0))).toContain("bars(1, 1)");
+    const labels = kept("labels-less", withoutSeries(sample("labels"), 0));
+    expect(labels.match(/\bplaces\(\d+, \d+, \d+/g)).toEqual(["places(1, 1, 1"]);
     // Nothing is read on the second axis any more.
     const second = kept("second_axis-less", withoutSeries(sample("second_axis"), 2));
     expect(second).not.toContain("plot.add(points");
@@ -126,7 +131,7 @@ describe("the changes of a chart", () => {
   });
 
   it("give back what there was when a series added is taken out", () => {
-    for (const name of ["columns", "second_axis", "stacked", "points", "radar"]) {
+    for (const name of ["columns", "labels", "second_axis", "stacked", "points", "radar"]) {
       const chart = sample(name);
       chart.series.forEach((_, at) => expect(writeChart(withoutSeries(withSeries(chart, at, ink), at + 1))).toBe(source(name)));
     }
@@ -140,7 +145,7 @@ describe("the changes of a chart", () => {
   });
 
   it("may take every value out", () => {
-    for (const name of ["second_axis", "stacked", "points", "pie", "radar"]) {
+    for (const name of ["labels", "second_axis", "stacked", "points", "pie", "radar"]) {
       let chart = sample(name);
       for (let row = 0; row < chart.rows.length; row += 1)
         for (let column = 0; column < columns(chart); column += 1) chart = withValue(chart, row, column, null);

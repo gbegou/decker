@@ -14192,6 +14192,25 @@
         {
           "properties": {
             "type": {
+              "const": "Direction",
+              "type": "string"
+            },
+            "value": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Size",
               "type": "string"
             },
@@ -20277,6 +20296,12 @@
           "default": null,
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "rtl": {
+          "type": [
+            "boolean",
             "null"
           ]
         },

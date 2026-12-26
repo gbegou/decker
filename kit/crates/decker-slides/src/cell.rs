@@ -221,6 +221,7 @@ pub fn joined(paragraphs: Vec<Paragraph>) -> Text {
     let counts = body.counts();
     let mut text = Text::new();
     for (rank, (paragraph, count)) in body.paragraphs.into_iter().zip(counts).enumerate() {
+        let rtl = paragraph.is_rtl();
         if rank > 0 {
             text.append(Text::from_inlines(vec![Inline::new(InlineKind::LineBreak)]));
         }
@@ -230,6 +231,10 @@ pub fn joined(paragraphs: Vec<Paragraph>) -> Text {
             let sign = number.or_else(|| paragraph.mark.as_ref().and_then(known).map(Sign::Mark));
             let point = sign.map_or_else(|| Point::usual(level), |sign| Point::new(level, sign));
             text.append(Text::plain(&point.written()));
+        }
+        // A cell has no direction but that of its first letter: a mark that is not seen gives another.
+        if rtl != paragraph.text.is_rtl() {
+            text.append(Text::plain(if rtl { "\u{200F}" } else { "\u{200E}" }));
         }
         text.append(paragraph.text);
     }

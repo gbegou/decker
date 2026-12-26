@@ -286,6 +286,7 @@ impl Reader<'_> {
             numbers: paragraph.numbers,
             start: paragraph.start,
             mark: paragraph.mark,
+            rtl: paragraph.rtl,
             size: paragraph.size,
             font: paragraph.font,
         };

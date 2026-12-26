@@ -8,27 +8,38 @@
 use decker_slides::{PathNode, Point};
 use roxmltree::Node;
 
+use super::pen::Piece;
 use super::xml::{descendant, number, A};
 
 /// How far the handles of a quarter of a circle are from its ends, as a share of its radius.
 const QUARTER: f64 = 0.552_284_75;
 
 /// The numbers of a ready-made shape, and its size.
-struct Sizes<'a, 'input> {
+pub(super) struct Sizes<'a, 'input> {
     /// Its `a:prstGeom`.
     preset: Node<'a, 'input>,
     /// Its width, in any unit.
-    width: f64,
+    pub width: f64,
     /// Its height, in the same unit.
-    height: f64,
+    pub height: f64,
 }
 
 impl Sizes<'_, '_> {
     /// The number `name` of the shape as it is written, or `usual` when it says none.
-    fn raw(&self, name: &str, usual: f64) -> f64 {
+    pub fn raw(&self, name: &str, usual: f64) -> f64 {
         let guide = self.preset.descendants().find(|node| node.attribute("name") == Some(name));
         let formula = guide.and_then(|guide| guide.attribute("fmla"));
         formula.and_then(|formula| formula.strip_prefix("val ")?.trim().parse().ok()).unwrap_or(usual)
+    }
+
+    /// The number `name` as a share, as it is.
+    pub fn of(&self, name: &str, usual: f64) -> f64 {
+        self.raw(name, usual) / 100_000.0
+    }
+
+    /// The number `name` as a length: a share, no more than `most`, of the shorter side.
+    pub fn length(&self, name: &str, usual: f64, most: f64) -> f64 {
+        self.share(name, usual, most) * self.width.min(self.height)
     }
 
     /// The number `name` as a share, no more than `most`.
@@ -44,9 +55,8 @@ impl Sizes<'_, '_> {
 }
 
 /// The outline of the ready-made shape a node of properties names, its frame being `width`
-/// by `height`: nodes of a closed path, in shares of the frame. `None` for a shape without
-/// an outline here.
-pub(super) fn outline(properties: Node<'_, '_>, width: f64, height: f64) -> Option<Vec<PathNode>> {
+/// by `height`: its paths, in shares of the frame. `None` for a shape that is not drawn.
+pub(super) fn outline(properties: Node<'_, '_>, width: f64, height: f64) -> Option<Vec<Piece>> {
     let preset = descendant(properties, A, "prstGeom")?;
     let sizes = Sizes { preset, width: width.max(1.0), height: height.max(1.0) };
     let name = preset.attribute("prst")?;
@@ -54,6 +64,8 @@ pub(super) fn outline(properties: Node<'_, '_>, width: f64, height: f64) -> Opti
         .map(|points| points.into_iter().map(corner).collect())
         .or_else(|| rounded(name, &sizes))
         .or_else(|| ring(name, &sizes))
+        .map(|nodes| vec![Piece { nodes, closed: true, filled: true, stroked: true }])
+        .or_else(|| super::drawings::pieces(name, &sizes))
 }
 
 /// A corner of a path.
@@ -190,12 +202,10 @@ fn rounded(name: &str, sizes: &Sizes<'_, '_>) -> Option<Vec<PathNode>> {
     Some(nodes)
 }
 
-/// The bands around a circle: a piece of a ring, and the round arrows of the cycles of
-/// SmartArt, whose band ends in a head.
+/// The round arrows of the cycles of SmartArt: a band around a circle that ends in a head.
 fn ring(name: &str, sizes: &Sizes<'_, '_>) -> Option<Vec<PathNode>> {
     let angle = |name: &str, usual: f64| (sizes.raw(name, usual) / 60_000.0).rem_euclid(360.0);
     let (from, to, thick, head) = match name {
-        "blockArc" => (angle("adj1", 10_800_000.0), angle("adj2", 0.0), sizes.share("adj3", 25_000.0, 0.5), 0.0),
         "circularArrow" => {
             let head = sizes.share("adj5", 12_500.0, 0.25);
             (angle("adj4", 10_800_000.0), angle("adj3", 20_457_681.0), sizes.share("adj1", 12_500.0, 0.25), head)
@@ -218,16 +228,14 @@ fn ring(name: &str, sizes: &Sizes<'_, '_>) -> Option<Vec<PathNode>> {
         (0.5 + radius * sx * cosine, 0.5 + radius * sy * sine)
     };
     let mut nodes = arc(from, sweep, outer, &at);
-    if head != 0.0 {
-        let middle = (outer + inner) / 2.0;
-        // The head is as long as it is wide, along the circle.
-        let ahead = (head / middle.max(0.05)).to_degrees();
-        nodes.extend([
-            corner(at(from + sweep, middle + head.abs())),
-            corner(at(from + sweep + ahead, middle)),
-            corner(at(from + sweep, middle - head.abs())),
-        ]);
-    }
+    let middle = (outer + inner) / 2.0;
+    // The head is as long as it is wide, along the circle.
+    let ahead = (head / middle.max(0.05)).to_degrees();
+    nodes.extend([
+        corner(at(from + sweep, middle + head.abs())),
+        corner(at(from + sweep + ahead, middle)),
+        corner(at(from + sweep, middle - head.abs())),
+    ]);
     nodes.extend(arc(from + sweep, -sweep, inner, &at));
     Some(nodes)
 }
@@ -264,18 +272,31 @@ pub(super) fn frame_size(properties: Node<'_, '_>) -> (f64, f64) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::xml::P;
     use super::*;
 
     /// The outline of a ready-made shape of 200 by 100, with some of its numbers.
     fn of(name: &str, guides: &str) -> Option<Vec<PathNode>> {
+        preset(name, guides, |root| outline(root, 200.0, 100.0)).map(|mut pieces| pieces.remove(0).nodes)
+    }
+
+    /// What `make` does with the numbers of a ready-made shape of 200 by 100.
+    pub fn sizes<R>(name: &str, guides: &str, make: impl Fn(&Sizes<'_, '_>) -> R) -> R {
+        preset(name, guides, |root| {
+            let preset = descendant(root, A, "prstGeom").expect("a shape");
+            make(&Sizes { preset, width: 200.0, height: 100.0 })
+        })
+    }
+
+    /// What `make` does with the properties of a ready-made shape.
+    fn preset<R>(name: &str, guides: &str, make: impl Fn(Node<'_, '_>) -> R) -> R {
         let text = format!(
             "<p:spPr xmlns:p=\"{P}\" xmlns:a=\"{A}\"><a:prstGeom prst=\"{name}\"><a:avLst>{guides}</a:avLst></a:prstGeom>\
              </p:spPr>"
         );
         let tree = roxmltree::Document::parse(&text).expect("well formed");
-        outline(tree.root_element(), 200.0, 100.0)
+        make(tree.root_element())
     }
 
     /// The points of an outline.

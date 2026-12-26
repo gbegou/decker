@@ -44,6 +44,12 @@ pub(super) fn axes(chart: &Chart, size: (f64, f64)) -> String {
         rows(&mut out, &series);
         helpers(&mut out, &plots);
     }
+    if series.iter().any(|series| series.written.is_some()) {
+        out.push_str(WRITTEN);
+        if !points {
+            out.push_str(PLACES);
+        }
+    }
     out.push_str(STEP);
     let legend = chart.legend && names.iter().any(|name| !name.is_empty());
     let room = room(chart, &series, size, legend);
@@ -64,6 +70,7 @@ pub(super) fn axes(chart: &Chart, size: (f64, f64)) -> String {
             drawn(&mut out, plot, &mut rank);
         }
     }
+    labels(&mut out, &plots, points);
     out.push_str("      },\n    )\n  })\n");
     if legend {
         out.push_str(LEGEND);
@@ -86,6 +93,41 @@ const STEP: &str = "\
   if least <= 0 { return auto }
   let power = calc.pow(10.0, calc.floor(calc.log(least)))
   (1, 2, 5, 10).map(times => times * power).find(step => step >= least * 0.999)
+}
+";
+
+/// The function that writes the values of a series on its bars or by its points.
+const WRITTEN: &str = "\
+// Writes values on the plot: each place is (across, up, value), `side` where the words are from there; `turns`: the
+// other way for a value under 0.
+#let write-values(places, side, digits: 4, percent: false, turns: false) = for (x, y, value) in places {
+  let shown = calc.round(if percent { value * 100 } else { value }, digits: digits)
+  let side = if turns and value < 0 { side.inv() } else { side }
+  let beside = (
+    top: bottom + center, bottom: top + center, right: left + horizon, left: right + horizon, center: center + horizon,
+  )
+  let words = pad(2.5pt, text(size: 0.9em)[#shown#if percent [%]])
+  draw.content((x, y), box(width: 0pt, height: 0pt, place(beside.at(repr(side)), words)))
+}
+// The end of an axis with `values`, with room over the highest for the words written there.
+#let headroom(values) = {
+  if values.len() == 0 { return auto }
+  calc.max(..values) + 0.12 * (calc.max(0, ..values) - calc.min(0, ..values))
+}
+";
+
+/// The function that finds where the values of a column of the table are written.
+const PLACES: &str = "\
+// Where the values of the column `k` are written, with those of the columns `from` to `to`, side by side (`how` is
+// \"apart\") or on one another (\"stacked\", or \"shares\" of a hundred): at the end of each, or `at` a share of it.
+#let places(from, k, to, how, at: 1, bars: false, across: false) = {
+  data.enumerate().filter(((i, row)) => row.at(k) != none).map(((i, row)) => {
+    let sum(from, to) = row.slice(from, to).filter(v => v != none).sum(default: 0)
+    let up = at * row.at(k) + if how == \"apart\" { 0 } else { sum(from, k) }
+    let up = if how == \"shares\" { 100 * up / calc.max(sum(from, to + 1), 1e-9) } else { up }
+    let along = i + if bars and how == \"apart\" { (k - (from + to) / 2) * 0.7 / (to - from + 1) } else { 0 }
+    if across { (up, along, row.at(k)) } else { (along, up, row.at(k)) }
+  })
 }
 ";
 
@@ -307,6 +349,13 @@ fn options(out: &mut String, chart: &Chart, plots: &[Plot], room: &Room, points:
         own.grid &= !second;
         let spread = spread(&own, &read_there, plots, room.marks, points);
         axis(out, &name, &own, shares, &spread);
+        let over = read_there
+            .iter()
+            .any(|plot| plot.grouping == Grouping::Apart && plot.series.iter().any(|series| series.written.is_some()));
+        if over && own.maximum.is_none() && !own.logarithmic {
+            // Room for the value written over the highest one.
+            let _ = writeln!(out, "      {name}-max: headroom(({})),", numbers(&own, &read_there, plots, points));
+        }
     }
 }
 
@@ -326,6 +375,11 @@ fn spread(axis: &Axis, plots: &[&Plot], all: &[Plot], marks: usize, points: bool
     if plots.iter().any(|plot| plot.grouping == Grouping::Shares) {
         return format!("step((0, 100), {marks})");
     }
+    format!("step(({}), {marks})", numbers(axis, plots, all, points))
+}
+
+/// The numbers read on the axis of `plots`, some of `all`, as the inside of a list of Typst.
+fn numbers(axis: &Axis, plots: &[&Plot], all: &[Plot], points: bool) -> String {
     let mut lists = known(axis);
     if points {
         lists.push_str("..data.join().map(point => point.at(1)), ");
@@ -340,7 +394,7 @@ fn spread(axis: &Axis, plots: &[&Plot], all: &[Plot], marks: usize, points: bool
             first = last + 1;
         }
     }
-    format!("step(({}), {marks})", lists.trim_end())
+    lists.trim_end().to_string()
 }
 
 /// About how many marks fit a side of `length` points, each `mark` points wide.
@@ -443,6 +497,62 @@ fn dots(out: &mut String, plot: &Plot, rank: &mut usize) {
         let at = *rank - 1;
         *rank += 1;
         line(out, &format!("data.at({at})"), series, at, false, axes);
+    }
+}
+
+/// The values written on the series that ask for it, over all that is drawn: at the end of bars that stand side by side,
+/// in the middle of those on one another and of areas, and by the points of a line, on the side the file says.
+fn labels(out: &mut String, plots: &[Plot], points: bool) {
+    let mut first = 1;
+    for plot in plots {
+        let last = first + plot.series.len() - 1;
+        for (at, series) in plot.series.iter().enumerate().filter(|(_, series)| series.written.is_some()) {
+            let bars = plot.kind == Kind::Bars;
+            let inside = plot.kind == Kind::Areas
+                || bars && (plot.grouping != Grouping::Apart || matches!(&*series.side, "ctr" | "inEnd" | "inBase"));
+            let side = match &*series.side {
+                _ if inside => "center",
+                _ if bars => {
+                    if plot.across {
+                        "right"
+                    } else {
+                        "top"
+                    }
+                }
+                "t" => "top",
+                "b" => "bottom",
+                "l" => "left",
+                "ctr" => "center",
+                _ => "right",
+            };
+            let column = first + at;
+            let places = if points {
+                format!("data.at({}).map(((x, y)) => (x, y, y))", column - 1)
+            } else {
+                let how = match plot.grouping {
+                    Grouping::Apart => "apart",
+                    Grouping::Stacked => "stacked",
+                    Grouping::Shares => "shares",
+                };
+                let mut options = String::new();
+                for (option, said) in [(", at: 0.5", inside), (", bars: true", bars), (", across: true", plot.across)] {
+                    options.push_str(if said { option } else { "" });
+                }
+                format!("places({first}, {column}, {last}, \"{how}\"{options})")
+            };
+            let mut options = String::from(side);
+            if let Some(digits) = series.format.digits {
+                let _ = write!(options, ", digits: {digits}");
+            }
+            for (option, said) in [(", percent: true", series.format.percent), (", turns: true", bars && !inside)] {
+                options.push_str(if said { option } else { "" });
+            }
+            let own = if plot.second { "2" } else { "" };
+            let axes = if plot.across { format!("(\"x{own}\", \"y\")") } else { format!("(\"x\", \"y{own}\")") };
+            let _ =
+                writeln!(out, "        plot.annotate(axes: {axes}, resize: false, write-values({places}, {options}))");
+        }
+        first = last + 1;
     }
 }
 

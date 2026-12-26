@@ -46,6 +46,13 @@ pub(super) struct RunDefaults {
     pub bold: bool,
 }
 
+/// The direction a paragraph says in the file: that of its first letter, but for one from the left, which is said by
+/// nothing unless its letters say otherwise.
+pub(super) fn direction(paragraph: &Paragraph) -> Option<bool> {
+    let rtl = paragraph.is_rtl();
+    (rtl || paragraph.text.is_rtl()).then_some(rtl)
+}
+
 impl Writer<'_> {
     /// A text body: `tag` is `p:txBody` for a shape, `a:txBody` for a cell.
     pub(super) fn body(&mut self, part: &mut Part, tag: &str, body: &TextBody) -> String {
@@ -75,7 +82,7 @@ impl Writer<'_> {
         let runs = self.runs(part, &paragraph.text, &defaults);
         let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &defaults));
         let mark = |level| part.list.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
-        let rtl = paragraph.text.is_rtl();
+        let rtl = direction(paragraph);
         let own = paragraph.mark.clone();
         let sign = numbers.or_else(|| paragraph.bullet.map(|level| bullet(&own.unwrap_or_else(|| mark(level)))));
         format!(

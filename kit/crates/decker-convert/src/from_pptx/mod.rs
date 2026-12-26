@@ -86,9 +86,11 @@
 mod backgrounds;
 mod builds;
 mod charts;
+mod drawings;
 mod lists;
 mod master;
 mod outline;
+mod pen;
 mod pictures;
 mod presets;
 mod shapes;
@@ -162,6 +164,8 @@ struct Reader<'p> {
     said: BTreeSet<&'static str>,
     /// How the texts that fill no placeholder are aligned (`p:defaultTextStyle`).
     free: Option<Align>,
+    /// Whether those texts are written from the right, when the file says.
+    free_rtl: Option<bool>,
     /// Whether the text being read is in the place of the slide's number, where decker counts by itself.
     in_number: bool,
 }
@@ -280,7 +284,8 @@ pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
     // The properties come first: the language of the presentation tells which runs have a
     // language of their own.
     reader.properties();
-    reader.free = master::aligned(xml::child(tree.root_element(), xml::P, "defaultTextStyle"));
+    let usual = xml::child(tree.root_element(), xml::P, "defaultTextStyle");
+    (reader.free, reader.free_rtl) = (master::aligned(usual), master::written_from_the_right(usual));
     reader.presentation_part(tree.root_element());
     Ok(Imported { presentation: reader.presentation, files: reader.files, diagnostics: reader.diagnostics })
 }
@@ -329,6 +334,7 @@ impl<'p> Reader<'p> {
             diagnostics: Vec::new(),
             said: BTreeSet::new(),
             free: None,
+            free_rtl: None,
             in_number: false,
         }
     }

@@ -252,3 +252,17 @@ fn hebrew_goes_from_the_right_to_the_left() {
     let start = found.element(id).unwrap().caret(&Position::paragraph(id, 0, 0)).unwrap().x;
     assert!(start < RECT.x + 200.0 && start > RECT.x + 40.0, "{start}");
 }
+
+#[test]
+fn a_paragraph_may_say_which_way_it_goes() {
+    // "The equations of Navier", in Arabic, started by the name: the file says the way, not the first letter.
+    let mut body = TextBody::plain(&["Navier معادلات", "Navier معادلات"]);
+    body.paragraphs[0].rtl = Some(true);
+    let (presentation, slide, id) = one(ElementKind::Text(TextBox { body, ..TextBox::default() }), 0.0);
+    let found = letters(&presentation, slide);
+    let element = found.element(id).unwrap();
+    let x = |paragraph, offset| element.caret(&Position::paragraph(id, paragraph, offset)).unwrap().x;
+    assert!(x(0, 14) < x(0, 8) && x(0, 8) < x(0, 1), "the Arabic word is at the left of the name");
+    assert!(x(0, 1) > RECT.x + RECT.width / 2.0, "at the right of the box");
+    assert!(x(1, 1) < x(1, 8) && x(1, 1) < RECT.x + 50.0, "without a word of the file it starts at the left");
+}

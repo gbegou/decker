@@ -134,9 +134,23 @@ struct Series {
     smooth: bool,
     /// Whether its values are written on it: as shares, or as they are.
     written: Option<Written>,
+    /// How the numbers are written.
+    format: Format,
+    /// On which side of its point a value is written, by the letter of Office (`t`, `ctr`, `outEnd`); empty for the
+    /// usual one.
+    side: String,
 }
 
-/// How the values of a pie are written on its slices.
+/// How a chart writes its numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Format {
+    /// As percentages.
+    percent: bool,
+    /// Rounded to so many digits after the point; `None` for as many as there are, up to four.
+    digits: Option<u8>,
+}
+
+/// How the values of a series are written on it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Written {
     /// As percentages of the whole.

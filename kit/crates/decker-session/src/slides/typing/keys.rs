@@ -2,7 +2,7 @@
 
 use decker_doc::word_boundary;
 use decker_slides::edit::{Command, EditError, Position, Selection};
-use decker_slides::{ElementId, ElementKind, Part};
+use decker_slides::{ElementId, ElementKind, Paragraph, Part};
 use decker_text::Text;
 
 use crate::open::Key;
@@ -36,13 +36,26 @@ impl OpenPresentation {
         Ok(false)
     }
 
+    /// Whether the text at a place is written from the right to the left.
+    fn is_rtl(&self, at: &Position) -> bool {
+        let body = self.presentation.element(at.element).and_then(|element| match &element.kind {
+            ElementKind::Text(text_box) => Some(&text_box.body),
+            ElementKind::Shape(shape) => Some(&shape.body),
+            _ => None,
+        });
+        match (&at.part, body) {
+            (Part::Paragraph(rank), Some(body)) => body.paragraphs.get(*rank).is_some_and(Paragraph::is_rtl),
+            _ => self.text_of(at).is_some_and(Text::is_rtl),
+        }
+    }
+
     /// Where the left and right arrows go: a place, a word, or into the next text of
     /// the element. Without Shift, an arrow on selected text goes to its end on the
     /// side of the arrow.
     fn sideways(&mut self, focus: &Position, forward: bool, extend: bool, word: bool) -> Option<Position> {
         let text = self.text_of(focus)?;
         // In Arabic or Hebrew the text goes on to the left.
-        let forward = forward != text.is_rtl();
+        let forward = forward != self.is_rtl(focus);
         if let (Ok((first, last)), false) = (self.selection.text_range(), extend) {
             if first != last {
                 return Some(if forward { last } else { first });

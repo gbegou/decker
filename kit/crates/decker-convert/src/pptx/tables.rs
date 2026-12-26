@@ -15,7 +15,7 @@ use decker_text::Text;
 use super::elements::Placed;
 use super::lists::{automatic_numbers, bullet, paragraph_properties};
 use super::markup::{emu, frame, hundredths, solid, Orientation};
-use super::text::RunDefaults;
+use super::text::{direction, RunDefaults};
 use super::{Part, Writer};
 
 impl Writer<'_> {
@@ -116,13 +116,13 @@ impl Writer<'_> {
             let runs = self.runs(part, text, defaults);
             return format!(
                 "<a:p>{}{runs}{end}</a:p>",
-                paragraph_properties(Some(align), text.is_rtl(), None, (room, room))
+                paragraph_properties(Some(align), text.is_rtl().then_some(true), None, (room, room))
             );
         }
         let numbers = automatic_numbers(&body);
         let mut out = String::new();
         for (paragraph, numbers) in body.paragraphs.iter().zip(numbers) {
-            let rtl = paragraph.text.is_rtl();
+            let rtl = direction(paragraph);
             let runs = self.runs(part, &paragraph.text, defaults);
             let sign = numbers.or_else(|| Some(bullet(paragraph.mark.as_deref().unwrap_or_default())));
             let properties = paragraph_properties(Some(align), rtl, paragraph.bullet.zip(sign), (room, room));

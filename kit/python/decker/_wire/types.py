@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "740ce86f1d814553"
+SCHEMA_FINGERPRINT = "dda73584b62d4037"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4560,6 +4560,11 @@ class ParagraphChange_Mark(t.TypedDict):
     value: t.Optional[str]
 
 
+class ParagraphChange_Direction(t.TypedDict):
+    type: t.Literal["Direction"]
+    value: t.Optional[bool]
+
+
 class ParagraphChange_Size(t.TypedDict):
     type: t.Literal["Size"]
     value: t.Optional[float]
@@ -4570,7 +4575,7 @@ class ParagraphChange_Font(t.TypedDict):
     value: t.Optional[str]
 
 
-ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Numbers", "ParagraphChange_Start", "ParagraphChange_Mark", "ParagraphChange_Size", "ParagraphChange_Font"]
+ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Numbers", "ParagraphChange_Start", "ParagraphChange_Mark", "ParagraphChange_Direction", "ParagraphChange_Size", "ParagraphChange_Font"]
 
 
 class Part_Body(t.TypedDict):
@@ -6404,6 +6409,7 @@ class _SlideParagraph_Optional(t.TypedDict, total=False):
     font: t.Optional[str]
     mark: t.Optional[str]
     numbers: t.Optional[str]
+    rtl: t.Optional[bool]
     size: t.Optional[float]
     start: t.Optional[int]
 

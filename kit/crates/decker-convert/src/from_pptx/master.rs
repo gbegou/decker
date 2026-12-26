@@ -47,6 +47,8 @@ pub(super) struct Spot {
     pub rect: Option<Rect>,
     /// The style of its text.
     pub style: PlaceholderStyle,
+    /// Whether its text is written from the right, when it says (`rtl`).
+    pub rtl: Option<bool>,
 }
 
 impl Spot {
@@ -127,6 +129,8 @@ struct TextStyles {
     body: PlaceholderStyle,
     /// For the rest: the theme's own size, color and font.
     other: PlaceholderStyle,
+    /// Whether the text of each is written from the right, when they say.
+    rtl: [Option<bool>; 3],
 }
 
 impl TextStyles {
@@ -138,12 +142,27 @@ impl TextStyles {
             _ => &self.other,
         }
     }
+
+    /// Whether the text of a kind of placeholder is written from the right.
+    fn rtl(&self, kind: &str) -> Option<bool> {
+        let [title, body, other] = self.rtl;
+        match kind {
+            "title" => title,
+            "body" | "subTitle" => body,
+            _ => other,
+        }
+    }
 }
 
 /// The placeholder of a layout, with the place and the look of the master's of its kind where it says none.
 fn over_master(spot: &Spot, of_master: &[Spot]) -> Spot {
     match of_master.iter().find(|base| base.kind == spot.kind) {
-        Some(base) => Spot { rect: spot.rect.or(base.rect), style: spot.style.over(&base.style), ..spot.clone() },
+        Some(base) => Spot {
+            rect: spot.rect.or(base.rect),
+            style: spot.style.over(&base.style),
+            rtl: spot.rtl.or(base.rtl),
+            ..spot.clone()
+        },
         None => spot.clone(),
     }
 }
@@ -307,7 +326,8 @@ impl Reader<'_> {
             if style.font.as_deref().is_some_and(|font| font.starts_with('+')) {
                 style.font = None;
             }
-            spots.push(Spot { kind, index, name, rect, style });
+            let rtl = child(node, P, "txBody").and_then(|body| written_from_the_right(child(body, A, "lstStyle")));
+            spots.push(Spot { kind, index, name, rect, style, rtl });
         }
         (spots, others)
     }
@@ -364,7 +384,7 @@ fn whole(spots: Vec<Spot>, styles: &TextStyles) -> Vec<Spot> {
         let mut style = spot.style.over(styles.of(&spot.kind));
         // "The font of the headings", "of the rest": that of the theme, which needs no name.
         style.font = style.font.filter(|font| !font.starts_with('+'));
-        Spot { style, ..spot }
+        Spot { style, rtl: spot.rtl.or(styles.rtl(&spot.kind)), ..spot }
     };
     spots.into_iter().map(whole).collect()
 }
@@ -463,6 +483,11 @@ pub(super) fn aligned(list: Option<Node<'_, '_>>) -> Option<Align> {
     child(list?, A, "lvl1pPr")?.attribute("algn").map(align)
 }
 
+/// Whether a list style has its first level written from the right to the left; `None` when it does not say.
+pub(super) fn written_from_the_right(list: Option<Node<'_, '_>>) -> Option<bool> {
+    on(child(list?, A, "lvl1pPr")?, "rtl")
+}
+
 /// The style a level of a list style gives (`a:lvl1pPr`): alignment, bullets, and the
 /// size, boldness, color and font of its characters (`a:defRPr`). A font that names the
 /// theme's (`+mn-lt`) is kept as written, for the caller to resolve.
@@ -517,7 +542,12 @@ fn list_style(list: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
 fn text_styles(root: Node<'_, '_>, scheme: &Scheme) -> TextStyles {
     let Some(styles) = child(root, P, "txStyles") else { return TextStyles::default() };
     let first = |tag: &str| child(styles, P, tag).map(|style| list_style(style, scheme)).unwrap_or_default();
-    TextStyles { title: first("titleStyle"), body: first("bodyStyle"), other: first("otherStyle") }
+    TextStyles {
+        title: first("titleStyle"),
+        body: first("bodyStyle"),
+        other: first("otherStyle"),
+        rtl: ["titleStyle", "bodyStyle", "otherStyle"].map(|tag| written_from_the_right(child(styles, P, tag))),
+    }
 }
 
 /// Whether a font scheme says the fonts of a talk. Office's own, Calibri, does too in a file of

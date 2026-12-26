@@ -93,17 +93,20 @@ pub(super) const BOX_INDENTS: (f64, f64) = (27.0, 36.0);
 /// `indents` are the room of the sign and that of a level, in points.
 pub(super) fn paragraph_properties(
     align: Option<Align>,
-    rtl: bool,
+    rtl: Option<bool>,
     point: Option<(u8, String)>,
     indents: (f64, f64),
 ) -> String {
-    let align = match align.unwrap_or(if rtl { Align::Right } else { Align::Left }) {
+    let align = match align.unwrap_or(if rtl == Some(true) { Align::Right } else { Align::Left }) {
         Align::Left => "l",
         Align::Center => "ctr",
         Align::Right => "r",
     };
     // A paragraph written from the right has its sign and its indents there.
-    let align = if rtl { format!("{align}\" rtl=\"1") } else { align.to_string() };
+    let align = match rtl {
+        Some(rtl) => format!("{align}\" rtl=\"{}", u8::from(rtl)),
+        None => align.to_string(),
+    };
     match point {
         Some((level, sign)) => {
             let margin = emu(indents.0 + indents.1 * f64::from(level));

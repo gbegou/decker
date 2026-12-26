@@ -49,6 +49,9 @@ pub struct Paragraph {
     /// before it, and without a level it says nothing.
     #[serde(default)]
     pub mark: Option<String>,
+    /// Whether it is written from the right to the left; `None` for as its first letter says
+    /// ([`Text::is_rtl`]).
+    pub rtl: Option<bool>,
     /// The size of its characters, in points; `None` for the size of the theme.
     pub size: Option<f64>,
     /// The font of its characters; `None` for the font of the theme.
@@ -56,6 +59,11 @@ pub struct Paragraph {
 }
 
 impl Paragraph {
+    /// Whether it is written from the right to the left.
+    pub fn is_rtl(&self) -> bool {
+        self.rtl.unwrap_or_else(|| self.text.is_rtl())
+    }
+
     /// A paragraph of plain text, with nothing of its own.
     pub fn plain(text: &str) -> Paragraph {
         Paragraph { text: Text::plain(text), ..Paragraph::default() }

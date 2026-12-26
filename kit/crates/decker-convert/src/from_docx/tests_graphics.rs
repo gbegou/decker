@@ -76,12 +76,17 @@ fn choice(new: &str, old: &str) -> String {
 
 /// Reads a body, with the parts of the chart and of the diagram, its texts being `texts`.
 fn import(body: &str, texts: &str) -> Imported {
+    import_with(body, texts, SHAPES)
+}
+
+/// The same, with other shapes for the diagram.
+fn import_with(body: &str, texts: &str, shapes: &str) -> Imported {
     let extra = [
         ("word/_rels/document.xml.rels", RELATIONSHIPS),
         ("word/theme/theme1.xml", THEME),
         ("word/charts/chart1.xml", CHART),
         ("word/diagrams/data1.xml", texts),
-        ("word/diagrams/drawing1.xml", SHAPES),
+        ("word/diagrams/drawing1.xml", shapes),
     ];
     read(&docx(body, &extra)).expect("read")
 }
@@ -179,4 +184,34 @@ fn a_text_box_is_paragraphs_after_its_paragraph() {
     );
     assert_eq!(figure.caption.to_plain(), "In a box.");
     assert_eq!((blocks.len(), codes(&imported)), (4, vec!["docx.text-box"]));
+}
+
+#[test]
+fn the_words_of_a_diagram_stand_where_it_says() {
+    let words = |place: &str| {
+        let shapes = SHAPES.replace("</dsp:txBody>", &format!("</dsp:txBody><dsp:txXfrm{place}</dsp:txXfrm>"));
+        let imported = import_with(&p("", &format!("<w:r>{}</w:r>", diagram())), &texts(EXTENSION), &shapes);
+        let file = imported.files.iter().find(|file| file.name.ends_with("/presentation.toml")).expect("a drawing");
+        let text = String::from_utf8(file.content.clone()).expect("text");
+        let drawing = decker_slides::format::read(&text, &Default::default()).expect("a presentation");
+        let elements = &drawing.slides()[0].elements;
+        elements
+            .iter()
+            .map(|element| match &element.kind {
+                ElementKind::Shape(shape) => (shape.body.to_plain(), element.attrs.rect.x, element.attrs.rotation),
+                ElementKind::Text(own) => (own.body.to_plain(), element.attrs.rect.x, element.attrs.rotation),
+                other => panic!("{other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let plain = |text: &str, x: f64, turned: f64| (text.to_string(), x, turned);
+    // Beside the shape: a text of its own.
+    let beside = "><a:off x=\"3937000\" y=\"127000\"/><a:ext cx=\"1016000\" cy=\"1270000\"/>";
+    assert_eq!(words(beside), [plain("", 100.0, 0.0), plain("Plan", 310.0, 0.0)]);
+    // Turned on it.
+    let turned = " rot=\"5400000\"><a:off x=\"1270000\" y=\"127000\"/><a:ext cx=\"2540000\" cy=\"1270000\"/>";
+    assert_eq!(words(turned), [plain("", 100.0, 0.0), plain("Plan", 100.0, 90.0)]);
+    // On the shape, but for its margins: they stay in it.
+    let inside = "><a:off x=\"1295400\" y=\"152400\"/><a:ext cx=\"2489200\" cy=\"1219200\"/>";
+    assert_eq!(words(inside), [plain("Plan", 100.0, 0.0)]);
 }

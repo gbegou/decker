@@ -118,8 +118,10 @@ fn of_paint(paint: Paint) -> Option<u32> {
 /// The format an element needs, with all it holds.
 fn of_element(element: &Element) -> Option<u32> {
     let numbered = |body: &TextBody| {
-        let numbered =
-            body.paragraphs.iter().any(|own| own.numbers.is_some() || own.start.is_some() || own.mark.is_some());
+        let numbered = body
+            .paragraphs
+            .iter()
+            .any(|own| own.numbers.is_some() || own.start.is_some() || own.mark.is_some() || own.rtl.is_some());
         numbered.then_some(super::FORMAT)
     };
     let mut needed = match &element.kind {
@@ -313,6 +315,7 @@ fn paragraphs(body: &TextBody) -> Vec<ParagraphRecord> {
         numbers: paragraph.numbers.clone(),
         start: paragraph.start,
         mark: paragraph.mark.clone(),
+        rtl: paragraph.rtl,
         size: paragraph.size,
         font: paragraph.font.clone(),
     };

@@ -165,6 +165,7 @@ fn body() -> TextBody {
         numbers: Some("a)".into()),
         start: Some(3),
         mark: Some("→".into()),
+        rtl: Some(true),
     };
     TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: Some(VerticalAlign::Bottom), shrink: true }
 }
