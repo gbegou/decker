@@ -163,7 +163,8 @@
     const why = report.duplicates.map((one) =>
       say("bibliography.reportSame", { key: one.key, of: one.of, why: say(`bibliography.why.${one.reason}`) }),
     );
-    return [importLine(report), ...why].join(" ");
+    const taken = report.renamed.map(([taken, key]) => say("bibliography.reportTaken", { taken, key }));
+    return [importLine(report), ...taken, ...why].join(" ");
   }
 
   async function save(entry: BibEntryEdit): Promise<void> {
@@ -261,7 +262,7 @@
   /** Copies into the document the cited entries it lacks and the library has. */
   async function addMissing(): Promise<void> {
     await change(async () => {
-      const done = await document.changeBibEntries({ type: "FromLibrary", value: { keys: missing, replace: false, cite: false } });
+      const done = await document.changeBibEntries({ type: "FromLibrary", value: { keys: missing, clash: "Ask", cite: false } });
       await refresh(false);
       return say("library.added", { keys: done.copied.join(", ") });
     });
@@ -279,7 +280,7 @@
   /** Takes the library's version of an entry of the document. */
   async function update(entry: BibEntryRow): Promise<void> {
     await change(async () => {
-      await document.changeBibEntries({ type: "FromLibrary", value: { keys: [entry.key], replace: true, cite: false } }, entry.file);
+      await document.changeBibEntries({ type: "FromLibrary", value: { keys: [entry.key], clash: "Replace", cite: false } }, entry.file);
       await refresh(false);
       return null;
     });
@@ -323,7 +324,7 @@
       {/if}
       <!-- A form is made for one entry: another entry is another form, never the same one refilled. -->
       {#key editing}
-      <BibEntryForm bind:this={form} entry={editing.entry} old={editing.old} keywords={editing.keywords} {known} separator={entries?.separator} taken={keys.filter((key) => key !== editing?.old)} onsave={(entry) => void save(entry)} oncancel={() => ((leaving = null), (editing = null))} />
+      <BibEntryForm bind:this={form} entry={editing.entry} old={editing.old} keywords={editing.keywords} {known} separator={entries?.separator} taken={keys.filter((key) => key !== editing?.old)} makeKey={(entry) => document.makeKey(entry, editing?.old ?? null)} makesKey={editing.old === null} onsave={(entry) => void save(entry)} oncancel={() => ((leaving = null), (editing = null))} />
       {/key}
     {/if}
   {/snippet}

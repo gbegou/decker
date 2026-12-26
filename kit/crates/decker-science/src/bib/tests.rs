@@ -42,7 +42,6 @@ fn the_entries_of_a_file_are_read_with_their_fields() {
     assert_eq!(lamport.first_author(), "Lamport");
     let knuth = bib.entry("knuth1984").unwrap();
     assert_eq!(knuth.first_author(), "Knuth");
-    assert_eq!(knuth.suggested_key(), "knuth1984");
     assert!(knuth.fields.iter().any(|f| f.name == "publisher" && f.raw), "a concatenation is kept as written");
 }
 

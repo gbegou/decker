@@ -30,7 +30,7 @@
 //! | `source.rs`, `render.rs`, `import.rs` | [`BibSource`]: a file edited without touching what is not edited, and importing into it |
 //! | `keywords.rs` | [`Keywords`]: the `keywords` field, near-duplicates, [`BibSource::change_keyword`] |
 //! | `identity.rs` | [`Known`], [`duplicates`]: records of the same work |
-//! | `patterns.rs` | [`key_by`]: citation keys made by a pattern |
+//! | `patterns.rs` | [`KeyRule`]: citation keys made by a pattern, and what tells two apart |
 //! | `personal.rs` | the person's summary and files of an entry, which a document does not get |
 //! | `ris.rs` | reading RIS |
 //! | `strings.rs` | the abbreviations of a file, written out in an entry that leaves it |
@@ -74,18 +74,16 @@ mod tests;
 mod typst;
 mod verbatim;
 
-use unicode_normalization::UnicodeNormalization;
-
 pub use identity::{duplicates, Known};
 pub use import::{Duplicate, DuplicateReason, ImportReport};
 pub use keys::bib_keys;
 pub use keywords::{count_keywords, fold, keywords_of, near_duplicates, normal_form, Keywords};
-pub use patterns::{is_key_pattern, key_by, KEY_PARTS, KEY_PATTERN};
+pub use patterns::{is_key_pattern, key_by, KeyClash, KeyRule, KEY_PARTS, KEY_PATTERN, KEY_PATTERNS};
 pub use personal::{is_private, PRIVATE_FIELDS};
 pub use plain::plain;
 pub use source::BibSource;
 pub use strings::Abbreviations;
-pub use verbatim::same_entry;
+pub use verbatim::{same_content, same_entry};
 
 /// One field of an entry.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -193,19 +191,6 @@ impl BibEntry {
     pub fn year(&self) -> String {
         let written = self.get("year").or_else(|| self.get("date")).unwrap_or("");
         written.chars().filter(char::is_ascii_digit).take(4).collect()
-    }
-
-    /// A key from the first author and the year (`knuth1984`), ASCII only; `entry` for an
-    /// entry with neither.
-    pub fn suggested_key(&self) -> String {
-        // `nfd` takes a letter and its accent apart: "Müller" gives "muller", not "mller".
-        let author: String = self.first_author().nfd().filter(char::is_ascii_alphanumeric).collect();
-        let key = format!("{}{}", author.to_lowercase(), self.year());
-        if key.is_empty() {
-            "entry".into()
-        } else {
-            key
-        }
     }
 }
 

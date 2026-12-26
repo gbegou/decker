@@ -154,22 +154,6 @@ export function withKind(edit: BibEntryEdit, kind: string): BibEntryEdit {
   return { ...edit, kind };
 }
 
-/** The first family name of an author field: "Knuth, Donald" and "Donald Knuth" both give "Knuth". */
-export function familyName(authors: string): string {
-  const first = authors.split(/\s+and\s+/)[0]?.trim() ?? "";
-  const family = first.includes(",") ? (first.split(",")[0] ?? "") : (first.split(/\s+/).pop() ?? "");
-  return family.normalize("NFD").replace(/[^A-Za-z0-9]/g, "");
-}
-
-/** A key from the first author and the year (`knuth1984`), a letter added until it is free. */
-export function suggestKey(edit: BibEntryEdit, taken: string[]): string {
-  const year = valueOf(edit, "year").replace(/\D/g, "").slice(0, 4);
-  const base = (familyName(valueOf(edit, "author") || valueOf(edit, "editor")).toLowerCase() + year) || "entry";
-  if (!taken.includes(base)) return base;
-  const letter = [..."abcdefghijklmnopqrstuvwxyz"].find((one) => !taken.includes(base + one));
-  return letter ? base + letter : `${base}-new`;
-}
-
 /** Whether a key can be used: not empty, no space, comma, brace, quote… */
 export function isUsableKey(key: string): boolean {
   return key !== "" && !/[\s,{}()"#%'=~\\]/.test(key);

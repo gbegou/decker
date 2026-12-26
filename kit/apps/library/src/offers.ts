@@ -3,7 +3,7 @@
 // copies when several entries are made one. The window shows it beside the entry (FieldReview).
 
 import { compared, mergedFields, takenOf, type Comparison } from "$ui/library/browse";
-import type { OpenLibrary } from "$ui/library/open.svelte";
+import type { OpenLibrary, TakenEntry } from "$ui/library/open.svelte";
 import type { LibraryProposal } from "$ui/wire/LibraryProposal";
 import type { BibEntryRow } from "$ui/wire/BibEntryRow";
 import type { BibEntryEdit } from "$ui/wire/BibEntryEdit";
@@ -20,8 +20,8 @@ export interface Offer {
   rows: Comparison[];
   kind: { now: string; value: string } | null;
   apply: string;
-  /** Takes what was chosen; gives the key of the entry written. */
-  take: (rows: Comparison[], kind: string | null) => Promise<string | null>;
+  /** Takes what was chosen; gives the entry written. */
+  take: (rows: Comparison[], kind: string | null) => Promise<TakenEntry>;
   /** What leaving it means, for a proposal: it is answered with a no. */
   leave?: () => Promise<void>;
 }
@@ -77,7 +77,7 @@ export function mergeOffer(library: OpenLibrary, entries: BibEntryRow[]): Offer 
       const fields = [...into.fields.filter((field) => !names.has(field.name)), ...taken];
       const entry = { kind: into.kind, key: into.key, fields };
       await library.changeBibEntries({ type: "Merge", value: { into: into.key, from: others.map((other) => other.key), entry } });
-      return into.key;
+      return { key: into.key, taken: null };
     },
   };
 }

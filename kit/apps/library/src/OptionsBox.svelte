@@ -1,12 +1,13 @@
 <!--
   The person's choices about their libraries: what they look for in a paper (their research
-  profile, read by an assistant they connect), the pattern of the citation keys, and whether DOIs
+  profile, read by an assistant they connect), how the citation keys are made, and whether DOIs
   may be looked up.
 -->
 <script lang="ts">
   import Icon from "$ui/icons/Icon.svelte";
   import { libraryOptions } from "$ui/library/open.svelte";
   import { dialog } from "$ui/parts/dialog";
+  import type { KeyClash } from "$ui/wire/KeyClash";
   import type { ManagerOptions } from "$ui/wire/ManagerOptions";
   import type { LibraryKind } from "$ui/wire/LibraryKind";
   import { say } from "$ui/words/words";
@@ -25,16 +26,20 @@
   // svelte-ignore state_referenced_locally
   let profile = $state(structuredClone(options.profile));
   // svelte-ignore state_referenced_locally
-  let pattern = $state(options.key_pattern);
+  let rule = $state(structuredClone(options.key_rule));
   // svelte-ignore state_referenced_locally
   let mayLookUp = $state(options.may_look_up);
   let failed = $state("");
+
+  const CLASHES: KeyClash[] = ["TitleWord", "Letter"];
+  /** The ready-made pattern that is chosen; empty for one of the person's own. */
+  const known = $derived(options.key_patterns.some(([pattern]) => pattern === rule.pattern.trim()) ? rule.pattern.trim() : "");
 
   async function save(): Promise<void> {
     try {
       const focus = profile.focus.filter((one) => one.keyword.trim() !== "" && one.text.trim() !== "");
       await libraryOptions(backend, { type: "SetProfile", value: { text: profile.text, focus: $state.snapshot(focus) } });
-      await libraryOptions(backend, { type: "SetKeyPattern", value: pattern.trim() });
+      await libraryOptions(backend, { type: "SetKeyRule", value: { ...$state.snapshot(rule), pattern: rule.pattern.trim() } });
       ondone(await libraryOptions(backend, { type: "AllowLookUp", value: { allowed: mayLookUp } }));
     } catch (error) {
       failed = error instanceof Error ? error.message : String(error);
@@ -64,8 +69,18 @@
     {#if kind === "Bibliography"}
       <section>
         <h3><label for="pattern">{say("manager.keyPattern")}</label></h3>
-        <input id="pattern" class="code" bind:value={pattern} spellcheck="false" />
+        <select aria-label={say("manager.keyPatterns")} value={known} onchange={(event) => (rule.pattern = event.currentTarget.value || rule.pattern)}>
+          {#each options.key_patterns as [pattern, example] (pattern)}<option value={pattern}>{example}</option>{/each}
+          <option value="">{say("manager.keyPattern.own")}</option>
+        </select>
+        <input id="pattern" class="code" bind:value={rule.pattern} spellcheck="false" />
         <p class="hint">{say("manager.keyPatternHint", { parts: options.key_parts.map((part) => `[${part}]`).join(" ") })}</p>
+        <label class="line">{say("manager.keyClash")}
+          <select bind:value={rule.clash}>
+            {#each CLASHES as clash (clash)}<option value={clash}>{say(`manager.keyClash.${clash}`)}</option>{/each}
+          </select>
+        </label>
+        <p class="hint">{say("manager.keyClashHint")}</p>
       </section>
       <section>
         <h3>{say("manager.network")}</h3>
@@ -119,6 +134,11 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+  }
+  .line {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
   }
   .code {
     font-family: var(--mono);

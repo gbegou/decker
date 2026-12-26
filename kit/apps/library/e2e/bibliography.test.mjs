@@ -150,7 +150,7 @@ test("a new entry gets a key by the pattern; several are given a keyword, rename
   await form.getByLabel("Title *").fill("A new tide");
   await form.getByLabel("Year").fill("2020");
   await form.getByRole("button", { name: "Save" }).click();
-  await entry(page, "noe2020").waitFor();
+  await entry(page, "noe2020new").waitFor();
   await inList(page);
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+ArrowDown");
@@ -158,12 +158,46 @@ test("a new entry gets a key by the pattern; several are given a keyword, rename
   await button(page, "Add keyword").click();
   await until(async () => (await read(file)).match(/keywords.*tides/g)?.length === 3, "the spelling in use, twice more");
   await button(page, "Regenerate keys").click();
-  await until(async () => (await read(file)).includes("@inproceedings{doe,"), "a key by the pattern");
+  // One of the two is cited in no open document, and neither is the other: nothing is asked.
+  await until(async () => (await read(file)).includes("@inproceedings{doeecoulement,"), "a key by the pattern");
   await page.locator(".entries").focus();
   await page.keyboard.press("Delete");
   await until(async () => (await rows(page).count()) === 3, "two entries less");
   await button(page, "Undo").click();
   await until(async () => (await rows(page).count()) === 5, "both back in one step");
+  await page.close();
+});
+
+test("a key that is taken gets a title word, and both entries can", async () => {
+  const { page, file } = await rig.open("@book{poe2002,\n  title = {Channels of Islands},\n  author = {Poe, Bo},\n  year = 2002\n}\n");
+  // The short pattern, from the ready-made ones.
+  await button(page, "Options").click();
+  const options = page.getByRole("dialog", { name: "Options" });
+  await options.getByRole("combobox", { name: "Key pattern" }).selectOption({ label: "roe1981" });
+  assert.equal(await options.locator("#pattern").inputValue(), "[auth:lower][year]");
+  await options.getByRole("button", { name: "Save" }).click();
+  await options.waitFor({ state: "detached" });
+  await page.keyboard.press("Control+n");
+  const form = page.getByRole("form", { name: "New" });
+  await form.getByLabel("Author").fill("Poe, Bo");
+  await form.getByLabel("Title *").fill("The sand of a bay");
+  await form.getByLabel("Year").fill("2002");
+  await form.getByRole("button", { name: "Generate key" }).click();
+  await until(async () => (await form.getByLabel("Citation key").inputValue()) === "poe2002sand", "a free key in the form");
+  await form.getByLabel("Citation key").fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+  const told = page.getByRole("status", { name: "New key" });
+  await told.getByText("poe2002 was taken: new key poe2002sand").waitFor();
+  await told.getByRole("button", { name: "Rename both" }).click();
+  await until(async () => (await read(file)).includes("@book{poe2002channels,"), "the other one renamed");
+  assert.ok((await read(file)).includes("{poe2002sand,"));
+  await button(page, "Undo").click();
+  await until(async () => (await read(file)).includes("@book{poe2002,"), "its key again");
+  // The standard pattern again, for the tests that follow.
+  await button(page, "Options").click();
+  await options.getByRole("combobox", { name: "Key pattern" }).selectOption({ label: "roe1981approximate" });
+  await options.getByRole("button", { name: "Save" }).click();
+  await options.waitFor({ state: "detached" });
   await page.close();
 });
 

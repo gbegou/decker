@@ -26,10 +26,11 @@ mod papers;
 mod profile;
 mod proposals;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use decker_doc::Document;
-use decker_science::bib::BibSource;
+use decker_science::bib::{BibSource, KeyRule};
 use decker_science::notations::NotationSource;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -39,13 +40,13 @@ pub use papers::{read_paper, PaperText};
 pub use profile::{Focus, Profile};
 pub use proposals::{FieldProposal, LibraryProposal, ProposalAnswer, ProposalKind, Proposals};
 
-use crate::bib_entries::{bib_entries_of, BibEntries};
+use crate::bib_entries::{bib_entries_of, BibEntries, BibEntryEdit};
 use crate::kept_text::{self, Encoding};
 use crate::library_file::{LibraryNotations, LibraryText};
 use crate::notations::{notations, NotationChange, Notations};
 use crate::open::{apply, apply_notations, Applied, AppliedNotations};
 use crate::open::{BibContext, NotationContext};
-use crate::settings::LibraryKind;
+use crate::settings::{LibraryKind, Settings};
 use crate::written::Written;
 use crate::{BibChange, BibEntriesChanged, Done, NotationsChanged};
 
@@ -142,6 +143,19 @@ pub struct OpenLibrary {
     undone: Vec<Step>,
     /// Why the file could not be read the last time.
     error: Option<String>,
+    /// Where the person's choices are: how their keys are made.
+    settings: Settings,
+}
+
+/// An entry that was put in a library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Added {
+    /// Its key.
+    pub key: String,
+    /// Whether it is new; else it was there and got something more.
+    pub new: bool,
+    /// The key it would have, which another entry of the library has.
+    pub taken: Option<String>,
 }
 
 impl OpenLibrary {
@@ -159,7 +173,49 @@ impl OpenLibrary {
         }
         let path = crate::full_path(path);
         let (done, undone) = (Vec::new(), Vec::new());
-        Ok(OpenLibrary { path, kind, text, content, encoding, stamp, revision: 1, done, undone, error: None })
+        Ok(OpenLibrary {
+            path,
+            kind,
+            text,
+            content,
+            encoding,
+            stamp,
+            revision: 1,
+            done,
+            undone,
+            error: None,
+            settings: Settings::standard(),
+        })
+    }
+
+    /// Takes the person's choices from other settings than the standard ones.
+    pub fn use_settings(&mut self, settings: Settings) {
+        self.settings = settings;
+    }
+
+    /// How the keys are made here, as the person chose last.
+    pub(crate) fn keys(&self) -> KeyRule {
+        self.settings.key_rule()
+    }
+
+    /// The key an entry being written would get: `old` is the one it has in the file.
+    #[must_use]
+    pub fn key_for(&self, entry: &BibEntryEdit, old: Option<&str>) -> String {
+        let (rule, entry) = (self.keys(), entry.entry());
+        self.bibliography().map_or_else(|| rule.key_of(&entry), |source| source.key_for(&rule, &entry, old))
+    }
+
+    /// The keys entries would get if they were made again, for those that would change: the key each
+    /// has, and the one it would have.
+    ///
+    /// # Errors
+    ///
+    /// A sentence when there is no such entry.
+    pub fn new_keys(&self, keys: &[String]) -> Result<Vec<(String, String)>, String> {
+        let mut source = self.bibliography().ok_or("This library holds notations, not entries.")?.clone();
+        let context = BibContext { library: None, cited: BTreeSet::new(), keys: self.keys() };
+        let change = BibChange::MakeKeys { keys: keys.to_vec() };
+        apply(&mut source, change, &context).map(|made| made.renamed).map_err(|error| error.to_string())
     }
 
     /// Makes an empty library file, and the folder it goes in.
@@ -332,7 +388,7 @@ impl OpenLibrary {
         };
         let mut source = source.clone();
         let cited = source.entries().map(|entry| entry.key.clone()).collect();
-        let context = BibContext { library: None, cited };
+        let context = BibContext { library: None, cited, keys: self.keys() };
         let applied: Applied = apply(&mut source, change, &context).map_err(|error| error.to_string())?;
         self.save(applied.name, source.text())?;
         let done = Done { revision: self.revision, caret: None };

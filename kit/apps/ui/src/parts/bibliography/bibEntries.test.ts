@@ -12,7 +12,6 @@ import {
   lacking,
   marksOf,
   sortBibEntries,
-  suggestKey,
   withField,
 } from "./bibEntries";
 
@@ -95,15 +94,6 @@ describe("the form", () => {
       { name: "year", value: "1984", raw: true },
     ]);
     expect(withField(edit, "year", "in press").fields[1]).toEqual({ name: "year", value: "in press", raw: false });
-  });
-
-  it("suggests a key from the first author and the year, with a letter when it is taken", () => {
-    let edit = withField(emptyBibEntry("book"), "author", "Donald E. Knuth and Leslie Lamport");
-    edit = withField(edit, "year", "1984");
-    expect(suggestKey(edit, [])).toBe("knuth1984");
-    expect(suggestKey(edit, ["knuth1984"])).toBe("knuth1984a");
-    expect(suggestKey(withField(emptyBibEntry(), "author", "Müller, Karl"), [])).toBe("muller");
-    expect(suggestKey(emptyBibEntry(), [])).toBe("entry");
   });
 
   it("says which required fields are still empty, an editor standing for an author", () => {

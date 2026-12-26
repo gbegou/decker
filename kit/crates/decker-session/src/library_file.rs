@@ -13,7 +13,7 @@
 
 use std::path::PathBuf;
 
-use decker_science::bib::BibSource;
+use decker_science::bib::{BibSource, KeyRule};
 use decker_science::notations::{NotationSet, NotationSource};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -114,6 +114,11 @@ impl<T: LibraryText> LibraryFile<T> {
     /// The path the setting names, if it names one.
     pub fn path(&self) -> Option<PathBuf> {
         self.settings.library(self.kind)
+    }
+
+    /// How this person's citation keys are made.
+    pub fn key_rule(&self) -> KeyRule {
+        self.settings.key_rule()
     }
 
     /// The path as text, for a window.

@@ -2,7 +2,7 @@
 //! for byte: odd real-world files are read, one entry is changed, and the rest is compared
 //! as text.
 
-use decker_science::bib::{BibEntry, BibSource, DuplicateReason};
+use decker_science::bib::{BibEntry, BibSource, DuplicateReason, KeyClash, KeyRule};
 use decker_science::BibError;
 
 /// A file as people leave them: a comment, `@string`, `@preamble`, `#` concatenation,
@@ -144,7 +144,8 @@ fn a_key_is_renamed_with_the_crossrefs_that_name_it() {
 #[test]
 fn a_duplicate_gets_the_next_free_key_and_an_exact_copy_of_the_fields() {
     let mut source = BibSource::parse(SAMPLE);
-    assert_eq!(source.duplicate("knuth1984"), Ok("knuth1984a".to_string()));
+    let letters = KeyRule { clash: KeyClash::Letter, ..KeyRule::default() };
+    assert_eq!(source.duplicate("knuth1984", &letters), Ok("knuth1984a".to_string()));
     let copy = source.entry("knuth1984a").expect("the copy");
     assert_eq!(copy.fields, source.entry("knuth1984").expect("the first").fields);
 }
@@ -166,18 +167,36 @@ fn importing_skips_what_is_there_and_says_why() {
         @misc{b, title = {deep water!}}\n\
         @misc{a, title = {A different work}}\n\
         @misc{fresh, title = {Fresh}, note = {kept {as} written}}\n";
-    let report = source.import(incoming).expect("BibTeX imports");
-    assert_eq!(report.added, ["a", "fresh"].map(String::from).map(|key| if key == "a" { "aa".into() } else { key }));
-    assert_eq!(report.renamed, [("a".to_string(), "aa".to_string())]);
+    let report = source.import(incoming, &KeyRule::default()).expect("BibTeX imports");
+    assert_eq!(
+        report.added,
+        ["a", "fresh"].map(String::from).map(|key| if key == "a" { "adifferent".into() } else { key })
+    );
+    assert_eq!(report.renamed, [("a".to_string(), "adifferent".to_string())]);
     let reasons: Vec<DuplicateReason> = report.duplicates.iter().map(|d| d.reason).collect();
     assert_eq!(reasons, [DuplicateReason::Doi, DuplicateReason::Title]);
     assert!(source.text().contains("@misc{fresh, title = {Fresh}, note = {kept {as} written}}"));
 }
 
 #[test]
+fn two_works_of_a_batch_with_one_key_are_told_apart_and_a_child_follows_its_parent() {
+    let mut source = BibSource::parse("@proceedings{oslo, title = {Oslo papers}, year = 1999}\n");
+    let batch = "@inproceedings{roe1981, title = {Approximate Riemann solvers}, crossref = {oslo}}\n\
+        @misc{roe1981, title = {Characteristic waves}}\n\
+        @misc{, author = {Roe, P. L.}, title = {Shocks}, year = 1981}\n\
+        @proceedings{oslo, title = {Oslo lectures}, year = 2003}\n";
+    let report = source.import(batch, &KeyRule::default()).expect("BibTeX imports");
+    assert_eq!(report.added, ["roe1981", "roe1981characteristic", "roe1981shocks", "oslolectures"]);
+    let renamed = [("roe1981", "roe1981characteristic"), ("oslo", "oslolectures")];
+    assert_eq!(report.renamed, renamed.map(|(had, has)| (had.to_string(), has.to_string())));
+    assert_eq!(source.entry("roe1981").expect("added").get("crossref"), Some("oslolectures"));
+    assert_eq!(source.entry("oslo").expect("kept").get("title"), Some("Oslo papers"));
+}
+
+#[test]
 fn a_title_written_with_a_command_is_the_same_title() {
     let mut source = BibSource::parse("@book{knuth, title = {The {\\TeX}book}}\n");
-    let report = source.import("@book{knuth1984, title = {The TeXbook}}").expect("read");
+    let report = source.import("@book{knuth1984, title = {The TeXbook}}", &KeyRule::default()).expect("read");
     assert_eq!((report.added.len(), report.duplicates.len()), (0, 1), "{report:?}");
 }
 
@@ -186,7 +205,7 @@ fn csl_json_is_imported_as_entries() {
     let json = r#"[{"id":"smith2020","type":"article-journal","title":"A study","author":[{"family":"Smith","given":"Jo"}],
         "container-title":"J. Things","issued":{"date-parts":[[2020,5]]},"DOI":"10.2/y","page":"1-9"}]"#;
     let mut source = BibSource::default();
-    let report = source.import(json).expect("CSL-JSON imports");
+    let report = source.import(json, &KeyRule::default()).expect("CSL-JSON imports");
     assert_eq!(report.added, ["smith2020"]);
     let entry = source.entry("smith2020").expect("added");
     assert_eq!(
@@ -194,7 +213,7 @@ fn csl_json_is_imported_as_entries() {
         ("article", Some("J. Things"), Some("1--9"))
     );
     assert_eq!(entry.get("author"), Some("Smith, Jo"));
-    assert!(matches!(BibSource::default().import("[1, 2"), Err(BibError::NotCsl(_))));
+    assert!(matches!(BibSource::default().import("[1, 2", &KeyRule::default()), Err(BibError::NotCsl(_))));
 }
 
 #[test]

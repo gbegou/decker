@@ -11,6 +11,7 @@
   import { askLibraries, libraryOptions, type OpenLibrary } from "$ui/library/open.svelte";
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import type { ManagerOptions } from "$ui/wire/ManagerOptions";
+  import type { OnClash } from "$ui/wire/OnClash";
   import type { OpenPlace } from "$ui/wire/OpenPlace";
   import { say } from "$ui/words/words";
   import { kindOf, type LibraryBackend } from "./backend";
@@ -33,7 +34,7 @@
   let chosen: string | null = $state(null);
   let box: "options" | "help" | null = $state(null);
   let said: { text: string; failed: boolean } | null = $state(null);
-  /** Entries the document has with another content: whether to replace them is asked. */
+  /** Entries the document has with another content: what to do with them is asked. */
   let clash: { names: string[]; keys: string[]; insert: boolean; place: OpenPlace } | null = $state.raw(null);
   let forget: ReturnType<typeof setTimeout> | undefined;
 
@@ -92,16 +93,24 @@
     }
   }
 
-  /** Puts entries in the document at `place`. When it has some of these names with another content, the person is asked, and this is called again with `replace`. */
-  async function give(names: string[], insert: boolean, replace: boolean, place: OpenPlace): Promise<void> {
+  /** Puts entries in the document at `place`. When it has some of these names with another content, the person is asked, and this is called again with the answer. */
+  async function give(names: string[], insert: boolean, onClash: OnClash, place: OpenPlace): Promise<void> {
     await run(async () => {
-      const keys = await library.use(names, place.place, { insert, replace });
-      if (keys.length > 0) {
-        clash = { names, keys, insert, place };
+      const { clashes, renamed } = await library.use(names, place.place, { insert, clash: onClash });
+      if (clashes.length > 0) {
+        clash = { names, keys: clashes, insert, place };
         return null;
       }
+      // Under another key there than here: what is written in the text is that one.
+      if (renamed.length > 0) return say(insert ? "manager.citedAs" : "manager.addedAs", { name: place.name, keys: renamed.map(([, key]) => key).join(", ") });
       return say(insert ? (kind === "Bibliography" ? "manager.cited" : "manager.inserted") : "manager.added", { name: place.name });
     });
+  }
+
+  /** Gives again what the document has with another content, now that the person said what to do. */
+  function answer(onClash: OnClash): void {
+    if (clash) void give(clash.names, clash.insert, onClash, clash.place);
+    clash = null;
   }
 
   const tools: Tools = {
@@ -121,7 +130,7 @@
     run,
     async use(names, insert) {
       await lookForPlaces();
-      if (target && names.length > 0) await give(names, insert, false, target);
+      if (target && names.length > 0) await give(names, insert, "Ask", target);
       else await run(() => Promise.reject(new Error(say("manager.noTarget"))));
     },
   };
@@ -208,7 +217,8 @@
   {#if clash}
     <div class="notice ask" role="alert">
       <p>{say("manager.clash", { name: clash.place.name, keys: clash.keys.join(", ") })}</p>
-      <button type="button" onclick={() => (clash && void give(clash.names, clash.insert, true, clash.place), (clash = null))}>{say("manager.replace")}</button>
+      <button type="button" onclick={() => answer("Replace")}>{say("manager.replace")}</button>
+      {#if kind === "Bibliography"}<button type="button" onclick={() => answer("KeepBoth")}>{say("manager.keepBoth")}</button>{/if}
       <button type="button" onclick={() => (clash = null)}>{say("manager.keep")}</button>
     </div>
   {/if}

@@ -2,11 +2,11 @@
 //! summary should tell them. An assistant reads it before it summarizes a paper, so that the
 //! summary answers this person and not anybody.
 //!
-//! It is kept in the settings file with the other choices about libraries: the pattern of the
-//! keys, and whether DOIs may be looked up. decker sends it nowhere; the assistant the person
+//! It is kept in the settings file with the other choices about libraries: how the citation keys
+//! are made, and whether DOIs may be looked up. decker sends it nowhere; the assistant the person
 //! connected asks for it.
 
-use decker_science::bib::{is_key_pattern, KEY_PATTERN};
+use decker_science::bib::{is_key_pattern, KeyClash, KeyRule};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -18,6 +18,10 @@ const TABLE: &str = "research";
 const LOOKUP: &str = "doi_lookup";
 /// The setting with the pattern of the keys.
 const PATTERN: &str = "key_pattern";
+/// The setting that says what tells two equal keys apart: `letter`, or nothing for a word of the title.
+const CLASH: &str = "key_clash";
+/// What it holds for a letter.
+const LETTER: &str = "letter";
 
 /// What to look at in the papers of one keyword.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -73,21 +77,28 @@ impl Settings {
         self.set(LOOKUP, Some(toml::Value::Boolean(allowed)))
     }
 
-    /// The pattern citation keys are made by.
+    /// How citation keys are made: in a library, and in the documents of this person.
     #[must_use]
-    pub fn key_pattern(&self) -> String {
-        let kept = self.table().ok().and_then(|table| Some(table.get(PATTERN)?.as_str()?.to_string()));
-        kept.filter(|pattern| is_key_pattern(pattern)).unwrap_or_else(|| KEY_PATTERN.to_string())
+    pub fn key_rule(&self) -> KeyRule {
+        let table = self.table().unwrap_or_default();
+        let word = |name: &str| table.get(name).and_then(toml::Value::as_str);
+        let standard = KeyRule::default();
+        KeyRule {
+            pattern: word(PATTERN).filter(|one| is_key_pattern(one)).map_or(standard.pattern, str::to_string),
+            clash: if word(CLASH) == Some(LETTER) { KeyClash::Letter } else { KeyClash::TitleWord },
+        }
     }
 
-    /// Chooses the pattern citation keys are made by; one that cannot be used clears it.
+    /// Chooses how citation keys are made; a pattern that cannot be used gives back the standard one.
     ///
     /// # Errors
     ///
     /// [`SettingsError`] when the settings cannot be written.
-    pub fn set_key_pattern(&self, pattern: &str) -> Result<(), SettingsError> {
-        let usable = is_key_pattern(pattern).then(|| toml::Value::String(pattern.trim().to_string()));
-        self.set(PATTERN, usable)
+    pub fn set_key_rule(&self, rule: &KeyRule) -> Result<(), SettingsError> {
+        // The standard pattern is not written: whoever never chose one follows decker's.
+        let own = is_key_pattern(&rule.pattern) && rule.pattern.trim() != KeyRule::default().pattern;
+        self.set(PATTERN, own.then(|| toml::Value::String(rule.pattern.trim().to_string())))?;
+        self.set(CLASH, (rule.clash == KeyClash::Letter).then(|| toml::Value::String(LETTER.to_string())))
     }
 }
 
@@ -113,17 +124,19 @@ mod tests {
         let settings = Settings::at(Some(place.path().to_path_buf()));
         assert_eq!(settings.profile(), Profile::default());
         assert!(!settings.may_look_up());
-        assert_eq!(settings.key_pattern(), KEY_PATTERN);
+        assert_eq!(settings.key_rule(), KeyRule::default());
         let focus = vec![Focus { keyword: "tides".into(), text: "Which slopes?".into() }];
         let profile = Profile { text: "I study waves.\n\nTell me the limits.".into(), focus };
         settings.set_profile(&profile).expect("kept");
         settings.allow_look_up(true).expect("kept");
-        settings.set_key_pattern("[auth][year]").expect("kept");
+        let own = KeyRule { pattern: "[auth][year]".into(), clash: KeyClash::Letter };
+        settings.set_key_rule(&own).expect("kept");
         assert_eq!(settings.profile(), profile);
         assert!(settings.may_look_up());
-        assert_eq!(settings.key_pattern(), "[auth][year]");
-        settings.set_key_pattern("nonsense").expect("cleared");
-        assert_eq!(settings.key_pattern(), KEY_PATTERN);
+        assert_eq!(settings.key_rule(), own);
+        let nonsense = KeyRule { pattern: "nonsense".into(), clash: KeyClash::TitleWord };
+        settings.set_key_rule(&nonsense).expect("cleared");
+        assert_eq!(settings.key_rule(), KeyRule::default());
         let text = std::fs::read_to_string(place.path().join(crate::SETTINGS_FILE)).expect("read");
         assert!(text.contains("theme"), "{text}");
     }

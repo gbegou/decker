@@ -5,12 +5,15 @@
 //! The entries themselves travel in the calls a document's manager makes (`BibEntries`,
 //! `ChangeBibEntries`, `Notations`, `ChangeNotations`), with the number of the library.
 
+use decker_science::bib::KeyRule;
 use decker_session::{
-    BibEntryEdit, BibEntryField, ExportForm, LibraryKind, LibraryProposal, LibraryState, Profile, ProposalAnswer,
+    BibEntryEdit, BibEntryField, ExportForm, LibraryKind, LibraryProposal, LibraryState, OnClash, Profile,
+    ProposalAnswer,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citing::Citing;
 use super::errands::OpenPlace;
 use crate::messages::SessionId;
 
@@ -167,8 +170,33 @@ pub enum ManagerCall {
     Options,
     /// Write the research profile. Answered by [`ManagerReply::Options`].
     SetProfile(Profile),
-    /// Choose the pattern of the citation keys. Answered by [`ManagerReply::Options`].
-    SetKeyPattern(String),
+    /// Choose how citation keys are made. Answered by [`ManagerReply::Options`].
+    SetKeyRule(KeyRule),
+    /// The keys entries would get if they were made again. Answered by [`ManagerReply::NewKeys`].
+    NewKeys {
+        /// The library.
+        session: SessionId,
+        /// The keys they have.
+        keys: Vec<String>,
+    },
+    /// Where entries are cited: in all that is open in any decker app. Answered by
+    /// [`ManagerReply::Cited`].
+    CitedIn {
+        /// The library.
+        session: SessionId,
+        /// Their keys.
+        keys: Vec<String>,
+        /// The path of a document to look in too, open or not.
+        also: Option<String>,
+    },
+    /// Have an open document take keys that changed, in its text and in its own copy of the
+    /// entries. Answered by [`ManagerReply::Used`].
+    FollowKeys {
+        /// The path of the document.
+        place: String,
+        /// The key each entry had, and the one it has.
+        renamed: Vec<(String, String)>,
+    },
     /// The documents and presentations open in any decker app. Answered by
     /// [`ManagerReply::Places`].
     Places,
@@ -180,7 +208,7 @@ pub enum ManagerCall {
         /// The path of the document.
         place: String,
     },
-    /// Put entries in an open document. Answered by [`ManagerReply::Clashes`].
+    /// Put entries in an open document. Answered by [`ManagerReply::Used`].
     Use {
         /// The library they come from.
         session: SessionId,
@@ -188,8 +216,8 @@ pub enum ManagerCall {
         names: Vec<String>,
         /// The path of the document.
         place: String,
-        /// Whether they take the place of those the document has differently.
-        replace: bool,
+        /// What becomes of those the document has differently.
+        clash: OnClash,
         /// Whether to cite them, or put the notation, at the caret.
         insert: bool,
     },
@@ -212,8 +240,10 @@ pub struct ManagerOptions {
     pub may_look_up: bool,
     /// What they look for in a paper.
     pub profile: Profile,
-    /// The pattern of the citation keys.
-    pub key_pattern: String,
+    /// How the citation keys are made.
+    pub key_rule: KeyRule,
+    /// Patterns to choose from, each with the key it gives a paper known to many.
+    pub key_patterns: Vec<(String, String)>,
     /// The names a pattern may use.
     pub key_parts: Vec<String>,
     /// The citation styles an entry can be shown in: name, and how a menu shows it.
@@ -249,13 +279,20 @@ pub enum ManagerReply {
         key: String,
         /// Whether the entry is new; else the file was attached to one there was.
         new: bool,
+        /// The key a new entry would have, which another entry has.
+        taken: Option<String>,
     },
     /// The record of an entry.
     Found(BibEntryEdit),
     /// The person has not allowed looking up DOIs. The window asks them.
     MayNotLookUp,
-    /// The entry that was written; `None` when nothing was taken.
-    Taken(Option<String>),
+    /// What was taken is written.
+    Taken {
+        /// The key or the name of the entry; `None` when nothing was taken.
+        key: Option<String>,
+        /// The key a new entry would have, which another entry has.
+        taken: Option<String>,
+    },
     /// What assistants propose.
     Proposals(Vec<LibraryProposal>),
     /// The choices about libraries.
@@ -264,6 +301,15 @@ pub enum ManagerReply {
     Places(Vec<OpenPlace>),
     /// Keys, or names of notations.
     Names(Vec<String>),
-    /// What the document has differently and was left. Nothing was cited then.
-    Clashes(Vec<String>),
+    /// What became of entries in a document.
+    Used {
+        /// Those it has differently, which were left. Nothing was cited then.
+        clashes: Vec<String>,
+        /// Those that have another key there than they came with, or than they had.
+        renamed: Vec<(String, String)>,
+    },
+    /// The entries whose key would change: the key each has, and the new one.
+    NewKeys(Vec<(String, String)>),
+    /// Where entries are cited.
+    Cited(Vec<Citing>),
 }

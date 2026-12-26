@@ -3,8 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+use decker_science::bib::{KeyClash, KeyRule};
 use decker_session::{
-    BibChange, BibEntryEdit, BibEntryField, ExportForm, FieldProposal, LibraryKind, NotationChange, OpenLibrary,
+    Added, BibChange, BibEntryEdit, BibEntryField, ExportForm, FieldProposal, LibraryKind, NotationChange, OpenLibrary,
     ProposalAnswer, ProposalKind, Proposals, Settings,
 };
 
@@ -18,7 +19,10 @@ fn library(text: impl AsRef<[u8]>) -> (OpenLibrary, tempfile::TempDir, PathBuf) 
     let place = tempfile::tempdir().expect("a folder");
     let path = place.path().join("all.bib");
     std::fs::write(&path, text).expect("written");
-    (OpenLibrary::open(&path, LibraryKind::Bibliography).expect("opened"), place, path)
+    let mut open = OpenLibrary::open(&path, LibraryKind::Bibliography).expect("opened");
+    // Choices of the test's own: none is made at first.
+    open.use_settings(Settings::at(Some(place.path().join("settings"))));
+    (open, place, path)
 }
 
 /// What a file holds.
@@ -130,9 +134,48 @@ fn records_of_one_work_are_merged_and_keys_made_alike() {
     let entry = BibEntryEdit { kind: "article".into(), key: "a".into(), fields };
     open.change_bib_entries(BibChange::Merge { into: "a".into(), from: vec!["b".into()], entry }).expect("merged");
     assert_eq!(open.bib_entries_view().entries.len(), 2);
-    let change = BibChange::MakeKeys { keys: vec!["a".into(), "c".into()], pattern: "[auth:lower][year]".into() };
+    let change = BibChange::MakeKeys { keys: vec!["a".into(), "c".into()] };
     let done = open.change_bib_entries(change).expect("renamed");
-    assert_eq!((done.count, done.key.as_deref()), (2, Some("roe2001")));
+    assert_eq!((done.count, done.key.as_deref()), (2, Some("roe2001tides")));
+    assert_eq!(done.renamed, [("a", "roe2001tides"), ("c", "other")].map(pair));
+}
+
+/// A pair of keys.
+fn pair((from, to): (&str, &str)) -> (String, String) {
+    (from.into(), to.into())
+}
+
+#[test]
+fn the_one_that_comes_is_told_apart_and_both_can_be() {
+    let (mut open, place, path) =
+        library("@misc{roe1981, title = {Approximate schemes}, author = {Roe, P}, year = 1981}\n");
+    let settings = Settings::at(Some(place.path().join("settings")));
+    let rule = KeyRule { pattern: "[auth:lower][year]".into(), ..KeyRule::default() };
+    settings.set_key_rule(&rule).expect("kept");
+    // Written in the form without a key.
+    let entry = |title: &str| {
+        let field = |name: &str, value: &str| BibEntryField { name: name.into(), value: value.into(), raw: false };
+        let fields = vec![field("author", "Roe, P"), field("year", "1981"), field("title", title)];
+        BibEntryEdit { kind: "misc".into(), key: String::new(), fields }
+    };
+    let done =
+        open.change_bib_entries(BibChange::Put { old: None, entry: entry("On Riemann solvers") }).expect("added");
+    assert_eq!(done.key.as_deref(), Some("roe1981riemann"));
+    assert_eq!(done.told_apart, [pair(("roe1981", "roe1981riemann"))]);
+    // The same through the fields of a record looked up.
+    let added = open.take_fields(None, None, None, entry("Shocks").fields).expect("added");
+    assert_eq!(added, Added { key: "roe1981shocks".into(), new: true, taken: Some("roe1981".into()) });
+    let done = open.change_bib_entries(BibChange::TellApart { keys: vec!["roe1981".into()] }).expect("renamed");
+    assert_eq!(done.renamed, [pair(("roe1981", "roe1981approximate"))]);
+    assert!(read(&path).starts_with("@misc{roe1981approximate,"));
+    // With letters, for who prefers them; what was told apart by a word is then made again.
+    settings.set_key_rule(&KeyRule { clash: KeyClash::Letter, ..rule }).expect("kept");
+    let keys = ["roe1981approximate", "roe1981riemann"].map(String::from);
+    assert_eq!(
+        open.new_keys(&keys).expect("known"),
+        [("roe1981approximate", "roe1981"), ("roe1981riemann", "roe1981a")].map(pair)
+    );
+    assert!(read(&path).contains("roe1981riemann"), "only asked");
 }
 
 #[test]
@@ -155,8 +198,8 @@ fn a_pdf_becomes_an_entry_to_complete_or_joins_the_one_there_is() {
     std::fs::create_dir_all(paper.parent().expect("a folder")).expect("made");
     let lines = ["Tides over a ridge", "doi:10.5555/made.up.1", "We measure."];
     std::fs::write(&paper, pdf("Tides over a ridge", "Anna Roe; Bo Poe", &lines)).expect("written");
-    let (key, new) = open.take_pdf(&paper).expect("taken");
-    assert!(new);
+    let Added { key, new, taken } = open.take_pdf(&paper).expect("taken");
+    assert!(new && taken.is_none());
     let view = open.bib_entries_view();
     let entry = &view.entries[0];
     assert_eq!((entry.key.as_str(), entry.title.as_str()), (key.as_str(), "Tides over a ridge"));
@@ -164,7 +207,7 @@ fn a_pdf_becomes_an_entry_to_complete_or_joins_the_one_there_is() {
     assert!(entry.missing.contains(&"journal".to_string()), "it is to complete: {:?}", entry.missing);
     assert!(entry.fields.iter().any(|field| field.value == "10.5555/made.up.1"), "{:?}", entry.fields);
     assert_eq!(open.pdf_of(&key).expect("there").file_name(), paper.file_name());
-    assert_eq!(open.take_pdf(&paper).expect("known"), (key.clone(), false));
+    assert_eq!(open.take_pdf(&paper).expect("known"), Added { key: key.clone(), new: false, taken: None });
     assert_eq!(open.bib_entries_view().entries[0].attached.len(), 1);
     let text = decker_session::read_paper(&paper, 1, 5).expect("read");
     assert_eq!((text.pages, text.text.len()), (1, 1));

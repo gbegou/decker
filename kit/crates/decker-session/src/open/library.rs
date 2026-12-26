@@ -11,6 +11,7 @@ use decker_science::bib::BibSource;
 
 use super::alone::Alone;
 use super::OpenDocument;
+use crate::bib_entries::BibEntryEdit;
 use crate::complete::Names;
 use crate::library::{Library, LibraryChange, LibraryChanged, LibraryView};
 use crate::notation_library::{NotationLibrary, NotationLibraryChange, NotationLibraryView};
@@ -21,6 +22,15 @@ impl OpenDocument {
     /// The person's library as last read (empty until a window asked for it).
     pub fn library(&self) -> &Library {
         &self.library
+    }
+
+    /// The key an entry being written would get in this document: `old` is the one it has.
+    #[must_use]
+    pub fn key_for(&self, entry: &BibEntryEdit, old: Option<&str>) -> String {
+        let (rule, entry) = (self.library.key_rule(), entry.entry());
+        let files = &self.companions.bibliography;
+        let taken = |key: &str| Some(key) != old && files.iter().any(|one| one.file.entry(key).is_some());
+        rule.free_key(&rule.key_of(&entry), &entry, taken)
     }
 
     /// The names that can be offered while one is typed, those of the person's library

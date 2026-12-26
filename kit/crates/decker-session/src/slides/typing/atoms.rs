@@ -84,9 +84,10 @@ impl OpenPresentation {
     /// A sentence: the text holds no work that can be read, or the file cannot be written.
     pub fn import_bib_entries(&mut self, text: &str) -> Result<BibEntriesChanged, String> {
         let mut report = ImportReport::default();
+        let rule = self.library.key_rule();
         let read = &mut report;
         let import = |source: &mut BibSource| {
-            *read = source.import(text).map_err(|error| EditError::File(error.to_string()))?;
+            *read = source.import(text, &rule).map_err(|error| EditError::File(error.to_string()))?;
             Ok(!read.added.is_empty())
         };
         self.add_entries(import).map_err(|error| error.to_string())?;
@@ -94,8 +95,15 @@ impl OpenPresentation {
         self.revision += 1;
         let file = self.presentation.meta.bibliography.first().cloned().unwrap_or_default();
         let done = Done { revision: self.revision, caret: None };
-        let (key, copied, clashes) = (report.added.first().cloned(), Vec::new(), Vec::new());
-        Ok(BibEntriesChanged { done, file, key, import: Some(report), copied, clashes, count: 0 })
+        let (key, told_apart) = (report.added.first().cloned(), report.renamed.clone());
+        Ok(BibEntriesChanged {
+            done,
+            file,
+            key,
+            import: Some(report),
+            told_apart,
+            ..BibEntriesChanged::nothing(self.revision)
+        })
     }
 
     /// Changes the presentation's `.bib` file (the first it names, else a new one, which

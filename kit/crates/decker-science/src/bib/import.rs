@@ -12,6 +12,7 @@ use ts_rs::TS;
 
 use super::identity::Known;
 use super::parse::{scan, Read, Scanned};
+use super::patterns::KeyRule;
 use super::render::{render, Style};
 use super::rules::balanced;
 use super::source::BibSource;
@@ -44,8 +45,8 @@ pub struct Duplicate {
 pub struct ImportReport {
     /// The keys added.
     pub added: Vec<String>,
-    /// The entries added under another key than they had, because that key was taken: the
-    /// key they had, and the key they have.
+    /// The entries added under another key than they had, or than the pattern gives them, because
+    /// that key was taken: the key, which the entry that was there keeps, and the key they have.
     pub renamed: Vec<(String, String)>,
     /// The entries not added.
     pub duplicates: Vec<Duplicate>,
@@ -53,12 +54,13 @@ pub struct ImportReport {
 
 impl BibSource {
     /// Adds the entries of `text`, which is BibTeX, CSL-JSON or RIS, skipping those that are
-    /// already there. An entry added with the key it had keeps its text as it was written.
+    /// already there. An entry added with the key it had keeps its text as it was written; one whose
+    /// key another has is told apart by `rule`, which also gives a key to one that has none.
     ///
     /// # Errors
     ///
     /// [`BibError::NotCsl`] when the text looks like JSON and is not a list of entries.
-    pub fn import(&mut self, text: &str) -> Result<ImportReport, BibError> {
+    pub fn import(&mut self, text: &str, rule: &KeyRule) -> Result<ImportReport, BibError> {
         let mut report = ImportReport::default();
         let style = Style { eol: self.eol.clone(), ..Style::of_file("") };
         let made = |entry: BibEntry| (None, Read { entry, head: String::new(), fields: vec![] });
@@ -75,18 +77,19 @@ impl BibSource {
         };
         let mut known = Known::of(self);
         for (source, read) in scanned {
-            if let Some(added) = self.import_one(source, read, &style, &known, &mut report) {
+            if let Some(added) = self.import_one((source, read), rule, &style, &known, &mut report) {
                 known.add(&added);
             }
         }
+        self.follow_parents(&report)?;
         Ok(report)
     }
 
     /// Adds one entry and gives it as it was added, or notes why not.
     fn import_one(
         &mut self,
-        source: Option<String>,
-        read: Read,
+        (source, read): (Option<String>, Read),
+        rule: &KeyRule,
         style: &Style,
         known: &Known,
         report: &mut ImportReport,
@@ -99,10 +102,10 @@ impl BibSource {
             return None;
         }
         let wanted = entry.key.clone();
-        let base = if wanted.is_empty() { entry.suggested_key() } else { wanted.clone() };
-        entry.key = self.free_key(&base);
-        if !wanted.is_empty() && wanted != entry.key {
-            report.renamed.push((wanted, entry.key.clone()));
+        let base = if wanted.is_empty() { rule.key_of(&entry) } else { wanted };
+        entry.key = self.free_key(rule, &base, &entry);
+        if base != entry.key {
+            report.renamed.push((base, entry.key.clone()));
         }
         report.added.push(entry.key.clone());
         match source {
@@ -113,6 +116,23 @@ impl BibSource {
             }
         }
         Some(entry)
+    }
+
+    /// The entries added take fields from a parent they name (`crossref`). When the parent has
+    /// another key here, they name that one: under the key they knew there is another work.
+    fn follow_parents(&mut self, report: &ImportReport) -> Result<(), BibError> {
+        let there = report.duplicates.iter().filter(|one| one.key != one.of).map(|one| (&one.key, &one.of));
+        let moved: Vec<(&String, &String)> = report.renamed.iter().map(|(had, has)| (had, has)).chain(there).collect();
+        for key in &report.added {
+            let Some(mut entry) = self.entry(key).cloned() else { continue };
+            for name in ["crossref", "xref"] {
+                if let Some((_, now)) = moved.iter().find(|(had, _)| entry.get(name) == Some(had.as_str())) {
+                    entry.set(name, now);
+                    self.put(Some(key), entry.clone())?;
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -207,9 +227,9 @@ fn csl_entry(item: &Value) -> BibEntry {
         .map(|(name, value)| BibField { name: name.to_string(), raw: name == "year", value })
         .collect();
     let mut entry = BibEntry { kind: kind.to_string(), key: csl_text(item, "id"), fields };
-    // A key from a reference manager may hold characters BibTeX cannot: a new one is made.
+    // A key from a reference manager may hold characters BibTeX cannot: the import makes one.
     if !super::rules::is_usable_key(&entry.key) {
-        entry.key = entry.suggested_key();
+        entry.key.clear();
     }
     entry
 }

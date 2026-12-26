@@ -10,8 +10,8 @@ export type ImportReport = {
  */
 added: Array<string>, 
 /**
- * The entries added under another key than they had, because that key was taken: the
- * key they had, and the key they have.
+ * The entries added under another key than they had, or than the pattern gives them, because
+ * that key was taken: the key, which the entry that was there keeps, and the key they have.
  */
 renamed: Array<[string, string]>, 
 /**

@@ -92,7 +92,7 @@ impl Person {
             |field: &FieldProposal| BibEntryField { name: field.name.clone(), value: field.value.clone(), raw: false };
         let fields = fields.iter().map(taken).collect();
         let answer = ProposalAnswer::Fields { kind: kind.clone(), key: None, fields };
-        library.answer(&self.settings, proposal.id, answer).expect("taken")
+        library.answer(&self.settings, proposal.id, answer).expect("taken").map(|added| added.key)
     }
 }
 
@@ -100,7 +100,8 @@ impl Person {
 fn a_paper_is_dropped_completed_and_summarized_and_the_person_decides() {
     let person = person();
     let mut window = person.opens();
-    let (key, new) = window.take_pdf(&person.home.path().join("bores.pdf")).expect("an entry");
+    let decker_session::Added { key, new, .. } =
+        window.take_pdf(&person.home.path().join("bores.pdf")).expect("an entry");
     assert!(new, "{key}");
 
     // The assistant looks at what there is, with the request the person picked.

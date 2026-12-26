@@ -27,8 +27,11 @@
   import EntryList from "./EntryList.svelte";
   import ExportBox from "./ExportBox.svelte";
   import Filters from "./Filters.svelte";
+  import KeysBox from "./KeysBox.svelte";
   import LookUp from "./LookUp.svelte";
+  import { NewKeys } from "./newKeys.svelte";
   import SeveralEntries from "./SeveralEntries.svelte";
+  import ToldApart from "./ToldApart.svelte";
   import { mergeOffer, proposalOffer, recordOffer, type Offer } from "./offers";
   import type { Tools } from "./tools";
 
@@ -61,6 +64,17 @@
   /** What to do once the person agreed to drop what the form holds. */
   let leaving: (() => void) | null = $state.raw(null);
   let exporting = $state(false);
+  /** The changes of keys. */
+  // svelte-ignore state_referenced_locally
+  const newKeys = new NewKeys({
+    library,
+    tools,
+    read: async () => (entries = await library.entries())?.entries ?? [],
+    onrenamed: (renamed) => {
+      const now = (key: string | null): string | null => renamed.find(([from]) => from === key)?.[1] ?? key;
+      chosen = { keys: chosen.keys.map((key) => now(key) ?? key), at: now(chosen.at), from: now(chosen.from) };
+    },
+  });
   /** Whether files are held over the window. */
   let held = $state(false);
   /** What the right side holds that something can be typed in: each says whether something was. */
@@ -151,12 +165,10 @@
     const from = side;
     await tools.run(async () => {
       // A new entry without a key is given one by the pattern of the person's options.
-      const key =
-        old === null && entry.key === ""
-          ? await library.takeFields(null, entry.kind, null, entry.fields)
-          : (await library.changeBibEntries({ type: "Put", value: { old, entry } })).key;
+      const done = await library.changeBibEntries({ type: "Put", value: { old, entry } });
       leaving = null;
-      await written(from, key);
+      await written(from, done.key);
+      await newKeys.told(done.told_apart);
     });
   }
 
@@ -169,8 +181,9 @@
     }
     const from = side;
     await tools.run(async () => {
-      const report = (await library.changeBibEntries({ type: "Import", value: { text } })).import;
+      const { import: report, told_apart } = await library.changeBibEntries({ type: "Import", value: { text } });
       await written(from, null);
+      await newKeys.told(told_apart);
       if (!report) return null;
       if (report.added.length > 0) chosen = { keys: report.added, at: report.added[0] ?? null, from: report.added[0] ?? null };
       return importLine(report);
@@ -187,6 +200,7 @@
           const taken = await library.takePaper(file);
           entries = await library.entries();
           go(taken.key);
+          await newKeys.told(taken.taken ? [[taken.taken, taken.key]] : []);
           return say(taken.new ? "manager.paperNew" : "manager.paperJoined", { key: taken.key });
         });
       } else if (["bib", "ris", "json", "txt"].includes(ending)) {
@@ -213,17 +227,9 @@
     });
   }
 
-  /** Makes the keys of the entries chosen again, by the pattern; they stay chosen. */
+  /** Makes the keys of the entries chosen again, by the pattern. */
   function makeKeys(): void {
-    void tools.run(async () => {
-      const [keys, places] = [picked.map((entry) => entry.key), picked.map((entry) => all.indexOf(entry))];
-      const done = await library.changeBibEntries({ type: "MakeKeys", value: { keys, pattern: tools.options?.key_pattern ?? "" } });
-      entries = await library.entries();
-      // An entry keeps its place in the file: that is how it is known under another key.
-      const now = places.flatMap((place) => all[place]?.key ?? []);
-      chosen = { keys: now, at: now[0] ?? null, from: now[0] ?? null };
-      return say("manager.keysMade", { count: done.count });
-    });
+    newKeys.make(picked.map((entry) => entry.key), filter.type === "cited" ? filter.place : null);
   }
 
   function duplicate(entry: BibEntryRow): void {
@@ -259,7 +265,9 @@
     const from = side;
     const { take } = side.offer;
     await tools.run(async () => {
-      await written(from, await take(rows, kind));
+      const { key, taken } = await take(rows, kind);
+      await written(from, key);
+      await newKeys.told(taken && key ? [[taken, key]] : []);
     });
   }
 
@@ -291,7 +299,7 @@
 
   const mac = onMac();
   function keyDown(event: KeyboardEvent): void {
-    if (tools.covered || exporting) return;
+    if (tools.covered || exporting || newKeys.asked) return;
     const mod = mac ? event.metaKey : event.ctrlKey;
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
     const key = event.key.toLowerCase();
@@ -318,7 +326,7 @@
   function pasted(event: ClipboardEvent): void {
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea") !== null;
     const text = event.clipboardData?.getData("text/plain") ?? "";
-    if (typing || tools.covered || exporting || text.trim() === "") return;
+    if (typing || tools.covered || exporting || newKeys.asked || text.trim() === "") return;
     event.preventDefault();
     leave(() => void importText(text));
   }
@@ -337,7 +345,7 @@
   // a keyword changed. The list takes it, or the keywords while they are gone through one by one;
   // else the next key would do nothing.
   $effect(() => {
-    void [side, entries, chosen, leaving, exporting];
+    void [side, entries, chosen, leaving, exporting, newKeys.asked, newKeys.apart];
     if (!started) return;
     void tick().then(() => {
       if (!nobodyHasKeyboard()) return;
@@ -411,6 +419,9 @@
           }}
         />
       {/if}
+      {#if newKeys.apart}
+        <ToldApart apart={newKeys.apart} onrename={() => newKeys.renameBoth()} onclose={() => (newKeys.apart = null)} />
+      {/if}
       {#if side.type === "form"}
         {@const { entry, old, keywords } = side}
         {#key side}
@@ -422,6 +433,8 @@
             known={entries.keywords}
             separator={entries.separator}
             taken={all.map((one) => one.key).filter((key) => key !== old)}
+            keyNote={say("manager.keyNote")}
+            makeKey={(written) => library.makeKey(written, old)}
             makesKey={old === null}
             hidden={ELSEWHERE}
             onsave={(done) => void save(done, old)}
@@ -503,6 +516,9 @@
   </div>
 {/if}
 {#if held}<div class="drop" role="status">{say("manager.drop")}</div>{/if}
+{#if newKeys.asked}
+  <KeysBox what={newKeys.asked} onclose={() => (newKeys.asked = null)} onchange={(keys, places) => newKeys.answer(keys, places)} />
+{/if}
 {#if exporting}
   <ExportBox {backend} {library} {tools} chosen={chosen.keys} shown={listed.map((entry) => entry.key)} all={all.map((entry) => entry.key)} onclose={() => (exporting = false)} />
 {/if}

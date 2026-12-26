@@ -9,9 +9,9 @@ use std::sync::OnceLock;
 
 use decker_papers::identifier;
 use decker_papers::lookup::{self, Registry};
-use decker_science::bib::{BibSource, KEY_PARTS};
+use decker_science::bib::{key_by, BibEntry, BibSource, KeyRule, KEY_PARTS, KEY_PATTERNS};
 use decker_science::csl::STYLES;
-use decker_session::{BibEntryEdit, ExportForm, LibraryKind, OpenLibrary};
+use decker_session::{Added, BibEntryEdit, ExportForm, LibraryKind, OnClash, OpenLibrary};
 
 use super::errands::{Done, Errand, Gift, Shown};
 use super::messages::{ManagerCall, ManagerOptions, ManagerReply};
@@ -47,9 +47,35 @@ fn registry() -> &'static Registry {
 /// A record of the registry as an entry.
 fn record(text: &str) -> Result<BibEntryEdit, String> {
     let mut source = BibSource::default();
-    source.import(text).map_err(|error| format!("doi.org did not send a valid record: {error}. Try again later."))?;
+    source
+        .import(text, &KeyRule::default())
+        .map_err(|error| format!("doi.org did not send a valid record: {error}. Try again later."))?;
     let entry = source.entries().next().ok_or("No record found for this identifier.")?;
     Ok(BibEntryEdit::of(entry))
+}
+
+/// The patterns offered ready made, each with the key it gives a paper many have read.
+fn patterns_shown() -> Vec<(String, String)> {
+    let mut paper = BibEntry::default();
+    paper.set("author", "Roe, P. L.");
+    paper.set("title", "Approximate Riemann solvers, parameter vectors, and difference schemes");
+    paper.set("year", "1981");
+    KEY_PATTERNS.iter().map(|pattern| ((*pattern).to_string(), key_by(pattern, &paper))).collect()
+}
+
+/// What was put in a library, for its window.
+fn told(added: Option<Added>) -> Reply {
+    let taken = added.as_ref().and_then(|one| one.taken.clone());
+    said(ManagerReply::Taken { key: added.map(|one| one.key), taken })
+}
+
+/// What a document did with entries it was given, or with keys that changed.
+fn used(place: &Path, done: Done) -> Reply {
+    match done {
+        Done::Given { clashes, renamed } => said(ManagerReply::Used { clashes, renamed }),
+        Done::Failed(why) => Reply::Failed(why),
+        _ => Reply::Failed(format!("{} is no longer open.", place.display())),
+    }
 }
 
 impl Host {
@@ -66,11 +92,16 @@ impl Host {
             ManagerCall::AllowLookUp { allowed } => self.choose_option(|settings| settings.allow_look_up(allowed)),
             ManagerCall::Options => said(ManagerReply::Options(self.manager_options())),
             ManagerCall::SetProfile(profile) => self.choose_option(|settings| settings.set_profile(&profile)),
-            ManagerCall::SetKeyPattern(pattern) => {
-                if !decker_science::bib::is_key_pattern(&pattern) {
-                    return Reply::Failed(format!("“{pattern}” is not a key pattern. Example: [auth:lower][year]."));
+            ManagerCall::SetKeyRule(rule) => {
+                if !decker_science::bib::is_key_pattern(&rule.pattern) {
+                    let why = format!("“{}” is not a key pattern. Example: {}.", rule.pattern, KEY_PATTERNS[0]);
+                    return Reply::Failed(why);
                 }
-                self.choose_option(|settings| settings.set_key_pattern(&pattern))
+                self.choose_option(|settings| settings.set_key_rule(&rule))
+            }
+            ManagerCall::FollowKeys { place, renamed } => {
+                let place = PathBuf::from(place);
+                used(&place, self.send_out(Errand::Follow(place.clone(), renamed)))
             }
             ManagerCall::ReadFile { path } => match decker_session::read_references(Path::new(&path)) {
                 Ok(text) => said(ManagerReply::Text(text)),
@@ -114,17 +145,28 @@ impl Host {
             ManagerCall::Proposals { session } => {
                 with(session, &|open| said(ManagerReply::Proposals(open.proposals(&self.library_settings()))))
             }
-            ManagerCall::Use { session, names, place, replace, insert } => {
-                self.use_in(session, names, PathBuf::from(place), replace, insert)
+            ManagerCall::Use { session, names, place, clash, insert } => {
+                self.use_in(session, names, PathBuf::from(place), clash, insert)
             }
+            ManagerCall::NewKeys { session, keys } => with(session, &|open| {
+                open.new_keys(&keys).map_or_else(Reply::Failed, |new| said(ManagerReply::NewKeys(new)))
+            }),
+            ManagerCall::CitedIn { session, keys, also } => match self.library_of(session) {
+                Some(library) => {
+                    // Outside the lock: the other programs are asked.
+                    let path = locked(&library).path().to_path_buf();
+                    said(ManagerReply::Cited(self.cited_in(path, keys, also.map(PathBuf::from))))
+                }
+                None => unknown(session),
+            },
             other => self.library_change(other),
         }
     }
 
     /// Answers a call that changes a library.
     fn library_change(&self, call: ManagerCall) -> Reply {
-        let taken = |result: Result<(String, bool), String>| match result {
-            Ok((key, new)) => said(ManagerReply::PaperTaken { key, new }),
+        let taken = |result: Result<Added, String>| match result {
+            Ok(Added { key, new, taken }) => said(ManagerReply::PaperTaken { key, new, taken }),
             Err(why) => Reply::Failed(why),
         };
         match call {
@@ -139,14 +181,14 @@ impl Host {
             }
             ManagerCall::TakeFields { session, old, kind, key, fields } => {
                 self.change_library_of(session, |open| match open.take_fields(old.as_deref(), kind, key, fields) {
-                    Ok(key) => said(ManagerReply::Taken(Some(key))),
+                    Ok(added) => told(Some(added)),
                     Err(why) => Reply::Failed(why),
                 })
             }
             ManagerCall::AnswerProposal { session, id, answer } => {
                 let settings = self.library_settings();
                 self.change_library_of(session, |open| match open.answer(&settings, id, answer) {
-                    Ok(name) => said(ManagerReply::Taken(name)),
+                    Ok(added) => told(added),
                     Err(why) => Reply::Failed(why),
                 })
             }
@@ -176,7 +218,8 @@ impl Host {
         ManagerOptions {
             may_look_up: settings.may_look_up(),
             profile: settings.profile(),
-            key_pattern: settings.key_pattern(),
+            key_rule: settings.key_rule(),
+            key_patterns: patterns_shown(),
             key_parts: KEY_PARTS.iter().map(ToString::to_string).collect(),
             styles: STYLES.iter().map(|(name, shown)| ((*name).to_string(), (*shown).to_string())).collect(),
             bibliography: place(LibraryKind::Bibliography),
@@ -233,7 +276,7 @@ impl Host {
     }
 
     /// Puts entries of a library in an open document.
-    fn use_in(&self, session: SessionId, names: Vec<String>, place: PathBuf, replace: bool, insert: bool) -> Reply {
+    fn use_in(&self, session: SessionId, names: Vec<String>, place: PathBuf, clash: OnClash, insert: bool) -> Reply {
         let Some(library) = self.library_of(session) else { return unknown(session) };
         let (kind, text) = {
             let open = locked(&library);
@@ -244,11 +287,7 @@ impl Host {
                 Err(why) => return Reply::Failed(why),
             }
         };
-        match self.send_out(Errand::Give(place.clone(), Gift { kind, text, names, replace, insert })) {
-            Done::Given(clashes) => said(ManagerReply::Clashes(clashes)),
-            Done::Failed(why) => Reply::Failed(why),
-            _ => Reply::Failed(format!("{} is no longer open.", place.display())),
-        }
+        used(&place, self.send_out(Errand::Give(place.clone(), Gift { kind, text, names, clash, insert })))
     }
 
     /// Shows the window of a library: here, in the program that has it, or in one started now.
@@ -279,7 +318,7 @@ fn texts_of(library: &Shared, keys: &[String]) -> String {
 }
 
 /// Keeps a PDF that came as bytes beside the library, and takes it.
-fn kept_paper(open: &mut OpenLibrary, name: &str, data: &str) -> Result<(String, bool), String> {
+fn kept_paper(open: &mut OpenLibrary, name: &str, data: &str) -> Result<Added, String> {
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
