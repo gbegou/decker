@@ -405,6 +405,8 @@
     if (document.shown?.atom || document.shown?.selection.type === "Block") view.inspector = true;
   });
 
+  /** How many changes of the layout waited for a decision when that was last asked. */
+  let proposed = 0;
   // What there is to review is asked again after every change of the document.
   $effect(() => {
     void document.revision;
@@ -413,7 +415,11 @@
     void document.review().then((found) => {
       review = found;
       view.tracking = found?.tracking ?? false;
-      view.changes = found?.changes.length ?? 0;
+      const layouts = found?.layouts.length ?? 0;
+      view.changes = (found?.changes.length ?? 0) + layouts;
+      // A layout that is proposed shows nowhere on the pages: the panel opens by itself.
+      if (layouts > proposed) view.review = true;
+      proposed = layouts;
     });
   });
 
@@ -528,7 +534,7 @@
         {/if}
         {#if view.review}
           <SidePanel name="review" onclose={() => shut(() => (view.review = false))}>
-            <Review {document} {review} bind:commenting onwent={() => pages?.focus()} />
+            <Review {document} {backend} {review} bind:commenting onwent={() => pages?.focus()} />
           </SidePanel>
         {/if}
         <!-- The panels that can have a window of their own, when the person keeps them here. -->

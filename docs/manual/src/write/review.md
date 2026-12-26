@@ -15,6 +15,9 @@ removed words struck through, each with a name and a date. In the panel, **Accep
 by one, or all together from the Review menu. **Next change** and **Previous change** in that menu go from one to
 the other in the text.
 
+A change of the layout by an assistant waits in the panel too, with the options it changes and a page as it would be. What
+you change yourself in the layout is made at once.
+
 While changes are tracked, the status bar says so, with how many wait. Click there to open the panel.
 
 Your name comes from the start screen, or **File, Settings…**. If you gave none, decker asks for it when you start

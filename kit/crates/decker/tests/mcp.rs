@@ -330,20 +330,22 @@ fn a_talk_is_commented_and_changes_wait_for_the_person() {
     assert!(proposed.contains("The sun pulls too") && proposed.contains("Our moon"), "{proposed}");
     let picture = server.call("render", json!({"document": "talk", "slide": added, "proposed": true}));
     assert_eq!(picture["content"][0]["type"], "image", "{picture}");
-    // A theme waits too, with what would change; the title block cannot, and says so.
+    // A theme and the title block wait too, with what would change.
     let edits = json!([{"op": "change_design", "name": "Ocean", "set": {"style": {"accent": "#7a1f2b"}}}]);
     let design = json!({"document": "talk", "label": "A calmer accent", "edits": edits});
     assert_eq!(server.data("edit_presentation", design)["proposed"], true);
     let review = server.text("read_review", json!({"document": "talk"}));
     assert!(review.contains("Ocean") && review.contains("#7a1f2b"), "{review}");
-    let edits = json!([{"op": "change_presentation", "set": {"title": "Other"}}]);
-    let refused = server.refusal("edit_presentation", json!({"document": "talk", "label": "Title", "edits": edits}));
-    assert!(refused.contains("not changes to the title block"), "{refused}");
+    let edits = json!([{"op": "change_presentation", "set": {"title": "Other tides"}}]);
+    let title = json!({"document": "talk", "label": "Another title", "edits": edits});
+    assert_eq!(server.data("edit_presentation", title)["proposed"], true);
+    let review = server.text("read_review", json!({"document": "talk"}));
+    assert!(review.contains("Waits: the title block to be changed (title: \"Other tides\")"), "{review}");
 
     server.text("comment", json!({"document": "talk", "on": slide, "text": "Is this too dense?"}));
-    let answer = json!({"document": "talk", "reply_to": 4, "text": "No", "resolved": true});
+    let answer = json!({"document": "talk", "reply_to": 5, "text": "No", "resolved": true});
     let review = server.text("read_review", json!({"document": "talk"}));
-    assert!(review.contains("Comment 4 on slide 2") && review.contains("Helper: Is this too dense?"), "{review}");
+    assert!(review.contains("Comment 5 on slide 2") && review.contains("Helper: Is this too dense?"), "{review}");
     assert!(review.contains("a new slide, by Helper: \"Add the sun\""), "{review}");
     server.text("comment", answer);
     assert!(!server.text("read_review", json!({"document": "talk"})).contains("dense"));
@@ -366,6 +368,24 @@ fn a_document_is_commented() {
     assert!(review.contains("\"twice a day\" — Helper: Everywhere?"), "{review}");
     let refused = server.refusal("comment", json!({"document": "tides.md", "on": block, "words": "gone", "text": "x"}));
     assert!(refused.contains("does not say"), "{refused}");
+    server.end();
+}
+
+#[test]
+fn a_change_of_the_layout_of_a_document_waits_for_the_person() {
+    let home = tempfile::tempdir().expect("a folder");
+    std::fs::write(home.path().join("tides.md"), "The tide rises twice a day.\n").expect("written");
+    let mut server = Server::start(home.path(), &["--propose"]);
+    let set = json!([{"op": "set_layout", "options": {"page": {"columns": 2}, "text": {"size": "12pt"}}}]);
+    let edited = server.data("edit_document", json!({"document": "tides.md", "label": "Two columns", "edits": set}));
+    assert_eq!(edited["proposed"], true, "{edited}");
+    let review = server.text("read_review", json!({"document": "tides.md"}));
+    let waits = "Waits: the layout to be changed (page.columns: 2, text.size: \"12pt\"), by Helper";
+    assert!(review.contains(waits), "{review}");
+    assert!(server.text("open_document", json!({"document": "tides.md"})).contains("1 change(s) that wait"));
+    server.text("save", json!({"document": "tides.md"}));
+    let file = std::fs::read_to_string(home.path().join("tides.md")).expect("saved");
+    assert!(file.contains("[[proposals]]") && !file.contains("[layout"), "{file}");
     server.end();
 }
 

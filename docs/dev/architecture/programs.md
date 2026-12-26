@@ -101,8 +101,8 @@ the slides are always those agreed on, and `Presentation::review` holds beside t
 An assistant's edits with `propose` are made on a draft of the presentation *as proposed*
 (`Presentation::as_proposed`), and what differs from the slides becomes the proposals
 (`Editor::propose`): a second request builds on the first. A change of a layout or a theme is
-proposed too, field by field ([Proposing changes of the design](design-proposals.md)); the title block cannot be
-proposed. The file has `[[comments]]` and `[[proposals]]`, which name slides and elements by
+proposed too, field by field ([Proposing changes of the design](design-proposals.md)), and so are the title block of a
+talk and the layout of a document. The file has `[[comments]]` and `[[proposals]]`, which name slides and elements by
 their rank (`format/review.rs`). `Call::SlidesProposed` typesets a slide as it would be, for the
 panel. No tool accepts or refuses.
 

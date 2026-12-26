@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 use super::FormatError;
 use crate::comment::{Comment, CommentId, Message};
 use crate::document::Document;
+use crate::layout_proposal::LayoutProposal;
 use crate::meta::{Author, Metadata};
 use crate::properties::FileMetadataEntry;
 
@@ -105,6 +106,9 @@ struct Header {
     /// The comments.
     #[serde(skip_serializing_if = "is_default")]
     comments: Vec<CommentEntry>,
+    /// The changes of the layout that wait for a decision.
+    #[serde(skip_serializing_if = "is_default")]
+    proposals: Vec<LayoutProposal>,
 }
 
 /// An author as written.
@@ -234,6 +238,7 @@ pub(super) fn write(document: &Document, comments: &[Comment]) -> Result<String,
         file: (&meta.file).into(),
         layout,
         comments: comments.iter().map(comment_entry).collect(),
+        proposals: document.proposals.clone(),
     };
     if header == Header::default() {
         return Ok(String::new());
@@ -266,8 +271,20 @@ fn comment_entry(comment: &Comment) -> CommentEntry {
     }
 }
 
+/// What a header says of a document.
+pub(super) struct Read {
+    /// The title block.
+    pub meta: Metadata,
+    /// The layout.
+    pub layout: Layout,
+    /// The comments.
+    pub comments: Vec<Comment>,
+    /// The changes proposed for the layout.
+    pub proposals: Vec<LayoutProposal>,
+}
+
 /// Reads a header from the TOML between the `+++` lines.
-pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Layout, Vec<Comment>), FormatError> {
+pub(super) fn read(source: &str, names: &Names) -> Result<Read, FormatError> {
     let header: Header = toml::from_str(source)?;
     let author = |entry: AuthorEntry| Author {
         name: entry.name,
@@ -292,7 +309,8 @@ pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Layout, Vec
         file: header.file.into(),
     };
     let layout = Layout::from_table(&header.layout)?;
-    Ok((meta, layout, header.comments.into_iter().map(comment).collect()))
+    let comments = header.comments.into_iter().map(comment).collect();
+    Ok(Read { meta, layout, comments, proposals: header.proposals })
 }
 
 /// A comment from what is written.

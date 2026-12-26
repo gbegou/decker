@@ -56,7 +56,8 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
 }
 
 /// Whether a presentation has what the first decker does not know: colors of the theme by their role, or a
-/// choice about the plate of a picture, on its slides or on those proposed; or a proposal about its design.
+/// choice about the plate of a picture, on its slides or on those proposed; or a proposal about its design
+/// or its title block.
 fn needs_newer(presentation: &Presentation) -> bool {
     let (themes, layouts) = (presentation.themes(), presentation.layouts());
     let of_theme = |theme: &Theme| {
@@ -72,7 +73,7 @@ fn needs_newer(presentation: &Presentation) -> bool {
     };
     let of_slide = |slide: &Slide| slide.attrs.background.is_some_and(themed) || slide.elements.iter().any(is_newer);
     let of_proposal = |one: &Proposal| match &one.what {
-        Proposed::Design { .. } => true,
+        Proposed::Design { .. } | Proposed::Head { .. } => true,
         Proposed::Add { slide, .. } => of_slide(slide),
         Proposed::Change { before, slide } => of_slide(before) || of_slide(slide),
         Proposed::Remove { .. } | Proposed::Move { .. } => false,

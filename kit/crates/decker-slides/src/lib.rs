@@ -66,6 +66,7 @@ mod element;
 pub mod format;
 mod geometry;
 mod kinds;
+mod look;
 mod operation;
 mod presentation;
 mod reuse;
@@ -82,15 +83,15 @@ mod tone;
 mod visibility;
 
 pub use animation::{Appearance, Changes, Easing, Step, Trigger};
-pub use colors::{contrast, Colors, Look, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
+pub use colors::{contrast, Colors, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
 pub use compare::{compare_slides, without_ids, SlidePair};
-pub use design_changes::DesignChange;
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
 pub use kinds::{
     CellFill, Formula, Group, Mask, Outline, PictureBox, Play, References, TableBox, TextBox, TypstBox, Video,
 };
+pub use look::Look;
 pub use operation::{Operation, OperationError, Transaction};
 pub use presentation::{Container, Presentation, Section, Settings, SlidesPdf};
 pub use reuse::{Brought, BroughtFormatting, Needs};

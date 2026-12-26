@@ -576,8 +576,8 @@ impl Host {
         self.question(id, question)
     }
 
-    /// Answers the questions about what a document gives outside of itself: exports, versions. The
-    /// second part of [`Host::ask`].
+    /// Answers the questions about what a document gives outside of itself (exports, versions), and
+    /// about its pages with another layout. The second part of [`Host::ask`].
     fn ask_for_files(&self, call: Call) -> Reply {
         let (id, question): (SessionId, Question) = match call {
             Call::PdfCheck { session, choices } => {
@@ -589,6 +589,12 @@ impl Host {
                 self.settle_for(session);
                 let engine = Arc::clone(&self.engine);
                 (session, self.about_whole(session, true, move |open| export_pdf(open, &engine, &choices, &path)))
+            }
+            Call::LayoutProposed { session, proposal } => {
+                let engine = Arc::clone(&self.engine);
+                let page = move |open: &decker_session::OpenDocument| open.proposed_layout_page(&engine, proposal);
+                let reply = |page: Option<_>| Reply::LayoutPage(page.map(Box::new));
+                (session, Box::new(move |open| page(open).map_or_else(Reply::Failed, reply)))
             }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {

@@ -151,7 +151,9 @@ impl Writer<'_> {
     /// Writes the colors of a layout as they are there. What it leaves to the master and would find with
     /// another color is given to its placeholders.
     fn fit(&self, layout: &mut Layout) {
-        let here = self.look_named(&layout.name).colors;
+        let look = self.look_named(&layout.name);
+        self.keep_read(layout, &look.layout);
+        let here = look.colors;
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
         let text = self.text_apart(&here).map(Paint::Fixed);
         for own in layout.placeholders.iter_mut().filter(|own| own.style.color.is_none()) {
@@ -162,6 +164,22 @@ impl Writer<'_> {
             };
         }
         *layout = self.fitted_layout(&here, std::mem::take(layout));
+    }
+
+    /// Gives a layout the colors that are read on its background, from the same layout as decker shows it.
+    fn keep_read(&self, layout: &mut Layout, shown: &Layout) {
+        let usual = self.presentation.layout_named(&layout.name).unwrap_or_default();
+        for own in &mut layout.placeholders {
+            let color = |of: &Layout| of.placeholder(&own.name).and_then(|one| one.style.color);
+            if color(shown) != color(&usual) {
+                own.style.color = color(shown);
+            }
+        }
+        for own in &mut layout.elements {
+            if let Some(read) = shown.elements.iter().find(|one| one.id == own.id) {
+                own.clone_from(read);
+            }
+        }
     }
 
     /// A layout as it is written: as it is under the master's theme, with its own theme
@@ -183,9 +201,16 @@ impl Writer<'_> {
                 folded(theme)
             }
             // The texts of the master would not be read on this layout: it has them itself, in its color.
-            Some(theme) if self.text_apart(&self.look_named(&layout.name).colors).is_some() => folded(theme),
+            Some(theme) if self.is_unlike_master(layout, theme) => folded(theme),
             _ => layout.clone(),
         }
+    }
+
+    /// Whether what the theme draws has other colors on a layout than on the master.
+    fn is_unlike_master(&self, layout: &Layout, theme: &Theme) -> bool {
+        let look = self.look_named(&layout.name);
+        let drawn = layout.resolved(Some(theme)).elements;
+        self.text_apart(&look.colors).is_some() || look.layout.elements != drawn
     }
 
     /// The slide master (`slideMaster1.xml`) and its relationships, which name the

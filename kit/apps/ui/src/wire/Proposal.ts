@@ -2,7 +2,7 @@
 import type { Proposed } from "./Proposed";
 
 /**
- * A change somebody proposed, about one slide, one layout or one theme.
+ * A change somebody proposed, about one slide, one layout, one theme, or the title block.
  */
 export type Proposal = { 
 /**

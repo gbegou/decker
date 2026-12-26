@@ -79,15 +79,20 @@ impl Writer<'_> {
     /// layout: on a slide with a background of its own.
     pub(super) fn placeholder_text(&self, part: &Part, name: &str) -> Option<Color> {
         let slide = self.presentation.slides().get(part.slide?)?;
-        let apart = self.has_other_text(slide) && self.placeholder_style(part, name).color.is_none();
-        apart.then(|| self.presentation.look_of(slide).colors.text)
+        let here = self.presentation.look_of(slide).text_in(name);
+        (here != self.look_of_layout(slide).text_in(name)).then_some(here)
     }
 
-    /// Whether the texts of a slide have another color than its layout gives them: its own background is
-    /// dark and the layout's light, or the reverse.
+    /// How the layout of a slide looks on its own background: what the slide would have from it.
+    fn look_of_layout(&self, slide: &Slide) -> Look {
+        self.presentation.look_on(self.presentation.layout_of(slide).unwrap_or_default(), None)
+    }
+
+    /// Whether the texts the theme and the layout draw on a slide have another color than on the layout: its
+    /// own background is dark and the layout's light, or the reverse.
     pub(super) fn has_other_text(&self, slide: &Slide) -> bool {
-        let layout = self.presentation.layout_of(slide).unwrap_or_default();
-        self.presentation.look_of(slide).colors.text != self.presentation.look_on(layout, None).colors.text
+        let (here, usual) = (self.presentation.look_of(slide), self.look_of_layout(slide));
+        here.colors.text != usual.colors.text || here.layout.elements != usual.layout.elements
     }
 
     /// The colors of the slide being written; the master's in a layout.

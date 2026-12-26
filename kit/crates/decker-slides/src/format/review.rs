@@ -33,14 +33,12 @@
 //! to = "#7a1f2b"
 //! ```
 
-use decker_doc::{Comment, CommentId, Message};
+use decker_doc::{Comment, CommentId, Message, ProposedField};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::read::Reader;
 use super::records::{is_default, SlideRecord};
 use super::{write, FormatError};
-use crate::design_changes::DesignChange;
 use crate::element::{Element, ElementId};
 use crate::presentation::{Container, Presentation};
 use crate::review::{CommentOn, Proposal, Proposed, Review, SlideComment};
@@ -103,20 +101,8 @@ pub(super) enum ChangeRecord {
     Move,
     /// Changes `fields` of the layout or the theme `design`.
     Design,
-}
-
-/// A field of a layout or a theme that would change, as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
-pub(super) struct FieldRecord {
-    /// The names that lead to it: `["style", "accent"]`.
-    pub path: Vec<String>,
-    /// Its value when this was proposed; absent for a field that was not there.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub before: Option<Value>,
-    /// The value proposed; absent to take the field out.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub to: Option<Value>,
+    /// Changes `fields` of the title block or the settings.
+    Head,
 }
 
 /// A proposal as written.
@@ -154,9 +140,9 @@ pub(super) struct ProposalRecord {
     /// The name of the layout or the theme it is about.
     #[serde(skip_serializing_if = "is_default")]
     pub design: String,
-    /// The fields of that layout or theme that would change.
+    /// The fields of that layout or theme, or of the title block, that would change.
     #[serde(skip_serializing_if = "is_default")]
-    pub fields: Vec<FieldRecord>,
+    pub fields: Vec<ProposedField>,
     /// The slide as it was.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<SlideRecord>,
@@ -258,8 +244,11 @@ fn proposal(presentation: &Presentation, proposal: &Proposal) -> Option<Proposal
         Proposed::Design { name, changes } => {
             record.change = ChangeRecord::Design;
             record.design.clone_from(name);
-            let field = |DesignChange { path, before, to }| FieldRecord { path, before, to };
-            record.fields = changes.iter().cloned().map(field).collect();
+            record.fields.clone_from(changes);
+        }
+        Proposed::Head { changes } => {
+            record.change = ChangeRecord::Head;
+            record.fields.clone_from(changes);
         }
         Proposed::Move { after: id, .. } => {
             record.change = ChangeRecord::Move;
@@ -272,7 +261,8 @@ fn proposal(presentation: &Presentation, proposal: &Proposal) -> Option<Proposal
             record.to = Some(write::slide(slide));
         }
     }
-    (matches!(record.change, ChangeRecord::Add | ChangeRecord::Design) || record.slide > 0).then_some(record)
+    let of_no_slide = matches!(record.change, ChangeRecord::Add | ChangeRecord::Design | ChangeRecord::Head);
+    (of_no_slide || record.slide > 0).then_some(record)
 }
 
 impl Reader<'_> {
@@ -322,10 +312,12 @@ impl Reader<'_> {
 
     /// What a proposal does, from what is written.
     fn proposed(&mut self, record: ProposalRecord, added: &[(u64, SlideId)]) -> Result<Option<Proposed>, FormatError> {
-        if record.change == ChangeRecord::Design {
-            let field = |FieldRecord { path, before, to }| DesignChange { path, before, to };
-            let changes = record.fields.into_iter().map(field).collect();
-            return Ok(Some(Proposed::Design { name: record.design, changes }));
+        match record.change {
+            ChangeRecord::Design => {
+                return Ok(Some(Proposed::Design { name: record.design, changes: record.fields }));
+            }
+            ChangeRecord::Head => return Ok(Some(Proposed::Head { changes: record.fields })),
+            ChangeRecord::Add | ChangeRecord::Remove | ChangeRecord::Change | ChangeRecord::Move => {}
         }
         let own = self.ranked(record.slide).cloned();
         let adds = added.iter().find(|(id, _)| *id == record.after_proposal).map(|(_, slide)| *slide);

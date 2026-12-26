@@ -220,7 +220,7 @@
       view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 48 }) });
     });
     // A save asked while the text waits for a pause takes the text as it is.
-    released = document.unsent.hold(send);
+    released = document.unsent.hold(send, () => waiting !== undefined);
   });
 
   /** Says that this editor holds nothing any more. */

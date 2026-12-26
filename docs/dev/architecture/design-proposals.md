@@ -17,6 +17,13 @@ A card in the same panel, with the same two buttons:
 - the picture of a slide that would look different: the one shown if it uses the design, else the first of those that do.
   The panel tries six at most. A theme is used through its layouts too. When no slide uses it, there is no picture.
 
+The **title block of a talk** has the same card, **Change title block**: its fields and those of the settings (title, authors, date,
+size of the slides…), with the first of the first six slides that would look different, if one does.
+
+In **Write**, a change of the layout of the document has it too, **Change layout**: Template, margins, fonts, columns. The picture is a
+page: of the first three or so, typeset by themselves, the first that would look different. The panel opens by itself, since nothing on the
+pages says that something waits. A proposal that no longer applies says so, and can only be rejected.
+
 Accepting makes the change as if the person had made it in the panel of the layout: the boxes that stand where the layout puts them
 [follow](themes.md#what-a-theme-is), and one undo takes it all back.
 
@@ -47,6 +54,37 @@ to = "#7a1f2b"
 - A placeholder is found by its name: `["placeholders", "title", "size"]`. When placeholders are added, taken out or put in another
   order, the whole list is one field.
 
+### The title block of a talk
+
+`change = "head"`, with the same `[[proposals.fields]]`: `["title"]`, `["authors", "Ana Reyes", "email"]`. The authors are found by their
+name, as the placeholders are; when they are not the same ones, the whole list is one field.
+
+A text that is not proposed is not read again from the file when the change is made: it stays the very one it is.
+
+### The layout of a document
+
+The header of `document.md` has them, and the `[layout]` stays the one agreed on:
+
+```toml
+[[proposals]]
+id = 1
+label = "Two columns, as the journal asks"
+author = "Helper"
+
+[[proposals.changes]]
+path = ["page", "columns"]
+to = 2
+```
+
+- **What is compared is what the file has**: the template, and the options that differ from it. So a proposed template is one
+  field, `base`, not the forty that come with it, and an option the person changed since stays over the new template.
+- **The card shows the values the pages have**, not those of the file: **Columns: 1 → 2**, where the file only says that the
+  first is not written.
+- An option proposed again is taken out of the earlier proposal. Different options are separate proposals, each decided by itself.
+- With **Track changes** on, or `propose`, an assistant's change of the layout waits. So the pages keep their look while its words show as
+  tracked changes.
+- When a co-author's copy is merged, the proposals of both are kept, without those one of you already accepted.
+
 ## Slides changed along with the design
 
 One request may change a theme and the text of a slide. The assistant works on a draft in which the boxes have already followed the theme.
@@ -60,18 +98,29 @@ element and its content are told apart. A box moved by the theme and rewritten b
 ## Limits
 
 - **What a layout draws** (a logo, a bar) is not proposed, since an assistant cannot change it at all.
-- **Adding, removing and renaming layouts** is not proposed, for the same reason. A person who renames the layout makes the
-  proposal say that its layout is gone.
-- **The title block and the settings of the slides** are still changed, not proposed.
+- **Adding, removing and renaming layouts** is not proposed, for the same reason.
+- **A renamed layout or theme orphans its proposal**, which says that its layout is gone. Layouts and themes have no identity but their
+  name: slides name their layout by it, and so does a layout its theme. Undoing the renaming brings the proposal back. An identity
+  of their own would have to be in the file, and in every file that shares layouts, for this case alone.
+- **The bibliography and Track changes** of a talk are not proposed: they are not looks, and `edit_references` has its own rules.
+- **An acronym in a proposed title** (`@cfd`) is read as a reference when the title is accepted, since the list of acronyms is in the
+  notations, beside the file. Titles seldom have one.
+- **The title block of a document** is changed at once. The title and the abstract are texts, where a proposal ought to be tracked
+  changes in the words, not one value for another; and the header has no place for these yet.
+- **What the person changes in the layout** with Track changes on is made at once, as before: they see it as they do it.
 - **Layouts of another presentation** (`bring`) are still refused with `--propose`: they replace too much for a card to say.
-- In Write, the layout of the document is still changed, not proposed.
 
 ## Where it is
 
 | | |
 |---|---|
-| `decker-slides/src/design_changes.rs` | the fields that differ, and laying them over a design |
-| `decker-slides/src/review.rs` | `Proposed::Design`, what applies, what the slides still need |
+| `decker-doc/src/proposed_field.rs` | `ProposedField`: the fields that differ between two states, and laying them over a third |
+| `decker-doc/src/layout_proposal.rs` | `LayoutProposal`: the layout of a document |
+| `decker-session/src/open/stretch.rs` | the page of a document with a layout proposed |
+| `decker-slides/src/design_changes.rs` | the fields of a design and of a title block |
+| `decker-slides/src/review.rs` | `Proposed::Design`, `Proposed::Head`, what applies, what the slides still need |
 | `decker-slides/src/edit/design.rs` | `design_operations`: a change of the design with the boxes that follow |
 | `decker-slides/src/format/review.rs` | `[[proposals.fields]]` |
-| `apps/ui/src/slides/designProposal.ts` | what the card says, and the slide it shows |
+| `apps/ui/src/parts/ProposedFields.svelte` | the list of fields, in both panels |
+| `apps/ui/src/slides/designProposal.ts` | what the card of a design and of a title block says, and the slide it shows |
+| `apps/ui/src/document/proposedFields.ts` | what that of a layout of a document says |

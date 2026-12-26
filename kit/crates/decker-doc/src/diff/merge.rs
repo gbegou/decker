@@ -100,6 +100,7 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document) -> Merged {
     let mut document = Document::new();
     document.meta = title_block(&base.meta, &ours.meta, &theirs.meta);
     document.layout = if theirs.layout == base.layout { ours.layout.clone() } else { theirs.layout.clone() };
+    document.proposals = document.proposals_of_both(ours, theirs);
     for block in blocks {
         let block = block.into_owned();
         document.insert(usize::MAX, block.attrs, block.kind);

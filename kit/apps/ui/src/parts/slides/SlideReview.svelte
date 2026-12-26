@@ -11,7 +11,7 @@
   import type { Backend } from "../../backend/backend";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { SlideImages } from "../../slides/pages";
-  import { changesInWords, looksOther, slidesUsing, type Shown } from "../../slides/designProposal";
+  import { changesInWords, headInWords, looksOther, slidesUsing } from "../../slides/designProposal";
   import { aboutInWords, commentedNow, headline, selectionOn, slideOf } from "../../slides/review";
   import type { CommentId } from "../../wire/CommentId";
   import type { Message } from "../../wire/Message";
@@ -20,6 +20,7 @@
   import type { SlideId } from "../../wire/SlideId";
   import type { SlidePage } from "../../wire/SlidePage";
   import { say } from "../../words/words";
+  import ProposedFields from "../ProposedFields.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -49,14 +50,16 @@
   const images = new SlideImages();
   onDestroy(() => images.clear());
 
-  /** How many slides are tried for one that a change of the design makes look different. */
+  /** How many slides are tried for one that a change of the design or of the title block makes look different. */
   const TRIED = 6;
 
-  /** The slides that may show a proposal: its own, or for a design those that use it, until one looks different. */
+  /** The slides that may show a proposal: its own, or for a design those that use it. */
   function shownOn(proposal: Proposal): SlideId[] {
     if (proposal.what.type === "Design" && model) {
       return slidesUsing(model, proposal.what.value.name, presentation.shown?.slide ?? null).slice(0, TRIED);
     }
+    // A title or a date is on the slides that print it: those of the talk are tried in order.
+    if (proposal.what.type === "Head") return (model?.slides ?? []).slice(0, TRIED).map((slide) => slide.id);
     const slide = slideOf(proposal);
     return slide === null ? [] : [slide];
   }
@@ -76,7 +79,8 @@
           if (reply.type !== "SlidesPage" || !reply.value) continue;
           const now = untrack(() => presentation.pages.get(slide));
           const other = now === undefined || looksOther(now.svg, reply.value.page.svg);
-          if (other || !(proposal.id in found)) found[proposal.id] = reply.value;
+          // Nothing to see is said by no picture; a design has one all the same, to know it by.
+          if (other || (proposal.what.type !== "Head" && !(proposal.id in found))) found[proposal.id] = reply.value;
           if (other) break;
         }
       }
@@ -116,16 +120,6 @@
   <p class="by">{signedOn(said)}</p>
 {/snippet}
 
-{#snippet value(shown: Shown)}
-  {#if "words" in shown}
-    <span>{shown.words}</span>
-  {:else}
-    {#each shown.colors as color}
-      <span class="color" style:background={color} role="img" aria-label={color} data-tip={color}></span>
-    {/each}
-  {/if}
-{/snippet}
-
 <section class="pane review" bind:this={panel} aria-label={say("review.title")}>
   <h2 class="pane-title">{say("review.title")}</h2>
 
@@ -143,14 +137,9 @@
         <p class="said">{proposal.label}</p>
         <p class="by">{signedOn(proposal)}</p>
         {#if proposal.what.type === "Design"}
-          <ul aria-label={say("review.fieldChanges")} data-design-changes>
-            {#each changesInWords(proposal.what.value.changes) as change}
-              <li>
-                {change.name}: {@render value(change.before)} <span role="img" aria-label={say("review.becomes")}>→</span>
-                {@render value(change.to)}
-              </li>
-            {/each}
-          </ul>
+          <ProposedFields changes={changesInWords(proposal.what.value.changes)} />
+        {:else if proposal.what.type === "Head"}
+          <ProposedFields changes={headInWords(proposal.what.value.changes)} />
         {/if}
         {#if preview}
           <img src={images.of(preview.slide, preview.page)} alt={say("review.asProposed")} draggable="false" />
@@ -244,18 +233,6 @@
   }
   .said {
     white-space: pre-wrap;
-  }
-  ul {
-    margin: 0;
-    padding-left: 18px;
-    overflow-wrap: anywhere;
-  }
-  .color {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    border: 1px solid var(--line);
-    vertical-align: -2px;
   }
   .by {
     color: var(--ink-soft);

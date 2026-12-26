@@ -5,12 +5,11 @@
 //! and its inverse is what was there.
 
 use decker_doc::edit::Decision;
-use decker_doc::{Comment, CommentId, Message};
+use decker_doc::{Comment, CommentId, Message, ProposedField};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{transaction, Change, Draft, EditError, Editor, Selection};
-use crate::design_changes::DesignChange;
 use crate::operation::Operation;
 use crate::presentation::Presentation;
 use crate::review::{same_slide, CommentOn, Proposal, Proposed, Review, SlideComment};
@@ -164,14 +163,16 @@ impl Editor<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::Unfit`] when the draft changes something else than slides and
-    /// the fields of layouts and themes.
+    /// [`EditError::Unfit`] when the draft changes something else than slides,
+    /// the title block, and the fields of layouts and themes.
     pub fn propose(&mut self, label: &str, draft: &Draft, selection: &Selection) -> Result<Change, EditError> {
         let (own, wanted) = (&*self.presentation, draft.presentation());
-        if !same_designs(own, wanted) || own.meta != wanted.meta || own.settings != wanted.settings {
+        let same_files =
+            own.meta.bibliography == wanted.meta.bibliography && own.meta.track_changes == wanted.meta.track_changes;
+        if !same_designs(own, wanted) || !same_files {
             return Err(EditError::Unfit(
-                "Only changes to slides, and to the formatting of layouts and themes, can be proposed, not changes \
-                 to the title block.",
+                "Only changes to slides, to the title block, and to the formatting of layouts and themes can be \
+                 proposed.",
             ));
         }
         let mut review = own.review.clone();
@@ -245,13 +246,16 @@ fn says_same(old: &Proposed, new: &Proposed) -> bool {
         (Proposed::Change { slide: old, .. }, Proposed::Change { slide: new, .. }) => same_slide(old, new),
         // The value a field had is not compared either.
         (Proposed::Design { name, changes }, Proposed::Design { name: own, changes: again }) => {
-            let says =
-                |changes: &[DesignChange]| changes.iter().map(|one| (one.path.clone(), one.to.clone())).collect();
-            let (old, new): (Vec<_>, Vec<_>) = (says(changes), says(again));
-            name == own && old == new
+            name == own && ask_the_same(changes, again)
         }
+        (Proposed::Head { changes }, Proposed::Head { changes: again }) => ask_the_same(changes, again),
         (old, new) => old == new,
     }
+}
+
+/// Whether two lists of changes give the same fields the same values, whatever those were.
+fn ask_the_same(old: &[ProposedField], new: &[ProposedField]) -> bool {
+    old.iter().map(|one| (&one.path, &one.to)).eq(new.iter().map(|one| (&one.path, &one.to)))
 }
 
 #[cfg(test)]

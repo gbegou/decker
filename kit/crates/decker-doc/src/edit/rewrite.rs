@@ -77,6 +77,9 @@ impl Editor<'_> {
         }
         operations.extend(self.blocks_into(wanted.blocks()));
         operations.extend(self.comments_into(wanted));
+        if self.document.proposals != wanted.proposals {
+            operations.push(Operation::SetProposals { proposals: wanted.proposals.clone() });
+        }
         self.commit(name, operations, None)
     }
 

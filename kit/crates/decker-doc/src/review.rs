@@ -16,6 +16,7 @@ use crate::block::{Block, Part};
 use crate::comment::Comment;
 use crate::document::Document;
 use crate::edit::{Scope, Span};
+use crate::layout_proposal::ProposedLayout;
 
 /// How many characters of a passage are given with a change or a comment: enough to
 /// recognize it in a list.
@@ -31,6 +32,8 @@ pub struct Review {
     /// The comments, in the order of the passages they are about; those whose passage
     /// is gone come last.
     pub comments: Vec<PlacedComment>,
+    /// The changes proposed for the layout, oldest first.
+    pub layouts: Vec<ProposedLayout>,
 }
 
 /// One tracked change.
@@ -99,7 +102,12 @@ pub fn review(document: &Document) -> Review {
             }
         }
     }
-    Review { tracking: document.meta.track_changes, changes, comments: placed(document, places) }
+    Review {
+        tracking: document.meta.track_changes,
+        changes,
+        comments: placed(document, places),
+        layouts: document.proposed_layouts(),
+    }
 }
 
 /// The comments of a document, each with its passage, in the order of the passages.

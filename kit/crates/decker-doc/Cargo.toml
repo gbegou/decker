@@ -13,6 +13,8 @@ rust-version.workspace = true
 ts-rs.workspace = true
 schemars.workspace = true
 serde = { version = "1", features = ["derive"] }
+# The fields of a proposal, whatever they are of.
+serde_json = "1"
 thiserror = "2"
 toml = "0.9"
 # Takes the accents off the letters of a title, for the name of a file or a label.

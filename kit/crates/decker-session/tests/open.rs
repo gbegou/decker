@@ -394,3 +394,24 @@ fn a_pdf_is_as_the_document_says_and_as_is_chosen_for_it_alone() {
     assert!(made(&accessible).expect_err("refused").contains("anonymous"));
     assert!(codes(&PdfChoices { standard: Some("a-2b".into()), ..usual }).is_empty());
 }
+
+#[test]
+fn a_page_shows_a_change_proposed_for_the_layout() {
+    let proposal = |id: u32, path: &str, before: &str, to: &str| {
+        format!("[[proposals]]\nid = {id}\nlabel = \"Try\"\n[[proposals.changes]]\npath = {path}\n{before}to = {to}\n")
+    };
+    let two = proposal(1, "[\"page\", \"columns\"]", "", "2");
+    let late = proposal(2, "[\"text\", \"size\"]", "before = \"9pt\"\n", "\"14pt\"");
+    let words = "The tide rises twice a day. ".repeat(60);
+    let place = folder(&format!("+++\n{two}{late}+++\n\n{words}\n"));
+    let mut open = open(place.path());
+    let engine = Engine::new();
+    let now = open.refresh(&engine).pages[0].clone();
+    let page = open.proposed_layout_page(&engine, 1).expect("typeset").expect("it applies");
+    assert_eq!((page.width, page.index), (now.width, 0));
+    assert_ne!(page.svg, now.svg);
+    assert_eq!(open.document().layout.page.columns, 1, "only a picture");
+    // One of an option changed since, and one that is not there, have none.
+    assert_eq!(open.proposed_layout_page(&engine, 2), Ok(None));
+    assert_eq!(open.proposed_layout_page(&engine, 9), Ok(None));
+}

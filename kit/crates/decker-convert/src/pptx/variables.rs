@@ -37,7 +37,8 @@ impl Writer<'_> {
     /// The elements of the theme and the layout of a slide that are written on the slide, with their values:
     /// those that say something of it, or all of them where PowerPoint would not have them read.
     pub(super) fn varying(&mut self, rank: usize, slide: &Slide) -> Vec<Element> {
-        let Some(layout) = self.presentation.layout_of(slide) else { return Vec::new() };
+        let look = self.presentation.look_of(slide);
+        let (layout, here) = (look.layout, look.colors);
         let variables = self.variables(Some(rank));
         let all = self.has_other_text(slide);
         let found: Vec<Element> =
@@ -47,7 +48,6 @@ impl Writer<'_> {
                            written on each slide.";
             self.once("pptx.variables", message);
         }
-        let here = self.presentation.look_of(slide).colors;
         self.fitted_slide(&here, &Slide { elements: found, ..slide.clone() }).elements
     }
 }

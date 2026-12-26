@@ -90,13 +90,16 @@ impl Editor<'_> {
 
     /// Shows the changes of a draft as tracked changes, signed by whoever edits: the
     /// document says what is added and what is removed, and a person accepts or rejects
-    /// each. One command called `name`.
+    /// each. One command called `name`. A change of the layout waits too, beside the document (see
+    /// [`crate::LayoutProposal`]); one of the title block is made at once.
     ///
     /// # Errors
     ///
     /// As [`Editor::make`].
     pub fn propose(&mut self, name: &str, draft: &Draft) -> Result<Change, EditError> {
-        let compared = crate::diff(self.document, &draft.document, &self.stamp);
+        let mut compared = crate::diff(self.document, &draft.document, &self.stamp);
+        compared.proposals = self.document.proposals_with(&draft.document.layout, name, &self.stamp);
+        compared.layout.clone_from(&self.document.layout);
         self.rewrite_as(name, &compared)
     }
 }

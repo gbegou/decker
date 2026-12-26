@@ -1,23 +1,31 @@
 <!--
   The tracked changes and the comments of the document, in a list beside the pages.
 
-  A click on one goes to its place. A change is accepted or rejected; a comment is
-  answered, marked as dealt with, or deleted. The list itself is worked out on the
+  A click on one goes to its place. A change is accepted or rejected, one proposed for the
+  layout too, with a page as it would be; a comment is answered, marked as dealt with, or deleted. The list itself is worked out on the
   Rust side (decker-doc, review.rs) and handed over by the window.
 -->
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
+  import type { Backend } from "../backend/backend";
   import { signedOn } from "../document/dates";
   import type { OpenDocument } from "../document/open.svelte";
   import { commentAt, selectionOf } from "../document/review";
+  import { layoutInWords } from "../document/proposedFields";
+  import { SlideImages } from "../slides/pages";
   import type { Message } from "../wire/Message";
+  import type { PageView } from "../wire/PageView";
   import type { PlacedComment } from "../wire/PlacedComment";
   import type { Review } from "../wire/Review";
   import type { Span } from "../wire/Span";
   import type { TrackedChange } from "../wire/TrackedChange";
   import { say } from "../words/words";
+  import ProposedFields from "./ProposedFields.svelte";
 
   interface Props {
     document: OpenDocument;
+    /** Asks for the pages as they would be. */
+    backend: Backend;
     /** What there is to review, as the session last gave it. */
     review: Review | null;
     /**
@@ -28,13 +36,41 @@
     /** Called when the person is done here: the keyboard goes back to the pages. */
     onwent?: () => void;
   }
-  let { document, review, commenting = $bindable(), onwent }: Props = $props();
+  let { document, backend, review, commenting = $bindable(), onwent }: Props = $props();
 
   let panel: HTMLElement | undefined = $state();
   /** The comment of the passage the caret is in: its card is marked, and brought into view. */
   const here = $derived(commentAt(document.shown?.selection, review?.comments ?? []));
   $effect(() => {
     if (here !== null) panel?.querySelector(`[data-comment="${here}"]`)?.scrollIntoView({ block: "nearest" });
+  });
+
+  /** A page as it would be, by the change of the layout proposed; one that no longer applies has none. */
+  let previews = $state.raw<Record<number, PageView>>({});
+  const images = new SlideImages();
+  onDestroy(() => images.clear());
+  /** How long the pages of a document being typed in wait, in milliseconds: each takes a little of the time of the keys. */
+  const PAUSE = 500;
+  // Asked again each time the document changes, once the person pauses: the page has what was typed since.
+  $effect(() => {
+    const [wanted, session] = [review?.layouts ?? [], untrack(() => document.session)];
+    let current = true;
+    const ask = async () => {
+      const found: Record<number, PageView> = {};
+      for (const { proposal, stale } of wanted) {
+        if (stale) continue;
+        const reply = await backend.call({ type: "LayoutProposed", value: { session, proposal: proposal.id } });
+        if (!current) return;
+        if (reply.type === "LayoutPage" && reply.value) found[proposal.id] = reply.value;
+      }
+      previews = found;
+    };
+    const first = untrack(() => Object.keys(previews).length === 0);
+    const timer = setTimeout(() => void ask().catch((error: unknown) => console.error(error)), first ? 0 : PAUSE);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   });
 
   /** The words of the comment being written. */
@@ -60,6 +96,10 @@
 
   function decide(change: TrackedChange, decision: "Accept" | "Reject"): void {
     document.run({ type: "Decide", value: { scope: change.scope, decision } });
+  }
+
+  function decideLayout(id: number, decision: "Accept" | "Reject"): void {
+    document.run({ type: "Decide", value: { scope: { type: "Layout", value: id }, decision } });
   }
 
   function goToComment(placed: PlacedComment): void {
@@ -163,6 +203,25 @@
     </article>
   {/each}
 
+  {#each review?.layouts ?? [] as { proposal, stale } (proposal.id)}
+    {@const preview = previews[proposal.id]}
+    <article class="card change" aria-label={say("review.pagesChanged")} data-layout-proposal={proposal.id}>
+      <strong>{say("review.pagesChanged")}</strong>
+      <p class="said">{proposal.label}</p>
+      <p class="by">{signedOn(proposal)}</p>
+      <ProposedFields changes={layoutInWords(proposal.changes)} />
+      {#if stale}
+        <p class="by">{say("review.stale")}</p>
+      {:else if preview}
+        <img src={images.of(`layout ${proposal.id}`, preview)} alt={say("review.pageAsProposed")} draggable="false" />
+      {/if}
+      <div class="row">
+        <button type="button" data-decide="Accept" disabled={stale} onclick={() => decideLayout(proposal.id, "Accept")}>{say("review.accept")}</button>
+        <button type="button" data-decide="Reject" onclick={() => decideLayout(proposal.id, "Reject")}>{say("review.reject")}</button>
+      </div>
+    </article>
+  {/each}
+
   {#each review?.changes ?? [] as change}
     <article class="card change" aria-label={say("review.change")}>
       <button type="button" class="quoted" onclick={() => go(change)}>
@@ -177,7 +236,7 @@
     </article>
   {/each}
 
-  {#if !commenting && !review?.comments.length && !review?.changes.length}
+  {#if !commenting && !review?.comments.length && !review?.changes.length && !review?.layouts.length}
     <p class="empty">{say("review.empty")}</p>
   {/if}
 </section>
@@ -239,6 +298,11 @@
   }
   .deleted {
     text-decoration: line-through;
+  }
+  img {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: white;
   }
   .row {
     display: flex;

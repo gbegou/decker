@@ -3,6 +3,6 @@ import type { BlockId } from "./BlockId";
 import type { Span } from "./Span";
 
 /**
- * Which tracked changes a decision is about.
+ * Which changes a decision is about.
  */
-export type Scope = { "type": "All" } | { "type": "Block", "value": BlockId } | { "type": "Span", "value": Span };
+export type Scope = { "type": "All" } | { "type": "Block", "value": BlockId } | { "type": "Span", "value": Span } | { "type": "Layout", "value": number };

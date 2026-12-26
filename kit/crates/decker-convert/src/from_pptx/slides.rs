@@ -9,11 +9,11 @@
 
 use std::collections::HashMap;
 
-use decker_slides::{Colors, Element, ElementKind, Operation, SlideAttrs, Style, Visibility};
+use decker_slides::{Colors, Element, ElementKind, Layout, Look, Operation, SlideAttrs, Style, Visibility};
 use decker_text::Text;
 use roxmltree::Node;
 
-use super::master::{background, placeholder_of};
+use super::master::{background, placeholder_of, Spot};
 use super::shapes::{Read, Space};
 use super::xml::{child, children, on, A, P};
 use super::{Reader, Sheet};
@@ -77,7 +77,7 @@ impl Reader<'_> {
         let layout = layout_part.and_then(|name| self.layouts.get(&name).cloned());
         let master = layout.as_ref().and_then(|layout| self.masters.get(&layout.master).cloned());
         let scheme = master.as_ref().map(|master| master.scheme.clone()).unwrap_or_default();
-        let placeholders = layout.as_ref().map(|layout| layout.spots.clone()).unwrap_or_default();
+        let mut placeholders = layout.as_ref().map(|layout| layout.spots.clone()).unwrap_or_default();
         let notes_part =
             relationships.values().find(|found| found.kind == "notesSlide").map(|found| found.target.clone());
         let fallback = master.map(|master| master.spots).unwrap_or_default();
@@ -90,8 +90,10 @@ impl Reader<'_> {
         let tree_node = child(root, P, "cSld");
         let background = tree_node.and_then(|node| background(node, &scheme));
         let resolved = layout_name.as_deref().and_then(|name| self.presentation.layout_named(name));
-        let drawn = resolved.as_ref().map(|layout| layout.elements.clone()).unwrap_or_default();
-        let look = self.presentation.look_on(resolved.unwrap_or_default(), background);
+        let layout = resolved.unwrap_or_default();
+        let look = self.presentation.look_on(layout.clone(), background);
+        placeholders.iter_mut().for_each(|spot| uncolored(spot, &layout, &look));
+        let drawn = layout.elements;
         let plain = Some(look.colors.text).filter(|text| scheme.named("tx1") != Some(*text));
         let behind = Some(look.behind);
         let layout = layout_name.clone();
@@ -198,5 +200,14 @@ impl Reader<'_> {
         let keywords = field("keywords");
         meta.keywords = split(&keywords, if keywords.contains(';') { ';' } else { ',' });
         meta.language = crate::languages::from_office(&field("language")).unwrap_or_default();
+    }
+}
+
+/// Takes the color out of a placeholder whose texts decker gives another on this slide: a text of that color
+/// has then none of its own, whatever the layout says.
+fn uncolored(spot: &mut Spot, layout: &Layout, look: &Look) {
+    let usual = layout.placeholder(&spot.name).and_then(|own| own.style.color);
+    if usual.is_some_and(|usual| look.colors.color(usual) != look.text_in(&spot.name)) {
+        spot.style.color = None;
     }
 }

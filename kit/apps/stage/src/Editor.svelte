@@ -477,7 +477,7 @@
     {#if view.inspector || view.review || view.versions || view.problems || macros.panel}
       <aside class="right side-panels">
         {#if view.inspector}
-          <SidePanel name="inspector" onclose={() => shut(() => (view.inspector = false))}><SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} /></SidePanel>
+          <SidePanel name="inspector" onclose={() => shut(() => (view.inspector = false))}>{#key presentation.readings}<SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} />{/key}</SidePanel>
         {/if}
         {#if view.review}
           <SidePanel name="review" onclose={() => shut(() => (view.review = false))}><SlideReview {presentation} {backend} opened={openedComment} /></SidePanel>

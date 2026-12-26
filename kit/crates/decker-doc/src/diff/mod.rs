@@ -96,6 +96,7 @@ pub fn diff(before: &Document, after: &Document, stamp: &Stamp) -> Document {
     let mut result = Document::new();
     result.meta = after.meta.clone();
     result.layout = after.layout.clone();
+    result.proposals.clone_from(&after.proposals);
     for (attrs, kind) in drafts {
         result.insert(usize::MAX, attrs, kind);
     }

@@ -90,6 +90,10 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   /** Called each time the session says it saved: a drawing's document then shows it again. */
   onsaved: (() => void) | null = null;
 
+  /** How many times the model was asked for. */
+  private asks = 0;
+  /** Which of these times gave the model held: one asked for after a change was sent has it. */
+  modelAsk = $state.raw(0);
   /** Whether the model is being asked for now. */
   private pulling = false;
   /**
@@ -298,9 +302,14 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   /**
    * Runs an editing command on what is selected. Delete and the arrows are keys pressed on the
    * slide: when a command opened a field meanwhile they were meant for it, and must not delete here.
+   * `sent` is called when it is sent, with how many times the model had been asked for by then: a model
+   * asked for later has what the command did.
    */
-  run(command: SlideCommand): void {
-    const go = () => this.ask({ type: "SlidesRun", value: { session: this.session, command } });
+  run(command: SlideCommand, sent?: (asks: number) => void): void {
+    const go = () => {
+      this.ask({ type: "SlidesRun", value: { session: this.session, command } });
+      sent?.(this.asks);
+    };
     if (command.type === "Delete" || command.type === "Nudge") this.order.send(go);
     else this.order.change(go);
   }
@@ -454,9 +463,11 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     try {
       while (this.modelRevision !== this.revision) {
         const asked = this.revision;
+        const ask = ++this.asks;
         const reply = await this.backend.call({ type: "SlidesModel", value: { session: this.session } });
         if (reply.type !== "SlidesModel") break;
         this.model = reply.value;
+        this.modelAsk = ask;
         this.modelRevision = asked;
       }
     } finally {
@@ -476,7 +487,7 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     const keep = this.selecting > 0 && kept !== null && delta.shown !== null && kept.slide === delta.shown.slide;
     this.shown = keep && delta.shown ? { ...delta.shown, selection: kept.selection, text: kept.text } : delta.shown;
     this.diagnostics = delta.diagnostics;
-    this.modified = delta.modified;
+    this.heard(delta.modified);
     this.undoName = delta.undo;
     this.redoName = delta.redo;
     this.revision = delta.revision;

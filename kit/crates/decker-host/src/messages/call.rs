@@ -1084,6 +1084,14 @@ pub enum Call {
         /// The slide.
         slide: SlideId,
     },
+    /// A page of a document as it would be with a change proposed for its layout
+    /// ([`decker_doc::LayoutProposal`]). Answered by [`Reply::LayoutPage`].
+    LayoutProposed {
+        /// The session of the document.
+        session: SessionId,
+        /// The proposal.
+        proposal: u64,
+    },
     // decker Talk (see `talk.rs`): what the audience sees, the ink over it, and PDFs.
     /// The presenter's window shows the audience something else: another moment, a black or
     /// white screen, the pointer. The host keeps it and pushes it to every window as

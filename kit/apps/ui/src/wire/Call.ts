@@ -1030,7 +1030,15 @@ session: SessionId,
 /**
  * The slide.
  */
-slide: SlideId, } } | { "type": "TalkShow", "value": { 
+slide: SlideId, } } | { "type": "LayoutProposed", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The proposal.
+ */
+proposal: number, } } | { "type": "TalkShow", "value": { 
 /**
  * The session: a presentation or a PDF.
  */

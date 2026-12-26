@@ -104,6 +104,11 @@
   let waiting: ReturnType<typeof setTimeout> | undefined;
   /** The slide the notes typed belong to: they are sent to it even if another is shown meanwhile. */
   let typedFor: number | null = null;
+  /**
+   * How many times the presentation had been asked for when the notes typed were sent: one that was asked for
+   * by then may not have them. `Infinity` while they wait to be sent.
+   */
+  let sentAt = 0;
 
   /** Sends the notes typed, if some were typed since they were last sent. */
   function send(): void {
@@ -114,17 +119,30 @@
     // The notes go to the slide they were typed for: it is shown (nothing chosen on it) first.
     if (presentation.slide !== typedFor) presentation.select({ type: "Elements", value: { container, elements: [] } });
     const before = findSlide(presentation.model, typedFor)?.notes ?? [];
-    presentation.run({ type: "SetNotes", value: notesEdited(before, field.value) });
+    sentAt = Infinity;
+    presentation.run({ type: "SetNotes", value: notesEdited(before, field.value) }, (asks) => (sentAt = asks));
+  }
+
+  /**
+   * Has the field show the notes of the slide, unless the person is typing in it, or the presentation held is
+   * from before what was typed in it.
+   */
+  function show(): void {
+    const awaited = slide?.id === typedFor && (waiting !== undefined || presentation.modelAsk <= sentAt);
+    if (field && document.activeElement !== field && !awaited) field.value = plain;
+    look();
   }
 
   // A save asked while the notes wait for a pause takes them as they are.
-  $effect(() => presentation.unsent.hold(send));
+  $effect(() => presentation.unsent.hold(send, () => waiting !== undefined));
 
-  // The field shows the notes of the slide, unless the person is typing in it.
+  // Each time the presentation comes, and not only when its notes are others: when a version is restored right
+  // after notes were typed, the window may never hear of those, and the field would keep them.
   $effect(() => {
-    const text = plain;
-    if (field && document.activeElement !== field) field.value = text;
-    look();
+    void presentation.modelAsk;
+    void plain;
+    void slide;
+    show();
   });
 </script>
 
@@ -155,7 +173,7 @@
       onscroll={scrolled}
       onblur={() => {
         send();
-        look();
+        show();
       }}
     ></textarea>
   </div>

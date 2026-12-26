@@ -31,6 +31,8 @@ five **Other colors**. Wherever you choose a color, on a slide or in a layout, t
 - A PowerPoint file may bring one made lighter or darker: it follows the theme too, and is shown after the squares while
   it is used.
 - A color taken with **Other color**, after the squares, stays as you chose it.
+- On a slide with a background of its own, a text of the theme that would be lost there is white or black. The color
+  you give to words yourself stays.
 - They are also the colors of the theme in PowerPoint, in a file you export or import.
 
 ## The font

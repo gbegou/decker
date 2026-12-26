@@ -249,6 +249,10 @@ pub enum Reply {
     /// What the window of a library is answered.
     Manager(Box<ManagerReply>),
 
+    /// A page of a document as it would be; `None` when the change no longer applies. Boxed because a page is
+    /// large.
+    LayoutPage(Option<Box<PageView>>),
+
     // The replies of decker Talk (see `talk.rs`).
     /// The pages and notes of a PDF opened to be presented. Boxed because it is large.
     PdfTalk(Box<PdfTalk>),

@@ -20,16 +20,18 @@ pub enum Decision {
     Reject,
 }
 
-/// Which tracked changes a decision is about.
+/// Which changes a decision is about.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Scope {
-    /// All those of the document.
+    /// All those of the document, of its layout too.
     All,
     /// Those of a block: its texts, and the block itself when it was added or removed.
     Block(BlockId),
     /// Those of a stretch of text.
     Span(Span),
+    /// A change proposed for the layout, by its id.
+    Layout(u64),
 }
 
 impl Decision {
@@ -73,11 +75,12 @@ fn in_texts(block: &Block, change: &dyn Fn(Text) -> Text, operations: &mut Vec<O
 }
 
 impl Editor<'_> {
-    /// Accepts or rejects tracked changes.
+    /// Accepts or rejects tracked changes, and changes proposed for the layout.
     ///
     /// # Errors
     ///
-    /// [`EditError`] if the block or the stretch named is not in the document.
+    /// [`EditError`] if the block, the stretch or the proposal named is not in the document;
+    /// [`EditError::Stale`] if a proposal no longer applies.
     pub fn decide(&mut self, scope: &Scope, decision: Decision) -> Result<Change, EditError> {
         let mut operations = Vec::new();
         match scope {
@@ -87,7 +90,13 @@ impl Editor<'_> {
             }
             Scope::Block(id) => decide_block(self.find(*id)?.1, decision, &mut operations),
             Scope::All => {
-                self.document.blocks().iter().for_each(|block| decide_block(block, decision, &mut operations))
+                self.document.blocks().iter().for_each(|block| decide_block(block, decision, &mut operations));
+                self.decide_layout(None, decision, &mut operations)?;
+            }
+            Scope::Layout(id) => {
+                let known = self.document.proposals.iter().any(|one| one.id == *id);
+                known.then_some(()).ok_or(EditError::NoProposal(*id))?;
+                self.decide_layout(Some(*id), decision, &mut operations)?;
             }
         }
         let name = match decision {
@@ -95,6 +104,29 @@ impl Editor<'_> {
             Decision::Reject => "Reject changes",
         };
         self.commit(name, operations, None)
+    }
+
+    /// The operations that decide the changes proposed for the layout: one, or all.
+    fn decide_layout(
+        &self,
+        id: Option<u64>,
+        decision: Decision,
+        operations: &mut Vec<Operation>,
+    ) -> Result<(), EditError> {
+        let (decided, left): (Vec<_>, Vec<_>) =
+            self.document.proposals.iter().cloned().partition(|one| id.is_none_or(|id| one.id == id));
+        if decided.is_empty() {
+            return Ok(());
+        }
+        if decision == Decision::Accept {
+            let mut layout = self.document.layout.clone();
+            for proposal in decided {
+                layout = proposal.over(&layout).map_err(|_| EditError::Stale)?;
+            }
+            operations.push(Operation::SetLayout { layout: Box::new(layout) });
+        }
+        operations.push(Operation::SetProposals { proposals: left });
+        Ok(())
     }
 
     /// Adds a comment on a stretch of text, and gives its id.

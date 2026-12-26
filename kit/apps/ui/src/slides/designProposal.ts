@@ -1,8 +1,9 @@
-// What the review panel says of a proposal about a layout or a theme: the fields that would change, in
-// the words of the panel of the design, and the slides that can show it.
+// What the review panel says of a proposal about a layout, a theme or the title block: the fields that
+// would change, in the words of the panels that set them, and the slides that can show it.
 
-import type { DesignChange } from "../wire/DesignChange";
+import { shown, type Shown, type ShownChange } from "../document/proposedFields";
 import type { Presentation } from "../wire/Presentation";
+import type { ProposedField } from "../wire/ProposedField";
 import type { SlideId } from "../wire/SlideId";
 import { ROLES } from "./colors";
 import type { Name } from "../words/en";
@@ -27,39 +28,50 @@ const FIELDS: Record<string, Name> = {
   vertical: "inspect.vertical",
 };
 
-/** A value in words, or as the colors it is. */
-export type Shown = { words: string } | { colors: string[] };
+/** The names of the fields of the title block and the settings of a presentation, in the same way. */
+const HEAD: Record<string, Name> = {
+  abstract: "whole.summary",
+  affiliations: "whole.institutions",
+  authors: "whole.authors",
+  citation_style: "layout.citations",
+  date: "whole.date",
+  email: "whole.authorEmail",
+  height: "review.slideHeight",
+  hide_authors: "pdf.hideAuthors",
+  keywords: "whole.keywords",
+  language: "whole.language",
+  pdf_standard: "pdf.standard",
+  preamble: "review.preamble",
+  title: "whole.documentTitle",
+  width: "review.slideWidth",
+};
 
-/** A field that would change, as the panel shows it. */
-export type ShownChange = { name: string; before: Shown; to: Shown };
+/** The lists whose things have a name, which comes before that of the field: "title: Text size". */
+const NAMED = ["placeholders", "authors"];
 
-/** The name of a field: "Accent color"; "title: Text size" for one of a placeholder. */
-function nameOf(path: string[]): string {
+/** The name of a field, from those of one of the two tables. */
+function nameOf(path: string[], names: Record<string, Name>): string {
   const last = path.at(-1) ?? "";
-  const words = Object.hasOwn(FIELDS, last) ? say(FIELDS[last]!) : last;
-  return path[0] === "placeholders" && path.length > 1 ? `${path[1]}: ${words}` : words;
+  // `file.subject` is said whole: it is of the PDF.
+  if (path[0] === "file") return path.join(".");
+  const words = Object.hasOwn(names, last) ? say(names[last]!) : last;
+  return NAMED.includes(path[0]!) && path.length > 1 ? `${path[1]}: ${words}` : words;
 }
 
-/** Whether a value is a color written `#rrggbb`. */
-const isHex = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
-
-/** A value as the panel shows it. A list of placeholders is told by their names. */
-function shown(value: unknown): Shown {
-  if (value === null || value === undefined) return { words: say("review.notSet") };
-  if (isHex(value)) return { colors: [value] };
-  if (typeof value === "boolean") return { words: say(value ? "review.on" : "review.off") };
-  if (Array.isArray(value)) {
-    if (value.length > 0 && value.every(isHex)) return { colors: value };
-    const each = value.map((one) => (typeof one === "number" ? Math.round(one * 10) / 10 : typeof one === "object" ? one?.name : one));
-    return { words: each.join(", ") };
-  }
+/** A value as the panel shows it: a color of the theme by its name. */
+function valueOf(value: unknown): Shown {
   const role = ROLES.find((one) => one === value);
-  return { words: role ? say(`color.${role}`) : String(value) };
+  return role ? { words: say(`color.${role}`) } : shown(value);
 }
 
-/** The fields that would change, in words. */
-export function changesInWords(changes: DesignChange[]): ShownChange[] {
-  return changes.map(({ path, before, to }) => ({ name: nameOf(path), before: shown(before), to: shown(to) }));
+/** The fields of a layout or a theme that would change, in words. */
+export function changesInWords(changes: ProposedField[]): ShownChange[] {
+  return changes.map(({ path, before, to }) => ({ name: nameOf(path, FIELDS), before: valueOf(before), to: valueOf(to) }));
+}
+
+/** The fields of the title block and the settings that would change, in words. */
+export function headInWords(changes: ProposedField[]): ShownChange[] {
+  return changes.map(({ path, before, to }) => ({ name: nameOf(path, HEAD), before: shown(before), to: shown(to) }));
 }
 
 /** The slides that use a design, the one the person looks at first. */

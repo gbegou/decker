@@ -12,6 +12,7 @@ use decker_text::{Text, TextError};
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
 use crate::comment::{Comment, CommentId};
 use crate::document::Document;
+use crate::layout_proposal::LayoutProposal;
 use crate::meta::Metadata;
 
 /// One change to a document.
@@ -77,6 +78,11 @@ pub enum Operation {
     SetLayout {
         /// The new layout, in a `Box` for the same reason.
         layout: Box<Layout>,
+    },
+    /// Replaces the changes proposed for the layout.
+    SetProposals {
+        /// The new list.
+        proposals: Vec<LayoutProposal>,
     },
     /// Adds a comment, or replaces the one with the same id (a reply added, resolved).
     PutComment {
@@ -184,6 +190,9 @@ impl Document {
             Operation::SetLayout { layout } => {
                 let old = std::mem::replace(&mut self.layout, *layout);
                 Ok(Operation::SetLayout { layout: Box::new(old) })
+            }
+            Operation::SetProposals { proposals } => {
+                Ok(Operation::SetProposals { proposals: std::mem::replace(&mut self.proposals, proposals) })
             }
             Operation::PutComment { comment } => Ok(self.put_comment(comment)),
             Operation::RemoveComment { id } => {

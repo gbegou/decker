@@ -96,11 +96,11 @@ use crate::element::ElementId;
 use crate::presentation::Presentation;
 use crate::slide::SlideId;
 
-pub(crate) use fields::design_of;
 pub use fields::{
     changed_design, changed_element, changed_head, changed_slide, design_fields, element_fields, element_schema,
     file_schema, head_fields, new_element, new_slide, slide_fields, slide_schema, Design,
 };
+pub(crate) use fields::{design_of, head_of};
 
 /// The name of the file of a presentation, in its folder.
 pub const FILE_NAME: &str = "presentation.toml";

@@ -239,7 +239,21 @@ pub fn changed_head(
         return Err(FormatError::Fields(format!("the {list} are not a field of the presentation as a whole")));
     }
     change(&mut fields, changes);
-    let record: FileRecord = record(Value::Object(fields))?;
+    read_head(Value::Object(fields), acronyms)
+}
+
+/// The title block and the settings as fields say they are, all of them given.
+///
+/// # Errors
+///
+/// As [`changed_element`].
+pub(crate) fn head_of(fields: Value) -> Result<(Metadata, Settings), FormatError> {
+    read_head(fields, &BTreeSet::new())
+}
+
+/// Reads all the fields of a title block and its settings.
+fn read_head(fields: Value, acronyms: &BTreeSet<String>) -> Result<(Metadata, Settings), FormatError> {
+    let record: FileRecord = record(fields)?;
     let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };
     let read = Reader { names: &names, presentation: Presentation::new() }.file(record)?;
     Ok((read.meta, read.settings))

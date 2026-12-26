@@ -158,3 +158,33 @@ fn what_a_theme_draws_is_not_proposed() {
     draft.apply(Operation::InsertElement { container, index: 0, element: element.unwrap() }).unwrap();
     assert!(matches!(editor(&mut presentation).propose("Logo", &draft, &Selection::Nothing), Err(EditError::Unfit(_))));
 }
+
+#[test]
+fn a_change_of_the_title_block_waits_in_the_file_and_is_made_beside_the_persons_own() {
+    let mut presentation = talk();
+    let before = presentation.clone();
+    let mut draft = Draft::of(&presentation);
+    let mut meta = presentation.meta.clone();
+    meta.title = Text::plain("Spring tides");
+    meta.authors = vec![decker_doc::Author { name: "Ana Reyes".into(), ..decker_doc::Author::default() }];
+    draft.apply(Operation::SetMetadata { meta: Box::new(meta.clone()) }).expect("applies");
+    editor(&mut presentation).propose("A title", &draft, &Selection::Nothing).expect("proposed");
+    assert_eq!(presentation.meta, before.meta);
+    let written = format::write(&presentation).expect("written");
+    let read = format::read(&written, &BTreeSet::new()).expect("read");
+    assert_eq!(read.review.proposals[0].what, presentation.review.proposals[0].what, "{written}");
+    assert_eq!(read.as_proposed().0.meta, meta);
+
+    // The person dates the talk meanwhile: both are there.
+    let mut dated = presentation.meta.clone();
+    dated.date = "May 2027".into();
+    presentation.apply(Operation::SetMetadata { meta: Box::new(dated) }).expect("applies");
+    let mut titled = presentation.clone();
+    decide(&mut presentation, None, Decision::Accept).unwrap();
+    assert_eq!((presentation.meta.date.as_str(), &presentation.meta.title), ("May 2027", &meta.title));
+    // A title of their own: the proposal no longer applies.
+    let own = decker_doc::Metadata { title: Text::plain("Neap tides"), ..titled.meta.clone() };
+    titled.apply(Operation::SetMetadata { meta: Box::new(own) }).expect("applies");
+    assert!(matches!(decide(&mut titled, None, Decision::Accept), Err(EditError::Stale(Stale::Changed))));
+    decide(&mut titled, None, Decision::Reject).unwrap();
+}

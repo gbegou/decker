@@ -74,7 +74,9 @@ impl Follower {
             Operation::InsertBlock { block, .. } => (Some(block.id), None),
             Operation::PutComment { comment } => (None, Some(comment.id)),
             Operation::RemoveComment { id } => (None, Some(*id)),
-            Operation::SetMetadata { .. } | Operation::SetLayout { .. } => (None, None),
+            Operation::SetMetadata { .. } | Operation::SetLayout { .. } | Operation::SetProposals { .. } => {
+                (None, None)
+            }
         };
         if block.is_some_and(|id| self.blocks.contains(&id)) || comment.is_some_and(|id| self.comments.contains(&id)) {
             return None;

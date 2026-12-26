@@ -25,7 +25,8 @@ is written, for the owner to send or not.
 
 - Try `decker mcp` with the assistants' programs themselves (Claude Code,
   opencode, Cursor, VS Code…), and on a real Windows (its named pipe).
-- Proposing a change of the title block of a talk, and of the layout of a document, which are still changed directly.
+- Proposing a change of the title block of a document, which is still made at once
+  ([why](architecture/design-proposals.md#limits)).
 
 ### Formats
 

@@ -289,8 +289,8 @@ fn summary(open: &OpenDocument) -> String {
             counts.words
         ),
     ];
-    if !review.changes.is_empty() || !review.comments.is_empty() {
-        let (changes, comments) = (review.changes.len(), review.comments.len());
+    let (changes, comments) = (review.changes.len() + review.layouts.len(), review.comments.len());
+    if changes + comments > 0 {
         lines.push(format!("To review: {changes} change(s) that wait, {comments} comment(s): `read_review`."));
     }
     if let Some(file) = open.chapter_alone() {

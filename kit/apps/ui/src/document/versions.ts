@@ -15,6 +15,8 @@ export interface Versioned {
   readonly session: SessionId;
   /** The name of the person: it signs the versions. */
   author: string;
+  /** How many times it was read again from its files (see `OpenFile`). */
+  readings: number;
   /** Has what was typed and not sent yet sent now. */
   flush(): void;
 }
@@ -56,7 +58,9 @@ export class VersionCalls {
   async restore(version: VersionId): Promise<VersionList> {
     this.of.flush();
     const value = { session: this.of.session, version, signer: this.signer };
-    return listOf(await this.backend.call({ type: "RestoreVersion", value }));
+    const list = listOf(await this.backend.call({ type: "RestoreVersion", value }));
+    this.of.readings += 1;
+    return list;
   }
 
   /**

@@ -4,10 +4,10 @@
 //! wants a proposal of its own away takes the step back with `undo`, or proposes again.
 
 use decker_doc::edit::{Command, Scope, Span};
-use decker_doc::{BlockId, Comment, CommentId, Document, Message};
+use decker_doc::{BlockId, Comment, CommentId, Document, Message, ProposedField};
 use decker_host::{OpenedKind, OpenedPlace};
 use decker_slides::edit::ReviewCommand;
-use decker_slides::{CommentOn, DesignChange, ElementId, Presentation, Proposed, SlideId};
+use decker_slides::{CommentOn, ElementId, Presentation, Proposed, SlideId};
 use decker_text::Change;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -87,6 +87,9 @@ pub(super) fn tools() -> Vec<Tool> {
     ]
 }
 
+/// What is said of a proposal that can only be rejected.
+const LATE: &str = " (it no longer applies: what it changes was changed since)";
+
 /// A comment in a few lines, after what it is about.
 fn told(comment: &Comment, about: &str) -> String {
     let said = |message: &Message| format!("{}: {}", signed(&message.author), message.text);
@@ -116,11 +119,16 @@ fn in_document(document: &Document, all: bool) -> Vec<String> {
         told(&placed.comment, &about)
     });
     let mut lines: Vec<String> = comments.collect();
+    lines.extend(review.layouts.iter().map(|one| {
+        let (proposal, late) = (&one.proposal, if one.stale { LATE } else { "" });
+        let (fields, by) = (all_in_words(&proposal.changes), signed(&proposal.author));
+        format!("Waits: the layout to be changed ({fields}), by {by}: \"{}\"{late}", proposal.label)
+    }));
     lines.extend(review.changes.iter().map(|change| {
         let block = match &change.scope {
             Scope::Span(span) => span.block.0,
             Scope::Block(id) => id.0,
-            Scope::All => 0,
+            Scope::All | Scope::Layout(_) => 0,
         };
         let what = if change.revision.change == Change::Inserted { "added" } else { "removed" };
         format!("Waits: [{block}] {what} by {}: \"{}\"", signed(&change.revision.author), change.words)
@@ -146,24 +154,23 @@ fn on_slides(presentation: &Presentation, all: bool) -> Vec<String> {
             Proposed::Change { .. } => "to be changed",
             Proposed::Move { .. } => "to be moved",
             Proposed::Design { name, changes } => {
-                let fields: Vec<String> = changes.iter().map(in_words).collect();
-                &format!("the design \"{name}\" to be changed ({})", fields.join(", "))
+                &format!("the design \"{name}\" to be changed ({})", all_in_words(changes))
             }
+            Proposed::Head { changes } => &format!("the title block to be changed ({})", all_in_words(changes)),
         };
-        let late = if stale.contains(&proposal.id) {
-            " (it no longer applies: what it changes was changed since)"
-        } else {
-            ""
-        };
+        let late = if stale.contains(&proposal.id) { LATE } else { "" };
         format!("Waits: {about}{what}, by {}: \"{}\"{late}", signed(&proposal.author), proposal.label)
     }));
     lines
 }
 
-/// A field of a design with the value it would have, as `change_design` takes it.
-fn in_words(change: &DesignChange) -> String {
-    let to = change.to.as_ref().map_or_else(|| "nothing".to_string(), ToString::to_string);
-    format!("{}: {to}", change.path.join("."))
+/// Fields with the values they would have, as the tools that change them take them.
+fn all_in_words(changes: &[ProposedField]) -> String {
+    let one = |change: &ProposedField| {
+        let to = change.to.as_ref().map_or_else(|| "nothing".to_string(), ToString::to_string);
+        format!("{}: {to}", change.path.join("."))
+    };
+    changes.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// What a comment is about, in words, with its id.

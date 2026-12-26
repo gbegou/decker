@@ -36,21 +36,6 @@ pub fn contrast(one: Color, other: Color) -> f64 {
     one.max(other) / one.min(other)
 }
 
-/// The color of a text on a background: the one chosen, unless it cannot be told from the
-/// background; then white or black. `None` stays `None` (black) where black is read.
-fn readable(chosen: Option<Color>, behind: Color) -> Option<Color> {
-    // Below 2 to 1 even large letters are lost; between 2 and 4.5 the choice of the person stands.
-    if contrast(chosen.unwrap_or(BLACK), behind) >= 2.0 {
-        return chosen;
-    }
-    Some(if is_dark(behind) { WHITE } else { BLACK })
-}
-
-/// Whether white is read better than black on a color.
-fn is_dark(color: Color) -> bool {
-    contrast(WHITE, color) > contrast(BLACK, color)
-}
-
 /// The color of each role, for the slides of a layout.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Colors {
@@ -118,43 +103,7 @@ impl Colors {
     }
 }
 
-/// What a slide takes from its layout and its theme, put together.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Look {
-    /// The layout, put together with its theme. The color of its text is one that is read on the
-    /// background.
-    pub layout: Layout,
-    /// The colors of the roles.
-    pub colors: Colors,
-    /// What is behind everything: the background of the slide, else of the layout or the theme.
-    pub behind: Color,
-}
-
-impl Look {
-    /// Whether the slide is dark: a figure made for a white page is not seen on it.
-    pub fn is_dark(&self) -> bool {
-        is_dark(self.behind)
-    }
-}
-
 impl Presentation {
-    /// How a slide looks, by its layout and its background.
-    pub fn look_of(&self, slide: &Slide) -> Look {
-        // An empty layout for a slide that names none.
-        self.look_on(self.layout_of(slide).unwrap_or_default(), slide.attrs.background)
-    }
-
-    /// How the slides of a layout already put together with its theme look, on a background of their own
-    /// or on the layout's. The text of a theme made for light slides is not seen on a dark layout, and
-    /// black is not either: a text without a color of its own takes one that is read there.
-    pub fn look_on(&self, mut layout: Layout, background: Option<Paint>) -> Look {
-        let mut colors = self.colors_of(&layout);
-        let behind = background.or(layout.background).map_or(WHITE, |paint| colors.color(paint));
-        layout.style.color = readable(layout.style.color, behind);
-        colors.text = layout.style.color.unwrap_or(BLACK);
-        Look { layout, colors, behind }
-    }
-
     /// The colors of the roles on the slides of a layout already put together with its theme
     /// ([`Presentation::layout_of`]).
     pub fn colors_of(&self, resolved: &Layout) -> Colors {
@@ -196,7 +145,7 @@ fn of_text(text: &mut Text, see: &mut dyn FnMut(&mut Paint)) {
 }
 
 /// Calls `see` for every paint of the text of a box.
-fn of_body(body: &mut TextBody, see: &mut dyn FnMut(&mut Paint)) {
+pub(crate) fn of_body(body: &mut TextBody, see: &mut dyn FnMut(&mut Paint)) {
     body.paragraphs.iter_mut().for_each(|paragraph| of_text(&mut paragraph.text, see));
 }
 
@@ -344,18 +293,5 @@ mod tests {
         let ElementKind::Text(text) = &slide.elements[0].kind else { panic!("a text") };
         assert_eq!(text.fill, Some(Paint::Fixed(SKY)), "the palette has one color: the accent stands for the others");
         assert_eq!(text.body.paragraphs[0].text.style_at(1).color, Some(Paint::Fixed(SKY)));
-    }
-
-    #[test]
-    fn a_dark_slide_has_a_text_that_is_read() {
-        let mut presentation = Presentation::new();
-        let mut theme = Theme::standard("Sea", Size::default());
-        theme.style.color = Some(NAVY);
-        presentation.push_theme(theme);
-        let on = |background| crate::SlideAttrs { layout: Some("Sea".into()), background, ..Default::default() };
-        let light = presentation.new_slide(on(None));
-        let dark = presentation.new_slide(on(Some(Paint::Theme(Role::Text))));
-        assert_eq!((presentation.look_of(&light).colors.text, presentation.look_of(&light).is_dark()), (NAVY, false));
-        assert_eq!((presentation.look_of(&dark).colors.text, presentation.look_of(&dark).is_dark()), (WHITE, true));
     }
 }

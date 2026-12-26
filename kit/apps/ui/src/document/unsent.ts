@@ -4,16 +4,25 @@
 
 /** The fields of a window that may hold something back. */
 export class Unsent {
-  private readonly senders = new Set<() => void>();
+  private readonly fields = new Set<{ send: () => void; holds: () => boolean }>();
 
-  /** Says how to have a field send what it holds. Gives what to call when the field goes away. */
-  hold(send: () => void): () => void {
-    this.senders.add(send);
-    return () => void this.senders.delete(send);
+  /**
+   * Says how to have a field send what it holds, and whether it holds something now. Gives what to call
+   * when the field goes away.
+   */
+  hold(send: () => void, holds: () => boolean): () => void {
+    const field = { send, holds };
+    this.fields.add(field);
+    return () => void this.fields.delete(field);
+  }
+
+  /** Whether a field holds something: the session does not know yet that there is something to save. */
+  get any(): boolean {
+    return [...this.fields].some((field) => field.holds());
   }
 
   /** Has every field send what it holds. */
   send(): void {
-    for (const send of this.senders) send();
+    for (const field of this.fields) field.send();
   }
 }

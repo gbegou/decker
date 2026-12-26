@@ -14,6 +14,7 @@ use decker_text::Text;
 
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
 use crate::comment::Comment;
+use crate::layout_proposal::LayoutProposal;
 use crate::meta::Metadata;
 
 /// A place in the text of a document: where a caret can stand.
@@ -54,6 +55,8 @@ pub struct Document {
     /// The comments, in the order of their ids. Where each applies is in the text (see
     /// [`crate::Comment`]).
     pub comments: Vec<Comment>,
+    /// The changes of the layout that wait for a decision, oldest first.
+    pub proposals: Vec<LayoutProposal>,
     /// The last id given to a block or a comment.
     next_id: u64,
 }
@@ -68,6 +71,7 @@ impl PartialEq for Document {
             && self.layout == other.layout
             && self.blocks == other.blocks
             && self.comments == other.comments
+            && self.proposals == other.proposals
     }
 }
 
@@ -103,6 +107,7 @@ impl Document {
             layout: self.layout.clone(),
             blocks: blocks.to_vec(),
             comments: Vec::new(),
+            proposals: Vec::new(),
             next_id: self.next_id,
         }
     }

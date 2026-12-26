@@ -372,7 +372,7 @@ export class OpenDocument extends DocumentCalls {
       this.pages = mergePages(this.pages, delta);
       this.patches = new Map(patches.map((patch) => [patch.index, patch]));
     }
-    this.modified = delta.modified;
+    this.heard(delta.modified);
     this.numbersOnDemand = delta.numbers_on_demand;
     this.oldNumbers = delta.old_numbers;
     this.chapters = delta.chapters;

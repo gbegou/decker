@@ -159,7 +159,7 @@ test("a change of the theme is proposed, shown with its fields and a slide, and 
   const card = page.locator("[data-proposal=Design]");
   await card.locator("img").waitFor();
   assert.match(await card.innerText(), /Change theme “Ocean”/);
-  assert.match(await card.locator("[data-design-changes]").innerText(), /Accent color/);
+  assert.match(await card.locator("[data-proposed-fields]").innerText(), /Accent color/);
   assert.equal(await card.locator(".color").last().getAttribute("aria-label"), "#7a1f2b");
   // The first slide uses the theme and shows no accent: the picture is of one that would look different.
   const drawn = () => card.locator("img").evaluate(async (image) => (await fetch(image.src)).text());
@@ -169,5 +169,29 @@ test("a change of the theme is proposed, shown with its fields and a slide, and 
   await until(async () => (await card.count()) === 0, "the proposal to be made");
   await page.keyboard.press("Control+s");
   await until(async () => /accent = "#7a1f2b"/.test(await readFile(file, "utf8")), "the accent to be saved");
+  program.stdin.end();
+  await page.close();
+});
+
+test("a change of the title block waits with the fields it changes, and is made when accepted", async () => {
+  const { page, folder, file } = await rig.open();
+  await until(async () => (await page.locator("[data-slide-item]").count()) === 3, "three slides");
+  const call = assistant(folder);
+  const edits = [{ op: "change_presentation", set: { title: "Spring tides", date: "May 2027" } }];
+  const proposed = await call("edit_presentation", { document: folder, label: "Name the season", edits, propose: true });
+  assert.ok(!proposed.isError, JSON.stringify(proposed));
+  const card = page.locator("[data-proposal=Head]");
+  await card.waitFor();
+  assert.match(await card.innerText(), /Change title block/);
+  const fields = await card.locator("[data-proposed-fields]").innerText();
+  assert.match(fields, /Date:.*May 2027/);
+  assert.match(fields, /Title:.*Spring tides/);
+  assert.doesNotMatch(await readFile(file, "utf8"), /Spring tides/);
+  if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "head-proposal.png") });
+  await card.locator("[data-decide=Accept]").click();
+  await until(async () => (await card.count()) === 0, "the proposal to be made");
+  await page.keyboard.press("Control+s");
+  await until(async () => /^title = "Spring tides"/m.test(await readFile(file, "utf8")), "the title to be saved");
+  program.stdin.end();
   await page.close();
 });

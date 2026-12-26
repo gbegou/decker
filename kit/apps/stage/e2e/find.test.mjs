@@ -92,6 +92,81 @@ test("a version of a presentation is saved, and restored after changes", async (
   await page.close();
 });
 
+test("the fields show the version restored, though the window never heard of what was typed", async () => {
+  // On a slow machine, the presentation the window asked for after the notes were typed comes once
+  // the version is restored. Here it is held back until then.
+  const kept = [];
+  let hold = false;
+  const { page } = await rig.open(1, (page) =>
+    page.routeWebSocket(/.*/, (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage((message) => {
+        if (hold && String(message).includes(`"type":"SlidesModel"`)) kept.push(() => server.send(message));
+        else server.send(message);
+      });
+    }),
+  );
+  await page.locator("svg.overlay").first().waitFor();
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.locator("[data-menu-command=toggleVersions]").click();
+  const versions = page.getByRole("region", { name: "Versions" });
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await versions.getByRole("article").waitFor();
+  const notes = page.locator("textarea[data-notes]");
+  const before = await notes.inputValue();
+  const name = page.getByRole("textbox", { name: "Section name", exact: true });
+  const named = await name.inputValue();
+  hold = true;
+  await name.fill("Greetings");
+  await notes.fill("Say hello.");
+  await versions.getByRole("button", { name: "Restore" }).click();
+  await until(async () => (await versions.getByRole("article").count()) === 3, "the version restored");
+  await until(() => kept.length > 0, "the window to ask for the presentation");
+  hold = false;
+  kept.forEach((go) => go());
+  await until(async () => (await notes.inputValue()) === before, "the notes of the version");
+  await until(async () => (await name.inputValue()) === named, "the section of the version");
+  await page.close();
+});
+
+test("notes just typed can be saved, though what the window hears then is from before them", async () => {
+  // On a slow machine, the news that the presentation is saved comes after the next notes were typed.
+  const kept = [];
+  let hold = false;
+  const { page } = await rig.open(1, (page) =>
+    page.routeWebSocket(/.*/, (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        if (hold && String(message).includes(`"type":"SlideDelta"`)) kept.push(() => socket.send(message));
+        else socket.send(message);
+      });
+    }),
+  );
+  await page.locator("svg.overlay").first().waitFor();
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.locator("[data-menu-command=toggleVersions]").click();
+  const versions = page.getByRole("region", { name: "Versions" });
+  hold = true;
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await versions.getByRole("article").waitFor();
+  await until(() => kept.length > 0, "the news that it is saved");
+  // The button is watched: it would be off only until the notes are sent.
+  await versions.getByRole("button", { name: "Save version" }).evaluate((button) => {
+    window.wentOff = 0;
+    window.notesTyped = () => new MutationObserver(() => (window.wentOff += button.disabled ? 1 : 0)).observe(button, { attributes: true });
+  });
+  await page.locator("textarea[data-notes]").fill("Say hello.");
+  await until(() => versions.getByRole("button", { name: "Save version" }).isEnabled(), "the button to be on");
+  await page.evaluate(() => window.notesTyped());
+  hold = false;
+  kept.forEach((go) => go());
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => window.wentOff), 0);
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await until(async () => (await versions.getByRole("article").count()) === 2, "the second version");
+  await page.close();
+});
+
 test("notes just typed are in the file that Ctrl+S writes", async () => {
   const { page, file } = await rig.open();
   await page.locator("svg.overlay").first().waitFor();

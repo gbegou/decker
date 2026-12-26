@@ -4824,6 +4824,36 @@
         {
           "properties": {
             "type": {
+              "const": "LayoutProposed",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "proposal": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "proposal"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "TalkShow",
               "type": "string"
             },
@@ -6904,22 +6934,6 @@
         "numbers_on_demand",
         "old_numbers",
         "chapters"
-      ],
-      "type": "object"
-    },
-    "DesignChange": {
-      "properties": {
-        "before": {},
-        "path": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "to": {}
-      },
-      "required": [
-        "path"
       ],
       "type": "object"
     },
@@ -9899,6 +9913,37 @@
       "required": [
         "name"
       ],
+      "type": "object"
+    },
+    "LayoutProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "default": "",
+          "type": "string"
+        },
+        "changes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ProposedField"
+          },
+          "type": "array"
+        },
+        "date": {
+          "default": "",
+          "type": "string"
+        },
+        "id": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "default": "",
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "Length": {
@@ -14725,7 +14770,7 @@
               "properties": {
                 "changes": {
                   "items": {
-                    "$ref": "#/$defs/DesignChange"
+                    "$ref": "#/$defs/ProposedField"
                   },
                   "type": "array"
                 },
@@ -14735,6 +14780,33 @@
               },
               "required": [
                 "name",
+                "changes"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Head",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "changes": {
+                  "items": {
+                    "$ref": "#/$defs/ProposedField"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
                 "changes"
               ],
               "type": "object"
@@ -14781,6 +14853,36 @@
           "type": "object"
         }
       ]
+    },
+    "ProposedField": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {},
+        "path": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "to": {}
+      },
+      "type": "object"
+    },
+    "ProposedLayout": {
+      "properties": {
+        "proposal": {
+          "$ref": "#/$defs/LayoutProposal"
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "proposal",
+        "stale"
+      ],
+      "type": "object"
     },
     "Push": {
       "properties": {
@@ -16362,6 +16464,29 @@
         {
           "properties": {
             "type": {
+              "const": "LayoutPage",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "PdfTalk",
               "type": "string"
             },
@@ -16489,6 +16614,12 @@
           },
           "type": "array"
         },
+        "layouts": {
+          "items": {
+            "$ref": "#/$defs/ProposedLayout"
+          },
+          "type": "array"
+        },
         "tracking": {
           "type": "boolean"
         }
@@ -16496,7 +16627,8 @@
       "required": [
         "tracking",
         "changes",
-        "comments"
+        "comments",
+        "layouts"
       ],
       "type": "object"
     },
@@ -16846,6 +16978,24 @@
             },
             "value": {
               "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Layout",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [

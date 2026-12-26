@@ -1,114 +1,61 @@
-//! A change of a layout or a theme as the fields that differ, for a proposal that waits.
+//! What a proposal about a layout, a theme or the title block changes: the fields that differ, by the names
+//! the file has ([`crate::format::design_fields`], [`crate::format::head_fields`]).
 //!
-//! A theme is one object with many independent parts: the person may change its font while a proposal
-//! about its accent waits, and neither may be lost. So a proposal keeps, for each field that would
-//! change, its value then and the one proposed ([`DesignChange`]), by the names the file has
-//! ([`crate::format::design_fields`]). An assistant gives those names, and the window shows them.
-//!
-//! See `docs/dev/architecture/design-proposals.md`.
+//! See [`decker_doc::ProposedField`] and `docs/dev/architecture/design-proposals.md`.
 
 use std::collections::BTreeSet;
 
-use serde::{Deserialize, Serialize};
+use decker_doc::{Metadata, ProposedField};
 use serde_json::{Map, Value};
-use ts_rs::TS;
 
-use crate::format::{design_fields, design_of, Design};
-use crate::presentation::Presentation;
+use crate::format::{design_fields, design_of, head_fields, head_of, Design};
+use crate::presentation::{Presentation, Settings};
 use crate::review::Stale;
 
 /// The fields of a layout or a theme that are not proposed: what it draws, and its name.
 const NOT_PROPOSED: [&str; 2] = ["elements", "name"];
 
-/// The list whose things are found by their name.
-const NAMED: &str = "placeholders";
-
-/// A field of a layout or a theme that would change.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
-pub struct DesignChange {
-    /// The names that lead to it: `["style", "accent"]`, or `["placeholders", "title", "size"]`.
-    pub path: Vec<String>,
-    /// Its value when this was proposed; `None` for a field that was not there.
-    #[ts(type = "unknown")]
-    pub before: Option<Value>,
-    /// The value proposed; `None` to take the field out.
-    #[ts(type = "unknown")]
-    pub to: Option<Value>,
-}
-
-/// The name of a placeholder, from its fields.
-fn name_of(one: &Value) -> Option<&str> {
-    one.get("name").and_then(Value::as_str)
-}
-
-/// The names of the things of a list.
-fn names(list: &Value) -> Option<Vec<&str>> {
-    list.as_array()?.iter().map(name_of).collect()
-}
-
-/// Adds the fields that differ between two values at a place.
-fn compare(before: Option<&Value>, to: Option<&Value>, path: &[String], found: &mut Vec<DesignChange>) {
-    if before == to {
-        return;
-    }
-    let deeper = |name: &str| [path, &[name.to_string()]].concat();
-    // An object that is not there is one with no field: `style` is written only when it says something.
-    let empty = Value::Object(Map::new());
-    if let (Value::Object(old), Value::Object(new)) = (before.unwrap_or(&empty), to.unwrap_or(&empty)) {
-        let all: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
-        for name in all.into_iter().filter(|name| !path.is_empty() || !NOT_PROPOSED.contains(&name.as_str())) {
-            compare(old.get(name), new.get(name), &deeper(name), found);
-        }
-        return;
-    }
-    if path.last().is_some_and(|name| name == NAMED) {
-        if let (Some(Value::Array(old)), Some(Value::Array(new))) = (before, to) {
-            // The same placeholders in the same order: each is compared with itself.
-            if names(&Value::Array(old.clone())) == names(&Value::Array(new.clone())) {
-                for (old, new) in old.iter().zip(new) {
-                    compare(Some(old), Some(new), &deeper(name_of(old).unwrap_or_default()), found);
-                }
-                return;
-            }
-        }
-    }
-    found.push(DesignChange { path: path.to_vec(), before: before.cloned(), to: to.cloned() });
+/// The fields of a layout or a theme that can be proposed.
+fn proposable(presentation: &Presentation, name: &str) -> Value {
+    let Some(Value::Object(mut fields)) = design_fields(presentation, name) else { return Value::Object(Map::new()) };
+    fields.retain(|name, _| !NOT_PROPOSED.contains(&name.as_str()));
+    Value::Object(fields)
 }
 
 /// What differs in the layout or the theme of a name between two presentations.
-pub(crate) fn changes_of(name: &str, before: &Presentation, after: &Presentation) -> Vec<DesignChange> {
-    let mut found = Vec::new();
-    compare(design_fields(before, name).as_ref(), design_fields(after, name).as_ref(), &[], &mut found);
-    found
+pub(crate) fn changes_of(name: &str, before: &Presentation, after: &Presentation) -> Vec<ProposedField> {
+    ProposedField::between(&proposable(before, name), &proposable(after, name))
 }
 
-/// Makes one change to the fields of a layout or a theme.
-fn lay(fields: &mut Map<String, Value>, change: &DesignChange) -> Result<(), Stale> {
-    let (last, way) = change.path.split_last().ok_or(Stale::Changed)?;
-    let mut inside = fields;
-    let mut steps = way.iter();
-    while let Some(step) = steps.next() {
-        let next = inside.entry(step.clone()).or_insert_with(|| Value::Object(Map::new()));
-        let next = match next {
-            Value::Array(list) => {
-                let name = steps.next().ok_or(Stale::Changed)?;
-                list.iter_mut().find(|one| name_of(one) == Some(name)).ok_or(Stale::Changed)?
-            }
-            other => other,
-        };
-        inside = next.as_object_mut().ok_or(Stale::Changed)?;
+/// What differs in the title block and the settings of two presentations.
+pub(crate) fn head_changes(before: &Presentation, after: &Presentation) -> Vec<ProposedField> {
+    if before.meta == after.meta && before.settings == after.settings {
+        return Vec::new();
     }
-    if inside.get(last) == change.to.as_ref() {
-        return Ok(());
+    ProposedField::between(&head_fields(before), &head_fields(after))
+}
+
+/// The title block and the settings with the changes proposed made to them.
+///
+/// # Errors
+///
+/// [`Stale::Changed`] when one of the fields was changed since.
+pub(crate) fn head_with(presentation: &Presentation, changes: &[ProposedField]) -> Result<(Metadata, Settings), Stale> {
+    let mut fields = head_fields(presentation);
+    ProposedField::lay_all(changes, &mut fields).map_err(|_| Stale::Changed)?;
+    let (mut meta, settings) = head_of(fields).map_err(|_| Stale::Changed)?;
+    // A text that is not proposed stays the very one it is: reading it again would lose what only the
+    // folder knows, as which names are acronyms.
+    let own = &presentation.meta;
+    let named = |name: &str| changes.iter().any(|one| one.path.first().is_some_and(|first| first == name));
+    if !named("title") {
+        meta.title.clone_from(&own.title);
     }
-    if inside.get(last) != change.before.as_ref() {
-        return Err(Stale::Changed);
+    if !named("abstract") {
+        meta.summary.clone_from(&own.summary);
     }
-    match &change.to {
-        Some(value) => drop(inside.insert(last.clone(), value.clone())),
-        None => drop(inside.remove(last)),
-    }
-    Ok(())
+    meta.numbers_on_demand = own.numbers_on_demand;
+    Ok((meta, settings))
 }
 
 /// The layout or the theme of a name with the changes proposed made to it.
@@ -116,9 +63,14 @@ fn lay(fields: &mut Map<String, Value>, change: &DesignChange) -> Result<(), Sta
 /// # Errors
 ///
 /// [`Stale`] when it is gone, or one of the fields was changed since.
-pub(crate) fn with_changes(presentation: &Presentation, name: &str, changes: &[DesignChange]) -> Result<Design, Stale> {
-    let Some(Value::Object(mut fields)) = design_fields(presentation, name) else { return Err(Stale::Gone) };
-    changes.iter().try_for_each(|change| lay(&mut fields, change))?;
+pub(crate) fn with_changes(
+    presentation: &Presentation,
+    name: &str,
+    changes: &[ProposedField],
+) -> Result<Design, Stale> {
+    let mut fields = design_fields(presentation, name).ok_or(Stale::Gone)?;
+    ProposedField::lay_all(changes, &mut fields).map_err(|_| Stale::Changed)?;
+    let Value::Object(fields) = fields else { return Err(Stale::Gone) };
     // The reader takes ids for the elements, which are then not used: from a copy.
     let read = design_of(&mut presentation.clone(), name, fields, true, &BTreeSet::new());
     read.map_err(|_| Stale::Changed)?.ok_or(Stale::Gone)
@@ -142,7 +94,7 @@ mod tests {
     }
 
     /// The theme with changes made.
-    fn made(presentation: &Presentation, changes: &[DesignChange]) -> Result<Theme, Stale> {
+    fn made(presentation: &Presentation, changes: &[ProposedField]) -> Result<Theme, Stale> {
         match with_changes(presentation, "Ocean", changes)? {
             Design::Theme(theme) => Ok(theme),
             Design::Layout(_) => Err(Stale::Gone),
@@ -179,5 +131,23 @@ mod tests {
         let changes = changes_of("Ocean", &before, &wanted);
         assert_eq!(changes.iter().map(|one| one.path.clone()).collect::<Vec<_>>(), [["placeholders"]]);
         assert_eq!(made(&before, &changes).as_ref(), Ok(&wanted.themes()[0]));
+    }
+
+    #[test]
+    fn a_title_block_keeps_what_was_changed_since_and_the_texts_that_are_not_proposed() {
+        let mut before = Presentation::new();
+        before.meta.title = decker_text::Text::plain("Tides");
+        let mut wanted = before.clone();
+        wanted.meta.date = "May 2027".into();
+        wanted.settings.size = Size { width: 720.0, height: 540.0 };
+        let changes = head_changes(&before, &wanted);
+        assert_eq!(changes.len(), 2, "{changes:?}");
+        // The person changed the title while this waited.
+        before.meta.title = decker_text::Text::plain("Spring tides");
+        let (meta, settings) = head_with(&before, &changes).unwrap();
+        assert_eq!((&meta.title, meta.date.as_str()), (&before.meta.title, "May 2027"));
+        assert_eq!(settings.size, wanted.settings.size);
+        before.meta.date = "June 2027".into();
+        assert_eq!(head_with(&before, &changes), Err(Stale::Changed));
     }
 }

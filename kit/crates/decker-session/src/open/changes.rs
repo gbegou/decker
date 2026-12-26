@@ -46,7 +46,7 @@ impl OpenDocument {
         let start = |scope: &Scope| match scope {
             Scope::Span(span) => order.rank(span.block, &span.part, span.start),
             Scope::Block(block) => of_block(*block),
-            Scope::All => None,
+            Scope::All | Scope::Layout(_) => None,
         };
         let (from, to) = match &self.selection {
             Selection::Nothing => return None,

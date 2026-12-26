@@ -14,10 +14,12 @@ use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use decker_doc::{Block, BlockId, BlockKind, Document};
-use decker_typeset::{ChapterAlone, ChapterPlaces, Engine, Options};
+use decker_typeset::{typeset, ChapterAlone, ChapterPlaces, Engine, Options};
 
 use super::pages::EchoDelta;
 use super::OpenDocument;
+use crate::companions::read_template;
+use crate::view::{page, PageView};
 use crate::whole::{Before, Job};
 use crate::Selection;
 
@@ -65,6 +67,33 @@ impl OpenDocument {
             Selection::Block(block) => Some(*block),
             Selection::Text { focus, .. } => Some(focus.block),
         }
+    }
+
+    /// A page of the document with a change proposed for its layout made to it: of the first pages, the first that
+    /// looks different, else the first. `None` when there is no such change, or it no longer applies.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when Typst refuses the pages.
+    pub fn proposed_layout_page(&self, engine: &Engine, proposal: u64) -> Result<Option<PageView>, String> {
+        let Some(proposal) = self.document.proposals.iter().find(|one| one.id == proposal) else { return Ok(None) };
+        let Ok(layout) = proposal.over(&self.document.layout) else { return Ok(None) };
+        let blocks = self.document.blocks();
+        let shown = first_blocks(&self.document).and_then(|ranks| blocks.get(ranks)).unwrap_or(blocks);
+        let now = self.document.excerpt(shown);
+        let mut then = now.clone();
+        then.layout = layout;
+        let files = self.companions.files(&self.folder);
+        let pages = |document: &Document| {
+            let language = &document.meta.language;
+            let named = decker_layout::resolve(&document.layout, language).typst_template;
+            let template = read_template(&self.folder, &named).filter(|_| !named.is_empty());
+            let options = Options { template, ..self.companions.options(language) };
+            typeset(engine, document, &files, &options).map(|done| done.compiled).map_err(|error| error.to_string())
+        };
+        let (now, then) = (pages(&now)?, pages(&then)?);
+        let other = (0..then.page_count()).find(|page| now.page_fingerprint(*page) != then.page_fingerprint(*page));
+        Ok(page(&then, other.unwrap_or(0)))
     }
 
     /// Typesets a stretch of the document, given by the ranks of its blocks, and shows it.

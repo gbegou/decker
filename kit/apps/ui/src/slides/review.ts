@@ -17,10 +17,10 @@ import { say } from "../words/words";
 import { centerOf, rotated } from "./geometry";
 import { chosenElements, onSlide } from "./selection";
 
-/** The slide a proposal is about: one of the presentation, or the one it would add; `null` for a layout or a theme. */
+/** The slide a proposal is about: one of the presentation, or the one it would add; `null` for a layout, a theme or the title block. */
 export function slideOf(proposal: Proposal): SlideId | null {
   const { what } = proposal;
-  if (what.type === "Design") return null;
+  if (what.type === "Design" || what.type === "Head") return null;
   return what.type === "Add" || what.type === "Change" ? what.value.slide.id : what.value.slide;
 }
 
@@ -42,6 +42,8 @@ export function headline(model: Presentation, proposal: Proposal): string {
       const theme = model.themes.some((one) => one.name === name);
       return say(theme ? "review.themeChanged" : "review.layoutChanged", { name });
     }
+    case "Head":
+      return say("review.headChanged");
     case "Remove":
       return say("review.slideRemoved", { number });
     case "Change":

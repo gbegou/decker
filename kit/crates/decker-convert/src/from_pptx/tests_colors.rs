@@ -197,6 +197,26 @@ fn a_text_not_read_on_a_dark_slide_is_white_in_powerpoint_too() {
 }
 
 #[test]
+fn a_blue_title_lost_on_a_dark_slide_or_layout_is_white_in_powerpoint_too() {
+    let white = "<a:solidFill><a:srgbClr val=\"FFFFFF\"/></a:solidFill>";
+    for of_layout in [true, false] {
+        let mut presentation = dark_slide(of_layout);
+        let mut theme = presentation.themes()[0].clone();
+        theme.placeholders[0].style.color = Some(Paint::Fixed(color(0x0b, 0x5c, 0x8a)));
+        presentation.apply(decker_slides::Operation::SetTheme { name: "Sea".into(), theme }).expect("the theme");
+        let (back, parts) = round_trip(&presentation);
+        let slide = part(&parts, "ppt/slides/slide1.xml");
+        let (title, _) = slide.split_once("Tides").expect("the title");
+        assert_eq!(title.contains(white), !of_layout, "{title}");
+        let layout = part(&parts, "ppt/slideLayouts/slideLayout1.xml");
+        assert_eq!(layout.contains(white), of_layout, "{layout}");
+        let ElementKind::Text(title) = &back.slides()[0].elements[0].kind else { panic!("the title") };
+        assert_eq!(title.body.paragraphs[0].text.style_at(1).color, None, "white by itself, not by choice");
+        assert_eq!(back.look_of(&back.slides()[0]).text_in("title"), decker_slides::WHITE);
+    }
+}
+
+#[test]
 fn the_foot_of_the_theme_is_read_on_a_slide_with_its_own_dark_background() {
     let mut presentation = dark_slide(false);
     let foot = |words: &str, x: f64| {

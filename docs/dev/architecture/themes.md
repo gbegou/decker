@@ -111,6 +111,18 @@ layouts…** is now. One undo takes it back.
 - An institute's own theme is a `.dkl` file, as today: change a theme, then **Save layouts…**. The start screen could
   remember those that were used.
 
+### Dark slides and text
+
+**Built.** A theme is made for one background, and a slide or a layout may have another. A text is lost under a contrast of 2 to 1
+with what is behind it; it is then white or black, whichever is read better (`decker-slides/src/look.rs`):
+
+- the text with no color of its own;
+- the texts **the theme or the layout** colors, as a blue title or the foot, when their color is read on the background it was chosen
+  for. A white title on a white theme is left alone: it was made for a band that the theme draws. So is a text that stands on something filled.
+- A color a person gave to words of a slide is never changed.
+
+PowerPoint gets the same colors, both ways.
+
 ### Dark slides and figures
 
 **Built** (step 6). A plot saved without a background has black axes, which vanish on a dark slide. decker cannot recolor a

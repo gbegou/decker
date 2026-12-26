@@ -183,6 +183,15 @@ pub enum EditError {
     /// The document has no such comment.
     #[error("the document has no comment {0:?}")]
     NoComment(CommentId),
+    /// The document has no such proposal.
+    #[error("the document has no proposal {0}")]
+    NoProposal(u64),
+    /// A change proposed for the layout cannot be made any more.
+    #[error(
+        "What this proposal changes has changed since. Reject the proposal, or undo the other change \
+         first."
+    )]
+    Stale,
     /// The label asked for cannot be given, or the one there cannot be removed.
     #[error(transparent)]
     Label(#[from] LabelError),

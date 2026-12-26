@@ -107,6 +107,14 @@ export abstract class OpenFile {
 
   /** What its fields hold back until a pause in the typing. */
   readonly unsent = new Unsent();
+  /**
+   * How many times it was read again from its files here: a version restored, a file read again. The
+   * fields of the panels are made anew each time. A field changes only when the value it is given does,
+   * and on a slow machine the window may never hear of what was typed a moment before: the value is then
+   * the same before and after, and the field would keep what was typed.
+   */
+  readings = $state(0);
+
   /** Its versions. */
   readonly versions: VersionCalls;
   /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
@@ -148,7 +156,7 @@ export abstract class OpenFile {
     const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
     if (reply.type !== "Now") return;
     this.takeShown(reply.value);
-    this.modified = reply.value.modified;
+    this.heard(reply.value.modified);
     this.undoName = reply.value.undo;
     this.redoName = reply.value.redo;
   }
@@ -285,7 +293,10 @@ export abstract class OpenFile {
   reload(): void {
     this.outside = "Nothing";
     const type = this.fileChanged && this.chaptersChanged.length > 0 ? "ReloadChapters" : "Reload";
-    this.ask({ type, value: { session: this.session } }, () => (this.fileChanged = this.unwritten = false));
+    this.ask({ type, value: { session: this.session } }, () => {
+      this.fileChanged = this.unwritten = false;
+      this.readings += 1;
+    });
   }
 
   /** Takes the recovered work, or drops it. */
@@ -412,6 +423,14 @@ export abstract class OpenFile {
     this.stop = this.backend.listen(hear);
   }
 
+  /**
+   * Takes in whether the session has something to save. What a field still holds is to be saved too, and the
+   * session has not heard of it.
+   */
+  protected heard(modified: boolean): void {
+    this.modified = modified || this.unsent.any;
+  }
+
   /** Takes in what the session says; what is of one kind of file only, its class takes first. */
   protected receive(event: Event): void {
     switch (event.type) {
@@ -419,7 +438,7 @@ export abstract class OpenFile {
         this.refused = event.value;
         break;
       case "Saved":
-        this.modified = false;
+        this.heard(false);
         break;
       case "Outside":
         this.outside = event.value;

@@ -250,7 +250,9 @@ impl OpenDocument {
     fn take_alone(&mut self, read: Read) -> Result<(), SourceError> {
         let was_saved = !self.is_modified();
         let change = Editor::new(&mut self.document, Stamp::default()).rewrite(&read.document)?;
-        let of_whole = |one: &Operation| matches!(one, Operation::SetMetadata { .. } | Operation::SetLayout { .. });
+        let of_whole = |one: &Operation| {
+            matches!(one, Operation::SetMetadata { .. } | Operation::SetLayout { .. } | Operation::SetProposals { .. })
+        };
         if !change.undo.operations.iter().all(of_whole) {
             self.history = History::default();
         }

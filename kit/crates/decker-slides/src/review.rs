@@ -13,11 +13,11 @@
 //! ([`merged`]): what only one side changed is taken from that side; where both changed the
 //! same element, the proposal no longer applies, and says so.
 
-use decker_doc::{Comment, CommentId};
+use decker_doc::{Comment, CommentId, ProposedField};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::design_changes::{changes_of, with_changes, DesignChange};
+use crate::design_changes::{changes_of, head_changes, head_with, with_changes};
 use crate::edit::design_operations;
 use crate::element::{Element, ElementId, ElementKind};
 use crate::operation::Operation;
@@ -54,7 +54,7 @@ pub struct CommentOn {
     pub element: Option<ElementId>,
 }
 
-/// A change somebody proposed, about one slide, one layout or one theme.
+/// A change somebody proposed, about one slide, one layout, one theme, or the title block.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Proposal {
     /// What tells it from the others of this presentation.
@@ -97,7 +97,12 @@ pub enum Proposed {
         /// Its name.
         name: String,
         /// The fields that would change.
-        changes: Vec<DesignChange>,
+        changes: Vec<ProposedField>,
+    },
+    /// Change the title block or the settings of the presentation.
+    Head {
+        /// The fields that would change.
+        changes: Vec<ProposedField>,
     },
     /// Move a slide.
     Move {
@@ -109,12 +114,12 @@ pub enum Proposed {
 }
 
 impl Proposed {
-    /// The slide it is about; `None` for a layout or a theme.
+    /// The slide it is about; `None` for a layout, a theme or the title block.
     pub fn slide(&self) -> Option<SlideId> {
         match self {
             Proposed::Add { slide, .. } | Proposed::Change { slide, .. } => Some(slide.id),
             Proposed::Remove { slide } | Proposed::Move { slide, .. } => Some(*slide),
-            Proposed::Design { .. } => None,
+            Proposed::Design { .. } | Proposed::Head { .. } => None,
         }
     }
 }
@@ -174,7 +179,7 @@ impl Review {
                     change_slide(slide, new);
                 }
                 // A layout is known by its name, and what it draws is not proposed.
-                Proposed::Design { .. } => {}
+                Proposed::Design { .. } | Proposed::Head { .. } => {}
                 Proposed::Move { slide, after } => {
                     slide.0 = new(slide.0);
                     *after = after.map(|id| SlideId(new(id.0)));
@@ -322,6 +327,17 @@ impl Presentation {
                 let design = with_changes(self, name, changes)?;
                 design_operations(self, name, design).map_err(|_| Stale::Changed)
             }
+            Proposed::Head { changes } => {
+                let (meta, settings) = head_with(self, changes)?;
+                let mut operations = Vec::new();
+                if meta != self.meta {
+                    operations.push(Operation::SetMetadata { meta: Box::new(meta) });
+                }
+                if settings != self.settings {
+                    operations.push(Operation::SetSettings { settings });
+                }
+                Ok(operations)
+            }
             Proposed::Move { slide, after } => {
                 let from = self.slide_index(*slide).ok_or(Stale::Gone)?;
                 let to = self.rank_after(*after);
@@ -370,12 +386,16 @@ impl Presentation {
         (copy, stale)
     }
 
-    /// The changes that would make this presentation's slides, layouts and themes those of another, which
-    /// was made from it (slides and elements that are the same have the same ids). They are in an
+    /// The changes that would make this presentation's title block, slides, layouts and themes those of
+    /// another, which was made from it (slides and elements that are the same have the same ids). They are in an
     /// order in which they apply: the design first, whose changes move boxes on the slides.
     pub fn changes_to(&self, wanted: &Presentation) -> Vec<Proposed> {
         let mut designed = self.clone();
+        let head = head_changes(self, wanted);
         let mut all = Vec::new();
+        if !head.is_empty() {
+            all.push(Proposed::Head { changes: head });
+        }
         for name in self.themes().iter().map(|one| &one.name).chain(self.layouts().iter().map(|one| &one.name)) {
             let changes = changes_of(name, self, wanted);
             if changes.is_empty() {

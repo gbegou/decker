@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Presentation } from "../wire/Presentation";
-import { changesInWords, looksOther, slidesUsing } from "./designProposal";
+import { changesInWords, headInWords, looksOther, slidesUsing } from "./designProposal";
 
 test("the fields are named as in the panel of the design, with their values", () => {
   const changes = changesInWords([
@@ -35,4 +35,15 @@ test("the slides that use a design are found through its layouts, the one looked
 test("a page looks other when more than the labels of its texts changed", () => {
   expect(looksOther('<g data-typst-label="decker-t-1" fill="red"/>', '<g data-typst-label="decker-t-2" fill="red"/>')).toBe(false);
   expect(looksOther('<g fill="red"/>', '<g fill="blue"/>')).toBe(true);
+});
+
+test("the fields of the title block are named as in its panel", () => {
+  const changes = headInWords([
+    { path: ["title"], before: "Tides", to: "Spring tides" },
+    { path: ["authors", "Ana Reyes", "email"], before: null, to: "ana@example.org" },
+    { path: ["width"], before: 960, to: 720 },
+    { path: ["file", "subject"], before: null, to: "Quokka" },
+  ]);
+  expect(changes[0]).toEqual({ name: "Title", before: { words: "Tides" }, to: { words: "Spring tides" } });
+  expect(changes.map((one) => one.name).slice(1)).toEqual(["Ana Reyes: Author email", "Slide width (pt)", "file.subject"]);
 });

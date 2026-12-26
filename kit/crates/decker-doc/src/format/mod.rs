@@ -232,10 +232,11 @@ pub fn read_among(
     for (attrs, kind) in read_blocks(&Reader { names: &names, depth: 0 }, &lines, false) {
         document.insert(usize::MAX, attrs, kind);
     }
-    let (meta, layout, comments) = header::read(header, &names)?;
-    document.meta = meta;
-    document.layout = layout;
-    for comment in comments {
+    let read = header::read(header, &names)?;
+    document.meta = read.meta;
+    document.layout = read.layout;
+    document.proposals = read.proposals;
+    for comment in read.comments {
         // Putting a comment cannot fail.
         let _ = document.apply(Operation::PutComment { comment });
     }
