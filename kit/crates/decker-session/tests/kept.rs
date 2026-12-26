@@ -227,6 +227,66 @@ fn what_someone_else_writes_in_the_same_instant_is_noticed() {
     assert_eq!(slides.look_outside(), Outside::Reloaded);
 }
 
+/// Has someone else write a file in the same tick of the clock as what was there before: the date and
+/// the length are the same. On Windows a tick is 16 milliseconds, on a USB stick two seconds.
+fn written_in_the_same_tick(file: &Path, from: &str, to: &str) {
+    assert_eq!(from.len(), to.len());
+    let date = std::fs::metadata(file).and_then(|there| there.modified()).expect("a date");
+    let text = std::fs::read_to_string(file).expect("read");
+    assert!(text.contains(from), "{text}");
+    std::fs::write(file, text.replace(from, to)).expect("written");
+    std::fs::File::options().write(true).open(file).and_then(|file| file.set_modified(date)).expect("dated");
+}
+
+#[test]
+fn a_change_with_the_same_date_and_the_same_length_is_seen_and_not_written_over() {
+    let ana = Computer::new();
+    let file = ana.paper().join("document.md");
+    let (mut open, _) = ana.open(&ana.paper());
+    written_in_the_same_tick(&file, "Saved", "Bento");
+    assert_eq!(open.look_outside(), Outside::Reloaded);
+    assert!(open.source().expect("written").contains("Bento"));
+    open.set_source("By Ana.\n").expect("read");
+    open.save().expect("saved");
+    written_in_the_same_tick(&file, "Ana", "Ben");
+    // The save itself, without a look before.
+    open.set_source("By Ana again.\n").expect("read");
+    assert!(open.save().is_err());
+    assert_eq!(open.look_outside(), Outside::Conflict);
+    assert!(std::fs::read_to_string(&file).expect("read").contains("By Ben."));
+
+    let talk = ana.home.path().join("talk");
+    decker_session::create_presentation(&talk, "Title", "").expect("made");
+    let file = talk.join("presentation.toml");
+    let (mut open, _) = OpenPresentation::open_keeping(&talk, "Ana", ana.kept()).expect("it opens");
+    written_in_the_same_tick(&file, "Title", "Ben's");
+    assert_eq!(open.look_outside(), Outside::Reloaded);
+    let text = open.text().expect("written").replace("Ben's", "Ana's");
+    open.use_recovery(&text).expect("changed");
+    open.save().expect("saved");
+    written_in_the_same_tick(&file, "Ana's", "Ben's");
+    open.use_recovery(&text.replace("Ana's", "Both")).expect("changed");
+    assert!(open.save().is_err());
+    assert_eq!(open.look_outside(), Outside::Conflict);
+}
+
+#[test]
+fn a_presentation_someone_else_left_unreadable_is_not_written_over() {
+    let ana = Computer::new();
+    let talk = ana.home.path().join("talk");
+    decker_session::create_presentation(&talk, "Title", "").expect("made");
+    let file = talk.join("presentation.toml");
+    let (mut open, _) = OpenPresentation::open_keeping(&talk, "Ana", ana.kept()).expect("it opens");
+    let theirs = std::fs::read_to_string(&file).expect("read") + "\n[[slides\n";
+    std::fs::write(&file, &theirs).expect("written");
+    open.look_outside();
+    let text = open.text().expect("written").replace("Title", "Another title");
+    open.use_recovery(&text).expect("changed");
+    assert!(open.save().is_err());
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), theirs);
+    open.save_over().expect("saved");
+}
+
 #[test]
 fn files_are_not_read_again_while_a_field_holds_what_was_typed() {
     let ana = Computer::new();

@@ -606,7 +606,7 @@ impl OpenDocument {
         let mut stamps = self.folder.stamps(&self.document.meta.bibliography);
         stamps.extend(self.disk.stamps(&self.folder));
         // Written by the window of the whole document, for the ones of its chapters.
-        stamps.extend(self.alone.is_some().then(|| self.folder.written(PLACES_FILE)));
+        stamps.extend(self.alone.is_some().then(|| self.folder.seen(PLACES_FILE)));
         stamps
     }
 }

@@ -93,6 +93,17 @@ fn what_another_program_writes_is_kept_and_noticed() {
 }
 
 #[test]
+fn what_another_program_writes_in_the_same_tick_is_kept_too() {
+    let (mut open, _place, path) = library(TEXT);
+    open.change_bib_entries(summary("roe", "one")).expect("changed");
+    let date = std::fs::metadata(&path).and_then(|there| there.modified()).expect("a date");
+    std::fs::write(&path, read(&path).replace("comment = {one}", "comment = {two}")).expect("written");
+    std::fs::File::options().write(true).open(&path).and_then(|file| file.set_modified(date)).expect("dated");
+    open.change_bib_entries(BibChange::Remove { key: "poe".into() }).expect("changed");
+    assert!(read(&path).contains("comment = {two}") && !read(&path).contains("Waves"));
+}
+
+#[test]
 fn an_old_file_stays_in_its_encoding() {
     let (mut open, _place, path) = library(b"@misc{a, title = {Caf\xe9}, note = {x}}\r\n");
     assert_eq!(open.bib_entries_view().entries[0].title, "Café");

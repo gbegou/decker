@@ -18,7 +18,6 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 use decker_doc::format::{ChapterFault, FormatError};
 use decker_doc::{BlockKind, Document, Paragraph};
@@ -27,6 +26,7 @@ use decker_text::Text;
 use crate::on_disk::OnDisk;
 use crate::put_whole::put_whole;
 use crate::recovery::Copies;
+pub(crate) use crate::written::Written;
 
 /// The folder, in the folder of a document, where the pictures the person adds are
 /// copied.
@@ -146,16 +146,6 @@ pub enum FolderError {
     /// A file given as a picture does not have the name of one (`.png`, `.jpg`…).
     #[error("{0} is not a supported picture. Use PNG, JPEG, GIF, WebP, SVG or PDF.")]
     NotPicture(String),
-}
-
-/// When a file was written, and its size: what tells that someone else wrote it. The date alone does not. The
-/// clock of a disk goes by steps, up to 2 seconds on a USB stick, so two versions can have the same.
-pub(crate) type Written = (SystemTime, u64);
-
-/// The date and the size of a file; `None` when there is none.
-fn written_at(path: &Path) -> Option<Written> {
-    let data = std::fs::metadata(path).ok()?;
-    Some((data.modified().ok()?, data.len()))
 }
 
 /// Where a document lives on the disk.
@@ -320,16 +310,21 @@ impl Folder {
         put_whole(&self.file, text.as_bytes(), true).map_err(|source| self.io(&self.file, source))
     }
 
-    /// The date and the size of the file of the text, written by this program or another; `None`
+    /// The version of the file of the text, written by this program or another; `None`
     /// when there is no file. Comparing two of these tells that someone else changed the
-    /// file.
+    /// file, which is read for it each time.
     pub(crate) fn changed(&self) -> Option<Written> {
-        written_at(&self.file)
+        Written::now(&self.file)
     }
 
-    /// The date and the size of a file of the folder; `None` when there is none.
+    /// The version of a file of the folder, read each time; `None` when there is none.
     pub(crate) fn written(&self, name: &str) -> Option<Written> {
-        written_at(&self.folder.join(name))
+        Written::now(&self.folder.join(name))
+    }
+
+    /// The version of a file of the folder, for a look now and then.
+    pub(crate) fn seen(&self, name: &str) -> Option<Written> {
+        Written::of(&self.folder.join(name))
     }
 
     /// When each file a document or a presentation reads was last written, as the
@@ -338,8 +333,8 @@ impl Folder {
     /// (`None` for a file that is not there). Two of these lists that differ tell that
     /// something changed outside decker.
     pub(crate) fn stamps(&self, bibliography: &[String]) -> Vec<Option<Written>> {
-        let written = |name: &str| self.written(name);
-        let mut stamps = vec![self.changed(), written(decker_science::notations::NOTATIONS_FILE)];
+        let written = |name: &str| self.seen(name);
+        let mut stamps = vec![Written::of(&self.file), written(decker_science::notations::NOTATIONS_FILE)];
         stamps.extend(bibliography.iter().map(|name| written(name)));
         // The Typst definitions, and the font files: a change of either typesets the
         // document again.
@@ -347,7 +342,7 @@ impl Folder {
         let fonts = std::fs::read_dir(self.folder.join(decker_typeset::FONTS_FOLDER));
         let mut fonts: Vec<_> = fonts.into_iter().flatten().flatten().map(|entry| entry.path()).collect();
         fonts.sort();
-        stamps.extend(fonts.iter().map(|path| written_at(path)));
+        stamps.extend(fonts.iter().map(|path| Written::dated(path)));
         stamps
     }
 

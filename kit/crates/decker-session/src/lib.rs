@@ -83,6 +83,7 @@ mod view;
 mod whole;
 mod window;
 mod worker;
+mod written;
 
 pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
 pub use chapter_at::ChapterAt;

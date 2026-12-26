@@ -27,7 +27,6 @@ mod profile;
 mod proposals;
 
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 use decker_doc::Document;
 use decker_science::bib::BibSource;
@@ -47,6 +46,7 @@ use crate::notations::{notations, NotationChange, Notations};
 use crate::open::{apply, apply_notations, Applied, AppliedNotations};
 use crate::open::{BibContext, NotationContext};
 use crate::settings::LibraryKind;
+use crate::written::Written;
 use crate::{BibChange, BibEntriesChanged, Done, NotationsChanged};
 
 /// How many steps can be undone.
@@ -132,8 +132,8 @@ pub struct OpenLibrary {
     content: Content,
     /// The encoding of the file.
     encoding: Encoding,
-    /// When the file was last written, and its length, as last seen.
-    stamp: Option<(SystemTime, u64)>,
+    /// The version of the file, as last seen.
+    stamp: Option<Written>,
     /// Goes up with every change.
     revision: u64,
     /// The steps that can be undone, the last one last.
@@ -144,12 +144,6 @@ pub struct OpenLibrary {
     error: Option<String>,
 }
 
-/// When a file was written and how long it is: what tells that it changed.
-pub(crate) fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
-    let metadata = std::fs::metadata(path).ok()?;
-    Some((metadata.modified().ok()?, metadata.len()))
-}
-
 impl OpenLibrary {
     /// Opens a file.
     ///
@@ -157,7 +151,7 @@ impl OpenLibrary {
     ///
     /// A sentence when it cannot be read, or is not a notation file.
     pub fn open(path: &Path, kind: LibraryKind) -> Result<OpenLibrary, String> {
-        let stamp = stamp(path);
+        let stamp = Written::of(path);
         let (text, encoding) = kept_text::read(path)?;
         let content = Content::parse(kind, &text);
         if let Content::Notations(LibraryNotations { set: Err(error), .. }) = &content {
@@ -254,7 +248,7 @@ impl OpenLibrary {
 
     /// Reads the file again when something else wrote it. Says whether anything changed.
     pub fn look(&mut self) -> bool {
-        let now = stamp(&self.path);
+        let now = Written::of(&self.path);
         if now == self.stamp && (now.is_some() || self.error.is_some()) {
             return false;
         }
@@ -290,7 +284,9 @@ impl OpenLibrary {
     /// Writes a text as the file, and keeps the step.
     fn write(&mut self, text: String) -> Result<(), String> {
         kept_text::write(&self.path, &text, self.encoding)?;
-        self.stamp = stamp(&self.path);
+        // What something else wrote just after is read at the next look.
+        let is_there = kept_text::read(&self.path).is_ok_and(|(there, _)| there == text);
+        self.stamp = Written::of(&self.path).filter(|_| is_there);
         self.error = None;
         self.holds(text);
         Ok(())
@@ -313,6 +309,8 @@ impl OpenLibrary {
 
     /// Reads what something else wrote, before a change; says so when the file is gone.
     fn fresh(&mut self) -> Result<(), String> {
+        // Read whatever its date says: it is about to be written over.
+        self.stamp = None;
         self.look();
         match &self.error {
             Some(error) => Err(error.clone()),

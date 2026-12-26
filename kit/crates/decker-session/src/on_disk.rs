@@ -249,7 +249,7 @@ impl OnDisk {
 
     /// The dates of the files of the chapters, to see at a glance that nothing happened.
     pub fn stamps<'a>(&'a self, folder: &'a Folder) -> impl Iterator<Item = Option<Written>> + 'a {
-        self.chapters.keys().chain(self.unread.keys()).map(|name| folder.written(name))
+        self.chapters.keys().chain(self.unread.keys()).map(|name| folder.seen(name))
     }
 
     /// The names of the files of the chapters that were read or written here.

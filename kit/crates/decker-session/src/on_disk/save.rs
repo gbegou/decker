@@ -69,7 +69,9 @@ impl OnDisk {
             let path = folder.path().join(&name);
             path.parent().map_or(Ok(()), made)?;
             put_whole(&path, text.as_bytes(), true).map_err(|source| folder.io(&path, source))?;
-            let kept = Kept { raw: text.clone(), written: Some(text), stamp: folder.written(&name) };
+            // What someone else wrote just after is not ours.
+            let stamp = folder.written(&name).filter(|version| version.is_of(text.as_bytes()));
+            let kept = Kept { raw: text.clone(), written: Some(text), stamp };
             if self.unread.remove(&name).is_some() {
                 self.faults.retain(|(file, _)| *file != name);
             }
@@ -77,7 +79,8 @@ impl OnDisk {
         }
         if let Some(text) = plan.main {
             put_whole(folder.file(), text.as_bytes(), true).map_err(|source| folder.io(folder.file(), source))?;
-            self.main = Kept { raw: String::new(), written: Some(text), stamp: folder.changed() };
+            let stamp = folder.changed().filter(|version| version.is_of(text.as_bytes()));
+            self.main = Kept { raw: String::new(), written: Some(text), stamp };
             // The chapters that were in two places are in one now.
             self.faults.retain(|(_, fault)| *fault != ChapterFault::InPlace);
         }

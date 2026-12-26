@@ -12,7 +12,7 @@ use decker_science::bib::is_private;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{stamp, OpenLibrary};
+use super::OpenLibrary;
 use crate::bib_entries::BibEntryEdit;
 use crate::notations::{EntryEdit, NotationChange};
 use crate::settings::{write_atomic, Settings};
@@ -119,9 +119,10 @@ impl Proposals {
         Proposals { file: settings.folder().map(|folder| folder.join(FOLDER).join(name_for(&full))) }
     }
 
-    /// When the file was last written.
+    /// When the file was last written, and its length.
     pub fn stamp(&self) -> Option<(SystemTime, u64)> {
-        self.file.as_deref().and_then(stamp)
+        let metadata = std::fs::metadata(self.file.as_deref()?).ok()?;
+        Some((metadata.modified().ok()?, metadata.len()))
     }
 
     /// The proposals that wait.

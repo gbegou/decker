@@ -12,7 +12,6 @@
 //!   ([`Presence`]).
 
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 use decker_science::bib::BibSource;
 use decker_science::notations::{NotationSet, NotationSource};
@@ -20,8 +19,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::kept_text;
-use crate::manager::stamp;
 use crate::settings::{LibraryKind, Settings};
+use crate::written::Written;
 
 /// What a library file holds once read: made from its text, and able to give it back.
 pub trait LibraryText: Sized {
@@ -89,8 +88,8 @@ struct Loaded<T> {
     path: PathBuf,
     /// What it holds.
     parsed: T,
-    /// When it was written, to notice that it changed.
-    stamp: Option<(SystemTime, u64)>,
+    /// Its version, to notice that it changed.
+    stamp: Option<Written>,
 }
 
 /// A library file of one kind: its setting, and what was last read from it.
@@ -137,7 +136,7 @@ impl<T: LibraryText> LibraryFile<T> {
     /// keeps what was read. A file that cannot be read leaves nothing read and says why.
     pub fn load(&mut self, reload: bool) {
         let path = self.path();
-        let now = path.as_deref().and_then(stamp);
+        let now = path.as_deref().and_then(Written::of);
         let same = |loaded: &Loaded<T>| Some(&loaded.path) == path.as_ref() && loaded.stamp == now;
         if !reload && self.loaded.as_ref().is_some_and(same) {
             return;
@@ -182,7 +181,7 @@ impl<T: LibraryText> LibraryFile<T> {
         if after != before {
             kept_text::write(&path, &after, encoding)?;
         }
-        let stamp = stamp(&path);
+        let stamp = Written::of(&path);
         self.loaded = Some(Loaded { path, parsed, stamp });
         self.error = None;
         Ok(count)

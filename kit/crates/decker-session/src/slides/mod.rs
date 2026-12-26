@@ -121,6 +121,9 @@ pub struct OpenPresentation {
     selection: Selection,
     /// When each file was last written, as last seen (see [`Folder::stamps`]).
     seen: Vec<Option<Written>>,
+    /// The version of its file that was last read or written here; `None` for one of someone else.
+    /// Another one is not written over without asking, also when it could not be read.
+    file: Option<Written>,
     /// Where the up and down arrows aim, across the page, while they are pressed one
     /// after the other (see `typing/keys.rs`).
     column: Option<f64>,
@@ -164,6 +167,8 @@ impl OpenPresentation {
         place: Option<KeptWork>,
     ) -> Result<(OpenPresentation, Option<String>), FolderError> {
         let folder = Folder::of_presentation(path);
+        // The version first: what is written from then on is someone else's.
+        let file = folder.changed();
         let (presentation, companions) = read(&folder)?;
         let saved = folder.read_text().unwrap_or_default();
         let (saving, recovery) = Saving::opened(&folder, place, |copy| copy == saved);
@@ -181,13 +186,14 @@ impl OpenPresentation {
             saving,
             typing: None,
             seen: Vec::new(),
+            file: None,
             column: None,
             caret_style: None,
             step: None,
             library: Library::new(Settings::standard()),
             spelling: SlideSpelling::new(folder_path.as_path()),
         };
-        open.see();
+        open.see(file);
         Ok((open, recovery))
     }
 
@@ -230,7 +236,7 @@ impl OpenPresentation {
     /// is no version of someone else's: saving makes it again.
     pub fn changed_outside(&self) -> Option<String> {
         let now = self.folder.changed();
-        let changed = now.is_some() && now != self.seen.first().copied().flatten();
+        let changed = now.is_some() && now != self.file;
         changed.then(|| self.folder.file().display().to_string())
     }
 
@@ -260,7 +266,8 @@ impl OpenPresentation {
             return Err(FolderError::Changed { path });
         }
         self.saving.save(self.revision, |_| self.folder.save_text(&text))?;
-        self.see();
+        // What someone else wrote just after is not ours.
+        self.see(self.folder.changed().filter(|version| version.is_of(text.as_bytes())));
         Ok(())
     }
 
@@ -289,6 +296,7 @@ impl OpenPresentation {
         if !self.saving.taken(self.revision, text, |_| false)?.is_empty() {
             // Someone else's version since: the next look asks, and until then nothing is saved.
             self.seen = vec![None];
+            self.file = None;
         }
         Ok(())
     }
@@ -315,7 +323,7 @@ impl OpenPresentation {
         self.companions.read_bibliography(&self.folder, &self.presentation.meta.bibliography);
         self.files_changed();
         self.spelling.goes_on(self.folder.path());
-        self.see();
+        self.see(self.folder.changed());
     }
 
     /// Has a function called now and then, before the folder is looked at, with whether there is
@@ -324,8 +332,10 @@ impl OpenPresentation {
         self.saving.set_watch(watch);
     }
 
-    /// Notes the files as they are: what is done from now on starts from them.
-    fn see(&mut self) {
+    /// Notes the files as they are, `file` being the version of the presentation's own: what is done
+    /// from now on starts from them.
+    fn see(&mut self, file: Option<Written>) {
+        self.file = file;
         self.seen = self.stamps();
         self.saving.starts_from(&[]);
     }
@@ -354,7 +364,7 @@ impl OpenPresentation {
         }
         // The first stamp is that of the file; the others are the companions'.
         let written = now.first().copied().flatten();
-        let file_changed = written.is_some() && now.first() != self.seen.first();
+        let file_changed = written.is_some() && written != self.file;
         if file_changed && self.is_modified() {
             return if self.saving.is_news(vec![(String::new(), written)]) {
                 Outside::Conflict
@@ -381,13 +391,14 @@ impl OpenPresentation {
     /// [`FolderError`] when the file cannot be read; the open presentation is
     /// unchanged.
     pub fn reload(&mut self) -> Result<(), FolderError> {
+        let file = self.folder.changed();
         let (presentation, companions) = read(&self.folder)?;
         self.companions = companions;
         self.spelling.read_lists();
         self.replace(presentation);
         self.view.forget_failed();
         self.saving.was_read(self.revision);
-        self.see();
+        self.see(file);
         Ok(())
     }
 
