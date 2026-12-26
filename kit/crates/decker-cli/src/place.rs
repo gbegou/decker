@@ -103,6 +103,46 @@ impl Named {
     }
 }
 
+/// Opens a `.dkw`, `.dks` or `.dkl` file to change it, as an app does: it is locked, so that an app
+/// that has it open does not lose what a command writes, nor the other way round.
+///
+/// # Errors
+///
+/// A message for the terminal: the file is open elsewhere, cannot be read, or has unsaved work of an
+/// earlier run, which only the person can judge.
+pub fn working(path: &Path) -> Result<Working, String> {
+    let working = Working::open(&Area::standard(), path).map_err(|error| error.to_string())?;
+    if working.has_earlier_work() {
+        return Err(format!(
+            "{} has unsaved changes from last time. Open it in decker, save or discard them, then try again.",
+            path.display()
+        ));
+    }
+    Ok(working)
+}
+
+/// Changes a document or a presentation, a file or a folder: `work` is given its folder. A file is
+/// saved after it; when anything fails it stays as it was, and nothing half done is kept for the
+/// person to be asked about.
+///
+/// # Errors
+///
+/// The message of `work`, or one that says why the file cannot be opened or saved.
+pub fn change<T>(path: &Path, work: impl FnOnce(&Path) -> Result<T, String>) -> Result<T, String> {
+    let Home::File { path, .. } = Home::of(path) else { return work(path) };
+    let mut working = working(&path)?;
+    let done = work(working.folder()).and_then(|made| match working.save() {
+        Ok(_) => Ok(made),
+        Err(error) => Err(error.on_saving()),
+    });
+    if done.is_err() {
+        // If even this fails, the next opening asks the person about the changes.
+        let _ = working.reread();
+    }
+    working.finish();
+    done
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

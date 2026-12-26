@@ -93,6 +93,7 @@ pub use count::{count, count_block, count_section, count_text, Counts};
 pub use decker_container::{existing_path, full_path};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{FileEdit, History, Stepped};
+pub use kept_text::read as read_text;
 pub use labels::describe_block;
 pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryEntry, LibraryView};
 pub use library_file::{LibraryFile, LibraryText, Presence};
@@ -115,7 +116,7 @@ pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
 pub use decker_slides::SlidesPdf;
-pub use pdf_choices::{pages_of, GivenMetadata, PdfChoices};
+pub use pdf_choices::{pages_of, slides_of, GivenMetadata, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{

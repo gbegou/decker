@@ -75,7 +75,7 @@ impl Encoding {
 /// # Errors
 ///
 /// A sentence with the path and what the system says.
-pub(crate) fn read(path: &Path) -> Result<(String, Encoding), String> {
+pub fn read(path: &Path) -> Result<(String, Encoding), String> {
     let bytes = std::fs::read(path).map_err(|error| decker_disk::refused(path, &error))?;
     Ok(Encoding::read(&bytes))
 }

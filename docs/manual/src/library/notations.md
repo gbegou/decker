@@ -37,4 +37,5 @@ into it, with what it needs.
 | Typst definitions | a `#let` for each |
 | LaTeX table, Typst table | symbol, description, unit: a nomenclature to put in a paper |
 
-**Copy** puts the text on the clipboard instead of in a file.
+**Copy** puts the text on the clipboard instead of in a file. [The command line](../command-line.md#your-libraries) does the
+same for many files.

@@ -10,7 +10,8 @@ use decker_convert::from_latex::{read_acronyms, read_macros};
 use decker_convert::math::from_latex::to_typst;
 use decker_convert::math::latex::to_latex;
 use decker_session::{
-    notations, review_acronym, review_macro, EntryEdit, EntryKind, MacroRead, MacroReview, NotationChange, Spelled,
+    notations, review_acronym, review_macro, EntryEdit, EntryKind, ImportItem, MacroRead, MacroReview, NotationChange,
+    ReviewStatus, Spelled,
 };
 
 use crate::host::Host;
@@ -81,6 +82,27 @@ pub fn completed(change: NotationChange) -> Result<NotationChange, String> {
         }
         other => other,
     })
+}
+
+/// The entries to add to a set from a LaTeX preamble, for whoever does not choose them one by one in
+/// the window, and a sentence for each definition left out. An entry of the same name and another
+/// meaning is left out unless `replace` is asked; one the set has already is neither.
+#[must_use]
+pub fn to_import(
+    text: &str,
+    set: Option<&decker_science::NotationSet>,
+    replace: bool,
+) -> (Vec<ImportItem>, Vec<String>) {
+    let (mut items, mut left) = (Vec::new(), Vec::new());
+    for review in reviewed(text, set) {
+        let conflict = review.status == ReviewStatus::Conflict;
+        match review.entry {
+            _ if review.status == ReviewStatus::Same => {}
+            Some(entry) if !conflict || replace => items.push(ImportItem { entry, replace: conflict }),
+            _ => left.push(format!("{} was not added. {}", review.name, review.reason)),
+        }
+    }
+    (items, left)
 }
 
 /// The definitions of a LaTeX preamble, and what accepting each would do to a set.

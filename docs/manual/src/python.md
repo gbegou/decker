@@ -52,6 +52,9 @@ What is inside a `step` is one Undo in decker Write. If something in it fails, n
 
 Nothing is written to the document before `save()`.
 
+`doc.import_notations(open("macros.tex").read())` adds the `\newcommand` and `\newacronym` of a LaTeX preamble to the
+notations, and gives what it left out with the reason. `doc.save_copy("draft-2.dkw")` writes another file, or a folder.
+
 ## Numbers from your results
 
 ```python

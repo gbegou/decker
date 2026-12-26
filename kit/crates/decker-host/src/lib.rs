@@ -68,7 +68,8 @@ pub use manager::{
     Done as ErrandDone, Errand, Gift, ManagerCall, ManagerOptions, ManagerReply, Neighbors, OpenPlace, Shown,
 };
 pub use messages::{Call, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
-pub use notations::completed as completed_notations;
+pub use notations::{completed as completed_notations, to_import as notations_to_import};
+pub use reuse::OtherPresentation;
 pub use scripting::{fingerprint, schema_fingerprint, Measures, PROTOCOL};
 pub use sharing::Received;
 pub use talk::PdfTalk;

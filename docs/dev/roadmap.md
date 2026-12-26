@@ -30,8 +30,6 @@ is written, for the owner to send or not.
 
 ### Formats
 
-- `decker copy` (slides from one presentation into another), `decker pack` and
-  `unpack`, the notations' commands.
 - Leftovers of the importers: Word's shapes drawn by hand (their text is read), its charts
   of the kinds of Office 2016 (read as pictures) and its EMF pictures (nothing here draws
   them); in PowerPoint, gradients (their first color), the look of the second level of a list, and its numbers.

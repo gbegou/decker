@@ -261,3 +261,26 @@ def test_the_works_and_notations_can_be_listed(doc: "decker.Document", folder):
     entries = doc.entries()
     assert [(entry.key, entry.year, entry.title, entry.cited) for entry in entries] == [("smith2020", "2020", "Tanks", True)]
     assert doc.notations() == []
+
+
+def test_a_latex_preamble_becomes_notations(doc: "decker.Document"):
+    preamble = r"\newcommand{\speed}{\mathbf{u}} \newacronym{dns}{DNS}{direct simulation} \newcommand{\pick}[2][x]{#1_#2}"
+    left = doc.import_notations(preamble)
+    assert list(left) == ["pick"] and "optional" in left["pick"]
+    assert [one["name"] for one in doc.notations()] == ["speed", "dns"]
+    assert list(doc.import_notations(r"\newcommand{\speed}{c}")) == ["speed"]
+    assert doc.import_notations(r"\newcommand{\speed}{c}", replace=True) == {}
+    assert doc.notations()[0]["symbol"][0]["typst"] == "c"
+
+
+def test_a_copy_is_a_file_or_a_folder(folder: Path, tmp_path: Path):
+    before = (folder / "document.md").read_text(encoding="utf-8")
+    with decker.open(folder) as doc:
+        doc.append_paragraph("Not saved.")
+        doc.save_copy(tmp_path / "copy.dkw")
+        doc.undo()
+    assert (folder / "document.md").read_text(encoding="utf-8") == before
+    with decker.open(tmp_path / "copy.dkw") as copy:
+        assert copy.paragraphs()[-1].text == "Not saved."
+        copy.save_copy(tmp_path / "copy")
+    assert "Not saved." in (tmp_path / "copy" / "document.md").read_text(encoding="utf-8")

@@ -20,6 +20,9 @@
 //! decker typeset talk --of talk                  the talk: one page a click, to present from
 //! decker typeset talk --of notes                 the speaker's notes: each slide with its notes under it
 //! decker export talk --to png                    writes talk-png: a picture of each slide
+//! decker copy other.dks talk.dks --slides 2,5-7   adds slides of a presentation to another
+//! decker pack report                             writes the folder report as report.dkw
+//! decker unpack report.dkw                       writes the file as the folder report
 //! decker info talk                               lists its slides and its layouts
 //! decker serve                                   lets a front end in a browser open documents
 //! decker host                                    speaks the host protocol on standard input and output, for scripts
@@ -27,6 +30,8 @@
 //! decker bibliography                            opens your .bib library in decker Library
 //! decker bibliography refs.bib                   opens another .bib file there
 //! decker notations                               opens your notation library
+//! decker notations report.dkw --to latex         writes its notations as report-notations.tex
+//! decker notations report.dkw --import macros.tex   adds the macros of a LaTeX preamble to them
 //! decker diagnose                                prints what is needed to find the cause of a problem
 //! decker diagnose report.dkw -o problem.zip      the same about a document, with the logs, in a file to send
 //! decker doctor                                  checks the installation
@@ -39,6 +44,7 @@
 //! file or by its folder: every command takes either (`place.rs`).
 
 mod check;
+mod copy;
 mod diagnose;
 mod doctor;
 mod export;
@@ -49,6 +55,8 @@ mod info;
 mod library;
 mod mcp;
 mod media;
+mod notations;
+mod pack;
 mod pdf_options;
 mod place;
 mod presentation;
@@ -96,6 +104,12 @@ enum Command {
     Import(import::Arguments),
     /// List the problems of a document or presentation: missing entries, labels and pictures, Typst errors
     Check(check::Arguments),
+    /// Copy slides, or only the layouts, of a presentation into another
+    Copy(copy::Arguments),
+    /// Write a folder as one file, `.dkw` or `.dks`
+    Pack(pack::PackArguments),
+    /// Write a `.dkw` or `.dks` file as a folder
+    Unpack(pack::UnpackArguments),
     /// Take what can still be read out of a damaged `.dkw` or `.dks` file, as a new file
     Recover(recover::Arguments),
     /// Show the title, the authors and the outline of a document, or the slides of a presentation
@@ -107,8 +121,8 @@ enum Command {
     Host(host::Arguments),
     /// Open a bibliography in decker Library
     Bibliography(library::Arguments),
-    /// Open notations in decker Library
-    Notations(library::Arguments),
+    /// Open notations in decker Library, or export them, or add those of a LaTeX preamble
+    Notations(notations::Arguments),
     /// Collect diagnostics for a problem report: versions, system, installation, recent problems
     /// and log, without any document text
     Diagnose(diagnose::Arguments),
@@ -144,13 +158,18 @@ pub fn run(has_apps: bool) -> bool {
         Command::Export(arguments) => export::run(&arguments),
         Command::Import(arguments) => import::run(&arguments),
         Command::Check(arguments) => check::run(&arguments),
+        Command::Copy(arguments) => copy::run(&arguments),
+        Command::Pack(arguments) => pack::pack(&arguments),
+        Command::Unpack(arguments) => pack::unpack(&arguments),
         Command::Recover(arguments) => recover::run(&arguments),
         Command::Info(arguments) => info::run(&arguments),
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),
         Command::Mcp(arguments) => mcp::run(&arguments),
-        Command::Bibliography(arguments) => library::run(LibraryKind::Bibliography, &arguments, has_apps),
-        Command::Notations(arguments) => library::run(LibraryKind::Notations, &arguments, has_apps),
+        Command::Bibliography(arguments) => {
+            library::run(LibraryKind::Bibliography, arguments.file.as_deref(), has_apps)
+        }
+        Command::Notations(arguments) => notations::run(&arguments, has_apps),
         Command::Diagnose(arguments) => diagnose::run(&arguments),
         Command::Doctor => doctor::run(),
     };

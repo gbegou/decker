@@ -55,6 +55,30 @@ out of the title block and the headers. Names in the text stay: check the acknow
 earlier work". PDF/A demands a date, so an anonymous PDF/A says 1 January 2000. PDF/UA demands a title, so it cannot
 be anonymous.
 
+## Copy slides
+
+```text
+decker copy other.dks talk.dks                all the slides of other.dks, at the end of talk.dks
+decker copy other.dks talk.dks --slides 2,5-7 --after 3
+decker copy talk.pptx talk.dks --keep-formatting
+decker copy lab.dkl talk.dks --layouts        the layouts and themes only
+```
+
+The second presentation is changed, the first is only read. It is
+[Reuse slides…](stage/reuse.md) of decker Stage: the pictures, the notations and the entries of the slides come too, and
+the slides take the layouts of the same names unless you ask to keep theirs. Close the presentation in decker Stage before.
+
+## A file or a folder
+
+```text
+decker unpack paper.dkw                       the folder paper
+decker pack paper                             paper.dkw
+decker pack paper -o sent/paper.dkw --replace
+```
+
+A [folder](files.md#a-folder-instead-of-a-file) is handy with git, a file to send. `pack` refuses a folder it cannot read, and
+replaces a file only with `--replace`, never one that is open in an app.
+
 ## Recover a damaged file
 
 ```text
@@ -96,6 +120,19 @@ decker bibliography                           your bibliography library, in its 
 decker bibliography other.bib                 another file
 decker notations                              your notation library
 ```
+
+`decker notations` also writes your symbols and acronyms for another program, or takes those of a LaTeX preamble, without
+a window. Without a file, it does so with your library.
+
+```text
+decker notations paper.dkw --to latex         paper-notations.tex, a \newcommand for each symbol
+decker notations paper.dkw --to typst         paper-notations.typ
+decker notations --to latex-table --group waves -o waves.tex
+decker notations paper.dkw --import macros.tex
+```
+
+`--to` also takes `typst-table` and `decker` (a file of notations). `--import` lists what cannot be a notation, and leaves a
+name you have already for something else, unless you add `--replace`.
 
 See [Your bibliography library](library/bibliography.md).
 

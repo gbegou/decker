@@ -118,6 +118,7 @@ twice leaves one file. `set_picture` also takes a path or `bytes`.
 ```python
 doc.save()                            # packs the file again (or writes the folder)
 doc.save(overwrite=True)              # also when someone else changed the file meanwhile
+doc.save_copy("report-v2.dkw")        # another file, or a folder; this one stays open
 doc.export_pdf("report.pdf")          # settles the pages first
 doc.export_pdf("review.pdf", anonymous=True, hide_authors=True)      # for this file only
 doc.export_pdf("tank.pdf", chapter="tank")

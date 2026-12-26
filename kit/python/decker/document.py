@@ -158,6 +158,12 @@ class Document:
         shared.saves += 1
         self._settle_checked()
 
+    def save_copy(self, path: str | os.PathLike[str]) -> None:
+        """Writes the document as it is now, changes that were not saved included, as another
+        file (``.dkw``) or folder. This one stays open, and is not saved by it."""
+        self._flush()
+        self._call("SaveAs", path=str(Path(path).resolve()), go_on=False)
+
     def reload(self) -> None:
         """Reads the document again from its files, dropping what was not saved."""
         self._flush()
@@ -450,6 +456,24 @@ class Document:
         """Replaces every occurrence of some words by others, in one step."""
         query = {"words": words, "match_case": case, "whole_words": whole_words}
         self._run({"type": "ReplaceAll", "value": {"query": query, "with": with_}})
+
+    def import_notations(self, latex: str, replace: bool = False) -> dict[str, str]:
+        """Adds the ``\\newcommand`` and ``\\newacronym`` of a LaTeX preamble, given as text, to the
+        notations of the document, as one step of undo. Gives those left out, each name with
+        the reason: what cannot be a notation, and, unless ``replace=True``, a name the
+        document has already for something else."""
+        self._flush()
+        items, left = [], {}
+        for review in self._call("ReadPreamble", text=latex)["value"]:
+            conflict = review["status"] == "Conflict"
+            if review["entry"] is not None and (review["status"] == "New" or (conflict and replace)):
+                items.append({"entry": review["entry"], "replace": conflict})
+            elif review["status"] != "Same":
+                left[review["name"]] = review["reason"]
+        if items:
+            self._call("ChangeNotations", change={"type": "Import", "value": {"items": items}})
+            self._invalidate()
+        return left
 
     def keep_in_files(self, *chapters: Chapter | Block) -> None:
         """Keeps chapters in files of their own, ``chapters/tank.md``, named after the label or the

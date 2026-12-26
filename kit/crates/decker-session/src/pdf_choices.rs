@@ -97,9 +97,30 @@ impl PdfChoices {
 /// A sentence for the person, when a piece is not a page or a range, or names no page of the
 /// document.
 pub fn pages_of(list: &str, count: usize) -> Result<Vec<usize>, String> {
+    ranks_in(list, count, "page", "document")
+}
+
+/// The slides a list such as `1-3, 7` names, as [`pages_of`] reads the pages.
+///
+/// ```
+/// use decker_session::slides_of;
+///
+/// assert_eq!(slides_of("2, 5-7", 7).unwrap(), [1, 4, 5, 6]);
+/// assert_eq!(slides_of("9", 3).unwrap_err(), "There is no slide 9: the presentation has 3 slides.");
+/// ```
+///
+/// # Errors
+///
+/// As [`pages_of`].
+pub fn slides_of(list: &str, count: usize) -> Result<Vec<usize>, String> {
+    ranks_in(list, count, "slide", "presentation")
+}
+
+/// The ranks from 0 that a list of numbers from 1 names, among `count` things called `one` of a `whole`.
+fn ranks_in(list: &str, count: usize, one: &str, whole: &str) -> Result<Vec<usize>, String> {
     let mut pages = std::collections::BTreeSet::new();
     for piece in list.split(',').map(str::trim).filter(|piece| !piece.is_empty()) {
-        let wrong = || format!("`{piece}` is not a page or a range of pages. Write the pages as 1-3, 7.");
+        let wrong = || format!("`{piece}` is not a {one} or a range of {one}s. Write the {one}s as 1-3, 7.");
         // An end left out is the first or the last page.
         let number = |text: &str, absent: usize| match text.trim() {
             "" => Ok(absent),
@@ -117,13 +138,13 @@ pub fn pages_of(list: &str, count: usize) -> Result<Vec<usize>, String> {
             return Err(wrong());
         }
         if first > count || last > count {
-            let pages = if count == 1 { "1 page".into() } else { format!("{count} pages") };
-            return Err(format!("There is no page {}: the document has {pages}.", first.max(last)));
+            let all = format!("{count} {one}{}", if count == 1 { "" } else { "s" });
+            return Err(format!("There is no {one} {}: the {whole} has {all}.", first.max(last)));
         }
         pages.extend(first - 1..last);
     }
     if pages.is_empty() {
-        return Err("No page is chosen. Write the pages as 1-3, 7.".into());
+        return Err(format!("No {one} is chosen. Write the {one}s as 1-3, 7."));
     }
     Ok(pages.into_iter().collect())
 }

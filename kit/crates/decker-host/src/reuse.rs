@@ -9,19 +9,63 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
-use decker_container::{Home, Kind, Working};
+use decker_container::{Area, Home, Kind, Working};
 use decker_session::{create_with_layouts, Carried, OpenPresentation, ReuseError};
 
 use crate::files::Failure;
 use crate::host::Host;
 use crate::messages::{Call, Reply, SessionId};
 
-/// Another presentation, read for the time of a call.
-struct Other {
+/// Another presentation, only read, for as long as this value: what slides and layouts are taken from.
+pub struct OtherPresentation {
     /// What it holds.
-    open: OpenPresentation,
+    pub open: OpenPresentation,
     /// The private copy of its file, removed when this is dropped; `None` for a folder.
     _copy: Option<Working>,
+}
+
+impl OtherPresentation {
+    /// Reads another presentation: a file, a folder, or a PowerPoint file. A file is read from a
+    /// private copy in `area`.
+    ///
+    /// # Errors
+    ///
+    /// A sentence: it cannot be read, or is not a presentation.
+    pub fn read(area: &Area, path: &Path) -> Result<OtherPresentation, String> {
+        if decker_convert::SourceFormat::of(path).is_some_and(decker_convert::SourceFormat::is_presentation) {
+            return OtherPresentation::powerpoint(area, path);
+        }
+        let copy = match Home::of(path) {
+            Home::File { kind: Kind::Document, .. } => {
+                return Err(format!("{} is a document, not a presentation.", path.display()));
+            }
+            Home::File { path, .. } => Some(Working::view(area, &path).map_err(|error| error.to_string())?),
+            Home::Folder(_) => None,
+        };
+        let folder = copy.as_ref().map_or(path, Working::folder);
+        let (open, _) = OpenPresentation::open(folder, "").map_err(|error| error.to_string())?;
+        Ok(OtherPresentation { open, _copy: copy })
+    }
+
+    /// Reads a PowerPoint file through a presentation file made of it for the time of the
+    /// reading.
+    fn powerpoint(area: &Area, path: &Path) -> Result<OtherPresentation, String> {
+        /// Tells the files made by one run apart.
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let number = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("decker-{}-{number}.{}", std::process::id(), Kind::Presentation.extension());
+        let made: PathBuf = std::env::temp_dir().join(name);
+        let read = |folder: &Path| decker_convert::import_presentation(path, folder).map(|_| ()).map_err(said);
+        let done = Working::create(area, &made, Kind::Presentation, read);
+        let other = match done {
+            Ok(()) => OtherPresentation::read(area, &made),
+            Err(Failure::Said(why)) => Err(why),
+            Err(Failure::NeedsKey) => Err(path.display().to_string()),
+        };
+        // Nothing to do about a failure: it is a file of the system's temporary folder.
+        let _ = std::fs::remove_file(&made);
+        other
+    }
 }
 
 /// A failure as its sentence.
@@ -93,48 +137,16 @@ impl Host {
     }
 
     /// Reads another presentation and answers with it, or says why it cannot be read.
-    fn with_other(&self, path: &str, answer: impl FnOnce(Other) -> Reply) -> Reply {
+    fn with_other(&self, path: &str, answer: impl FnOnce(OtherPresentation) -> Reply) -> Reply {
         match self.other(Path::new(path)) {
             Ok(other) => answer(other),
             Err(why) => Reply::Failed(why),
         }
     }
 
-    /// Reads another presentation: a file, a folder, or a PowerPoint file.
-    fn other(&self, path: &Path) -> Result<Other, String> {
-        if decker_convert::SourceFormat::of(path).is_some_and(decker_convert::SourceFormat::is_presentation) {
-            return self.powerpoint(path);
-        }
-        let copy = match Home::of(path) {
-            Home::File { kind: Kind::Document, .. } => {
-                return Err(format!("{} is a document, not a presentation.", path.display()));
-            }
-            Home::File { path, .. } => Some(Working::view(&self.area, &path).map_err(|error| error.to_string())?),
-            Home::Folder(_) => None,
-        };
-        let folder = copy.as_ref().map_or(path, Working::folder);
-        let (open, _) = OpenPresentation::open(folder, "").map_err(|error| error.to_string())?;
-        Ok(Other { open, _copy: copy })
-    }
-
-    /// Reads a PowerPoint file through a presentation file made of it for the time of the
-    /// reading.
-    fn powerpoint(&self, path: &Path) -> Result<Other, String> {
-        /// Tells the files made by one run apart.
-        static MADE: AtomicU32 = AtomicU32::new(0);
-        let number = MADE.fetch_add(1, Ordering::Relaxed);
-        let name = format!("decker-{}-{number}.{}", std::process::id(), Kind::Presentation.extension());
-        let made: PathBuf = std::env::temp_dir().join(name);
-        let read = |folder: &Path| decker_convert::import_presentation(path, folder).map(|_| ()).map_err(said);
-        let done = Working::create(&self.area, &made, Kind::Presentation, read);
-        let other = match done {
-            Ok(()) => self.other(&made),
-            Err(Failure::Said(why)) => Err(why),
-            Err(Failure::NeedsKey) => Err(path.display().to_string()),
-        };
-        // Nothing to do about a failure: it is a file of the system's temporary folder.
-        let _ = std::fs::remove_file(&made);
-        other
+    /// Reads another presentation, in the area of this host.
+    fn other(&self, path: &Path) -> Result<OtherPresentation, String> {
+        OtherPresentation::read(&self.area, path)
     }
 
     /// Makes a new presentation, a file or a folder, with the layouts of another.

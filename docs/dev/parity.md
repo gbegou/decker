@@ -63,7 +63,7 @@ day or two, medium about a week, large more.
 | 11 | (closed: see the tables) **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
 | 12 | **Preview with LaTeX and `--compile` are gone**: no way to see the LaTeX export typeset, with LaTeX's errors listed. | medium | `decker-convert/src/latex`, `apps/write` |
 | 13 | (closed: rewritten as `kit/python` and the Macros menus) **The Python package and the macros are gone** (`decker-slides` on PyPI: build decks from data, `add_plot`, `add_bars`, `add_table`; scripts run from the editor as one undo step). Not mentioned by the design. Decide: rewrite for `presentation.toml`, or drop it on purpose. | large (or a decision) | `python/` against `decker_slides::format` |
-| 14 | **Presentation outputs and tools of the command line**: (mostly closed: notes, pictures, Typst project, `info`) no `copy` (slides from one presentation into another), `pack`/`unpack`, `notations`, `notations-import`, `paper-layout`. | medium | `decker-cli`, `decker-convert` |
+| 14 | **Presentation outputs and tools of the command line**: (closed but for `paper-layout`, whose records are written in the app: notes, pictures, Typst project, `info`, `copy`, `pack`, `unpack`, `notations`) | medium | `decker-cli`, `decker-convert` |
 | 15 | **Layouts from and to files**: reading a layout from a LaTeX preamble, a Typst template or a Word template (`.dotx`) into a document, and writing one as a LaTeX preamble, a Typst template or a `.dotx` ("From a file…" in the old Layout tab). The importers read a page from a whole document only. | medium | `decker-convert`, `decker-cli`, `apps/write` |
 | 16 | (closed) **Reusing slides and layouts**: insert slides from another presentation (with their pictures, layouts, themes), save a layout to a file and load it, send a presentation as one file (`.deckz`). | medium | `decker-slides`, `decker-host`, `apps/stage` |
 | 17 | (closed for Word: charts and SmartArt are drawings, `from_pptx/charts/`, `from_pptx/smartart.rs`) **LaTeX import** turns the `\newcommand`s of formulas into notations again (`from_latex/notations.rs`); `\index`, tracked changes, acronyms and `\hl` are read too. Closed. | medium | `decker-convert/src/from_docx`, `from_latex` |
@@ -348,8 +348,8 @@ Kit paths are under `kit/`.
 | Typst math typeset everywhere; LaTeX habits `\alpha` in text | `formulas.md`, `text.md` | **partly**: Typst math has; `\alpha` read as `alpha` not checked |
 | `notations.toml` read, notations in formulas, acronyms in text | `notations.md` | **has**: `decker-science/src/notations` (same file format; outputs byte for byte the old ones, `decker-science/tests/old_outputs.rs`) |
 | Notation lists in documents (`#notation-nomenclature`) | `notations.md` | **has**: `Listing::Symbols`, `Acronyms` |
-| Notations written as a Typst module and as LaTeX (nomencl/acro, glossaries) | `notations.md`, lines 177–211 | **has** in the library (`notations/latex`); used by the LaTeX export; no command writes one alone |
-| LaTeX preamble imported into notations | `notations.md`, lines 150–175 | **has**: "Import from LaTeX…" in the panel: paste or choose a `.tex`/`.sty`, review (new, same, conflict, cannot convert, with the reason), choose, add as one step; reads `\newcommand`, `\def`, `\DeclareMathOperator`, `\newacronym` (`decker-convert/src/from_latex/macros.rs`). The command line `notations-import` is still missing |
+| Notations written as a Typst module and as LaTeX (nomencl/acro, glossaries) | `notations.md`, lines 177–211 | **has** in the library (`notations/latex`); used by the LaTeX export; `decker notations --to` writes one alone |
+| LaTeX preamble imported into notations | `notations.md`, lines 150–175 | **has**: "Import from LaTeX…" in the panel: paste or choose a `.tex`/`.sty`, review (new, same, conflict, cannot convert, with the reason), choose, add as one step; reads `\newcommand`, `\def`, `\DeclareMathOperator`, `\newacronym` (`decker-convert/src/from_latex/macros.rs`). At the command line: `decker notations --import` |
 | Notations of a presentation: language, tags, preamble `#let` | `notations.md`, `formulas.md` | **partly**: `Settings::preamble` of presentations; language and tags not offered |
 | A `typst/` folder of modules importable by formulas | `formulas.md`, lines 25–44 | **partly**: files of the folder are readable by Typst (`decker-typeset/src/files.rs`); no import command |
 | Bundled CeTZ, cetz-plot, oxifmt | `formulas.md`, lines 46–60; `crates/deck-typst/packages` | **has**: `decker-typeset/packages/preview/` embedded by `build.rs`; `@preview/...` served from it only (`src/packages.rs`); a package not bundled is refused in words, never fetched |
@@ -370,10 +370,10 @@ Kit paths are under `kit/`.
 | `render talk.deck` (SVG per slide) | **has**: `decker export talk --to svg` |
 | `info talk.deck` | **has**: `decker info talk` (documents too) |
 | `layouts talk.deck` | **has**: the last line of `decker info talk` |
-| `copy other.deck 2,5-7 talk.deck [--at]` | **missing** |
-| `pack`, `unpack` (`.deckz`) | **missing** |
-| `notations file.toml [-o .typ\|.tex] [--glossaries] [--definition] [--language] [--tag]` | **missing** (`decker check` reports problems of the notations of a document) |
-| `notations-import preamble.tex [--into] [--style] [--group] [--acronym-group] [--language]` | **missing** |
+| `copy other.deck 2,5-7 talk.deck [--at]` | **has**: `decker copy other talk --slides 2,5-7 [--after]`, also from `.pptx` and `.dkl` |
+| `pack`, `unpack` (`.deckz`) | **has**: `decker pack`, `decker unpack` (`.dkw`, `.dks`, `.dkl`) |
+| `notations file.toml [-o .typ\|.tex] [--glossaries] [--definition] [--language] [--tag]` | **has**: `decker notations file --to latex, typst, latex-table, typst-table, decker [--group]`; not glossaries-extra, another defining command, a language or tags |
+| `notations-import preamble.tex [--into] [--style] [--group] [--acronym-group] [--language]` | **has**: `decker notations file --import preamble.tex [--replace]`; the style and the groups are chosen in the window |
 | `paper-pdf` | **has**: `decker typeset` (also `--typst` to print the source) |
 | `paper-latex [--compile]` | **partly**: `decker export --to latex`; no `--compile` |
 | `paper-typst` | **has**: `decker export --to typst` |

@@ -280,6 +280,12 @@ class Presentation:
             why, self._refused = self._refused[0], []
             raise Refused(why)
 
+    def save_copy(self, path: str | os.PathLike[str]) -> None:
+        """Writes the presentation as it is now, changes that were not saved included, as another
+        file (``.dks``) or folder. This one stays open, and is not saved by it."""
+        self._flush()
+        self._call("SaveAs", path=str(Path(path).resolve()), go_on=False)
+
     def export_pdf(
         self,
         path: str | os.PathLike[str],
