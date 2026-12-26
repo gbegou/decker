@@ -60,6 +60,7 @@ The tank is 30 m long.
 | The header of a chapter holds `main`, and its comments. Anything else in it is refused | the title block and the layout have one place |
 | Names of pictures start from the folder of the main document, as in LaTeX | a paragraph can move to another chapter and keep its figure |
 | Comments are numbered from 1 in each chapter file; the whole gives them the numbers after those of `document.md` | two people can both add the first comment of their chapter |
+| A comment on passages of two files is in both, and is one again when they are read, with the replies of each. It is known by what was said, by whom and when; one without a date, written by hand, becomes two | a second title typed in a chapter sends the rest of its text to `document.md`, comments included |
 | A chapter written inside its division of `document.md` stays there, and its file is not read | nothing typed by hand is lost |
 | An empty file is a chapter with an empty title | somebody is about to write it |
 | What `document.md` has after a chapter, before the next title, is of that chapter: the next save puts it in its file | the document has no other place for it |

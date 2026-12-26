@@ -19,7 +19,7 @@ use decker_doc::format::{
     blocks_of_chapter, comments_of_chapter, join, read_again, write_chapter_alone, write_files_beside, ChapterFault,
     FormatError, Joined, Texts,
 };
-use decker_doc::{is_chapter_file_name, same_file_key, BlockKind, Diagnostic, Document, Place};
+use decker_doc::{is_chapter_file_name, same_file_key, BlockKind, Comment, Diagnostic, Document, Place};
 
 use crate::folder::{Folder, FolderError, Written};
 
@@ -100,6 +100,16 @@ fn fault_of(name: &str, error: &std::io::Error) -> ChapterFault {
         std::io::ErrorKind::InvalidData => ChapterFault::Unreadable("it is not text".to_string()),
         _ => ChapterFault::Unreadable(decker_disk::why(name, error)),
     }
+}
+
+/// Whether two files have the same comments, whatever their numbers and their order.
+fn say_the_same(some: &[Comment], others: &[Comment]) -> bool {
+    let is_there = |one: &Comment| {
+        others
+            .iter()
+            .any(|other| (&one.note, &one.replies, one.resolved) == (&other.note, &other.replies, other.resolved))
+    };
+    some.len() == others.len() && some.iter().all(is_there)
 }
 
 /// Reads the file of a chapter and notes it in `found`.
@@ -226,13 +236,13 @@ impl OnDisk {
             let held = blocks.get(name.as_str()).copied().unwrap_or(0);
             let spills = || {
                 blocks_of_chapter(&kept.raw) != held
-                    || comments_of_chapter(&kept.raw).len() > comments_of_chapter(&text).len()
+                    || !say_the_same(&comments_of_chapter(&kept.raw), &comments_of_chapter(&text))
             };
             if self.only.is_none() && kept.raw != text && spills() {
                 // The last blocks of the file, or its comments without a passage, go to the text of
                 // the document; what the text of the document has after the chapter goes to the
-                // file. Were one of the two written without the other, these would be nowhere on
-                // the disk.
+                // file; a reply in one file goes to each file that has the comment. Were one of them
+                // written without the others, these would be nowhere on the disk.
                 spilled = true;
                 kept.written = None;
             } else {

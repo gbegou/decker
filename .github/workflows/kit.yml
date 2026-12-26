@@ -107,6 +107,8 @@ jobs:
       # The tests that make their own documents (files of chapters of any shape are saved and lose nothing:
       # chapter_shapes.rs; what is written is read back) make 4,000 each here,
       # others at each run, and 256 or 400 on the other systems. 40,000 by hand had found faults that 400 did not.
+      # What seldom meets by chance (a comment on two passages with a title between them) has a test of its own, that draws
+      # among few pieces; a case once found is in a file `.proptest-regressions` and is run first, everywhere.
       - run: node kit/check.mjs
         env:
           PROPTEST_CASES: 4000

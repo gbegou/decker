@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9d73c7b1da904f1fb24ac0c812ef03fab5b08d4c8e0aa6693e823ba58d3c2429 # a comment with a passage before a second title of level 1 and one after it
+cc 8d9f20ac9157f506f8a164d4005314dce8f8f6a47060596adfeecacd3e68bf4f # shrinks to files = ("+++\r\nmain = \"../document.md\"\r\n\r\n[[comments]]\r\nid = 3\r\ndate = \"2026-12-07T14:30:00Z\"\r\ntext = \"The same\"\r\n\r\n[[comments.replies]]\r\ntext = \"W\"\r\n+++\r\n\r\n", "+++\r\nmain = \"../document.md\"\r\n\r\n[[comments]]\r\nid = 3\r\ndate = \"2026-12-07T14:30:00Z\"\r\ntext = \"The same\"\r\n\r\n[[comments.replies]]\r\ntext = \"W\"\r\n+++\r\n\r\n[W]{.comment id=\"3\"}"), after = "# W\n", edits = [4], alone = false

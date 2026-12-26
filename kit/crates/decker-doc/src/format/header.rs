@@ -202,22 +202,24 @@ pub(super) fn main_of_chapter(source: &str) -> Option<String> {
     (!header.main.is_empty()).then_some(header.main)
 }
 
-/// The ids of the comments in a header, given as TOML. Empty when it cannot be read: who
-/// reads the document is told then.
-pub(super) fn comment_ids(source: &str) -> Vec<u64> {
+/// The comments in a header, given as TOML. Empty when it cannot be read: who reads the
+/// document is told then.
+pub(super) fn comments(source: &str) -> Vec<Comment> {
     let header: Header = toml::from_str(source).unwrap_or_default();
-    header.comments.iter().map(|comment| comment.id).collect()
+    header.comments.into_iter().map(comment).collect()
 }
 
-/// A header, given as TOML, with more comments, and its `+++` lines. The rest is as it was
-/// written; a header that cannot be read is left alone.
+/// A header, given as TOML, with these comments in the place of its own, and its `+++` lines. The
+/// rest is as it was written; a header that cannot be read is left alone, and so is one whose
+/// comments are these.
 pub(super) fn with_comments(source: &str, comments: &[Comment]) -> Result<String, FormatError> {
     let as_it_is = || if source.is_empty() { String::new() } else { format!("{FENCE}\n{source}{FENCE}\n") };
     let Ok(mut header) = toml::from_str::<Header>(source) else { return Ok(as_it_is()) };
-    if comments.is_empty() {
+    let entries: Vec<CommentEntry> = comments.iter().map(comment_entry).collect();
+    if header.comments == entries {
         return Ok(as_it_is());
     }
-    header.comments.extend(comments.iter().map(comment_entry));
+    header.comments = entries;
     Ok(format!("{FENCE}\n{}{FENCE}\n", toml::to_string(&header)?))
 }
 

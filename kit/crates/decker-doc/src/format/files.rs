@@ -30,6 +30,9 @@
 //! In each chapter file the comments are numbered from 1: two people can both add the first
 //! comment of their chapter, and their files do not depend on each other. Joining gives them
 //! the numbers that follow those of `document.md`.
+//!
+//! A comment on passages of two files is written in both, and is one comment again once they are
+//! joined: who said it, what and when tell it ([`Comment::is_the_same_as`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -167,7 +170,7 @@ pub(super) fn body_placed(document: &Document, chapters: Chapters<'_>) -> (Vec<S
 /// Writes a document as the texts of its files.
 ///
 /// A comment goes with the chapter its passage is in. One with passages in two files is
-/// written in both, and is two comments from then on; one without a passage stays in
+/// written in both, and [`join`] makes one of the two; one without a passage stays in
 /// `document.md`.
 ///
 /// # Errors
@@ -377,8 +380,9 @@ fn put_together(main: &str, filled: bool, mut read: impl FnMut(&str) -> Result<S
     let main = main.replace("\r\n", "\n");
     let (head, body) = split_header(&main);
     let lines: Vec<&str> = body.lines().collect();
-    let highest = header::comment_ids(head).into_iter().chain(marked_in(body)).max().unwrap_or(0);
-    let mut joiner = Joiner { next_id: highest + 1, comments: Vec::new(), taken: BTreeSet::new(), faults: Vec::new() };
+    let comments = header::comments(head);
+    let highest = comments.iter().map(|comment| comment.id.0).chain(marked_in(body)).max().unwrap_or(0);
+    let mut joiner = Joiner { next_id: highest + 1, comments, taken: BTreeSet::new(), faults: Vec::new() };
     let mut out: Vec<String> = Vec::new();
     let mut fences = Fences::default();
     let mut at = 0;
@@ -423,7 +427,7 @@ fn put_together(main: &str, filled: bool, mut read: impl FnMut(&str) -> Result<S
 struct Joiner {
     /// The next id for a comment of a chapter.
     next_id: u64,
-    /// The comments of the chapters, with their new ids.
+    /// The comments of `document.md`, then those of the chapters, with their new ids.
     comments: Vec<Comment>,
     /// The files asked for, to read none twice.
     taken: BTreeSet<String>,
@@ -475,14 +479,50 @@ impl Joiner {
         }
         // Also for a mark whose comment is not in the header: it must not become the mark of
         // a comment of another chapter.
-        let own = comments.iter().map(|comment| comment.id.0);
-        let old: BTreeSet<u64> = ids_of(&chapter, 0..chapter.blocks().len()).into_iter().chain(own).collect();
-        let ids: BTreeMap<u64, u64> = old.into_iter().zip(self.next_id..).collect();
-        let new = |id: u64| ids.get(&id).copied().unwrap_or(id);
-        self.next_id = ids.values().max().map_or(self.next_id, |last| last + 1);
-        let comments = comments.into_iter().map(|one| Comment { id: CommentId(new(one.id.0)), ..one });
-        self.comments.extend(comments);
-        write_blocks(&renumbered(chapter.blocks(), &new), true)
+        let mut old = ids_of(&chapter, 0..chapter.blocks().len());
+        old.extend(comments.iter().map(|comment| comment.id.0));
+        let ids = self.taken_in(comments, old);
+        write_blocks(&renumbered(chapter.blocks(), &|id| ids.get(&id).copied().unwrap_or(id)), true)
+    }
+
+    /// Takes the comments of a chapter among those of the document, and gives the new id of each of
+    /// its `old` ones.
+    fn taken_in(&mut self, comments: Vec<Comment>, old: BTreeSet<u64>) -> BTreeMap<u64, u64> {
+        let mut ids: BTreeMap<u64, u64> = BTreeMap::new();
+        let mut left = Vec::new();
+        for comment in comments {
+            // Another file has it too. Two in this file that say the same are two.
+            let same = self
+                .comments
+                .iter_mut()
+                .find(|known| known.is_the_same_as(&comment) && ids.values().all(|taken| *taken != known.id.0));
+            match same {
+                Some(known) if !ids.contains_key(&comment.id.0) => {
+                    ids.insert(comment.id.0, known.id.0);
+                    known.join(comment);
+                }
+                _ => left.push(comment),
+            }
+        }
+        for id in old {
+            ids.entry(id).or_insert_with(|| {
+                self.next_id += 1;
+                self.next_id - 1
+            });
+        }
+        let mut given: BTreeSet<u64> = self.comments.iter().map(|known| known.id.0).collect();
+        for comment in left {
+            let mut id = ids.get(&comment.id.0).copied().unwrap_or(self.next_id);
+            // Somebody wrote two comments with one number: the passages are of the first, and the
+            // second is kept without one.
+            if !given.insert(id) {
+                id = self.next_id;
+                self.next_id += 1;
+                given.insert(id);
+            }
+            self.comments.push(Comment { id: CommentId(id), ..comment });
+        }
+        ids
     }
 }
 

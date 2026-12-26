@@ -85,8 +85,9 @@ fn cut(
     };
     // A comment of the file whose passage is gone is known by what it says: its number is another.
     let lost = |comment: &&Comment| {
-        comments_of_chapter(text).iter().any(|own| own.note == comment.note && own.replies == comment.replies)
-            && chapter.comments.iter().all(|known| known.id != comment.id)
+        let is_of =
+            |own: &Comment| own.note == comment.note && own.replies.iter().all(|reply| comment.replies.contains(reply));
+        comments_of_chapter(text).iter().any(is_of) && chapter.comments.iter().all(|known| known.id != comment.id)
     };
     let lost: Vec<Comment> = whole.comments.iter().filter(lost).cloned().collect();
     chapter.comments.extend(lost);

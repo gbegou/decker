@@ -116,13 +116,46 @@ fn a_chapter_typed_at_the_end_of_a_file_goes_to_the_main_one() {
 
 #[test]
 fn a_comment_on_two_chapters_goes_with_each_and_one_on_nothing_stays() {
-    let source = "+++\n[[comments]]\nid = 2\ntext = \"Both.\"\n\n[[comments]]\nid = 7\ntext = \"Lost.\"\n+++\n\n::: {.chapter file=\"a.md\"}\n# [A]{.comment id=\"2\"}\n:::\n\n::: {.chapter file=\"b.md\"}\n# [B]{.comment id=\"2\"}\n:::\n";
+    let source = "+++\n[[comments]]\nid = 2\ntext = \"Both.\"\ndate = \"2026-12-07T14:30:00Z\"\n\n[[comments]]\nid = 7\ntext = \"Lost.\"\n+++\n\n::: {.chapter file=\"a.md\"}\n# [A]{.comment id=\"2\"}\n:::\n\n::: {.chapter file=\"b.md\"}\n# [B]{.comment id=\"2\"}\n:::\n";
     let texts = write_files(&document(source)).expect("written");
     assert!(texts.main.contains("id = 7") && !texts.main.contains("id = 2"), "{}", texts.main);
-    let files: BTreeMap<_, _> = texts.chapters.iter().cloned().collect();
-    let whole = document(&join(&texts.main, |name| files.get(name).cloned().ok_or(ChapterFault::NotFound)).text);
+    let mut files: BTreeMap<_, _> = texts.chapters.iter().cloned().collect();
+    let again = |files: &BTreeMap<String, String>| {
+        document(&join(&texts.main, |name| files.get(name).cloned().ok_or(ChapterFault::NotFound)).text)
+    };
+    let notes =
+        |whole: &Document| whole.comments.iter().map(|one| (one.id.0, one.note.text.clone())).collect::<Vec<_>>();
+    // It is one again, on both passages.
+    let whole = again(&files);
+    assert_eq!(notes(&whole), [(7, "Lost.".to_string()), (8, "Both.".to_string())]);
+    assert_eq!(write_files(&whole).expect("written"), texts);
+    // Somebody answered in the file of one chapter, another in the other: both answers are there.
+    for (name, said, date) in [("a.md", "Late.", "2026-12-09T08:00:00Z"), ("b.md", "Early.", "2026-12-08T08:00:00Z")] {
+        let text = files.get_mut(name).expect("a file");
+        let reply = format!("[[comments.replies]]\ntext = \"{said}\"\ndate = \"{date}\"\n+++\n\n");
+        *text = text.replacen("+++\n\n", &reply, 1);
+    }
+    let whole = again(&files);
+    let replies: Vec<_> = whole.comments[1].replies.iter().map(|reply| reply.text.as_str()).collect();
+    assert_eq!((whole.comments.len(), replies), (2, vec!["Early.", "Late."]));
+    // Without a date nobody can say that they are one.
+    files.values_mut().for_each(|text| *text = text.replace("date = \"2026-12-07T14:30:00Z\"\n", ""));
+    assert_eq!(again(&files).comments.len(), 3);
+}
+
+#[test]
+fn a_number_written_twice_costs_no_word() {
+    let twice = "+++\nmain = \"document.md\"\n\n[[comments]]\nid = 3\ntext = \"One.\"\n\n[[comments]]\nid = 3\ntext = \"Two.\"\n+++\n\n# [Here]{.comment id=\"3\"}\n\nAnd [there]{.comment id=\"3\"}.\n";
+    let whole = document(&joined("::: {.chapter file=\"a.md\"}\n:::\n", &[("a.md", twice)]).text);
     let notes: Vec<_> = whole.comments.iter().map(|one| (one.id.0, one.note.text.as_str())).collect();
-    assert_eq!(notes, [(7, "Lost."), (8, "Both."), (9, "Both.")]);
+    assert_eq!(notes, [(1, "One."), (2, "Two.")]);
+    let texts = write_files(&whole).expect("written");
+    assert!(texts.main.contains("Two.") && texts.chapters[0].1.contains("One."), "{texts:?}");
+    assert!(
+        texts.chapters[0].1.ends_with("# [Here]{.comment id=\"1\"} {}\n\nAnd [there]{.comment id=\"1\"}.\n"),
+        "{}",
+        texts.chapters[0].1
+    );
 }
 
 #[test]

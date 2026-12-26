@@ -27,6 +27,27 @@ pub struct Comment {
     pub resolved: bool,
 }
 
+impl Comment {
+    /// Whether two files hold the same comment: what was said, by whom and when, which nobody changes
+    /// afterwards. Its number is only good in one file. Without a date it cannot be told: "check this"
+    /// may have been said twice, and one of two remarks would go with the other.
+    pub(crate) fn is_the_same_as(&self, other: &Comment) -> bool {
+        !self.note.date.is_empty() && self.note == other.note
+    }
+
+    /// Takes what another copy of this comment has: the replies written there only, by their dates. It
+    /// is dealt with once both say so.
+    pub(crate) fn join(&mut self, copy: Comment) {
+        let news: Vec<Message> = copy.replies.into_iter().filter(|reply| !self.replies.contains(reply)).collect();
+        if !news.is_empty() {
+            self.replies.extend(news);
+            // Dates written so sort as text.
+            self.replies.sort_by(|a, b| a.date.cmp(&b.date));
+        }
+        self.resolved &= copy.resolved;
+    }
+}
+
 /// What someone wrote: a comment or a reply.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Message {
