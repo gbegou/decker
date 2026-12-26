@@ -378,6 +378,17 @@ impl OnDisk {
         }
     }
 
+    /// The files that hold, to the letter, what a save of this document would write in them: there is
+    /// nothing of anybody else in those.
+    pub fn written_already(&self, folder: &Folder, document: &Document) -> BTreeSet<String> {
+        let Ok(texts) = self.texts(folder, document) else { return BTreeSet::new() };
+        let main = self.only.is_none().then(|| (main_name(folder), texts.main));
+        let says_it = |(name, text): &(String, String)| {
+            std::fs::read_to_string(folder.path().join(name)).is_ok_and(|there| there == *text)
+        };
+        texts.chapters.into_iter().chain(main).filter(says_it).map(|(name, _)| name).collect()
+    }
+
     /// What there is to say of the chapters that were not read.
     pub fn diagnostics(&self, document: &Document) -> Vec<Diagnostic> {
         let heading = |file: &str| {

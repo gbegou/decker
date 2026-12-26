@@ -117,5 +117,9 @@ mod tests {
         let mut open = document("One.\n\nTwo.\n\n# Tank\n");
         assert_eq!(left(&mut open, 1), None);
         assert!(left(&mut open, 2).is_some());
+        // Where each opening puts the caret: whoever only had a look keeps the place of the day before.
+        let mut open = document("# Tank\n\nDeep.\n");
+        assert_eq!(left(&mut open, 0), None);
+        assert!(left(&mut open, 1).is_some());
     }
 }

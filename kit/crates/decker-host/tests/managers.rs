@@ -22,13 +22,18 @@ fn at_home(name: &str, test: fn(&Host, &Path)) {
     }
     let home = tempfile::tempdir().expect("a folder");
     let program = std::env::current_exe().expect("the test program");
+    // The name of a test begins with that of its file: all of them are in one program.
+    let name = format!("managers::{name}");
     let ended = std::process::Command::new(program)
-        .args(["--exact", name, "--nocapture"])
+        .args(["--exact", &name, "--nocapture"])
         .env(FOLDER, home.path().join("settings"))
         .env(INSIDE, home.path())
         .output()
         .expect("the test program starts again");
-    assert!(ended.status.success(), "{}", String::from_utf8_lossy(&ended.stderr));
+    let said = String::from_utf8_lossy(&ended.stdout);
+    // A name that no test has is no failure for the program: it runs nothing and ends well.
+    let ran = ended.status.success() && said.contains("1 passed");
+    assert!(ran, "{name}: {said}{}", String::from_utf8_lossy(&ended.stderr));
 }
 
 /// Makes a call given as JSON and gives the reply as JSON.
@@ -141,7 +146,7 @@ fn the_macros_of_a_latex_preamble_are_offered_and_the_chosen_ones_are_notations(
 
 #[test]
 fn an_entry_and_a_notation_go_to_the_persons_library_and_come_to_another_document() {
-    at_home("a_work_and_a_notation_go_to_the_persons_library_and_come_to_another_document", |host, home| {
+    at_home("an_entry_and_a_notation_go_to_the_persons_library_and_come_to_another_document", |host, home| {
         let session = document(host, home, "+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@a] and $speed$.\n");
         std::fs::write(home.join("paper/r.bib"), "@book{a, title = {A}, keywords = {waves}}\n").expect("written");
         asked(host, "Reload", json!({"session": session}));

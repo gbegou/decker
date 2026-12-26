@@ -6,14 +6,13 @@
 //! These tests start the real Python of the machine (3.10 or newer, as the Python tests need) and
 //! the package of the repository.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 use decker_host::{Call, Host, Push};
 use decker_session::{Event, MacroEnd, MacroEvent, MacroOutcome, Settings};
 use serde_json::{json, Value};
-
-mod place;
 
 /// What a test works with: the host, what it pushes, the folder of the document and the folder
 /// of the person's settings.

@@ -6,7 +6,7 @@
 //! anything failing: only the page shows it. So each reference is compared with the number
 //! printed where it leads; no two things of a kind have the same number; and what each layout
 //! prints is kept in `golden/printed.txt`, where a change of style shows.
-//! `DECKER_GOLDEN=write cargo test -p decker-typeset --test print` writes that file, to be read
+//! `DECKER_GOLDEN=write cargo test -p decker-typeset --test all print::` writes that file, to be read
 //! before it is kept.
 
 use std::collections::{BTreeMap, BTreeSet};

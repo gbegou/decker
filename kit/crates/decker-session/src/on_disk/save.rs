@@ -70,6 +70,9 @@ impl OnDisk {
             path.parent().map_or(Ok(()), made)?;
             put_whole(&path, text.as_bytes(), true).map_err(|source| folder.io(&path, source))?;
             let kept = Kept { raw: text.clone(), written: Some(text), stamp: folder.written(&name) };
+            if self.unread.remove(&name).is_some() {
+                self.faults.retain(|(file, _)| *file != name);
+            }
             self.chapters.insert(name, kept);
         }
         if let Some(text) = plan.main {
@@ -135,9 +138,11 @@ impl OnDisk {
     fn refuse(&self, folder: &Folder, plan: &Plan, over: bool) -> Result<(), FolderError> {
         for (name, _) in &plan.write {
             let path = chapter_path(folder, name);
-            if let Some((_, fault)) =
-                self.faults.iter().find(|(file, _)| self.unread.contains_key(name) && file == name)
-            {
+            let fault = self.faults.iter().find(|(file, _)| self.unread.contains_key(name) && file == name);
+            // Of a file that was not there and still is not, there is nothing to write over. The chapter has
+            // its text again, from a recovery copy: one that has none is not in the plan.
+            let nothing_there = || std::fs::symlink_metadata(folder.path().join(name)).is_err();
+            if let Some((_, fault)) = fault.filter(|(_, fault)| *fault != ChapterFault::NotFound || !nothing_there()) {
                 return Err(FolderError::NotRead { path: name.clone(), fault: fault.clone() });
             }
             match path {

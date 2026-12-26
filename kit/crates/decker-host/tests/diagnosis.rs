@@ -14,13 +14,17 @@ use decker_host::Reply;
 /// Runs one of the ignored tests of this file as a program of its own.
 fn run(part: &str, home: &Path) {
     let program = std::env::current_exe().expect("this program");
+    // The name of a test begins with that of its file: all of them are in one program.
+    let name = format!("diagnosis::{part}");
     let output = Command::new(program)
-        .args([part, "--exact", "--ignored"])
+        .args([name.as_str(), "--exact", "--ignored"])
         .env("DECKER_SETTINGS_FOLDER", home)
         .env_remove("DECKER_DEBUG")
         .output()
         .expect("it runs");
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stdout));
+    let said = String::from_utf8_lossy(&output.stdout);
+    // A name that no test has is no failure for the program: it runs nothing and ends well.
+    assert!(output.status.success() && said.contains("1 passed"), "{name}: {said}");
 }
 
 /// How things stand, as a window would be told.

@@ -56,7 +56,8 @@ looked at, what was found, what was fixed, what was left and why).
    manual for the apps and the Python package, with pictures taken from
    the running apps; the README.
 2. **Tests** (first done in [December 2026](audits/2026-12-tests.md), with a
-   [second time](audits/2026-12-tests-2.md) for what other programs say of decker's files): what no test covers (by crate and by window), tests that pass
+   [second time](audits/2026-12-tests-2.md) for what other programs say of decker's files, and a
+   [third](audits/2026-12-tests-3.md) for what was checked by hand, unsteady tests and the time it all takes): what no test covers (by crate and by window), tests that pass
    for the wrong reason, slow or unsteady tests, the Windows and macOS jobs.
 3. **Ergonomics** (first done in [December 2026](audits/2026-12-ergonomics.md), with a
    [second time](audits/2026-12-use-2.md) for whole pieces of work, whose corrections are under way): each task of a scientist writing a paper and giving a talk,

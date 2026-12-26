@@ -2,12 +2,11 @@
 //! sends: the handshake, batches, steps of undo, blocks, settling, Markdown, pictures,
 //! measures.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {

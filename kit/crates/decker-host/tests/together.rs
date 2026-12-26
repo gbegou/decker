@@ -4,14 +4,13 @@
 //! lost or put in the middle of what the other wrote, whatever the order they come in, and that
 //! no one waits for ever.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// How many times each types.
 const TIMES: usize = 40;

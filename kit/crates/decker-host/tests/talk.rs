@@ -1,13 +1,12 @@
 //! decker Talk through the host, in JSON: a PDF opened to be presented (its pages, notes and
 //! links), what the presenter shows, and the ink drawn, as a window that follows sees them.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {

@@ -324,6 +324,21 @@ fn the_main_text_someone_else_changed_is_read_beside_unsaved_work_in_a_chapter()
 }
 
 #[test]
+fn the_file_of_a_chapter_someone_else_took_out_of_the_document_stays_in_the_folder() {
+    let place = thesis();
+    let mut open = open(place.path());
+    type_in(&mut open, "Deep.", "Very ");
+    let theory = files(place.path())["chapters/theory.md"].clone();
+    let without = MAIN.replace("::: {.chapter file=\"chapters/theory.md\"}\n:::\n", "");
+    assert_ne!(without, MAIN);
+    write_outside(place.path(), "document.md", &without);
+    open.save().expect("saved");
+    assert_eq!(words(&open), "Before.|Tank|Very Deep.");
+    // Whoever took it out left the file: it is not for this program to remove it.
+    assert_eq!(files(place.path()).get("chapters/theory.md"), Some(&theory));
+}
+
+#[test]
 fn a_chapter_that_is_missing_is_told_and_its_file_is_never_written() {
     let place = thesis();
     let path = place.path().join("chapters/tank.md");
@@ -399,6 +414,17 @@ fn a_file_no_chapter_has_any_more_stays_when_someone_else_wrote_in_it() {
     assert_eq!(there["chapters/tank.md"], chapter("Tank", "Theirs."));
     assert_eq!(there.len(), 2, "the other is gone: {there:?}");
     assert!(there["document.md"].contains("Deep."));
+}
+
+#[test]
+fn reading_their_version_of_a_chapter_that_was_put_in_the_text_here_reads_everything_again() {
+    let place = thesis();
+    let mut open = open(place.path());
+    open.run(Command::KeepInMain { chapters: vec![] }, None).expect("kept in the main file");
+    write_outside(place.path(), "chapters/tank.md", &chapter("Tank", "Theirs."));
+    assert_eq!(open.look_outside(), Outside::Conflict);
+    open.reload_chapters().expect("read");
+    assert_eq!(words(&open), "Before.|Tank|Theirs.|Theory|Long.");
 }
 
 #[test]

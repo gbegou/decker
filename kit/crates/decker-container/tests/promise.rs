@@ -303,3 +303,47 @@ fn a_save_keeps_who_may_read_the_file_and_does_not_go_round_a_read_only_one() {
     assert_eq!((std::fs::read(&file).expect("read"), mode()), (before, 0o444));
     assert!(open.is_unsaved());
 }
+
+#[test]
+fn another_document_does_not_take_the_unsaved_work_of_one_that_is_gone() {
+    let (home, area) = place();
+    let file = made(home.path(), &area, "paper.dkw", "Saved.\n");
+    let other = made(home.path(), &area, "other.dkw", "Something else.\n");
+    let copy = home.path().join("copy.dkw");
+    std::fs::copy(&file, &copy).expect("copied");
+    crash_with(&area, &file, "Not saved.\n");
+    std::fs::remove_file(&file).expect("removed");
+    assert!(!Working::open(&area, &other).expect("opened").has_earlier_work());
+    // It is still there for the one that holds what the file held.
+    assert!(Working::open(&area, &copy).expect("opened").has_earlier_work());
+}
+
+#[test]
+fn what_was_typed_after_a_save_that_was_not_noted_is_still_offered() {
+    let (home, area) = place();
+    let file = made(home.path(), &area, "paper.dkw", "First.\n");
+    let mut open = Working::open(&area, &file).expect("opened");
+    let note = open.folder().parent().expect("a place").join("work.json");
+    let before = std::fs::read(&note).expect("a note");
+    write(&open, "document.md", "Second, and longer.\n");
+    open.save().expect("saved");
+    write(&open, ".document.md.recovery", "Third.\n");
+    drop(open);
+    // The disk kept the file and the copy, and not the note.
+    std::fs::write(&note, before).expect("put back");
+    let again = Working::open(&area, &file).expect("opened");
+    assert!(again.has_earlier_work());
+    assert_eq!(read(&again, ".document.md.recovery"), "Third.\n");
+}
+
+#[test]
+fn the_unsaved_work_of_a_chapter_whose_file_was_never_written_is_found() {
+    let (home, area) = place();
+    let file = made(home.path(), &area, "paper.dkw", "Saved.\n");
+    let open = Working::open(&area, &file).expect("opened");
+    write(&open, ".new.md.recovery", "Not saved.\n");
+    drop(open);
+    let again = Working::open(&area, &file).expect("opened");
+    assert!(again.has_earlier_work());
+    assert_eq!(read(&again, ".new.md.recovery"), "Not saved.\n");
+}

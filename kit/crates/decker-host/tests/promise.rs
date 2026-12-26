@@ -6,9 +6,7 @@ use std::path::{Path, PathBuf};
 use decker_host::Host;
 use serde_json::json;
 
-mod place;
-
-use place::{call, close, next, open, source, write, Place};
+use crate::place::{call, close, next, open, source, write, Place};
 
 /// A document, one with chapters in files of their own ([`THESIS`]) and a presentation, as a file and
 /// as a folder: the name, and the call that makes it.

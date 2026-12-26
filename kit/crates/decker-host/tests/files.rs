@@ -7,9 +7,7 @@ use std::sync::mpsc::channel;
 use decker_host::{Host, Push};
 use serde_json::json;
 
-mod place;
-
-use place::{call, close, create, next, open, source, write, Place};
+use crate::place::{call, close, create, next, open, source, write, Place};
 
 #[test]
 fn a_document_is_made_as_a_file_edited_saved_closed_and_found_again() {

@@ -220,6 +220,10 @@ The Python package starts `decker host` with the first `decker` it finds (`DECKE
 1. **Unit tests** sit at the bottom of the file they test, in a `mod tests` block marked
    `#[cfg(test)]` (compiled only for tests). A test is a function marked `#[test]`; it
    fails when it panics, which is what `assert_eq!(left, right)` does when the two differ.
+   The tests from outside a crate are in its folder `tests/`. In `decker-session`, `decker-host` and
+   `decker-typeset` they are one program, `tests/all.rs`, which lists the files: a new file goes in that list, and
+   a test says so when it does not. `cargo test -p decker-session --test all kept::` runs one file. What holds a
+   time, or counts something for the whole program, is a program of its own, listed in `Cargo.toml`.
 2. **Examples in doc comments** (a code block inside `///` comments) are compiled and run
    by `cargo test` too, so the documentation cannot go stale.
 3. **Corpus cases** are data, one case per file under `tests/corpus/`. See below.
@@ -244,12 +248,12 @@ change. Rust commands are typed in `kit/`, `npm` ones in `kit/apps/`.
 |---|---|---|
 | Rust in one crate | `cargo test -p decker-doc` (that crate) | the crates that use it, below |
 | Text, blocks, an editing command (`decker-text`, `decker-doc`) | the same | `cargo test -p decker-session` |
-| Slides, an element, a build (`decker-slides`) | `cargo test -p decker-slides` | `cargo test -p decker-session --test slides --test slide_session --test slide_typing`; `npm run e2e:stage` |
+| Slides, an element, a build (`decker-slides`) | `cargo test -p decker-slides` | `cargo test -p decker-session --test all slide`; `npm run e2e:stage` |
 | The look of the pages (`decker-typeset`, `decker-layout`) | `cargo test -p decker-typeset` | look at a page: `cargo run -p decker -- typeset report.dkw -o out.pdf` |
 | An importer or an exporter (`decker-convert`, `decker-tex`) | `cargo test -p decker-convert` | [the programs it is for](#what-other-programs-say): `tests/outside/run.sh openxml` (or `pandoc`, `typst`, `latex`) |
-| What a PDF holds: its tags, its metadata, a standard (`decker-typeset`) | `cargo test -p decker-typeset --test anonymous --test spoken` | `tests/outside/run.sh verapdf`: veraPDF reads it in each standard |
-| The format of `document.md` or `presentation.toml` | `cargo test -p decker-doc --test format_round_trip` (or `-p decker-slides`) | `cargo test -p decker-host --test old_files`: files of earlier months still open |
-| Saving, the lock, the recovery copy | `cargo test -p decker-container`, `cargo test -p decker-session` | `cargo test -p decker-host --test promise` |
+| What a PDF holds: its tags, its metadata, a standard (`decker-typeset`) | `cargo test -p decker-typeset --test all -- anonymous:: spoken::` | `tests/outside/run.sh verapdf`: veraPDF reads it in each standard |
+| The format of `document.md` or `presentation.toml` | `cargo test -p decker-doc --test format_round_trip` (or `-p decker-slides`) | `cargo test -p decker-host --test all old_files::`: files of earlier months still open |
+| Saving, the lock, the recovery copy | `cargo test -p decker-container`, `cargo test -p decker-session` | `cargo test -p decker-host --test all promise::`; `cargo test -p decker --test killed`, which ends the real program by force |
 | A message between the window and the host | [write the types again](recipes.md#change-a-type-that-travels-to-a-window), `cargo test -p decker-host` | `npm run check`; the tests of Python |
 | The command line, `decker mcp` | `cargo test -p decker --no-default-features`, `cargo test -p decker-cli -p decker-mcp` | the command itself, in a terminal; `tests/outside/run.sh mcp` for the assistants |
 | TypeScript or Svelte | `npm run check`, `npm test` | the browser tests of that app: `npm run e2e:write`, `e2e:stage`, `e2e:talk`, `e2e:library` |
@@ -316,10 +320,10 @@ imports each file and looks at its pages, and `tests/outside/run.sh papers` expo
 Two kinds of test keep files to compare with:
 
 - `decker-typeset/tests/print.rs` reads the words of the printed pages in every layout. After a change that is
-  meant: `DECKER_GOLDEN=write cargo test -p decker-typeset --test print`, then **read what changed** with `git diff`.
+  meant: `DECKER_GOLDEN=write cargo test -p decker-typeset --test all print::`, then **read what changed** with `git diff`.
 - `decker-host/tests/old_files.rs` opens the files of each month kept in `kit/tests/files/`. Never change those
   files: they are what people have on their disks. When a format changes, keep a new set:
-  `DECKER_FILES=2027-03 cargo test -p decker-host --test old_files`.
+  `DECKER_FILES=2027-03 cargo test -p decker-host --test all old_files::`.
 
 The audit of [December 2026](audits/2026-12-tests.md) says what is covered, feature by feature, and what is not.
 
@@ -371,7 +375,8 @@ GitHub Actions builds and checks the Kit on every push to `rebuild` that changes
 `.cargo/`, `conda/` or the workflow: `.github/workflows/kit.yml` (commented step by step).
 It can also be started by hand: on GitHub, Actions, "Kit", "Run workflow" (branch
 `rebuild`), or `gh workflow run kit.yml --ref rebuild`. Started by hand with "debug"
-ticked, it keeps the pictures of the app windows and the logs even when everything passes. When GitHub has no Mac free
+ticked, it keeps the pictures of the app windows and the logs even when everything passes. Any start by hand also
+compares the pages of a long document typeset by parts with those of the whole, on Windows and macOS (Linux does at every push). When GitHub has no Mac free
 (the job ends as "cancelled" after 15 minutes), ask for an Intel one: `-f mac=macos-15-intel`.
 
 | Job | Machine | What it does |

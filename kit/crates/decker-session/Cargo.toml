@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+# The files of tests/ are parts of the programs listed below: see tests/all.rs.
+autotests = false
 
 [dependencies]
 # What a person is told when the system refuses a file.
@@ -43,3 +45,32 @@ decker-corpus.workspace = true
 
 [lints]
 workspace = true
+
+# The tests from outside: one program, and those that need one of their own.
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[[test]]
+name = "library_budget"
+path = "tests/library_budget.rs"
+
+[[test]]
+name = "long"
+path = "tests/long.rs"
+
+[[test]]
+name = "long_talk"
+path = "tests/long_talk.rs"
+
+[[test]]
+name = "settle"
+path = "tests/settle.rs"
+
+[[test]]
+name = "settle_slides"
+path = "tests/settle_slides.rs"
+
+[[test]]
+name = "spelling"
+path = "tests/spelling.rs"

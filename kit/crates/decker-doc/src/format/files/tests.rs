@@ -55,6 +55,11 @@ fn a_chapter_that_is_not_there_opens_as_a_title_and_is_never_written() {
     assert_eq!(texts.main, MAIN);
     let names: Vec<_> = texts.chapters.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["theory.md"]);
+    // The whole text, which a recovery copy holds, has nothing in its place either: read again, that
+    // title would be the text of the chapter, and the next save would write it over the file.
+    let again = write(&whole).expect("written");
+    assert!(!again.contains("not read"), "{again}");
+    assert!(document(&again).chapter_files()[0].unread);
 }
 
 #[test]
@@ -121,6 +126,14 @@ fn a_comment_on_two_chapters_goes_with_each_and_one_on_nothing_stays() {
 }
 
 #[test]
+fn a_mark_whose_comment_is_lost_does_not_become_the_mark_of_a_comment_of_a_chapter() {
+    let main = "The [tank]{.comment id=\"1\"} is deep.\n\n::: {.chapter file=\"theory.md\"}\n:::\n";
+    let whole = document(&joined(main, &[("theory.md", THEORY)]).text);
+    let notes: Vec<_> = whole.comments.iter().map(|one| (one.id.0, one.note.text.as_str())).collect();
+    assert_eq!(notes, [(2, "Theory.")]);
+}
+
+#[test]
 fn a_chapter_read_again_leaves_the_others_and_their_comments_as_they_are() {
     let whole = document(&joined(MAIN, &[("chapters/tank.md", TANK), ("theory.md", THEORY)]).text);
     let files = BTreeSet::from(["theory.md".to_string()]);
@@ -152,6 +165,16 @@ fn the_title_of_a_chapter_not_read_may_be_marked_as_removed_and_its_file_is_stil
     whole.meta.track_changes = false;
     let texts = write_files(&whole).expect("written");
     assert_eq!((texts.main.as_str(), texts.chapters.len()), (MAIN, 1));
+}
+
+#[test]
+fn a_comment_on_the_title_of_a_chapter_not_read_is_kept_with_the_text_of_the_document() {
+    let mut whole = document(&joined(MAIN, &[("theory.md", THEORY)]).text);
+    let title = whole.blocks()[whole.chapter_files()[0].blocks.start].id;
+    let span = crate::edit::Span::body(title, 0, 7);
+    let stamp = crate::edit::Stamp { author: "Ana".into(), date: String::new() };
+    crate::edit::Editor::new(&mut whole, stamp).add_comment(&span, "Where is it?").expect("added");
+    assert!(write_files(&whole).expect("written").main.contains("Where is it?"));
 }
 
 #[test]

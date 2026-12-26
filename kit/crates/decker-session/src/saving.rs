@@ -137,9 +137,15 @@ impl Saving {
 
     /// The person took the work of the earlier run, which is now `text`, the state `revision`: it
     /// is this run's to keep. Gives the names of the files that someone else changed since that work
-    /// started: saving it would undo what they did.
-    pub fn taken(&mut self, revision: u64, text: &str) -> Result<Vec<String>, FolderError> {
-        let changed = self.held.take().map(|held| self.copies.goes_on_from(held)).unwrap_or_default();
+    /// started: saving it would undo what they did. A file that `says_it` already, what this work would
+    /// write in it, is none of them.
+    pub fn taken(
+        &mut self,
+        revision: u64,
+        text: &str,
+        says_it: impl Fn(&str) -> bool,
+    ) -> Result<Vec<String>, FolderError> {
+        let changed = self.held.take().map(|held| self.copies.goes_on_from(held, says_it)).unwrap_or_default();
         // The copy is written before the one it comes from goes.
         self.keep(revision, text)?;
         self.dropped();

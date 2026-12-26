@@ -342,6 +342,52 @@ mod tests {
     }
 
     #[test]
+    fn the_work_of_another_text_of_the_folder_stays_with_that_text() {
+        let desk = Desk::new();
+        // A chapter that was open alone.
+        std::fs::write(desk.path("paper/tank.md"), "Saved.").unwrap();
+        let mut chapter = desk.kept.place_of(&desk.path("paper/tank.md")).unwrap();
+        chapter.prepare().unwrap();
+        std::fs::write(chapter.path().join("tank.md.recovery"), "Work.").unwrap();
+        assert!(!desk.comes_to("paper"));
+        std::fs::rename(desk.path("paper"), desk.path("renamed")).unwrap();
+        assert!(!desk.comes_to("renamed"));
+        assert!(desk.kept.place_of(&desk.path("renamed/tank.md")).unwrap().take_moved());
+    }
+
+    #[test]
+    fn work_that_comes_from_elsewhere_never_takes_the_place_of_work_that_is_here() {
+        let desk = Desk::new();
+        desk.keep("paper");
+        std::fs::rename(desk.path("paper"), desk.path("renamed")).unwrap();
+        desk.keep("renamed");
+        assert!(!desk.place("renamed").take_moved());
+        assert_eq!(folders(&desk.path("data/kept")).len(), 2, "both are there");
+        // Of two that come from elsewhere, the latest does.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(desk.place("renamed").path().join("document.md.recovery"), "Later work.").unwrap();
+        std::fs::rename(desk.path("renamed"), desk.path("again")).unwrap();
+        assert!(desk.comes_to("again"));
+        let copy = desk.place("again").path().join("document.md.recovery");
+        assert_eq!(std::fs::read_to_string(copy).unwrap(), "Later work.");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_document_the_system_cannot_look_for_is_not_gone() {
+        let desk = Desk::new();
+        desk.keep("paper");
+        desk.document("copy", "Saved.");
+        std::fs::rename(desk.path("paper"), desk.path("aside")).unwrap();
+        // A link that leads to itself: the system answers with an error, as for a server that is away.
+        std::os::unix::fs::symlink("paper", desk.path("paper")).unwrap();
+        assert!(!desk.comes_to("copy"));
+        assert_eq!(desk.kept.sweep_at(SystemTime::now() + Duration::from_secs(400 * DAY)), 0);
+        std::fs::remove_file(desk.path("paper")).unwrap();
+        assert!(desk.comes_to("copy"), "now it is");
+    }
+
+    #[test]
     fn a_folder_renamed_before_the_first_copy_is_known_by_what_it_was() {
         let desk = Desk::new();
         let mut place = desk.place("paper");

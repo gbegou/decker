@@ -2,14 +2,13 @@
 //! file, whose windows share one working folder; what is made of the whole document from there; and
 //! what is refused.
 
+use crate::place;
 use std::path::{Path, PathBuf};
 
 use decker_host::Host;
 use serde_json::{json, Value};
 
-mod place;
-
-use place::{call, close, open, source, write, Place};
+use crate::place::{call, close, open, source, write, Place};
 
 /// A document of two chapters in files, each on a page of its own after the title page.
 const FILES: [(&str, &str); 3] = [

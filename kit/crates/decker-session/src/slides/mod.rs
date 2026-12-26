@@ -285,7 +285,7 @@ impl OpenPresentation {
     pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
         let recovered = parse(&self.folder, text, &self.companions)?;
         self.replace(recovered);
-        if !self.saving.taken(self.revision, text)?.is_empty() {
+        if !self.saving.taken(self.revision, text, |_| false)?.is_empty() {
             // Someone else's version since: the next look asks, and until then nothing is saved.
             self.seen = vec![None];
         }

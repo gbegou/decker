@@ -6,8 +6,7 @@ use std::path::Path;
 use decker_host::Host;
 use serde_json::{json, Value};
 
-mod place;
-use place::{call, close, open, Place};
+use crate::place::{call, close, open, Place};
 
 /// Puts the caret at the start of the heading with a title.
 fn go_to(host: &Host, session: u64, title: &str) {

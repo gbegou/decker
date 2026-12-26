@@ -6,8 +6,7 @@ use decker_slides::{Container, ElementAttrs, ElementKind, Formula, Presentation,
 use decker_typeset::slides::typeset as typeset_slides;
 use decker_typeset::{typeset, ByParts, Engine, Files, Options, PdfRequest};
 
-mod common;
-use common::everything;
+use crate::common::everything;
 
 /// Formulas in the text, a heading, a note and a table, displayed with a number and without; one
 /// has words of its own.

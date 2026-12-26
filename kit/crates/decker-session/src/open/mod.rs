@@ -526,7 +526,8 @@ impl OpenDocument {
         let recovered = self.folder.parse(text, &self.companions.acronyms())?;
         self.replace(recovered);
         self.disk.adopt(&self.folder, &self.document);
-        let changed = self.saving.taken(self.revision, text)?;
+        let written = self.disk.written_already(&self.folder, &self.document);
+        let changed = self.saving.taken(self.revision, text, |name| written.contains(name))?;
         self.others_changed(&changed);
         self.look_for_work_left();
         Ok(())

@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+# The files of tests/ are parts of the programs listed below: see tests/all.rs.
+autotests = false
 
 [dependencies]
 # Turns values into JSON and back: how they travel to a window.
@@ -62,3 +64,12 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+# The tests from outside: one program, and those that need one of their own.
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[[test]]
+name = "parts"
+path = "tests/parts.rs"

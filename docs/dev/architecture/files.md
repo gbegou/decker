@@ -141,7 +141,8 @@ is a bug, not a choice.
 **Chapters in files of their own.** All the above holds for the set of files of a document, with this to add:
 
 - A save writes the files whose text changed, and no other. When there are several, a copy of the whole is written
-  first and removed last: after a crash between two files, the work is offered.
+  first and removed last: after a crash between two files, the work is offered. Taken back, it goes on from the files
+  that save had written: they are nobody else's version, and nothing is asked about them.
 - Each file is the old one or the new one. The files of chapters are written before `document.md`, so the document
   never names a chapter that is not there.
 - A file decker did not read is never written over: not one that is missing or that cannot be read (its chapter says so,

@@ -7,8 +7,7 @@ use std::path::Path;
 use decker_doc::{Document, FileDate, WrittenMetadata};
 use decker_typeset::{typeset, ByParts, Engine, Files, Moment, Options, PdfError, PdfRequest, Typeset};
 
-mod common;
-use common::everything;
+use crate::common::everything;
 
 /// The noon of a day of 2026: the time of the exports here.
 const NOW: Option<Moment> = Some(Moment { year: 2026, month: 12, day: 24, hour: 12, minute: 0, second: 0 });

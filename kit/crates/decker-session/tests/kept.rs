@@ -154,7 +154,20 @@ fn a_save_of_chapters_that_stops_half_way_leaves_the_whole_on_this_computer() {
     drop(open);
     std::fs::remove_dir_all(&wall).expect("removed");
     assert_eq!(files(&ana.paper()).len(), 3, "the copy is not in the folder");
-    assert_eq!(ana.open(&ana.paper()).1, Some(whole));
+    let (mut open, offered) = ana.open(&ana.paper());
+    assert_eq!(offered.as_ref(), Some(&whole));
+    // The first chapter, which that save wrote, is nobody else's: nothing is asked, also when she
+    // goes on typing in it and the program stops once more.
+    open.use_recovery(&whole).expect("taken");
+    assert_eq!(open.look_outside(), Outside::Nothing);
+    open.set_source(&text("Three.")).expect("read");
+    open.keep_recovery().expect("kept");
+    drop(open);
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect("taken");
+    assert_eq!(open.look_outside(), Outside::Nothing);
+    open.save().expect("saved");
+    assert_eq!((files(&ana.paper()).len(), ana.kept_works()), (3, 0));
 }
 
 #[test]
@@ -293,6 +306,52 @@ fn of_a_document_in_several_files_the_question_is_about_the_chapter_that_changed
     open.use_recovery(&offered.expect("offered")).expect("taken");
     assert_eq!(open.look_outside(), Outside::Conflict);
     assert_eq!(open.chapters_changed(), ["two.md"]);
+}
+
+#[test]
+fn work_that_cannot_be_kept_again_when_it_is_taken_stays_where_it_was() {
+    let ana = Computer::new();
+    ana.stopped_with(&ana.paper(), "Saved.\n\nBy Ana.\n");
+    let mut kept = std::fs::read_dir(ana.home.path().join("data/kept")).expect("listed").flatten();
+    let kept = kept.next().expect("the work").path();
+    // Neither of the two places can be written, as on a full disk.
+    let walls = [kept.join(".document.md.2.recovery.saving"), ana.paper().join(".document.md.recovery.saving")];
+    for wall in &walls {
+        std::fs::create_dir_all(wall.join("inside")).expect("made");
+    }
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect_err("refused");
+    drop(open);
+    for wall in &walls {
+        std::fs::remove_dir_all(wall).expect("removed");
+    }
+    assert_eq!(ana.open(&ana.paper()).1.as_deref(), Some("Saved.\n\nBy Ana.\n"));
+}
+
+#[test]
+fn a_file_that_is_gone_is_no_version_of_someone_else_and_the_work_makes_it_again() {
+    let ana = Computer::new();
+    let main = "# One\n\nFirst.\n\n::: {.chapter file=\"two.md\"}\n:::\n";
+    std::fs::write(ana.paper().join("document.md"), main).expect("written");
+    std::fs::write(ana.paper().join("two.md"), "# Two\n\nSecond.\n").expect("written");
+    let whole = ana.open(&ana.paper()).0.text().expect("written");
+    ana.stopped_with(&ana.paper(), &whole.replace("Second.", "Second, by Ana."));
+    std::fs::remove_file(ana.paper().join("two.md")).expect("removed");
+    let (mut open, offered) = ana.open(&ana.paper());
+    open.use_recovery(&offered.expect("offered")).expect("taken");
+    assert_eq!(open.look_outside(), Outside::Nothing);
+    // Were it to come back before the save, it would be a file nobody read.
+    std::fs::write(ana.paper().join("two.md"), "# Two\n\nSecond, by Ben.\n").expect("written");
+    open.save().expect_err("refused");
+    std::fs::remove_file(ana.paper().join("two.md")).expect("removed");
+    open.save().expect("saved");
+    assert!(std::fs::read_to_string(ana.paper().join("two.md")).expect("read").contains("Second, by Ana."));
+    // From then on it is a file as the others.
+    let text = open.text().expect("written");
+    open.set_source(&text.replace("Second,", "Third,")).expect("read");
+    open.save().expect("saved");
+    assert!(std::fs::read_to_string(ana.paper().join("two.md")).expect("read").contains("Third, by Ana."));
+    assert_eq!(ana.kept_works(), 0);
 }
 
 #[test]

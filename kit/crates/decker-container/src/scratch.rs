@@ -1,11 +1,10 @@
 //! A folder of the area for the time of a task: to read a version beside the work, say.
 
-use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use crate::area::Area;
 use crate::error::ContainerError;
-use crate::working::lock;
+use crate::working::{lock, Lock};
 
 /// An empty folder of the [`Area`], removed with all it holds when this is dropped. The area is
 /// the person's own, where the system's temporary folder can be read by others.
@@ -31,7 +30,7 @@ pub struct Scratch {
     tree: PathBuf,
     /// Says that it is in use, so that [`Area::sweep`] leaves it. Taken out before the folder is
     /// removed: Windows removes no folder with an open file in it.
-    lock: Option<File>,
+    lock: Option<Lock>,
 }
 
 impl Scratch {

@@ -4,14 +4,13 @@
 //! start a page, a table of contents, notes kept for the end, pages printed on both sides. Each
 //! was right alone, and a document with chapters and a table of contents was refused whole.
 
+use crate::place;
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use decker_corpus::long::{Filling, Long};
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// The layout of a thesis, as the panel of the document writes it.
 const LAYOUT: &str = "

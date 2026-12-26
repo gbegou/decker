@@ -1,6 +1,7 @@
 //! A presentation through the host, in JSON: the calls a window of slides makes, the
 //! replies and the pushes it receives.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
@@ -10,8 +11,6 @@ use decker_host::{Call, Host, Push, SessionId};
 use decker_slides::Presentation;
 use decker_text::Text;
 use serde_json::{json, Value};
-
-mod place;
 
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {

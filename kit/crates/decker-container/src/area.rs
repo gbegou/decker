@@ -134,6 +134,8 @@ fn forget_if_idle(root: &Path) -> bool {
             None => true,
         }
     };
+    // Given back, and not only closed: see `Lock` in `working.rs`.
+    let _ = lock.unlock();
     // A folder cannot be removed on Windows while a file in it is open.
     drop(lock);
     idle && std::fs::remove_dir_all(root).is_ok()

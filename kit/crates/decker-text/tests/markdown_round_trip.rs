@@ -138,12 +138,16 @@ fn text(depth: u32) -> BoxedStrategy<Text> {
 }
 
 /// A text as a paragraph keeps it: without the ordinary spaces at its ends and after a line break, which no
-/// reader of Markdown keeps. Those in a styled, commented or changed passage are inside its signs, and stay.
+/// reader of Markdown keeps. Those in a styled, commented or changed passage are inside its signs, and stay;
+/// and so do those after the signs of a passage that ends with a line break.
 fn without_edge_spaces(text: &Text) -> Text {
     let mut kept: Vec<Inline> = Vec::new();
     for inline in text.inlines() {
         let mut inline = inline.clone();
-        let starts = kept.last().is_none_or(|before| before.kind == InlineKind::LineBreak);
+        let is_bare_break = |before: &Inline| {
+            before.kind == InlineKind::LineBreak && before.revision.is_none() && before.comments.is_empty()
+        };
+        let starts = kept.last().is_none_or(is_bare_break);
         if starts && !trim(&mut inline, |words| words.trim_start_matches(' ')) {
             continue;
         }
@@ -168,7 +172,7 @@ fn trim(inline: &mut Inline, trimmed: fn(&str) -> &str) -> bool {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(3000))]
+    #![proptest_config(ProptestConfig { cases: std::env::var("PROPTEST_CASES").ok().and_then(|cases| cases.parse().ok()).unwrap_or(3000), ..ProptestConfig::default() })]
 
     #[test]
     fn a_text_written_on_one_line_reads_back_the_same(text in text(1)) {

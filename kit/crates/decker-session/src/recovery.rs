@@ -124,10 +124,15 @@ impl Copies {
     }
 
     /// The work of an earlier run, which started from `held`, is this run's now. Gives the names of
-    /// the files that someone else changed since.
-    pub fn goes_on_from(&mut self, held: Held) -> Vec<String> {
+    /// the files that someone else changed since. `says_it` is whether a file holds what this work
+    /// would write in it: then a save that was stopped half way wrote it, and the work goes on from it.
+    pub fn goes_on_from(&mut self, held: Held, says_it: impl Fn(&str) -> bool) -> Vec<String> {
         self.held = held;
-        self.held.changed(self.folder())
+        let (ours, theirs): (Vec<_>, Vec<_>) =
+            self.held.changed(self.folder()).into_iter().partition(|name| says_it(name));
+        let folder = self.folder().to_path_buf();
+        self.held.look_again(&folder, &ours);
+        theirs
     }
 
     /// The latest copy that differs from what is saved, and its text: the work an earlier run did

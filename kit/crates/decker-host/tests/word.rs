@@ -1,14 +1,13 @@
 //! A document goes to a co-author as a Word file and comes back changed: the host
 //! merges the file into the open document.
 
+use crate::place;
 use std::io::{Read, Write};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// Makes a call given as JSON and gives the reply as JSON.
 fn call(host: &Host, call: Value) -> Value {

@@ -1,13 +1,12 @@
 //! The clipboard through the host, in JSON: what a window does to copy with HTML and to
 //! paste what Word or a browser put on the clipboard.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {

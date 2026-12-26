@@ -84,6 +84,19 @@ fn a_file_cut_short_gives_the_members_before_the_cut_and_is_called_damaged() {
 }
 
 #[test]
+fn a_member_with_a_wrong_byte_is_not_given_as_whole_when_the_end_is_missing_too() {
+    let place = tempfile::tempdir().expect("a place");
+    let mut bytes = std::fs::read(sample(place.path())).expect("read");
+    // A picture is stored as it is; the list of the members, which has their checksums again, goes.
+    let picture = bytes.windows(300).position(|some| some == [7; 300]).expect("the picture");
+    bytes[picture + 100] = 8;
+    let list = bytes.windows(4).position(|four| four == b"PK\x01\x02").expect("the list");
+    let (done, out) = taken(place.path(), &bytes[..list]).expect("recovered");
+    assert_eq!((done.lost, done.cut), (vec!["figures/one.png".to_string()], true));
+    assert!(!out.join("figures/one.png").exists() && out.join("figures/two.png").exists());
+}
+
+#[test]
 fn half_a_text_is_kept_and_half_a_picture_is_not() {
     let place = tempfile::tempdir().expect("a place");
     let folder = place.path().join("talk");
@@ -116,4 +129,60 @@ fn a_file_that_never_was_deckers_is_not_called_damaged() {
     // An empty file under the name of a document is what a copy that failed leaves.
     let empty = taken(place.path(), b"").expect_err("nothing in it").to_string();
     assert!(empty.contains("damaged"), "{empty}");
+}
+
+/// Puts `new` in the place of `old`, of the same length, wherever it is.
+fn replaced(bytes: &[u8], old: &[u8], new: &[u8]) -> Vec<u8> {
+    assert_eq!(old.len(), new.len());
+    let mut out = bytes.to_vec();
+    for at in 0..=bytes.len() - old.len() {
+        if bytes[at..].starts_with(old) {
+            out[at..at + old.len()].copy_from_slice(new);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_member_that_names_a_place_out_of_the_folder_is_not_written_there() {
+    let place = tempfile::tempdir().expect("a place");
+    let whole = std::fs::read(sample(place.path())).expect("read");
+    let bytes = replaced(&whole, b"figures/one.png", b"../../outsi.png");
+    let (done, _) = taken(place.path(), &bytes).expect("recovered");
+    assert_eq!(done.lost, ["../../outsi.png"]);
+    assert!(!place.path().join("area/outsi.png").exists() && !place.path().join("outsi.png").exists());
+}
+
+/// Has the list of the members send elsewhere for those `is_wrong` says of a name.
+fn misled(whole: &[u8], is_wrong: impl Fn(&str) -> bool) -> Vec<u8> {
+    let mut bytes = whole.to_vec();
+    for at in 0..whole.len() - 46 {
+        if whole[at..].starts_with(b"PK\x01\x02") {
+            let length = usize::from(u16::from_le_bytes([whole[at + 28], whole[at + 29]]));
+            if is_wrong(&String::from_utf8_lossy(&whole[at + 46..at + 46 + length])) {
+                // Where the member starts, from the start of the file.
+                bytes[at + 42..at + 46].copy_from_slice(&5_u32.to_le_bytes());
+            }
+        }
+    }
+    bytes
+}
+
+#[test]
+fn a_member_the_list_does_not_lead_to_is_said_to_be_lost() {
+    let place = tempfile::tempdir().expect("a place");
+    let whole = std::fs::read(sample(place.path())).expect("read");
+    let (done, out) = taken(place.path(), &misled(&whole, |name| name == "figures/one.png")).expect("recovered");
+    assert_eq!((done.lost, done.cut), (vec!["figures/one.png".to_string()], false));
+    assert!(out.join("figures/two.png").exists());
+}
+
+#[test]
+fn a_list_that_leads_nowhere_is_left_and_the_members_are_found_without_it() {
+    let place = tempfile::tempdir().expect("a place");
+    let whole = std::fs::read(sample(place.path())).expect("read");
+    let (done, out) = taken(place.path(), &misled(&whole, |_| true)).expect("recovered");
+    assert_eq!(done.lost, Vec::<String>::new());
+    assert_eq!(std::fs::read_to_string(out.join("document.md")).expect("read"), TEXT);
+    assert!(out.join("figures/one.png").exists() && out.join("figures/two.png").exists());
 }

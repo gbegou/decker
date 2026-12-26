@@ -1,13 +1,12 @@
 //! The host from the outside: calls as the JSON a window sends, replies and pushes as
 //! the JSON it receives.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {

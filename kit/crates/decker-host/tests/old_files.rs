@@ -4,7 +4,7 @@
 //! `.txt`, what it says: the words of each block, or of each slide. **A folder is never written
 //! again**: when a change of format makes this test fail, the reader is what must change, so that
 //! it still reads the old form. After a change of format, add a folder for the new one:
-//! `DECKER_FILES=2027-03 cargo test -p decker-host --test old_files`.
+//! `DECKER_FILES=2027-03 cargo test -p decker-host --test all old_files::`.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};

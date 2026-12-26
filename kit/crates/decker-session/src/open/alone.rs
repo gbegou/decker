@@ -320,7 +320,7 @@ impl OpenDocument {
         let read = self.read_alone(file, Some(text))?;
         self.replace(read.document);
         self.take_around(read.alone, read.disk);
-        if !self.saving.taken(self.revision, text)?.is_empty() {
+        if !self.saving.taken(self.revision, text, |_| false)?.is_empty() {
             self.others_changed(&[file.to_string()]);
         }
         Ok(())

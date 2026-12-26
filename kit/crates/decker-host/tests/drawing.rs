@@ -1,13 +1,12 @@
 //! A drawing of a document through the host, in JSON: what decker Write does to insert
 //! one, edit it in its own session, and show it again on the pages.
 
+use crate::place;
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 use decker_host::{Call, Host, Push};
 use serde_json::{json, Value};
-
-mod place;
 
 /// A host whose pushes are read from a channel, as JSON.
 fn host() -> (Host, Receiver<Value>) {

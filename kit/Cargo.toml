@@ -78,6 +78,13 @@ todo = "deny"
 # the debugging information, which takes several times the disk space and build time.
 debug = "line-tables-only"
 
+# The dependencies, Typst above all, are optimized a little in every build: the tests spend most of
+# their time in them, and take a fifth of it so (docs/dev/audits/2026-12-tests-3.md). They are compiled
+# once, and again when their versions change; our own crates are compiled as fast as before, and the
+# checks of a debug build (overflow, `debug_assert!`) stay on in all of them.
+[profile.dev.package."*"]
+opt-level = 1
+
 # How release builds (`cargo build --release`, and so the installers) are compiled.
 [profile.release]
 # Leaves out what only a debugger reads, and keeps the names of the functions: the report of

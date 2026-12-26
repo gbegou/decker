@@ -20,6 +20,11 @@ impl Held {
         Held(files.filter_map(|name| Some((name.clone(), stamp_of(&folder.join(name))?))).collect())
     }
 
+    /// Notes what these files hold now, and leaves the others as they were noted.
+    pub fn look_again(&mut self, folder: &Path, files: &[String]) {
+        self.0.extend(Held::now(folder, files.iter()).0);
+    }
+
     /// Where it is written for a copy.
     fn beside(copy: &Path) -> PathBuf {
         let mut name = copy.as_os_str().to_owned();

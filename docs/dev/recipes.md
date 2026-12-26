@@ -601,7 +601,8 @@ Then, from `kit/`:
 
 ```
 cargo test -p decker-typeset
-cargo test --release -p decker-typeset --test after --test parts -- --include-ignored
+cargo test --release -p decker-typeset --test all after::
+cargo test --release -p decker-typeset --test parts -- --include-ignored
 cargo test --release -p decker-host --test budgets -- --nocapture
 ```
 

@@ -405,3 +405,26 @@ fn exactly(file: &mut impl Read, count: usize) -> std::io::Result<Option<Vec<u8>
     file.by_ref().take(count as u64).read_to_end(&mut bytes)?;
     Ok((bytes.len() == count).then_some(bytes))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_damaged_file_does_not_fill_the_disk() {
+        let home = tempfile::tempdir().expect("a folder");
+        let file = home.path().join("trap.dkw");
+        let mut archive = zip::ZipWriter::new(File::create(&file).expect("made"));
+        let deflated = zip::write::SimpleFileOptions::default();
+        archive.start_file(HEADER_ENTRY, deflated).expect("started");
+        archive.write_all(b"decker").expect("written");
+        archive.start_file("document.md", deflated).expect("started");
+        let much = usize::try_from(most_unpacked(0)).expect("a size") + 1;
+        archive.write_all(&vec![0; much]).expect("written");
+        archive.finish().expect("closed");
+        let target = home.path().join("back.dkw");
+        let refused = recover(&Area::at(&home.path().join("area")), &file, &target).expect_err("refused");
+        assert!(refused.to_string().contains("far too much"), "{refused}");
+        assert!(!target.exists());
+    }
+}

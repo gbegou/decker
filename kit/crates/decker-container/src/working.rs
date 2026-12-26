@@ -166,7 +166,7 @@ pub struct Working {
     /// The working folder: what the session opens.
     tree: PathBuf,
     /// The lock, held until this value is dropped.
-    lock: Option<File>,
+    lock: Option<Lock>,
     /// What the working folder held when the file was last read or written.
     note: Note,
     /// Whether it was opened to look at only: no saving, and no trace left.
@@ -466,13 +466,26 @@ fn tree_name(file: &Path) -> String {
     }
 }
 
+/// The lock of a working folder, held until this value is dropped.
+#[derive(Debug)]
+pub(crate) struct Lock(File);
+
+impl Drop for Lock {
+    /// The lock is given back, not left to the closing of the file: a program that decker is starting at
+    /// this very moment (a macro) has the file open too for an instant, and the lock with it.
+    fn drop(&mut self) {
+        // A disk without locks refuses, and has nothing to give back.
+        let _ = self.0.unlock();
+    }
+}
+
 /// Locks the file of a folder of the area.
-pub(crate) fn lock(root: &Path, source: &Path) -> Result<File, ContainerError> {
+pub(crate) fn lock(root: &Path, source: &Path) -> Result<Lock, ContainerError> {
     let path = root.join(LOCK_FILE);
     let file = File::options().create(true).write(true).truncate(false).open(&path);
     let file = file.map_err(|error| ContainerError::io(&path, error))?;
     match file.try_lock() {
-        Ok(()) => Ok(file),
+        Ok(()) => Ok(Lock(file)),
         Err(std::fs::TryLockError::WouldBlock) => {
             log::warn!("refused: another program holds the lock {}", path.display());
             Err(ContainerError::Busy { path: source.display().to_string() })
@@ -480,7 +493,7 @@ pub(crate) fn lock(root: &Path, source: &Path) -> Result<File, ContainerError> {
         // A file system that cannot lock (some network shares): the work goes on without.
         Err(std::fs::TryLockError::Error(error)) if error.kind() == std::io::ErrorKind::Unsupported => {
             log::warn!("the disk cannot lock {}: the file is opened without a lock", path.display());
-            Ok(file)
+            Ok(Lock(file))
         }
         Err(std::fs::TryLockError::Error(error)) => Err(ContainerError::io(&path, error)),
     }
@@ -497,6 +510,19 @@ pub(crate) fn write_note(root: &Path, note: &Note) -> Result<(), ContainerError>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_is_closed_can_be_opened_at_once_also_while_a_program_is_started() {
+        let home = tempfile::tempdir().expect("a folder");
+        let source = home.path().join("paper.dkw");
+        let held = lock(home.path(), &source).expect("locked");
+        assert!(lock(home.path(), &source).is_err());
+        // What a program that is being started has until it runs: the same open file.
+        let started = held.0.try_clone().expect("the same file");
+        drop(held);
+        assert!(lock(home.path(), &source).is_ok());
+        drop(started);
+    }
 
     #[test]
     fn work_written_while_the_file_is_being_packed_counts_as_unsaved() {
