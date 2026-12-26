@@ -22446,6 +22446,10 @@
           },
           "type": "array"
         },
+        "rtl": {
+          "default": false,
+          "type": "boolean"
+        },
         "size": {
           "format": "double",
           "type": [

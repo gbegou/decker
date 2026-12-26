@@ -94,7 +94,8 @@ impl Reader<'_> {
             column.align = below.copied().unwrap_or_default();
         }
         let size = Some(usual(&cells.sizes));
-        let mut kind = TableBox { table, fills: cells.fills, stroke: cells.stroke, size, heights };
+        let rtl = properties.and_then(|properties| on(properties, "rtl")) == Some(true);
+        let mut kind = TableBox { table, fills: cells.fills, stroke: cells.stroke, size, heights, rtl };
         kind.settle_heights();
         Some(Read { id, attrs, kind: ElementKind::Table(kind) })
     }

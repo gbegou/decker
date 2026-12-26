@@ -2,8 +2,11 @@
 
 use std::fmt::Write as _;
 
-use super::write::{head, names_and_colors, number, round, string, title, CENTIMETER, LEGEND, WORDS};
-use super::{Chart, Written};
+use super::write::{
+    head, names_and_colors, number, options_of, round, rows_of, string, title, CENTIMETER, LEGEND, NUMBER, PICKED,
+    WORDS,
+};
+use super::{Chart, Marks, Written};
 
 /// The height of the title and of the legend of a pie or a radar, each, in points.
 const AROUND: f64 = 24.0;
@@ -38,18 +41,28 @@ pub(super) fn pie(chart: &Chart, hole: f64, size: (f64, f64)) -> String {
         series.values.iter().map(|value| format!("{}, ", number(Some(value.unwrap_or(0.0).abs())))).collect();
     let _ = writeln!(out, "// The size of each slice, in the order of the names.\n#let data = ({})", values.trim_end());
     let radius = radius(chart, size, 6.0);
-    let written = match series.written {
-        Some(Written::Shares) => "\"%\"",
-        Some(Written::Values) => "\"VALUE\"",
-        None => "none",
-    };
+    if !series.marks_of_values.is_empty() {
+        out.push_str(NUMBER);
+        out.push_str(PICKED);
+        out.push_str("// What is written on the slice `i`, from 0.\n#let words-on(value, i) = {\n");
+        for Marks { points, written, format, .. } in &series.marks_of_values {
+            let words = match written {
+                Written::Shares => format!("written(value / data.sum(){})", options_of(format)),
+                Written::Values => format!("written(value{})", options_of(format)),
+                Written::Words(words) => string(words),
+            };
+            let _ = writeln!(out, "  if picked(i{}) {{ {words} }}", rows_of(points));
+        }
+        out.push_str("}\n");
+    }
+    let words = if series.marks_of_values.is_empty() { "none" } else { "words-on" };
     out.push_str("#align(center)[\n");
     // A pie without a title of its own has the name of its series, as Office writes it.
     title(&mut out, &chart.title);
     let _ = write!(
         out,
-        "  #if data.sum(default: 0) > 0 {{ canvas(chart.piechart(\n    data,\n    radius: {radius},\n    inner-radius: {},\n    slice-style: colors,\n    \
-         stroke: 0.7pt + white,\n    inner-label: (content: {written}, radius: 120%),\n    outer-label: (content: none),\n    \
+        "  #if data.sum(default: 0) > 0 {{ canvas(chart.piechart(\n    data.enumerate().map(((i, value)) => (value, i)),\n    value-key: 0, label-key: 1,\n    radius: {radius},\n    inner-radius: {},\n    slice-style: colors,\n    \
+         stroke: 0.7pt + white,\n    inner-label: (content: {words}, radius: 120%),\n    outer-label: (content: none),\n    \
          legend: (label: none),\n  )) }}\n",
         round(radius * hole.clamp(0.0, 0.9)),
     );

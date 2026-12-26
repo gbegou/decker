@@ -45,13 +45,14 @@ impl Writer<'_> {
             body.push_str("</a:tr>");
         }
         let header = if table.table.header_rows > 0 { " firstRow=\"1\"" } else { "" };
+        let from_the_right = if table.rtl { " rtl=\"1\"" } else { "" };
         // The frame of a table is never rotated.
         let frame = frame("p:xfrm", placed.rect, Orientation::default());
         format!(
             "<p:graphicFrame><p:nvGraphicFramePr>{}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/>\
              </p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>{frame}<a:graphic>\
              <a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl>\
-             <a:tblPr{header}/><a:tblGrid>{grid}</a:tblGrid>{body}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>",
+             <a:tblPr{from_the_right}{header}/><a:tblGrid>{grid}</a:tblGrid>{body}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>",
             placed.identity(""),
         )
     }

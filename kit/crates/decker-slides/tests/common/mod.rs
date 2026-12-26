@@ -103,7 +103,7 @@ fn table() -> impl Strategy<Value = TableBox> {
                 table.merges.push(Merge { row: 0, column: 0, rows: 1, columns: 2 });
             }
             let fills = vec![CellFill { row: 0, column: 0, color: Color { red: 1, green: 2, blue: 3 }.into() }];
-            TableBox { table, fills, stroke, size: Some(12.0), heights: Vec::new() }
+            TableBox { table, fills, stroke, size: Some(12.0), heights: Vec::new(), rtl: false }
         },
     )
 }

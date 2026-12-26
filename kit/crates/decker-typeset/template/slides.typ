@@ -224,6 +224,9 @@
   gradient.radial(..stops, center: around, radius: radius, space: rgb)
 }
 
+// The height of a line written from the right, above its letters.
+#let right-top-edge = 0.75em
+
 // The number of a point of a list, in a room as wide for 1 as for 9, so that the texts of its
 // points start under one another.
 #let point-number(number) = context box(width: calc.max(measure(number).width, 1.1em.to-absolute()), number)
@@ -242,7 +245,9 @@
   rtl: false,
   body,
 ) = {
-  set text(dir: std.rtl) if rtl
+  // All the letters of a line from the right are said to be as high: those of Arabic are higher than the sign of
+  // a list, which would stand above its line.
+  set text(dir: std.rtl, top-edge: right-top-edge) if rtl
   set text(size: size) if size != none
   set text(fill: color) if color != none
   let shown = if bullet == none { body } else {
@@ -475,6 +480,7 @@
 // fill:, body:, there:)` (a cell not `there` keeps its room, unseen); `widths` and `aligns` are per column; the first `header` rows take the
 // accent and bold text of the color `head`, unless a cell has a color of its own. `heights` is the share of
 // the height each row has (`()` for rows as high as one another).
+// `rtl`: the first column is at the right.
 #let table-box(
   cells,
   columns: 1,
@@ -488,6 +494,7 @@
   color: none,
   accent: none,
   head: white,
+  rtl: false,
   caption: none,
 ) = {
   set text(size: size) if size != none
@@ -501,16 +508,18 @@
     // color covers it, where the table has no lines of its own.
     let edge = if stroke == none and fill != none { (stroke: 0.5pt + fill) } else { (:) }
     let look = if cell.there { (fill: fill, ..edge) } else { (fill: none, stroke: none) }
+    // The text of a cell says by itself where it is written from.
+    let body = if rtl { text(dir: std.ltr, body) } else { body }
     table.cell(colspan: cell.colspan, rowspan: rowspan, ..place, ..look, if cell.there { body } else { hide(body) })
   }
-  let made(rows, cells) = table(
+  let made(rows, cells) = text(dir: if rtl { std.rtl } else { std.ltr }, table(
     columns: if widths.len() == columns { widths } else { (1fr,) * columns },
     rows: rows,
     align: (if aligns.len() == columns { aligns } else { (left,) * columns }).map(align => align + horizon),
     stroke: stroke,
     inset: (x: 7pt, y: 4pt),
     ..cells,
-  )
+  ))
   let filling = layout(size => {
     // What a cell needs, or several beside one another, in the width of their columns.
     let needed(cells) = if cells.len() == 0 { 0pt } else {

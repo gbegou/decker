@@ -17,6 +17,18 @@
 #let values(from, to) = data.map(row => row.slice(from, to + 1).filter(v => v != none)).flatten()
 // The values of the columns `from` to `to` of the table, for bars.
 #let bars(from, to) = data.enumerate().map(((i, row)) => (i, ..row.slice(from, to + 1).map(v => if v == none { 0 } else { v })))
+// A number as it is written: `digits`: the fewest after the point, and the most; `thousands`: with a comma before each
+// three digits; `divided` by a thousand, or a million, first; the words `before` and `after` it.
+#let written(value, digits: (0, 4), thousands: false, divided: 1, percent: false, before: "", after: "") = {
+  let value = float(value) / divided * if percent { 100 } else { 1 }
+  let (whole, ..rest) = str(calc.round(calc.abs(value), digits: digits.last())).split(".")
+  let rest = rest.at(0, default: "")
+  let rest = rest + "0" * calc.max(0, digits.first() - rest.len())
+  if thousands { whole = whole.rev().replace(regex("\\d{3}\\B"), three => three.text + ",").rev() }
+  let shown = whole + if rest != "" { "." + rest }
+  let sign = if value < 0 and shown.contains(regex("[1-9]")) { "\u{2212}" }
+  sign + before + shown + if percent { "%" } + after
+}
 // The distance between the marks of an axis with `values` and room for `marks` marks: 1, 2 or 5
 // times a power of ten.
 #let step(values, marks) = {
@@ -51,7 +63,7 @@
       y2-label: none,
       y2-tick-step: auto,
       y2-min: 0,
-      y2-format: v => [#calc.round(v * 100, digits: 1)%],
+      y2-format: v => written(v, digits: (0, 2), percent: true),
       y2-grid: false,
       {
         plot.add-bar(bars(1, 2), mode: "clustered", bar-width: 0.7, axes: ("x", "y"))

@@ -62,6 +62,9 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
 - In a SmartArt diagram, words that have a place of their own (`dsp:txXfrm`) are a text box over the shape.
 - The direction of a paragraph (`rtl`) is that of the file: its own, its list style's, its placeholder's, its master's. Only when
   none says it does the first letter.
+- The number format of a chart (`c:numFmt`) is that of its axis and of the values written on it: digits, commas, currency, units
+  (`format` of `charts/read.rs`, `written` in the source). A point with a label of its own (`c:dLbl`) has a line of its own in the source.
+- A table whose columns go from the right (`rtl` of `a:tblPr`) is `rtl = true`, both ways.
 - The words of a shape take the color of the shape's style (`a:fontRef`): white, most often.
 - The picture behind a slide, a layout or a master (`a:blipFill` of `p:bg`) is an element at the back, since decker's
   backgrounds are colors. A slide with a background of its own, or that hides the shapes of its master (`showMasterSp`), must

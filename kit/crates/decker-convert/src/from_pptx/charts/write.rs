@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 
 use decker_text::Color;
 
-use super::{Axis, Chart, Grouping, Kind, Plot, Series};
+use super::{Axis, Chart, Format, Grouping, Kind, Plot, Points, Series, Written};
 
 /// Points in a centimeter, the unit of cetz.
 pub(super) const CENTIMETER: f64 = 28.35;
@@ -44,7 +44,13 @@ pub(super) fn axes(chart: &Chart, size: (f64, f64)) -> String {
         rows(&mut out, &series);
         helpers(&mut out, &plots);
     }
-    if series.iter().any(|series| series.written.is_some()) {
+    let marked = series.iter().any(|series| !series.marks_of_values.is_empty());
+    let formats = [Some(&chart.values), chart.second.as_ref()].into_iter().flatten().map(|axis| &axis.format);
+    if marked || formats.into_iter().any(|format| *format != Format::default()) {
+        out.push_str(NUMBER);
+    }
+    if marked {
+        out.push_str(PICKED);
         out.push_str(WRITTEN);
         if !points {
             out.push_str(PLACES);
@@ -96,17 +102,39 @@ const STEP: &str = "\
 }
 ";
 
+/// The function that writes a number as a format of Office says.
+pub(super) const NUMBER: &str = "\
+// A number as it is written: `digits`: the fewest after the point, and the most; `thousands`: with a comma before each
+// three digits; `divided` by a thousand, or a million, first; the words `before` and `after` it.
+#let written(value, digits: (0, 4), thousands: false, divided: 1, percent: false, before: \"\", after: \"\") = {
+  let value = float(value) / divided * if percent { 100 } else { 1 }
+  let (whole, ..rest) = str(calc.round(calc.abs(value), digits: digits.last())).split(\".\")
+  let rest = rest.at(0, default: \"\")
+  let rest = rest + \"0\" * calc.max(0, digits.first() - rest.len())
+  if thousands { whole = whole.rev().replace(regex(\"\\\\d{3}\\\\B\"), three => three.text + \",\").rev() }
+  let shown = whole + if rest != \"\" { \".\" + rest }
+  let sign = if value < 0 and shown.contains(regex(\"[1-9]\")) { \"\\u{2212}\" }
+  sign + before + shown + if percent { \"%\" } + after
+}
+";
+
+/// The function that says which points of a series a call is about.
+pub(super) const PICKED: &str = "\
+// Whether the row `i` of the table, from 0, is one of `only` (`auto`: all of them) and none of `but`.
+#let picked(i, only: auto, but: ()) = i not in but and (only == auto or i in only)
+";
+
 /// The function that writes the values of a series on its bars or by its points.
 const WRITTEN: &str = "\
 // Writes values on the plot: each place is (across, up, value), `side` where the words are from there; `turns`: the
-// other way for a value under 0.
-#let write-values(places, side, digits: 4, percent: false, turns: false) = for (x, y, value) in places {
-  let shown = calc.round(if percent { value * 100 } else { value }, digits: digits)
+// other way for a value under 0; `words`: these, in the place of the value.
+#let write-values(places, side, turns: false, words: none, ..format) = for (x, y, value) in places {
+  let shown = if words == none { written(value, ..format) } else { words }
   let side = if turns and value < 0 { side.inv() } else { side }
   let beside = (
     top: bottom + center, bottom: top + center, right: left + horizon, left: right + horizon, center: center + horizon,
   )
-  let words = pad(2.5pt, text(size: 0.9em)[#shown#if percent [%]])
+  let words = pad(2.5pt, text(size: 0.9em, shown))
   draw.content((x, y), box(width: 0pt, height: 0pt, place(beside.at(repr(side)), words)))
 }
 // The end of an axis with `values`, with room over the highest for the words written there.
@@ -120,8 +148,8 @@ const WRITTEN: &str = "\
 const PLACES: &str = "\
 // Where the values of the column `k` are written, with those of the columns `from` to `to`, side by side (`how` is
 // \"apart\") or on one another (\"stacked\", or \"shares\" of a hundred): at the end of each, or `at` a share of it.
-#let places(from, k, to, how, at: 1, bars: false, across: false) = {
-  data.enumerate().filter(((i, row)) => row.at(k) != none).map(((i, row)) => {
+#let places(from, k, to, how, at: 1, bars: false, across: false, ..rows) = {
+  data.enumerate().filter(((i, row)) => row.at(k) != none and picked(i, ..rows)).map(((i, row)) => {
     let sum(from, to) = row.slice(from, to).filter(v => v != none).sum(default: 0)
     let up = at * row.at(k) + if how == \"apart\" { 0 } else { sum(from, k) }
     let up = if how == \"shares\" { 100 * up / calc.max(sum(from, to + 1), 1e-9) } else { up }
@@ -349,9 +377,9 @@ fn options(out: &mut String, chart: &Chart, plots: &[Plot], room: &Room, points:
         own.grid &= !second;
         let spread = spread(&own, &read_there, plots, room.marks, points);
         axis(out, &name, &own, shares, &spread);
-        let over = read_there
-            .iter()
-            .any(|plot| plot.grouping == Grouping::Apart && plot.series.iter().any(|series| series.written.is_some()));
+        let over = read_there.iter().any(|plot| {
+            plot.grouping == Grouping::Apart && plot.series.iter().any(|series| !series.marks_of_values.is_empty())
+        });
         if over && own.maximum.is_none() && !own.logarithmic {
             // Room for the value written over the highest one.
             let _ = writeln!(out, "      {name}-max: headroom(({})),", numbers(&own, &read_there, plots, points));
@@ -448,8 +476,11 @@ fn axis(out: &mut String, name: &str, axis: &Axis, shares: bool, step: &str) {
     }
     if shares {
         let _ = writeln!(out, "      {name}-format: v => [#calc.round(v, digits: 1)%],");
-    } else if axis.percent {
-        let _ = writeln!(out, "      {name}-format: v => [#calc.round(v * 100, digits: 1)%],");
+    } else if axis.format != Format::default() {
+        // The marks are not where Office puts them: they may need a digit more to be told apart.
+        let digits = axis.format.digits.map_or((0, 2), |(fewest, most)| (fewest, most.max(2)));
+        let format = options_of(&Format { digits: Some(digits), ..axis.format.clone() });
+        let _ = writeln!(out, "      {name}-format: v => written(v{format}),");
     }
     let _ = writeln!(out, "      {name}-grid: {},", axis.grid);
 }
@@ -506,54 +537,91 @@ fn labels(out: &mut String, plots: &[Plot], points: bool) {
     let mut first = 1;
     for plot in plots {
         let last = first + plot.series.len() - 1;
-        for (at, series) in plot.series.iter().enumerate().filter(|(_, series)| series.written.is_some()) {
-            let bars = plot.kind == Kind::Bars;
-            let inside = plot.kind == Kind::Areas
-                || bars && (plot.grouping != Grouping::Apart || matches!(&*series.side, "ctr" | "inEnd" | "inBase"));
-            let side = match &*series.side {
-                _ if inside => "center",
-                _ if bars => {
-                    if plot.across {
-                        "right"
-                    } else {
-                        "top"
-                    }
-                }
-                "t" => "top",
-                "b" => "bottom",
-                "l" => "left",
-                "ctr" => "center",
-                _ => "right",
-            };
-            let column = first + at;
-            let places = if points {
-                format!("data.at({}).map(((x, y)) => (x, y, y))", column - 1)
-            } else {
-                let how = match plot.grouping {
-                    Grouping::Apart => "apart",
-                    Grouping::Stacked => "stacked",
-                    Grouping::Shares => "shares",
+        for (at, series) in plot.series.iter().enumerate() {
+            for marks in &series.marks_of_values {
+                let bars = plot.kind == Kind::Bars;
+                let inside = plot.kind == Kind::Areas
+                    || bars && (plot.grouping != Grouping::Apart || matches!(&*marks.side, "ctr" | "inEnd" | "inBase"));
+                let side = match &*marks.side {
+                    _ if inside => "center",
+                    _ if bars && plot.across => "right",
+                    _ if bars => "top",
+                    "t" => "top",
+                    "b" => "bottom",
+                    "l" => "left",
+                    "ctr" => "center",
+                    _ => "right",
                 };
-                let mut options = String::new();
-                for (option, said) in [(", at: 0.5", inside), (", bars: true", bars), (", across: true", plot.across)] {
-                    options.push_str(if said { option } else { "" });
+                let (column, rows) = (first + at, rows_of(&marks.points));
+                let places = if points {
+                    let points = format!("data.at({})", column - 1);
+                    let of_rows = if rows.is_empty() {
+                        points
+                    } else {
+                        format!("{points}.enumerate().filter(((i, _)) => picked(i{rows})).map(((_, point)) => point)")
+                    };
+                    format!("{of_rows}.map(((x, y)) => (x, y, y))")
+                } else {
+                    let how = match plot.grouping {
+                        Grouping::Apart => "apart",
+                        Grouping::Stacked => "stacked",
+                        Grouping::Shares => "shares",
+                    };
+                    let mut options = String::new();
+                    for (option, said) in
+                        [(", at: 0.5", inside), (", bars: true", bars), (", across: true", plot.across)]
+                    {
+                        options.push_str(if said { option } else { "" });
+                    }
+                    format!("places({first}, {column}, {last}, \"{how}\"{options}{rows})")
+                };
+                let mut options = format!("{side}{}", options_of(&marks.format));
+                if let Written::Words(words) = &marks.written {
+                    options = format!("{side}, words: {}", string(words));
                 }
-                format!("places({first}, {column}, {last}, \"{how}\"{options})")
-            };
-            let mut options = String::from(side);
-            if let Some(digits) = series.format.digits {
-                let _ = write!(options, ", digits: {digits}");
+                options.push_str(if bars && !inside { ", turns: true" } else { "" });
+                let own = if plot.second { "2" } else { "" };
+                let axes = if plot.across { format!("(\"x{own}\", \"y\")") } else { format!("(\"x\", \"y{own}\")") };
+                let call = format!("write-values({places}, {options})");
+                let _ = writeln!(out, "        plot.annotate(axes: {axes}, resize: false, {call})");
             }
-            for (option, said) in [(", percent: true", series.format.percent), (", turns: true", bars && !inside)] {
-                options.push_str(if said { option } else { "" });
-            }
-            let own = if plot.second { "2" } else { "" };
-            let axes = if plot.across { format!("(\"x{own}\", \"y\")") } else { format!("(\"x\", \"y{own}\")") };
-            let _ =
-                writeln!(out, "        plot.annotate(axes: {axes}, resize: false, write-values({places}, {options}))");
         }
         first = last + 1;
     }
+}
+
+/// The options of `written`, for a format.
+pub(super) fn options_of(format: &Format) -> String {
+    let mut out = String::new();
+    if let Some((fewest, most)) = format.digits {
+        let _ = write!(out, ", digits: ({fewest}, {most})");
+    }
+    if format.thousands {
+        out.push_str(", thousands: true");
+    }
+    if format.thousandths > 0 {
+        let _ = write!(out, ", divided: {}", 1000_u64.pow(format.thousandths.into()));
+    }
+    if format.percent {
+        out.push_str(", percent: true");
+    }
+    for (name, words) in [("before", &format.before), ("after", &format.after)] {
+        if !words.is_empty() {
+            let _ = write!(out, ", {name}: {}", string(words));
+        }
+    }
+    out
+}
+
+/// The options of `picked`, for some points.
+pub(super) fn rows_of(points: &Points) -> String {
+    let (name, rows) = match points {
+        Points::AllBut(rows) if rows.is_empty() => return String::new(),
+        Points::AllBut(rows) => ("but", rows),
+        Points::Only(rows) => ("only", rows),
+    };
+    let rows: String = rows.iter().map(|row| format!("{row}, ")).collect();
+    format!(", {name}: ({})", rows.trim_end())
 }
 
 /// A line through `points`, in the color of rank `rank`, filled to the axis or not.

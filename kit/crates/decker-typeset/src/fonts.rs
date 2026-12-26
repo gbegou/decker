@@ -18,14 +18,15 @@ use crate::{Engine, Files};
 /// The font Typst falls back to when none of those named can be found.
 const DEFAULT_FONT: &str = "Libertinus Serif";
 
+/// The font of code, whose letters are all as wide.
+pub(crate) const CODE_FONT: &str = "DejaVu Sans Mono";
+
 /// The font decker comes with that looks most like one it may not have: one without serifs for
 /// Calibri or Arial, one with for Times, one of equal widths for Consolas. `None` for a font decker
 /// comes with, which needs no other.
 pub(crate) fn stand_in(family: &str) -> Option<&'static str> {
     /// The fonts for text decker comes with.
-    const OWN: [&str; 5] = [crate::SLIDE_FONT, DEFAULT_FONT, "New Computer Modern", "DejaVu Sans", EQUAL];
-    /// The one whose letters are all as wide.
-    const EQUAL: &str = "DejaVu Sans Mono";
+    const OWN: [&str; 5] = [crate::SLIDE_FONT, DEFAULT_FONT, "New Computer Modern", "DejaVu Sans", CODE_FONT];
     /// Words in the names of the fonts whose letters are all as wide.
     const EQUALS: [&str; 7] = [" mono", "courier", "consol", "menlo", "typewriter", " code", "terminal"];
     /// Words in the names of the fonts with serifs. Most of the others have none.
@@ -62,7 +63,7 @@ pub(crate) fn stand_in(family: &str) -> Option<&'static str> {
     let name = family.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|word| name.contains(word));
     Some(match () {
-        () if has(&EQUALS) => EQUAL,
+        () if has(&EQUALS) => CODE_FONT,
         () if has(&SERIFS) && !name.contains("sans") => DEFAULT_FONT,
         () => crate::SLIDE_FONT,
     })
@@ -81,20 +82,26 @@ pub fn families_for_text(engine: &Engine, files: &Files) -> Vec<String> {
 }
 
 /// What is said of a font to Typst, which looks there for a font that has a letter: a font of
-/// formulas is said not to have the letters of other scripts than Latin, Greek and Cyrillic.
+/// formulas or of code is said not to have the letters of other scripts than Latin, Greek and Cyrillic.
 ///
 /// New Computer Modern Math has those of Hindi for the few signs formulas take from them, and
 /// not all that joins them into words. A font of the computer made for reading is borrowed
-/// instead (see `borrowed.rs`). The letters of Arabic made for formulas stay.
+/// instead (see `borrowed.rs`). The letters of Arabic made for formulas stay. DejaVu Sans Mono has Arabic, each
+/// letter as wide as the others: it is used in code, which names it, and where the computer has no other.
 pub(crate) fn told(font: &FontInfo) -> FontInfo {
     /// The letters of another script, found once for the life of the program.
     static OTHERS: LazyLock<Option<Regex>> = LazyLock::new(|| {
         // Unicode gives the full stop of Hindi to no script: it is told by its place.
-        Regex::new(r"[^\p{Latin}\p{Greek}\p{Cyrillic}\p{Common}\p{Inherited}\x{1ee00}-\x{1eeff}]|[\x{900}-\x{97f}]")
-            .ok()
+        // The comma and the figures of Arabic, neither, as they are of other languages too.
+        Regex::new(
+            r"[^\p{Latin}\p{Greek}\p{Cyrillic}\p{Common}\p{Inherited}\x{1ee00}-\x{1eeff}]|[\x{530}-\x{1cff}\x{fb13}-\x{fdff}\x{fe70}-\x{fefc}]",
+        )
+        .ok()
     });
     let mut told = font.clone();
-    let Some(others) = OTHERS.as_ref().filter(|_| is_for_formulas(&font.family)) else { return told };
+    let Some(others) = OTHERS.as_ref().filter(|_| is_for_formulas(&font.family) || font.family == CODE_FONT) else {
+        return told;
+    };
     let all: String = font.coverage.iter().filter_map(char::from_u32).collect();
     let others: HashSet<&str> = others.find_iter(&all).map(|one| one.as_str()).collect();
     let is_other =
@@ -104,7 +111,7 @@ pub(crate) fn told(font: &FontInfo) -> FontInfo {
 }
 
 /// Whether a family is made for formulas, by its name.
-fn is_for_formulas(family: &str) -> bool {
+pub(crate) fn is_for_formulas(family: &str) -> bool {
     family.ends_with(" Math")
 }
 

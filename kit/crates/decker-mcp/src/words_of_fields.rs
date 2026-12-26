@@ -72,6 +72,7 @@ pub(crate) const ELEMENT: Words = &[
     ("reveal.steps", "How many steps a Typst element has."),
     ("reverse", "Shape: the arrowhead at the start."),
     ("rotation", "Its rotation, in degrees, clockwise."),
+    ("rtl", "Table: whether its first column is at the right."),
     ("rows", "Table: the rows, each a list of cells as Markdown."),
     ("shape", "Shape: what it is. `Rectangle`: Its rectangle. `Ellipse`: The ellipse inside its rectangle. `Line`: A line from the top left corner of its rectangle to the bottom right one, or from the bottom left one with `flip`. `Arrow`: A line ending in an arrowhead. `Path`: A path through `path`; filled when closed."),
     ("shrink", "Text box, shape: whether the text shrinks to fit."),

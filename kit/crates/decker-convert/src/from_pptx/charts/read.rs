@@ -3,7 +3,7 @@
 use decker_text::Color;
 use roxmltree::Node;
 
-use super::{Axis, Chart, Format, Grouping, Kind, Plot, Series, Written};
+use super::{Axis, Chart, Format, Grouping, Kind, Marks, Plot, Points, Series, Written};
 use crate::from_pptx::xml::{child, children, descendant, Scheme, A};
 
 /// The namespace of charts (`c:`).
@@ -164,43 +164,123 @@ fn series(node: Node<'_, '_>, rank: usize, kind: &str, scheme: &Scheme) -> Serie
         line: line.is_none_or(|line| child(line, A, "noFill").is_none()) && kind != "bubbleChart" && style != "marker",
         marks: !unmarked && (matches!(kind, "scatterChart" | "bubbleChart") || marker.is_some()),
         smooth: child(node, C, "smooth").is_some_and(|smooth| !matches!(smooth.attribute("val"), Some("0" | "false"))),
-        written: written(node),
-        format: format(node),
-        side: marked(node).and_then(|labels| value(labels, "dLblPos")).unwrap_or_default().to_string(),
+        marks_of_values: marks_of_values(node),
     }
 }
 
-/// What says how the values of a series are written on it: its own marks, or those of its plot.
-fn marked<'a, 'input>(series: Node<'a, 'input>) -> Option<Node<'a, 'input>> {
-    child(series, C, "dLbls").or_else(|| child(series.parent()?, C, "dLbls"))
-}
-
-/// The format of the numbers written on a series: that of its marks, or of the cells they come from.
-fn format(series: Node<'_, '_>) -> Format {
-    let own = marked(series).and_then(|labels| child(labels, C, "numFmt"));
-    let own = own.filter(|format| !matches!(format.attribute("sourceLinked"), Some("1" | "true")));
-    let of_cells = || {
-        let values = child(series, C, "val").or_else(|| child(series, C, "yVal"))?;
-        descendant(values, C, "formatCode")?.text()
+/// The values written on a series. A point may say its own way (`c:dLbl`), and the others have that of the series, or
+/// of its plot.
+fn marks_of_values(series: Node<'_, '_>) -> Vec<Marks> {
+    let labels = child(series, C, "dLbls").or_else(|| child(series.parent()?, C, "dLbls"));
+    let Some(labels) = labels else { return Vec::new() };
+    let values = child(series, C, "val").or_else(|| child(series, C, "yVal"));
+    let cells = values.and_then(|values| descendant(values, C, "formatCode")).and_then(|code| code.text());
+    // What a node says, else the one it is in.
+    let way = |own: Node<'_, '_>| -> Option<(Written, Format, String)> {
+        let said = |name: &str| value(own, name).or_else(|| value(labels, name));
+        let typed =
+            child(own, C, "tx").and_then(|text| child(text, C, "rich")).map(words).filter(|text| !text.is_empty());
+        let written = match typed {
+            _ if value(own, "delete").is_some_and(|value| value != "0" && value != "false") => return None,
+            Some(text) => Written::Words(text),
+            None if said("showPercent") == Some("1") => Written::Shares,
+            None if said("showVal") == Some("1") => Written::Values,
+            None => return None,
+        };
+        let code = [own, labels].into_iter().find_map(|node| {
+            let format = child(node, C, "numFmt")?;
+            let linked = matches!(format.attribute("sourceLinked"), Some("1" | "true"));
+            (!linked).then(|| format.attribute("formatCode")).flatten()
+        });
+        // The format of the cells is that of the values, not of their shares.
+        let code = code.or(cells.filter(|_| written != Written::Shares)).unwrap_or_default();
+        let format = match written {
+            // A format that is not one of percentages says nothing of a share.
+            Written::Shares if !code.contains('%') => {
+                Format { percent: true, digits: Some((0, 0)), ..Format::default() }
+            }
+            _ => format(code),
+        };
+        Some((written, format, said("dLblPos").unwrap_or_default().to_string()))
     };
-    let code = own.and_then(|format| format.attribute("formatCode")).or_else(of_cells).unwrap_or_default();
-    // The first part is that of the numbers above 0.
-    let code = code.split(';').next().unwrap_or_default();
-    let digits = code.split_once('.').map_or("", |(_, digits)| digits);
-    let digits = digits.chars().take_while(|digit| matches!(digit, '0' | '#')).count();
-    let known = code.contains('0');
-    Format { percent: code.contains('%'), digits: known.then_some(u8::try_from(digits).unwrap_or(9)) }
+    let usual = way(labels);
+    let mut apart = Vec::new();
+    let mut found: Vec<Marks> = Vec::new();
+    for label in children(labels, C, "dLbl") {
+        let Some(at) = value(label, "idx").and_then(|rank| rank.parse::<usize>().ok()) else { continue };
+        let own = way(label);
+        if own == usual || at >= MOST_VALUES {
+            continue;
+        }
+        apart.push(at);
+        let Some((written, format, side)) = own else { continue };
+        let like = |marks: &&mut Marks| marks.written == written && marks.format == format && marks.side == side;
+        match found.iter_mut().find(like) {
+            Some(Marks { points: Points::Only(ranks), .. }) => ranks.push(at),
+            _ => found.push(Marks { points: Points::Only(vec![at]), written, format, side }),
+        }
+    }
+    if let Some((written, format, side)) = usual {
+        found.insert(0, Marks { points: Points::AllBut(apart), written, format, side });
+    }
+    found
 }
 
-/// How a series writes its values.
-fn written(series: Node<'_, '_>) -> Option<Written> {
-    let labels = marked(series)?;
-    let shown = |name: &str| value(labels, name) == Some("1");
-    if shown("showPercent") {
-        Some(Written::Shares)
-    } else {
-        shown("showVal").then_some(Written::Values)
+/// How a format of Office writes a number: `#,##0.00`, `0.0%`, `"$"0,,"M"`. Of its parts, the first one: that of the
+/// numbers above 0.
+fn format(code: &str) -> Format {
+    let mut found = Format::default();
+    let (mut whole, mut fewest, mut most) = (String::new(), 0, None);
+    let mut signs = code.chars();
+    while let Some(sign) = signs.next() {
+        let mut said =
+            |text: &str| if whole.is_empty() { found.before.push_str(text) } else { found.after.push_str(text) };
+        match sign {
+            ';' => break,
+            '"' => said(&signs.by_ref().take_while(|sign| *sign != '"').collect::<String>()),
+            '\\' => said(&signs.next().map(String::from).unwrap_or_default()),
+            // A sign as wide as the next one, or as many as fit the cell.
+            '_' | '*' => {
+                signs.next();
+            }
+            // A currency is `[$€-407]`; the others are colors and conditions.
+            '[' => {
+                let inside: String = signs.by_ref().take_while(|sign| *sign != ']').collect();
+                if let Some(currency) = inside.strip_prefix('$') {
+                    said(currency.split('-').next().unwrap_or_default());
+                }
+            }
+            '0' | '#' | '?' => match &mut most {
+                Some(most) => {
+                    *most += 1;
+                    if sign == '0' {
+                        fewest = *most;
+                    }
+                }
+                None => whole.push(sign),
+            },
+            ',' => whole.push(','),
+            '.' => most = Some(0),
+            '%' => found.percent = true,
+            // Powers of ten (`0.00E+00`) are not written so here.
+            'E' | 'e' if matches!(signs.clone().next(), Some('+' | '-')) => return Format::default(),
+            // `General` and dates are words of the format, not of the number.
+            _ if sign.is_ascii_alphabetic() => {}
+            _ => said(&sign.to_string()),
+        }
     }
+    if !whole.contains('0') && most.is_none() {
+        // `General`: what there is.
+        return Format { percent: found.percent, ..Format::default() };
+    }
+    let digits = whole.trim_end_matches(',');
+    found.thousands = digits.contains(',');
+    found.thousandths = u8::try_from(whole.len() - digits.len()).unwrap_or(0).min(4);
+    let most: u8 = most.unwrap_or(0);
+    found.digits = Some((fewest.min(9), most.min(9)));
+    found.before = found.before.trim_start_matches([' ', '-', '(']).to_string();
+    found.after = found.after.trim_end_matches([' ', ')']).to_string();
+    found
 }
 
 /// The color of the slice `at` of a pie: its own (`c:dPt`), or the theme's of its rank.
@@ -232,7 +312,7 @@ fn filled(node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
 fn axis(node: Node<'_, '_>) -> Axis {
     let scaling = child(node, C, "scaling");
     let limit = |name: &str| scaling.and_then(|scaling| value(scaling, name)).and_then(number);
-    let format = child(node, C, "numFmt").and_then(|format| format.attribute("formatCode")).unwrap_or_default();
+    let code = child(node, C, "numFmt").and_then(|format| format.attribute("formatCode")).unwrap_or_default();
     Axis {
         title: titled(node),
         minimum: limit("min"),
@@ -240,7 +320,7 @@ fn axis(node: Node<'_, '_>) -> Axis {
         step: value(node, "majorUnit").and_then(number).filter(|step| *step > 0.0),
         logarithmic: limit("logBase").is_some(),
         reversed: scaling.and_then(|scaling| value(scaling, "orientation")) == Some("maxMin"),
-        percent: format.contains('%'),
+        format: format(code),
         grid: child(node, C, "majorGridlines").is_some(),
     }
 }
@@ -341,6 +421,26 @@ fn date(day: i64) -> (i64, i64, i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_formats_of_office_say_how_a_number_is_written() {
+        let plain = Format::default();
+        assert_eq!(format("General"), plain);
+        assert_eq!(format(""), plain);
+        let two = Format { digits: Some((2, 2)), ..plain.clone() };
+        assert_eq!(format("0.00"), two);
+        assert_eq!(format("#,##0.00"), Format { thousands: true, ..two.clone() });
+        assert_eq!(format("0.0#"), Format { digits: Some((1, 2)), ..plain.clone() });
+        assert_eq!(format("0.00E+00"), plain);
+        assert_eq!(format("0.0%"), Format { digits: Some((1, 1)), percent: true, ..plain.clone() });
+        let whole = Format { digits: Some((0, 0)), ..plain.clone() };
+        assert_eq!(format("#,##0_);[Red](#,##0)"), Format { thousands: true, ..whole.clone() });
+        let money = Format { before: "$".into(), thousands: true, ..whole.clone() };
+        assert_eq!(format("\"$\"#,##0"), money);
+        assert_eq!(format("[$$-409]#,##0"), money);
+        assert_eq!(format("0,,\" M\""), Format { thousandths: 2, after: " M".into(), ..whole.clone() });
+        assert_eq!(format("0\\ \"km\""), Format { after: " km".into(), ..whole });
+    }
 
     #[test]
     fn days_of_office_are_dates() {

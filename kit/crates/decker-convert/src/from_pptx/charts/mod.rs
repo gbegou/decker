@@ -62,8 +62,8 @@ struct Axis {
     logarithmic: bool,
     /// Whether it runs from its end to its start.
     reversed: bool,
-    /// Whether its numbers are shares, written as percentages.
-    percent: bool,
+    /// How its numbers are written.
+    format: Format,
     /// Whether lines cross the chart at its marks.
     grid: bool,
 }
@@ -132,8 +132,17 @@ struct Series {
     marks: bool,
     /// Whether its line is curved.
     smooth: bool,
-    /// Whether its values are written on it: as shares, or as they are.
-    written: Option<Written>,
+    /// The values written on it: all in one way, or some points in ways of their own.
+    marks_of_values: Vec<Marks>,
+}
+
+/// Values written on some points of a series, all in the same way.
+#[derive(Debug, Clone, PartialEq)]
+struct Marks {
+    /// The points, by their ranks.
+    points: Points,
+    /// As shares, or as they are.
+    written: Written,
     /// How the numbers are written.
     format: Format,
     /// On which side of its point a value is written, by the letter of Office (`t`, `ctr`, `outEnd`); empty for the
@@ -141,22 +150,41 @@ struct Series {
     side: String,
 }
 
+/// Points of a series, by their ranks from 0.
+#[derive(Debug, Clone, PartialEq)]
+enum Points {
+    /// All but these.
+    AllBut(Vec<usize>),
+    /// These only.
+    Only(Vec<usize>),
+}
+
 /// How a chart writes its numbers.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 struct Format {
     /// As percentages.
     percent: bool,
-    /// Rounded to so many digits after the point; `None` for as many as there are, up to four.
-    digits: Option<u8>,
+    /// The fewest digits after the point, and the most; `None` for as many as there are, up to four.
+    digits: Option<(u8, u8)>,
+    /// Whether a comma stands before each three digits.
+    thousands: bool,
+    /// How many times the number is divided by a thousand before it is written.
+    thousandths: u8,
+    /// The words before the number: a currency.
+    before: String,
+    /// Those after it: a unit. The `%` of a percentage is not in it.
+    after: String,
 }
 
 /// How the values of a series are written on it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Written {
     /// As percentages of the whole.
     Shares,
     /// As they are.
     Values,
+    /// Words typed in the place of the value.
+    Words(String),
 }
 
 /// The source of a Typst element that draws the chart of the part `part`, in a box of

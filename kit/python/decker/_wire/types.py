@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "1fa7a3103e21c338"
+SCHEMA_FINGERPRINT = "598181a0f82eb0fc"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -7017,6 +7017,7 @@ class Table(t.TypedDict):
 
 class _TableBox_Optional(t.TypedDict, total=False):
     heights: t.List[float]
+    rtl: bool
     size: t.Optional[float]
     stroke: t.Optional["Stroke"]
 

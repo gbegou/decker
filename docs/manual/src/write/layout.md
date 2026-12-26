@@ -36,7 +36,8 @@ of citations. A field left empty keeps what the layout says.
 
 The fonts of decker have the Latin, Greek and Cyrillic letters. Other scripts (Japanese, Arabic, an emoji) are printed with
 a font of your computer, and a note names it: put the file of that font in the `fonts` folder of the document to
-get the same pages everywhere. A warning lists the characters that no font has.
+get the same pages everywhere. A warning lists the characters that no font has, and those of Arabic when there is only the font
+of code for them, whose letters are all as wide.
 
 Useful ones:
 

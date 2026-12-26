@@ -123,6 +123,9 @@ pub struct TableBox {
     /// needs more takes it.
     #[serde(default)]
     pub heights: Vec<f64>,
+    /// Whether its first column is at the right, as in a text in Arabic or Hebrew.
+    #[serde(default)]
+    pub rtl: bool,
 }
 
 impl TableBox {

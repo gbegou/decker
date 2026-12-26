@@ -15,15 +15,29 @@
 #let values(from, to) = data.map(row => row.slice(from, to + 1).filter(v => v != none)).flatten()
 // The values of the columns `from` to `to` of the table, for bars.
 #let bars(from, to) = data.enumerate().map(((i, row)) => (i, ..row.slice(from, to + 1).map(v => if v == none { 0 } else { v })))
+// A number as it is written: `digits`: the fewest after the point, and the most; `thousands`: with a comma before each
+// three digits; `divided` by a thousand, or a million, first; the words `before` and `after` it.
+#let written(value, digits: (0, 4), thousands: false, divided: 1, percent: false, before: "", after: "") = {
+  let value = float(value) / divided * if percent { 100 } else { 1 }
+  let (whole, ..rest) = str(calc.round(calc.abs(value), digits: digits.last())).split(".")
+  let rest = rest.at(0, default: "")
+  let rest = rest + "0" * calc.max(0, digits.first() - rest.len())
+  if thousands { whole = whole.rev().replace(regex("\\d{3}\\B"), three => three.text + ",").rev() }
+  let shown = whole + if rest != "" { "." + rest }
+  let sign = if value < 0 and shown.contains(regex("[1-9]")) { "\u{2212}" }
+  sign + before + shown + if percent { "%" } + after
+}
+// Whether the row `i` of the table, from 0, is one of `only` (`auto`: all of them) and none of `but`.
+#let picked(i, only: auto, but: ()) = i not in but and (only == auto or i in only)
 // Writes values on the plot: each place is (across, up, value), `side` where the words are from there; `turns`: the
-// other way for a value under 0.
-#let write-values(places, side, digits: 4, percent: false, turns: false) = for (x, y, value) in places {
-  let shown = calc.round(if percent { value * 100 } else { value }, digits: digits)
+// other way for a value under 0; `words`: these, in the place of the value.
+#let write-values(places, side, turns: false, words: none, ..format) = for (x, y, value) in places {
+  let shown = if words == none { written(value, ..format) } else { words }
   let side = if turns and value < 0 { side.inv() } else { side }
   let beside = (
     top: bottom + center, bottom: top + center, right: left + horizon, left: right + horizon, center: center + horizon,
   )
-  let words = pad(2.5pt, text(size: 0.9em)[#shown#if percent [%]])
+  let words = pad(2.5pt, text(size: 0.9em, shown))
   draw.content((x, y), box(width: 0pt, height: 0pt, place(beside.at(repr(side)), words)))
 }
 // The end of an axis with `values`, with room over the highest for the words written there.
@@ -33,8 +47,8 @@
 }
 // Where the values of the column `k` are written, with those of the columns `from` to `to`, side by side (`how` is
 // "apart") or on one another ("stacked", or "shares" of a hundred): at the end of each, or `at` a share of it.
-#let places(from, k, to, how, at: 1, bars: false, across: false) = {
-  data.enumerate().filter(((i, row)) => row.at(k) != none).map(((i, row)) => {
+#let places(from, k, to, how, at: 1, bars: false, across: false, ..rows) = {
+  data.enumerate().filter(((i, row)) => row.at(k) != none and picked(i, ..rows)).map(((i, row)) => {
     let sum(from, to) = row.slice(from, to).filter(v => v != none).sum(default: 0)
     let up = at * row.at(k) + if how == "apart" { 0 } else { sum(from, k) }
     let up = if how == "shares" { 100 * up / calc.max(sum(from, to + 1), 1e-9) } else { up }

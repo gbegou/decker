@@ -127,7 +127,7 @@ impl Job {
         let mut said = said(&done);
         said.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, &files, &document)));
         let apart = engine.letters_apart(&done.compiled);
-        said.extend(letters_said(&apart, |apart| place_in(&document, &apart.missing)));
+        said.extend(letters_said(&apart, |apart| place_in(&document, apart)));
         Whole { number, state, laid: Some(laid(done, document, &before)), said }
     }
 }

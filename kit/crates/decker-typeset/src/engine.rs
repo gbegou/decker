@@ -71,9 +71,9 @@ pub struct Engine {
     /// Typst's standard library: its functions and values.
     library: LazyHash<Library>,
     /// The list of the fonts, by family and style.
-    book: LazyHash<FontBook>,
+    pub(crate) book: LazyHash<FontBook>,
     /// The fonts themselves, in the order of the list.
-    fonts: Vec<Font>,
+    pub(crate) fonts: Vec<Font>,
     /// decker's template: the Typst functions the source of a document calls.
     template: Source,
     /// decker's template for presentations.
@@ -230,7 +230,7 @@ impl Engine {
     fn found_letters(&self, compiled: &Result<Compiled, CompileError>) -> bool {
         let Ok(compiled) = compiled else { return false };
         let missing = missing_letters(compiled);
-        !missing.is_empty() && self.borrowed().look_for(&missing, &self.book)
+        !missing.is_empty() && self.borrowed().look_for(&missing, &self.fonts, &self.book)
     }
 
     /// Whether a font family can be used when typesetting with these files: it is one of

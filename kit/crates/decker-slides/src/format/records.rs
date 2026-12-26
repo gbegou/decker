@@ -640,6 +640,9 @@ pub(super) struct ElementRecord {
     /// Table: the share of its height of each row.
     #[serde(skip_serializing_if = "is_default")]
     pub heights: Vec<f64>,
+    /// Table: whether its first column is at the right.
+    #[serde(skip_serializing_if = "is_default")]
+    pub rtl: bool,
     /// Table: the cells with a color.
     #[serde(skip_serializing_if = "is_default")]
     pub fills: Vec<FillRecord>,

@@ -129,7 +129,7 @@ fn of_element(element: &Element) -> Option<u32> {
         ElementKind::Picture(one) => one.opacity.map(|_| super::FORMAT).or(one.plate.map(|_| THEMED)),
         ElementKind::Text(text_box) => numbered(&text_box.body),
         ElementKind::Shape(shape) => numbered(&shape.body),
-        ElementKind::Table(table) => (!table.heights.is_empty()).then_some(super::FORMAT),
+        ElementKind::Table(table) => (table.rtl || !table.heights.is_empty()).then_some(super::FORMAT),
         ElementKind::Group(group) => group.elements.iter().map(of_element).max().flatten(),
         _ => None,
     };
@@ -420,6 +420,7 @@ fn table_record(table_box: &TableBox, common: ElementRecord) -> ElementRecord {
         stroke: stroke(&table_box.stroke),
         size: table_box.size,
         heights: table_box.heights.clone(),
+        rtl: table_box.rtl,
         ..common
     }
 }

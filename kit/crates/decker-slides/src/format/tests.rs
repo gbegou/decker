@@ -158,7 +158,7 @@ fn table_box() -> TableBox {
     table.caption = text("The runs");
     let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
     let fills = vec![CellFill { row: 0, column: 1, color: color("#eeeeee").into() }];
-    TableBox { table, fills, stroke, size: Some(14.0), heights: vec![0.25, 0.75] }
+    TableBox { table, fills, stroke, size: Some(14.0), heights: vec![0.25, 0.75], rtl: true }
 }
 
 /// A text of two paragraphs, with most of their fields set.

@@ -18,15 +18,18 @@ use typst::foundations::{Bytes, Regex};
 use typst::layout::{Frame, FrameItem};
 use typst::text::{Coverage, Font, FontBook, FontInfo, TextItem};
 
+use crate::fonts::CODE_FONT;
 use crate::source::quoted;
 use crate::{Compiled, Engine};
 
 /// The families tried first, whatever else has the letter: those systems come with, made for reading.
 /// Noto is Linux's, then those of Windows and of macOS.
-const KNOWN: [&str; 18] = [
+const KNOWN: [&str; 23] = [
     "Noto Naskh Arabic",
     "Amiri",
+    "Noto Sans Arabic",
     "Noto Serif Hebrew",
+    "Noto Sans Hebrew",
     "Noto Serif Devanagari",
     "Noto Serif Thai",
     "Noto Color Emoji",
@@ -36,7 +39,10 @@ const KNOWN: [&str; 18] = [
     "Nirmala UI",
     "Leelawadee UI",
     "Apple Color Emoji",
+    "Sakkal Majalla",
     "Geeza Pro",
+    "Al Nile",
+    "Times New Roman",
     "Arial Hebrew",
     "Kohinoor Devanagari",
     "Thonburi",
@@ -62,6 +68,8 @@ pub(crate) struct Borrowed {
     fonts: Vec<(Font, FontInfo)>,
     /// The letters looked for, found or not.
     asked: BTreeSet<char>,
+    /// The letters only decker's font of code has: no font of the computer does.
+    spaced: BTreeSet<char>,
     /// The fonts of the computer; `None` until a letter is missing.
     computer: Option<Database>,
 }
@@ -73,8 +81,11 @@ impl Borrowed {
     }
 
     /// Looks for fonts of the computer with these letters, those that were not asked yet. `own` are
-    /// decker's fonts. Whether a font was found.
-    pub(crate) fn look_for(&mut self, letters: &BTreeSet<char>, own: &FontBook) -> bool {
+    /// decker's fonts, and `told` what is said of them. Whether a font was found.
+    ///
+    /// Of its font of code, whose letters are all as wide, decker does not say that it has Arabic
+    /// ([`crate::fonts::told`]): it is for a computer without any other.
+    pub(crate) fn look_for(&mut self, letters: &BTreeSet<char>, own: &[Font], told: &FontBook) -> bool {
         let mut wanted: BTreeSet<char> =
             letters.difference(&self.asked).copied().filter(|letter| !is_private(*letter)).collect();
         if wanted.is_empty() {
@@ -87,10 +98,19 @@ impl Borrowed {
             log::info!("{} fonts on this computer", computer.len());
             computer
         });
-        let found = fonts_with(computer, &mut wanted);
+        let mut found = fonts_with(computer, &mut wanted);
+        for font in own {
+            let has: Vec<char> =
+                wanted.iter().copied().filter(|one| font.info().coverage.contains(*one as u32)).collect();
+            if !has.is_empty() && !crate::fonts::is_for_formulas(&font.info().family) {
+                self.spaced.extend(has);
+                found.push(font.clone());
+            }
+        }
+        wanted.retain(|letter| !self.spaced.contains(letter));
         log::info!("{} fonts borrowed; letters no font has: {wanted:?}", found.len());
         let known: HashSet<u32> =
-            (0..).map_while(|index| own.info(index)).flat_map(|info| info.coverage.iter()).collect();
+            (0..).map_while(|index| told.info(index)).flat_map(|info| info.coverage.iter()).collect();
         let any = !found.is_empty();
         self.fonts.extend(found.into_iter().map(|font| {
             let mut info = font.info().clone();
@@ -183,10 +203,12 @@ fn face(fonts: &Database, family: &str, weight: u16) -> Option<Font> {
 pub struct LettersApart {
     /// Those no font has: they are printed as empty boxes.
     pub missing: BTreeSet<char>,
-    /// The first page with one of them, counted from 0.
+    /// The first page with one of them, or of those in [`LettersApart::spaced`], counted from 0.
     pub page: Option<usize>,
     /// Those printed with a font of the computer, by the family of that font.
     pub borrowed: BTreeMap<String, BTreeSet<char>>,
+    /// Those printed with decker's font of code, whose letters are all as wide, for want of another.
+    pub spaced: BTreeSet<char>,
 }
 
 impl Engine {
@@ -194,6 +216,7 @@ impl Engine {
     /// send the file.
     pub fn letters_apart(&self, compiled: &Compiled) -> LettersApart {
         let families: HashSet<String> = self.borrowed().fonts.iter().map(|(_, info)| info.family.clone()).collect();
+        let spaced = self.borrowed().spaced.clone();
         let mut found = LettersApart::default();
         each_text(compiled, &mut |page, text| {
             // Asked once for a piece of text: a long document has a million letters.
@@ -203,6 +226,11 @@ impl Engine {
                     found.missing.insert(letter);
                     found.page.get_or_insert(page);
                 } else if let Some(family) = family.filter(|_| !self.has_letter(letter)) {
+                    if spaced.contains(&letter) {
+                        found.spaced.insert(letter);
+                        found.page.get_or_insert(page);
+                        continue;
+                    }
                     found.borrowed.entry(family.clone()).or_default().insert(letter);
                 }
             }
@@ -216,8 +244,7 @@ const TEXT_FONT: &str = "Libertinus Serif";
 
 impl Engine {
     /// The characters of another script than that of [`TEXT_FONT`], by the family of the font they
-    /// are printed with: one of the computer, or one of decker's that has them by chance (Arabic is
-    /// in that of code). Typst alone would look for its own. Marks, and what joins characters in one
+    /// are printed with: one of the computer, or one of decker's. Typst alone would look for its own. Marks, and what joins characters in one
     /// sign, are left out: they go with what is before them ([`rules`]).
     pub(crate) fn letters_of_others(&self, compiled: &Compiled) -> BTreeMap<String, BTreeSet<char>> {
         let borrowed: HashSet<String> = self.borrowed().fonts.iter().map(|(_, info)| info.family.clone()).collect();
@@ -230,7 +257,7 @@ impl Engine {
             let own: BTreeSet<char> = signs
                 .flat_map(str::chars)
                 .filter(|letter| !letter.is_ascii() && !follows(*letter))
-                .filter(|letter| match is_borrowed {
+                .filter(|letter| match is_borrowed || family == CODE_FONT {
                     true => !self.has_letter(*letter),
                     false => {
                         is_of_a_script(*letter)
@@ -260,7 +287,9 @@ impl Engine {
 
     /// Whether a font is one of the computer.
     pub(crate) fn is_borrowed(&self, family: &str) -> bool {
-        self.borrowed().fonts.iter().any(|(_, info)| info.family == family)
+        // Decker's font of code can stand for one of them.
+        self.book.select_family(&family.to_lowercase()).next().is_none()
+            && self.borrowed().fonts.iter().any(|(_, info)| info.family == family)
     }
 }
 
@@ -283,15 +312,29 @@ fn follows(letter: char) -> bool {
 /// The rules of a source that name the fonts borrowed, each for its letters only.
 ///
 /// A rule for the letters rather than one font more in the lists: it holds in titles, in code and on
-/// slides, which each have fonts of their own.
+/// slides, which each have fonts of their own. Letters that the font of code printed in code, and another
+/// elsewhere, are left to it there.
 pub(crate) fn rules(borrowed: &BTreeMap<String, BTreeSet<char>>) -> String {
     if borrowed.is_empty() {
         return String::new();
     }
     let mut out = String::from("// Other scripts, each with the font decker printed it with.\n");
+    let in_code = borrowed.get(CODE_FONT);
     for (family, letters) in borrowed {
+        let elsewhere = |letter: &char| borrowed.iter().any(|(other, has)| other != CODE_FONT && has.contains(letter));
+        if family == CODE_FONT && letters.iter().all(elsewhere) {
+            continue;
+        }
+        let but_in_code = family != CODE_FONT && in_code.is_some_and(|code| !code.is_disjoint(letters));
         let letters = quoted(&format!("(?:[{}]{FOLLOWING}*)+", ranges(letters)));
-        out.push_str(&format!("#show regex({letters}): set text(font: {})\n", quoted(family)));
+        let family = quoted(family);
+        out.push_str(&if but_in_code {
+            let code = quoted(&CODE_FONT.to_lowercase());
+            let is_code = format!("(text.font,).flatten().first() == {code}");
+            format!("#show regex({letters}): it => context if {is_code} {{ it }} else {{ text(font: {family}, it) }}\n")
+        } else {
+            format!("#show regex({letters}): set text(font: {family})\n")
+        });
     }
     out.push('\n');
     out
@@ -371,14 +414,14 @@ mod tests {
         // An engine without fonts for formulas, and the letter "𝔸", which only these have.
         let mut borrowed = Borrowed { computer: Some(computer()), ..Borrowed::default() };
         let letters = BTreeSet::from(['𝔸', '\u{10fffd}']);
-        assert!(borrowed.look_for(&letters, &FontBook::new()));
+        assert!(borrowed.look_for(&letters, &[], &FontBook::new()));
         assert!(borrowed.fonts.iter().any(|(_, info)| info.coverage.contains('𝔸' as u32)));
-        assert!(!borrowed.look_for(&letters, &FontBook::new()), "asked already");
+        assert!(!borrowed.look_for(&letters, &[], &FontBook::new()), "asked already");
         // What decker's own fonts have is not said of a borrowed one.
         let mut borrowed = Borrowed { computer: Some(computer()), ..Borrowed::default() };
         let own =
             FontBook::from_fonts(&Font::iter(Bytes::new(typst_assets::fonts().next().unwrap())).collect::<Vec<_>>());
-        borrowed.look_for(&letters, &own);
+        borrowed.look_for(&letters, &[], &own);
         assert!(borrowed.fonts.iter().all(|(_, info)| !info.coverage.contains('a' as u32)));
     }
 
@@ -406,8 +449,32 @@ mod tests {
         let apart = engine.letters_apart(&compiled);
         assert_eq!(
             apart,
-            LettersApart { missing: BTreeSet::from(['\u{10fffd}']), page: Some(0), borrowed: BTreeMap::new() }
+            LettersApart { missing: BTreeSet::from(['\u{10fffd}']), page: Some(0), ..LettersApart::default() }
         );
+    }
+
+    #[test]
+    fn arabic_is_printed_with_the_font_of_code_only_when_there_is_no_other() {
+        let letters: BTreeSet<char> = "معادلات،".chars().collect();
+        // A computer without fonts: decker's font of code lends its own, which is said.
+        let engine = Engine::new();
+        engine.borrowed().computer = Some(Database::new());
+        let compiled = engine.compile("Navier معادلات،", &Files::none()).unwrap();
+        let apart = engine.letters_apart(&compiled);
+        assert_eq!((apart.spaced, apart.missing), (letters.clone(), BTreeSet::new()));
+        assert!(apart.borrowed.is_empty(), "it is no font of the computer: {:?}", apart.borrowed);
+        // One with a font for reading Arabic, here decker's font of code under another name.
+        let mut computer = computer();
+        let faces: Vec<FaceInfo> =
+            computer.faces().filter(|one| one.post_script_name == "DejaVuSansMono").cloned().collect();
+        for mut face in faces {
+            face.families = vec![(String::from("Amiri"), fontdb::Language::English_UnitedStates)];
+            computer.remove_face(face.id);
+            computer.push_face_info(face);
+        }
+        let mut borrowed = Borrowed { computer: Some(computer), ..Borrowed::default() };
+        assert!(borrowed.look_for(&letters, &engine.fonts, &engine.book));
+        assert!(borrowed.spaced.is_empty() && borrowed.fonts.len() == 1);
     }
 
     #[test]

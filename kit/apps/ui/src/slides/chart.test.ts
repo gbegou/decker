@@ -22,7 +22,7 @@ const FILES: Record<string, string> = import.meta.glob("../../../../crates/decke
 const { process } = globalThis as { process?: { env: Record<string, string | undefined> } };
 const writing = process?.env["DECKER_GOLDEN"] === "write";
 const { writeFileSync } = await import(/* @vite-ignore */ ["node", "fs"].join(":"));
-const NAMES = ["columns", "labels", "second_axis", "stacked", "points", "pie", "radar"];
+const NAMES = ["columns", "labels", "second_axis", "stacked", "points", "pie", "radar", "single", "single_slices"];
 
 const source = (name: string) => FILES[`${SAMPLES}/${name}.typ`] ?? "";
 const ink = (used: Ink[]): Ink => nextInk(used, null);
@@ -112,6 +112,17 @@ describe("the changes of a chart", () => {
     const labels = kept("labels-series", withSeries(sample("labels"), 0, ink));
     expect(labels.match(/\bplaces\(\d+, \d+, \d+/g)).toEqual(["places(1, 1, 3", "places(1, 2, 3", "places(1, 3, 3"]);
     expect(takesSeries(sample("pie"))).toBe(false);
+  });
+
+  it("keep the values written on single points with their rows", () => {
+    const more = kept("single-row", withRow(sample("single"), 0, ink));
+    expect(more).toContain("but: (2, 3,)");
+    expect(more).toContain("only: (3,)");
+    const less = kept("single-less", withoutRow(sample("single"), 2));
+    expect(less).toContain("but: (1,)");
+    expect(less).toContain("only: ()");
+    expect(kept("single_slices-less", withoutRow(sample("single_slices"), 0))).toContain("only: (1,)");
+    expect(writeChart(withoutRow(withRow(sample("single"), 0, ink), 1))).toBe(source("single"));
   });
 
   it("take a series out of the drawing", () => {

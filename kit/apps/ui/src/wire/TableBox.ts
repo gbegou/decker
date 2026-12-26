@@ -28,4 +28,8 @@ size: number | null,
  * The height of each row, as a share of the table's; empty for rows as high as one another. A row whose text
  * needs more takes it.
  */
-heights: Array<number>, };
+heights: Array<number>, 
+/**
+ * Whether its first column is at the right, as in a text in Arabic or Hebrew.
+ */
+rtl: boolean, };

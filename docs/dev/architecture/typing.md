@@ -275,7 +275,8 @@ What `decker-typeset` does, in the order of its modules:
    that is not carried is refused with a message, never fetched.
    One thing comes from the computer: a letter that none of decker's fonts has (Japanese, Arabic, an emoji) is
    printed with a font of the system, for this letter alone, and the person is told (`src/borrowed.rs`).
-   The letters of Hindi in the font of formulas do not count: it cannot join them into words (`src/fonts.rs`).
+   The letters of Hindi in the font of formulas do not count: it cannot join them into words (`src/fonts.rs`). Nor do those of
+   Arabic in the font of code, all as wide: they are for code, and for a computer that has no other.
    `definitions.typ` is imported by the source (`#import "definitions.typ": *`) and its
    module is handed to `decker.styled-block` and `decker.styled-text`, which call the
    function named like the style. When Typst refuses one of these files outside a block,

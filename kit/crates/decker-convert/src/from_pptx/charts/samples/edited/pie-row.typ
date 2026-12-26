@@ -11,7 +11,8 @@
   #text(size: 1.2em, weight: "bold", top-edge: "ascender", "Speeds")
 
   #if data.sum(default: 0) > 0 { canvas(chart.piechart(
-    data,
+    data.enumerate().map(((i, value)) => (value, i)),
+    value-key: 0, label-key: 1,
     radius: 2.63,
     inner-radius: 0,
     slice-style: colors,

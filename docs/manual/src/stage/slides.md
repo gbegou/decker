@@ -30,7 +30,7 @@ For a numbered list, choose **Numbers** in the panel: 1. 2. 3., a) b) c), and ot
 before it, at its own level. To start elsewhere than at 1, type the **First number** of the point.
 
 Arabic and Hebrew are written from the right: the first letter of a paragraph says which way it goes. When a paragraph in Arabic starts
-with a name or a number, set its **Text direction** in the panel.
+with a name or a number, set its **Text direction** in the panel. A table has **Right-to-left columns**: its first column is then at the right.
 
 The Format menu has the same styles as decker Write, with the same keys: superscript, highlight, color, links.
 

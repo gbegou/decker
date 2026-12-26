@@ -42,13 +42,15 @@ is written, for the owner to send or not.
   them). In PowerPoint: pattern fills drawn as coarse checks, the texture of a theme's background (a picture in
   two colors) and its capitals (`cap="all"`) missing; a shape other than a rectangle, a disk or a round
   rectangle filled with a picture (its corners show); the heads of an arc; the words of a shape that is not a rectangle, which
-  PowerPoint puts in a part of its frame; the values written on some points only of a chart. To check in PowerPoint: the size of
+  PowerPoint puts in a part of its frame. To check in PowerPoint: the size of
   the circles of a gradient, which the Open XML text does not say (ours reach the farthest corner).
 - Papers exported to LaTeX: a drawing in TikZ, kept beside the document, has to be typeset by hand into its PDF; MNRAS prints no
   footnote of a title (said at the export).
-- Text written from right to left: its paragraphs are, in Stage (first strong letter, or the direction set), with the caret and the arrows, and both
-  ways with PowerPoint. Left: the columns of a table from the right (`rtl` of a table), a font with Arabic among
-  those that come with decker (its letters are taken from the font of code, joined but spaced), and a Write document whose language is one of them.
+- Arabic: none of decker's fonts for reading has it (Hebrew is in Libertinus Serif). It is printed with a font of the computer,
+  and where there is none with the letters of code, which is said. To have the same pages everywhere one could come with
+  decker, **for the owner to decide**; both are under the SIL Open Font License 1.1, as Fira Sans is. Noto Naskh Arabic: 357 kB for the
+  regular and the bold (85 kB each once compressed), drawn for screens, good on slides. Amiri: 1.2 MB for the two (257 kB each
+  compressed), 2.5 MB with its italics, in the manner of printed books, better in a paper.
 - Figures at the top of a column, in a document where another spans the columns: they stay where
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `eplbib`, the BibTeX style of EPL, was not at hand: the class `epl2` was tried, the list of references of a paper

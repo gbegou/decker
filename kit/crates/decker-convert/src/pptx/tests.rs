@@ -171,7 +171,7 @@ fn figures(presentation: &mut Presentation, slide: &Container) {
     table.columns[1].align = Align::Right;
     let fills = vec![CellFill { row: 0, column: 0, color: color(0xdd, 0xee, 0xff).into() }];
     let stroke = Some(Stroke { color: color(0, 0, 0).into(), width: 1.0 });
-    let table = TableBox { table, fills, stroke, size: Some(18.0), heights: vec![0.25, 0.75] };
+    let table = TableBox { table, fills, stroke, size: Some(18.0), heights: vec![0.25, 0.75], rtl: true };
     let attrs = ElementAttrs { rect: Rect::new(520.0, 260.0, 300.0, 80.0), ..ElementAttrs::default() };
     presentation.push_element(slide, attrs, ElementKind::Table(table));
     let formula = Formula {

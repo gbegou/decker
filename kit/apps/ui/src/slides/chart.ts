@@ -65,6 +65,19 @@ export const withSeriesName = (chart: Chart, series: number, name: string): Char
 /** The chart with another color for a series or a slice. */
 export const withInk = (chart: Chart, rank: number, ink: Ink): Chart => ({ ...chart, colors: changed(chart.colors, rank, ink) });
 
+/** The rows whose values are written in a way of their own, by their ranks from 0: `only: (0, 2,)`, `but: (1,)`. */
+const PICKED = /\b(only|but): \(((?:\d+, ?)*)\)/g;
+
+/** What is around the lists of a chart whose rows have other ranks; `null` for one that is gone. */
+function aroundRows(chart: Chart, row: (old: number) => number | null): Chart["around"] {
+  const [head, colors, data, drawing] = chart.around;
+  const moved = drawing.replace(PICKED, (_, what: string, ranks: string) => {
+    const kept = [...ranks.matchAll(/\d+/g)].map((found) => row(+found[0])).filter((rank) => rank !== null);
+    return `${what}: (${kept.map((rank) => `${rank},`).join(" ")})`;
+  });
+  return [head, colors, data, moved];
+}
+
 /** The chart with a row more, after a rank; a color is asked for when it is a slice. */
 export function withRow(chart: Chart, after: number, ink: (used: Ink[]) => Ink): Chart {
   const blank: Row = { name: "", values: Array.from({ length: columns(chart) }, () => (chart.filled ? 0 : null)) };
@@ -72,14 +85,15 @@ export function withRow(chart: Chart, after: number, ink: (used: Ink[]) => Ink):
   const row = chart.shape === "points" ? (chart.rows[Math.max(after, 0)] ?? { name: "", values: blank.values.map(() => 0) }) : blank;
   const rows = inserted(chart.rows, after + 1, row);
   const colors = chart.shape === "slices" ? inserted(chart.colors, after + 1, ink(chart.colors)) : chart.colors;
-  return { ...chart, rows, colors };
+  return { ...chart, rows, colors, around: aroundRows(chart, (old) => (old > after ? old + 1 : old)) };
 }
 
 /** The chart without a row. */
 export function withoutRow(chart: Chart, row: number): Chart {
   if (chart.rows.length <= fewestRows(chart)) return chart;
   const colors = chart.shape === "slices" ? removed(chart.colors, row) : chart.colors;
-  return { ...chart, rows: removed(chart.rows, row), colors };
+  const around = aroundRows(chart, (old) => (old === row ? null : old > row ? old - 1 : old));
+  return { ...chart, rows: removed(chart.rows, row), colors, around };
 }
 
 /** The ranges of columns a drawing speaks of: `bars(1, 3)`. */

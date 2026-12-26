@@ -91,6 +91,7 @@ export const inspect = {
   "inspect.flipVertical": label("Flip vertical"),
   "inspect.table": heading("Table"),
   "inspect.headerRows": label("Header rows"),
+  "inspect.columnsFromRight": label("Right-to-left columns"),
   "inspect.textSize": label("Text size (pt)"),
   "inspect.rules": label("Cell borders"),
   "inspect.rows": status("Rows: {count}"),

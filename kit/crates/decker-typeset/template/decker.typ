@@ -630,6 +630,9 @@
 
   set text(size: words-of-text.size, lang: meta.language, region: meta.at("region", default: none), hyphenate: words-of-text.hyphenate)
   set text(font: words-of-text.fonts) if words-of-text.fonts.len() > 0
+  // All the letters of a line are said to be as high in a language written from the right: those of Arabic are higher
+  // than the sign or the number of a point of a list, which would stand above its line.
+  set text(top-edge: 0.75em) if lower(meta.language).split("-").first() in ("ar", "ckb", "dv", "fa", "he", "ps", "ug", "ur", "yi")
   set par(
     justify: words-of-text.justify,
     leading: words-of-text.leading * 1em,

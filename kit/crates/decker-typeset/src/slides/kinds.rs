@@ -197,6 +197,9 @@ impl Writer<'_> {
             let heights = table_box.heights.iter().map(|height| Value::Float(*height));
             call = call.named("heights", Value::Array(heights.collect()));
         }
+        if table_box.rtl {
+            call = call.named("rtl", true);
+        }
         if !table.caption.is_empty() {
             call = call.named("caption", self.text(&table.caption, id, Part::Caption));
         }

@@ -97,6 +97,7 @@ export const TABLE: Group[] = [
     title: "inspect.table",
     fields: [
       { kind: "number", path: "table.header_rows", words: "inspect.headerRows", min: 0, max: 30 },
+      { kind: "check", path: "rtl", words: "inspect.columnsFromRight" },
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
       { kind: "stroke", path: "stroke", words: "inspect.rules" },
     ],

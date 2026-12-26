@@ -266,3 +266,20 @@ fn a_paragraph_may_say_which_way_it_goes() {
     assert!(x(0, 1) > RECT.x + RECT.width / 2.0, "at the right of the box");
     assert!(x(1, 1) < x(1, 8) && x(1, 1) < RECT.x + 50.0, "without a word of the file it starts at the left");
 }
+
+#[test]
+fn a_table_may_start_at_the_right() {
+    let mut table = Table::new(1, 2);
+    table.rows[0] = vec![Text::plain("first"), Text::plain("ثان")];
+    let boxed = TableBox { table, rtl: true, ..TableBox::default() };
+    let (presentation, slide, id) = one(ElementKind::Table(boxed), 0.0);
+    let found = letters(&presentation, slide);
+    let x = |column, offset| {
+        let part = Part::Cell { row: 0, column };
+        found.element(id).unwrap().caret(&Position { element: id, part, offset }).unwrap().x
+    };
+    let middle = RECT.x + RECT.width / 2.0;
+    assert!(x(0, 0) > middle && x(1, 0) < middle, "the first column is at the right");
+    assert!(x(0, 0) < x(0, 1), "its text goes its own way");
+    assert!(x(1, 0) > x(1, 1));
+}

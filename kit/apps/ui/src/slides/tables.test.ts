@@ -10,6 +10,7 @@ const box = (merges: Table["merges"] = []): TableBox => ({
   stroke: null,
   size: null,
   heights: [],
+  rtl: false,
 });
 
 test("the cell of the caret is found, and no other text's", () => {

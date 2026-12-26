@@ -184,6 +184,8 @@ fn samples() -> Vec<(&'static str, String)> {
             format!("<c:barChart><c:barDir val=\"col\"/>{two}{marks}{IDS}</c:barChart>{AXES}")
         }),
         ("pie", format!("<c:pieChart>{one}</c:pieChart>")),
+        ("single", format!("<c:lineChart>{}{IDS}</c:lineChart>{AXES}", single(&["1234.5", "2", "3000"]))),
+        ("single_slices", format!("<c:pieChart>{}</c:pieChart>", single(&["1234.5", "2", "3000"]))),
         ("radar", format!("<c:radarChart>{two}{IDS}</c:radarChart>{AXES}")),
     ]
     .map(|(name, plots)| (name, source(&part(&plots))))
@@ -236,7 +238,7 @@ fn values_are_written_on_bars_and_by_points() {
     };
     let text = source(&bars("clustered", "col", ""));
     assert!(
-        text.contains("places(1, 1, 2, \"apart\", bars: true), top, digits: 1, percent: true, turns: true)"),
+        text.contains("places(1, 1, 2, \"apart\", bars: true), top, digits: (1, 1), percent: true, turns: true)"),
         "{text}"
     );
     assert!(text.contains("places(1, 2, 2, \"apart\", bars: true), top, turns: true)"), "{text}");
@@ -257,6 +259,46 @@ fn values_are_written_on_bars_and_by_points() {
         assert!(text.contains("write-values("), "{text}");
         draws(&text);
     }
+}
+
+/// A series whose third value is written in bold words, whose second is not, and the others as money.
+fn single(values: &[&str]) -> String {
+    let labels =
+        "<c:dLbls><c:dLbl><c:idx val=\"1\"/><c:delete val=\"1\"/></c:dLbl><c:dLbl><c:idx val=\"2\"/><c:tx><c:rich>\
+                  <a:p><a:r><a:t>The \"top\"</a:t></a:r></a:p></c:rich></c:tx><c:showVal val=\"1\"/></c:dLbl><c:numFmt \
+                  formatCode=\"[$€-407]#,##0.00\" sourceLinked=\"0\"/><c:showVal val=\"1\"/></c:dLbls><c:cat>";
+    series("Run", values).replacen("<c:cat>", labels, 1)
+}
+
+#[test]
+fn a_point_may_have_a_value_of_its_own() {
+    let one = single(&["1234.5", "2", "3000"]);
+    let text = source(&part(&format!("<c:lineChart>{one}{IDS}</c:lineChart>{AXES}")));
+    let usual = "places(1, 1, 1, \"apart\", but: (1, 2,)), right, digits: (2, 2), thousands: true, before: \"€\")";
+    assert!(text.contains(usual), "{text}");
+    assert!(text.contains("places(1, 1, 1, \"apart\", only: (2,)), right, words: \"The \\\"top\\\"\")"), "{text}");
+    draws(&text);
+    let points = one.replace("c:cat>", "c:xVal>").replace("c:val>", "c:yVal>");
+    let points = source(&part(&format!("<c:scatterChart>{points}{IDS}</c:scatterChart>{AXES}")));
+    assert!(points.contains("picked(i, only: (2,))"), "{points}");
+    draws(&points);
+    let pie = source(&part(&format!("<c:pieChart>{one}</c:pieChart>")));
+    assert!(pie.contains("if picked(i, but: (1, 2,)) { written(value, digits: (2, 2)"), "{pie}");
+    draws(&pie);
+}
+
+#[test]
+fn numbers_are_written_as_office_does() {
+    let shown = |number: &str, format: &str| {
+        let asked = format!("{}#assert.eq(written({number}{format}), ", write::NUMBER);
+        move |wanted: &str| assert_eq!(problems(&format!("{asked}\"{wanted}\")")), Vec::<String>::new())
+    };
+    shown("1234567.891", ", digits: (2, 2), thousands: true")("1,234,567.89");
+    shown("-123.4", ", digits: (2, 2), thousands: true, before: \"$\"")("\u{2212}$123.40");
+    shown("0.5", ", digits: (1, 1), percent: true")("50.0%");
+    shown("2500000", ", digits: (1, 1), divided: 1000000, after: \" M\"")("2.5 M");
+    shown("-0.001", ", digits: (0, 2)")("0");
+    shown("7.25", "")("7.25");
 }
 
 #[test]
