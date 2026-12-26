@@ -12,6 +12,8 @@ use decker_text::{
 };
 
 use super::blocks::bookmark;
+use decker_layout::fill;
+
 use super::formula::formula;
 use super::{escape, Writer};
 
@@ -37,7 +39,14 @@ impl Writer<'_> {
                 }
                 InlineKind::Note(note) => {
                     let content = self.text(&note.content, block);
-                    out.push_str(&format!("\\footnote{{{content}}}"));
+                    out.push_str(&match &mut self.title_notes {
+                        Some(notes) => {
+                            notes.push(content.clone());
+                            let own = &self.layout.latex_class.journal().title_block.title_note;
+                            fill(own, &[&content, &notes.len().to_string()])
+                        }
+                        None => format!("\\footnote{{{content}}}"),
+                    });
                 }
                 InlineKind::Citation(citation) => out.push_str(&self.citation(citation)),
                 InlineKind::Reference(reference) => out.push_str(&self.reference(reference)),

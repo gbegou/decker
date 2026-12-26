@@ -66,6 +66,8 @@ preamble = '\newcommand{\x}{}'     # lines after the packages, for what they exp
 
 [title_block]
 form = "listed"                  # "article", "each" or "listed"
+title_note = '\thanks{#1}'       # a footnote of the title, in it (#1 its text, #2 its number); empty for none
+title_note_text = ''             # …or on a line of its own after the title
 author = '#1#2#3'                # the templates: see below
 mark = '\inst{#1}'
 # …

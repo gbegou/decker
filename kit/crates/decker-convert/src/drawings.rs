@@ -106,23 +106,40 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
 /// The document as [`as_pictures`] gives it, without making the pictures: for a text that names them and is
 /// only read. One whose file is not in the folder `from` keeps its name, as there.
 pub(crate) fn named<'a>(document: &'a Document, from: &Path, kind: Kind) -> Cow<'a, Document> {
-    let mut named = Cow::Borrowed(document);
+    renamed(document, |picture| {
+        let file = if picture.is_drawing() { drawing_file(&picture.source) } else { picture.source.clone() };
+        (kind.converts(picture) && from.join(file).is_file()).then(|| drawing_picture(&picture.source, extension(kind)))
+    })
+}
+
+/// The document with the pictures whose PDF is missing named by their PostScript, when it is in the folder `from`: an
+/// import names the PDF Typst needs, which nobody may have made, and LaTeX takes the PostScript.
+pub(crate) fn by_postscript<'a>(document: &'a Document, from: &Path) -> Cow<'a, Document> {
+    renamed(document, |picture| {
+        let stem = picture.source.strip_suffix(".pdf")?;
+        let own = [format!("{stem}.eps"), format!("{stem}.EPS")].into_iter().find(|name| from.join(name).is_file())?;
+        (!from.join(&picture.source).exists()).then_some(own)
+    })
+}
+
+/// A document whose pictures have the names `name` gives them; `None` for one that keeps its own.
+fn renamed(document: &Document, name: impl Fn(&Picture) -> Option<String>) -> Cow<'_, Document> {
+    let mut renamed = Cow::Borrowed(document);
     for block in document.blocks() {
         let BlockKind::Figure(figure) = &block.kind else { continue };
         let mut changed = figure.clone();
-        for picture in changed.pictures.iter_mut().filter(|picture| kind.converts(picture)) {
-            let file = if picture.is_drawing() { drawing_file(&picture.source) } else { picture.source.clone() };
-            if from.join(file).is_file() {
-                picture.source = drawing_picture(&picture.source, extension(kind));
+        for picture in &mut changed.pictures {
+            if let Some(name) = name(picture) {
+                picture.source = name;
             }
         }
         if changed != *figure {
             let set = Operation::SetKind { block: block.id, kind: BlockKind::Figure(changed) };
             // The block is in the document: setting its content cannot fail.
-            let _ = named.to_mut().apply(set);
+            let _ = renamed.to_mut().apply(set);
         }
     }
-    named
+    renamed
 }
 
 /// The ending of the name of a picture of a kind.
@@ -212,6 +229,21 @@ mod tests {
         assert_eq!(files, ["main.tex", "flux.svg.pdf"]);
         assert!(std::fs::read(to.join("flux.svg.pdf")).expect("there").starts_with(b"%PDF"));
         assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+    }
+
+    #[test]
+    fn latex_gets_the_postscript_of_a_picture_whose_pdf_nobody_made() {
+        let (place, from, _) = folder();
+        std::fs::write(from.join("tank.eps"), "%!PS-Adobe-3.0 EPSF-3.0\n").expect("written");
+        let document = decker_doc::format::read("![Tank.](tank.pdf)\n", &BTreeSet::new()).expect("read");
+        let to = place.path().join("latex");
+        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        assert!(written.tex.contains("{tank.eps}"), "{}", written.tex);
+        assert_eq!(files, ["main.tex", "tank.eps"]);
+        assert!(crate::latex::source_to_show(&document, None, &from).0.contains("{tank.eps}"));
+        // Once the PDF is made, it is the picture.
+        std::fs::write(from.join("tank.pdf"), "%PDF-1.7\n").expect("written");
+        assert!(crate::latex::source_to_show(&document, None, &from).0.contains("{tank.pdf}"));
     }
 
     #[test]

@@ -14,6 +14,7 @@ defines = [
 
 [title_block]
 form = "listed"
+title_note = '\thanks{#1}'
 author = '#1#2#3'
 mark = '\inst{#1}'
 email = '\thanks{\email{#1}}'

@@ -16,6 +16,8 @@ not_loaded = ["natbib", "hyperref", "amssymb", "makeidx"]
 
 [title_block]
 form = "each"
+title_note = ''
+title_note_text = '\titlenote{#1}'
 author = '''
 \author{#1}
 #3'''

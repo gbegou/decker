@@ -8,6 +8,7 @@
 
 use std::fmt::Write as _;
 
+use decker_doc::{Diagnostic, Place};
 use decker_layout::{fill, AuthorsForm, TitleBlock};
 
 use super::{escape, Writer};
@@ -16,6 +17,8 @@ use super::{escape, Writer};
 struct Front {
     /// The title; empty for none.
     title: String,
+    /// The notes of the title.
+    notes: Vec<String>,
     /// The date, as the document gives it.
     date: String,
     /// The abstract; empty for none.
@@ -37,6 +40,8 @@ impl Writer<'_> {
         if titled {
             head.push(shape.begin.clone());
             head.push(fill(&shape.title, &[&front.title]));
+            let notes = front.notes.iter().zip(1..);
+            head.extend(notes.map(|(note, rank): (_, usize)| fill(&shape.title_note_text, &[note, &rank.to_string()])));
             head.push(self.people(shape));
             if !shape.date.is_empty() {
                 head.push(fill(&shape.date, &[&escape(&front.date)]));
@@ -68,9 +73,18 @@ impl Writer<'_> {
         let keywords = meta.keywords.iter().map(|word| escape(word)).collect();
         // Their diagnostics, if any, are about the first block: the title is before it.
         let block = self.document.blocks().first().map_or(decker_doc::BlockId(0), |block| block.id);
+        self.title_notes = Some(Vec::new());
         let title = if title.is_empty() { String::new() } else { self.text(&title, block) };
+        let notes = self.title_notes.take().unwrap_or_default();
+        let shape = &self.layout.latex_class.journal().title_block;
+        if !notes.is_empty() && shape.title_note.is_empty() && shape.title_note_text.is_empty() {
+            let message = "The class of this journal prints no footnote of the title: it was left out.";
+            let hint = "Put it in the acknowledgments.";
+            self.diagnostics
+                .push(Diagnostic::warning("latex.title-note", Place::Block(block), message).with_hint(hint));
+        }
         let summary = if summary.is_empty() { String::new() } else { self.text(&summary, block) };
-        Front { title, date, summary, keywords }
+        Front { title, notes, date, summary, keywords }
     }
 
     /// The abstract and the keywords, as the journal places them: one chunk for each,

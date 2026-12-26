@@ -13,6 +13,7 @@ not_loaded = ["natbib"]
 
 [title_block]
 form = "each"
+title_note = '\thanks{#1}'
 author = '''
 \author{#1}
 #3'''

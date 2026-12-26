@@ -11,6 +11,7 @@ two_columns = ["twocolumn"]
 
 [title_block]
 form = "each"
+title_note = '\thanks{#1}'
 author = '''
 \IEEEauthorblockN{#1}
 #3'''

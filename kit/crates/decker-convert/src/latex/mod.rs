@@ -122,6 +122,8 @@ struct Writer<'a> {
     language: String,
     /// The languages already said not to be writable, each is said once.
     unwritten_languages: BTreeSet<String>,
+    /// The notes of the title, while it is written; `None` for any other text.
+    title_notes: Option<Vec<String>>,
     /// What could not be written as it is.
     diagnostics: Vec<Diagnostic>,
     /// The blocks written so far, in the order of the text, when a mark is put at each end of them; `None`
@@ -154,6 +156,7 @@ impl<'a> Writer<'a> {
             languages: BTreeSet::new(),
             language: document.meta.language.clone(),
             unwritten_languages: BTreeSet::new(),
+            title_notes: None,
             diagnostics: Vec::new(),
             marked: None,
         }
@@ -255,6 +258,7 @@ pub fn export_for(
 ) -> Result<(Written, Vec<String>), ConvertError> {
     let mut cleaner = Cleaner::new(&document.meta);
     let shown = crate::anonymous::document(document);
+    let shown = crate::drawings::by_postscript(shown.as_ref(), from);
     let document = shown.as_ref();
     // LaTeX knows no drawing of decker, nor an SVG: each is written as a PDF beside it.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Latex, "latex.drawing");
@@ -327,6 +331,7 @@ pub fn source_to_show(
     from: &Path,
 ) -> (String, Vec<(BlockId, Range<usize>)>) {
     let shown = crate::anonymous::document(document);
+    let shown = crate::drawings::by_postscript(shown.as_ref(), from);
     let document = crate::drawings::named(shown.as_ref(), from, crate::drawings::Kind::Latex);
     let notations = notations.map(spelled);
     let done = prepared(&document, notations.as_ref(), from, &Cleaner::new(&document.meta));
