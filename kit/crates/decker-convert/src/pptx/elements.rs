@@ -14,8 +14,8 @@
 //! (`Requires="a14"`), and with the formulas' sources for the others, as PowerPoint does.
 
 use decker_slides::{
-    Element, ElementKind, Formula, Group, Layout, Outline, Paragraph, PathNode, PlaceholderStyle, Rect, Shape,
-    ShapeKind, TextBody, TextBox, TypstBox, VerticalAlign,
+    Arrowheads, Element, ElementKind, Formula, Group, Layout, Outline, Paragraph, PathNode, PlaceholderStyle, Rect,
+    Shape, ShapeKind, TextBody, TextBox, TypstBox, VerticalAlign,
 };
 use decker_text::{CharStyle, Color, Paint, Text};
 
@@ -215,19 +215,30 @@ impl Writer<'_> {
             ShapeKind::Rectangle => geometry("rect"),
             ShapeKind::Ellipse => geometry("ellipse"),
             ShapeKind::Line | ShapeKind::Arrow => geometry("line"),
-            ShapeKind::Path => path(&shape.path, shape.closed),
+            ShapeKind::Path => path(&shape.path, shape.closed, shape.area),
         };
         // An arrow is a line with a head at its end, or at its start when reversed.
-        let ends = match (shape.kind, shape.reverse) {
-            (ShapeKind::Arrow, false) => "<a:tailEnd type=\"triangle\"/>",
-            (ShapeKind::Arrow, true) => "<a:headEnd type=\"triangle\"/>",
-            _ => "",
+        let heads = match (shape.kind, shape.reverse) {
+            (ShapeKind::Arrow, false) if shape.heads != Arrowheads::Both => Arrowheads::End,
+            (ShapeKind::Arrow, true) if shape.heads != Arrowheads::Both => Arrowheads::Start,
+            (ShapeKind::Arrow, _) => Arrowheads::Both,
+            (ShapeKind::Path, _) if !shape.closed => shape.heads,
+            _ => Arrowheads::None,
+        };
+        let ends = match heads {
+            Arrowheads::None => "",
+            Arrowheads::End => "<a:tailEnd type=\"triangle\"/>",
+            Arrowheads::Start => "<a:headEnd type=\"triangle\"/>",
+            Arrowheads::Both => "<a:headEnd type=\"triangle\"/><a:tailEnd type=\"triangle\"/>",
         };
         // A line and an open path have no inside.
         let inside = if lines || (shape.kind == ShapeKind::Path && !shape.closed) { None } else { shape.fill };
         // The text of a shape is centered both ways unless it says otherwise.
         let centered = aligned(&shape.body, Some(decker_doc::Align::Center), Some(VerticalAlign::Middle));
-        let text = self.body(part, "p:txBody", &centered);
+        let mut text = self.body(part, "p:txBody", &centered);
+        if let Some(area) = shape.area.filter(|_| shape.kind != ShapeKind::Path) {
+            text = text.replacen("<a:bodyPr", &format!("<a:bodyPr{}", insets(area, shape.kind, placed.rect)), 1);
+        }
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{shape_geometry}{}{}</p:spPr>{text}</p:sp>",
             placed.identity(""),
@@ -407,9 +418,27 @@ impl Writer<'_> {
     }
 }
 
+/// The room around the text of a rectangle or an ellipse whose text is in an `area` of it, in shares: that of
+/// PowerPoint around any text, and what is left of the part of the shape PowerPoint puts text in.
+fn insets(area: Rect, kind: ShapeKind, rect: Rect) -> String {
+    let inner = if kind == ShapeKind::Ellipse { (1.0 - std::f64::consts::FRAC_1_SQRT_2) / 2.0 } else { 0.0 };
+    let room = |share: f64, side: f64, usual: f64| {
+        let more = (share - inner) * side;
+        emu(usual + if more.abs() < 0.01 { 0.0 } else { more }).max(0)
+    };
+    format!(
+        " lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\"",
+        room(area.x, rect.width, 7.2),
+        room(area.y, rect.height, 3.6),
+        room(1.0 - area.x - area.width, rect.width, 7.2),
+        room(1.0 - area.y - area.height, rect.height, 3.6)
+    )
+}
+
 /// A path as PowerPoint's own geometry (`a:custGeom`): a move to the first node, then a
-/// line or a curve to each next one, and back to the first when it is closed.
-fn path(nodes: &[PathNode], closed: bool) -> String {
+/// line or a curve to each next one, and back to the first when it is closed. Its text goes in the `area` of it, in
+/// shares; in all of it when it says none.
+pub(super) fn path(nodes: &[PathNode], closed: bool, area: Option<Rect>) -> String {
     let point =
         |x: f64, y: f64| format!("<a:pt x=\"{}\" y=\"{}\"/>", (x * PATH_SPACE).round(), (y * PATH_SPACE).round());
     let mut out = String::new();
@@ -430,8 +459,25 @@ fn path(nodes: &[PathNode], closed: bool) -> String {
         }
     }
     let no_fill = if closed { "" } else { " fill=\"none\"" };
+    // The place of the text is in the units of the shape: guides say it in shares.
+    let (guides, rect) = match area {
+        None => (String::from("<a:gdLst/>"), "<a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/>"),
+        Some(area) => {
+            let guide = |name: &str, side: &str, at: f64| {
+                format!("<a:gd name=\"{name}\" fmla=\"*/ {side} {} 100000\"/>", super::markup::share(at))
+            };
+            let guides = [
+                guide("textLeft", "w", area.x),
+                guide("textTop", "h", area.y),
+                guide("textRight", "w", area.x + area.width),
+                guide("textBottom", "h", area.y + area.height),
+            ];
+            let rect = "<a:rect l=\"textLeft\" t=\"textTop\" r=\"textRight\" b=\"textBottom\"/>";
+            (format!("<a:gdLst>{}</a:gdLst>", guides.concat()), rect)
+        }
+    };
     format!(
-        "<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/><a:pathLst>\
+        "<a:custGeom><a:avLst/>{guides}<a:ahLst/><a:cxnLst/>{rect}<a:pathLst>\
          <a:path w=\"{space}\" h=\"{space}\"{no_fill}>{out}</a:path></a:pathLst></a:custGeom>",
         space = PATH_SPACE
     )

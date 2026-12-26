@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::element::Element;
+use crate::shape::PathNode;
 use crate::style::Stroke;
 use crate::text::TextBody;
 
@@ -28,7 +29,7 @@ pub struct TextBox {
 }
 
 /// The shape a picture is cut to.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Mask {
     /// Its rectangle: nothing is cut.
@@ -39,6 +40,8 @@ pub enum Mask {
     /// Its rectangle with rounded corners, the radius a fraction (0 to 0.5) of the shorter
     /// side.
     Rounded(f64),
+    /// A closed path of its own, in fractions of its rectangle: a star, an arrow, an outline drawn by hand.
+    Path(Vec<PathNode>),
 }
 
 /// A picture placed on a slide.

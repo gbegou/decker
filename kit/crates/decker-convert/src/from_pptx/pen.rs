@@ -16,6 +16,28 @@ pub(super) struct Piece {
     pub stroked: bool,
 }
 
+impl Piece {
+    /// Whether it is filled, and goes around something.
+    pub fn has_inside(&self) -> bool {
+        let curved = self.nodes.iter().any(|node| node.before.is_some() || node.after.is_some());
+        self.filled && (self.nodes.len() > 2 || curved)
+    }
+
+    /// The least and the most of its places, across and down.
+    fn sides(&self) -> [f64; 4] {
+        self.nodes.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |[left, top, right, bottom], node| {
+            let Point { x, y } = node.point;
+            [left.min(x), top.min(y), right.max(x), bottom.max(y)]
+        })
+    }
+
+    /// Whether the rectangle around another path is inside that around this one.
+    pub fn surrounds(&self, other: &Piece) -> bool {
+        let ([left, top, right, bottom], [x, y, to_x, to_y]) = (self.sides(), other.sides());
+        left < x && top < y && to_x < right && to_y < bottom
+    }
+}
+
 /// A pen on a frame, and what it drew.
 #[derive(Debug, Clone)]
 pub(super) struct Pen {

@@ -1,8 +1,10 @@
+import type { ShapeKind } from "../wire/ShapeKind";
+import type { SlideShape } from "../wire/SlideShape";
 import { expect, test } from "vitest";
 import { colorOf, decimalOf, hexOf } from "../document/fields";
 import type { SlideAttrs } from "../wire/SlideAttrs";
 import { en } from "../words/en";
-import { FORMULA, PARAGRAPHS, paragraphChanges, paragraphOf, PICTURE, PLACE, SHAPE, SLIDE, slideChanges, TABLE, TEXT_BOX, TYPST } from "./fields";
+import { FORMULA, PARAGRAPHS, paragraphChanges, paragraphOf, PICTURE, PLACE, SHAPE, shapeFields, SLIDE, slideChanges, TABLE, TEXT_BOX, TYPST } from "./fields";
 
 test("every field of the panels of slides has its words", () => {
   for (const group of [...PLACE, ...TEXT_BOX, ...SHAPE, ...PICTURE, ...TABLE, ...FORMULA, ...TYPST, ...PARAGRAPHS, ...SLIDE]) {
@@ -58,4 +60,29 @@ test("the options of a paragraph are those of the caret's, or of the first selec
   const at = (value: number) => ({ element: 1, part: { type: "Paragraph", value }, offset: 0 });
   const text = (from: number, to: number) => ({ type: "Text", value: { from: at(from), to: at(to) } }) as never;
   expect([paragraphOf(text(2, 2)), paragraphOf(text(3, 1)), paragraphOf({ type: "Nothing" })]).toEqual([2, 1, 0]);
+});
+
+test("only a line that is open asks where its arrowheads are", () => {
+  const shape = (kind: ShapeKind, closed = false): SlideShape => ({
+    kind,
+    closed,
+    fill: null,
+    stroke: null,
+    body: { paragraphs: [], align: null, shrink: false },
+    flip: false,
+    reverse: false,
+    path: [],
+    heads: "none",
+    area: null,
+  });
+  const choices = (of: SlideShape) => {
+    const field = shapeFields(of)
+      .flatMap((group) => group.fields)
+      .find((one) => one.path === "heads");
+    return field?.kind === "choice" ? field.choices.map((choice) => choice.value) : null;
+  };
+  expect(choices(shape("Rectangle"))).toBeNull();
+  expect(choices(shape("Path", true))).toBeNull();
+  expect(choices(shape("Path"))).toEqual(["none", "end", "start", "both"]);
+  expect(choices(shape("Arrow"))).toEqual(["none", "both"]);
 });

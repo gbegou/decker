@@ -40,9 +40,8 @@ is written, for the owner to send or not.
 - Leftovers of the importers: Word's shapes drawn by hand (their text is read), its charts
   of the kinds of Office 2016 (read as pictures) and its EMF pictures (nothing here draws
   them). In PowerPoint: pattern fills drawn as coarse checks, the texture of a theme's background (a picture in
-  two colors) and its capitals (`cap="all"`) missing; a shape other than a rectangle, a disk or a round
-  rectangle filled with a picture (its corners show); the heads of an arc; the words of a shape that is not a rectangle, which
-  PowerPoint puts in a part of its frame. To check in PowerPoint: the size of
+  two colors) and its capitals (`cap="all"`) missing; the line around a picture (that of a shape filled with one is read); a picture repeated to fill a shape (it is stretched); the
+  other heads of a line than a triangle, and their sizes; connectors no longer hold to their shapes. To check in PowerPoint: the size of
   the circles of a gradient, which the Open XML text does not say (ours reach the farthest corner).
 - Papers exported to LaTeX: a drawing in TikZ, kept beside the document, has to be typeset by hand into its PDF; MNRAS prints no
   footnote of a title (said at the export).

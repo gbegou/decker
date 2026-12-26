@@ -8,10 +8,10 @@
 
 use decker_doc::{Align, Crop, Merge, Picture, Table};
 use decker_slides::{
-    CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, LevelStyle, Mask,
-    Outline, Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point, Presentation, Rect,
-    References, Reveal, RevealBy, Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox,
-    TextBody, TextBox, Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
+    Arrowheads, CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout,
+    LevelStyle, Mask, Outline, Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point,
+    Presentation, Rect, References, Reveal, RevealBy, Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke,
+    Style, TableBox, TextBody, TextBox, Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::{Blend, Color, Paint, Stop, Text, Way};
@@ -110,7 +110,12 @@ fn table() -> impl Strategy<Value = TableBox> {
 
 /// A picture placed on a slide.
 fn picture() -> impl Strategy<Value = PictureBox> {
-    let mask = prop_oneof![Just(Mask::Rectangle), Just(Mask::Ellipse), Just(Mask::Rounded(0.25))];
+    let mask = prop_oneof![
+        Just(Mask::Rectangle),
+        Just(Mask::Ellipse),
+        Just(Mask::Rounded(0.25)),
+        Just(Mask::Path(vec![PathNode::default()]))
+    ];
     let crop = proptest::option::of(Just(Crop { left: 1.0, bottom: 2.5, right: 0.0, top: 3.0 }));
     (one_of(&["wave.png", "my fig (1).pdf", ""]), text(), mask, crop, any::<bool>()).prop_map(
         |(source, caption, mask, crop, flip)| PictureBox {
@@ -155,6 +160,8 @@ fn shape() -> impl Strategy<Value = Shape> {
             reverse,
             path,
             closed,
+            heads: if flip { Arrowheads::Both } else { Arrowheads::None },
+            area: closed.then(|| Rect::new(0.25, 0.5, 0.5, 0.25)),
         },
     )
 }

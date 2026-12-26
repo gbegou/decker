@@ -8,6 +8,7 @@ import type { ParagraphChange } from "../wire/ParagraphChange";
 import type { SlideAttrs } from "../wire/SlideAttrs";
 import type { SlideChange } from "../wire/SlideChange";
 import type { SlideParagraph } from "../wire/SlideParagraph";
+import type { SlideShape } from "../wire/SlideShape";
 import type { SlideSelection } from "../wire/SlideSelection";
 import { VISIBILITIES } from "./visibility";
 
@@ -77,6 +78,24 @@ export const SHAPE: Group[] = [
     ],
   },
 ];
+
+/** The panel of a shape: that of any, and where an arrow or a path that is open has its arrowheads. */
+export function shapeFields(shape: SlideShape): Group[] {
+  const arrow = shape.kind === "Arrow";
+  if (!arrow && (shape.kind !== "Path" || shape.closed)) return SHAPE;
+  const choices = arrow
+    ? [
+        { value: "none", words: "heads.one" as const },
+        { value: "both", words: "heads.both" as const },
+      ]
+    : [
+        { value: "none", words: "heads.none" as const },
+        { value: "end", words: "heads.end" as const },
+        { value: "start", words: "heads.start" as const },
+        { value: "both", words: "heads.both" as const },
+      ];
+  return [...SHAPE, { title: "inspect.line", fields: [{ kind: "choice", path: "heads", words: "inspect.heads", choices }] }];
+}
 
 /** A picture: fields of `PictureBox`. */
 export const PICTURE: Group[] = [

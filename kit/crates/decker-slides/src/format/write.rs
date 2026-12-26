@@ -19,7 +19,7 @@ use crate::geometry::{Point, Rect};
 use crate::kinds::{Mask, Outline, PictureBox, TableBox, TextBox, Video};
 use crate::presentation::Presentation;
 use crate::review::{Proposal, Proposed};
-use crate::shape::Shape;
+use crate::shape::{Arrowheads, Shape};
 use crate::slide::Slide;
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody};
@@ -126,7 +126,9 @@ fn of_element(element: &Element) -> Option<u32> {
         numbered.then_some(super::FORMAT)
     };
     let mut needed = match &element.kind {
-        ElementKind::Picture(one) => one.opacity.map(|_| super::FORMAT).or(one.plate.map(|_| THEMED)),
+        ElementKind::Picture(one) if one.opacity.is_some() || matches!(one.mask, Mask::Path(_)) => Some(super::FORMAT),
+        ElementKind::Picture(one) => one.plate.map(|_| THEMED),
+        ElementKind::Shape(shape) if shape.area.is_some() || shape.heads != Arrowheads::None => Some(super::FORMAT),
         ElementKind::Text(text_box) => numbered(&text_box.body),
         ElementKind::Shape(shape) => numbered(&shape.body),
         ElementKind::Table(table) => (table.rtl || !table.heights.is_empty()).then_some(super::FORMAT),
@@ -340,10 +342,11 @@ fn text(text_box: &TextBox, common: ElementRecord) -> ElementRecord {
 /// A picture as written.
 fn picture_box(picture_box: &PictureBox, common: ElementRecord) -> ElementRecord {
     let Picture { source, caption, alt, crop, credit, .. } = &picture_box.picture;
-    let (mask, radius) = match picture_box.mask {
-        Mask::Rectangle => ("", 0.0),
-        Mask::Ellipse => ("ellipse", 0.0),
-        Mask::Rounded(radius) => ("rounded", radius),
+    let (mask, radius, path) = match &picture_box.mask {
+        Mask::Rectangle => ("", 0.0, Vec::new()),
+        Mask::Ellipse => ("ellipse", 0.0, Vec::new()),
+        Mask::Rounded(radius) => ("rounded", *radius, Vec::new()),
+        Mask::Path(nodes) => ("path", 0.0, nodes.iter().map(node).collect()),
     };
     ElementRecord {
         kind: "picture".into(),
@@ -354,6 +357,7 @@ fn picture_box(picture_box: &PictureBox, common: ElementRecord) -> ElementRecord
         crop: crop.map(|crop| [crop.left, crop.bottom, crop.right, crop.top]),
         mask: mask.into(),
         radius,
+        path,
         flip_horizontal: picture_box.flip_horizontal,
         flip_vertical: picture_box.flip_vertical,
         plate: picture_box.plate,
@@ -376,13 +380,13 @@ fn video_record(video: &Video, common: ElementRecord) -> ElementRecord {
     }
 }
 
+/// A node of a path as written.
+fn node(node: &crate::shape::PathNode) -> NodeRecord {
+    NodeRecord { point: point(node.point), before: node.before.map(point), after: node.after.map(point) }
+}
+
 /// A shape as written.
 fn shape_record(shape: &Shape, common: ElementRecord) -> ElementRecord {
-    let node = |node: &crate::shape::PathNode| NodeRecord {
-        point: point(node.point),
-        before: node.before.map(point),
-        after: node.after.map(point),
-    };
     ElementRecord {
         kind: "shape".into(),
         shape: shape.kind,
@@ -395,6 +399,8 @@ fn shape_record(shape: &Shape, common: ElementRecord) -> ElementRecord {
         reverse: shape.reverse,
         path: shape.path.iter().map(node).collect(),
         closed: shape.closed,
+        heads: shape.heads,
+        area: shape.area.as_ref().map(rect),
         ..common
     }
 }

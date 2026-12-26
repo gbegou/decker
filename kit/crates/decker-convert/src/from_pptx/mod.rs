@@ -87,6 +87,7 @@ mod backgrounds;
 mod builds;
 mod charts;
 mod drawings;
+mod guides;
 mod lists;
 mod master;
 mod outline;
@@ -111,6 +112,8 @@ mod tests_languages;
 mod tests_lists;
 #[cfg(test)]
 mod tests_powerpoint;
+#[cfg(test)]
+mod tests_shapes;
 #[cfg(test)]
 mod tests_styles;
 

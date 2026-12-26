@@ -67,6 +67,11 @@ fn point(values: [f64; 2]) -> Point {
     Point { x: values[0], y: values[1] }
 }
 
+/// A node of a path from what is written.
+fn node(node: NodeRecord) -> PathNode {
+    PathNode { point: point(node.point), before: node.before.map(point), after: node.after.map(point) }
+}
+
 /// A line from what is written.
 fn stroke(record: Option<StrokeRecord>) -> Result<Option<Stroke>, FormatError> {
     let Some(record) = record else { return Ok(None) };
@@ -311,6 +316,7 @@ impl Reader<'_> {
             "" => Mask::Rectangle,
             "ellipse" => Mask::Ellipse,
             "rounded" => Mask::Rounded(record.radius),
+            "path" => Mask::Path(record.path.into_iter().map(node).collect()),
             _ => return Err(FormatError::Mask(record.mask)),
         };
         let crop = record.crop.map(|[left, bottom, right, top]| Crop { left, bottom, right, top });
@@ -334,11 +340,6 @@ impl Reader<'_> {
 
     /// A shape from what is written.
     fn shape(&self, mut record: ElementRecord) -> Result<Shape, FormatError> {
-        let node = |node: NodeRecord| PathNode {
-            point: point(node.point),
-            before: node.before.map(point),
-            after: node.after.map(point),
-        };
         Ok(Shape {
             body: self.body(&mut record),
             kind: record.shape,
@@ -348,6 +349,8 @@ impl Reader<'_> {
             reverse: record.reverse,
             path: record.path.into_iter().map(node).collect(),
             closed: record.closed,
+            heads: record.heads,
+            area: record.area.map(rect),
         })
     }
 

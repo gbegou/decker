@@ -43,7 +43,7 @@ fn placeholder(id: u32, name: &str, ph: &str, frame: &str, text: &str) -> String
 }
 
 /// A frame in English Metric Units.
-fn xfrm(x: u64, y: u64, cx: u64, cy: u64) -> String {
+pub(super) fn xfrm(x: u64, y: u64, cx: u64, cy: u64) -> String {
     format!("<a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>")
 }
 
@@ -337,6 +337,18 @@ fn over_a_picture(changes: &[(&str, &str, &str)]) -> decker_slides::Presentation
         part.1 = text.replacen(from, to, 1).into_bytes();
     }
     read(&crate::docx::package::zip(&parts).expect("zipped")).expect("read").presentation
+}
+
+/// What the shapes `shapes` are read as, alone on the second slide.
+pub(super) fn with_shapes(shapes: &str) -> super::Imported {
+    let mut parts = powerpoint_parts();
+    let slide = parts.iter_mut().find(|(name, _)| name == "ppt/slides/slide2.xml").expect("the slide");
+    let whole = format!(
+        "<p:sld {NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>\
+         <p:grpSpPr/>{shapes}</p:spTree></p:cSld></p:sld>"
+    );
+    slide.1 = whole.into_bytes();
+    read(&crate::docx::package::zip(&parts).expect("zipped")).expect("read")
 }
 
 /// The kinds of what the layout and the theme draw on a slide: a picture, a shape.

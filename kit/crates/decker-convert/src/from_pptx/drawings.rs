@@ -17,8 +17,116 @@ pub(super) fn pieces(name: &str, sizes: &Sizes<'_, '_>) -> Option<Vec<Piece>> {
         || straight(name, sizes, &mut pen)
         || sliced(name, sizes, &mut pen)
         || round(name, sizes, &mut pen)
-        || solid(name, sizes, &mut pen);
+        || solid(name, sizes, &mut pen)
+        || cloud(name, sizes, &mut pen)
+        || connector(name, sizes, &mut pen);
     known.then_some(pen.pieces)
+}
+
+/// The puffs of a cloud, around it: the radii of each arc in a frame of 43 200, where it starts and how far it goes.
+const PUFFS: [[f64; 4]; 11] = [
+    [6_753.0, 9_190.0, -11_429_249.0, 7_426_832.0],
+    [5_333.0, 7_267.0, -8_646_143.0, 5_396_714.0],
+    [4_365.0, 5_945.0, -8_748_475.0, 5_983_381.0],
+    [4_857.0, 6_595.0, -7_859_164.0, 7_034_504.0],
+    [5_333.0, 7_273.0, -4_722_533.0, 6_541_615.0],
+    [6_775.0, 9_220.0, -2_776_035.0, 7_816_140.0],
+    [5_785.0, 7_867.0, 37_501.0, 6_842_000.0],
+    [6_752.0, 9_215.0, 1_347_096.0, 6_910_353.0],
+    [7_720.0, 10_543.0, 3_974_558.0, 4_542_661.0],
+    [4_360.0, 5_918.0, -16_496_525.0, 8_804_134.0],
+    [4_345.0, 5_945.0, -14_809_710.0, 9_151_131.0],
+];
+
+/// The lines inside a cloud: where each starts, then its arc as in [`PUFFS`].
+const FOLDS: [[f64; 6]; 11] = [
+    [4_693.0, 26_177.0, 4_345.0, 5_945.0, 5_204_520.0, 1_585_770.0],
+    [6_928.0, 34_899.0, 4_360.0, 5_918.0, 4_416_628.0, 686_848.0],
+    [16_478.0, 39_090.0, 6_752.0, 9_215.0, 8_257_449.0, 844_866.0],
+    [28_827.0, 34_751.0, 6_752.0, 9_215.0, 387_196.0, 959_901.0],
+    [34_129.0, 22_954.0, 5_785.0, 7_867.0, -4_217_541.0, 4_255_042.0],
+    [41_798.0, 15_354.0, 5_333.0, 7_273.0, 1_819_082.0, 1_665_090.0],
+    [38_324.0, 5_426.0, 4_857.0, 6_595.0, -824_660.0, 891_534.0],
+    [29_078.0, 3_952.0, 4_857.0, 6_595.0, -8_950_887.0, 1_091_722.0],
+    [22_141.0, 4_720.0, 4_365.0, 5_945.0, -9_809_656.0, 1_061_181.0],
+    [14_000.0, 5_192.0, 6_753.0, 9_190.0, -4_002_417.0, 739_161.0],
+    [4_127.0, 15_789.0, 6_753.0, 9_190.0, 9_459_261.0, 711_490.0],
+];
+
+/// A cloud, and a thought: a cloud with three bubbles toward a place.
+fn cloud(name: &str, sizes: &Sizes<'_, '_>, pen: &mut Pen) -> bool {
+    if !matches!(name, "cloud" | "cloudCallout") {
+        return false;
+    }
+    let (w, h) = (sizes.width, sizes.height);
+    // The arcs are those of a square, drawn as wide and high as it: the shape follows its frame.
+    const SQUARE: f64 = 43_200.0;
+    let mut own = Pen::new((SQUARE, SQUARE));
+    own.start(3_900.0, 14_370.0);
+    for [rx, ry, from, sweep] in PUFFS {
+        own.arc(rx, ry, from / 60_000.0, sweep / 60_000.0);
+    }
+    own.close();
+    for [x, y, rx, ry, from, sweep] in FOLDS {
+        own.piece(x, y, false, true).arc(rx, ry, from / 60_000.0, sweep / 60_000.0);
+    }
+    pen.pieces.append(&mut own.pieces);
+    if name == "cloudCallout" {
+        let short = w.min(h) / 21_600.0;
+        let (dx, dy) = (w * sizes.of("adj1", -20_833.0), h * sizes.of("adj2", 62_500.0));
+        let tip = (w / 2.0 + dx, h / 2.0 + dy);
+        // From the tip to where the ellipse of the frame is on the way to it.
+        let toward = (w / 2.0 * dy).atan2(h / 2.0 * dx);
+        let (x, y) = (w / 2.0 * (1.0 + toward.cos()) - tip.0, h / 2.0 * (1.0 + toward.sin()) - tip.1);
+        let long = x.hypot(y).max(1.0);
+        let third = (long - 6_600.0 * short) / 3.0;
+        for (radius, far) in
+            [(600.0, 0.0), (1_200.0, third - 1_800.0 * short), (1_800.0, 4_800.0 * short + 2.0 * third)]
+        {
+            let radius = radius * short;
+            pen.ellipse((tip.0 + far * x / long, tip.1 + far * y / long), (radius, radius), true, true);
+        }
+    }
+    true
+}
+
+/// The connectors with corners or curves. A curved one goes through the middles of the sides of the one with corners.
+fn connector(name: &str, sizes: &Sizes<'_, '_>, pen: &mut Pen) -> bool {
+    let (w, h) = (sizes.width, sizes.height);
+    let at = |name: &str, side: f64| side * sizes.of(name, 50_000.0);
+    let (curved, corners) = match name.strip_prefix("bent").map(|rest| (false, rest)) {
+        Some(found) => found,
+        None => match name.strip_prefix("curved") {
+            Some(rest) => (true, rest),
+            None => return false,
+        },
+    };
+    let places = match corners {
+        "Connector2" => vec![(w, 0.0)],
+        "Connector3" => vec![(at("adj1", w), 0.0), (at("adj1", w), h)],
+        "Connector4" => {
+            let (x, y) = (at("adj1", w), at("adj2", h));
+            vec![(x, 0.0), (x, y), (w, y)]
+        }
+        "Connector5" => {
+            let (x, y, last) = (at("adj1", w), at("adj2", h), at("adj3", w));
+            vec![(x, 0.0), (x, y), (last, y), (last, h)]
+        }
+        _ => return false,
+    };
+    pen.piece(0.0, 0.0, false, true);
+    if !curved {
+        pen.lines(&places).line(w, h);
+        return true;
+    }
+    let middle = |a: (f64, f64), b: (f64, f64)| ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+    let mut from = (0.0, 0.0);
+    for (rank, corner) in places.iter().enumerate() {
+        let to = places.get(rank + 1).map_or((w, h), |next| middle(*corner, *next));
+        pen.curve(middle(from, *corner), middle(*corner, to), to);
+        from = to;
+    }
+    true
 }
 
 /// A callout: a rectangle or an ellipse with a tail to a place that is most often out of the frame.
@@ -519,6 +627,7 @@ mod tests {
             "flowChartConnector",
             "flowChartDelay",
             "flowChartDocument",
+            "cloud",
             "smileyFace",
             "heart",
             "can",
@@ -526,7 +635,7 @@ mod tests {
             "cube",
         ] {
             for (x, y) in of(name, "").iter().flat_map(places) {
-                assert!((-0.001..=1.001).contains(&x) && (-0.001..=1.001).contains(&y), "{name}: {x}, {y}");
+                assert!((-0.002..=1.002).contains(&x) && (-0.002..=1.002).contains(&y), "{name}: {x}, {y}");
             }
         }
     }

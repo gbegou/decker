@@ -314,7 +314,7 @@ pub(super) mod tests {
         let round = of("roundRect", "<a:gd name=\"adj\" fmla=\"val 50000\"/>").expect("an outline");
         assert_eq!(points(&round)[..3], [(0.0, 0.5), (0.25, 0.0), (0.75, 0.0)]);
         assert!(round[0].after.is_some() && round[0].before.is_none());
-        assert_eq!(of("cloud", ""), None);
+        assert_eq!(of("gear6", ""), None);
     }
 
     #[test]

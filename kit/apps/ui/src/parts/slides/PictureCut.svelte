@@ -1,5 +1,5 @@
 <!--
-  What of a picture shows: the shape it is cut to (a rectangle, rounded corners, an ellipse)
+  What of a picture shows: the shape it is cut to (a rectangle, rounded corners, an ellipse, the outline a PowerPoint file gave it)
   and how much is cut off each edge, in percent. The rest of the picture stays where it is.
 -->
 <script lang="ts">
@@ -64,10 +64,13 @@
   <h3>{say("cut.title")}</h3>
   <label>
     <span>{say("cut.shape")}</span>
-    <select data-cut-shape value={box.mask.type} onchange={(event) => maskTo(maskOf(event.currentTarget.value))}>
+    <select data-cut-shape value={box.mask.type} onchange={(event) => {
+        if (event.currentTarget.value !== "Path") maskTo(maskOf(event.currentTarget.value));
+      }}>
       <option value="Rectangle">{say("cut.Rectangle")}</option>
       <option value="Rounded">{say("cut.Rounded")}</option>
       <option value="Ellipse">{say("cut.Ellipse")}</option>
+      {#if box.mask.type === "Path"}<option value="Path">{say("cut.Path")}</option>{/if}
     </select>
   </label>
   {#if box.mask.type === "Rounded"}

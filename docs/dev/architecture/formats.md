@@ -59,6 +59,15 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
 - A ready-made shape (`a:prstGeom`) becomes a path by the formulas of the standard: `presets.rs` for straight ones, `drawings.rs`
   for those with curves or several paths. A free one (`a:custGeom`) is drawn by the same pen (`pen.rs`). Paths that are not filled
   and outlined alike (the lid of a can, the eyes of a face) are the elements of a group.
+- The words of a shape go in the part of it Office puts them in (`area`): the text rectangle of the standard's formulas, which
+  `text_areas.txt` lists for the shapes drawn and `guides.rs` computes, or the `a:rect` of a free one, less the room the text has
+  around it when it is not the usual one. Written back, it is the `a:rect` of a path, and room around the text of a
+  rectangle or an ellipse. An ellipse of decker without an area has its words across all of it, and PowerPoint puts them in the
+  middle of its own: they come back with that area.
+- A picture in another outline than a rectangle, a round one or an ellipse has the path of it as its mask (`mask = "path"`). A shape
+  filled with a picture is that picture; with a line or words, a group of it and of the shape over it.
+- The heads of a line (`a:headEnd`, `a:tailEnd`) are `heads` on an open path: an arc, a free path, a connector with corners or a
+  curve, which becomes a path and no longer holds to the shapes it joined. Every head is a triangle.
 - In a SmartArt diagram, words that have a place of their own (`dsp:txXfrm`) are a text box over the shape.
 - The direction of a paragraph (`rtl`) is that of the file: its own, its list style's, its placeholder's, its master's. Only when
   none says it does the first letter.

@@ -205,6 +205,8 @@ fn third_slide(presentation: &mut Presentation) {
             align: Some(VerticalAlign::Middle),
             shrink: false,
         },
+        // Where PowerPoint puts the words of any ellipse.
+        area: Some(Rect::new(0.14645, 0.14645, 1.0 - 0.29289, 1.0 - 0.29289)),
         ..Shape::default()
     };
     let arrow = Shape {

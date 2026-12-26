@@ -15,7 +15,9 @@ use decker_doc::{Crop, Picture};
 use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Video};
 use roxmltree::Node;
 
-use super::shapes::{frame, identity, Read, Space};
+use super::pen::Piece;
+use super::presets;
+use super::shapes::{custom_pieces, frame, identity, joined, Read, Space};
 use super::xml::{child, descendant, number, relation, A, P};
 use super::{Reader, Sheet};
 use crate::docx::pictures::size;
@@ -60,13 +62,51 @@ impl Reader<'_> {
         let crop = fill.and_then(|fill| child(fill, A, "srcRect")).and_then(|cut| crop(cut, natural));
         let picture = PictureBox {
             picture: Picture { source, alt: description, crop, ..Picture::default() },
-            mask: properties.map(mask).unwrap_or_default(),
+            mask: properties.map(|properties| self.mask(sheet, properties)).unwrap_or_default(),
             flip_horizontal: orientation.flip_horizontal,
             flip_vertical: orientation.flip_vertical,
             plate: self.is_on_white(sheet, properties).then_some(true),
             opacity: blip.and_then(seen),
         };
         Some(Read { id, attrs, kind: ElementKind::Picture(picture) })
+    }
+
+    /// The shape a picture is cut to, from its geometry: its rectangle, an ellipse, a rectangle with rounded corners
+    /// (the radius a share of the shorter side, PowerPoint's sixth when it says none), or the outline of any other.
+    fn mask(&mut self, sheet: &Sheet, properties: Node<'_, '_>) -> Mask {
+        let preset = child(properties, A, "prstGeom");
+        match preset.and_then(|preset| preset.attribute("prst")) {
+            Some("rect") => return Mask::Rectangle,
+            Some("ellipse") => return Mask::Ellipse,
+            Some("roundRect") => {
+                let adjusted = preset.and_then(|preset| descendant(preset, A, "gd"));
+                let value = adjusted
+                    .and_then(|guide| guide.attribute("fmla"))
+                    .and_then(|formula| formula.strip_prefix("val "))
+                    .and_then(|value| value.trim().parse().ok());
+                return Mask::Rounded(value.unwrap_or(16_667.0) / 100_000.0);
+            }
+            _ => {}
+        }
+        let (width, height) = presets::frame_size(properties);
+        let pieces = match child(properties, A, "custGeom") {
+            Some(custom) => Some(custom_pieces(custom, (width, height))),
+            None if preset.is_none() => return Mask::Rectangle,
+            None => presets::outline(properties, width, height),
+        };
+        let mut filled: Vec<Piece> = pieces.into_iter().flatten().filter(Piece::has_inside).collect();
+        // What is drawn inside another path (the eyes of a face) cuts nothing.
+        let whole = filled.clone();
+        filled.retain(|piece| !whole.iter().any(|other| other.surrounds(piece)));
+        match filled.as_slice() {
+            [] => {
+                let message = "A picture in an unsupported shape was converted to a rectangle.";
+                self.warn(&sheet.place, "pptx.geometry", message);
+                Mask::Rectangle
+            }
+            [only] => Mask::Path(only.nodes.clone()),
+            _ => Mask::Path(joined(&filled)),
+        }
     }
 
     /// Whether a picture is filled with white behind what it shows, as decker's plate is.
@@ -123,21 +163,4 @@ pub(super) fn crop(cut: Node<'_, '_>, natural: Option<(f64, f64)>) -> Option<Cro
         bottom: share("b") * height,
     };
     (crop != Crop::default()).then_some(crop)
-}
-
-/// The shape a picture is cut to, from its preset geometry: an ellipse, a rectangle with
-/// rounded corners (its radius a share of the shorter side, PowerPoint's sixth when it
-/// says none), or its rectangle.
-fn mask(properties: Node<'_, '_>) -> Mask {
-    let Some(preset) = child(properties, A, "prstGeom") else { return Mask::Rectangle };
-    match preset.attribute("prst") {
-        Some("ellipse") => Mask::Ellipse,
-        Some("roundRect") => {
-            let adjusted = descendant(preset, A, "gd").and_then(|guide| guide.attribute("fmla"));
-            let value =
-                adjusted.and_then(|formula| formula.strip_prefix("val ")).and_then(|value| value.trim().parse().ok());
-            Mask::Rounded(value.unwrap_or(16_667.0) / 100_000.0)
-        }
-        _ => Mask::Rectangle,
-    }
 }

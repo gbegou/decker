@@ -210,4 +210,9 @@ export const stage = {
   "slideShape.ellipse": option("Ellipse"),
   "slideShape.line": option("Line"),
   "slideShape.arrow": option("Arrow"),
+  "heads.none": option("None"),
+  "heads.one": option("End only"),
+  "heads.end": option("End"),
+  "heads.start": option("Start"),
+  "heads.both": option("Both ends"),
 } satisfies Table;

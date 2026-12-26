@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "598181a0f82eb0fc"
+SCHEMA_FINGERPRINT = "19788085d4902a10"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -34,6 +34,9 @@ Align = t.Literal["Left", "Center", "Right"]
 
 
 Alignment = t.Literal["Left", "Center", "Right", "Top", "Middle", "Bottom"]
+
+
+Arrowheads = t.Literal["none", "end", "start", "both"]
 
 
 class AssistantQuestion(t.TypedDict):
@@ -4238,7 +4241,12 @@ class Mask_Rounded(t.TypedDict):
     value: float
 
 
-Mask = t.Union["Mask_Rectangle", "Mask_Ellipse", "Mask_Rounded"]
+class Mask_Path(t.TypedDict):
+    type: t.Literal["Path"]
+    value: t.List["PathNode"]
+
+
+Mask = t.Union["Mask_Rectangle", "Mask_Ellipse", "Mask_Rounded", "Mask_Path"]
 
 
 class Math(t.TypedDict):
@@ -6746,6 +6754,7 @@ SlideSelection = t.Union["SlideSelection_Nothing", "SlideSelection_Slides", "Sli
 
 
 class _SlideShape_Optional(t.TypedDict, total=False):
+    area: t.Optional["Rect"]
     fill: t.Optional["Paint"]
     stroke: t.Optional["Stroke"]
 
@@ -6754,6 +6763,7 @@ class SlideShape(_SlideShape_Optional):
     body: "TextBody"
     closed: bool
     flip: bool
+    heads: "Arrowheads"
     kind: "ShapeKind"
     path: t.List["PathNode"]
     reverse: bool

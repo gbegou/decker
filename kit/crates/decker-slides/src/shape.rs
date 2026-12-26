@@ -4,7 +4,7 @@ use decker_text::Paint;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::geometry::{Axis, Point};
+use crate::geometry::{Axis, Point, Rect};
 use crate::style::Stroke;
 use crate::text::TextBody;
 
@@ -23,6 +23,21 @@ pub enum ShapeKind {
     Arrow,
     /// A path through [`Shape::path`]; filled when closed.
     Path,
+}
+
+/// Where a line has arrowheads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Arrowheads {
+    /// Nowhere.
+    #[default]
+    None,
+    /// At its end.
+    End,
+    /// At its start.
+    Start,
+    /// At both ends.
+    Both,
 }
 
 /// A node of a path: a point and the handles of the curve around it.
@@ -64,6 +79,11 @@ pub struct Shape {
     pub path: Vec<PathNode>,
     /// For a path: the last node joins the first, and the inside is filled.
     pub closed: bool,
+    /// For a path that is not closed: where it has arrowheads. For an arrow, `both` gives it one at each end.
+    pub heads: Arrowheads,
+    /// The part of its rectangle its text is in, in fractions of it: a triangle has more room at its foot. `None`
+    /// for all of it.
+    pub area: Option<Rect>,
 }
 
 impl Shape {
@@ -71,6 +91,10 @@ impl Shape {
     /// is flipped. Its text stays readable.
     pub fn flipped(&self, axis: Axis) -> Shape {
         let mut shape = self.clone();
+        shape.area = shape.area.map(|area| match axis {
+            Axis::Horizontal => Rect { x: 1.0 - area.x - area.width, ..area },
+            Axis::Vertical => Rect { y: 1.0 - area.y - area.height, ..area },
+        });
         match shape.kind {
             ShapeKind::Line | ShapeKind::Arrow => {
                 // Flipped either way, the line joins the other two corners; flipped left
@@ -187,6 +211,9 @@ mod tests {
         assert_eq!(once.path[0].point, Point { x: 0.75, y: 0.5 });
         assert_eq!(once.path[0].after, Some(Point { x: -0.1, y: 0.2 }));
         assert_eq!(once.flipped(Axis::Horizontal), shape);
+        let area = Some(Rect::new(0.0, 0.25, 0.75, 0.5));
+        let turned = Shape { area, ..Shape::default() }.flipped(Axis::Horizontal);
+        assert_eq!(turned.area, Some(Rect::new(0.25, 0.25, 0.75, 0.5)));
     }
 
     #[test]

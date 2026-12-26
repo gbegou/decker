@@ -94,6 +94,26 @@
         }
       ]
     },
+    "Arrowheads": {
+      "oneOf": [
+        {
+          "const": "none",
+          "type": "string"
+        },
+        {
+          "const": "end",
+          "type": "string"
+        },
+        {
+          "const": "start",
+          "type": "string"
+        },
+        {
+          "const": "both",
+          "type": "string"
+        }
+      ]
+    },
     "AssistantQuestion": {
       "properties": {
         "number": {
@@ -13135,6 +13155,25 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Path",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/PathNode"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -21418,6 +21457,16 @@
     },
     "SlideShape": {
       "properties": {
+        "area": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "body": {
           "$ref": "#/$defs/TextBody"
         },
@@ -21436,6 +21485,9 @@
         },
         "flip": {
           "type": "boolean"
+        },
+        "heads": {
+          "$ref": "#/$defs/Arrowheads"
         },
         "kind": {
           "$ref": "#/$defs/ShapeKind"
@@ -21466,7 +21518,8 @@
         "flip",
         "reverse",
         "path",
-        "closed"
+        "closed",
+        "heads"
       ],
       "type": "object"
     },

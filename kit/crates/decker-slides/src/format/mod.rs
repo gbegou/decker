@@ -142,7 +142,7 @@ pub enum FormatError {
     #[error("an element has the type {0:?}, which decker does not know")]
     Kind(String),
     /// A picture has a `mask` decker does not know.
-    #[error("a picture has the mask {0:?}; it can be \"ellipse\" or \"rounded\"")]
+    #[error("a picture has the mask {0:?}; it can be \"ellipse\", \"rounded\" or \"path\"")]
     Mask(String),
     /// Fields given one by one (see `fields.rs`) hold one decker does not know, or a value
     /// of the wrong sort.

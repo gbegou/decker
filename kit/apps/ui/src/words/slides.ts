@@ -59,6 +59,7 @@ export const slides = {
   "cut.shape": label("Crop to shape"),
   "cut.Rectangle": option("Rectangle"),
   "cut.Rounded": option("Rounded rectangle"),
+  "cut.Path": option("Outline"),
   "cut.Ellipse": option("Ellipse"),
   "cut.radius": label("Corner radius (%)"),
   "cut.left": label("Crop left (%)"),

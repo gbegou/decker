@@ -282,40 +282,9 @@
 // Shapes
 // ---------------------------------------------------------------------------------------
 
-// A straight line across the box, from the top-left corner to the bottom-right one
-// (bottom-left to top-right when `flip`), with a head at its end for an arrow (at its
-// start when `reverse`).
-#let line-shape(width, height, stroke: none, arrow: false, flip: false, reverse: false) = {
-  let stroke = if stroke == none { 1pt + black } else { stroke }
-  let (start, end) = if flip { ((0pt, height), (width, 0pt)) } else { ((0pt, 0pt), (width, height)) }
-  if reverse { (start, end) = (end, start) }
-  let (dx, dy) = (end.at(0) - start.at(0), end.at(1) - start.at(1))
-  let length = calc.max(0.01pt, calc.sqrt(calc.pow(dx.pt(), 2) + calc.pow(dy.pt(), 2)) * 1pt)
-  // The head is a triangle four strokes long and three wide; the line stops at its base.
-  let thickness = if type(stroke) == dictionary { stroke.at("thickness", default: 1pt) } else {
-    std.stroke(stroke).thickness
-  }
-  let head = if arrow { calc.min(calc.max(thickness * 4, 8pt), length) } else { 0pt }
-  let (ux, uy) = (dx / length, dy / length)
-  let base = (end.at(0) - ux * head, end.at(1) - uy * head)
-  place(line(start: start, end: base, stroke: stroke))
-  if arrow {
-    let half = head * 0.375
-    let paint = std.stroke(stroke).paint
-    place(polygon(
-      fill: if paint == auto { black } else { paint },
-      end,
-      (base.at(0) - uy * half, base.at(1) + ux * half),
-      (base.at(0) + uy * half, base.at(1) - ux * half),
-    ))
-  }
-}
-
-// A path through nodes, each `(point:, before:, after:)` in points of the box, `before`
-// and `after` the control points of the curve around it (`none` for a corner). A closed
-// path is filled.
-#let path-shape(nodes, closed: false, fill: none, stroke: none) = {
-  if nodes.len() == 0 { return }
+// A curve through nodes, each `(point:, before:, after:)` in points of the box, `before`
+// and `after` the control points of the curve around it (`none` for a corner).
+#let path-curve(nodes, closed: false, ..look) = {
   let piece(from, to) = if from.after == none and to.before == none { curve.line(to.point) } else {
     curve.cubic(
       if from.after == none { from.point } else { from.after },
@@ -329,21 +298,109 @@
     pieces.push(piece(nodes.last(), nodes.first()))
     pieces.push(curve.close(mode: "straight"))
   }
+  curve(..look, ..pieces)
+}
+
+// A path that stops `length` before its end, where the base of an arrowhead is: its nodes, and the
+// place of that base. Of a curve, the last piece is cut in two (by the construction of de Casteljau).
+#let cut-short(nodes, length) = {
+  let (from, to) = (nodes.at(-2), nodes.at(-1))
+  let between(a, b, at) = (a.at(0) + (b.at(0) - a.at(0)) * at, a.at(1) + (b.at(1) - a.at(1)) * at)
+  let far(a) = calc.sqrt(calc.pow((to.point.at(0) - a.at(0)).pt(), 2) + calc.pow((to.point.at(1) - a.at(1)).pt(), 2)) * 1pt
+  let straight = from.after == none and to.before == none
+  let (one, two) = (
+    if from.after == none { from.point } else { from.after },
+    if to.before == none { to.point } else { to.before },
+  )
+  let halves(at) = {
+    if straight { return (none, none, between(from.point, to.point, at)) }
+    let (a, b, c) = (between(from.point, one, at), between(one, two, at), between(two, to.point, at))
+    let (d, e) = (between(a, b, at), between(b, c, at))
+    (a, d, between(d, e, at))
+  }
+  // The place on the piece that is `length` from its end, by halves.
+  let (low, high) = (0.0, 1.0)
+  for _ in range(24) {
+    let middle = (low + high) / 2
+    if far(halves(middle).at(2)) > length { low = middle } else { high = middle }
+  }
+  let (after, before, base) = halves(low)
+  (nodes.slice(0, -2) + ((..from, after: after), (point: base, before: before, after: none)), base)
+}
+
+// A path (see `path-curve`): filled when it is closed, else with an arrowhead at its `heads`
+// ("end", "start", "both"): a triangle four strokes long and three wide, where the line stops.
+#let path-shape(nodes, closed: false, fill: none, stroke: none, heads: "none") = {
+  if nodes.len() == 0 { return }
   let stroke = if stroke == none and fill == none { 1pt + black } else { stroke }
-  place(curve(fill: if closed { fill } else { none }, stroke: stroke, ..pieces))
+  if closed or heads == "none" or stroke == none or nodes.len() < 2 {
+    return place(path-curve(nodes, closed: closed, fill: if closed { fill } else { none }, stroke: stroke))
+  }
+  let thickness = if type(stroke) == dictionary { stroke.at("thickness", default: 1pt) } else {
+    std.stroke(stroke).thickness
+  }
+  let paint = std.stroke(stroke).paint
+  let backwards(nodes) = nodes.rev().map(node => (point: node.point, before: node.after, after: node.before))
+  let distance(a, b) = calc.sqrt(calc.pow((b.at(0) - a.at(0)).pt(), 2) + calc.pow((b.at(1) - a.at(1)).pt(), 2)) * 1pt
+  let triangle(tip, base, length) = {
+    let long = calc.max(0.01pt, distance(base, tip))
+    let (ux, uy) = ((tip.at(0) - base.at(0)) / long, (tip.at(1) - base.at(1)) / long)
+    let half = length * 0.375
+    place(polygon(
+      fill: if paint == auto { black } else { paint },
+      tip,
+      (base.at(0) - uy * half, base.at(1) + ux * half),
+      (base.at(0) + uy * half, base.at(1) - ux * half),
+    ))
+  }
+  // A piece shorter than a head has one of its own length; one with a head at each end, of half of it.
+  let shared = if heads == "both" and nodes.len() == 2 { 2 } else { 1 }
+  let head(nodes) = calc.min(calc.max(thickness * 4, 8pt), distance(nodes.at(-2).point, nodes.at(-1).point) / shared)
+  let (tips, line) = ((), nodes)
+  if heads in ("end", "both") {
+    let (tip, length) = (nodes.last().point, head(nodes))
+    let (kept, base) = cut-short(line, length)
+    line = kept
+    tips.push(triangle(tip, base, length))
+  }
+  if heads in ("start", "both") {
+    let (tip, length) = (nodes.first().point, head(backwards(nodes)))
+    let (kept, base) = cut-short(backwards(line), length)
+    line = backwards(kept)
+    tips.push(triangle(tip, base, length))
+  }
+  place(path-curve(line, stroke: stroke))
+  tips.join()
+}
+
+// A straight line across the box, from the top-left corner to the bottom-right one
+// (bottom-left to top-right when `flip`), with a head at its end for an arrow (at its
+// start when `reverse`).
+#let line-shape(width, height, stroke: none, arrow: false, flip: false, reverse: false, heads: "none") = {
+  let stroke = if stroke == none { 1pt + black } else { stroke }
+  let (start, end) = if flip { ((0pt, height), (width, 0pt)) } else { ((0pt, 0pt), (width, height)) }
+  if reverse { (start, end) = (end, start) }
+  if arrow {
+    let node(point) = (point: point, before: none, after: none)
+    return path-shape((node(start), node(end)), stroke: stroke, heads: if heads == "both" { heads } else { "end" })
+  }
+  place(line(start: start, end: end, stroke: stroke))
 }
 
 // A shape filling its box: `kind` is "rectangle", "ellipse", "line", "arrow" or "path".
 // Its text, if any, is a text box drawn over it.
-#let shape(kind, width: 0pt, height: 0pt, fill: none, stroke: none, flip: false, reverse: false, nodes: (), closed: false) = {
+#let shape(kind, width: 0pt, height: 0pt, fill: none, stroke: none, flip: false, reverse: false, nodes: (), closed: false, heads: "none") = {
   if kind == "rectangle" { place(rect(width: width, height: height, fill: fill, stroke: stroke)) } else if (
     kind == "ellipse"
   ) { place(ellipse(width: width, height: height, fill: fill, stroke: stroke)) } else if kind == "path" {
-    path-shape(nodes, closed: closed, fill: fill, stroke: stroke)
+    path-shape(nodes, closed: closed, fill: fill, stroke: stroke, heads: heads)
   } else {
-    line-shape(width, height, stroke: stroke, arrow: kind == "arrow", flip: flip, reverse: reverse)
+    line-shape(width, height, stroke: stroke, arrow: kind == "arrow", flip: flip, reverse: reverse, heads: heads)
   }
 }
+
+// The text of a shape in a part of its box: the inside of a triangle or of an arrow.
+#let in-area(x: 0pt, y: 0pt, width: 0pt, height: 0pt, body) = place(dx: x, dy: y, box(width: width, height: height, body))
 
 // ---------------------------------------------------------------------------------------
 // Pictures and videos
@@ -370,7 +427,7 @@
 // top, in points of its natural size); what is left is stretched to the box, as
 // PowerPoint does. `radius` rounds the corners, `ellipse` cuts to an ellipse;
 // `flip-x` and `flip-y` flip it; `opacity` is how much of it is seen, from 0 to 1.
-#let picture(source, crop: none, radius: 0pt, ellipse: false, plate: false, flip-x: false, flip-y: false, opacity: 1, alt: none) = {
+#let picture(source, crop: none, radius: 0pt, ellipse: false, nodes: none, plate: false, flip-x: false, flip-y: false, opacity: 1, alt: none) = {
   // The file is read here, before `layout`: a missing file is then reported at the call
   // of `picture`, in the element it belongs to. Inside `layout`, Typst no longer knows
   // where the call came from.
@@ -387,10 +444,16 @@
     let shown = move(dx: -crop.left * across, dy: -crop.top * down, whole)
     // Under a figure made for a white page, on a dark slide.
     let paper = if plate { white }
-    let window = if ellipse {
-      // Typst clips to a rectangle only, its corners rounded by circles: an ellipse is one
-      // filled with the picture, a tile of the size of the box.
-      let tile = box(width: size.width, height: size.height, clip: true, fill: paper, shown)
+    // Typst clips to a rectangle only, its corners rounded by circles: an ellipse or a path is one
+    // filled with the picture, a tile of the size of the box.
+    let tile = box(width: size.width, height: size.height, clip: true, fill: paper, shown)
+    let window = if nodes != none and nodes.len() > 0 {
+      box(width: size.width, height: size.height, place(path-curve(nodes, closed: true, stroke: none, fill: tiling(
+        size: (size.width, size.height),
+        relative: "parent",
+        tile,
+      ))))
+    } else if ellipse {
       std.ellipse(width: size.width, height: size.height, stroke: none, fill: tiling(
         size: (size.width, size.height),
         relative: "self",

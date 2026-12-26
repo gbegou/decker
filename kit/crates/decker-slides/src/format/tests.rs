@@ -16,7 +16,7 @@ use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, Ta
 use crate::operation::Operation;
 use crate::presentation::{Container, Presentation, Settings, SlidesPdf};
 use crate::reveal::{Reveal, RevealBy};
-use crate::shape::{PathNode, Shape, ShapeKind};
+use crate::shape::{Arrowheads, PathNode, Shape, ShapeKind};
 use crate::slide::{Effect, SlideAttrs, Transition};
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody, VerticalAlign};
@@ -210,6 +210,7 @@ fn every_kind() -> Vec<ElementKind> {
             opacity: Some(0.4),
         }),
         ElementKind::Picture(PictureBox { mask: Mask::Ellipse, ..PictureBox::default() }),
+        ElementKind::Picture(PictureBox { mask: Mask::Path(vec![node]), ..PictureBox::default() }),
         ElementKind::Video(Video {
             source: "clip.mp4".into(),
             poster: Some("clip.png".into()),
@@ -227,6 +228,8 @@ fn every_kind() -> Vec<ElementKind> {
             reverse: true,
             path: vec![node, PathNode::default()],
             closed: true,
+            heads: Arrowheads::Both,
+            area: Some(Rect::new(0.25, 0.5, 0.5, 0.5)),
         }),
         ElementKind::Table(table_box()),
         ElementKind::Formula(Formula {

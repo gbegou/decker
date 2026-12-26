@@ -9,8 +9,8 @@
 
 use decker_doc::{Align, CreditPlace};
 use decker_slides::{
-    Appearance, ElementId, Formula, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy, Shape,
-    ShapeKind, Size, TableBox, TypstBox, VerticalAlign, Video,
+    Appearance, Arrowheads, ElementId, Formula, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy,
+    Shape, ShapeKind, Size, TableBox, TypstBox, VerticalAlign, Video,
 };
 
 use decker_text::{Paint, Role};
@@ -73,10 +73,24 @@ impl Writer<'_> {
             .named("fill", maybe_color(shown.appearance.fill.or(shape.fill)))
             .named("stroke", stroke(shape.stroke));
         call = match shape.kind {
-            ShapeKind::Line | ShapeKind::Arrow => call.named("flip", shape.flip).named("reverse", shape.reverse),
+            ShapeKind::Line | ShapeKind::Arrow => {
+                let both = shape.kind == ShapeKind::Arrow && shape.heads == Arrowheads::Both;
+                let call = call.named("flip", shape.flip).named("reverse", shape.reverse);
+                if both {
+                    call.named("heads", "both")
+                } else {
+                    call
+                }
+            }
             ShapeKind::Path => {
                 let nodes = shape.path.iter().map(|one| node(one, size)).collect();
-                call.named("nodes", Value::Array(nodes)).named("closed", shape.closed)
+                let call = call.named("nodes", Value::Array(nodes)).named("closed", shape.closed);
+                match shape.heads {
+                    Arrowheads::None => call,
+                    Arrowheads::End => call.named("heads", "end"),
+                    Arrowheads::Start => call.named("heads", "start"),
+                    Arrowheads::Both => call.named("heads", "both"),
+                }
             }
             ShapeKind::Rectangle | ShapeKind::Ellipse => call,
         };
@@ -89,21 +103,28 @@ impl Writer<'_> {
                 vertical: Some(VerticalAlign::Middle),
                 ..text_style(scene, None)
             };
-            out.value(self.text_call(scene, id, &shape.body, &centred, shown));
+            let text = self.text_call(scene, id, &shape.body, &centred, shown);
+            out.value(match shape.area {
+                Some(area) => Call::new("slides.in-area")
+                    .named("x", Value::Pt(area.x * size.width))
+                    .named("y", Value::Pt(area.y * size.height))
+                    .named("width", Value::Pt((area.width * size.width).max(0.0)))
+                    .named("height", Value::Pt((area.height * size.height).max(0.0)))
+                    .arg(content_of(text)),
+                None => text,
+            });
         }
         out
     }
 
     /// Writes a picture, cut and flipped, with its caption and its credit under it when they are printed there.
     ///
-    /// An ellipse is drawn as a box whose corners are rounded by half its shorter side:
-    /// a circle for a square picture, a rounded oblong otherwise. Typst clips to a
-    /// rounded box, not to an ellipse.
+    /// Typst clips to a rounded box only: an ellipse or a path is one filled with the picture.
     pub(super) fn picture(&mut self, scene: &Scene, id: ElementId, picture_box: &PictureBox, size: Size) -> Content {
         let picture = &picture_box.picture;
         let shorter = size.width.min(size.height);
-        let radius = match picture_box.mask {
-            Mask::Rectangle | Mask::Ellipse => 0.0,
+        let radius = match &picture_box.mask {
+            Mask::Rectangle | Mask::Ellipse | Mask::Path(_) => 0.0,
             Mask::Rounded(share) => share.clamp(0.0, 0.5) * shorter,
         };
         let mut call = Call::new("slides.picture")
@@ -111,9 +132,11 @@ impl Writer<'_> {
             .named("radius", Value::Pt(radius))
             .named("flip-x", picture_box.flip_horizontal)
             .named("flip-y", picture_box.flip_vertical);
-        if picture_box.mask == Mask::Ellipse {
-            call = call.named("ellipse", true);
-        }
+        call = match &picture_box.mask {
+            Mask::Ellipse => call.named("ellipse", true),
+            Mask::Path(nodes) => call.named("nodes", Value::Array(nodes.iter().map(|one| node(one, size)).collect())),
+            Mask::Rectangle | Mask::Rounded(_) => call,
+        };
         if picture_box.has_plate(scene.dark, scene.variables.is_some()) {
             call = call.named("plate", true);
         }

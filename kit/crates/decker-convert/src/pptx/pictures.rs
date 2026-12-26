@@ -3,7 +3,7 @@
 //! A picture is a `p:pic`: its file named by a relationship of the part (`a:blip`), what
 //! is cut off it (`a:srcRect`, in 100 000ths of the picture off each edge), its frame
 //! (flipped with `flipH` and `flipV`) and the shape it is cut to (a rectangle, an
-//! ellipse, a rectangle with rounded corners).
+//! ellipse, a rectangle with rounded corners, a path).
 //!
 //! decker measures a crop in points of the picture's natural size, which is read from the
 //! header of its file as the Word export does ([`crate::docx::pictures::size`]). PNG, JPEG
@@ -75,7 +75,7 @@ impl Writer<'_> {
              <p:spPr>{}{}{plate}</p:spPr></p:pic>",
             placed.identity(&picture.picture.alt),
             placed.frame("a:xfrm", orientation),
-            mask(picture.mask)
+            mask(&picture.mask)
         )
     }
 
@@ -124,8 +124,8 @@ impl Writer<'_> {
 }
 
 /// The shape a picture is cut to, as a preset geometry. A rounded rectangle's radius is
-/// a share of its shorter side, as decker's.
-fn mask(mask: Mask) -> String {
+/// a share of its shorter side, as decker's; a path is a geometry of its own.
+fn mask(mask: &Mask) -> String {
     match mask {
         Mask::Rectangle => super::markup::geometry("rect"),
         Mask::Ellipse => super::markup::geometry("ellipse"),
@@ -133,5 +133,6 @@ fn mask(mask: Mask) -> String {
             "<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val {}\"/></a:avLst></a:prstGeom>",
             share(radius.clamp(0.0, 0.5))
         ),
+        Mask::Path(nodes) => super::elements::path(nodes, true, None),
     }
 }

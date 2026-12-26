@@ -12,12 +12,13 @@
 
 use decker_doc::Align;
 use decker_slides::{
-    Changes, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder, PlaceholderStyle, Point,
-    Rect, Shape, ShapeKind, Step, Stroke, TextBody, TextBox, TypstBox, VerticalAlign,
+    Arrowheads, Changes, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder, PlaceholderStyle,
+    Point, Rect, Shape, ShapeKind, Step, Stroke, TextBody, TextBox, TypstBox, VerticalAlign,
 };
 use decker_text::Paint;
 use roxmltree::Node;
 
+use super::guides::{text_area, Guides};
 use super::master::{aligned, kind_of, placeholder_of, written_from_the_right, Spot};
 use super::pen::{fraction, Pen, Piece};
 use super::xml::{child, children, descendant, is, number, on, A, P};
@@ -149,7 +150,10 @@ impl Reader<'_> {
         let mut out = Vec::new();
         for node in nodes {
             let read = match node.tag_name().name() {
-                "sp" => self.sp(sheet, *node, space),
+                "sp" => {
+                    out.extend(self.behind_a_placeholder(sheet, *node, space));
+                    self.sp(sheet, *node, space)
+                }
                 "cxnSp" => self.connector(sheet, *node, space),
                 "pic" => self.picture(sheet, *node, space),
                 "graphicFrame" => self.graphic_frame(sheet, *node, space),
@@ -174,8 +178,8 @@ impl Reader<'_> {
     /// drawn shape, or a shape filled with a picture (read as the picture).
     fn sp(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
         let filled = child(node, P, "spPr").and_then(|properties| child(properties, A, "blipFill"));
-        if filled.is_some_and(|fill| descendant(fill, A, "blip").is_some()) {
-            return self.picture(sheet, node, space);
+        if filled.is_some_and(|fill| descendant(fill, A, "blip").is_some()) && !is_a_written_placeholder(node) {
+            return self.filled_with_a_picture(sheet, node, space);
         }
         let (id, mut attrs, description) = identity(node);
         let properties = child(node, P, "spPr");
@@ -228,9 +232,56 @@ impl Reader<'_> {
         // The words are over all the paths of a shape: with the last.
         if let Some(last) = shapes.last_mut() {
             last.body = in_a_shape(body);
+            last.area = area_of(node, orientation);
         }
         let kind = self.in_one(shapes)?;
         Some(Read { id, attrs, kind })
+    }
+
+    /// The picture a placeholder with words is filled with, an element of its own behind it.
+    fn behind_a_placeholder(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
+        let properties = child(node, P, "spPr")?;
+        descendant(child(properties, A, "blipFill")?, A, "blip")?;
+        if !is_a_written_placeholder(node) {
+            return None;
+        }
+        let mut read = self.picture(sheet, node, space)?;
+        if child(properties, A, "xfrm").is_none() {
+            let (kind, index) = kind_of(placeholder_of(node)?);
+            read.attrs.rect = find_spot(&sheet.placeholders, &kind, index).and_then(|spot| spot.rect)?;
+        }
+        // The builds of the slide are about the placeholder.
+        read.id = 0;
+        read.attrs.name.clear();
+        Some(read)
+    }
+
+    /// A shape filled with a picture: the picture cut to its outline, with the line and the words of the shape over it
+    /// when it has some.
+    fn filled_with_a_picture(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
+        let mut read = self.picture(sheet, node, space)?;
+        let mut body = child(node, P, "txBody").map(|body| self.free_body(sheet, body)).unwrap_or_default();
+        colored(&mut body, sheet, node, None);
+        if body.to_plain().trim().is_empty() {
+            body = TextBody::default();
+        }
+        let stroke = self.stroke(sheet, node);
+        if body.paragraphs.is_empty() && stroke.is_none() {
+            return Some(read);
+        }
+        let xfrm = child(node, P, "spPr").and_then(|properties| child(properties, A, "xfrm"));
+        let orientation = xfrm.map(|xfrm| frame(xfrm, space).1).unwrap_or_default();
+        let mut shapes = self.drawn(sheet, node, orientation);
+        if let Some(last) = shapes.last_mut() {
+            last.body = in_a_shape(body);
+            last.area = area_of(node, orientation);
+        }
+        shapes.retain(|shape| shape.stroke.is_some() || !shape.body.paragraphs.is_empty());
+        let whole = ElementAttrs { rect: Rect::new(0.0, 0.0, 1.0, 1.0), ..ElementAttrs::default() };
+        let kinds = std::iter::once(read.kind).chain(shapes.into_iter().map(ElementKind::Shape));
+        let elements = kinds.map(|kind| self.presentation.new_element(whole.clone(), kind)).collect();
+        read.kind = ElementKind::Group(Group { elements });
+        Some(read)
     }
 
     /// Shapes on one frame as one element: the only one, or their group.
@@ -291,19 +342,20 @@ impl Reader<'_> {
         let custom = properties.and_then(|properties| child(properties, A, "custGeom"));
         let mut shape = Shape { fill: self.fill(sheet, node), stroke: self.stroke(sheet, node), ..Shape::default() };
         if let Some(custom) = custom {
-            return in_pieces(&shape, custom_pieces(custom), orientation);
+            let size = properties.map(presets::frame_size).unwrap_or((1.0, 1.0));
+            return in_pieces(&shape, custom_pieces(custom, size), orientation, heads_of(node));
         }
         shape.kind = match preset {
             "rect" | "flowChartProcess" | "actionButtonBlank" => ShapeKind::Rectangle,
             "ellipse" => ShapeKind::Ellipse,
-            "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "curvedConnector3" => ShapeKind::Line,
+            "line" | "straightConnector1" => ShapeKind::Line,
             other => {
                 let drawn = properties.and_then(|properties| {
                     let (width, height) = presets::frame_size(properties);
                     presets::outline(properties, width, height)
                 });
                 if let Some(pieces) = drawn {
-                    return in_pieces(&shape, pieces, orientation);
+                    return in_pieces(&shape, pieces, orientation, heads_of(node));
                 }
                 let message = format!("An unsupported shape ({other}) was converted to a rectangle.");
                 self.warn(&sheet.place, "pptx.geometry", &message);
@@ -323,6 +375,12 @@ impl Reader<'_> {
         let (rect, orientation) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
         attrs.rect = rect;
         attrs.rotation = orientation.rotation;
+        // One with a corner or a curve is a path, any other a straight line.
+        let preset = descendant(node, A, "prstGeom").and_then(|preset| preset.attribute("prst")).unwrap_or_default();
+        if preset.starts_with("bent") || preset.starts_with("curved") || descendant(node, A, "custGeom").is_some() {
+            let shapes = self.drawn(sheet, node, orientation);
+            return self.in_one(shapes).map(|kind| Read { id, attrs, kind });
+        }
         let mut shape = Shape { kind: ShapeKind::Line, stroke: self.stroke(sheet, node), ..Shape::default() };
         line_ends(node, orientation, &mut shape);
         Some(Read { id, attrs, kind: ElementKind::Shape(shape) })
@@ -458,30 +516,79 @@ pub(super) fn find_spot<'s>(spots: &'s [Spot], kind: &str, index: u32) -> Option
     by_index.or_else(|| spots.iter().find(|spot| spot.kind == kind))
 }
 
-/// The direction and heads of a line: decker's line runs from the top-left corner to the
-/// bottom-right one, or the other diagonal when flipped; its head is at its end, or at
-/// its start when reversed. PowerPoint flips the line instead, and puts heads at its
-/// tail (the end) or its head (the start).
-fn line_ends(node: Node<'_, '_>, orientation: Orientation, shape: &mut Shape) {
+/// Whether a shape is a placeholder somebody wrote in.
+fn is_a_written_placeholder(node: Node<'_, '_>) -> bool {
+    let words = child(node, P, "txBody").and_then(|body| descendant(body, A, "t"));
+    placeholder_of(node).is_some() && words.is_some()
+}
+
+/// Where the line of a shape has heads. PowerPoint calls the end of a line its tail.
+fn heads_of(node: Node<'_, '_>) -> Arrowheads {
     let line = child(node, P, "spPr").and_then(|properties| child(properties, A, "ln"));
     let has_head = |tag: &str| {
         line.and_then(|line| child(line, A, tag))
             .and_then(|end| end.attribute("type"))
             .is_some_and(|kind| kind != "none")
     };
-    let (at_end, at_start) = (has_head("tailEnd"), has_head("headEnd"));
-    if at_end || at_start {
+    match (has_head("headEnd"), has_head("tailEnd")) {
+        (false, false) => Arrowheads::None,
+        (false, true) => Arrowheads::End,
+        (true, false) => Arrowheads::Start,
+        (true, true) => Arrowheads::Both,
+    }
+}
+
+/// The part of a shape its text is in, in shares of its frame, turned over as the shape is: what its geometry says, and
+/// the room the text has around it when it is not the usual one. `None` for all of it, or when there is no text.
+fn area_of(node: Node<'_, '_>, orientation: Orientation) -> Option<Rect> {
+    let properties = child(node, P, "spPr")?;
+    let body = child(node, P, "txBody")?;
+    descendant(body, A, "t")?;
+    let (width, height) = presets::frame_size(properties);
+    let whole = Rect::new(0.0, 0.0, 1.0, 1.0);
+    let mut area = text_area(properties, (width, height)).unwrap_or(whole);
+    if orientation.flip_horizontal {
+        area.x = 1.0 - area.x - area.width;
+    }
+    if orientation.flip_vertical {
+        area.y = 1.0 - area.y - area.height;
+    }
+    let own = child(body, A, "bodyPr");
+    let more = |name: &str, usual: f64, side: f64| {
+        own.and_then(|own| number(own, name)).map_or(0.0, |inset| (inset - usual) / side)
+    };
+    let (left, right) = (more("lIns", 91_440.0, width), more("rIns", 91_440.0, width));
+    let (top, bottom) = (more("tIns", 45_720.0, height), more("bIns", 45_720.0, height));
+    area = Rect::new(area.x + left, area.y + top, area.width - left - right, area.height - top - bottom);
+    // Words that are not to be broken in lines have the whole width.
+    if own.and_then(|own| own.attribute("wrap")) == Some("none") {
+        (area.x, area.width) = (0.0, 1.0);
+    }
+    let area = Rect::new(fraction(area.x), fraction(area.y), fraction(area.width), fraction(area.height));
+    (area != whole && area.width > 0.0 && area.height > 0.0).then_some(area)
+}
+
+/// The direction and heads of a line: decker's line runs from the top-left corner to the
+/// bottom-right one, or the other diagonal when flipped; its head is at its end, or at
+/// its start when reversed. PowerPoint flips the line instead, and puts heads at its
+/// tail (the end) or its head (the start).
+fn line_ends(node: Node<'_, '_>, orientation: Orientation, shape: &mut Shape) {
+    let heads = heads_of(node);
+    if heads != Arrowheads::None {
         shape.kind = ShapeKind::Arrow;
+    }
+    if heads == Arrowheads::Both {
+        shape.heads = heads;
     }
     shape.flip = orientation.flip_horizontal != orientation.flip_vertical;
     // Flipped left to right, the line's start and end change sides.
-    shape.reverse = (at_start && !at_end) != orientation.flip_horizontal;
+    shape.reverse = (heads == Arrowheads::Start) != orientation.flip_horizontal;
     shape.fill = None;
 }
 
 /// The shapes that draw the paths of one: each with the fill and the outline of `whole` when it has them, turned over as
 /// the shape is. A path with neither is left out, as decker draws a line of its own on a shape with nothing at all.
-fn in_pieces(whole: &Shape, pieces: Vec<Piece>, orientation: Orientation) -> Vec<Shape> {
+fn in_pieces(whole: &Shape, pieces: Vec<Piece>, orientation: Orientation, heads: Arrowheads) -> Vec<Shape> {
     let mirror = mirrored(orientation.flip_horizontal, orientation.flip_vertical);
     let mut shapes: Vec<Shape> = pieces
         .into_iter()
@@ -491,14 +598,14 @@ fn in_pieces(whole: &Shape, pieces: Vec<Piece>, orientation: Orientation) -> Vec
             closed: piece.closed,
             fill: whole.fill.filter(|_| piece.filled),
             stroke: whole.stroke.filter(|_| piece.stroked),
+            heads: if piece.stroked && !piece.closed { heads } else { Arrowheads::None },
             ..Shape::default()
         })
         .collect();
-    let nothing = Shape { kind: ShapeKind::Path, ..Shape::default() };
-    let first = shapes.first().cloned().unwrap_or(nothing);
     shapes.retain(|shape| shape.fill.is_some() || shape.stroke.is_some());
     if shapes.is_empty() {
-        shapes.push(first);
+        // Its words, if any, on nothing.
+        shapes.push(Shape::default());
     }
     shapes
 }
@@ -519,18 +626,22 @@ pub(super) fn mirrored(across: bool, down: bool) -> impl Fn(&PathNode) -> PathNo
     }
 }
 
-/// The paths of a shape's own geometry (`a:custGeom`), in fractions of its rectangle.
-fn custom_pieces(custom: Node<'_, '_>) -> Vec<Piece> {
-    custom.descendants().filter(|node| is(*node, A, "path")).flat_map(path_pieces).collect()
+/// The paths of a shape's own geometry (`a:custGeom`), in fractions of its rectangle, which is of `size`.
+pub(super) fn custom_pieces(custom: Node<'_, '_>, size: (f64, f64)) -> Vec<Piece> {
+    let guides = Guides::of_custom(custom, size);
+    let paths = custom.descendants().filter(|node| is(*node, A, "path"));
+    paths.flat_map(|path| path_pieces(path, &guides, size)).collect()
 }
 
 /// A path of `a:custGeom`. One that starts again, such as a ring and its hole, is filled as one, by a path that comes
 /// back to its start after each part, and outlined part by part.
-fn path_pieces(path: Node<'_, '_>) -> Vec<Piece> {
-    let side = |name: &str| number(path, name).filter(|side| *side > 0.0).unwrap_or(1.0);
-    let mut pen = Pen::new((side("w"), side("h")));
+fn path_pieces(path: Node<'_, '_>, guides: &Guides<'_>, size: (f64, f64)) -> Vec<Piece> {
+    // A path that does not say its own space is in that of the shape.
+    let side = |name: &str, usual: f64| number(path, name).filter(|side| *side > 0.0).unwrap_or(usual);
+    let mut pen = Pen::new((side("w", size.0), side("h", size.1)));
     let (filled, stroked) = (path.attribute("fill") != Some("none"), on(path, "stroke") != Some(false));
-    let place = |node: Node<'_, '_>| (number(node, "x").unwrap_or(0.0), number(node, "y").unwrap_or(0.0));
+    let of = |node: Node<'_, '_>, name: &str| node.attribute(name).map_or(0.0, |word| guides.value(word));
+    let place = |node: Node<'_, '_>| (of(node, "x"), of(node, "y"));
     for command in path.children().filter(Node::is_element) {
         let places: Vec<(f64, f64)> = children(command, A, "pt").map(place).collect();
         match (command.tag_name().name(), places.as_slice()) {
@@ -547,7 +658,7 @@ fn path_pieces(path: Node<'_, '_>) -> Vec<Piece> {
                 pen.quadratic(*control, *to);
             }
             ("arcTo", _) => {
-                let of = |name: &str| number(command, name).unwrap_or(0.0);
+                let of = |name: &str| of(command, name);
                 pen.arc(of("wR"), of("hR"), of("stAng") / 60_000.0, of("swAng") / 60_000.0);
             }
             ("close", _) => {
@@ -557,7 +668,7 @@ fn path_pieces(path: Node<'_, '_>) -> Vec<Piece> {
         }
     }
     let mut pieces = pen.pieces;
-    let filled: Vec<Piece> = pieces.iter().filter(|piece| piece.filled && piece.nodes.len() > 2).cloned().collect();
+    let filled: Vec<Piece> = pieces.iter().filter(|piece| piece.has_inside()).cloned().collect();
     // One path that is closed is filled and outlined as it is; Office fills the others too, up to a straight way back.
     match filled.as_slice() {
         [] => {
@@ -569,21 +680,28 @@ fn path_pieces(path: Node<'_, '_>) -> Vec<Piece> {
         [only] if only.closed => return pieces,
         _ => {}
     }
+    let around = joined(&filled);
+    for piece in &mut pieces {
+        piece.filled = false;
+    }
+    pieces.insert(0, Piece { nodes: around, closed: true, filled: true, stroked: false });
+    pieces
+}
+
+/// Several paths as one, which comes back to its start after each.
+pub(super) fn joined(pieces: &[Piece]) -> Vec<PathNode> {
     let mut around: Vec<PathNode> = Vec::new();
     let mut start = None;
-    for piece in filled {
+    for piece in pieces {
         let Some(first) = piece.nodes.first().copied() else { continue };
+        // A curved way back needs its handle, which is that of the first node.
         around.push(PathNode { before: None, ..first });
         around.extend(piece.nodes.iter().skip(1));
         around.push(PathNode { after: None, ..first });
         let start = *start.get_or_insert(first.point);
         around.push(PathNode { point: start, before: None, after: None });
     }
-    for piece in &mut pieces {
-        piece.filled = false;
-    }
-    pieces.insert(0, Piece { nodes: around, closed: true, filled: true, stroked: false });
-    pieces
+    around
 }
 
 #[cfg(test)]

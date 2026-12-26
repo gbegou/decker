@@ -99,7 +99,7 @@ pub use reuse::{Brought, BroughtFormatting, Needs};
 pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
 pub use review::{merged, CommentOn, Proposal, Proposed, Review, SlideComment, Stale};
 pub use sample::{sample_slides, SampleWords};
-pub use shape::{PathNode, Polygon, Shape, ShapeKind};
+pub use shape::{Arrowheads, PathNode, Polygon, Shape, ShapeKind};
 pub use site::{SiteText, SlideSite};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Stroke, Style};

@@ -24,7 +24,7 @@
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { SlideParagraph } from "../../wire/SlideParagraph";
   import {
-    FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, TABLE, TEXT_BOX, TYPST, VIDEO,
+    FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, shapeFields, TABLE, TEXT_BOX, TYPST, VIDEO,
   } from "../../slides/fields";
   import { say } from "../../words/words";
   import type { Offer } from "../../wire/Offer";
@@ -100,7 +100,7 @@
   /** A paragraph with no options of its own: what an empty box shows. */
   const PLAIN: SlideParagraph = { text: [], align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, size: null, font: null };
 
-  const kindFields = $derived(KINDS[element.kind.type] ?? []);
+  const kindFields = $derived(element.kind.type === "Shape" ? shapeFields(element.kind.value) : (KINDS[element.kind.type] ?? []));
   /** The paragraph of the caret in a text box or a shape, else the first: the options shown are its. */
   const paragraph = $derived.by((): SlideParagraph | null => {
     const kind = element.kind;

@@ -67,6 +67,8 @@ export const inspect = {
   "inspect.stroke": label("Outline"),
   "inspect.shape": heading("Shape"),
   "inspect.shapeKind": label("Type"),
+  "inspect.line": heading("Line"),
+  "inspect.heads": label("Arrowheads"),
   "inspect.picture": heading("Picture"),
   "picture.plate": label("White background"),
   "picture.plateHint": hint("Behind a figure made for a white page. On a dark slide it is there unless you remove it."),

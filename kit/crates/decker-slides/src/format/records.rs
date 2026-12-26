@@ -26,7 +26,7 @@ use super::review::{CommentRecord, ProposalRecord};
 use crate::animation::{Easing, Trigger};
 use crate::kinds::Play;
 use crate::reveal::{Reveal, RevealBy};
-use crate::shape::ShapeKind;
+use crate::shape::{Arrowheads, ShapeKind};
 use crate::slide::Effect;
 use crate::text::VerticalAlign;
 use crate::visibility::Visibility;
@@ -565,6 +565,12 @@ pub(super) struct ElementRecord {
     /// Shape: the path is closed.
     #[serde(skip_serializing_if = "is_default")]
     pub closed: bool,
+    /// Shape: where an open path has arrowheads, `end`, `start` or `both`; `both` for an arrow with two.
+    #[serde(skip_serializing_if = "is_default")]
+    pub heads: Arrowheads,
+    /// Shape: the part of its rectangle its text is in, `[x, y, width, height]` in fractions; nothing for all of it.
+    #[serde(skip_serializing_if = "is_default")]
+    pub area: Option<[f64; 4]>,
     /// Picture, video, formula, Typst: the file, or the formula, or the markup.
     #[serde(skip_serializing_if = "is_default")]
     pub source: String,
@@ -580,7 +586,7 @@ pub(super) struct ElementRecord {
     /// Picture: where its credit is printed, `under`, `corner` or `footer`; nothing for nowhere.
     #[serde(skip_serializing_if = "is_default")]
     pub credit: String,
-    /// Picture: `ellipse`, or `rounded` with `radius`; nothing for a rectangle.
+    /// Picture: `ellipse`, `rounded` with `radius`, or `path` with `path`; nothing for a rectangle.
     #[serde(skip_serializing_if = "is_default")]
     pub mask: String,
     /// Picture: the radius of rounded corners.
@@ -649,7 +655,7 @@ pub(super) struct ElementRecord {
     /// Text box, shape: the paragraphs.
     #[serde(skip_serializing_if = "is_default")]
     pub paragraphs: Vec<ParagraphRecord>,
-    /// Shape: the nodes of the path.
+    /// Shape, picture with a mask: the nodes of the path.
     #[serde(skip_serializing_if = "is_default")]
     pub path: Vec<NodeRecord>,
     /// The build steps.
