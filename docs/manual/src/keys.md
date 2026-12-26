@@ -255,7 +255,8 @@ Ctrl and **⌥** for Alt.
 | Freehand |  | Draw a line by hand. End it at its start to close it. |
 | Curve |  | Draw a curve point by point. Click for a corner, drag for a curve, press Enter to finish. |
 | Typst drawing |  | Insert a drawing written in Typst, with a CeTZ example to edit. |
-| Plot |  | Insert a plot written in Typst with cetz-plot, with an example of two curves to edit. |
+| Chart |  | Insert a column chart whose numbers are edited in a table in the panel. |
+| Plot |  | Insert a plot of functions written in Typst with cetz-plot, with an example of two curves to edit. |
 | Code listing |  | Insert a code listing with syntax highlighting. |
 | Outline |  | Insert the list of sections, with the current one highlighted. |
 | Bibliography |  | Insert the list of the entries cited in the presentation. |

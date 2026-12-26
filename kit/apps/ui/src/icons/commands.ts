@@ -38,6 +38,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, IconName>> = {
   insertSlideTable: "table",
   insertFormulaBox: "equation",
   insertTypstFigure: "graph",
+  insertChart: "chart",
   deleteSelection: "trash",
   presentTalk: "present",
   talkPrevious: "previous",

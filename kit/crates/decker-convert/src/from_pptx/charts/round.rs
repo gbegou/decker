@@ -48,9 +48,9 @@ pub(super) fn pie(chart: &Chart, hole: f64, size: (f64, f64)) -> String {
     title(&mut out, &chart.title);
     let _ = write!(
         out,
-        "  #canvas(chart.piechart(\n    data,\n    radius: {radius},\n    inner-radius: {},\n    slice-style: colors,\n    \
+        "  #if data.sum(default: 0) > 0 {{ canvas(chart.piechart(\n    data,\n    radius: {radius},\n    inner-radius: {},\n    slice-style: colors,\n    \
          stroke: 0.7pt + white,\n    inner-label: (content: {written}, radius: 120%),\n    outer-label: (content: none),\n    \
-         legend: (label: none),\n  ))\n",
+         legend: (label: none),\n  )) }}\n",
         round(radius * hole.clamp(0.0, 0.9)),
     );
     if chart.legend {

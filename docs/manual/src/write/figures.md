@@ -43,9 +43,12 @@ A table shorter than half a page is never cut. A longer one goes on the next pag
 ## A drawing
 
 **Insert, Drawing** opens a drawing area with the tools of decker Stage: boxes, arrows, text,
-formulas, pictures.
+formulas, pictures, charts.
 
 ![Making a drawing](../images/write-drawing.png)
+
+**Chart** puts a column chart in the drawing: type its numbers in the panel, or paste them from a spreadsheet, as
+[in decker Stage](../stage/elements.md#charts).
 
 Click **Done** to go back to the text. To change the drawing, double-click it, or select it and choose
 **Insert, Edit drawing**.

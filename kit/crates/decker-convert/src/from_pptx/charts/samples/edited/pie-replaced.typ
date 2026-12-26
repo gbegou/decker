@@ -1,0 +1,25 @@
+// A chart, read from an Office file. Its numbers are below: change them, and the drawing follows.
+#import "@preview/cetz:0.5.2": canvas, draw
+#import "@preview/cetz-plot:0.1.4": chart
+#set text(size: 10pt)
+#set par(justify: false, spacing: 0.8em, leading: 0.45em)
+#let names = ("Sea", "Land",)
+#let colors = (rgb("#4472c4"), rgb("#ed7d31"),)
+// The size of each slice, in the order of the names.
+#let data = (70, 0,)
+#align(center)[
+  #text(size: 1.2em, weight: "bold", top-edge: "ascender", "Speeds")
+
+  #if data.sum(default: 0) > 0 { canvas(chart.piechart(
+    data,
+    radius: 2.63,
+    inner-radius: 0,
+    slice-style: colors,
+    stroke: 0.7pt + white,
+    inner-label: (content: none, radius: 120%),
+    outer-label: (content: none),
+    legend: (label: none),
+  )) }
+
+  #for (name, color) in names.zip(colors) [#box(width: 0.7em, height: 0.7em, fill: color)~#name#h(1.2em, weak: true)]
+]

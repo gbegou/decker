@@ -78,7 +78,7 @@
     <Toolbar {commands} items={["undo", "redo", "|", "bold", "italic", "|"]} />
     <Toolbar
       {commands}
-      items={["insertTextBox", "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "insertPicture", "insertFormulaBox", "|", "deleteSelection"]}
+      items={["insertTextBox", "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "insertPicture", "insertFormulaBox", "insertChart", "|", "deleteSelection"]}
     />
     <span class="gap"></span>
     <button type="button" class="main" data-command="closeDrawing" data-tip={commands.explanation("closeDrawing")} onclick={onclose}>

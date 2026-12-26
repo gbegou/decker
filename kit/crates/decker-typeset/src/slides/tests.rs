@@ -237,6 +237,23 @@ fn typst_markup_is_in_the_color_of_the_slides_text() {
 }
 
 #[test]
+fn typst_markup_can_name_the_colors_of_the_theme() {
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Sea", presentation.settings.size);
+    theme.style.accent = Some(Color { red: 27, green: 42, blue: 58 });
+    presentation.push_theme(theme);
+    let slide = presentation.push_slide(SlideAttrs { layout: Some("Sea".into()), ..SlideAttrs::default() });
+    let kind = ElementKind::Typst(TypstBox { source: "#text(fill: theme.accent)[Words]".into() });
+    presentation.push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..ElementAttrs::default() }, kind);
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(source.contains("accent: rgb(\"#1b2a3a\"),"), "{source}");
+    // A preamble with a `theme` of its own keeps it.
+    presentation.settings.preamble = "#let theme = (accent: red)".into();
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(!source.contains("#1b2a3a"), "{source}");
+}
+
+#[test]
 fn a_caption_is_in_the_color_of_the_slides_text() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Night", presentation.settings.size);

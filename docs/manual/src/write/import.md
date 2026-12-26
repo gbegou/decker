@@ -33,8 +33,8 @@ drawn in LaTeX (TikZ), and tables with much hand-made spacing.
 
 From a Word file:
 
-- a **chart** becomes a drawing. Double-click it, then select the chart: its numbers are in a table at the top of
-  its Typst source. The worksheet behind the chart is not kept. The newer kinds of charts (waterfall, treemap,
+- a **chart** becomes a drawing. Double-click it, then select the chart: its numbers are in a
+  [table in the panel](../stage/elements.md#charts). The worksheet behind the chart is not kept. The newer kinds of charts (waterfall, treemap,
   sunburst…) come as pictures;
 - **SmartArt** becomes a drawing made of shapes, each with its text;
 - the text of a **text box** is placed after the paragraph the box stood beside;

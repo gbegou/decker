@@ -1,11 +1,12 @@
 <!--
   The panel of a block of raw Typst: the Typst markup printed as it is, and what the
-  LaTeX export writes in its place.
+  LaTeX export writes in its place. A chart has its numbers in a table above.
 -->
 <script lang="ts">
   import type { Diagnostic } from "../../wire/Diagnostic";
   import type { Raw } from "../../wire/Raw";
   import { say } from "../../words/words";
+  import ChartTable from "../slides/ChartTable.svelte";
 
   interface Props {
     raw: Raw;
@@ -13,8 +14,11 @@
     problems?: Diagnostic[];
     /** Called with the block as changed in a field. */
     onchange: (raw: Raw) => void;
+    /** Undo and redo, for the cells of a chart. */
+    onundo: () => void;
+    onredo: () => void;
   }
-  let { raw, problems = [], onchange }: Props = $props();
+  let { raw, problems = [], onchange, onundo, onredo }: Props = $props();
 
   let field: HTMLTextAreaElement | undefined = $state();
 
@@ -25,6 +29,7 @@
 </script>
 
 <h2>{say("inspector.raw")}</h2>
+<ChartTable source={raw.typst} onchange={(typst) => onchange({ ...raw, typst })} {onundo} {onredo} />
 <label>
   <span>{say("raw.typst")}</span>
   <textarea

@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
-import { TEXT, atEndOfMethod, menu, save } from "./steps.mjs";
+import { TEXT, atEndOfMethod, atEndOfSecondParagraph, menu, save } from "./steps.mjs";
+import { cell, shown } from "../../ui/e2e/chart.mjs";
 import { firstSheet } from "../../ui/e2e/page.mjs";
 
 let rig;
@@ -110,5 +111,44 @@ test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and 
   // The field shows the place rounded; the file has it exact.
   const lefts = async () => [...(await readFile(drawingFile, "utf8")).matchAll(/rect = \[([\d.-]+)/g)].map((found) => Number(found[1]));
   await until(async () => (await lefts()).some((place) => Math.abs(place - moved) < 0.06), "the drawing to be saved");
+  await page.close();
+});
+
+test("a chart is put in a drawing, and its numbers typed in the panel; those of a chart in Typst of the document too", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await menu(page, "Insert", "insertDrawing");
+  const drawing = page.locator("[data-testid=drawing]");
+  await drawing.locator(".sheet img").waitFor();
+  await drawing.locator("[data-command=insertChart]").click();
+  await cell(page, 0, 0).fill("9");
+  await page.keyboard.press("Enter");
+  const source = page.locator('textarea[data-field="source"]');
+  await until(async () => /\("A", 9, 2\)/.test(await source.inputValue()), "the number in the source");
+  // Undo in a cell is the drawing's own.
+  await page.keyboard.press("Control+z");
+  await until(async () => (await cell(page, 0, 0).inputValue()) === "4", "the number to be undone");
+  await page.keyboard.press("Control+Shift+z");
+  await until(async () => (await cell(page, 0, 0).inputValue()) === "9", "the number to be done again");
+  // A document has a theme of its own in no place: the same chart as a block needs plain colors.
+  const chart = (await source.inputValue()).replace("theme.accent, theme.quiet", 'rgb("#1f4e8c"), rgb("#767676")');
+  await drawing.locator("[data-command=closeDrawing]").click();
+  await drawing.waitFor({ state: "detached" });
+  const drawn = join(folder, "figures", "drawing-1.drawing", "presentation.toml");
+  await until(async () => /\("A", 9, 2\)/.test(await readFile(drawn, "utf8")), "the drawing to be saved");
+
+  await atEndOfSecondParagraph(page);
+  await menu(page, "Insert", "insertRaw");
+  await page.getByLabel("Typst markup").fill(chart);
+  await page.getByLabel("Typst markup").blur();
+  await cell(page, 0, 0).waitFor();
+  assert.deepEqual((await shown(page))[1], ["A", "9", "2"]);
+  await cell(page, 1, 1).fill("11");
+  await page.keyboard.press("Enter");
+  await page.locator("[data-chart-add-row]").click();
+  await until(async () => (await shown(page)).length === 5, "the new row");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\("B", 6, 11\)/);
+  assert.equal(await page.locator("[data-raw-problem]").count(), 0);
   await page.close();
 });

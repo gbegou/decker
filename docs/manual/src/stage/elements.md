@@ -15,6 +15,7 @@ there. On a full slide it lands on top; drag it where you want it.
 | **Shapes** | Rectangle, ellipse, line, arrow, star… Type to write in the shape you just drew, or double-click it later. |
 | **Freehand** | Draw with the button held. |
 | **Curve** | Click the points. **Arrange, Edit points** changes them. |
+| **Chart** | Columns whose numbers are in a table in the panel: see below. |
 | **Typst drawing**, **Plot** | A drawing made by code: see below. |
 | **Code listing** | With colors. |
 | **Outline**, **Bibliography** | Follow your sections and your citations. |
@@ -33,15 +34,35 @@ cut out or a figure made for a dark page, uncheck **White background** in the pa
 
 ![The check box White background](../images/stage-plate.png)
 
+## Charts
+
+**Insert, Chart** makes a column chart. Its numbers are in the panel, under **Chart data**: a row for each category, a
+column for each series. The chart follows what you type.
+
+![A chart and the table of its numbers](../images/stage-chart.png)
+
+- **Tab** goes to the next cell of the row, then to the buttons. **Enter** goes down, to where you began the row. The
+  arrows go from cell to cell. In a cell, **Ctrl+Z** takes back the last change.
+- **Add row** and **Add series** add after the cell the cursor was in. **Delete row** and **Delete series** take that one out.
+- **Series color** is for the series of that cell. A color of the theme follows the theme.
+- An empty cell is a missing value.
+
+You can paste cells copied from a spreadsheet: the table grows if it must. Copy the names too, those above and those on
+the left, and paste in the first cell: your table then replaces all there was. Numbers may be written `1,234.5` or `1 234,5`.
+
+The charts of an [imported presentation](reuse.md) have the same table: columns, bars, lines, areas, points (across and
+up, in two columns), pies and radars. In a pie, each row is a slice, with its color.
+
 ## Plots
 
-**Insert, Plot** makes a plot of two curves, written with the package cetz-plot. Change the code in the panel:
+**Insert, Plot** makes a plot of two functions, written with the package cetz-plot. Change the code in the panel:
 the plot follows.
 
 ![A plot and its code](../images/stage-plot.png)
 
 The first one takes a few seconds. The axes have the color of the text of the slide, so they show on a dark background
-too.
+too. In the code, `theme.accent`, `theme.text`, `theme.quiet` and `theme.color1` to `theme.color5` are the colors of the
+theme.
 
-For your data, a picture made by your usual program is often simpler. [Python](../python.md#figures) can make
+For your data, a [chart](#charts) will often do, or a picture made by your usual program. [Python](../python.md#figures) can make
 figures that match the fonts of your document.

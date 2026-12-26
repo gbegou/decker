@@ -21,6 +21,6 @@ decker does not use the fonts of your computer, so that the talk looks the same 
 font it does not come with, it uses the nearest it has, and the message names it. Letters can then be wider than in PowerPoint: turn on
 **Shrink to fit** where a text runs out of its box, or [add the font](layouts.md#the-font) to the presentation.
 
-A chart becomes a Typst element: its numbers are in a table at the top of its source. SmartArt becomes a group of
+A chart becomes a Typst element: its numbers are in a [table in the panel](elements.md#charts). SmartArt becomes a group of
 shapes, each with its text. A table keeps the colors of its style, as shades of the theme: they change when you change
 the theme. A picture behind the slides is on the [theme or the layout](layouts.md), at the back; a gradient becomes one color.

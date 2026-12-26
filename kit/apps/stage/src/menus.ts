@@ -32,7 +32,7 @@ export function menusOf(macros: Macros): Menu[] {
         "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
         "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
         "insertFreehand", "insertPath", "|",
-        "insertTypstFigure", "insertPlot", "insertCodeListing", "|",
+        "insertTypstFigure", "insertChart", "insertPlot", "insertCodeListing", "|",
         "insertOutline", "insertReferences", "|",
         "insertSlideNumber", "insertDateField", "insertFooterField",
       ],

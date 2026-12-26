@@ -1,7 +1,7 @@
 // The words of decker Stage's panels of what is selected, and its builds.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, empty, heading, hint, label, option, status, type Table } from "./kinds";
+import { command, empty, error, heading, hint, label, name, option, status, type Table } from "./kinds";
 
 export const inspect = {
   // Fields of the panels drawn from a description (parts/inspect/Fields.svelte).
@@ -79,6 +79,28 @@ export const inspect = {
   "inspect.formulaColor": label("Custom color"),
   "inspect.typst": heading("Typst"),
   "inspect.typstSource": label("Markup"),
+  // The numbers of a chart (parts/slides/ChartTable.svelte).
+  "chart.title": heading("Chart data"),
+  "chart.seriesName": label("Series {number} name"),
+  "chart.rowName": label("Row {number} name"),
+  "chart.unnamed": label("Series {number}"),
+  "chart.cell": label("{series}, {row}"),
+  "chart.pointX": label("{series}, point {row}, X"),
+  "chart.pointY": label("{series}, point {row}, Y"),
+  "chart.slice": label("{row}, value"),
+  "chart.x": name("X"),
+  "chart.y": name("Y"),
+  "chart.addRow": command("Add row"),
+  "chart.removeRow": command("Delete row"),
+  "chart.addSeries": command("Add series"),
+  "chart.removeSeries": command("Delete series"),
+  "chart.seriesColor": label("Series color"),
+  "chart.sliceColor": label("Slice color"),
+  "chart.colorOf": label("{name}, color"),
+  "chart.pasteHint": hint("Paste cells copied from a spreadsheet: rows and series are added as needed."),
+  "chart.notNumber": error("“{typed}” is not a number: the cell keeps its value."),
+  "chart.notPositive": error("“{typed}” is not a number from 0 up: the cell keeps its value."),
+  "chart.skipped": error("{count} {count|cell was|cells were} not taken: a value is a number."),
   "inspect.paragraphs": heading("Paragraphs"),
   "inspect.align": label("Alignment"),
   "inspect.left": option("Left"),

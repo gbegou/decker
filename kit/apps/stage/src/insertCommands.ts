@@ -47,6 +47,7 @@ export const POLYGONS: [CommandId, Polygon][] = [
 /** The Typst elements, each with its command and its starter. */
 const TYPST: [CommandId, Starter][] = [
   ["insertTypstFigure", "figure"],
+  ["insertChart", "chart"],
   ["insertPlot", "plot"],
   ["insertCodeListing", "code"],
 ];

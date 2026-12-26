@@ -199,6 +199,7 @@ impl ElementKind {
             ElementKind::Shape(_) => "Shape",
             ElementKind::Table(_) => "Table",
             ElementKind::Formula(_) => "Formula",
+            ElementKind::Typst(typst) if typst.is_chart() => "Chart",
             ElementKind::Typst(_) => "Typst",
             ElementKind::Outline(_) => "Outline",
             ElementKind::References(_) => "Bibliography",

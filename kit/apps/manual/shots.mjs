@@ -497,6 +497,20 @@ const pictures = {
     await settle(page, 500);
     return { page, clip: await around(page, [page.getByRole("dialog").last()], 0) };
   },
+  "stage-chart": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    await menu(page, "Slide", "newSlide");
+    await settle(page);
+    await menu(page, "Insert", "insertChart");
+    const cell = (row, column) => page.locator(`[data-chart-cell="${row},${column}"]`);
+    const rows = [["", "Short", "Long"], ["10°", "1.42", "2.01"], ["45°", "1.47", "2.09"], ["90°", "1.67", "2.37"]];
+    for (const [row, values] of rows.entries())
+      for (const [column, value] of values.entries()) if (row > 0 || column > 0) await cell(row - 1, column - 1).fill(value);
+    await cell(1, 1).focus();
+    await settle(page, 6000);
+    return page;
+  },
   "stage-plot": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
     await slide(page, 2);

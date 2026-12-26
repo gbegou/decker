@@ -430,7 +430,8 @@ class Slide:
 
     def add_figure(self, source: str, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
         """Puts Typst markup on the slide, as Insert › Typst drawing does: a CeTZ drawing, a
-        plot of cetz-plot, any figure. Its markup can read ``step``, the click shown."""
+        plot of cetz-plot, any figure. Its markup can read ``step``, the click shown, and
+        the colors of the theme: ``theme.accent``."""
         return self._insert({"type": "Typst", "value": {"source": source}}, _place(x, y, width, height))
 
     def add_table(self, rows: list[list[str]], header: bool = True, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:

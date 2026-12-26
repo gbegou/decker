@@ -63,6 +63,11 @@ fn source(part: &str) -> String {
 
 /// Checks that Typst draws a source.
 fn draws(source: &str) {
+    assert_eq!(problems(source), Vec::<String>::new(), "{source}");
+}
+
+/// What Typst refuses in a source.
+fn problems(source: &str) -> Vec<String> {
     let mut drawing = new_drawing(DRAWING_SIZE);
     let slide = drawing.slides()[0].id;
     let rect = Rect::new(0.0, 0.0, DRAWING_SIZE.width, DRAWING_SIZE.height);
@@ -71,7 +76,7 @@ fn draws(source: &str) {
     let text = format::write(&drawing).expect("written");
     let engine = decker_typeset::Engine::new();
     let done = decker_typeset::typeset_drawing(&engine, &text, None, "a.drawing", &[]).expect("typeset");
-    assert_eq!(done.problems, Vec::<String>::new(), "{source}");
+    done.problems
 }
 
 #[test]
@@ -86,6 +91,10 @@ fn columns_have_their_numbers_in_a_table() {
     assert!(text.contains("y-label: \"Speed \\\"up\\\"\"") && text.contains("y-min: 0,"), "{text}");
     assert!(text.contains("mode: \"clustered\""), "{text}");
     draws(&text);
+    // The names keep their room when rows are added, and a table without numbers is drawn too.
+    let row = "  (\"10 cm\", 0.99, none),\n";
+    draws(&text.replace(row, &row.repeat(40)));
+    draws(&text.replace("0.44, 0.5", "none, none").replace("0.99", "none").replace(", 1, none", ", none, none"));
 }
 
 #[test]
@@ -140,12 +149,68 @@ fn points_pies_and_radars_are_drawn() {
     let points = format!("<c:ser>{}{}</c:ser>", cache("xVal", &["0.5", "1.5"]), cache("yVal", &["3", "-4"]));
     let text =
         source(&part(&format!("<c:scatterChart><c:scatterStyle val=\"marker\"/>{points}{IDS}</c:scatterChart>{axes}")));
-    assert!(text.contains("  ((0.5, 3), (1.5, -4), ),\n") && text.contains("stroke: none"), "{text}");
+    assert!(text.contains("  ((0.5, 3), (1.5, -4),),\n") && text.contains("stroke: none"), "{text}");
     draws(&text);
     let one = series("Share", &["1", "2", "3"]);
     draws(&source(&part(&format!("<c:pieChart><c:dLbls><c:showPercent val=\"1\"/></c:dLbls>{one}</c:pieChart>"))));
     draws(&source(&part(&format!("<c:doughnutChart>{one}<c:holeSize val=\"60\"/></c:doughnutChart>"))));
     draws(&source(&part(&format!("<c:radarChart><c:radarStyle val=\"filled\"/>{one}{IDS}</c:radarChart>{AXES}"))));
+}
+
+/// The folder of the sources the panel of charts is tested with (`apps/ui/src/slides/chart.test.ts`).
+const SAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/from_pptx/charts/samples");
+
+/// A chart of each form the panel edits, by name.
+fn samples() -> Vec<(&'static str, String)> {
+    let two = series("Run A", &["0.44", "0.99", "1"]) + &series("Run B", &["0.5", "", "3"]);
+    let second = format!(
+        "<c:barChart>{two}{IDS}</c:barChart><c:lineChart>{}<c:axId val=\"3\"/><c:axId val=\"4\"/></c:lineChart>{AXES}\
+         <c:catAx><c:axId val=\"3\"/></c:catAx><c:valAx><c:axId val=\"4\"/><c:numFmt formatCode=\"0%\"/></c:valAx>",
+        series("Share", &["0.1", "0.2", "0.4"]),
+    );
+    let axes = "<c:valAx><c:axId val=\"1\"/><c:axPos val=\"b\"/></c:valAx><c:valAx><c:axId val=\"2\"/><c:axPos val=\"l\"/></c:valAx>";
+    let points = |name: &str, across: &[&str], up: &[&str]| {
+        format!("<c:ser>{}{}{}</c:ser>", cache("tx", &[name]), cache("xVal", across), cache("yVal", up))
+    };
+    let points = points("Run A", &["0.5", "1.5", "2"], &["3", "-4", "1"]) + &points("Run B", &["1", "2"], &["2", "5"]);
+    let one = series("Share", &["1", "2", "3"]);
+    [
+        ("columns", format!("<c:barChart><c:barDir val=\"col\"/>{two}{IDS}</c:barChart>{AXES}")),
+        ("second_axis", second),
+        ("stacked", format!("<c:areaChart><c:grouping val=\"percentStacked\"/>{two}{IDS}</c:areaChart>{AXES}")),
+        ("points", format!("<c:scatterChart>{points}{IDS}</c:scatterChart>{axes}")),
+        ("pie", format!("<c:pieChart>{one}</c:pieChart>")),
+        ("radar", format!("<c:radarChart>{two}{IDS}</c:radarChart>{AXES}")),
+    ]
+    .map(|(name, plots)| (name, source(&part(&plots))))
+    .to_vec()
+}
+
+#[test]
+fn the_panel_edits_what_is_written_here() {
+    for (name, text) in samples() {
+        let path = format!("{SAMPLES}/{name}.typ");
+        if std::env::var("DECKER_GOLDEN").is_ok_and(|value| value == "write") {
+            std::fs::write(&path, &text).unwrap();
+        }
+        let kept = std::fs::read_to_string(&path).unwrap_or_default();
+        assert_eq!(text, kept, "{name}: run with DECKER_GOLDEN=write, then the tests of apps/ui");
+        draws(&text);
+    }
+}
+
+#[test]
+fn what_the_panel_writes_is_drawn() {
+    // Written by apps/ui/src/slides/chart.test.ts: rows, series and tables added and taken out.
+    let edited: Vec<_> =
+        std::fs::read_dir(format!("{SAMPLES}/edited")).unwrap().map(|file| file.unwrap().path()).collect();
+    assert!(edited.len() >= 10, "{edited:?}");
+    let refused: Vec<_> = edited
+        .iter()
+        .map(|path| (path.file_name(), problems(&std::fs::read_to_string(path).unwrap())))
+        .filter(|(_, problems)| !problems.is_empty())
+        .collect();
+    assert_eq!(refused, []);
 }
 
 #[test]

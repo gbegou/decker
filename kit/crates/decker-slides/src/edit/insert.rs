@@ -208,7 +208,7 @@ impl Editor<'_> {
         let id = element.id;
         let name = match &element.kind {
             // Typst is a name.
-            ElementKind::Typst(_) => "Insert Typst drawing".to_string(),
+            ElementKind::Typst(typst) if !typst.is_chart() => "Insert Typst drawing".to_string(),
             kind => format!("Insert {}", kind.word().to_lowercase()),
         };
         let after = match typed_in {

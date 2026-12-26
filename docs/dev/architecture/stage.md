@@ -65,6 +65,12 @@ the master. While a layout is edited, its panel lists the variables (`Variables.
 a click puts one on it. Variables can be joined: `{{section, " | ", subsection}}`
 (`variables.rs`).
 
+A chart is a Typst element too: three lists at the top of its source (the names of the series, their colors, the numbers) and the
+drawing under them. The table of the panel (`parts/slides/ChartTable.svelte`) shows the lists of a source of that form, whoever wrote
+it, and writes them back; the rest of the source is kept letter for letter, except that a series more or less changes the calls that
+draw it (`ui/src/slides/chart.ts`). Every Typst element can name the colors of the theme: `theme.accent` (`typst` of
+`decker-typeset/src/slides/kinds.rs`).
+
 The Arrange menu (`stage/src/arrangeCommands.ts`) orders (front, forward, backward,
 back), groups, aligns and spreads either by the selection or, with **Align to slide**,
 by the slide (`AlignToSlide`, `DistributeOnSlide`), rotates by quarters, flips, gives the

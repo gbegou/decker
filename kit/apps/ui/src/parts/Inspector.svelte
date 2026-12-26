@@ -251,6 +251,8 @@
         changeBlock((copy) => {
           if (copy.kind.type === "Raw") copy.kind.value = raw;
         })}
+      onundo={() => document.input({ type: "Undo" })}
+      onredo={() => document.input({ type: "Redo" })}
     />
   {:else if block?.kind.type === "Equation"}
     {@const equation = block.kind.value}

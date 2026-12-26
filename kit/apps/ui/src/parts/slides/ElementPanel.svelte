@@ -1,7 +1,7 @@
 <!--
   The panel of one element selected on the canvas: its place and size, what belongs
   to its kind (the paragraphs of a text, the fill of a shape, the file of a picture,
-  the rows of a table, the source of a formula), and its builds.
+  the rows of a table, the source of a formula, the numbers of a chart), and its builds.
 
   The fields are drawn from descriptions (slides/fields.ts). A change gives a changed
   copy, sent whole: `ChangeAttrs` for the place, `ChangeElement` for the kind,
@@ -31,6 +31,7 @@
   import Spoken from "../inspect/Spoken.svelte";
   import Builds from "./Builds.svelte";
   import CellPanel from "./CellPanel.svelte";
+  import ChartTable from "./ChartTable.svelte";
   import PictureCut from "./PictureCut.svelte";
 
   interface Props {
@@ -55,8 +56,11 @@
     spoken: (source: string) => Promise<string | null>;
     /** Called when the person is done with a formula: the keyboard goes back to the canvas. */
     onwent?: () => void;
+    /** Undo and redo, for the cells of a chart: Ctrl+Z there is about the last change made. */
+    onundo: () => void;
+    onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, measure, names, latex, spoken, onwent }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -135,6 +139,10 @@
       {names}
       {latex}
     />
+  {/if}
+  {#if element.kind.type === "Typst"}
+    {@const box = element.kind.value}
+    <ChartTable source={box.source} onchange={(source) => changeKind({ ...box, source })} {onundo} {onredo} />
   {/if}
   {#if kindFields.length > 0}
     <Fields of={element.kind.value} groups={kindFields} onchange={changeKind} />

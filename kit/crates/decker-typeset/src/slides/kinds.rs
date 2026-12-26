@@ -13,7 +13,7 @@ use decker_slides::{
     ShapeKind, Size, TableBox, TypstBox, VerticalAlign, Video,
 };
 
-use decker_text::Paint;
+use decker_text::{Paint, Role};
 
 use super::elements::Shown;
 use super::page::Scene;
@@ -290,7 +290,8 @@ impl Writer<'_> {
     /// Writes Typst markup as the person wrote it, in its box. When the element is
     /// revealed step by step, or its markup speaks of `step`, the variable is defined
     /// before it: how many of its steps have come (all of them on a page that plays no
-    /// build). A preamble that defines a `step` of its own keeps it.
+    /// build). A preamble that defines a `step` of its own keeps it. So it is with `theme`, the
+    /// colors of the theme by their roles: `theme.accent` follows it, as in a shape.
     pub(super) fn typst(&self, scene: &Scene, typst: &TypstBox, shown: &Shown) -> Content {
         let mut markup = Content::new();
         let speaks = typst.source.contains("step") && !self.presentation.settings.preamble.contains("let step");
@@ -300,6 +301,12 @@ impl Writer<'_> {
                 _ => ALL_STEPS,
             };
             markup.pieces.push(Piece::Markup(format!("#let step = {}\n", shown.revealed.unwrap_or(all))));
+        }
+        if typst.source.contains("theme.") && !self.presentation.settings.preamble.contains("let theme") {
+            let roles = Role::ALL
+                .iter()
+                .map(|role| format!("{}: rgb(\"{}\"), ", role.name(), scene.colors.role(*role).to_hex()));
+            markup.pieces.push(Piece::Markup(format!("#let theme = ({})\n", roles.collect::<String>().trim_end())));
         }
         markup.pieces.push(Piece::Markup(typst.source.clone()));
         // Its words are in the font and color of the slide's text, until it says otherwise: black

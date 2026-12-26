@@ -46,6 +46,8 @@
           spoken={(source) => drawing.sayFormula(source)}
           cell={cellOf(drawing.selection)}
           measure={(source) => drawing.pictureSize(source)}
+          onundo={() => drawing.undo()}
+          onredo={() => drawing.redo()}
         />
       {/key}
     {:else if chosen.length > 1}

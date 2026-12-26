@@ -76,6 +76,7 @@ const drawings = {
   arrow: { lines: "M3 13 13 3 M7.4 3H13v5.6" },
   picture: { lines: `${FRAME} M2.4 11.4 6 7.8l2.5 2.5 1.9-1.9 3.2 3.1`, filled: dot(10.4, 6, 1) },
   table: { lines: `${FRAME} M2.4 6.4h11.2 M2.4 9.6h11.2 M6.4 3.4v9.2` },
+  chart: { lines: "M2.6 2.4v11h11 M5.4 13.4V8.6 M8.4 13.4V4.8 M11.4 13.4V7" },
   graph: { lines: "M2.6 2.4v11h11 M5 10.4l2.4-3 2 1.6 3.6-5" },
 
   // Slides, screens, talking.

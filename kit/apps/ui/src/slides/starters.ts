@@ -11,7 +11,50 @@ export const CETZ = "@preview/cetz:0.5.2";
 export const CETZ_PLOT = "@preview/cetz-plot:0.1.4";
 
 /** What a Typst element is started for. */
-export type Starter = "figure" | "plot" | "code";
+export type Starter = "figure" | "chart" | "plot" | "code";
+
+/**
+ * A column chart, in the form of those read from Office files (`decker-convert/src/from_pptx/charts/write.rs`):
+ * its numbers can be edited in the table of the panel. Its colors are the theme's.
+ */
+const CHART = `// A chart. Its numbers are below: change them, and the drawing follows.
+#import "${CETZ}": canvas, draw
+#import "${CETZ_PLOT}": plot
+#set text(size: 14pt)
+#set par(justify: false, spacing: 0.8em, leading: 0.45em)
+#let names = ("Series 1", "Series 2",)
+#let colors = (theme.accent, theme.quiet,)
+// A row for each category: its name, then its value in each series (none: no value).
+#let data = (
+  ("A", 4, 2),
+  ("B", 6, 3),
+  ("C", 5, 7),
+)
+// The values of the columns \`from\` to \`to\` of the table, for bars.
+#let bars(from, to) = data.enumerate().map(((i, row)) => (i, ..row.slice(from, to + 1).map(v => if v == none { 0 } else { v })))
+#align(center)[
+  #canvas({
+    draw.set-style(axes: (stroke: 0.5pt + gray, grid: (stroke: 0.4pt + silver)))
+    plot.plot(
+      size: (16, 7.5),
+      axis-style: "scientific-auto",
+      legend: none, fill-below: false,
+      plot-style: i => (stroke: none, fill: colors.at(calc.rem(i, colors.len()))),
+      x-label: none,
+      x-min: -0.6, x-max: data.len() - 0.4, x-tick-step: none,
+      x-ticks: data.enumerate().map(((i, row)) => (i, box(width: 15cm / data.len(), align(center, row.first())))),
+      y-label: none,
+      y-min: calc.min(0, ..data.map(row => row.slice(1)).flatten().filter(v => v != none)),
+      y-grid: true,
+      {
+        plot.add-bar(bars(1, 2), mode: "clustered", bar-width: 0.7, axes: ("x", "y"))
+      },
+    )
+  })
+
+  #for (name, color) in names.zip(colors) [#box(width: 0.7em, height: 0.7em, fill: color)~#name#h(1.2em, weak: true)]
+]
+`;
 
 /** The markup a new Typst element of a purpose starts with. */
 export function starter(what: Starter): string {
@@ -27,6 +70,8 @@ export function starter(what: Starter): string {
         "  content((0, 1.5), [A drawing])",
         "})",
       ].join("\n");
+    case "chart":
+      return CHART;
     case "plot":
       return [
         `#import "${CETZ}"`,

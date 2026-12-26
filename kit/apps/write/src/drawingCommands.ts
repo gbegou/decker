@@ -8,6 +8,7 @@
 import { Registry } from "$ui/commands/registry";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements } from "$ui/slides/selection";
+import { starter } from "$ui/slides/starters";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { NewElement } from "$ui/wire/NewElement";
 import type { StyleChange } from "$ui/wire/StyleChange";
@@ -69,6 +70,7 @@ export function drawingCommandsOf(drawing: OpenPresentation, window: DrawingWind
     { id: "insertArrow", run: insert({ type: "Shape", value: "Arrow" }) },
     { id: "insertPicture", run: window.insertPicture },
     { id: "insertFormulaBox", run: insert({ type: "Formula", value: { source: "E = m c^2" } }) },
+    { id: "insertChart", run: insert({ type: "Typst", value: { source: starter("chart") } }) },
     { id: "bringToFront", enabled: elements, run: () => drawing.run({ type: "Reorder", value: "Front" }) },
     { id: "sendToBack", enabled: elements, run: () => drawing.run({ type: "Reorder", value: "Back" }) },
   );

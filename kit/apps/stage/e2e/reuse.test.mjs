@@ -193,7 +193,7 @@ test("a layout is made, named, given a theme and removed", async () => {
   assert.match(toml, /name = "Results"\ntheme = "Ocean"/);
   await menu(page, "Slide", "deleteDesign");
   await until(async () => (await page.locator('[data-design-item="Layout:Results"]').count()) === 0, "the layout to go");
-  assert.equal(await page.locator('[data-design-item][aria-current="true"]').count(), 1, "another is shown");
+  await until(async () => (await page.locator('[data-design-item][aria-current="true"]').count()) === 1, "another to be shown");
   toml = await saved(page, file);
   assert.doesNotMatch(toml, /Results/);
   await page.close();

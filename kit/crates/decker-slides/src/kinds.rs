@@ -150,6 +150,21 @@ pub struct TypstBox {
     pub source: String,
 }
 
+impl TypstBox {
+    /// Whether it is a chart whose numbers the panel shows in a table: one read from an Office
+    /// file, or inserted by the command Chart. Its first line says so.
+    ///
+    /// ```
+    /// use decker_slides::TypstBox;
+    ///
+    /// assert!(TypstBox { source: "// A chart. Its numbers are below".into() }.is_chart());
+    /// assert!(!TypstBox { source: "#circle()".into() }.is_chart());
+    /// ```
+    pub fn is_chart(&self) -> bool {
+        self.source.starts_with("// A chart")
+    }
+}
+
 /// The sections of the presentation as a list, the one the slide belongs to stressed and
 /// its subsections under it: an "outline" slide that comes back at each section.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]

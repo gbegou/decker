@@ -106,6 +106,8 @@
           {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)}
           cell={cellOf(presentation.selection)}
           measure={(source) => presentation.pictureSize(source)}
+          onundo={() => presentation.undo()}
+          onredo={() => presentation.redo()}
         />
       {/key}
     {:else if chosen.length > 1}
